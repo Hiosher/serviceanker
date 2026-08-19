@@ -1,0 +1,22 @@
+# Composer Abhängigkeiten
+/vendor/
+
+# Sensible Umgebungsvariablen (z. B. für Datenbank-Credentials)
+.env
+.env.*
+!.env.example
+
+# Benutzer-Uploads und Dateianhänge (sollen nicht ins Repo)
+/storage/uploads/
+/storage/logs/
+/storage/cache/
+
+# IDE und OS spezifische Dateien
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporäre oder kompilierte Dateien
+*.log
+*.tmp
