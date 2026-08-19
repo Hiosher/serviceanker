@@ -1,4 +1,4 @@
-# ServiceAnker ⚓
+# ServiceAnker
 
 ServiceAnker ist ein privat entwickeltes, webbasiertes IT Service Management (ITSM) System. Es orientiert sich an den Best Practices von ITIL und bietet eine strukturierte Lösung zur Verwaltung von IT-Störungen und Service-Anfragen.
 
