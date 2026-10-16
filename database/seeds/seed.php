@@ -1,0 +1,331 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * ServiceAnker - CLI Database Seeder (Meilenstein 1)
+ *
+ * Spielt die 6 ITIL-Standardrollen, granulare Berechtigungen (RBAC)
+ * sowie je einen Test-Benutzer pro Rolle idempotent in die Datenbank ein.
+ *
+ * Aufruf im Container: docker compose exec app php cli/seed.php
+ * Aufruf lokal:        php cli/seed.php
+ */
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Dieses Skript darf nur über die Kommandozeile (CLI) ausgeführt werden.');
+}
+
+// 1. .env Datei laden (falls vorhanden)
+$envFile = dirname(__DIR__) . '/.env';
+if (file_exists($envFile)) {
+    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+            continue;
+        }
+        [$key, $val] = explode('=', $line, 2);
+        $key = trim($key);
+        $val = trim($val, " \t\n\r\0\x0B\"'");
+        if (!getenv($key)) {
+            putenv("{$key}={$val}");
+            $_ENV[$key] = $val;
+        }
+    }
+}
+
+$dbHost = getenv('DB_HOST') ?: '127.0.0.1';
+$dbPort = getenv('DB_PORT') ?: '3306';
+$dbName = getenv('DB_DATABASE') ?: 'serviceanker';
+$dbUser = getenv('DB_USERNAME') ?: 'serviceanker_user';
+$dbPass = getenv('DB_PASSWORD') ?: 'secret_password';
+
+$dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
+
+try {
+    $pdo = new PDO($dsn, $dbUser, $dbPass, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+    ]);
+} catch (PDOException $e) {
+    fwrite(STDERR, "[FEHLER] Datenbankverbindung fehlgeschlagen: " . $e->getMessage() . PHP_EOL);
+    exit(1);
+}
+
+echo "=============================================================" . PHP_EOL;
+echo " ServiceAnker - Database Seeder (Meilenstein 1: Core & RBAC)" . PHP_EOL;
+echo "=============================================================" . PHP_EOL;
+
+try {
+    $pdo->beginTransaction();
+
+    // ------------------------------------------------------------------------
+    // 1. Rollen definieren & einspielen
+    // ------------------------------------------------------------------------
+    $roles = [
+        [
+            'slug'        => 'requester',
+            'name'        => 'Melder / Endanwender (Requester)',
+            'description' => 'Erstellt Incidents und Service Requests im Self-Service-Portal und verfolgt eigene Tickets.',
+        ],
+        [
+            'slug'        => 'agent',
+            'name'        => 'Service Desk Agent',
+            'description' => 'Bearbeitet Incidents und Service Requests, pflegt Assets (CMDB) und verfasst interne Notizen.',
+        ],
+        [
+            'slug'        => 'teamlead',
+            'name'        => 'Teamleiter / Service Owner',
+            'description' => 'Steuert Ticket-Zuweisungen, überwacht Team-SLAs, koordiniert Major Incidents und sieht KPIs.',
+        ],
+        [
+            'slug'        => 'approver',
+            'name'        => 'Genehmiger / CAB-Mitglied (Approver)',
+            'description' => 'Prüft und entscheidet über Freigabeanträge bei Service Requests und Infrastruktur-Changes.',
+        ],
+        [
+            'slug'        => 'revisor',
+            'name'        => 'IT-Revisor / Auditor (Read-Only)',
+            'description' => 'Systemweiter Lesezugriff auf Tickets, SLAs, Benutzer und Audit-Logs zur Compliance-Prüfung.',
+        ],
+        [
+            'slug'        => 'admin',
+            'name'        => 'Systemadministrator',
+            'description' => 'Verwaltet Benutzer, Rollen, SLA-Profile, Geschäftszeiten, Feiertagskalender und Workflows.',
+        ],
+    ];
+
+    $stmtRole = $pdo->prepare("
+    INSERT INTO `roles` (`slug`, `name`, `description`)
+    VALUES (:slug, :name, :description)
+    ON DUPLICATE KEY UPDATE
+    `name` = VALUES(`name`),
+                              `description` = VALUES(`description`)
+    ");
+
+    foreach ($roles as $role) {
+        $stmtRole->execute($role);
+    }
+    echo "[OK] 6 ITIL-Rollen synchronisiert." . PHP_EOL;
+
+    // Rollen-IDs in Map laden (slug => id)
+    $roleMap = $pdo->query("SELECT `slug`, `id` FROM `roles`")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+    // ------------------------------------------------------------------------
+    // 2. Granulare Berechtigungen definieren & einspielen
+    // ------------------------------------------------------------------------
+    $permissions = [
+        // Ticket-Modul
+        ['slug' => 'ticket.create',          'module' => 'ticket', 'description' => 'Neue Incidents und Service Requests erstellen'],
+        ['slug' => 'ticket.view.own',        'module' => 'ticket', 'description' => 'Eigene gemeldete Tickets einsehen'],
+        ['slug' => 'ticket.view.all',        'module' => 'ticket', 'description' => 'Alle Tickets im System einsehen'],
+        ['slug' => 'ticket.Work',            'module' => 'ticket', 'description' => 'Tickets bearbeiten, Status ändern und interne Notizen verfassen'],
+        ['slug' => 'ticket.assign',          'module' => 'ticket', 'description' => 'Tickets Agenten oder Gruppen zuweisen'],
+        ['slug' => 'ticket.link_master',     'module' => 'ticket', 'description' => 'Incidents zu Master/Child-Tickets bündeln'],
+        // Approval-Modul
+        ['slug' => 'approval.decide',        'module' => 'approval', 'description' => 'Service Requests und Changes genehmigen oder ablehnen'],
+        // CMDB & Knowledge Base
+        ['slug' => 'cmdb.view',              'module' => 'cmdb',   'description' => 'Configuration Items (Assets) und Abhängigkeiten einsehen'],
+        ['slug' => 'cmdb.manage',            'module' => 'cmdb',   'description' => 'Configuration Items anlegen und bearbeiten'],
+        ['slug' => 'kb.view',                'module' => 'kb',     'description' => 'Wissensdatenbank-Artikel lesen'],
+        ['slug' => 'kb.manage',              'module' => 'kb',     'description' => 'Wissensdatenbank-Artikel verfassen und veröffentlichen'],
+        // SLA & Reporting
+        ['slug' => 'sla.override',           'module' => 'sla',    'description' => 'SLA-Profil oder Priorität mit Pflichtbegründung übersteuern'],
+        ['slug' => 'report.view',            'module' => 'report', 'description' => 'KPI-Dashboards und SLA-Auswertungen einsehen'],
+        ['slug' => 'report.export',          'module' => 'report', 'description' => 'Berichte als CSV oder PDF exportieren'],
+        // Governance, Audit & Admin
+        ['slug' => 'audit.view',             'module' => 'audit',  'description' => 'Revisionssicheren Audit-Trail durchsuchen und prüfen'],
+        ['slug' => 'user.view',              'module' => 'admin',  'description' => 'Benutzer- und Rollenverzeichnis einsehen'],
+        ['slug' => 'user.manage',            'module' => 'admin',  'description' => 'Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen'],
+        ['slug' => 'system.settings',        'module' => 'admin',  'description' => 'Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten'],
+        ['slug' => 'gdpr.execute',           'module' => 'admin',  'description' => 'DSGVO-Pseudonymisierung für Altdaten ausführen'],
+    ];
+
+    $stmtPerm = $pdo->prepare("
+    INSERT INTO `permissions` (`slug`, `module`, `description`)
+    VALUES (:slug, :module, :description)
+    ON DUPLICATE KEY UPDATE
+    `module` = VALUES(`module`),
+                              `description` = VALUES(`description`)
+    ");
+
+    foreach ($permissions as $perm) {
+        $stmtPerm->execute($perm);
+    }
+    echo "[OK] " . count($permissions) . " Berechtigungen synchronisiert." . PHP_EOL;
+
+    // Permission-IDs in Map laden (slug => id)
+    $permMap = $pdo->query("SELECT `slug`, `id` FROM `permissions`")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+    // ------------------------------------------------------------------------
+    // 3. Rollen <-> Berechtigungen verknüpfen (Matrix)
+    // ------------------------------------------------------------------------
+    $rolePermissionsMatrix = [
+        'requester' => [
+            'ticket.create', 'ticket.view.own', 'kb.view',
+        ],
+        'agent' => [
+            'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.Work',
+            'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
+            'kb.view', 'kb.manage',
+        ],
+        'teamlead' => [
+            'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.Work',
+            'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
+            'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
+            'user.view',
+        ],
+        'approver' => [
+            'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
+            'cmdb.view', 'kb.view',
+        ],
+        'revisor' => [
+            // Revisor erhält Lesezugriff auf alle relevanten Prüfbereiche + Export
+            'ticket.view.all', 'cmdb.view', 'kb.view', 'report.view',
+            'report.export', 'audit.view', 'user.view',
+        ],
+        'admin' => array_keys($permMap), // Admin erhält alle Berechtigungen
+    ];
+
+    $stmtLink = $pdo->prepare("
+    INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
+    VALUES (:role_id, :permission_id)
+    ");
+
+    $linkCount = 0;
+    foreach ($rolePermissionsMatrix as $roleSlug => $permSlugs) {
+        $rId = $roleMap[$roleSlug];
+        foreach ($permSlugs as $pSlug) {
+            if (isset($permMap[$pSlug])) {
+                $stmtLink->execute([
+                    ':role_id'       => $rId,
+                    ':permission_id' => $permMap[$pSlug],
+                ]);
+                $linkCount++;
+            }
+        }
+    }
+    echo "[OK] Rollen-Berechtigungs-Matrix verknüpft ({$linkCount} Zuordnungen)." . PHP_EOL;
+
+    // ------------------------------------------------------------------------
+    // 4. Test-Benutzer für jede Rolle anlegen (Idempotent)
+    // Standard-Passwort für lokale Entwicklung: Password123!
+    // ------------------------------------------------------------------------
+    $defaultPassword = 'Password123!';
+    $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+    $passwordHash = password_hash($defaultPassword, $algo);
+
+    $seedUsers = [
+        [
+            'role_slug'  => 'admin',
+            'username'   => 'admin',
+            'email'      => 'admin@serviceanker.local',
+            'first_name' => 'System',
+            'last_name'  => 'Administrator',
+            'department' => 'IT-Governance & Platform',
+        ],
+        [
+            'role_slug'  => 'revisor',
+            'username'   => 'revisor',
+            'email'      => 'revisor@serviceanker.local',
+            'first_name' => 'Clara',
+            'last_name'  => 'Revision',
+            'department' => 'Internal Audit & Compliance',
+        ],
+        [
+            'role_slug'  => 'teamlead',
+            'username'   => 'teamlead',
+            'email'      => 'teamlead@serviceanker.local',
+            'first_name' => 'Thomas',
+            'last_name'  => 'Leitner',
+            'department' => 'IT Service Desk Leitung',
+        ],
+        [
+            'role_slug'  => 'agent',
+            'username'   => 'agent',
+            'email'      => 'agent@serviceanker.local',
+            'first_name' => 'Alex',
+            'last_name'  => 'Support',
+            'department' => 'IT Service Desk (1st/2nd Level)',
+        ],
+        [
+            'role_slug'  => 'approver',
+            'username'   => 'approver',
+            'email'      => 'approver@serviceanker.local',
+            'first_name' => 'Dr. Markus',
+            'last_name'  => 'Freigabe',
+            'department' => 'Change Advisory Board (CAB)',
+        ],
+        [
+            'role_slug'  => 'requester',
+            'username'   => 'requester',
+            'email'      => 'requester@serviceanker.local',
+            'first_name' => 'Sabine',
+            'last_name'  => 'Musterfrau',
+            'department' => 'Finanzbuchhaltung',
+        ],
+    ];
+
+    $stmtCheckUser = $pdo->prepare("SELECT `id` FROM `users` WHERE `username` = :username LIMIT 1");
+    $stmtInsertUser = $pdo->prepare("
+    INSERT INTO `users` (`role_id`, `username`, `email`, `password_hash`, `first_name`, `last_name`, `department`, `is_active`)
+    VALUES (:role_id, :username, :email, :password_hash, :first_name, :last_name, :department, 1)
+    ");
+
+    $stmtAudit = $pdo->prepare("
+    INSERT INTO `audit_logs` (`actor_user_id`, `entity_type`, `entity_id`, `action`, `old_values`, `new_values`, `ip_address`, `user_agent`)
+    VALUES (NULL, 'user', :entity_id, 'seeded', NULL, :new_values, '127.0.0.1', 'CLI/Seeder')
+    ");
+
+    foreach ($seedUsers as $u) {
+        $stmtCheckUser->execute([':username' => $u['username']]);
+        $existingId = $stmtCheckUser->fetchColumn();
+
+        if ($existingId) {
+            echo "  [-] Benutzer '{$u['username']}' ({$u['email']}) existiert bereits (ID: {$existingId})." . PHP_EOL;
+            continue;
+        }
+
+        $roleId = $roleMap[$u['role_slug']];
+        $stmtInsertUser->execute([
+            ':role_id'       => $roleId,
+            ':username'      => $u['username'],
+            ':email'         => $u['email'],
+            ':password_hash' => $passwordHash,
+            ':first_name'    => $u['first_name'],
+            ':last_name'     => $u['last_name'],
+            ':department'    => $u['department'],
+        ]);
+
+        $newUserId = (int)$pdo->lastInsertId();
+
+        // Ersten Audit-Log-Eintrag für die Erstellung dokumentieren
+        $stmtAudit->execute([
+            ':entity_id'  => $newUserId,
+            ':new_values' => json_encode([
+                'username'   => $u['username'],
+                'email'      => $u['email'],
+                'role'       => $u['role_slug'],
+                'department' => $u['department'],
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        echo "  [+] Benutzer '{$u['username']}' ({$u['role_slug']}) angelegt (ID: {$newUserId})." . PHP_EOL;
+    }
+
+    $pdo->commit();
+
+    echo "-------------------------------------------------------------" . PHP_EOL;
+    echo "[ERFOLG] Seeding abgeschlossen!" . PHP_EOL;
+    echo "Alle Test-Accounts nutzen das Passwort: {$defaultPassword}" . PHP_EOL;
+    echo "=============================================================" . PHP_EOL;
+
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    fwrite(STDERR, "[FEHLER] Seeding abgebrochen: " . $e->getMessage() . PHP_EOL);
+    exit(1);
+}

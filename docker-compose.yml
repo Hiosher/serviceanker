@@ -1,0 +1,55 @@
+services:
+
+1. PHP 8.2 + Apache Webserver
+
+app:
+build:
+context: .
+dockerfile: Dockerfile
+container_name: serviceanker_app
+restart: unless-stopped
+ports:
+- "${APP_PORT:-8080}:80"
+volumes:
+- ./:/var/www/html
+environment:
+DB_HOST: db
+DB_PORT: 3306
+DB_DATABASE: ${DB_DATABASE:-serviceanker}
+DB_USERNAME: ${DB_USERNAME:-serviceanker_user}
+DB_PASSWORD: ${DB_PASSWORD:-secret_password}
+SMTP_HOST: mailpit
+SMTP_PORT: 1025
+depends_on:
+db:
+condition: service_healthy
+
+2. MySQL 8.0 Datenbank
+
+db:
+image: mysql:8.0
+container_name: serviceanker_db
+restart: unless-stopped
+ports:
+- "${DB_EXTERNAL_PORT:-3306}:3306"
+environment:
+MYSQL_DATABASE: ${DB_DATABASE:-serviceanker}
+MYSQL_USER: ${DB_USERNAME:-serviceanker_user}
+MYSQL_PASSWORD: ${DB_PASSWORD:-secret_password}
+MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret} command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci volumes: - db_data:/var/lib/mysql healthcheck: test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$${MYSQL_ROOT_PASSWORD}"]
+interval: 5s
+timeout: 5s
+retries: 10
+
+3. Mailpit (Lokaler SMTP-Fänger & Webmail-UI für Ticket-Benachrichtigungen)
+
+mailpit:
+image: axllent/mailpit:latest
+container_name: serviceanker_mail
+restart: unless-stopped
+ports:
+- "8025:8025" # Web-Oberfläche unter http://localhost:8025
+- "1025:1025" # SMTP-Port
+
+volumes:
+db_data:
