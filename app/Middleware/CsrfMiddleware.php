@@ -1,0 +1,30 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Middleware;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+
+final class CsrfMiddleware implements MiddlewareInterface
+{
+    private const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
+    public function handle(Request $request, callable $next): mixed
+    {
+        if (in_array($request->method(), self::SAFE_METHODS, true)) {
+            return $next($request);
+        }
+
+        $sessionToken = (string) Session::get('csrf_token', '');
+        $submittedToken = $request->header('X-CSRF-Token')
+            ?? (string) $request->input('_csrf_token', '');
+
+        if ($sessionToken === '' || !hash_equals($sessionToken, $submittedToken)) {
+            Response::abort($request, 419, 'Ungültiges oder abgelaufenes Sicherheits-Token (CSRF).');
+        }
+
+        return $next($request);
+    }
+}
