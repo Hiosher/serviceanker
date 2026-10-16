@@ -1,0 +1,17 @@
+# Lokale Umgebungsvariablen niemals ins Repo pushen!
+
+.env
+
+# Hochgeladene Ticket-Anhänge und lokale Logs ausschließen
+
+/storage/attachments/*
+!/storage/attachments/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+
+# IDE & Betriebssystem-Dateien
+
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

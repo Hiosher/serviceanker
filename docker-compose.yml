@@ -1,6 +1,6 @@
 services:
 
-1. PHP 8.2 + Apache Webserver
+# 1. PHP 8.2 + Apache Webserver
 
 app:
 build:
@@ -24,7 +24,7 @@ depends_on:
 db:
 condition: service_healthy
 
-2. MySQL 8.0 Datenbank
+# 2. MySQL 8.0 Datenbank
 
 db:
 image: mysql:8.0
@@ -41,7 +41,7 @@ interval: 5s
 timeout: 5s
 retries: 10
 
-3. Mailpit (Lokaler SMTP-Fänger & Webmail-UI für Ticket-Benachrichtigungen)
+# 3. Mailpit (Lokaler SMTP-Fänger & Webmail-UI für Ticket-Benachrichtigungen)
 
 mailpit:
 image: axllent/mailpit:latest

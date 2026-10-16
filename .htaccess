@@ -1,0 +1,9 @@
+# Authorization-Header an PHP durchreichen (wichtig für API/Fetch)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Wenn die angeforderte Datei oder der Ordner nicht physisch in /public existiert,
+# leite alles an den Front-Controller index.php weiter
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
