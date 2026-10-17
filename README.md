@@ -3,9 +3,15 @@
 ## 1. One-Command-Start (Zero-Touch Deployment)
 
 ```bash
-cp -n .env.example .env
-docker compose up -d --build
+./deploy.sh
 ```
+
+Das Skript `deploy.sh` führt vorab automatische Pre-Flight-Checks durch:
+* **Port-Konflikt-Prüfung:** Erkennt belegte Host-Ports (Web-App, MySQL, Mailpit) und schlägt automatisch freie Ausweich-Ports vor.
+* **Sicherheits-Setup:** Ermöglicht die interaktive Vergabe eines individuellen Datenbank-Passworts oder das Beibehalten der Standard-Vorgaben.
+* **Automatisierter Start:** Startet anschließend `docker compose up -d --build`.
+
+*(Alternativ weiterhin manuell startbar via `cp -n .env.example .env && docker compose up -d --build`)*
 
 Beim Start erledigt der Container-Entrypoint automatisch:
 1. Warten auf den MySQL-Healthcheck (`service_healthy`).

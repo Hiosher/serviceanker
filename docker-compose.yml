@@ -58,6 +58,7 @@ services:
 
   # 3. MySQL 8.0 Datenbank (in UTC & utf8mb4)
   db:
+    platform: linux/amd64
     image: mysql:8.0
     container_name: serviceanker_db
     restart: unless-stopped
