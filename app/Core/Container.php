@@ -63,6 +63,11 @@ final class Container
         $this->singletons[$abstract] = $instance;
     }
 
+    public function has(string $id): bool
+    {
+        return isset($this->singletons[$id]) || isset($this->bindings[$id]);
+    }
+
     /**
      * @template T of object
      * @param class-string<T> $id
@@ -110,12 +115,45 @@ final class Container
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
                 /** @var class-string $typeName */
                 $typeName = $type->getName();
+
+                // 1. Explizit im Container registriert?
+                if ($this->has($typeName)) {
+                    $dependencies[] = $this->get($typeName);
+                    continue;
+                }
+
+                // 2. Instanziierbare konkrete Klasse?
+                if (class_exists($typeName)) {
+                    $paramReflection = new ReflectionClass($typeName);
+                    if ($paramReflection->isInstantiable()) {
+                        $dependencies[] = $this->get($typeName);
+                        continue;
+                    }
+                }
+
+                // 3. Fallback auf Default-Wert (z. B. ?Closure $handler = null oder ?Interface $service = null)
+                if ($param->isDefaultValueAvailable()) {
+                    $dependencies[] = $param->getDefaultValue();
+                    continue;
+                }
+
+                if ($param->allowsNull()) {
+                    $dependencies[] = null;
+                    continue;
+                }
+
+                // 4. Nicht auflösbare Pflichtabhängigkeit -> aussagekräftige Exception über get()
                 $dependencies[] = $this->get($typeName);
                 continue;
             }
 
             if ($param->isDefaultValueAvailable()) {
                 $dependencies[] = $param->getDefaultValue();
+                continue;
+            }
+
+            if ($param->allowsNull()) {
+                $dependencies[] = null;
                 continue;
             }
 

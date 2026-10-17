@@ -50,6 +50,12 @@ try {
         static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
     );
     $container->singleton(
+        \App\Services\MsGraphClientService::class,
+        static fn(Container $c): \App\Services\MsGraphClientService => new \App\Services\MsGraphClientService(
+            $c->get(ClockInterface::class)
+        )
+    );
+    $container->singleton(
         \App\Services\Contracts\MsGraphClientInterface::class,
         static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
     );

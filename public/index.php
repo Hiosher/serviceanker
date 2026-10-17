@@ -42,6 +42,12 @@ $container->singleton(
     static fn(Container $c): \App\Services\Contracts\LdapClientInterface => $c->get(\App\Services\LdapClientService::class)
 );
 $container->singleton(
+    \App\Services\MsGraphClientService::class,
+    static fn(Container $c): \App\Services\MsGraphClientService => new \App\Services\MsGraphClientService(
+        $c->get(ClockInterface::class)
+    )
+);
+$container->singleton(
     \App\Services\Contracts\MsGraphClientInterface::class,
     static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
 );

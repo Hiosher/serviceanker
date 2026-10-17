@@ -91,6 +91,7 @@ final class MailAccountIntegrationTest
         $this->testLoopProtectionBlocksAllConfiguredAccountAddresses();
         $this->testAttachmentIngestValidatesMagicBytesAndStoresOutsideWebroot();
         $this->testSmtpQueueRoutingToMsGraphAndServiceCenter();
+        $this->testContainerResolutionForMailAccountControllerAndServices();
 
         echo "[OK] MailAccountIntegrationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -1250,6 +1251,33 @@ final class MailAccountIntegrationTest
                 return [$this->findByIdentifier('user')];
             }
         };
+    }
+
+    private function testContainerResolutionForMailAccountControllerAndServices(): void
+    {
+        $container = \App\Core\Container::getInstance();
+        $container->instance(PDO::class, $this->pdo);
+        $container->instance(ClockInterface::class, $this->clock);
+
+        $this->assertTrue($container->has(PDO::class), 'Container has() sollte true für PDO zurückgeben');
+        $this->assertTrue($container->has(ClockInterface::class), 'Container has() sollte true für ClockInterface zurückgeben');
+        $this->assertFalse($container->has('NonExistentServiceClass'), 'Container has() sollte false für unbekannte Services zurückgeben');
+
+        // MsGraphClientService enthält ein optionales ?Closure $httpHandler = null im Konstruktor
+        // Dies darf nicht mehr 'Klasse ist nicht instanziierbar: Closure' auslösen
+        $graphClient = $container->get(MsGraphClientService::class);
+        $this->assertTrue($graphClient instanceof MsGraphClientService, 'MsGraphClientService muss via Autowiring instanziierbar sein');
+
+        $container->singleton(
+            MsGraphClientInterface::class,
+            static fn(\App\Core\Container $c): MsGraphClientInterface => $c->get(MsGraphClientService::class)
+        );
+
+        $mailAccountController = $container->get(\App\Controllers\Admin\MailAccountController::class);
+        $this->assertTrue($mailAccountController instanceof \App\Controllers\Admin\MailAccountController, 'MailAccountController muss via Container auflösbar sein');
+
+        $apiController = $container->get(\App\Controllers\Api\MailAccountApiController::class);
+        $this->assertTrue($apiController instanceof \App\Controllers\Api\MailAccountApiController, 'MailAccountApiController muss via Container auflösbar sein');
     }
 
     private function createDummyMsGraphClient(): MsGraphClientInterface
