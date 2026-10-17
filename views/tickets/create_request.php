@@ -19,7 +19,7 @@ $activeItem ??= ($catalogItems[0] ?? null);
     <section class="card">
         <div class="card-header flex-between">
             <div>
-                <h2>🛒 Service Request aus Service-Katalog bestellen</h2>
+                <h2>Service Request aus Service-Katalog bestellen</h2>
                 <p class="text-muted">
                     Standardisierte Bereitstellung von Hardware, Software und Zugriffsrechten (ITIL Service Request Fulfillment).
                     Die typenspezifischen Zusatzfelder werden anhand des hinterlegten JSON-Schemas validiert.

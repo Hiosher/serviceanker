@@ -15,7 +15,7 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
             <div style="display: flex; align-items: center; gap: 8px;">
                 <a href="/admin/mail" class="text-muted" style="text-decoration: none;">&larr; Zurück zur Übersicht</a>
             </div>
-            <h2 style="margin: 4px 0 0 0;">🏢 Service-Center Postfach-Matrix (ESM)</h2>
+            <h2 style="margin: 4px 0 0 0;">Service-Center Postfach-Matrix (ESM)</h2>
             <p class="text-muted" style="margin: 4px 0 0 0;">
                 Zuweisung dedizierter Inbound- und Outbound-Postfächer sowie Signaturen und Eingangsbestätigungen je Service-Center (F-006).
             </p>

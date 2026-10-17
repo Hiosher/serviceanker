@@ -14,7 +14,7 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
 <div class="container-fluid" style="padding: 1.5rem 0;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
         <div>
-            <h2 style="margin: 0;">✉️ Zentrale E-Mail-Administration &amp; System-Mailing</h2>
+            <h2 style="margin: 0;">Zentrale E-Mail-Administration &amp; System-Mailing</h2>
             <p class="text-muted" style="margin: 4px 0 0 0;">
                 Verwaltung der Enterprise-Mailing-Infrastruktur, Postfach-Zuweisung je Service-Center und Überwachung (F-006).
             </p>

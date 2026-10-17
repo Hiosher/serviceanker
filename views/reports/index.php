@@ -8,7 +8,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>📊 Enterprise Reporting &amp; ITIL KPI-Dashboard</h2>
+            <h2>Enterprise Reporting &amp; ITIL KPI-Dashboard</h2>
             <p class="text-muted">Echtzeit-Kennzahlen zu Lösungszeiten (MTTR), First Contact Resolution Rate, Netto-SLA-Erfüllungsgrad und Backlog-Entwicklung.</p>
         </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-export').style.display='block'">

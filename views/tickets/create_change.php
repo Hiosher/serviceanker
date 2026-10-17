@@ -10,7 +10,7 @@ use App\Enums\Urgency;
 <div class="card" style="max-width:860px;">
     <div class="card-header flex-between">
         <div>
-            <h2>🔄 Change Request erfassen (ITIL Change Enablement)</h2>
+            <h2>Change Request erfassen (ITIL Change Enablement)</h2>
             <p class="text-muted">
                 Änderungsantrag (Request for Change) für Infrastruktur-, System- oder Software-Modifikationen.
                 Startet automatisch den mehrstufigen Genehmigungsprozess (Fachbereichsleiter &rarr; CAB/Security).

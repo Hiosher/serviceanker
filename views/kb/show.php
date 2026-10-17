@@ -31,7 +31,7 @@
         </div>
 
         <?php if (!empty($article->solution)): ?>
-            <h4 class="text-success mb-2">✅ Schritt-für-Schritt-Lösung:</h4>
+            <h4 class="text-success mb-2">Schritt-für-Schritt-Lösung:</h4>
             <div class="p-3 border border-success rounded bg-light-success mb-4" style="line-height:1.6;">
                 <?= nl2br(e($article->solution)) ?>
             </div>

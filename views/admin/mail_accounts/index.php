@@ -11,7 +11,7 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
 <div class="container-fluid" style="padding: 1.5rem 0;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
         <div>
-            <h2 style="margin: 0;">✉️ E-Mail-Postfächer &amp; Microsoft Graph Integration</h2>
+            <h2 style="margin: 0;">E-Mail-Postfächer &amp; Microsoft Graph Integration</h2>
             <p class="text-muted" style="margin: 4px 0 0 0;">
                 Mandantenfähiger E-Mail-Empfang und Versand über Microsoft 365 / Entra ID (Graph REST API) oder klassisches IMAP/SMTP (F-005).
             </p>
@@ -176,7 +176,7 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
 <div id="modal-test-mail" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
     <div class="card" style="width: 100%; max-width: 480px; margin: 1rem; background: #fff; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
         <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <h3 id="modal-test-title" style="margin: 0; font-size: 1.1rem;">✉️ Test-E-Mail versenden</h3>
+            <h3 id="modal-test-title" style="margin: 0; font-size: 1.1rem;">Test-E-Mail versenden</h3>
             <button type="button" id="btn-close-test-modal" style="background: none; border: none; font-size: 1.2rem; cursor: pointer;">&times;</button>
         </div>
         <div class="card-body">

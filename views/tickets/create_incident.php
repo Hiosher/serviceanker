@@ -15,7 +15,7 @@ $serviceCenters = $serviceCenters ?? [];
 <div class="card" style="max-width:860px;">
     <div class="card-header flex-between">
         <div>
-            <h2>🚨 Störung melden (ITIL Incident Management)</h2>
+            <h2>Störung melden (ITIL Incident Management)</h2>
             <p class="text-muted">
                 Nutzen Sie dieses Formular bei ungeplanten Unterbrechungen oder Qualitätsminderungen eines IT-Service.
                 Für Neubestellungen oder Berechtigungen wechseln Sie bitte zum

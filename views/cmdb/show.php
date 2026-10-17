@@ -16,7 +16,7 @@
     <div class="card">
         <div class="card-header flex-between">
             <div>
-                <h2><?= e($ci->type->icon()) ?> <?= e($ci->name) ?></h2>
+                <h2><?= e($ci->name) ?></h2>
                 <div class="text-muted font-monospace"><?= e($ci->ciNumber) ?></div>
             </div>
             <span class="badge <?= e($ci->status->badgeClass()) ?> fs-6">
@@ -88,7 +88,7 @@
 <div class="card mb-4">
     <div class="card-header flex-between">
         <div>
-            <h3>🕸️ Topologie &amp; CI-Abhängigkeiten</h3>
+            <h3>Topologie &amp; CI-Abhängigkeiten</h3>
             <p class="text-muted">Grafische und tabellarische Abhängigkeiten zur schnellen Ursachenanalyse (Root Cause Analysis).</p>
         </div>
         <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-add-relation').style.display='block'">

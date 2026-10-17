@@ -11,7 +11,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>🗄️ Configuration Management Database (CMDB)</h2>
+            <h2>Configuration Management Database (CMDB)</h2>
             <p class="text-muted">Erfassung und Steuerung aller Configuration Items (CIs), Hardware-, Software- und Cloud-Assets nach ITIL v4.</p>
         </div>
         <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work')): ?>

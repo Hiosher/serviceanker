@@ -10,7 +10,7 @@
 <div class="card mb-lg border-primary">
     <div class="card-header flex-between bg-light-info">
         <div>
-            <h2>🛡️ Revisor-Prüfcockpit (Revisionssicherer Read-Only-Prüfmodus)</h2>
+            <h2>Revisor-Prüfcockpit (Revisionssicherer Read-Only-Prüfmodus)</h2>
             <p class="text-muted">
                 Vollzugriff auf den unveränderlichen <strong>Append-Only Audit-Trail</strong> nach ITIL v4 und ISO/IEC 20000.
                 Gemäß Sicherheitsrichtlinie besitzt die Revisor-Rolle strikten Lesezugriff ohne operative Schreibrechte.

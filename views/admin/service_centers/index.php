@@ -13,7 +13,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
     <section class="card">
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
             <div>
-                <h2>🏢 Multi-Service-Center (ESM) (<?= count($centers) ?>)</h2>
+                <h2>Multi-Service-Center (ESM) (<?= count($centers) ?>)</h2>
                 <p class="text-muted">Enterprise Service Management: IT, Organisation, Personalwesen (HR) &amp; Fachabteilungen.</p>
             </div>
             <a href="/tickets" class="btn btn-sm btn-outline">🎫 Zur Ticket-Queue</a>
@@ -195,7 +195,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
         <dialog id="dialog-agents-<?= e($c->id) ?>" class="card" style="max-width:560px;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
             <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color);">
                 <div>
-                    <h3 style="margin:0;font-size:1.15rem;">👥 Agent-Zuweisungen: <?= e($c->name) ?></h3>
+                    <h3 style="margin:0;font-size:1.15rem;">Agent-Zuweisungen: <?= e($c->name) ?></h3>
                     <p class="text-muted" style="margin:0;font-size:0.82rem;">Wählen Sie die Mitarbeiter aus, die Tickets in diesem Center bearbeiten dürfen.</p>
                 </div>
                 <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-agents-<?= e($c->id) ?>')">✕</button>
@@ -229,7 +229,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
         <dialog id="dialog-edit-<?= e($c->id) ?>" class="card" style="max-width:560px;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
             <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color);">
                 <div>
-                    <h3 style="margin:0;font-size:1.15rem;">✏️ Service-Center bearbeiten: <?= e($c->name) ?></h3>
+                    <h3 style="margin:0;font-size:1.15rem;">Service-Center bearbeiten: <?= e($c->name) ?></h3>
                 </div>
                 <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-edit-<?= e($c->id) ?>')">✕</button>
             </div>

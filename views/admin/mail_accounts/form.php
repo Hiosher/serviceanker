@@ -12,7 +12,7 @@ $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH
 <div class="container-fluid" style="padding: 1.5rem 0; max-width: 900px; margin: 0 auto;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
         <div>
-            <h2 style="margin: 0;"><?= $isEdit ? '✏️ E-Mail-Postfach bearbeiten' : '➕ Neues E-Mail-Postfach einrichten' ?></h2>
+            <h2 style="margin: 0;"><?= $isEdit ? 'E-Mail-Postfach bearbeiten' : 'Neues E-Mail-Postfach einrichten' ?></h2>
             <p class="text-muted" style="margin: 4px 0 0 0;">
                 Konfiguration für Microsoft 365 (Graph API via OAuth 2.0) oder klassisches IMAP/SMTP (F-005).
             </p>
@@ -172,7 +172,7 @@ $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH
             </div>
             <div class="card-body">
                 <h4 style="font-size: 1rem; margin-top: 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem;">
-                    📥 Eingehende E-Mails (IMAP)
+                    Eingehende E-Mails (IMAP)
                 </h4>
                 <div class="form-grid" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem;">
                     <div class="form-group">
@@ -207,7 +207,7 @@ $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH
                 </div>
 
                 <h4 style="font-size: 1rem; margin-top: 1.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.5rem;">
-                    📤 Ausgehende E-Mails (SMTP)
+                    Ausgehende E-Mails (SMTP)
                 </h4>
                 <div class="form-grid" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem;">
                     <div class="form-group">

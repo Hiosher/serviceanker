@@ -25,7 +25,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <div style="display: flex; align-items: center; gap: 8px;">
                 <a href="/admin/mail" class="text-muted" style="text-decoration: none;">&larr; Zurück zur Übersicht</a>
             </div>
-            <h2 style="margin: 4px 0 0 0;">📊 Mail-Monitor &amp; Queue-Manager</h2>
+            <h2 style="margin: 4px 0 0 0;">Mail-Monitor &amp; Queue-Manager</h2>
             <p class="text-muted" style="margin: 4px 0 0 0;">
                 Live-Überwachung des asynchronen E-Mail-Verkehrs, Störungsdiagnose und manuelle Aktionen (F-006).
             </p>

@@ -9,7 +9,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 <div class="container-fluid" style="padding: 1.5rem 0; max-width: 900px; margin: 0 auto;">
     <div style="margin-bottom: 1.5rem;">
         <a href="/admin/mail" class="text-muted" style="text-decoration: none;">&larr; Zurück zur Übersicht</a>
-        <h2 style="margin: 8px 0 4px 0;">⚙️ Allgemeine Mailing-Einstellungen</h2>
+        <h2 style="margin: 8px 0 4px 0;">Allgemeine Mailing-Einstellungen</h2>
         <p class="text-muted" style="margin: 0;">
             Systemweite Parameter für Rate-Limits, Loop-Protection, Dateianhänge und globale Standardabsender.
         </p>
@@ -20,7 +20,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
         <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
             <h3 style="margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border-color, #e2e8f0); padding-bottom: 0.75rem;">
-                🛡️ Schutz vor Mail-Loops &amp; Rate-Limiting
+                Schutz vor Mail-Loops &amp; Rate-Limiting
             </h3>
 
             <div class="form-group" style="margin-top: 1rem;">
@@ -56,7 +56,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
         <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
             <h3 style="margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border-color, #e2e8f0); padding-bottom: 0.75rem;">
-                📎 Dateianhänge &amp; Globale Limits
+                Dateianhänge &amp; Globale Limits
             </h3>
 
             <div class="form-group" style="margin-top: 1rem;">
@@ -71,7 +71,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
         <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
             <h3 style="margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border-color, #e2e8f0); padding-bottom: 0.75rem;">
-                📮 Globaler Fallback-Absender
+                Globaler Fallback-Absender
             </h3>
             <p class="text-muted" style="font-size: 0.85rem; margin-top: 4px;">
                 Wird verwendet, wenn weder ein Service-Center-Profil noch ein Standard-Outbound-Konto greift.
@@ -105,7 +105,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
         <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
             <h3 style="margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border-color, #e2e8f0); padding-bottom: 0.75rem;">
-                📜 Systemweiter Footer &amp; Disclaimer
+                Systemweiter Footer &amp; Disclaimer
             </h3>
 
             <div class="form-group" style="margin-top: 1rem;">

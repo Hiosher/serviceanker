@@ -22,7 +22,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
         <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
             <h3 style="margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border-color, #e2e8f0); padding-bottom: 0.75rem;">
-                📬 Postfach-Zuweisung (Inbound / Outbound)
+                Postfach-Zuweisung (Inbound / Outbound)
             </h3>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem;">
@@ -74,7 +74,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
         <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
             <h3 style="margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border-color, #e2e8f0); padding-bottom: 0.75rem;">
-                ✍️ Signaturen &amp; Disclaimer
+                Signaturen &amp; Disclaimer
             </h3>
 
             <div class="form-group" style="margin-top: 1rem;">
@@ -96,7 +96,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
         <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
             <h3 style="margin-top: 0; font-size: 1.15rem; border-bottom: 1px solid var(--border-color, #e2e8f0); padding-bottom: 0.75rem;">
-                🤖 Eingangsbestätigung (Auto-Reply)
+                Eingangsbestätigung (Auto-Reply)
             </h3>
 
             <div class="form-group" style="margin-top: 1rem;">

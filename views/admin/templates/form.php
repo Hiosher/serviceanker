@@ -21,7 +21,7 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
 <div class="card" style="max-width:960px;margin:0 auto;">
     <div class="card-header flex-between">
         <div>
-            <h2><?= $isEdit ? '✏️ Vorlage bearbeiten' : '➕ Neue Ticket-Vorlage erstellen' ?></h2>
+            <h2><?= $isEdit ? 'Vorlage bearbeiten' : 'Neue Ticket-Vorlage erstellen' ?></h2>
             <p class="text-muted">
                 Konfigurieren Sie Standard-Werte, Kategorien, Prioritäten und dynamische Formularfelder für Incidents oder Service Requests.
             </p>

@@ -17,7 +17,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 <div class="container-fluid" style="padding: 1.5rem 0;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
         <div>
-            <h2 style="margin: 0;">🔑 Verzeichnisdienst (LDAP / Active Directory)</h2>
+            <h2 style="margin: 0;">Verzeichnisdienst (LDAP / Active Directory)</h2>
             <p class="text-muted" style="margin: 4px 0 0 0;">
                 Zentrale Benutzer-Authentifizierung, Attribut-Synchronisation und Gruppen-zu-Rollen-Mapping (F-003).
             </p>
@@ -81,7 +81,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="tab-connection" class="tab-content active">
             <div class="card">
                 <div class="card-header">
-                    <h3>🔌 Server-Verbindung &amp; Verschlüsselung</h3>
+                    <h3>Server-Verbindung &amp; Verschlüsselung</h3>
                     <p class="text-muted">Geben Sie die Verbindungsdaten zu Ihrem Active Directory oder OpenLDAP Domain Controller an.</p>
                 </div>
                 <div class="card-body">
@@ -150,7 +150,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="tab-service-account" class="tab-content" style="display: none;">
             <div class="card">
                 <div class="card-header">
-                    <h3>👤 Service-Account &amp; Suchbasis</h3>
+                    <h3>Service-Account &amp; Suchbasis</h3>
                     <p class="text-muted">Zugangsdaten zum Durchsuchen des Verzeichnisses sowie Basis-DNs (Distinguished Names).</p>
                 </div>
                 <div class="card-body">
@@ -204,7 +204,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="tab-filters" class="tab-content" style="display: none;">
             <div class="card">
                 <div class="card-header">
-                    <h3>🔍 LDAP-Filter &amp; Attribut-Mapping</h3>
+                    <h3>LDAP-Filter &amp; Attribut-Mapping</h3>
                     <p class="text-muted">Konfiguration der Suchfilter und Feldzuordnungen vom LDAP-Verzeichnis zu ServiceAnker.</p>
                 </div>
                 <div class="card-body">
@@ -266,7 +266,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 
                     <!-- Test-Abfrage Werkzeug -->
                     <div class="card p-3" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
-                        <h4 style="margin-top: 0;">🧪 Attribut-Mapping Testabfrage</h4>
+                        <h4 style="margin-top: 0;">Attribut-Mapping Testabfrage</h4>
                         <p class="text-muted" style="margin-bottom: 0.75rem;">
                             Testen Sie die Attribut-Auflösung mit einem realen Test-Benutzernamen aus Ihrem Verzeichnisdienst.
                         </p>
@@ -292,7 +292,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <div class="card" style="margin-bottom: 1.5rem;">
                 <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
-                        <h3>👥 Gruppen-zu-Rollen-Mapping</h3>
+                        <h3>Gruppen-zu-Rollen-Mapping</h3>
                         <p class="text-muted">Ordnet Verzeichnis-Sicherheitsgruppen automatisch ServiceAnker ITIL-Rollen zu.</p>
                     </div>
                 </div>
@@ -372,7 +372,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <?php if ($canManageLdap): ?>
                 <div class="card">
                     <div class="card-header">
-                        <h4>➕ Neues Gruppen-Mapping hinzufügen</h4>
+                        <h4>Neues Gruppen-Mapping hinzufügen</h4>
                     </div>
                     <div class="card-body">
                         <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 100px; gap: 1rem; align-items: flex-end;">
@@ -411,7 +411,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="tab-sync" class="tab-content" style="display: none;">
             <div class="card">
                 <div class="card-header">
-                    <h3>⚙️ Synchronisationsverhalten &amp; Berechtigungen</h3>
+                    <h3>Synchronisationsverhalten &amp; Berechtigungen</h3>
                     <p class="text-muted">Steuerung des automatischen Benutzer-Imports, Deaktivierungs-Regeln und Standardrolle.</p>
                 </div>
                 <div class="card-body">
@@ -467,7 +467,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     </div>
 
                     <div class="card p-3 mb-3 bg-light" style="border-left: 4px solid #3b82f6;">
-                        <h5 style="margin-top: 0;">⏱️ Automatischer Hintergrundabgleich (Cronjob)</h5>
+                        <h5 style="margin-top: 0;">Automatischer Hintergrundabgleich (Cronjob)</h5>
                         <p style="margin-bottom: 0.5rem; font-size: 0.9rem;">
                             Richten Sie den CLI-Worker auf Ihrem Server ein, um Benutzer periodisch im Hintergrund abzugleichen:
                         </p>

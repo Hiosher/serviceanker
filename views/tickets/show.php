@@ -78,7 +78,7 @@ if ($catalogItem !== null) {
                 <?php if ($ticket->isServiceRequest() && $ticket->customFields !== null && $ticket->customFields !== []): ?>
                     <div class="mt-lg">
                         <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">
-                            🛒 Validierte Service-Katalog-Zusatzfelder
+                            Validierte Service-Katalog-Zusatzfelder
                             <?php if ($ticket->catalogItemName !== null): ?>
                                 (<?= e($ticket->catalogItemName) ?>)
                             <?php endif; ?>
@@ -197,7 +197,7 @@ if ($catalogItem !== null) {
                 <section class="card">
                     <div class="card-header flex-between">
                         <div>
-                            <h2>⏱️ Netto-SLA-Monitor</h2>
+                            <h2>Netto-SLA-Monitor</h2>
                             <p class="text-muted"><?= e($slaMetrics->profile !== null ? $slaMetrics->profile->name : ($ticket->slaProfileName ?? 'Standard-SLA')) ?></p>
                         </div>
                         <span class="badge <?= e($slaMetrics->status->badgeClass()) ?>">
@@ -258,7 +258,7 @@ if ($catalogItem !== null) {
             <?php if (!empty($subtasks)): ?>
                 <section class="card">
                     <div class="card-header">
-                        <h2>📋 Parallele Workflow-Subtasks (<?= e(count($subtasks)) ?>)</h2>
+                        <h2>Parallele Workflow-Subtasks (<?= e(count($subtasks)) ?>)</h2>
                         <p class="text-muted">Automatisch erzeugt durch Event-Dispatcher</p>
                     </div>
                     <div class="form-stack" style="gap:0.5rem;">
@@ -446,7 +446,7 @@ if ($catalogItem !== null) {
             <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters)): ?>
                 <section class="card">
                     <div class="card-header">
-                        <h2>🏢 Center-Transfer (ESM)</h2>
+                        <h2>Center-Transfer (ESM)</h2>
                         <p class="text-muted">An anderes Fach-Service-Center übergeben</p>
                     </div>
                     <form method="post" action="/tickets/<?= e($ticket->id) ?>/transfer-center" class="form-stack">

@@ -14,7 +14,7 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
 <div class="card">
     <div class="card-header flex-between">
         <div>
-            <h2>📋 Vorlagen &amp; Service-Katalog verwalten (<?= count($templates) ?>)</h2>
+            <h2>Vorlagen &amp; Service-Katalog verwalten (<?= count($templates) ?>)</h2>
             <p class="text-muted">
                 Erstellung, Sortierung und Verwaltung standardisierter Vorlagen für Incidents und Service Requests inkl. dynamischer Zusatzfelder.
             </p>

@@ -6,7 +6,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>🛡️ DSGVO-Compliance &amp; Automatisierte Pseudonymisierung</h2>
+            <h2>DSGVO-Compliance &amp; Automatisierte Pseudonymisierung</h2>
             <p class="text-muted">
                 Löschung und datenschutzkonforme Pseudonymisierung von Altdaten nach gesetzlichen Aufbewahrungsfristen.
                 <strong>Wichtig:</strong> Historische KPI- und SLA-Statistiken (Kategorien, Dauer, SLA-Erfüllung) bleiben für das Berichtswesen vollständig erhalten.

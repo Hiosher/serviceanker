@@ -9,7 +9,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>📚 Wissensdatenbank (Knowledge Base &amp; Self-Service)</h2>
+            <h2>Wissensdatenbank (Knowledge Base &amp; Self-Service)</h2>
             <p class="text-muted">Lösungsartikel zur schnellen Selbsthilfe und Senkung des Ticketaufkommens im First-Level-Support (Ticket Deflection).</p>
         </div>
         <?php if ($canManageKb): ?>
