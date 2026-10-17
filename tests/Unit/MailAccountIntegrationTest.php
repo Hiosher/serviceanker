@@ -7,6 +7,8 @@ namespace Tests\Unit;
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
 use App\Core\Crypto;
+use App\Core\Csrf;
+use App\Core\Session;
 use App\DTOs\InboundEmailAttachmentDto;
 use App\DTOs\InboundEmailDto;
 use App\DTOs\MsGraphTokenResponseDto;
@@ -92,6 +94,7 @@ final class MailAccountIntegrationTest
         $this->testAttachmentIngestValidatesMagicBytesAndStoresOutsideWebroot();
         $this->testSmtpQueueRoutingToMsGraphAndServiceCenter();
         $this->testContainerResolutionForMailAccountControllerAndServices();
+        $this->testCsrfHelperAndMailViewsRendering();
 
         echo "[OK] MailAccountIntegrationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -1278,6 +1281,45 @@ final class MailAccountIntegrationTest
 
         $apiController = $container->get(\App\Controllers\Api\MailAccountApiController::class);
         $this->assertTrue($apiController instanceof \App\Controllers\Api\MailAccountApiController, 'MailAccountApiController muss via Container auflösbar sein');
+    }
+
+    private function testCsrfHelperAndMailViewsRendering(): void
+    {
+        // 1. Csrf helper functionality
+        $_SESSION['csrf_token'] = 'test-token-123456';
+        $this->assertSame('test-token-123456', Csrf::token(), 'Csrf::token() muss Session-Token zurückgeben');
+        $this->assertTrue(Csrf::validate('test-token-123456'), 'Csrf::validate() muss für passendes Token true liefern');
+        $this->assertFalse(Csrf::validate('wrong-token'), 'Csrf::validate() muss für falsches Token false liefern');
+        $this->assertFalse(Csrf::validate(null), 'Csrf::validate() muss für null false liefern');
+
+        $fieldHtml = Csrf::tokenField();
+        $this->assertTrue(str_contains($fieldHtml, 'name="_csrf_token"'), 'tokenField muss name="_csrf_token" enthalten');
+        $this->assertTrue(str_contains($fieldHtml, 'value="test-token-123456"'), 'tokenField muss das maskierte Token enthalten');
+
+        // 2. Render views/admin/mail_accounts/form.php without errors (create mode)
+        require_once dirname(__DIR__, 2) . '/app/Core/View.php';
+        $account = null;
+        $serviceCenters = [
+            new ServiceCenter(1, 'it-service', 'IT', 'IT Support', 'IT Support Center', isConfidential: false),
+        ];
+        $isEdit = false;
+        $actionUrl = '/admin/mail-accounts';
+        $providerType = MailProviderType::MS_GRAPH;
+
+        ob_start();
+        require dirname(__DIR__, 2) . '/views/admin/mail_accounts/form.php';
+        $formHtml = (string) ob_get_clean();
+
+        $this->assertTrue(str_contains($formHtml, 'name="_csrf_token"'), 'form.php muss CSRF-Hidden-Input rendern');
+        $this->assertTrue(str_contains($formHtml, 'test-token-123456'), 'form.php muss CSRF-Token-Wert enthalten');
+
+        // 3. Render views/admin/mail_accounts/index.php
+        $accounts = [];
+        ob_start();
+        require dirname(__DIR__, 2) . '/views/admin/mail_accounts/index.php';
+        $indexHtml = (string) ob_get_clean();
+
+        $this->assertTrue(str_contains($indexHtml, 'E-Mail-Postfächer'), 'index.php muss Überschrift enthalten');
     }
 
     private function createDummyMsGraphClient(): MsGraphClientInterface
