@@ -65,6 +65,7 @@ final class Milestone5Test
         $this->testKpiDashboardMetricsCalculation();
         $this->testCsvExportWithUtf8Bom();
         $this->testPrintHtmlExportStructure();
+        $this->testFindAuditLogsForExportQuery();
         $this->testGdprDryRunSimulation();
         $this->testGdprPseudonymizationScrubbingAndIntegrity();
 
@@ -194,6 +195,34 @@ final class Milestone5Test
         $this->assertStringContains('<!DOCTYPE html>', $export->content, 'HTML Doctype enthalten');
         $this->assertStringContains('Revisions- &amp; Compliance-Audit-Trail', $export->content, 'Titel im Druckbericht');
         $this->assertStringContains('ticket_created', $export->content, 'Audit-Aktion in Tabelle');
+    }
+
+    private function testFindAuditLogsForExportQuery(): void
+    {
+        $capturedSql = '';
+
+        $pdoMock = new class($capturedSql) extends PDO {
+            public function __construct(private string &$sqlRef) {}
+            public function prepare(string $query, array $options = []): \PDOStatement|false {
+                $this->sqlRef = $query;
+                throw new \RuntimeException('SQL_CAPTURED');
+            }
+        };
+
+        $repo = new ReportingRepository($pdoMock);
+        try {
+            $repo->findAuditLogsForExport('2026-10-01', '2026-10-17');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('SQL_CAPTURED', $e->getMessage(), 'Abfrage wurde an PDO::prepare übergeben');
+        }
+
+        $this->assertStringContains('al.actor_user_id', $capturedSql, 'Query nutzt actor_user_id statt user_id');
+        $this->assertTrue(!str_contains($capturedSql, 'al.user_id'), 'Query enthält kein fehlerhaftes al.user_id');
+        $this->assertStringContains('al.old_values', $capturedSql, 'Query nutzt al.old_values');
+        $this->assertStringContains('al.new_values', $capturedSql, 'Query nutzt al.new_values');
+        $this->assertStringContains('LEFT JOIN `users` u ON al.actor_user_id = u.id', $capturedSql, 'Query verknüpft actor_user_id mit users.id');
+        $this->assertStringContains(':start_date', $capturedSql, 'Query bindet start_date');
+        $this->assertStringContains(':end_date', $capturedSql, 'Query bindet end_date');
     }
 
     private function testGdprDryRunSimulation(): void
