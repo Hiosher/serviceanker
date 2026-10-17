@@ -89,6 +89,7 @@ final class Milestone4Test
         $this->testKnownErrorDatabaseAndWorkaroundApplication();
         $this->testMasterChildTicketLinkingValidation();
         $this->testControllerRouteParameterSignatures();
+        $this->testCmdbRepositoryPreparedStatementIntegrity();
 
         echo "[OK] Milestone4Test: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -447,6 +448,59 @@ final class Milestone4Test
 
         $cmdbRelParams = $cmdbRef->getMethod('addRelationship')->getParameters();
         $this->assertSame('string', $cmdbRelParams[1]->getType()?->getName(), 'CmdbController::addRelationship 2nd param must be string');
+    }
+
+    private function testCmdbRepositoryPreparedStatementIntegrity(): void
+    {
+        $stmtClass = new class('dummy') extends \PDOStatement {
+            public string $boundSql = '';
+            public array $boundParams = [];
+            public function __construct(string $sql = '') {
+                $this->boundSql = $sql;
+            }
+            public function execute(?array $params = null): bool {
+                $this->boundParams = $params ?? [];
+                preg_match_all('/:([a-zA-Z0-9_]+)/', $this->boundSql, $matches);
+                $placeholders = $matches[1];
+                $counts = array_count_values($placeholders);
+                foreach ($counts as $name => $c) {
+                    if ($c > 1) {
+                        throw new RuntimeException("SQLSTATE[HY093]: Duplicate placeholder :$name in query: {$this->boundSql}");
+                    }
+                }
+                if ($params !== null) {
+                    $keys = array_map(fn($k) => ltrim((string)$k, ':'), array_keys($params));
+                    if (count($placeholders) !== count($keys)) {
+                        throw new RuntimeException("SQLSTATE[HY093]: Parameter count mismatch. Tokens: " . count($placeholders) . ", bound: " . count($keys));
+                    }
+                }
+                return true;
+            }
+            public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed {
+                return false;
+            }
+        };
+
+        $pdo = new class($stmtClass) extends \PDO {
+            public function __construct(private object $templateStmt) {}
+            public function prepare(string $query, array $options = []): \PDOStatement {
+                $cls = get_class($this->templateStmt);
+                return new $cls($query);
+            }
+        };
+
+        $repo = new CmdbRepository($pdo);
+        $rels = $repo->findRelationshipsForCi(3);
+        $this->assertSame([], $rels, 'findRelationshipsForCi executes without duplicate placeholders');
+
+        $cis = $repo->findAll(null, null, 'Server');
+        $this->assertSame([], $cis, 'findAll with search executes without duplicate placeholders');
+
+        $ci = $repo->findById(3);
+        $this->assertSame(null, $ci, 'findById executes without error');
+
+        $byNum = $repo->findByCiNumber('CI-1001');
+        $this->assertSame(null, $byNum, 'findByCiNumber executes without error');
     }
 
     private function createMockAuditLogger(): AuditLoggerService
