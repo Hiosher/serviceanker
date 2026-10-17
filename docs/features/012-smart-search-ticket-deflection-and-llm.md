@@ -1,6 +1,6 @@
 # [F-012] Intelligenter Melder-Einstieg, Ticket-Deflection (KB & Services) & Optionale LLM-Anbindung (Ollama)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Knowledge Management, Service Catalogue Management, Incident Management, Continual Improvement
 * **Verwandte Features:** [`F-001 (Vorlagen & Service-Katalog)`](001-ticket-templates-webgui.md), [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md), [`F-004 (RBAC)`](004-user-role-permission-management.md), [`F-009 (Status-Page & Wartungsfenster)`](009-maintenance-and-status-page.md)
 

@@ -255,6 +255,7 @@ final readonly class TemplateController
             isPublic:                   $request->input('is_public') !== null ? !empty($request->input('is_public')) : true,
             sortOrder:                  (int) $request->input('sort_order', 100),
             defaultServiceCenterId:     $request->input('default_service_center_id') ? (int) $request->input('default_service_center_id') : null,
+            keywords:                   is_string($request->input('keywords')) && trim((string) $request->input('keywords')) !== '' ? trim((string) $request->input('keywords')) : null,
         );
     }
 }

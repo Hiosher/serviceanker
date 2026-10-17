@@ -27,5 +27,6 @@ final readonly class SaveTicketTemplateDto
         public bool $isPublic = true,
         public int $sortOrder = 100,
         public ?int $defaultServiceCenterId = null,
+        public ?string $keywords = null,
     ) {}
 }

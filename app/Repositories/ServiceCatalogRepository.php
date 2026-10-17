@@ -173,6 +173,7 @@ class ServiceCatalogRepository
                 `is_active`,
                 `sort_order`,
                 `default_service_center_id`,
+                `keywords`,
                 `created_at`,
                 `updated_at`
             ) VALUES (
@@ -192,6 +193,7 @@ class ServiceCatalogRepository
                 :is_active,
                 :sort_order,
                 :default_service_center_id,
+                :keywords,
                 :created_at,
                 :updated_at
             )
@@ -214,6 +216,7 @@ class ServiceCatalogRepository
             ':is_active'                    => $item->isActive ? 1 : 0,
             ':sort_order'                   => $item->sortOrder,
             ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
+            ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':created_at'                   => $item->createdAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
@@ -242,6 +245,7 @@ class ServiceCatalogRepository
                 `is_active`                    = :is_active,
                 `sort_order`                   = :sort_order,
                 `default_service_center_id`    = :default_service_center_id,
+                `keywords`                     = :keywords,
                 `updated_at`                   = :updated_at
             WHERE `id` = :id
         ");
@@ -264,6 +268,7 @@ class ServiceCatalogRepository
             ':is_active'                    => $item->isActive ? 1 : 0,
             ':sort_order'                   => $item->sortOrder,
             ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
+            ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
     }
@@ -303,6 +308,128 @@ class ServiceCatalogRepository
     }
 
     /**
+     * Hybride Suche in Service-Katalog-Vorlagen nach Volltext und Schlagwörtern.
+     *
+     * @param list<string> $keywords
+     * @return list<array{
+     *     item: ServiceCatalogItem,
+     *     score: float,
+     *     matched_keywords: list<string>
+     * }>
+     */
+    public function searchWithKeywords(
+        string $query,
+        array $keywords = [],
+        ?int $serviceCenterId = null,
+        int $limit = 5,
+        bool $onlyPublic = true
+    ): array {
+        $cleanQuery = trim($query);
+        $tokens = [];
+
+        if ($this->strLen($cleanQuery) >= 3) {
+            $words = preg_split('/\s+/', $cleanQuery) ?: [];
+            foreach ($words as $w) {
+                $cw = trim($w, " \t\n\r\0\x0B,.-;:_!?\"'");
+                if ($this->strLen($cw) >= 3) {
+                    $tokens[] = $this->strLower($cw);
+                }
+            }
+        }
+
+        foreach ($keywords as $kw) {
+            $ckw = $this->strLower(trim($kw));
+            if ($this->strLen($ckw) >= 2 && !in_array($ckw, $tokens, true)) {
+                $tokens[] = $ckw;
+            }
+        }
+
+        if (empty($tokens)) {
+            return [];
+        }
+
+        $sql = "
+            SELECT *
+            FROM `service_catalog_items`
+            WHERE `is_active` = 1
+        ";
+        $params = [];
+
+        if ($onlyPublic) {
+            $sql .= " AND `is_public` = 1";
+        }
+
+        if ($serviceCenterId !== null) {
+            $sql .= " AND (`default_service_center_id` = :sc_id OR `default_service_center_id` IS NULL)";
+            $params[':sc_id'] = $serviceCenterId;
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $scored = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $item = $this->hydrate($row);
+            $score = 0.0;
+            $matched = [];
+
+            $nameLower        = $this->strLower($item->name);
+            $descriptionLower = $this->strLower($item->description);
+            $categoryLower    = $this->strLower($item->category);
+            $keywordsLower    = $this->strLower($item->keywords ?? '');
+
+            foreach ($tokens as $token) {
+                $tokenMatched = false;
+
+                // Match in Keywords hat die höchste Priorität
+                if ($keywordsLower !== '' && str_contains($keywordsLower, $token)) {
+                    $score += 4.0;
+                    $tokenMatched = true;
+                }
+
+                // Match im Namen
+                if (str_contains($nameLower, $token)) {
+                    $score += 3.0;
+                    $tokenMatched = true;
+                }
+
+                // Match in der Beschreibung
+                if (str_contains($descriptionLower, $token)) {
+                    $score += 1.5;
+                    $tokenMatched = true;
+                }
+
+                // Match in der Kategorie
+                if (str_contains($categoryLower, $token)) {
+                    $score += 1.0;
+                    $tokenMatched = true;
+                }
+
+                if ($tokenMatched) {
+                    $matched[] = $token;
+                }
+            }
+
+            if ($score > 0.0) {
+                $scored[] = [
+                    'item'             => $item,
+                    'score'            => $score,
+                    'matched_keywords' => array_values(array_unique($matched)),
+                ];
+            }
+        }
+
+        usort($scored, static function (array $a, array $b): int {
+            if ($b['score'] === $a['score']) {
+                return $a['item']->sortOrder <=> $b['item']->sortOrder;
+            }
+            return $b['score'] <=> $a['score'] ? -1 : 1;
+        });
+
+        return array_slice($scored, 0, $limit);
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function hydrate(array $row): ServiceCatalogItem
@@ -335,6 +462,17 @@ class ServiceCatalogRepository
             isPublic:                   isset($row['is_public']) ? (bool) $row['is_public'] : true,
             sortOrder:                  isset($row['sort_order']) ? (int) $row['sort_order'] : 100,
             defaultServiceCenterId:     isset($row['default_service_center_id']) ? (int) $row['default_service_center_id'] : null,
+            keywords:                   isset($row['keywords']) && is_string($row['keywords']) ? $row['keywords'] : null,
         );
+    }
+
+    private function strLower(string $str): string
+    {
+        return function_exists('mb_strtolower') ? mb_strtolower($str) : strtolower($str);
+    }
+
+    private function strLen(string $str): int
+    {
+        return function_exists('mb_strlen') ? mb_strlen($str) : strlen($str);
     }
 }

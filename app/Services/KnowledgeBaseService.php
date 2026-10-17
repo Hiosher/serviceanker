@@ -36,14 +36,15 @@ final readonly class KnowledgeBaseService
         try {
             $stmt = $this->pdo->prepare("
                 INSERT INTO `kb_articles`
-                    (`title`, `slug`, `category`, `content`, `solution`, `is_public`, `author_id`, `created_at`, `updated_at`)
+                    (`title`, `slug`, `category`, `keywords`, `content`, `solution`, `is_public`, `author_id`, `created_at`, `updated_at`)
                 VALUES
-                    (:title, :slug, :category, :content, :solution, :is_public, :author_id, UTC_TIMESTAMP(), UTC_TIMESTAMP())
+                    (:title, :slug, :category, :keywords, :content, :solution, :is_public, :author_id, UTC_TIMESTAMP(), UTC_TIMESTAMP())
             ");
             $stmt->execute([
                 ':title'     => $dto->title,
                 ':slug'      => $slug,
                 ':category'  => $dto->category,
+                ':keywords'  => $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
                 ':content'   => $dto->content,
                 ':solution'  => $dto->solution,
                 ':is_public' => $dto->isPublic ? 1 : 0,
@@ -61,6 +62,7 @@ final readonly class KnowledgeBaseService
                 newValues:   [
                     'title'     => $dto->title,
                     'category'  => $dto->category,
+                    'keywords'  => $dto->keywords,
                     'is_public' => $dto->isPublic,
                 ],
                 ipAddress:   '127.0.0.1',

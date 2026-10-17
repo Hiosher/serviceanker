@@ -43,5 +43,6 @@ final readonly class ServiceCatalogItem
         public bool $isPublic = true,
         public int $sortOrder = 100,
         public ?int $defaultServiceCenterId = null,
+        public ?string $keywords = null,
     ) {}
 }

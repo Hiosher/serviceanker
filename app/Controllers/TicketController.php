@@ -141,14 +141,16 @@ final readonly class TicketController
         }
 
         View::render('tickets/create_incident', [
-            'pageTitle'      => 'Neue Störung melden (Incident Management) – ServiceAnker',
-            'impacts'        => Impact::cases(),
-            'urgencies'      => Urgency::cases(),
-            'templates'      => $templates,
-            'categories'     => $allCategories,
-            'serviceCenters' => $activeServiceCenters,
-            'activeBanners'  => $activeBanners,
-            'selectedCi'     => $selectedCi,
+            'pageTitle'          => 'Neue Störung melden (Incident Management) – ServiceAnker',
+            'impacts'            => Impact::cases(),
+            'urgencies'          => Urgency::cases(),
+            'templates'          => $templates,
+            'categories'         => $allCategories,
+            'serviceCenters'     => $activeServiceCenters,
+            'activeBanners'      => $activeBanners,
+            'selectedCi'         => $selectedCi,
+            'initialTitle'       => (string) ($request->query('title') ?? $request->input('title', '')),
+            'initialDescription' => (string) ($request->query('description') ?? $request->input('description', '')),
         ]);
     }
 

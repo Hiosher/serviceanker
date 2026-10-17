@@ -1,0 +1,173 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\DTOs\DeflectionSuggestionDto;
+use App\DTOs\SmartSearchRequestDto;
+use App\DTOs\SmartSearchResponseDto;
+use App\Enums\DeflectionResultType;
+use App\Enums\TicketType;
+use App\Repositories\KnowledgeBaseRepository;
+use App\Repositories\LlmConfigurationRepository;
+use App\Repositories\ServiceCatalogRepository;
+use App\Services\Llm\OllamaClient;
+
+final readonly class SmartSearchService
+{
+    public function __construct(
+        private KnowledgeBaseRepository $kbRepository,
+        private ServiceCatalogRepository $catalogRepository,
+        private LlmConfigurationRepository $llmConfigRepository,
+        private OllamaClient $llmClient,
+    ) {}
+
+    public function search(SmartSearchRequestDto $dto): SmartSearchResponseDto
+    {
+        $query = trim($dto->query);
+        if ($query === '') {
+            return new SmartSearchResponseDto(
+                originalQuery:       '',
+                kbArticles:          [],
+                services:            [],
+                llmEnhanced:         false,
+                detectedIntent:      null,
+                extractedKeywords:   [],
+                fallbackIncidentUrl: '/tickets/create-incident',
+            );
+        }
+
+        // 1. LLM Intent & Keyword Extraction prüfen (falls aktiviert)
+        $config = $this->llmConfigRepository->findConfig();
+        $llmEnhanced = false;
+        $detectedIntent = null;
+        $extractedKeywords = [];
+
+        if ($config !== null && $config->isEnabled) {
+            $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $config);
+            $detectedIntent = $analysis['intent'];
+            $extractedKeywords = $analysis['keywords'];
+            if ($detectedIntent !== null || !empty($extractedKeywords)) {
+                $llmEnhanced = true;
+            }
+        }
+
+        // 2. Parallele SQL-Suche in Wissensdatenbank (KB)
+        $kbResults = $this->kbRepository->searchWithKeywords(
+            query:      $query,
+            keywords:   $extractedKeywords,
+            limit:      $dto->limitKb,
+            onlyPublic: true
+        );
+
+        $kbSuggestions = [];
+        foreach ($kbResults as $r) {
+            /** @var \App\Models\KbArticle $article */
+            $article = $r['article'];
+            $content = $article->solution !== null && trim($article->solution) !== ''
+                ? $article->solution
+                : $article->content;
+            $plainContent = strip_tags($content);
+            $contentLen = function_exists('mb_strlen') ? mb_strlen($plainContent) : strlen($plainContent);
+            $snippet = function_exists('mb_substr') ? mb_substr($plainContent, 0, 160) : substr($plainContent, 0, 160);
+            if ($contentLen > 160) {
+                $snippet .= '...';
+            }
+
+            $kbSuggestions[] = new DeflectionSuggestionDto(
+                type:            DeflectionResultType::KB_ARTICLE,
+                id:              $article->id,
+                title:           $article->title,
+                snippet:         $snippet,
+                category:        $article->category,
+                icon:            DeflectionResultType::KB_ARTICLE->icon(),
+                actionUrl:       '/kb/' . ($article->slug !== '' ? $article->slug : $article->id),
+                score:           (float) $r['score'],
+                matchedKeywords: $r['matched_keywords'],
+            );
+        }
+
+        // 3. Parallele SQL-Suche im Service-Katalog
+        $serviceResults = $this->catalogRepository->searchWithKeywords(
+            query:           $query,
+            keywords:        $extractedKeywords,
+            serviceCenterId: $dto->serviceCenterId,
+            limit:           $dto->limitServices,
+            onlyPublic:      true
+        );
+
+        $serviceSuggestions = [];
+        foreach ($serviceResults as $r) {
+            /** @var \App\Models\ServiceCatalogItem $item */
+            $item = $r['item'];
+            $desc = strip_tags($item->description);
+            $descLen = function_exists('mb_strlen') ? mb_strlen($desc) : strlen($desc);
+            $snippet = function_exists('mb_substr') ? mb_substr($desc, 0, 160) : substr($desc, 0, 160);
+            if ($descLen > 160) {
+                $snippet .= '...';
+            }
+
+            $actionBase = $item->templateType === TicketType::INCIDENT
+                ? '/tickets/create-incident'
+                : '/tickets/create-request';
+            $actionUrl = $actionBase . '?template_id=' . $item->id;
+
+            $serviceSuggestions[] = new DeflectionSuggestionDto(
+                type:            DeflectionResultType::SERVICE_ITEM,
+                id:              $item->id,
+                title:           $item->name,
+                snippet:         $snippet,
+                category:        $item->category,
+                icon:            DeflectionResultType::SERVICE_ITEM->icon(),
+                actionUrl:       $actionUrl,
+                score:           (float) $r['score'],
+                matchedKeywords: $r['matched_keywords'],
+            );
+        }
+
+        // 4. Intent-spezifische Priorisierung:
+        // Wenn das LLM eindeutig einen "service_request" erkennt, erhalten Services einen leichten Ranking-Bonus,
+        // bei "incident" die KB-Artikel.
+        if ($detectedIntent === 'incident') {
+            foreach ($kbSuggestions as $idx => $sug) {
+                $kbSuggestions[$idx] = new DeflectionSuggestionDto(
+                    type:            $sug->type,
+                    id:              $sug->id,
+                    title:           $sug->title,
+                    snippet:         $sug->snippet,
+                    category:        $sug->category,
+                    icon:            $sug->icon,
+                    actionUrl:       $sug->actionUrl,
+                    score:           $sug->score + 1.5,
+                    matchedKeywords: $sug->matchedKeywords,
+                );
+            }
+        } elseif ($detectedIntent === 'service_request') {
+            foreach ($serviceSuggestions as $idx => $sug) {
+                $serviceSuggestions[$idx] = new DeflectionSuggestionDto(
+                    type:            $sug->type,
+                    id:              $sug->id,
+                    title:           $sug->title,
+                    snippet:         $sug->snippet,
+                    category:        $sug->category,
+                    icon:            $sug->icon,
+                    actionUrl:       $sug->actionUrl,
+                    score:           $sug->score + 1.5,
+                    matchedKeywords: $sug->matchedKeywords,
+                );
+            }
+        }
+
+        $fallbackIncidentUrl = '/tickets/create-incident?title=' . rawurlencode($query);
+
+        return new SmartSearchResponseDto(
+            originalQuery:       $query,
+            kbArticles:          $kbSuggestions,
+            services:            $serviceSuggestions,
+            llmEnhanced:         $llmEnhanced,
+            detectedIntent:      $detectedIntent,
+            extractedKeywords:   $extractedKeywords,
+            fallbackIncidentUrl: $fallbackIncidentUrl,
+        );
+    }
+}

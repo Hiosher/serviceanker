@@ -110,6 +110,14 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
                           placeholder="Kurze Erläuterung für Melder und Bearbeiter..."><?= e($item?->description ?? '') ?></textarea>
             </div>
 
+            <div class="form-group">
+                <label for="keywords">Such-Schlagwörter / Tags (kommagetrennt)</label>
+                <input type="text" id="keywords" name="keywords" class="form-control" maxlength="500"
+                       value="<?= e($item?->keywords ?? '') ?>"
+                       placeholder="z. B. maus, tastatur, peripherie, display, vpn, homeoffice">
+                <small class="text-muted">Synonyme und typische Fehlermeldungen für die intelligente Einstiegssuche &amp; Ticket-Deflection.</small>
+            </div>
+
             <div style="display:flex;gap:2rem;margin-top:0.5rem;flex-wrap:wrap;">
                 <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
                     <input type="checkbox" name="is_public" value="1" <?= ($item?->isPublic ?? true) ? 'checked' : '' ?>>

@@ -124,6 +124,7 @@ final readonly class TemplateManagementService
             isPublic:                   $dto->isPublic,
             sortOrder:                  $dto->sortOrder,
             defaultServiceCenterId:     $dto->defaultServiceCenterId,
+            keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
         );
 
         $this->pdo->beginTransaction();
@@ -150,6 +151,7 @@ final readonly class TemplateManagementService
                 isPublic:                   $itemToInsert->isPublic,
                 sortOrder:                  $itemToInsert->sortOrder,
                 defaultServiceCenterId:     $itemToInsert->defaultServiceCenterId,
+                keywords:                   $itemToInsert->keywords,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -223,6 +225,7 @@ final readonly class TemplateManagementService
             isPublic:                   $dto->isPublic,
             sortOrder:                  $dto->sortOrder,
             defaultServiceCenterId:     $dto->defaultServiceCenterId,
+            keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
         );
 
         $this->pdo->beginTransaction();
@@ -453,6 +456,7 @@ final readonly class TemplateManagementService
             'is_active'                    => $item->isActive,
             'sort_order'                   => $item->sortOrder,
             'default_service_center_id'    => $item->defaultServiceCenterId,
+            'keywords'                     => $item->keywords,
         ];
     }
 }

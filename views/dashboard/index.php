@@ -14,6 +14,46 @@ $activeBanners = $activeBanners ?? [];
 
 <?php require dirname(__DIR__) . '/partials/broadcast_banner.php'; ?>
 
+<?php 
+$roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
+$canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleSlug === 'requester';
+?>
+<?php if ($canUseDeflection): ?>
+<section class="card smart-search-card mb-lg" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;padding:2rem 2.5rem;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1),0 8px 10px -6px rgba(0,0,0,0.1);">
+    <div style="max-width:760px;margin:0 auto;text-align:center;">
+        <h1 style="font-size:1.75rem;font-weight:700;margin-bottom:0.5rem;color:#f8fafc;">
+            Wie können wir Ihnen heute helfen?
+        </h1>
+        <p style="color:#94a3b8;font-size:1rem;margin-bottom:1.5rem;">
+            Geben Sie Ihr Anliegen in natürlicher Sprache ein. Wir schlagen Ihnen sofort passende Lösungsanleitungen oder Antragsformulare vor.
+        </p>
+
+        <div class="smart-search-wrapper" style="position:relative;text-align:left;">
+            <div style="position:relative;display:flex;align-items:center;">
+                <span style="position:absolute;left:1.1rem;font-size:1.25rem;color:#64748b;pointer-events:none;">🔍</span>
+                <input type="text" id="smart-search-input" class="form-control" autocomplete="off"
+                       placeholder="z.B. Drucker druckt Streifen, VPN verbindet nicht, Headset bestellen..."
+                       style="width:100%;padding:1rem 1rem 1rem 3.2rem;font-size:1.05rem;border-radius:10px;border:2px solid #334155;background:#0f172a;color:#f8fafc;outline:none;box-shadow:0 4px 6px -1px rgba(0,0,0,0.2);">
+                <span id="smart-search-spinner" style="display:none;position:absolute;right:1.1rem;font-size:1.1rem;">⏳</span>
+            </div>
+
+            <!-- Dropdown Container für Live-Vorschläge -->
+            <div id="smart-search-dropdown" class="card" style="display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:999;background:#ffffff;color:#1e293b;border-radius:10px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2),0 8px 10px -6px rgba(0,0,0,0.2);max-height:520px;overflow-y:auto;border:1px solid #cbd5e1;">
+            </div>
+        </div>
+        
+        <!-- Schnelleinstiegs-Kategorien -->
+        <div style="margin-top:1.25rem;display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;font-size:0.88rem;">
+            <span style="color:#94a3b8;align-self:center;">Häufige Themen:</span>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Passwort zurücksetzen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🔑 Passwort-Reset</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="VPN Verbindung" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🌐 VPN-Zugang</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Hardware bestellen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🛒 Hardware-Bestellung</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Drucker einrichten" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🖨️ Drucker</button>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <div class="grid-stats">
     <div class="card stat-card">
         <div class="stat-label">Offene Incidents (Störungen)</div>

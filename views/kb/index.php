@@ -119,6 +119,12 @@
                 <textarea id="solution" name="solution" class="form-control" rows="5" required placeholder="1. VPN-Client öffnen... 2. Auf Zertifikate klicken..."></textarea>
             </div>
 
+            <div class="form-group">
+                <label for="keywords">Such-Schlagwörter / Synonyme (kommagetrennt)</label>
+                <input type="text" id="keywords" name="keywords" class="form-control" placeholder="z.B. passwort, reset, gesperrt, mfa, token, vpn, zertifikat">
+                <small class="text-muted">Erhöht die Treffergenauigkeit bei der automatischen Ticket-Deflection &amp; Melder-Suche.</small>
+            </div>
+
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-create-article').style.display='none'">Abbrechen</button>
                 <button type="submit" class="btn btn-primary">Artikel veröffentlichen</button>

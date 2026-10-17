@@ -79,6 +79,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php if (\App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
                         <a href="/admin/webhooks" class="nav-link <?= str_starts_with($currentPath, '/admin/webhooks') ? 'active' : '' ?>">Webhooks &amp; Events</a>
                     <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('llm_config.view') || \App\Core\Session::hasPermission('llm_config.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                        <a href="/admin/llm" class="nav-link <?= str_starts_with($currentPath, '/admin/llm') ? 'active' : '' ?>">Smart Search &amp; KI (LLM)</a>
+                    <?php endif; ?>
                 </div>
             </details>
         <?php endif; ?>

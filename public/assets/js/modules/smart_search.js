@@ -1,0 +1,345 @@
+/**
+ * Smart Search & Ticket Deflection (F-012)
+ * Hybride Live-Vorschläge (KB & Katalog) mit Tastaturnavigation und 1-Klick-Feedback
+ */
+
+export function initSmartSearch(
+    inputSelector = '#smart-search-input',
+    dropdownSelector = '#smart-search-dropdown',
+    spinnerSelector = '#smart-search-spinner'
+) {
+    const input = document.querySelector(inputSelector);
+    const dropdown = document.querySelector(dropdownSelector);
+    const spinner = document.querySelector(spinnerSelector);
+
+    if (!input || !dropdown) {
+        return;
+    }
+
+    let debounceTimer = null;
+    let selectedIndex = -1;
+    let currentResults = [];
+    let isTracking = false;
+
+    // Quick Topic Buttons
+    document.querySelectorAll('.quick-topic-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const query = btn.dataset.query || btn.textContent.trim();
+            input.value = query;
+            input.focus();
+            triggerSearch(query);
+        });
+    });
+
+    input.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        const query = input.value.trim();
+
+        if (query.length < 2) {
+            closeDropdown();
+            return;
+        }
+
+        debounceTimer = setTimeout(() => {
+            triggerSearch(query);
+        }, 300);
+    });
+
+    input.addEventListener('keydown', (e) => {
+        const items = dropdown.querySelectorAll('.search-result-item');
+        if (items.length === 0 || dropdown.style.display === 'none') {
+            if (e.key === 'Escape') {
+                closeDropdown();
+            }
+            return;
+        }
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            selectedIndex = (selectedIndex + 1) % items.length;
+            updateSelection(items);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            selectedIndex = (selectedIndex - 1 + items.length) % items.length;
+            updateSelection(items);
+        } else if (e.key === 'Enter') {
+            if (selectedIndex >= 0 && items[selectedIndex]) {
+                e.preventDefault();
+                items[selectedIndex].click();
+            }
+        } else if (e.key === 'Escape') {
+            closeDropdown();
+        }
+    });
+
+    // Klick außerhalb schließt das Dropdown
+    document.addEventListener('click', (e) => {
+        if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+            closeDropdown();
+        }
+    });
+
+    async function triggerSearch(query) {
+        if (spinner) spinner.style.display = 'inline';
+
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const res = await fetch(`/api/smart-search?q=${encodeURIComponent(query)}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-Token': csrfToken
+                }
+            });
+
+            if (!res.ok) {
+                closeDropdown();
+                return;
+            }
+
+            const json = await res.json();
+            if (json.success && json.data) {
+                renderDropdown(json.data, query);
+            } else {
+                closeDropdown();
+            }
+        } catch (err) {
+            console.debug('Smart search error:', err);
+            closeDropdown();
+        } finally {
+            if (spinner) spinner.style.display = 'none';
+        }
+    }
+
+    function renderDropdown(data, query) {
+        const kbArticles = data.kb_articles || [];
+        const services = data.services || [];
+        const hasKb = kbArticles.length > 0;
+        const hasServices = services.length > 0;
+        const fallbackUrl = data.fallback_incident_url || `/tickets/create-incident?title=${encodeURIComponent(query)}`;
+
+        if (!hasKb && !hasServices) {
+            dropdown.innerHTML = `
+                <div style="padding:1.5rem;text-align:center;color:#64748b;">
+                    <p style="margin:0 0 1rem;font-size:0.95rem;">
+                        Keine direkten Wissensartikel oder Katalog-Leistungen für <em>„${escapeHtml(query)}“</em> gefunden.
+                    </p>
+                    <a href="${escapeHtml(fallbackUrl)}" class="btn btn-primary btn-sm search-result-item" style="text-decoration:none;">
+                        🚨 Neue Störung melden (Incident erstellen) &rarr;
+                    </a>
+                </div>
+            `;
+            dropdown.style.display = 'block';
+            selectedIndex = 0;
+            return;
+        }
+
+        let html = '';
+
+        // KI Intent-Hinweis falls erkannt
+        if (data.llm_enhanced && (data.detected_intent || (data.extracted_keywords && data.extracted_keywords.length > 0))) {
+            const intentLabel = data.detected_intent === 'incident' ? 'Störungsmeldung vermutet' : (data.detected_intent === 'service_request' ? 'Service-Bestellung vermutet' : 'Semantisch analysiert');
+            const kwList = data.extracted_keywords && data.extracted_keywords.length > 0 ? data.extracted_keywords.join(', ') : '';
+            html += `
+                <div style="background:#f1f5f9;padding:0.45rem 1rem;border-bottom:1px solid #e2e8f0;font-size:0.78rem;color:#475569;display:flex;justify-content:space-between;align-items:center;">
+                    <span>✨ <strong>KI-Intent:</strong> ${escapeHtml(intentLabel)}</span>
+                    ${kwList ? `<span>Tags: <em>${escapeHtml(kwList)}</em></span>` : ''}
+                </div>
+            `;
+        }
+
+        html += `<div style="display:grid;grid-template-columns:${hasKb && hasServices ? '1fr 1fr' : '1fr'};gap:0;">`;
+
+        // 1. Spalte: Wissensdatenbank (Self-Service)
+        if (hasKb) {
+            html += `
+                <div style="padding:1rem;border-right:${hasKb && hasServices ? '1px solid #e2e8f0' : 'none'};">
+                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
+                        <span>📖</span> Wissensdatenbank (Soforthilfe)
+                    </div>
+                    <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
+            `;
+
+            kbArticles.forEach((art) => {
+                html += `
+                    <div class="search-result-item card" data-type="kb" data-id="${art.id}" style="padding:0.75rem;border:1px solid #e2e8f0;border-radius:6px;transition:all 0.15s;cursor:pointer;background:#fff;"
+                         onclick="window.open('${escapeHtml(art.action_url)}', '_blank')">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
+                            <div style="font-weight:600;font-size:0.95rem;color:#0284c7;">
+                                ${escapeHtml(art.title)} ↗
+                            </div>
+                            <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(art.category || 'KB')}</span>
+                        </div>
+                        <div style="font-size:0.82rem;color:#64748b;margin-top:0.25rem;line-height:1.4;">
+                            ${escapeHtml(art.snippet)}
+                        </div>
+                        <div style="margin-top:0.5rem;padding-top:0.4rem;border-top:1px dashed #f1f5f9;display:flex;justify-content:flex-end;">
+                            <button type="button" class="btn btn-sm btn-outline btn-deflection-resolve" data-kb-id="${art.id}" data-query="${escapeHtml(query)}"
+                                    style="font-size:0.75rem;padding:0.2rem 0.5rem;color:#16a34a;border-color:#bbf7d0;background:#f0fdf4;"
+                                    onclick="event.stopPropagation(); window.ServiceAnkerResolveKb(this, ${art.id}, '${escapeHtml(query)}')">
+                                👍 Das hat mein Problem gelöst!
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `</div></div>`;
+        }
+
+        // 2. Spalte: Service-Katalog-Leistungen
+        if (hasServices) {
+            html += `
+                <div style="padding:1rem;">
+                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
+                        <span>🛒</span> Service-Katalog (Formulare &amp; Bestellungen)
+                    </div>
+                    <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
+            `;
+
+            services.forEach((srv) => {
+                html += `
+                    <div class="search-result-item card" data-type="service" data-id="${srv.id}" style="padding:0.75rem;border:1px solid #e2e8f0;border-radius:6px;transition:all 0.15s;cursor:pointer;background:#fff;"
+                         onclick="window.ServiceAnkerSelectService(${srv.id}, '${escapeHtml(srv.action_url)}', '${escapeHtml(query)}')">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
+                            <div style="font-weight:600;font-size:0.95rem;color:#334155;">
+                                🛒 ${escapeHtml(srv.title)}
+                            </div>
+                            <span class="badge badge-secondary" style="font-size:0.7rem;">${escapeHtml(srv.category || 'Katalog')}</span>
+                        </div>
+                        <div style="font-size:0.82rem;color:#64748b;margin-top:0.25rem;line-height:1.4;">
+                            ${escapeHtml(srv.snippet)}
+                        </div>
+                        <div style="margin-top:0.4rem;font-size:0.78rem;color:#0284c7;font-weight:500;">
+                            Antragsformular ausfüllen &rarr;
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `</div></div>`;
+        }
+
+        html += `</div>`;
+
+        // Footer: 1-Klick-Incident-Fallback
+        html += `
+            <div style="background:#f8fafc;padding:0.85rem 1.25rem;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
+                <span style="color:#64748b;">Nichts Passendes dabei?</span>
+                <a href="${escapeHtml(fallbackUrl)}" class="btn btn-outline btn-sm search-result-item" style="border-color:#cbd5e1;font-weight:600;"
+                   onclick="window.ServiceAnkerTrackIncidentFallback('${escapeHtml(query)}')">
+                    🚨 Weiter zur Störungsmeldung (Incident erstellen) &rarr;
+                </a>
+            </div>
+        `;
+
+        dropdown.innerHTML = html;
+        dropdown.style.display = 'block';
+        selectedIndex = -1;
+    }
+
+    function updateSelection(items) {
+        items.forEach((item, i) => {
+            if (i === selectedIndex) {
+                item.style.borderColor = '#0284c7';
+                item.style.boxShadow = '0 0 0 2px rgba(2,132,199,0.2)';
+                item.scrollIntoView({ block: 'nearest' });
+            } else {
+                item.style.borderColor = '#e2e8f0';
+                item.style.boxShadow = 'none';
+            }
+        });
+    }
+
+    function closeDropdown() {
+        dropdown.innerHTML = '';
+        dropdown.style.display = 'none';
+        selectedIndex = -1;
+    }
+}
+
+// Globale Aktionen für Klicks auf KB, Services und Incident-Fallback
+window.ServiceAnkerResolveKb = async function(btn, kbId, query) {
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Speichere...';
+
+    try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        await fetch('/api/deflection/track', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({
+                _csrf_token: csrfToken,
+                search_query: query,
+                result_action: 'resolved_by_kb',
+                matched_kb_article_id: kbId
+            })
+        });
+
+        const card = btn.closest('.search-result-item');
+        if (card) {
+            card.style.background = '#f0fdf4';
+            card.style.borderColor = '#86efac';
+            card.innerHTML = `
+                <div style="color:#15803d;padding:0.5rem 0;text-align:center;">
+                    <div style="font-size:1.1rem;font-weight:700;">✅ Wunderbar!</div>
+                    <div style="font-size:0.85rem;margin-top:0.25rem;">
+                        Vielen Dank für Ihre Rückmeldung. Es wurde kein Support-Ticket erforderlich.
+                    </div>
+                </div>
+            `;
+        }
+    } catch (e) {
+        console.error('Deflection tracking error:', e);
+        btn.innerHTML = '✅ Gelöst vermerkt';
+    }
+};
+
+window.ServiceAnkerSelectService = async function(serviceId, url, query) {
+    try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        fetch('/api/deflection/track', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({
+                _csrf_token: csrfToken,
+                search_query: query,
+                result_action: 'service_selected',
+                matched_catalog_item_id: serviceId
+            })
+        });
+    } catch (e) {
+        // silent
+    }
+    window.location.href = url;
+};
+
+window.ServiceAnkerTrackIncidentFallback = function(query) {
+    try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        navigator.sendBeacon('/api/deflection/track', new Blob([JSON.stringify({
+            _csrf_token: csrfToken,
+            search_query: query,
+            result_action: 'incident_created'
+        })], { type: 'application/json' }));
+    } catch (e) {
+        // silent
+    }
+};
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}

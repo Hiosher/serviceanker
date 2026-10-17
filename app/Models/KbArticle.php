@@ -21,6 +21,7 @@ final readonly class KbArticle
         public int $helpfulCount,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public ?string $keywords = null,
     ) {}
 
     /**
@@ -49,6 +50,7 @@ final readonly class KbArticle
             helpfulCount: (int) ($data['helpful_count'] ?? 0),
             createdAt: new DateTimeImmutable((string) $data['created_at']),
             updatedAt: new DateTimeImmutable((string) $data['updated_at']),
+            keywords: isset($data['keywords']) && $data['keywords'] !== null ? (string) $data['keywords'] : null,
         );
     }
 }

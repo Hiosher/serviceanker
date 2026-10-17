@@ -83,6 +83,7 @@ final readonly class KnowledgeBaseController
                 solution:  trim((string) $request->input('solution', '')) ?: null,
                 isPublic:  (bool) $request->input('is_public', 1),
                 authorId:  $userId,
+                keywords:  trim((string) $request->input('keywords', '')) ?: null,
             );
 
             $article = $this->kbService->createArticle($dto);
