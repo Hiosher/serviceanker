@@ -41,6 +41,10 @@ $container->singleton(
     \App\Services\Contracts\LdapClientInterface::class,
     static fn(Container $c): \App\Services\Contracts\LdapClientInterface => $c->get(\App\Services\LdapClientService::class)
 );
+$container->singleton(
+    \App\Services\Contracts\MsGraphClientInterface::class,
+    static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
+);
 
 // 4. Gehärtete Session starten & initiales CSRF-Token sicherstellen
 Session::start();

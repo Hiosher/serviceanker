@@ -1,6 +1,6 @@
 # [F-005] Microsoft Graph & Multi-Account E-Mail-Integration (Ingest & Versand via WebGUI)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Implementiert
 * **ITIL v4 Practice:** Service Desk, Incident Management, Service Request Fulfillment, Information Security Management
 * **Verwandte Features:** [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md), [`F-003 (LDAP/LDAPS-Integration)`](003-ldap-integration-webgui.md), [`F-004 (Benutzer- & Rollenverwaltung)`](004-user-role-permission-management.md)
 
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS `mail_accounts` (
     `client_id` VARCHAR(100) NULL COMMENT 'Application (Client) ID der Entra App-Registrierung',
     `client_secret_encrypted` TEXT NULL COMMENT 'AES-256-GCM verschlüsseltes Client Secret',
     `graph_mailbox_upn` VARCHAR(191) NULL COMMENT 'Abweichender UPN oder Object-ID der Shared Mailbox (Standard: email_address)',
-    `graph_Step_folder` VARCHAR(100) NOT NULL DEFAULT 'Inbox' COMMENT 'Abzurufender Mail-Ordner in MS Graph (z.B. Inbox)',
+    `graph_folder` VARCHAR(100) NOT NULL DEFAULT 'Inbox' COMMENT 'Abzurufender Mail-Ordner in MS Graph (z.B. Inbox)',
     `graph_post_action` VARCHAR(30) NOT NULL DEFAULT 'mark_read' COMMENT 'Backed Enum MailPostProcessAction: mark_read, move_to_archive, delete',
     `graph_archive_folder` VARCHAR(100) NULL DEFAULT 'Archive' COMMENT 'Zielordner falls graph_post_action = move_to_archive',
     `cached_access_token_encrypted` TEXT NULL COMMENT 'Optional gecachtes OAuth2 Bearer Token (AES-256-GCM)',

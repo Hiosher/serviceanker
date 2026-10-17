@@ -49,6 +49,10 @@ try {
         EventDispatcher::class,
         static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
     );
+    $container->singleton(
+        \App\Services\Contracts\MsGraphClientInterface::class,
+        static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
+    );
 
     /** @var SmtpQueueService $queueService */
     $queueService = $container->get(SmtpQueueService::class);

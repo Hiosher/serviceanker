@@ -25,5 +25,6 @@ final readonly class MailQueueItem
         public DateTimeImmutable $scheduledAt,
         public ?DateTimeImmutable $sentAt,
         public DateTimeImmutable $createdAt,
+        public ?int $mailAccountId = null,
     ) {}
 }

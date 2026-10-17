@@ -412,6 +412,7 @@ class SlaRepository
         $stmt = $this->pdo->prepare("
             INSERT IGNORE INTO `mail_queue` (
                 `ticket_id`,
+                `mail_account_id`,
                 `recipient_email`,
                 `recipient_name`,
                 `subject`,
@@ -426,6 +427,7 @@ class SlaRepository
                 `created_at`
             ) VALUES (
                 :ticket_id,
+                :mail_account_id,
                 :recipient_email,
                 :recipient_name,
                 :subject,
@@ -443,6 +445,7 @@ class SlaRepository
 
         $stmt->execute([
             ':ticket_id'          => $dto->ticketId,
+            ':mail_account_id'    => $dto->mailAccountId,
             ':recipient_email'    => $dto->recipientEmail,
             ':recipient_name'     => $dto->recipientName,
             ':subject'            => $dto->subject,
@@ -596,9 +599,11 @@ class SlaRepository
         string $actionTaken,
         ?string $suppressionReason,
         DateTimeImmutable $processedAtUtc,
+        ?int $mailAccountId = null,
     ): int {
         $stmt = $this->pdo->prepare("
             INSERT IGNORE INTO `mail_ingest_logs` (
+                `mail_account_id`,
                 `message_id`,
                 `in_reply_to`,
                 `sender_email`,
@@ -608,6 +613,7 @@ class SlaRepository
                 `suppression_reason`,
                 `processed_at`
             ) VALUES (
+                :mail_account_id,
                 :message_id,
                 :in_reply_to,
                 :sender_email,
@@ -620,6 +626,7 @@ class SlaRepository
         ");
 
         $stmt->execute([
+            ':mail_account_id'    => $mailAccountId,
             ':message_id'         => substr(trim($messageId), 0, 255),
             ':in_reply_to'        => $inReplyTo !== null ? substr(trim($inReplyTo), 0, 255) : null,
             ':sender_email'       => strtolower(substr(trim($senderEmail), 0, 191)),
@@ -836,6 +843,7 @@ class SlaRepository
                 ? new DateTimeImmutable((string) $row['sent_at'], $this->utc)
                 : null,
             createdAt:       new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            mailAccountId:   isset($row['mail_account_id']) ? (int) $row['mail_account_id'] : null,
         );
     }
 }

@@ -49,10 +49,14 @@ try {
         EventDispatcher::class,
         static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
     );
+    $container->singleton(
+        \App\Services\Contracts\MsGraphClientInterface::class,
+        static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
+    );
 
     /** @var ImapIngestService $ingestService */
     $ingestService = $container->get(ImapIngestService::class);
-    $result        = $ingestService->pollMailbox();
+    $result        = $ingestService->pollAllActiveMailboxes();
 
     echo sprintf(
         "[%s UTC] [OK] cron_mail_ingest: %d Mails abgerufen | %d neue Tickets | %d Thread-Antworten | %d Loop/Duplikat-Filter.%s",

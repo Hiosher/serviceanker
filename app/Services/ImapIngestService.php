@@ -4,30 +4,40 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Crypto;
 use App\Core\Env;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\CreateIncidentDto;
 use App\DTOs\InboundEmailDto;
 use App\Enums\Impact;
+use App\Enums\MailPostProcessAction;
+use App\Enums\MailProviderType;
+use App\Enums\MailSyncStatus;
 use App\Enums\TicketStatus;
 use App\Enums\Urgency;
+use App\Models\MailAccount;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Repositories\MailAccountRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
+use App\Services\Contracts\MsGraphClientInterface;
 use DateTimeZone;
+use Throwable;
 
 /**
- * Intelligentes IMAP-E-Mail-Gateway mit mehrstufiger Loop-Protection & Thread-Matching (Meilenstein 3).
+ * Intelligentes E-Mail-Gateway mit mehrstufiger Loop-Protection, Multi-Account & Thread-Matching (F-005).
  *
  * Funktionen:
  * 1. Idempotente Duplikatprüfung anhand der RFC-5322 `Message-ID`.
  * 2. Mehrstufiger Loop-Schutz (RFC 3834 `Auto-Submitted`, `Precedence`, `X-Auto-Response-Suppress`,
- *    Mailer-Daemon/No-Reply-Filter sowie Rate-Limiting pro Absenderadresse gegen Mail-Stürme).
+ *    Mailer-Daemon/No-Reply-Filter sowie Schutz aller konfigurierten mail_accounts).
  * 3. Intelligentes Thread-Matching über Ticket-Tags im Betreff (`[INC-2026-00001]`, `[SRQ-2026-00002]`)
  *    oder `In-Reply-To` / `References` Header.
- * 4. Automatische Anlage von Kommentaren (inkl. Auto-Resume aus `pending_customer`) oder neuen Incidents.
+ * 4. Automatische Zuordnung zu Ziel-Service-Center und Standard-Kategorie.
+ * 5. Speicherung von E-Mail-Dateianhängen außerhalb von public/ via AttachmentService.
+ * 6. Unterstützung für Microsoft Graph (OAuth 2.0) und klassisches IMAP/SMTP.
  */
 final readonly class ImapIngestService
 {
@@ -40,6 +50,10 @@ final readonly class ImapIngestService
         private SlaRepository $slaRepository,
         private UserRepository $userRepository,
         private ClockInterface $clock,
+        private ?MailAccountRepository $mailAccountRepository = null,
+        private ?MailAccountService $mailAccountService = null,
+        private ?MsGraphClientInterface $msGraphClient = null,
+        private ?AttachmentService $attachmentService = null,
     ) {}
 
     /**
@@ -59,12 +73,16 @@ final readonly class ImapIngestService
             $normalizedHeaders[strtolower(trim((string) $k))] = strtolower(trim((string) $v));
         }
 
-        $cleanSender = strtolower(trim($senderEmail));
-        $ownFrom     = strtolower((string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'));
+        $cleanSender         = strtolower(trim($senderEmail));
+        $ownFrom             = strtolower((string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'));
+        $configuredAddresses = (isset($this->mailAccountRepository) && $this->mailAccountRepository !== null)
+            ? $this->mailAccountRepository->getAllConfiguredEmailAddresses()
+            : [];
 
         // 1. Eigene Systemadresse oder typische System-/Daemon-Absender blockieren
         if (
             $cleanSender === $ownFrom
+            || in_array($cleanSender, $configuredAddresses, true)
             || str_starts_with($cleanSender, 'mailer-daemon@')
             || str_starts_with($cleanSender, 'postmaster@')
             || str_starts_with($cleanSender, 'noreply@')
@@ -140,7 +158,7 @@ final readonly class ImapIngestService
     }
 
     /**
-     * Verarbeitet eine einzelne eingehende E-Mail (aus IMAP oder Test-Harness) idempotent.
+     * Verarbeitet eine einzelne eingehende E-Mail (aus MS Graph oder IMAP) idempotent.
      *
      * @return array{action: string, ticketId: ?int, reason: ?string}
      */
@@ -177,6 +195,7 @@ final readonly class ImapIngestService
                 actionTaken:       'suppressed_loop_header',
                 suppressionReason: $loopCheck['reason'],
                 processedAtUtc:    $nowUtc,
+                mailAccountId:     $email->mailAccountId,
             );
 
             return [
@@ -207,6 +226,7 @@ final readonly class ImapIngestService
                 actionTaken:       'suppressed_rate_limit',
                 suppressionReason: $reason,
                 processedAtUtc:    $nowUtc,
+                mailAccountId:     $email->mailAccountId,
             );
 
             return [
@@ -229,7 +249,7 @@ final readonly class ImapIngestService
 
         // 6a. Wenn ein offenes Ticket gefunden wurde -> Öffentlichen Kommentar anhängen (inkl. Auto-Resume aus Pending)
         if ($matchedTicket !== null && $matchedTicket->status !== TicketStatus::CLOSED) {
-            $this->ticketService->addComment(new AddTicketCommentDto(
+            $comment = $this->ticketService->addComment(new AddTicketCommentDto(
                 ticketId:   $matchedTicket->id,
                 authorId:   $senderUser->id,
                 authorRole: $senderUser->role,
@@ -240,6 +260,19 @@ final readonly class ImapIngestService
                 userAgent:  'CLI/ImapIngestService',
             ));
 
+            if (!empty($email->attachments) && isset($this->attachmentService) && $this->attachmentService !== null) {
+                foreach ($email->attachments as $att) {
+                    $this->attachmentService->storeRawAttachment(
+                        ticketId:         $matchedTicket->id,
+                        commentId:        $comment->id,
+                        uploadedByUserId: $senderUser->id,
+                        originalFilename: $att->fileName,
+                        contentBytes:     $att->contentBytes,
+                        isInternal:       false,
+                    );
+                }
+            }
+
             $this->slaRepository->insertIngestLog(
                 messageId:         $messageId,
                 inReplyTo:         $email->inReplyTo,
@@ -249,6 +282,7 @@ final readonly class ImapIngestService
                 actionTaken:       'comment_added',
                 suppressionReason: null,
                 processedAtUtc:    $nowUtc,
+                mailAccountId:     $email->mailAccountId,
             );
 
             return [
@@ -264,17 +298,34 @@ final readonly class ImapIngestService
             $cleanSubject = 'E-Mail-Störungsmeldung: ' . ($cleanSubject !== '' ? $cleanSubject : 'Ohne Betreff');
         }
 
+        $category = !empty($email->defaultCategory) ? $email->defaultCategory : 'E-Mail & Kommunikation';
+        $targetServiceCenterId = $email->targetServiceCenterId;
+
         $ticket = $this->ticketService->createIncident(new CreateIncidentDto(
-            title:       function_exists('mb_substr') ? mb_substr($cleanSubject, 0, 250) : substr($cleanSubject, 0, 250),
-            description: "[E-Mail-Import von {$email->fromName} <{$email->fromEmail}>]\n\n" . $cleanBody,
-            category:    'E-Mail & Kommunikation',
-            impact:      Impact::MEDIUM,
-            urgency:     Urgency::MEDIUM,
-            requesterId: $senderUser->id,
-            attachment:  null,
-            ipAddress:   '127.0.0.1',
-            userAgent:   'CLI/ImapIngestService',
+            title:           function_exists('mb_substr') ? mb_substr($cleanSubject, 0, 250) : substr($cleanSubject, 0, 250),
+            description:     "[E-Mail-Import von {$email->fromName} <{$email->fromEmail}>]\n\n" . $cleanBody,
+            category:        $category,
+            impact:          Impact::MEDIUM,
+            urgency:         Urgency::MEDIUM,
+            requesterId:     $senderUser->id,
+            attachment:      null,
+            ipAddress:       '127.0.0.1',
+            userAgent:       'CLI/ImapIngestService',
+            serviceCenterId: $targetServiceCenterId,
         ));
+
+        if (!empty($email->attachments) && isset($this->attachmentService) && $this->attachmentService !== null) {
+            foreach ($email->attachments as $att) {
+                $this->attachmentService->storeRawAttachment(
+                    ticketId:         $ticket->id,
+                    commentId:        null,
+                    uploadedByUserId: $senderUser->id,
+                    originalFilename: $att->fileName,
+                    contentBytes:     $att->contentBytes,
+                    isInternal:       false,
+                );
+            }
+        }
 
         $this->ticketRepository->updateExternalMessageId($ticket->id, $messageId);
 
@@ -287,6 +338,7 @@ final readonly class ImapIngestService
             actionTaken:       'ticket_created',
             suppressionReason: null,
             processedAtUtc:    $nowUtc,
+            mailAccountId:     $email->mailAccountId,
         );
 
         return [
@@ -294,6 +346,238 @@ final readonly class ImapIngestService
             'ticketId' => $ticket->id,
             'reason'   => null,
         ];
+    }
+
+    /**
+     * Pollt alle aktiven E-Mail-Postfächer (MS Graph und IMAP) sowie optional den .env-Fallback.
+     *
+     * @return array{polled: int, created: int, commented: int, suppressed: int}
+     */
+    public function pollAllActiveMailboxes(): array
+    {
+        $totals = ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
+
+        $accounts = $this->mailAccountRepository?->findAllActiveForIngest() ?? [];
+        foreach ($accounts as $account) {
+            $res = $this->pollAccount($account);
+            $totals['polled']     += $res['polled'];
+            $totals['created']    += $res['created'];
+            $totals['commented']  += $res['commented'];
+            $totals['suppressed'] += $res['suppressed'];
+        }
+
+        // Falls keine accounts konfiguriert sind, Legacy-.env-IMAP prüfen
+        $envHost = trim((string) Env::get('IMAP_HOST', ''));
+        if ($envHost !== '' && empty($accounts)) {
+            $res = $this->pollMailbox();
+            $totals['polled']     += $res['polled'];
+            $totals['created']    += $res['created'];
+            $totals['commented']  += $res['commented'];
+            $totals['suppressed'] += $res['suppressed'];
+        }
+
+        return $totals;
+    }
+
+    /**
+     * Pollt ein bestimmtes MailAccount (MS Graph oder IMAP).
+     *
+     * @return array{polled: int, created: int, commented: int, suppressed: int}
+     */
+    public function pollAccount(MailAccount $account): array
+    {
+        if ($account->providerType === MailProviderType::MS_GRAPH) {
+            return $this->pollMsGraphAccount($account);
+        }
+
+        return $this->pollImapAccount($account);
+    }
+
+    private function pollMsGraphAccount(MailAccount $account): array
+    {
+        $stats = ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
+
+        if ($this->mailAccountService === null || $this->msGraphClient === null) {
+            return $stats;
+        }
+
+        try {
+            $accessToken = $this->mailAccountService->getValidAccessToken($account);
+            $upn         = $account->getEffectiveMailboxUpn();
+            $folder      = $account->graphFolder;
+
+            $messages = $this->msGraphClient->fetchUnreadMessages($accessToken, $upn, $folder, 25);
+
+            foreach ($messages as $msg) {
+                $stats['polled']++;
+
+                // Nachricht mit Account-Informationen anreichern
+                $enrichedMsg = new InboundEmailDto(
+                    messageId:             $msg->messageId,
+                    inReplyTo:             $msg->inReplyTo,
+                    references:            $msg->references,
+                    fromEmail:             $msg->fromEmail,
+                    fromName:              $msg->fromName,
+                    subject:               $msg->subject,
+                    bodyText:              $msg->bodyText,
+                    headers:               $msg->headers,
+                    receivedAt:            $msg->receivedAt,
+                    mailAccountId:         $account->id,
+                    targetServiceCenterId: $account->targetServiceCenterId,
+                    defaultCategory:       $account->defaultCategory,
+                    attachments:           $account->importAttachments ? $msg->attachments : [],
+                );
+
+                $result = $this->processInboundEmail($enrichedMsg);
+
+                if ($result['action'] === 'ticket_created') {
+                    $stats['created']++;
+                } elseif ($result['action'] === 'comment_added') {
+                    $stats['commented']++;
+                } else {
+                    $stats['suppressed']++;
+                }
+
+                // Post-Processing-Aktion (mark_read, move_to_archive, delete)
+                $graphMsgId = $msg->headers['x-graph-message-id'] ?? null;
+                if ($graphMsgId !== null && $graphMsgId !== '') {
+                    try {
+                        if ($account->graphPostAction === MailPostProcessAction::MARK_READ) {
+                            $this->msGraphClient->markAsRead($accessToken, $upn, $graphMsgId);
+                        } elseif ($account->graphPostAction === MailPostProcessAction::MOVE_TO_ARCHIVE) {
+                            $archiveFolder = $account->graphArchiveFolder ?? 'Archive';
+                            $this->msGraphClient->moveToFolder($accessToken, $upn, $graphMsgId, $archiveFolder);
+                        } elseif ($account->graphPostAction === MailPostProcessAction::DELETE) {
+                            $this->msGraphClient->deleteMessage($accessToken, $upn, $graphMsgId);
+                        }
+                    } catch (Throwable) {
+                        // Fehlgeschlagenes Post-Processing soll den Ingest nicht abbringen
+                    }
+                }
+            }
+
+            $msgSummary = sprintf(
+                '%d Mails abgerufen (%d neue Tickets, %d Antworten, %d gefiltert)',
+                $stats['polled'],
+                $stats['created'],
+                $stats['commented'],
+                $stats['suppressed']
+            );
+
+            $this->mailAccountRepository?->updatePollStatus(
+                id:          $account->id,
+                status:      MailSyncStatus::SUCCESS,
+                message:     $msgSummary,
+                polledAtUtc: $this->clock->now(),
+            );
+        } catch (Throwable $e) {
+            $this->mailAccountRepository?->updatePollStatus(
+                id:          $account->id,
+                status:      MailSyncStatus::FAILED,
+                message:     $e->getMessage(),
+                polledAtUtc: $this->clock->now(),
+            );
+        }
+
+        return $stats;
+    }
+
+    private function pollImapAccount(MailAccount $account): array
+    {
+        $stats = ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
+
+        if (empty($account->imapHost) || empty($account->imapUsername) || !function_exists('imap_open')) {
+            return $stats;
+        }
+
+        $secrets = $this->mailAccountRepository?->findRawSecretsById($account->id);
+        $password = !empty($secrets['imap_password_encrypted'])
+            ? Crypto::decrypt($secrets['imap_password_encrypted'])
+            : '';
+
+        $flags = match ($account->imapEncryption) {
+            'ssl'      => '/imap/ssl',
+            'starttls' => '/imap/tls',
+            default    => '/imap/notls',
+        };
+
+        $mailboxStr = sprintf('{%s:%d%s}INBOX', $account->imapHost, $account->imapPort ?? 993, $flags);
+        $inbox = @imap_open($mailboxStr, $account->imapUsername, $password ?? '');
+        if ($inbox === false) {
+            $this->mailAccountRepository?->updatePollStatus(
+                id:          $account->id,
+                status:      MailSyncStatus::FAILED,
+                message:     'IMAP-Verbindung fehlgeschlagen: ' . (imap_last_error() ?: 'Unbekannter Fehler'),
+                polledAtUtc: $this->clock->now(),
+            );
+            return $stats;
+        }
+
+        try {
+            $msgNumbers = imap_search($inbox, 'UNSEEN') ?: [];
+            foreach ($msgNumbers as $msgNum) {
+                $stats['polled']++;
+                $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
+                $overview   = imap_headerinfo($inbox, (int) $msgNum);
+                $body       = (string) imap_fetchbody($inbox, (int) $msgNum, '1');
+
+                $parsedHeaders = $this->parseRawHeaderLines($rawHeaders);
+                $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
+                    ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
+                    : 'requester@serviceanker.local';
+                $fromName      = isset($overview->from[0]->personal)
+                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->from[0]->personal) : (string) $overview->from[0]->personal)
+                    : $fromEmail;
+                $subject       = isset($overview->subject)
+                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->subject) : (string) $overview->subject)
+                    : 'E-Mail-Meldung';
+                $messageId     = (string) ($overview->message_id ?? ('<imap-' . $msgNum . '-' . time() . '@local>'));
+                $inReplyTo     = isset($overview->in_reply_to) ? (string) $overview->in_reply_to : null;
+                $references    = isset($overview->references) ? (string) $overview->references : null;
+
+                $result = $this->processInboundEmail(new InboundEmailDto(
+                    messageId:             $messageId,
+                    inReplyTo:             $inReplyTo,
+                    references:            $references,
+                    fromEmail:             $fromEmail,
+                    fromName:              $fromName,
+                    subject:               $subject,
+                    bodyText:              quoted_printable_decode($body),
+                    headers:               $parsedHeaders,
+                    mailAccountId:         $account->id,
+                    targetServiceCenterId: $account->targetServiceCenterId,
+                    defaultCategory:       $account->defaultCategory,
+                ));
+
+                if ($result['action'] === 'ticket_created') {
+                    $stats['created']++;
+                } elseif ($result['action'] === 'comment_added') {
+                    $stats['commented']++;
+                } else {
+                    $stats['suppressed']++;
+                }
+
+                imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
+            }
+
+            $this->mailAccountRepository?->updatePollStatus(
+                id:          $account->id,
+                status:      MailSyncStatus::SUCCESS,
+                message:     sprintf('%d Mails verarbeitet', $stats['polled']),
+                polledAtUtc: $this->clock->now(),
+            );
+        } catch (Throwable $e) {
+            $this->mailAccountRepository?->updatePollStatus(
+                id:          $account->id,
+                status:      MailSyncStatus::FAILED,
+                message:     $e->getMessage(),
+                polledAtUtc: $this->clock->now(),
+            );
+        } finally {
+            imap_close($inbox);
+        }
+
+        return $stats;
     }
 
     /**
@@ -337,10 +621,10 @@ final readonly class ImapIngestService
                     ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
                     : 'requester@serviceanker.local';
                 $fromName      = isset($overview->from[0]->personal)
-                    ? imap_utf8((string) $overview->from[0]->personal)
+                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->from[0]->personal) : (string) $overview->from[0]->personal)
                     : $fromEmail;
                 $subject       = isset($overview->subject)
-                    ? imap_utf8((string) $overview->subject)
+                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->subject) : (string) $overview->subject)
                     : 'E-Mail-Meldung';
                 $messageId     = (string) ($overview->message_id ?? ('<imap-' . $msgNum . '-' . time() . '@local>'));
                 $inReplyTo     = isset($overview->in_reply_to) ? (string) $overview->in_reply_to : null;

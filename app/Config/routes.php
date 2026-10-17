@@ -130,3 +130,17 @@ $router->post('/admin/service-centers/{id}/agents', [ServiceCenterController::cl
 
 // F-002 API: Asynchrone Ticket-Übergabe an anderes Service-Center (Transfer)
 $router->post('/api/tickets/{id}/transfer-center', [TicketApiController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center']);
+
+// F-005: Multi-Account & MS Graph E-Mail-Integration
+$router->get('/admin/mail-accounts', [\App\Controllers\Admin\MailAccountController::class, 'index'], [AuthMiddleware::class, 'can:mail_account.view']);
+$router->get('/admin/mail-accounts/create', [\App\Controllers\Admin\MailAccountController::class, 'create'], [AuthMiddleware::class, 'can:mail_account.manage']);
+$router->post('/admin/mail-accounts', [\App\Controllers\Admin\MailAccountController::class, 'store'], [AuthMiddleware::class, 'can:mail_account.manage']);
+$router->get('/admin/mail-accounts/{id}/edit', [\App\Controllers\Admin\MailAccountController::class, 'edit'], [AuthMiddleware::class, 'can:mail_account.manage']);
+$router->post('/admin/mail-accounts/{id}', [\App\Controllers\Admin\MailAccountController::class, 'update'], [AuthMiddleware::class, 'can:mail_account.manage']);
+$router->post('/admin/mail-accounts/{id}/toggle', [\App\Controllers\Admin\MailAccountController::class, 'toggle'], [AuthMiddleware::class, 'can:mail_account.manage']);
+$router->post('/admin/mail-accounts/{id}/delete', [\App\Controllers\Admin\MailAccountController::class, 'delete'], [AuthMiddleware::class, 'can:mail_account.manage']);
+
+// F-005 API: Asynchrone Graph-Diagnose & Sofort-Ingest
+$router->post('/api/admin/mail-accounts/test-connection', [\App\Controllers\Api\MailAccountApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:mail_account.manage']);
+$router->post('/api/admin/mail-accounts/{id}/send-test', [\App\Controllers\Api\MailAccountApiController::class, 'sendTest'], [AuthMiddleware::class, 'can:mail_account.manage']);
+$router->post('/api/admin/mail-accounts/{id}/poll-now', [\App\Controllers\Api\MailAccountApiController::class, 'pollNow'], [AuthMiddleware::class, 'can:mail_account.manage']);

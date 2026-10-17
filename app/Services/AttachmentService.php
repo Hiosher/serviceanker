@@ -130,6 +130,62 @@ class AttachmentService
     }
 
     /**
+     * Speichert einen Dateianhang aus Rohdaten (z. B. aus Microsoft Graph E-Mail-Ingest)
+     * mit Magic-Byte-Prüfung und Ablage außerhalb von public/.
+     */
+    public function storeRawAttachment(
+        int $ticketId,
+        ?int $commentId,
+        int $uploadedByUserId,
+        string $originalFilename,
+        string $contentBytes,
+        bool $isInternal = false,
+    ): ?TicketAttachment {
+        $sizeBytes = strlen($contentBytes);
+        if ($sizeBytes <= 0 || $sizeBytes > self::MAX_FILE_SIZE_BYTES) {
+            return null;
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo->buffer($contentBytes);
+
+        if (!is_string($detectedMime) || !isset(self::ALLOWED_MIME_TYPES[$detectedMime])) {
+            return null;
+        }
+
+        $extension = self::ALLOWED_MIME_TYPES[$detectedMime];
+        $uuidFilename = $this->generateUuidV4() . '.' . $extension;
+
+        if (!is_dir($this->storageDir) && !mkdir($this->storageDir, 0775, true) && !is_dir($this->storageDir)) {
+            throw new RuntimeException('Verzeichnis für Dateianhänge konnte nicht erstellt werden.');
+        }
+
+        $destinationPath = rtrim($this->storageDir, '/') . '/' . $uuidFilename;
+        if (file_put_contents($destinationPath, $contentBytes) === false) {
+            throw new RuntimeException('Dateianhang konnte nicht im sicheren Speicher abgelegt werden.');
+        }
+
+        chmod($destinationPath, 0640);
+        $sha256Hash = hash('sha256', $contentBytes);
+        $sanitizedOriginalName = $this->sanitizeOriginalFilename($originalFilename, $extension);
+
+        $attachmentId = $this->ticketRepository->insertAttachment(
+            ticketId:           $ticketId,
+            commentId:          $commentId,
+            uploadedByUserId:   $uploadedByUserId,
+            originalFilename:   $sanitizedOriginalName,
+            storedUuidFilename: $uuidFilename,
+            mimeType:           $detectedMime,
+            sizeBytes:          $sizeBytes,
+            sha256Hash:         $sha256Hash,
+            isInternal:         $isInternal,
+            nowUtc:             $this->clock->now(),
+        );
+
+        return $this->ticketRepository->findAttachmentById($attachmentId);
+    }
+
+    /**
      * Gibt den absoluten Dateipfad außerhalb von public/ zurück (inkl. Path-Traversal-Schutz).
      */
     public function resolveAbsoluteFilePath(TicketAttachment $attachment): string

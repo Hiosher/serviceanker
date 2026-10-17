@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\SaveMailAccountDto;
+use App\Enums\MailPostProcessAction;
+use App\Enums\MailProviderType;
+use App\Exceptions\ValidationException;
+use App\Repositories\ServiceCenterRepository;
+use App\Services\MailAccountService;
+use Throwable;
+
+final readonly class MailAccountController
+{
+    public function __construct(
+        private MailAccountService $mailAccountService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $accounts       = $this->mailAccountService->getAllAccounts();
+        $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
+
+        View::render('admin/mail_accounts/index', [
+            'pageTitle'      => 'E-Mail-Postfächer & Microsoft Graph – ServiceAnker',
+            'accounts'       => $accounts,
+            'serviceCenters' => $serviceCenters,
+        ]);
+    }
+
+    public function create(Request $request): void
+    {
+        $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
+
+        View::render('admin/mail_accounts/form', [
+            'pageTitle'      => 'Neues E-Mail-Postfach einrichten – ServiceAnker',
+            'account'        => null,
+            'serviceCenters' => $serviceCenters,
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $userId    = (int) (Session::get('user_id') ?? 1);
+        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+
+        try {
+            $dto = $this->extractDtoFromRequest($request);
+            $this->mailAccountService->saveAccount(
+                dto:       $dto,
+                userId:    $userId,
+                ipAddress: $ipAddress,
+                userAgent: $userAgent,
+            );
+
+            Session::flash('success', "E-Mail-Postfach '{$dto->name}' wurde erfolgreich eingerichtet.");
+            Response::redirect('/admin/mail-accounts');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/mail-accounts/create');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern des Postfachs: ' . $e->getMessage());
+            Response::redirect('/admin/mail-accounts/create');
+        }
+    }
+
+    public function edit(Request $request): void
+    {
+        $id      = (int) $request->param('id');
+        $account = $this->mailAccountService->getAccountById($id);
+
+        if ($account === null) {
+            Response::abort($request, 404, 'E-Mail-Postfach wurde nicht gefunden.');
+        }
+
+        $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
+
+        View::render('admin/mail_accounts/form', [
+            'pageTitle'      => "E-Mail-Postfach '{$account->name}' bearbeiten – ServiceAnker",
+            'account'        => $account,
+            'serviceCenters' => $serviceCenters,
+        ]);
+    }
+
+    public function update(Request $request): void
+    {
+        $id        = (int) $request->param('id');
+        $userId    = (int) (Session::get('user_id') ?? 1);
+        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+
+        try {
+            $dto = $this->extractDtoFromRequest($request);
+            $this->mailAccountService->saveAccount(
+                dto:         $dto,
+                existingId:  $id,
+                userId:      $userId,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            );
+
+            Session::flash('success', "E-Mail-Postfach '{$dto->name}' wurde erfolgreich aktualisiert.");
+            Response::redirect('/admin/mail-accounts');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect("/admin/mail-accounts/{$id}/edit");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Aktualisieren des Postfachs: ' . $e->getMessage());
+            Response::redirect("/admin/mail-accounts/{$id}/edit");
+        }
+    }
+
+    public function toggle(Request $request): void
+    {
+        $id        = (int) $request->param('id');
+        $field     = (string) $request->input('field', 'is_ingest_enabled');
+        $userId    = (int) (Session::get('user_id') ?? 1);
+        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+
+        try {
+            $this->mailAccountService->toggleStatus($id, $field, $userId, $ipAddress, $userAgent);
+            Session::flash('success', 'Status erfolgreich aktualisiert.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Ändern des Status: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/mail-accounts');
+    }
+
+    public function delete(Request $request): void
+    {
+        $id        = (int) $request->param('id');
+        $userId    = (int) (Session::get('user_id') ?? 1);
+        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+
+        try {
+            $this->mailAccountService->deleteAccount($id, $userId, $ipAddress, $userAgent);
+            Session::flash('success', 'E-Mail-Postfach wurde erfolgreich gelöscht.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Löschen des Postfachs: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/mail-accounts');
+    }
+
+    private function extractDtoFromRequest(Request $request): SaveMailAccountDto
+    {
+        $providerType = MailProviderType::tryFrom((string) $request->input('provider_type', 'ms_graph'))
+            ?? MailProviderType::MS_GRAPH;
+
+        $graphPostAction = MailPostProcessAction::tryFrom((string) $request->input('graph_post_action', 'mark_read'))
+            ?? MailPostProcessAction::MARK_READ;
+
+        $targetServiceCenterId = (int) $request->input('target_service_center_id', 1);
+        $defaultCategory       = trim((string) $request->input('default_category', 'E-Mail & Kommunikation'));
+
+        return new SaveMailAccountDto(
+            name:                  trim((string) $request->input('name', '')),
+            emailAddress:          trim((string) $request->input('email_address', '')),
+            fromName:              trim((string) $request->input('from_name', 'ServiceAnker Service Desk')),
+            providerType:          $providerType,
+            targetServiceCenterId: $targetServiceCenterId > 0 ? $targetServiceCenterId : 1,
+            defaultCategory:       $defaultCategory !== '' ? $defaultCategory : 'E-Mail & Kommunikation',
+            tenantId:              trim((string) $request->input('tenant_id', '')) ?: null,
+            clientId:              trim((string) $request->input('client_id', '')) ?: null,
+            clientSecret:          trim((string) $request->input('client_secret', '')) ?: null,
+            graphMailboxUpn:       trim((string) $request->input('graph_mailbox_upn', '')) ?: null,
+            graphFolder:           trim((string) $request->input('graph_folder', 'Inbox')) ?: 'Inbox',
+            graphPostAction:       $graphPostAction,
+            graphArchiveFolder:    trim((string) $request->input('graph_archive_folder', 'Archive')) ?: 'Archive',
+            imapHost:              trim((string) $request->input('imap_host', '')) ?: null,
+            imapPort:              $request->input('imap_port') !== null ? (int) $request->input('imap_port') : 993,
+            imapEncryption:        trim((string) $request->input('imap_encryption', 'ssl')),
+            imapUsername:          trim((string) $request->input('imap_username', '')) ?: null,
+            imapPassword:          trim((string) $request->input('imap_password', '')) ?: null,
+            smtpHost:              trim((string) $request->input('smtp_host', '')) ?: null,
+            smtpPort:              $request->input('smtp_port') !== null ? (int) $request->input('smtp_port') : 587,
+            smtpEncryption:        trim((string) $request->input('smtp_encryption', 'starttls')),
+            smtpUsername:          trim((string) $request->input('smtp_username', '')) ?: null,
+            smtpPassword:          trim((string) $request->input('smtp_password', '')) ?: null,
+            isIngestEnabled:       $request->has('is_ingest_enabled'),
+            isOutboundEnabled:     $request->has('is_outbound_enabled'),
+            isDefaultOutbound:     $request->has('is_default_outbound'),
+            importAttachments:     $request->has('import_attachments'),
+        );
+    }
+}

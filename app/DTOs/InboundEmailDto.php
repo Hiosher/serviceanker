@@ -9,6 +9,7 @@ final readonly class InboundEmailDto
 {
     /**
      * @param array<string, string> $headers Normalisierte Header (lowercase key => value)
+     * @param list<InboundEmailAttachmentDto> $attachments
      */
     public function __construct(
         public string $messageId,
@@ -20,5 +21,9 @@ final readonly class InboundEmailDto
         public string $bodyText,
         public array $headers = [],
         public ?DateTimeImmutable $receivedAt = null,
+        public ?int $mailAccountId = null,
+        public ?int $targetServiceCenterId = null,
+        public string $defaultCategory = 'E-Mail & Kommunikation',
+        public array $attachments = [],
     ) {}
 }

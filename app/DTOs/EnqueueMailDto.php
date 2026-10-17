@@ -14,5 +14,6 @@ final readonly class EnqueueMailDto
         public string $eventName,
         public string $messageIdHeader,
         public ?string $inReplyToHeader = null,
+        public ?int $mailAccountId = null,
     ) {}
 }
