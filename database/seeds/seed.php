@@ -139,6 +139,7 @@ try {
         ['slug' => 'audit.view',             'module' => 'audit',  'description' => 'Revisionssicheren Audit-Trail durchsuchen und prüfen'],
         ['slug' => 'user.view',              'module' => 'admin',  'description' => 'Benutzer- und Rollenverzeichnis einsehen'],
         ['slug' => 'user.manage',            'module' => 'admin',  'description' => 'Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen'],
+        ['slug' => 'role.manage',            'module' => 'admin',  'description' => 'Rollen und Berechtigungs-Matrix verwalten'],
         ['slug' => 'system.settings',        'module' => 'admin',  'description' => 'Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten'],
         ['slug' => 'gdpr.execute',           'module' => 'admin',  'description' => 'DSGVO-Pseudonymisierung für Altdaten ausführen'],
     ];

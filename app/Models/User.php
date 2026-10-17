@@ -28,6 +28,10 @@ final readonly class User
         public ?DateTimeImmutable $lastLoginAt,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public string $authSource = 'local',
+        public bool $mustChangePassword = false,
+        public ?DateTimeImmutable $deactivatedAt = null,
+        public ?int $deactivatedByUserId = null,
     ) {}
 
     public function fullName(): string
@@ -38,5 +42,10 @@ final readonly class User
     public function isLocked(DateTimeImmutable $nowUtc): bool
     {
         return $this->lockedUntil !== null && $this->lockedUntil > $nowUtc;
+    }
+
+    public function isManagedExternally(): bool
+    {
+        return $this->authSource === 'ldap';
     }
 }

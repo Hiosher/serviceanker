@@ -13,11 +13,12 @@ final readonly class CreateUserRequestDto
         public string $plainPassword,
         public string $firstName,
         public string $lastName,
-        public UserRole $role,
-        public ?string $department,
-        public ?string $phone,
-        public int $actorUserId,
-        public string $ipAddress,
-        public string $userAgent,
+        public UserRole $role = UserRole::REQUESTER,
+        public ?string $department = null,
+        public ?string $phone = null,
+        public int $actorUserId = 0,
+        public string $ipAddress = '',
+        public string $userAgent = '',
+        public ?int $roleId = null,
     ) {}
 }

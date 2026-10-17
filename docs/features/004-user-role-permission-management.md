@@ -1,6 +1,6 @@
 # [F-004] Erweiterte Benutzer-, Rollen- & Berechtigungsverwaltung (RBAC-Administration)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Umgesetzt
 * **ITIL v4 Practice:** Workforce & Talent Management, Information Security Management, Service Desk
 * **Verwandte Features:** [`F-003 (LDAP/LDAPS-Integration)`](003-ldap-integration-webgui.md), [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md), [`F-001 (Vorlagen-Verwaltung)`](001-ticket-templates-webgui.md)
 
@@ -246,11 +246,11 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, CSRF, Output-Escaping)
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Strikte Typisierung:** Alle neuen Klassen und DTOs nutzen `declare(strict_types=1);` und `readonly class`.
-- [ ] **Revisionssicherheit:** Jede Änderung an Benutzern, Rollen oder Berechtigungen erzeugt atomar in derselben Transaktion einen `audit_logs`-Eintrag mit `old_values` und `new_values`.
-- [ ] **Kein Hard-Delete:** Benutzer können ausschließlich deaktiviert werden (`is_active = 0`); Foreign-Key-Beziehungen bleiben vollständig gewahrt.
-- [ ] **Lockout-Schutz:** Der letzte aktive Systemadministrator kann sich weder selbst deaktivieren noch seine Admin-Rolle entziehen.
-- [ ] **Systemrollen-Schutz:** Die 6 Systemrollen können weder gelöscht noch in ihrem Slug umbenannt werden.
-- [ ] **Custom-Rollen Löschschutz:** Eine Rolle kann nur gelöscht werden, wenn keine Benutzer mehr mit ihr verknüpft sind.
-- [ ] **LDAP-Kompatibilität (F-003):** Für `auth_source === 'ldap'` ist die Kennwortbearbeitung gesperrt; Service-Methoden (`UserService::deactivateUser()`) sind für den LDAP-Sync wiederverwendbar.
-- [ ] **Unit- & Integrationstests:** Tests für `UserService`, `RoleService`, Lockout-Schutz und Ticket-Reassignment erfolgreich.
+- [x] **Strikte Typisierung:** Alle neuen Klassen und DTOs nutzen `declare(strict_types=1);` und `readonly class`.
+- [x] **Revisionssicherheit:** Jede Änderung an Benutzern, Rollen oder Berechtigungen erzeugt atomar in derselben Transaktion einen `audit_logs`-Eintrag mit `old_values` und `new_values`.
+- [x] **Kein Hard-Delete:** Benutzer können ausschließlich deaktiviert werden (`is_active = 0`); Foreign-Key-Beziehungen bleiben vollständig gewahrt.
+- [x] **Lockout-Schutz:** Der letzte aktive Systemadministrator kann sich weder selbst deaktivieren noch seine Admin-Rolle entziehen.
+- [x] **Systemrollen-Schutz:** Die 6 Systemrollen können weder gelöscht noch in ihrem Slug umbenannt werden.
+- [x] **Custom-Rollen Löschschutz:** Eine Rolle kann nur gelöscht werden, wenn keine Benutzer mehr mit ihr verknüpft sind.
+- [x] **LDAP-Kompatibilität (F-003):** Für `auth_source === 'ldap'` ist die Kennwortbearbeitung gesperrt; Service-Methoden (`UserService::deactivateUser()`) sind für den LDAP-Sync wiederverwendbar.
+- [x] **Unit- & Integrationstests:** Tests für `UserService`, `RoleService`, Lockout-Schutz und Ticket-Reassignment erfolgreich.

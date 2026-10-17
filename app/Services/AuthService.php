@@ -194,9 +194,9 @@ final readonly class AuthService
             ]);
         }
 
-        $roleId = $this->userRepository->findRoleIdByRole($dto->role);
+        $roleId = $dto->roleId ?? $this->userRepository->findRoleIdByRole($dto->role);
         if ($roleId === null) {
-            throw new RuntimeException("Rolle '{$dto->role->value}' nicht in der Datenbank gefunden.");
+            throw new RuntimeException("Rolle nicht in der Datenbank gefunden.");
         }
 
         $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;

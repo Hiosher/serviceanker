@@ -9,7 +9,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
 
-final readonly class UserRepository
+class UserRepository
 {
     private DateTimeZone $utc;
 
@@ -25,7 +25,9 @@ final readonly class UserRepository
             SELECT
                 u.*,
                 r.`slug` AS `role_slug`,
-                r.`name` AS `role_name`
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
             FROM `users` u
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
             WHERE u.`username` = :username OR u.`email` = :email
@@ -46,7 +48,9 @@ final readonly class UserRepository
             SELECT
                 u.*,
                 r.`slug` AS `role_slug`,
-                r.`name` AS `role_name`
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
             FROM `users` u
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
             WHERE u.`id` = :id
@@ -67,7 +71,9 @@ final readonly class UserRepository
             SELECT
                 u.*,
                 r.`slug` AS `role_slug`,
-                r.`name` AS `role_name`
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
             FROM `users` u
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
             ORDER BY u.`id` ASC
@@ -92,12 +98,14 @@ final readonly class UserRepository
             SELECT
                 u.*,
                 r.`slug` AS `role_slug`,
-                r.`name` AS `role_name`
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
             FROM `users` u
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
             WHERE u.`is_active` = 1
               AND u.`is_anonymized` = 0
-              AND r.`slug` IN ('agent', 'teamlead', 'admin')
+              AND (r.`slug` IN ('agent', 'teamlead', 'admin') OR r.`base_role` IN ('agent', 'teamlead', 'admin'))
             ORDER BY u.`first_name` ASC, u.`last_name` ASC
         ");
 
@@ -107,6 +115,61 @@ final readonly class UserRepository
         }
 
         return $staff;
+    }
+
+    /**
+     * @return list<User>
+     */
+    public function findByFilters(
+        ?bool $isActive = null,
+        ?int $roleId = null,
+        ?string $authSource = null,
+        ?string $search = null
+    ): array {
+        $sql = "
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE 1=1
+        ";
+        $params = [];
+
+        if ($isActive !== null) {
+            $sql .= " AND u.`is_active` = :is_active";
+            $params[':is_active'] = $isActive ? 1 : 0;
+        }
+
+        if ($roleId !== null && $roleId > 0) {
+            $sql .= " AND u.`role_id` = :role_id";
+            $params[':role_id'] = $roleId;
+        }
+
+        if ($authSource !== null && $authSource !== '') {
+            $sql .= " AND u.`auth_source` = :auth_source";
+            $params[':auth_source'] = $authSource;
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $sql .= " AND (u.`username` LIKE :q OR u.`email` LIKE :q OR u.`first_name` LIKE :q OR u.`last_name` LIKE :q OR u.`department` LIKE :q)";
+            $params[':q'] = '%' . trim($search) . '%';
+        }
+
+        $sql .= " ORDER BY u.`id` ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $users = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $users[] = $this->hydrate($row);
+        }
+
+        return $users;
     }
 
     /**
@@ -150,6 +213,22 @@ final readonly class UserRepository
         return (int) $stmt->fetchColumn() > 0;
     }
 
+    public function existsByUsernameOrEmailExceptUser(string $username, string $email, int $excludeUserId): bool
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*) FROM `users`
+            WHERE (`username` = :username OR `email` = :email)
+              AND `id` != :exclude_id
+        ");
+        $stmt->execute([
+            ':username'   => $username,
+            ':email'      => $email,
+            ':exclude_id' => $excludeUserId,
+        ]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
     public function insert(
         int $roleId,
         string $username,
@@ -159,13 +238,15 @@ final readonly class UserRepository
         string $lastName,
         ?string $department,
         ?string $phone,
-        DateTimeImmutable $nowUtc
+        DateTimeImmutable $nowUtc,
+        string $authSource = 'local'
     ): int {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
         $stmt = $this->pdo->prepare("
             INSERT INTO `users` (
                 `role_id`,
+                `auth_source`,
                 `username`,
                 `email`,
                 `password_hash`,
@@ -178,6 +259,7 @@ final readonly class UserRepository
                 `updated_at`
             ) VALUES (
                 :role_id,
+                :auth_source,
                 :username,
                 :email,
                 :password_hash,
@@ -193,6 +275,7 @@ final readonly class UserRepository
 
         $stmt->execute([
             ':role_id'       => $roleId,
+            ':auth_source'   => $authSource,
             ':username'      => $username,
             ':email'         => $email,
             ':password_hash' => $passwordHash,
@@ -205,6 +288,135 @@ final readonly class UserRepository
         ]);
 
         return (int) $this->pdo->lastInsertId();
+    }
+
+    public function updateProfileAndRole(
+        int $userId,
+        string $username,
+        string $email,
+        string $firstName,
+        string $lastName,
+        int $roleId,
+        ?string $department,
+        ?string $phone,
+        ?string $passwordHash,
+        bool $mustChangePassword,
+        DateTimeImmutable $nowUtc
+    ): void {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        if ($passwordHash !== null && $passwordHash !== '') {
+            $stmt = $this->pdo->prepare("
+                UPDATE `users`
+                SET `username` = :username,
+                    `email` = :email,
+                    `first_name` = :first_name,
+                    `last_name` = :last_name,
+                    `role_id` = :role_id,
+                    `department` = :department,
+                    `phone` = :phone,
+                    `password_hash` = :password_hash,
+                    `must_change_password` = :must_change_password,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':username'             => $username,
+                ':email'                => $email,
+                ':first_name'           => $firstName,
+                ':last_name'            => $lastName,
+                ':role_id'              => $roleId,
+                ':department'           => $department,
+                ':phone'                => $phone,
+                ':password_hash'        => $passwordHash,
+                ':must_change_password' => $mustChangePassword ? 1 : 0,
+                ':updated_at'           => $timestamp,
+                ':id'                   => $userId,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                UPDATE `users`
+                SET `username` = :username,
+                    `email` = :email,
+                    `first_name` = :first_name,
+                    `last_name` = :last_name,
+                    `role_id` = :role_id,
+                    `department` = :department,
+                    `phone` = :phone,
+                    `must_change_password` = :must_change_password,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':username'             => $username,
+                ':email'                => $email,
+                ':first_name'           => $firstName,
+                ':last_name'            => $lastName,
+                ':role_id'              => $roleId,
+                ':department'           => $department,
+                ':phone'                => $phone,
+                ':must_change_password' => $mustChangePassword ? 1 : 0,
+                ':updated_at'           => $timestamp,
+                ':id'                   => $userId,
+            ]);
+        }
+    }
+
+    public function setUserActiveStatus(
+        int $userId,
+        bool $isActive,
+        ?int $actorUserId,
+        DateTimeImmutable $nowUtc
+    ): void {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `is_active` = :is_active,
+                `deactivated_at` = :deactivated_at,
+                `deactivated_by_user_id` = :deactivated_by_user_id,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':is_active'              => $isActive ? 1 : 0,
+            ':deactivated_at'         => $isActive ? null : $timestamp,
+            ':deactivated_by_user_id' => $isActive ? null : $actorUserId,
+            ':updated_at'             => $timestamp,
+            ':id'                     => $userId,
+        ]);
+    }
+
+    public function countActiveAdmins(): int
+    {
+        $stmt = $this->pdo->query("
+            SELECT COUNT(DISTINCT u.`id`)
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`is_active` = 1
+              AND u.`is_anonymized` = 0
+              AND (r.`slug` = 'admin' OR r.`base_role` = 'admin')
+        ");
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function reassignOpenTickets(int $fromUserId, ?int $toUserId): int
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `assigned_agent_id` = :to_user_id
+            WHERE `assigned_agent_id` = :from_user_id
+              AND `status` NOT IN ('resolved', 'closed')
+        ");
+
+        $stmt->execute([
+            ':to_user_id'   => $toUserId,
+            ':from_user_id' => $fromUserId,
+        ]);
+
+        return $stmt->rowCount();
     }
 
     public function updateFailedLoginState(
@@ -252,18 +464,22 @@ final readonly class UserRepository
      */
     private function hydrate(array $row): User
     {
+        $roleEnum = UserRole::tryFrom((string) $row['role_slug'])
+            ?? (isset($row['base_role']) ? UserRole::tryFrom((string) $row['base_role']) : null)
+            ?? UserRole::REQUESTER;
+
         return new User(
             id:                  (int) $row['id'],
             roleId:              (int) $row['role_id'],
-            role:                UserRole::from((string) $row['role_slug']),
+            role:                $roleEnum,
             roleName:            (string) $row['role_name'],
             username:            (string) $row['username'],
             email:               (string) $row['email'],
             passwordHash:        (string) $row['password_hash'],
             firstName:           (string) $row['first_name'],
             lastName:            (string) $row['last_name'],
-            department:          isset($row['department']) ? (string) $row['department'] : null,
-            phone:               isset($row['phone']) ? (string) $row['phone'] : null,
+            department:          isset($row['department']) && $row['department'] !== '' ? (string) $row['department'] : null,
+            phone:               isset($row['phone']) && $row['phone'] !== '' ? (string) $row['phone'] : null,
             isActive:            (bool) $row['is_active'],
             isAnonymized:        (bool) $row['is_anonymized'],
             anonymizedAt:        !empty($row['anonymized_at'])
@@ -278,6 +494,14 @@ final readonly class UserRepository
                 : null,
             createdAt:           new DateTimeImmutable((string) $row['created_at'], $this->utc),
             updatedAt:           new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+            authSource:          (string) ($row['auth_source'] ?? 'local'),
+            mustChangePassword:  (bool) ($row['must_change_password'] ?? 0),
+            deactivatedAt:       !empty($row['deactivated_at'])
+                ? new DateTimeImmutable((string) $row['deactivated_at'], $this->utc)
+                : null,
+            deactivatedByUserId: !empty($row['deactivated_by_user_id'])
+                ? (int) $row['deactivated_by_user_id']
+                : null,
         );
     }
 }

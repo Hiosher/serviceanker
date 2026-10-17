@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Controllers\Admin\GdprController;
+use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\UserController;
 use App\Controllers\Api\CollisionController;
@@ -80,3 +81,13 @@ $router->post('/admin/sla/profiles', [SlaProfileController::class, 'updateProfil
 $router->post('/admin/sla/holidays', [SlaProfileController::class, 'storeHoliday'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/users', [UserController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/users', [UserController::class, 'store'], [AuthMiddleware::class, 'can:user.manage']);
+$router->get('/admin/users/{id}/edit', [UserController::class, 'edit'], [AuthMiddleware::class, 'can:user.manage']);
+$router->post('/admin/users/{id}/edit', [UserController::class, 'update'], [AuthMiddleware::class, 'can:user.manage']);
+$router->post('/admin/users/{id}/toggle-active', [UserController::class, 'toggleActive'], [AuthMiddleware::class, 'can:user.manage']);
+
+// F-004: Rollen- & Berechtigungsverwaltung
+$router->get('/admin/roles', [RoleController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
+$router->post('/admin/roles', [RoleController::class, 'store'], [AuthMiddleware::class, 'can:role.manage']);
+$router->get('/admin/roles/{id}/permissions', [RoleController::class, 'editPermissions'], [AuthMiddleware::class, 'can:user.view']);
+$router->post('/admin/roles/{id}/permissions', [RoleController::class, 'updatePermissions'], [AuthMiddleware::class, 'can:role.manage']);
+$router->post('/admin/roles/{id}/delete', [RoleController::class, 'delete'], [AuthMiddleware::class, 'can:role.manage']);

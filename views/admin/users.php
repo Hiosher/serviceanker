@@ -1,16 +1,71 @@
 <?php
 /**
  * @var list<\App\Models\User> $users
- * @var list<\App\Enums\UserRole> $roles
+ * @var list<\App\Models\Role> $roles
+ * @var list<\App\Models\User> $assignableStaff
+ * @var array{is_active: string, role_id: string, auth_source: string, q: string} $filters
  */
 $canManageUsers = \App\Core\Session::hasPermission('user.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 ?>
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <h2>Filter &amp; Suche</h2>
+        <p class="text-muted">Benutzerliste nach Status, Rolle, Authentifizierungsquelle oder Name/E-Mail filtern.</p>
+    </div>
+    <form method="get" action="/admin/users" class="filter-bar">
+        <div class="form-group" style="flex: 1; min-width: 180px;">
+            <label for="filter-q">Suchbegriff</label>
+            <input type="text" id="filter-q" name="q" class="form-control" placeholder="Name, E-Mail, Abteilung..." value="<?= e($filters['q']) ?>">
+        </div>
+
+        <div class="form-group" style="min-width: 150px;">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="is_active" class="form-control">
+                <option value="">Alle Status</option>
+                <option value="1" <?= $filters['is_active'] === '1' ? 'selected' : '' ?>>Nur Aktive</option>
+                <option value="0" <?= $filters['is_active'] === '0' ? 'selected' : '' ?>>Nur Deaktivierte</option>
+            </select>
+        </div>
+
+        <div class="form-group" style="min-width: 160px;">
+            <label for="filter-role">Rolle</label>
+            <select id="filter-role" name="role_id" class="form-control">
+                <option value="">Alle Rollen</option>
+                <?php foreach ($roles as $r): ?>
+                    <option value="<?= e($r->id) ?>" <?= $filters['role_id'] === (string) $r->id ? 'selected' : '' ?>>
+                        <?= e($r->name) ?> <?= $r->isSystem ? '(System)' : '(Custom)' ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group" style="min-width: 150px;">
+            <label for="filter-auth">Authentifizierung</label>
+            <select id="filter-auth" name="auth_source" class="form-control">
+                <option value="">Alle Quellen</option>
+                <option value="local" <?= $filters['auth_source'] === 'local' ? 'selected' : '' ?>>Lokal</option>
+                <option value="ldap" <?= $filters['auth_source'] === 'ldap' ? 'selected' : '' ?>>LDAP / AD</option>
+            </select>
+        </div>
+
+        <div class="filter-actions" style="margin-bottom: 2px;">
+            <button type="submit" class="btn btn-primary">Filtern</button>
+            <a href="/admin/users" class="btn btn-outline">Zurücksetzen</a>
+        </div>
+    </form>
+</div>
+
 <div class="grid-admin-users">
     <section class="card">
-        <div class="card-header">
-            <h2>Benutzerverzeichnis &amp; ITIL-Rollenzuweisung</h2>
-            <p class="text-muted">Übersicht aller registrierten Konten, Sicherheitsstatus und letzten Anmeldungen.</p>
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h2>Benutzerverzeichnis (<?= count($users) ?>)</h2>
+                <p class="text-muted">Übersicht aller Konten mit Authentifizierungsquelle, Rollen und Status.</p>
+            </div>
+            <?php if (\App\Core\Session::hasPermission('user.view')): ?>
+                <a href="/admin/roles" class="btn btn-sm btn-outline">🛡️ Rollen &amp; Berechtigungen</a>
+            <?php endif; ?>
         </div>
 
         <div class="table-responsive">
@@ -20,14 +75,25 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                         <th>ID</th>
                         <th>Benutzer</th>
                         <th>E-Mail &amp; Abteilung</th>
-                        <th>ITIL-Rolle</th>
+                        <th>Rolle</th>
+                        <th>Quelle</th>
                         <th>Status</th>
                         <th>Letzter Login</th>
+                        <?php if ($canManageUsers): ?>
+                            <th style="text-align: right;">Aktionen</th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($users as $u): ?>
+                    <?php if ($users === []): ?>
                         <tr>
+                            <td colspan="<?= $canManageUsers ? '8' : '7' ?>" class="text-center text-muted" style="padding: 2rem;">
+                                Keine Benutzer gefunden, die den Filterkriterien entsprechen.
+                            </td>
+                        </tr>
+                    <?php endif; ?>
+                    <?php foreach ($users as $u): ?>
+                        <tr class="<?= !$u->isActive ? 'table-row-muted' : '' ?>">
                             <td class="text-mono">#<?= e($u->id) ?></td>
                             <td>
                                 <strong><?= e($u->fullName()) ?></strong>
@@ -39,12 +105,24 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                             </td>
                             <td>
                                 <span class="badge <?= $u->role === \App\Enums\UserRole::REVISOR ? 'badge-revisor' : 'badge-permission' ?>">
-                                    <?= e($u->role->label()) ?>
+                                    <?= e($u->roleName) ?>
                                 </span>
+                            </td>
+                            <td>
+                                <?php if ($u->isManagedExternally()): ?>
+                                    <span class="badge" style="background: #e0e7ff; color: #3730a3;" title="Über LDAP/Active Directory synchronisiert">LDAP</span>
+                                <?php else: ?>
+                                    <span class="badge" style="background: #f1f5f9; color: #475569;" title="Lokales Konto">Lokal</span>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php if (!$u->isActive): ?>
                                     <span class="badge badge-danger">Deaktiviert</span>
+                                    <?php if ($u->deactivatedAt): ?>
+                                        <div class="text-muted" style="font-size: 0.72rem; margin-top: 2px;">
+                                            <?= e(\App\Core\View::formatLocal($u->deactivatedAt, 'd.m.Y')) ?>
+                                        </div>
+                                    <?php endif; ?>
                                 <?php elseif ($u->failedLoginAttempts > 0): ?>
                                     <span class="badge badge-warning">Aktiv (<?= e($u->failedLoginAttempts) ?> Fehlversuche)</span>
                                 <?php else: ?>
@@ -56,6 +134,26 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                     ? e(\App\Core\View::formatLocal($u->lastLoginAt, 'd.m.Y H:i'))
                                     : '<span class="text-muted">Noch nie</span>' ?>
                             </td>
+                            <?php if ($canManageUsers): ?>
+                                <td style="text-align: right; white-space: nowrap;">
+                                    <a href="/admin/users/<?= e($u->id) ?>/edit" class="btn btn-sm btn-outline" title="Stammdaten &amp; Rolle bearbeiten">
+                                        ✏️ Bearbeiten
+                                    </a>
+                                    <?php if ($u->isActive): ?>
+                                        <button type="button" class="btn btn-sm btn-outline text-danger" onclick="openDeactivateModal(<?= e($u->id) ?>, '<?= e(addslashes($u->fullName())) ?>')" title="Konto deaktivieren &amp; Tickets übergeben">
+                                            🚫 Deaktivieren
+                                        </button>
+                                    <?php else: ?>
+                                        <form method="post" action="/admin/users/<?= e($u->id) ?>/toggle-active" style="display: inline-block;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="deactivate" value="0">
+                                            <button type="submit" class="btn btn-sm btn-outline" style="color: var(--success);" onclick="return confirm('Benutzerkonto wirklich reaktivieren?');">
+                                                ✅ Reaktivieren
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -75,12 +173,12 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
 
             <div class="form-group">
                 <label for="username">Benutzername *</label>
-                <input type="text" id="username" name="username" class="form-control" required minlength="3" maxlength="50">
+                <input type="text" id="username" name="username" class="form-control" required minlength="3" maxlength="50" placeholder="z.B. max.mustermann">
             </div>
 
             <div class="form-group">
                 <label for="email">E-Mail-Adresse *</label>
-                <input type="email" id="email" name="email" class="form-control" required>
+                <input type="email" id="email" name="email" class="form-control" required placeholder="max.mustermann@firma.de">
             </div>
 
             <div class="grid-two-col">
@@ -95,10 +193,12 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
             </div>
 
             <div class="form-group">
-                <label for="role">ITIL-Rolle (RBAC) *</label>
-                <select id="role" name="role" class="form-control" required>
+                <label for="role_id">Rolle (RBAC) *</label>
+                <select id="role_id" name="role_id" class="form-control" required>
                     <?php foreach ($roles as $r): ?>
-                        <option value="<?= e($r->value) ?>"><?= e($r->label()) ?></option>
+                        <option value="<?= e($r->id) ?>">
+                            <?= e($r->name) ?> (<?= $r->isSystem ? 'Systemrolle' : 'Custom' ?>, Basistyp: <?= e($r->baseRole->value) ?>)
+                        </option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -123,3 +223,66 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
     </section>
     <?php endif; ?>
 </div>
+
+<!-- Deaktivierungs-Dialog (Modal) -->
+<dialog id="deactivateDialog" class="card" style="max-width: 500px; padding: 1.5rem; border: 1px solid var(--border-color); border-radius: var(--radius); box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+    <form method="post" id="deactivateForm" action="" class="form-stack">
+        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+        <input type="hidden" name="deactivate" value="1">
+
+        <div class="card-header" style="margin-bottom: 0.5rem; padding-bottom: 0.5rem;">
+            <h2 style="color: #991b1b;">Benutzerkonto deaktivieren</h2>
+            <p class="text-muted" id="deactivateUserName"></p>
+        </div>
+
+        <p style="font-size: 0.9rem;">
+            Der Benutzer kann sich nach der Deaktivierung nicht mehr anmelden. Bestehende Sitzungen werden beendet.
+        </p>
+
+        <div class="form-group" style="background: #f8fafc; padding: 0.85rem; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <label for="reassign_tickets_to" style="font-weight: 600;">Offene, zugewiesene Tickets übertragen:</label>
+            <select id="reassign_tickets_to" name="reassign_tickets_to" class="form-control" style="margin-top: 0.35rem;">
+                <option value="">– Zuweisung aufheben (Tickets in Gruppen-Pool legen) –</option>
+                <?php foreach ($assignableStaff as $staff): ?>
+                    <option value="<?= e($staff->id) ?>">
+                        Übertragen an: <?= e($staff->fullName()) ?> (<?= e($staff->roleName) ?>)
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <small class="text-muted" style="display: block; margin-top: 0.3rem;">
+                Wird kein Agent gewählt, wird die Bearbeiterzuweisung aller offenen Tickets gelöst, sodass das Team sie übernehmen kann.
+            </small>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 0.5rem;">
+            <button type="button" class="btn btn-outline" onclick="closeDeactivateModal()">Abbrechen</button>
+            <button type="submit" class="btn btn-primary" style="background-color: #b91c1c; border-color: #991b1b;">Konto jetzt deaktivieren</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+function openDeactivateModal(userId, userName) {
+    const dialog = document.getElementById('deactivateDialog');
+    const form = document.getElementById('deactivateForm');
+    const nameEl = document.getElementById('deactivateUserName');
+
+    form.action = '/admin/users/' + encodeURIComponent(userId) + '/toggle-active';
+    nameEl.textContent = 'Möchten Sie das Konto von "' + userName + '" wirklich deaktivieren?';
+
+    if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+    } else {
+        dialog.setAttribute('open', '');
+    }
+}
+
+function closeDeactivateModal() {
+    const dialog = document.getElementById('deactivateDialog');
+    if (typeof dialog.close === 'function') {
+        dialog.close();
+    } else {
+        dialog.removeAttribute('open');
+    }
+}
+</script>

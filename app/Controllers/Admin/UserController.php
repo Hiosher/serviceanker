@@ -8,34 +8,69 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CreateUserRequestDto;
+use App\DTOs\DeactivateUserDto;
+use App\DTOs\UpdateUserDto;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
+use App\Repositories\RoleRepository;
+use App\Repositories\UserRepository;
 use App\Services\AuthService;
-use ValueError;
+use App\Services\UserService;
 
 final readonly class UserController
 {
     public function __construct(
         private AuthService $authService,
+        private UserService $userService,
+        private UserRepository $userRepository,
+        private RoleRepository $roleRepository,
     ) {}
 
     public function index(Request $request): void
     {
+        $isActiveRaw = $request->input('is_active');
+        $isActive = ($isActiveRaw === '1' || $isActiveRaw === '0') ? (bool) (int) $isActiveRaw : null;
+
+        $roleIdRaw = $request->input('role_id');
+        $roleId = ($roleIdRaw !== null && $roleIdRaw !== '') ? (int) $roleIdRaw : null;
+
+        $authSource = (string) $request->input('auth_source', '');
+        $search = (string) $request->input('q', '');
+
+        $users = $this->userRepository->findByFilters(
+            isActive:   $isActive,
+            roleId:     $roleId,
+            authSource: $authSource !== '' ? $authSource : null,
+            search:     $search !== '' ? $search : null,
+        );
+
         View::render('admin/users', [
-            'pageTitle' => 'Benutzer- & Rollenverwaltung (RBAC) – ServiceAnker ITSM',
-            'users'     => $this->authService->listAllUsers(),
-            'roles'     => UserRole::cases(),
+            'pageTitle'       => 'Benutzerverwaltung (RBAC) – ServiceAnker ITSM',
+            'users'           => $users,
+            'roles'           => $this->roleRepository->findAll(),
+            'assignableStaff' => $this->userRepository->findAssignableStaff(),
+            'filters'         => [
+                'is_active'   => $isActiveRaw !== null && $isActiveRaw !== '' ? (string) $isActiveRaw : '',
+                'role_id'     => $roleId !== null ? (string) $roleId : '',
+                'auth_source' => $authSource,
+                'q'           => $search,
+            ],
         ]);
     }
 
     public function store(Request $request): void
     {
-        $roleValue = (string) $request->input('role', UserRole::REQUESTER->value);
-        try {
-            $role = UserRole::from($roleValue);
-        } catch (ValueError) {
-            Session::flash('error', 'Ungültige Systemrolle ausgewählt.');
-            Response::redirect('/admin/users');
+        $roleId = (int) $request->input('role_id', 0);
+        $role = null;
+
+        if ($roleId > 0) {
+            $roleObj = $this->roleRepository->findById($roleId);
+            $role = $roleObj?->baseRole ?? UserRole::REQUESTER;
+        } else {
+            $roleValue = (string) $request->input('role', UserRole::REQUESTER->value);
+            $role = UserRole::tryFrom($roleValue) ?? UserRole::REQUESTER;
+            $roleObj = $this->roleRepository->findBySlug($role->value);
+            $roleId = $roleObj?->id ?? 0;
         }
 
         $dto = new CreateUserRequestDto(
@@ -50,14 +85,98 @@ final readonly class UserController
             actorUserId:   (int) Session::get('user_id', 0),
             ipAddress:     $request->ip(),
             userAgent:     $request->userAgent(),
+            roleId:        $roleId > 0 ? $roleId : null,
         );
 
         try {
             $created = $this->authService->createUser($dto);
             Session::flash(
                 'success',
-                "Benutzer '{$created->username}' ({$created->role->label()}) wurde erfolgreich angelegt und im Audit-Log protokolliert."
+                "Benutzer '{$created->username}' ({$created->roleName}) wurde erfolgreich angelegt und im Audit-Log protokolliert."
             );
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/users');
+    }
+
+    public function edit(Request $request, string $id): void
+    {
+        $userId = (int) $id;
+        $user = $this->userRepository->findById($userId);
+
+        if ($user === null) {
+            Session::flash('error', 'Der angeforderte Benutzer wurde nicht gefunden.');
+            Response::redirect('/admin/users');
+        }
+
+        View::render('admin/user_edit', [
+            'pageTitle' => "Benutzer bearbeiten: {$user->fullName()} – ServiceAnker ITSM",
+            'user'      => $user,
+            'roles'     => $this->roleRepository->findAll(),
+        ]);
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        $userId = (int) $id;
+        $newPassword = $request->input('password');
+
+        $dto = new UpdateUserDto(
+            userId:              $userId,
+            username:            (string) $request->input('username', ''),
+            email:               (string) $request->input('email', ''),
+            firstName:           (string) $request->input('first_name', ''),
+            lastName:            (string) $request->input('last_name', ''),
+            roleId:              (int) $request->input('role_id', 0),
+            department:          (string) $request->input('department', ''),
+            phone:               (string) $request->input('phone', ''),
+            newPassword:         $newPassword !== null && $newPassword !== '' ? (string) $newPassword : null,
+            mustChangePassword:  (bool) $request->input('must_change_password', 0),
+            actorUserId:         (int) Session::get('user_id', 0),
+            ipAddress:           $request->ip(),
+            userAgent:           $request->userAgent(),
+        );
+
+        try {
+            $updated = $this->userService->updateUser($dto);
+            Session::flash(
+                'success',
+                "Benutzer '{$updated->username}' wurde erfolgreich aktualisiert und im Audit-Log vermerkt."
+            );
+            Response::redirect('/admin/users');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect("/admin/users/{$userId}/edit");
+        }
+    }
+
+    public function toggleActive(Request $request, string $id): void
+    {
+        $userId = (int) $id;
+        $deactivate = (bool) (int) $request->input('deactivate', 1);
+
+        $reassignToRaw = $request->input('reassign_tickets_to');
+        $reassignTo = ($reassignToRaw !== null && $reassignToRaw !== '' && (int) $reassignToRaw > 0)
+            ? (int) $reassignToRaw
+            : null;
+
+        $dto = new DeactivateUserDto(
+            userId:                  $userId,
+            deactivate:              $deactivate,
+            reassignTicketsToUserId: $reassignTo,
+            actorUserId:             (int) Session::get('user_id', 0),
+            ipAddress:               $request->ip(),
+            userAgent:               $request->userAgent(),
+        );
+
+        try {
+            $this->userService->toggleUserActive($dto);
+            $msg = $deactivate
+                ? 'Benutzerkonto wurde erfolgreich deaktiviert und zugewiesene Tickets verarbeitet.'
+                : 'Benutzerkonto wurde erfolgreich reaktiviert.';
+            Session::flash('success', $msg);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

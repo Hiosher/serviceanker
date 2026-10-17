@@ -1,0 +1,268 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\DeactivateUserDto;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\UpdateUserDto;
+use App\Enums\UserRole;
+use App\Exceptions\ValidationException;
+use App\Models\User;
+use App\Repositories\RoleRepository;
+use App\Repositories\UserRepository;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+final readonly class UserService
+{
+    public function __construct(
+        private PDO $pdo,
+        private UserRepository $userRepository,
+        private RoleRepository $roleRepository,
+        private AuditLoggerService $auditLogger,
+        private ClockInterface $clock,
+    ) {}
+
+    /**
+     * Aktualisiert ein bestehendes Benutzerkonto inkl. Rollenwechsel, Kennwort-Reset
+     * und Audit-Trail atomar in einer Transaktion (Architekturregel 5).
+     */
+    public function updateUser(UpdateUserDto $dto): User
+    {
+        $username  = trim($dto->username);
+        $email     = trim($dto->email);
+        $firstName = trim($dto->firstName);
+        $lastName  = trim($dto->lastName);
+
+        $errors = [];
+        if ($username === '' || !preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $username)) {
+            $errors['username'] = 'Benutzername muss zwischen 3 und 50 Zeichen lang sein (a-z, 0-9, ., _, -).';
+        }
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $errors['email'] = 'Bitte eine gültige E-Mail-Adresse angeben.';
+        }
+        if ($firstName === '' || $lastName === '') {
+            $errors['name'] = 'Vor- und Nachname sind Pflichtfelder.';
+        }
+
+        if ($errors !== []) {
+            throw new ValidationException('Bitte Eingaben überprüfen.', $errors);
+        }
+
+        $existingUser = $this->userRepository->findById($dto->userId);
+        if ($existingUser === null) {
+            throw new ValidationException('Der zu bearbeitende Benutzer wurde nicht gefunden.');
+        }
+
+        if ($this->userRepository->existsByUsernameOrEmailExceptUser($username, $email, $dto->userId)) {
+            throw new ValidationException('Benutzername oder E-Mail-Adresse ist bereits vergeben.', [
+                'username' => 'Bereits vergeben',
+            ]);
+        }
+
+        $targetRole = $this->roleRepository->findById($dto->roleId);
+        if ($targetRole === null) {
+            throw new ValidationException('Die ausgewählte Rolle existiert nicht.');
+        }
+
+        // LDAP-Schutz: Bei extern synchronisierten Konten darf das Passwort nicht lokal geändert werden
+        if ($existingUser->isManagedExternally() && $dto->newPassword !== null && $dto->newPassword !== '') {
+            throw new ValidationException(
+                'Das Kennwort eines über ein externes Verzeichnis (LDAP) verwalteten Benutzers kann nicht lokal geändert werden.'
+            );
+        }
+
+        // Lockout-Schutz: Letzter Admin darf nicht degradiert werden
+        $isAdmin = ($existingUser->role === UserRole::ADMIN);
+        $willRemainAdmin = ($targetRole->slug === 'admin' || $targetRole->baseRole === UserRole::ADMIN);
+        if ($isAdmin && !$willRemainAdmin) {
+            $activeAdmins = $this->userRepository->countActiveAdmins();
+            if ($activeAdmins <= 1) {
+                throw new ValidationException(
+                    'Der letzte aktive Systemadministrator kann nicht degradiert werden (Schutz vor administrativem Lockout).'
+                );
+            }
+        }
+
+        $passwordHash = null;
+        if ($dto->newPassword !== null && $dto->newPassword !== '') {
+            if (strlen($dto->newPassword) < 8) {
+                throw new ValidationException('Das neue Passwort muss mindestens 8 Zeichen lang sein.', [
+                    'password' => 'Mindestens 8 Zeichen',
+                ]);
+            }
+            $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+            $passwordHash = password_hash($dto->newPassword, $algo);
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->userRepository->updateProfileAndRole(
+                userId:              $dto->userId,
+                username:            $username,
+                email:               $email,
+                firstName:           $firstName,
+                lastName:            $lastName,
+                roleId:              $dto->roleId,
+                department:          $dto->department !== '' ? $dto->department : null,
+                phone:               $dto->phone !== '' ? $dto->phone : null,
+                passwordHash:        $passwordHash,
+                mustChangePassword:  $dto->mustChangePassword,
+                nowUtc:              $now,
+            );
+
+            $oldValues = [
+                'username'             => $existingUser->username,
+                'email'                => $existingUser->email,
+                'first_name'           => $existingUser->firstName,
+                'last_name'            => $existingUser->lastName,
+                'role_id'              => $existingUser->roleId,
+                'role_name'            => $existingUser->roleName,
+                'department'           => $existingUser->department,
+                'phone'                => $existingUser->phone,
+                'must_change_password' => $existingUser->mustChangePassword,
+            ];
+
+            $newValues = [
+                'username'             => $username,
+                'email'                => $email,
+                'first_name'           => $firstName,
+                'last_name'            => $lastName,
+                'role_id'              => $dto->roleId,
+                'role_name'            => $targetRole->name,
+                'department'           => $dto->department !== '' ? $dto->department : null,
+                'phone'                => $dto->phone !== '' ? $dto->phone : null,
+                'must_change_password' => $dto->mustChangePassword,
+                'password_changed'     => $passwordHash !== null,
+            ];
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'user',
+                entityId:    $dto->userId,
+                action:      'updated',
+                oldValues:   $oldValues,
+                newValues:   $newValues,
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $updated = $this->userRepository->findById($dto->userId);
+        if ($updated === null) {
+            throw new RuntimeException('Aktualisierter Benutzer konnte nicht geladen werden.');
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Deaktiviert oder reaktiviert ein Benutzerkonto inkl. Ticket-Übergabelogik
+     * und Lockout-Schutz atomar in einer Datenbank-Transaktion.
+     */
+    public function toggleUserActive(DeactivateUserDto $dto): void
+    {
+        $user = $this->userRepository->findById($dto->userId);
+        if ($user === null) {
+            throw new ValidationException('Benutzer nicht gefunden.');
+        }
+
+        if ($dto->deactivate) {
+            if (!$user->isActive) {
+                return;
+            }
+
+            // Lockout-Schutz: Letzter Admin darf nicht deaktiviert werden
+            if ($user->role === UserRole::ADMIN) {
+                $activeAdmins = $this->userRepository->countActiveAdmins();
+                if ($activeAdmins <= 1) {
+                    throw new ValidationException(
+                        'Der letzte aktive Systemadministrator kann nicht deaktiviert werden (Schutz vor administrativem Lockout).'
+                    );
+                }
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                // Ticket-Übergabe: Offene Tickets umhängen oder freigeben
+                $reassignedCount = $this->userRepository->reassignOpenTickets(
+                    fromUserId: $user->id,
+                    toUserId:   $dto->reassignTicketsToUserId
+                );
+
+                $this->userRepository->setUserActiveStatus(
+                    userId:      $user->id,
+                    isActive:    false,
+                    actorUserId: $dto->actorUserId,
+                    nowUtc:      $this->clock->now()
+                );
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->actorUserId,
+                    entityType:  'user',
+                    entityId:    $user->id,
+                    action:      'deactivated',
+                    oldValues:   ['is_active' => true],
+                    newValues:   [
+                        'is_active'                => false,
+                        'reassigned_tickets_count' => $reassignedCount,
+                        'reassigned_to_user_id'    => $dto->reassignTicketsToUserId,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        } else {
+            if ($user->isActive) {
+                return;
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                $this->userRepository->setUserActiveStatus(
+                    userId:      $user->id,
+                    isActive:    true,
+                    actorUserId: null,
+                    nowUtc:      $this->clock->now()
+                );
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->actorUserId,
+                    entityType:  'user',
+                    entityId:    $user->id,
+                    action:      'reactivated',
+                    oldValues:   ['is_active' => false],
+                    newValues:   ['is_active' => true],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        }
+    }
+}

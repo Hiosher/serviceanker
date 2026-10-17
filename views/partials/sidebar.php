@@ -65,7 +65,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             <div class="nav-section">Administration</div>
             <?php if (\App\Core\Session::hasPermission('user.view')): ?>
                 <a href="/admin/users" class="nav-link <?= str_starts_with($currentPath, '/admin/users') ? 'active' : '' ?>">
-                    <span>👥</span> Benutzer &amp; RBAC
+                    <span>👥</span> Benutzer
+                </a>
+                <a href="/admin/roles" class="nav-link <?= str_starts_with($currentPath, '/admin/roles') ? 'active' : '' ?>">
+                    <span>🛡️</span> Rollen &amp; Berechtigungen
                 </a>
             <?php endif; ?>
             <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
