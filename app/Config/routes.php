@@ -4,10 +4,12 @@ declare(strict_types=1);
 use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\SlaProfileController;
+use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
 use App\Controllers\Api\CollisionController;
 use App\Controllers\Api\DeflectionController;
 use App\Controllers\Api\KpiController;
+use App\Controllers\Api\TemplateApiController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\CmdbController;
@@ -104,3 +106,15 @@ $router->post('/api/ldap/test-bind', [\App\Controllers\Api\LdapApiController::cl
 $router->post('/api/ldap/test-query', [\App\Controllers\Api\LdapApiController::class, 'testQuery'], [AuthMiddleware::class, 'can:ldap.manage']);
 $router->get('/api/ldap/browse-groups', [\App\Controllers\Api\LdapApiController::class, 'browseGroups'], [AuthMiddleware::class, 'can:ldap.manage']);
 $router->post('/api/ldap/sync-now', [\App\Controllers\Api\LdapApiController::class, 'syncNow'], [AuthMiddleware::class, 'can:ldap.sync']);
+
+// F-001: Ticket- & Katalog-Vorlagen WebGUI
+$router->get('/admin/templates', [TemplateController::class, 'index'], [AuthMiddleware::class, 'can:template.view']);
+$router->get('/admin/templates/create', [TemplateController::class, 'create'], [AuthMiddleware::class, 'can:template.manage']);
+$router->post('/admin/templates', [TemplateController::class, 'store'], [AuthMiddleware::class, 'can:template.manage']);
+$router->get('/admin/templates/{id}/edit', [TemplateController::class, 'edit'], [AuthMiddleware::class, 'can:template.manage']);
+$router->post('/admin/templates/{id}', [TemplateController::class, 'update'], [AuthMiddleware::class, 'can:template.manage']);
+$router->post('/admin/templates/{id}/toggle', [TemplateController::class, 'toggle'], [AuthMiddleware::class, 'can:template.manage']);
+$router->post('/admin/templates/{id}/delete', [TemplateController::class, 'delete'], [AuthMiddleware::class, 'can:template.manage']);
+
+// F-001 API: Asynchrones Nachladen von Vorlagendaten
+$router->get('/api/templates/{id}', [TemplateApiController::class, 'show'], [AuthMiddleware::class]);

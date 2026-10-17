@@ -38,13 +38,18 @@ final readonly class TicketRepository
     /**
      * @return list<ServiceCatalogItem>
      */
-    public function findAllActiveCatalogItems(): array
+    public function findAllActiveCatalogItems(bool $onlyServiceRequests = true): array
     {
+        $where = "WHERE `is_active` = 1";
+        if ($onlyServiceRequests) {
+            $where .= " AND `template_type` = 'service_request'";
+        }
+
         $stmt = $this->pdo->query("
             SELECT *
             FROM `service_catalog_items`
-            WHERE `is_active` = 1
-            ORDER BY `category` ASC, `name` ASC
+            {$where}
+            ORDER BY `sort_order` ASC, `category` ASC, `name` ASC
         ");
 
         $items = [];
@@ -827,20 +832,30 @@ final readonly class TicketRepository
             ? json_decode($row['form_schema'], true)
             : [];
 
+        $templateType = isset($row['template_type']) && is_string($row['template_type']) && $row['template_type'] !== ''
+            ? TicketType::tryFrom($row['template_type']) ?? TicketType::SERVICE_REQUEST
+            : TicketType::SERVICE_REQUEST;
+
         return new ServiceCatalogItem(
-            id:               (int) $row['id'],
-            slug:             (string) $row['slug'],
-            name:             (string) $row['name'],
-            category:         (string) $row['category'],
-            description:      (string) $row['description'],
-            formSchema:       is_array($schema) ? array_values($schema) : [],
-            defaultImpact:    Impact::from((string) $row['default_impact']),
-            defaultUrgency:   Urgency::from((string) $row['default_urgency']),
-            defaultPriority:  Priority::from((string) $row['default_priority']),
-            requiresApproval: (bool) $row['requires_approval'],
-            isActive:         (bool) $row['is_active'],
-            createdAt:        new DateTimeImmutable((string) $row['created_at'], $this->utc),
-            updatedAt:        new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+            id:                         (int) $row['id'],
+            slug:                       (string) $row['slug'],
+            name:                       (string) $row['name'],
+            category:                   (string) $row['category'],
+            description:                (string) $row['description'],
+            formSchema:                 is_array($schema) ? array_values($schema) : [],
+            defaultImpact:              Impact::from((string) $row['default_impact']),
+            defaultUrgency:             Urgency::from((string) $row['default_urgency']),
+            defaultPriority:            Priority::from((string) $row['default_priority']),
+            requiresApproval:           (bool) $row['requires_approval'],
+            isActive:                   (bool) $row['is_active'],
+            createdAt:                  new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            updatedAt:                  new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+            templateType:               $templateType,
+            defaultTitlePrefix:         isset($row['default_title_prefix']) && is_string($row['default_title_prefix']) ? $row['default_title_prefix'] : null,
+            defaultDescriptionTemplate: isset($row['default_description_template']) && is_string($row['default_description_template']) ? $row['default_description_template'] : null,
+            isPublic:                   isset($row['is_public']) ? (bool) $row['is_public'] : true,
+            sortOrder:                  isset($row['sort_order']) ? (int) $row['sort_order'] : 100,
+            defaultServiceCenterId:     isset($row['default_service_center_id']) ? (int) $row['default_service_center_id'] : null,
         );
     }
 

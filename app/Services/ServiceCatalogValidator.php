@@ -37,6 +37,14 @@ final readonly class ServiceCatalogValidator
             $strValue = is_scalar($rawValue) ? trim((string) $rawValue) : '';
 
             if ($strValue === '') {
+                if ($type === 'checkbox' || $type === 'boolean') {
+                    if ($required) {
+                        $errors[$name] = "Das Katalog-Pflichtfeld '{$label}' muss bestätigt werden.";
+                    } else {
+                        $normalized[$name] = false;
+                    }
+                    continue;
+                }
                 if ($required) {
                     $errors[$name] = "Das Katalog-Pflichtfeld '{$label}' muss ausgefüllt werden.";
                 }
@@ -83,6 +91,7 @@ final readonly class ServiceCatalogValidator
                     break;
 
                 case 'boolean':
+                case 'checkbox':
                     $normalized[$name] = in_array(strtolower($strValue), ['1', 'true', 'yes', 'ja', 'on'], true);
                     break;
 

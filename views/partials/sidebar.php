@@ -54,15 +54,27 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </a>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override')): ?>
+        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage')): ?>
             <div class="nav-section">ITIL Automatisierung</div>
-            <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">
-                <span>⏱️</span> SLA, Matrix &amp; Workflows
-            </a>
+            <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override')): ?>
+                <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">
+                    <span>⏱️</span> SLA, Matrix &amp; Workflows
+                </a>
+            <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">
+                    <span>📋</span> Vorlagen &amp; Katalog
+                </a>
+            <?php endif; ?>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings')): ?>
+        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage')): ?>
             <div class="nav-section">Administration</div>
+            <?php if (\App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage')): ?>
+                <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">
+                    <span>📋</span> Vorlagen &amp; Katalog
+                </a>
+            <?php endif; ?>
             <?php if (\App\Core\Session::hasPermission('user.view')): ?>
                 <a href="/admin/users" class="nav-link <?= str_starts_with($currentPath, '/admin/users') ? 'active' : '' ?>">
                     <span>👥</span> Benutzer

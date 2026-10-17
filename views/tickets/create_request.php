@@ -69,7 +69,7 @@ $activeItem ??= ($catalogItems[0] ?? null);
                         <div class="form-group">
                             <label for="title">2. Betreff der Anfrage *</label>
                             <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
-                                   value="<?= e($activeItem->name . ': ') ?>"
+                                   value="<?= e($activeItem->defaultTitlePrefix ?? ($activeItem->name . ': ')) ?>"
                                    placeholder="Kurzer Titel der Anforderung">
                         </div>
 
@@ -152,7 +152,7 @@ $activeItem ??= ($catalogItems[0] ?? null);
                     <div class="form-group">
                         <label for="description">4. Geschäftliche Begründung &amp; ergänzende Hinweise *</label>
                         <textarea id="description" name="description" rows="4" class="form-control" required minlength="10"
-                                  placeholder="Bitte begründen Sie die Anforderung kurz (z.B. Projektbezug, neuer Mitarbeiter, Standort)..."></textarea>
+                                  placeholder="Bitte begründen Sie die Anforderung kurz (z.B. Projektbezug, neuer Mitarbeiter, Standort)..."><?= e($activeItem->defaultDescriptionTemplate ?? '') ?></textarea>
                     </div>
 
                     <div class="form-group">

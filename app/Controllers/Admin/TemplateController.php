@@ -1,0 +1,251 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\CustomFieldDefinitionDto;
+use App\DTOs\SaveTicketTemplateDto;
+use App\Enums\CustomFieldType;
+use App\Enums\Impact;
+use App\Enums\TicketType;
+use App\Enums\Urgency;
+use App\Exceptions\ConflictException;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Services\TemplateManagementService;
+
+/**
+ * Web-Controller zur Verwaltung von Incident- und Service-Request-Vorlagen (F-001).
+ * Zugriff für Admin und Teamlead (template.manage), Lesezugriff für Revisor (template.view).
+ */
+final readonly class TemplateController
+{
+    public function __construct(
+        private TemplateManagementService $templateService,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $typeParam = trim((string) $request->input('type', ''));
+        $statusParam = trim((string) $request->input('status', ''));
+        $categoryParam = trim((string) $request->input('category', ''));
+
+        $selectedType = $typeParam !== '' ? TicketType::tryFrom($typeParam) : null;
+        $allTemplates = $this->templateService->listTemplatesForAdmin($selectedType);
+
+        // Nach Status & Kategorie filtern
+        $filtered = array_values(array_filter($allTemplates, function ($item) use ($statusParam, $categoryParam): bool {
+            if ($statusParam === 'active' && !$item->isActive) {
+                return false;
+            }
+            if ($statusParam === 'inactive' && $item->isActive) {
+                return false;
+            }
+            if ($categoryParam !== '' && $item->category !== $categoryParam) {
+                return false;
+            }
+            return true;
+        }));
+
+        View::render('admin/templates/index', [
+            'pageTitle'        => 'Vorlagen & Service-Katalog verwalten – ServiceAnker ITSM',
+            'templates'        => $filtered,
+            'categories'       => $this->templateService->listCategories(),
+            'selectedType'     => $selectedType,
+            'selectedStatus'   => $statusParam,
+            'selectedCategory' => $categoryParam,
+        ]);
+    }
+
+    public function create(Request $request): void
+    {
+        $defaultTypeRaw = (string) $request->input('type', TicketType::SERVICE_REQUEST->value);
+        $defaultType = TicketType::tryFrom($defaultTypeRaw) ?? TicketType::SERVICE_REQUEST;
+
+        View::render('admin/templates/form', [
+            'pageTitle'        => 'Neue Ticket-Vorlage anlegen – ServiceAnker ITSM',
+            'isEdit'           => false,
+            'item'             => null,
+            'defaultType'      => $defaultType,
+            'impacts'          => Impact::cases(),
+            'urgencies'        => Urgency::cases(),
+            'categories'       => $this->templateService->listCategories(),
+            'customFieldTypes' => CustomFieldType::cases(),
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $dto = $this->parseDtoFromRequest($request);
+            $created = $this->templateService->createTemplate(
+                dto:         $dto,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent()
+            );
+
+            Session::flash('success', "Vorlage '{$created->name}' ({$created->templateType->shortLabel()}) wurde erfolgreich angelegt.");
+            Response::redirect('/admin/templates');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/templates/create');
+        } catch (ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/templates/create');
+        }
+    }
+
+    public function edit(Request $request, string|int $id): void
+    {
+        $templateId = (int) $id;
+        try {
+            $item = $this->templateService->getTemplateById($templateId);
+
+            View::render('admin/templates/form', [
+                'pageTitle'        => "Vorlage bearbeiten: {$item->name} – ServiceAnker ITSM",
+                'isEdit'           => true,
+                'item'             => $item,
+                'defaultType'      => $item->templateType,
+                'impacts'          => Impact::cases(),
+                'urgencies'        => Urgency::cases(),
+                'categories'       => $this->templateService->listCategories(),
+                'customFieldTypes' => CustomFieldType::cases(),
+            ]);
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/templates');
+        }
+    }
+
+    public function update(Request $request, string|int $id): void
+    {
+        $templateId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $dto = $this->parseDtoFromRequest($request);
+            $updated = $this->templateService->updateTemplate(
+                id:          $templateId,
+                dto:         $dto,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent()
+            );
+
+            Session::flash('success', "Vorlage '{$updated->name}' wurde erfolgreich aktualisiert.");
+            Response::redirect('/admin/templates');
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/templates');
+        } catch (ValidationException | ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect("/admin/templates/{$templateId}/edit");
+        }
+    }
+
+    public function toggle(Request $request, string|int $id): void
+    {
+        $templateId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $updated = $this->templateService->toggleActive(
+                id:          $templateId,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent()
+            );
+
+            $statusText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
+            Session::flash('success', "Vorlage '{$updated->name}' wurde {$statusText}.");
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/templates');
+    }
+
+    public function delete(Request $request, string|int $id): void
+    {
+        $templateId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->templateService->deleteTemplate(
+                id:          $templateId,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent()
+            );
+
+            Session::flash('success', 'Vorlage wurde erfolgreich gelöscht.');
+        } catch (ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/templates');
+    }
+
+    private function parseDtoFromRequest(Request $request): SaveTicketTemplateDto
+    {
+        $rawType = (string) $request->input('template_type', TicketType::SERVICE_REQUEST->value);
+        $templateType = TicketType::tryFrom($rawType) ?? TicketType::SERVICE_REQUEST;
+
+        $rawImpact = (string) $request->input('default_impact', Impact::LOW->value);
+        $impact = Impact::tryFrom($rawImpact) ?? Impact::LOW;
+
+        $rawUrgency = (string) $request->input('default_urgency', Urgency::MEDIUM->value);
+        $urgency = Urgency::tryFrom($rawUrgency) ?? Urgency::MEDIUM;
+
+        // Dynamische Zusatzfelder aus dem visuellen Formular-Builder
+        $fields = [];
+        $rawFieldsJson = $request->input('form_schema_json');
+        if (is_string($rawFieldsJson) && trim($rawFieldsJson) !== '') {
+            $decoded = json_decode($rawFieldsJson, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $f) {
+                    if (is_array($f)) {
+                        $fields[] = CustomFieldDefinitionDto::fromArray($f);
+                    }
+                }
+            }
+        } elseif (is_array($request->input('fields'))) {
+            /** @var array<int|string, mixed> $rawList */
+            $rawList = $request->input('fields');
+            foreach ($rawList as $f) {
+                if (is_array($f)) {
+                    $fields[] = CustomFieldDefinitionDto::fromArray($f);
+                }
+            }
+        }
+
+        $defaultTitlePrefix = $request->input('default_title_prefix');
+        $defaultDesc = $request->input('default_description_template');
+
+        return new SaveTicketTemplateDto(
+            name:                       (string) $request->input('name', ''),
+            slug:                       (string) $request->input('slug', ''),
+            templateType:               $templateType,
+            category:                   (string) $request->input('category', ''),
+            description:                (string) $request->input('description', ''),
+            defaultTitlePrefix:         is_string($defaultTitlePrefix) && trim($defaultTitlePrefix) !== '' ? $defaultTitlePrefix : null,
+            defaultDescriptionTemplate: is_string($defaultDesc) && trim($defaultDesc) !== '' ? $defaultDesc : null,
+            fields:                     $fields,
+            defaultImpact:              $impact,
+            defaultUrgency:             $urgency,
+            requiresApproval:           !empty($request->input('requires_approval')),
+            isPublic:                   $request->input('is_public') !== null ? !empty($request->input('is_public')) : true,
+            sortOrder:                  (int) $request->input('sort_order', 100),
+            defaultServiceCenterId:     $request->input('default_service_center_id') ? (int) $request->input('default_service_center_id') : null,
+        );
+    }
+}

@@ -1,0 +1,31 @@
+<?php
+declare(strict_types=1);
+
+namespace App\DTOs;
+
+use App\Enums\Impact;
+use App\Enums\TicketType;
+use App\Enums\Urgency;
+
+final readonly class SaveTicketTemplateDto
+{
+    /**
+     * @param list<CustomFieldDefinitionDto> $fields
+     */
+    public function __construct(
+        public string $name,
+        public string $slug,
+        public TicketType $templateType,
+        public string $category,
+        public string $description,
+        public ?string $defaultTitlePrefix = null,
+        public ?string $defaultDescriptionTemplate = null,
+        public array $fields = [],
+        public Impact $defaultImpact = Impact::LOW,
+        public Urgency $defaultUrgency = Urgency::MEDIUM,
+        public bool $requiresApproval = false,
+        public bool $isPublic = true,
+        public int $sortOrder = 100,
+        public ?int $defaultServiceCenterId = null,
+    ) {}
+}

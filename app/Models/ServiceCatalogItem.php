@@ -5,6 +5,7 @@ namespace App\Models;
 
 use App\Enums\Impact;
 use App\Enums\Priority;
+use App\Enums\TicketType;
 use App\Enums\Urgency;
 use DateTimeImmutable;
 
@@ -13,6 +14,7 @@ final readonly class ServiceCatalogItem
     /**
      * @param list<array{
      *     name: string,
+     *     key?: string,
      *     label: string,
      *     type: string,
      *     required: bool,
@@ -35,5 +37,11 @@ final readonly class ServiceCatalogItem
         public bool $isActive,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public TicketType $templateType = TicketType::SERVICE_REQUEST,
+        public ?string $defaultTitlePrefix = null,
+        public ?string $defaultDescriptionTemplate = null,
+        public bool $isPublic = true,
+        public int $sortOrder = 100,
+        public ?int $defaultServiceCenterId = null,
     ) {}
 }

@@ -3,9 +3,12 @@
  * @var list<\App\Enums\Impact> $impacts
  * @var list<\App\Enums\Urgency> $urgencies
  * @var list<string> $categories
+ * @var list<\App\Models\ServiceCatalogItem> $templates
  */
 use App\Enums\Impact;
 use App\Enums\Urgency;
+
+$templates = $templates ?? [];
 ?>
 <div class="card" style="max-width:860px;">
     <div class="card-header flex-between">
@@ -22,6 +25,19 @@ use App\Enums\Urgency;
 
     <form method="post" action="/tickets/incident" enctype="multipart/form-data" class="form-stack">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+        <?php if ($templates !== []): ?>
+            <div class="form-group" style="background:var(--bg-subtle,#f8fafc);padding:0.75rem 1rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                <label for="template_selector" style="font-weight:600;">📋 Vorlage für Störung wählen (optional)</label>
+                <select id="template_selector" class="form-control" onchange="onTemplateSelect(this.value)">
+                    <option value="">– Keine Vorlage (Manuelle Erfassung) –</option>
+                    <?php foreach ($templates as $tmpl): ?>
+                        <option value="<?= e($tmpl->id) ?>">[<?= e($tmpl->category) ?>] <?= e($tmpl->name) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="text-muted">Bei Auswahl einer Vorlage werden Betreff, Kategorie, Checkliste und Priorität automatisch vorbefüllt.</small>
+            </div>
+        <?php endif; ?>
 
         <div class="form-group">
             <label for="title">Betreff der Störung *</label>
@@ -84,6 +100,71 @@ use App\Enums\Urgency;
         </div>
     </form>
 </div>
+
+<script>
+const incidentTemplates = <?= json_encode(array_map(fn($t) => [
+    'id'                           => $t->id,
+    'name'                         => $t->name,
+    'category'                     => $t->category,
+    'default_title_prefix'         => $t->defaultTitlePrefix,
+    'default_description_template' => $t->defaultDescriptionTemplate,
+    'default_impact'               => $t->defaultImpact->value,
+    'default_urgency'              => $t->defaultUrgency->value,
+], $templates), JSON_UNESCAPED_UNICODE) ?>;
+
+function onTemplateSelect(templateId) {
+    if (!templateId) return;
+
+    // Suche Template aus lokalem Cache oder lade via API-Endpunkt /api/templates/{id}
+    const local = incidentTemplates.find(t => String(t.id) === String(templateId));
+    if (local) {
+        applyTemplateData(local);
+    } else {
+        fetch('/api/templates/' + encodeURIComponent(templateId))
+            .then(res => res.json())
+            .then(res => {
+                if (res.success && res.data) {
+                    applyTemplateData(res.data);
+                }
+            })
+            .catch(err => console.error('Fehler beim Laden der Vorlage:', err));
+    }
+}
+
+function applyTemplateData(data) {
+    if (data.default_title_prefix) {
+        const titleEl = document.getElementById('title');
+        titleEl.value = data.default_title_prefix;
+        titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (data.category) {
+        const catSelect = document.getElementById('category');
+        let found = false;
+        for (let i = 0; i < catSelect.options.length; i++) {
+            if (catSelect.options[i].value === data.category) {
+                catSelect.selectedIndex = i;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            const opt = new Option(data.category, data.category, true, true);
+            catSelect.add(opt);
+        }
+    }
+    if (data.default_impact) {
+        const impSelect = document.getElementById('impact');
+        impSelect.value = data.default_impact;
+    }
+    if (data.default_urgency) {
+        const urgSelect = document.getElementById('urgency');
+        urgSelect.value = data.default_urgency;
+    }
+    if (data.default_description_template) {
+        document.getElementById('description').value = data.default_description_template;
+    }
+}
+</script>
 
 <script type="module">
     import { initTicketDeflection } from '/assets/js/modules/deflection.js';

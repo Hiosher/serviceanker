@@ -32,7 +32,9 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Services\ApprovalWorkflowService;
 use App\Services\CmdbService;
+use App\Services\TemplateManagementService;
 use App\Services\TicketService;
+use Throwable;
 use ValueError;
 
 /**
@@ -45,6 +47,7 @@ final readonly class TicketController
         private TicketService $ticketService,
         private ApprovalWorkflowService $approvalService,
         private CmdbService $cmdbService,
+        private ?TemplateManagementService $templateService = null,
     ) {}
 
     public function index(Request $request): void
@@ -81,18 +84,31 @@ final readonly class TicketController
 
     public function createIncident(Request $request): void
     {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isStaff = in_array($roleSlug, ['agent', 'teamlead', 'admin'], true);
+
+        $templates = $this->templateService !== null
+            ? $this->templateService->listActiveTemplates(TicketType::INCIDENT, onlyPublic: !$isStaff)
+            : [];
+
+        // Kategorien aus aktiven Vorlagen ergänzen
+        $templateCategories = array_map(fn($t) => $t->category, $templates);
+        $defaultCategories = [
+            'Netzwerk & VPN',
+            'Arbeitsplatz & Hardware',
+            'Server & Cloud-Infrastruktur',
+            'E-Mail & Kommunikation',
+            'ERP & Fachanwendungen',
+            'IT-Sicherheit & Zugriff',
+        ];
+        $allCategories = array_values(array_unique(array_merge($defaultCategories, $templateCategories)));
+
         View::render('tickets/create_incident', [
             'pageTitle'  => 'Neue Störung melden (Incident Management) – ServiceAnker',
             'impacts'    => Impact::cases(),
             'urgencies'  => Urgency::cases(),
-            'categories' => [
-                'Netzwerk & VPN',
-                'Arbeitsplatz & Hardware',
-                'Server & Cloud-Infrastruktur',
-                'E-Mail & Kommunikation',
-                'ERP & Fachanwendungen',
-                'IT-Sicherheit & Zugriff',
-            ],
+            'templates'  => $templates,
+            'categories' => $allCategories,
         ]);
     }
 
@@ -135,7 +151,13 @@ final readonly class TicketController
 
     public function createRequest(Request $request): void
     {
-        $catalogItems = $this->ticketService->listActiveCatalogItems();
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $isStaff = in_array($roleSlug, ['agent', 'teamlead', 'admin'], true);
+
+        $catalogItems = $this->templateService !== null
+            ? $this->templateService->listActiveTemplates(TicketType::SERVICE_REQUEST, onlyPublic: !$isStaff)
+            : $this->ticketService->listActiveCatalogItems();
+
         $selectedCatalogId = (int) $request->input('catalog_item_id', $catalogItems[0]->id ?? 0);
 
         View::render('tickets/create_request', [

@@ -142,6 +142,9 @@ try {
         ['slug' => 'role.manage',            'module' => 'admin',  'description' => 'Rollen und Berechtigungs-Matrix verwalten'],
         ['slug' => 'system.settings',        'module' => 'admin',  'description' => 'Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten'],
         ['slug' => 'gdpr.execute',           'module' => 'admin',  'description' => 'DSGVO-Pseudonymisierung für Altdaten ausführen'],
+        ['slug' => 'template.manage',        'module' => 'admin',  'description' => 'Ticket- und Service-Katalog-Vorlagen verwalten'],
+        ['slug' => 'template.use',           'module' => 'ticket', 'description' => 'Vorlagen für Incidents und Service Requests anwenden'],
+        ['slug' => 'template.view',          'module' => 'audit',  'description' => 'Vorlagen-Konfiguration und Änderungen einsehen'],
     ];
 
     $stmtPerm = $pdo->prepare("
@@ -170,13 +173,13 @@ try {
         'agent' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
-            'kb.view', 'kb.manage',
+            'kb.view', 'kb.manage', 'template.use', 'template.view',
         ],
         'teamlead' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
-            'user.view',
+            'user.view', 'template.manage', 'template.use', 'template.view',
         ],
         'approver' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -185,7 +188,7 @@ try {
         'revisor' => [
             // Revisor erhält Lesezugriff auf alle relevanten Prüfbereiche + Export
             'ticket.view.all', 'cmdb.view', 'kb.view', 'report.view',
-            'report.export', 'audit.view', 'user.view',
+            'report.export', 'audit.view', 'user.view', 'template.view',
         ],
         'admin' => array_keys($permMap), // Admin erhält alle Berechtigungen
     ];
@@ -497,26 +500,89 @@ try {
                     ],
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ],
+            [
+                'slug'                         => 'incident-vpn-issue',
+                'template_type'                => 'incident',
+                'name'                         => 'VPN-Verbindungsabbruch / Einwahlfehler',
+                'category'                     => 'Netzwerk & VPN',
+                'description'                  => 'Meldung von Störungen und Abbrüchen der VPN-Verbindung ins Firmennetzwerk.',
+                'default_title_prefix'         => '[Störung] VPN-Verbindungsabbruch: ',
+                'default_description_template' => "Checkliste zur Fehleranalyse:\n- Welcher VPN-Client wird genutzt (z. B. Cisco AnyConnect, WireGuard)?\n- Welche Fehlermeldung oder welcher Fehlercode erscheint genau?\n- Tritt der Fehler im Home-Office oder über Mobilfunk auf?\n- Wurde der Rechner bereits neu gestartet?",
+                'default_impact'               => 'medium',
+                'default_urgency'              => 'medium',
+                'default_priority'             => 'p3_medium',
+                'requires_approval'            => 0,
+                'is_public'                    => 1,
+                'sort_order'                   => 10,
+                'form_schema'                  => json_encode([], JSON_THROW_ON_ERROR),
+            ],
+            [
+                'slug'                         => 'incident-printer-failure',
+                'template_type'                => 'incident',
+                'name'                         => 'Druckerstörung / Papierstau',
+                'category'                     => 'Arbeitsplatz & Hardware',
+                'description'                  => 'Störungsmeldung für Netzwerk- und Etagen-Drucker.',
+                'default_title_prefix'         => '[Drucker] Störung: ',
+                'default_description_template' => "Checkliste Störungsmeldung:\n- Welcher Drucker / Raum / Etage ist betroffen?\n- Art des Fehlers (Papierstau, Toner leer, Gerät offline)?\n- Blinkt eine Fehleranzeige am Druckerdisplay?",
+                'default_impact'               => 'low',
+                'default_urgency'              => 'medium',
+                'default_priority'             => 'p3_medium',
+                'requires_approval'            => 0,
+                'is_public'                    => 1,
+                'sort_order'                   => 20,
+                'form_schema'                  => json_encode([], JSON_THROW_ON_ERROR),
+            ],
+            [
+                'slug'                         => 'incident-phishing-report',
+                'template_type'                => 'incident',
+                'name'                         => 'Verdächtige E-Mail / Phishing melden',
+                'category'                     => 'IT-Sicherheit & Zugriff',
+                'description'                  => 'Sofortige Meldung potentieller Phishing- und Social-Engineering-Angriffe an das IT-Sicherheitsteam.',
+                'default_title_prefix'         => '[Security] Phishing-Verdacht: ',
+                'default_description_template' => "Sicherheits-Checkliste:\n- Wurde auf einen Link geklickt? [ ] Ja [ ] Nein\n- Wurden Zugangsdaten eingegeben? [ ] Ja [ ] Nein\n- Absender-Adresse der verdächtigen E-Mail:\n- Betreffzeile der E-Mail:\n- Bitte hängen Sie die E-Mail idealerweise als .eml oder .msg an.",
+                'default_impact'               => 'high',
+                'default_urgency'              => 'high',
+                'default_priority'             => 'p2_high',
+                'requires_approval'            => 0,
+                'is_public'                    => 1,
+                'sort_order'                   => 30,
+                'form_schema'                  => json_encode([], JSON_THROW_ON_ERROR),
+            ],
         ];
 
         $stmtCatalog = $pdo->prepare("
             INSERT INTO `service_catalog_items` (
-                `slug`, `name`, `category`, `description`, `form_schema`,
-                `default_impact`, `default_urgency`, `default_priority`, `requires_approval`, `is_active`
+                `slug`, `template_type`, `name`, `category`, `description`, `default_title_prefix`, `default_description_template`,
+                `form_schema`, `default_impact`, `default_urgency`, `default_priority`, `requires_approval`, `is_public`, `sort_order`, `is_active`
             ) VALUES (
-                :slug, :name, :category, :description, :form_schema,
-                :default_impact, :default_urgency, :default_priority, :requires_approval, 1
+                :slug, :template_type, :name, :category, :description, :default_title_prefix, :default_description_template,
+                :form_schema, :default_impact, :default_urgency, :default_priority, :requires_approval, :is_public, :sort_order, 1
             )
             ON DUPLICATE KEY UPDATE
-                `name`        = VALUES(`name`),
-                `description` = VALUES(`description`),
-                `form_schema` = VALUES(`form_schema`)
+                `template_type`                = VALUES(`template_type`),
+                `name`                         = VALUES(`name`),
+                `category`                     = VALUES(`category`),
+                `description`                  = VALUES(`description`),
+                `default_title_prefix`         = VALUES(`default_title_prefix`),
+                `default_description_template` = VALUES(`default_description_template`),
+                `form_schema`                  = VALUES(`form_schema`),
+                `default_impact`               = VALUES(`default_impact`),
+                `default_urgency`              = VALUES(`default_urgency`),
+                `default_priority`             = VALUES(`default_priority`),
+                `requires_approval`            = VALUES(`requires_approval`),
+                `is_public`                    = VALUES(`is_public`),
+                `sort_order`                   = VALUES(`sort_order`)
         ");
 
         foreach ($catalogItems as $item) {
+            $item['template_type'] ??= 'service_request';
+            $item['default_title_prefix'] ??= null;
+            $item['default_description_template'] ??= null;
+            $item['is_public'] ??= 1;
+            $item['sort_order'] ??= 100;
             $stmtCatalog->execute($item);
         }
-        echo "[OK] " . count($catalogItems) . " Service-Katalog-Vorlagen (JSON-Schema) synchronisiert." . PHP_EOL;
+        echo "[OK] " . count($catalogItems) . " Service-Katalog- & Incident-Vorlagen synchronisiert." . PHP_EOL;
 
         // Beispiel-Tickets anlegen, falls noch keine Tickets existieren
         $ticketCount = (int) $pdo->query("SELECT COUNT(*) FROM `tickets`")->fetchColumn();
