@@ -192,8 +192,10 @@ final readonly class KnowledgeBaseService
         foreach (array_slice($words, 0, 5) as $i => $word) {
             $cleanWord = trim($word, " \t\n\r\0\x0B,.-;:_!?\"'");
             if (strlen($cleanWord) >= 3) {
-                $conditions[] = "(kb.title LIKE :w{$i} OR kb.content LIKE :w{$i})";
-                $params[":w{$i}"] = '%' . $cleanWord . '%';
+                $conditions[] = "(kb.title LIKE :wt{$i} OR kb.content LIKE :wc{$i})";
+                $searchTerm = '%' . $cleanWord . '%';
+                $params[":wt{$i}"] = $searchTerm;
+                $params[":wc{$i}"] = $searchTerm;
             }
         }
 

@@ -155,8 +155,13 @@ class UserRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= " AND (u.`username` LIKE :q OR u.`email` LIKE :q OR u.`first_name` LIKE :q OR u.`last_name` LIKE :q OR u.`department` LIKE :q)";
-            $params[':q'] = '%' . trim($search) . '%';
+            $sql .= " AND (u.`username` LIKE :q1 OR u.`email` LIKE :q2 OR u.`first_name` LIKE :q3 OR u.`last_name` LIKE :q4 OR u.`department` LIKE :q5)";
+            $term = '%' . trim($search) . '%';
+            $params[':q1'] = $term;
+            $params[':q2'] = $term;
+            $params[':q3'] = $term;
+            $params[':q4'] = $term;
+            $params[':q5'] = $term;
         }
 
         $sql .= " ORDER BY u.`id` ASC";
