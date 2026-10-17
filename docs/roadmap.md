@@ -1,0 +1,42 @@
+# ServiceAnker – Produkt-Roadmap & Geplante Erweiterungen
+
+Dieses Dokument bildet die zentrale Übersicht über alle abgeschlossenen Meilensteine sowie geplante funktionale Erweiterungen von **ServiceAnker**.
+Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifikationsdokument unter [`docs/features/`](docs/features) detailliert ausgearbeitet und gegen die verbindlichen Architekturregeln aus [`GEMINI.md`](GEMINI.md) sowie [`docs/architecture_decisions.md`](docs/architecture_decisions.md) geprüft.
+
+---
+
+## 1. Status-Legende
+
+| Status | Bedeutung |
+| :--- | :--- |
+| 📝 **Konzeption / Geplant** | Fachliche Anforderung ist aufgenommen und im Feature-Dokument spezifiziert. |
+| 🚧 **In Umsetzung** | Datenbank-Migrationen, Backend-Services und Views werden aktuell implementiert. |
+| ✅ **Abgeschlossen** | Vollständig implementiert, getestet und im Hauptzweig integriert. |
+
+---
+
+## 2. Geplante funktionale Erweiterungen (Backlog & Roadmap)
+
+| ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **F-001** | **WebGUI-Verwaltung für Service- & Incident-Vorlagen**<br>Erstellen, Bearbeiten und Deaktivieren von Incident- und Service-Request-Vorlagen inkl. dynamischem Formular-Generator (`form_schema`) direkt im Browser. | Service Request Management & Incident Management | [`001-ticket-templates-webgui.md`](docs/features/001-ticket-templates-webgui.md) | 📝 Geplant |
+| **F-002** | **Multi-Service-Center (Enterprise Service Management)**<br>Mandanten-/Bereichsfähigkeit für verschiedene Service-Center (IT, Orga, HR, Facility etc.), n:m-Zuweisung von Agents, automatisches Eingangs-Routing sowie revisionssicheres Verschieben von Tickets zwischen Service-Centern. | Service Desk, Request Fulfillment & Incident Management (ESM) | [`002-service-centers-esm.md`](docs/features/002-service-centers-esm.md) | 📝 Geplant |
+
+---
+
+## 3. Abgeschlossene Basis-Meilensteine (Pflichtenheft V3)
+
+| Meilenstein | Umfang | Referenz | Status |
+| :--- | :--- | :--- | :--- |
+| **M1 – Core, RBAC & Audit** | 6 ITIL-Systemrollen, feingranulare Permissions, Benutzerverwaltung, Append-Only Audit-Trail (`TIMESTAMP(3)`). | [`001_init_core_rbac_audit.sql`](database/migrations/001_init_core_rbac_audit.sql) | ✅ Abgeschlossen |
+| **M2 – Ticketing & Collision Detection** | Strikte Trennung Incident vs. Service Request, dynamischer Service-Katalog, Anhänge außerhalb von `public/`, Echtzeit-Kollisionsschutz. | [`002_create_tickets_and_comments.sql`](database/migrations/002_create_tickets_and_comments.sql) | ✅ Abgeschlossen |
+| **M3 – Netto-SLA, Routing & Mail-Queue** | Geschäftszeiten- & Feiertagsberechnung, SLA-Pausen (`pending_customer`/`pending_vendor`), Regel-Engine, Sub-Tasks, asynchrone Mail-Queue. | [`003_create_sla_and_holidays.sql`](database/migrations/003_create_sla_and_holidays.sql) | ✅ Abgeschlossen |
+| **M4 – CMDB, Approvals, KEDB & KB** | Configuration Items & Topologie, mehrstufige Freigaben (CAB/Teamlead), Known Error Database, Wissensdatenbank mit Ticket Deflection. | [`004_create_cmdb_and_approvals.sql`](database/migrations/004_create_cmdb_and_approvals.sql) | ✅ Abgeschlossen |
+| **M5 – Enterprise Reporting & DSGVO** | KPI-Dashboards, Revisions-Exporte, automatisierte nächtliche DSGVO-Pseudonymisierung ohne KPI-Verlust. | [`005_enterprise_reporting_and_gdpr.sql`](database/migrations/005_enterprise_reporting_and_gdpr.sql) | ✅ Abgeschlossen |
+| **M6 – Zero-Touch Deployment** | Interaktive Pre-Flight-Skripte für Linux/macOS/WSL2 (`deploy.sh`) und Windows (`deploy.ps1` / `deploy.bat`) inkl. Port-Check und DB-Passwort-Konfiguration. | [`README.md`](README.md) | ✅ Abgeschlossen |
+
+---
+
+## 4. Neue Erweiterung vorschlagen
+
+Für jede neue Idee wird eine Kopie der Vorlage [`docs/features/_template.md`](docs/features/_template.md) mit fortlaufender Nummerierung angelegt (z. B. `docs/features/003-feature-name.md`) und in der obigen Tabelle verlinkt.
