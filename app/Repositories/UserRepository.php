@@ -82,6 +82,34 @@ final readonly class UserRepository
     }
 
     /**
+     * Gibt alle aktiven IT-Support-Bearbeiter (Agent, Teamlead, Admin) für Ticket-Zuweisungen zurück.
+     *
+     * @return list<User>
+     */
+    public function findAssignableStaff(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`is_active` = 1
+              AND u.`is_anonymized` = 0
+              AND r.`slug` IN ('agent', 'teamlead', 'admin')
+            ORDER BY u.`first_name` ASC, u.`last_name` ASC
+        ");
+
+        $staff = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $staff[] = $this->hydrate($row);
+        }
+
+        return $staff;
+    }
+
+    /**
      * @return list<string>
      */
     public function findPermissionSlugsByRoleId(int $roleId): array

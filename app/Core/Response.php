@@ -21,6 +21,56 @@ final class Response
         exit;
     }
 
+    /**
+     * Einheitliches JSON-Envelope-Format gemäß Architekturregel 4.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function jsonSuccess(array $data = [], int $statusCode = 200): never
+    {
+        self::json([
+            'success' => true,
+            'data'    => $data,
+            'error'   => null,
+        ], $statusCode);
+    }
+
+    /**
+     * Einheitliches JSON-Envelope-Fehlerformat gemäß Architekturregel 4.
+     *
+     * @param array<string, mixed> $details
+     */
+    public static function jsonError(string $message, int $statusCode = 400, array $details = []): never
+    {
+        self::json([
+            'success' => false,
+            'data'    => null,
+            'error'   => [
+                'code'    => $statusCode,
+                'message' => $message,
+                'details' => $details,
+            ],
+        ], $statusCode);
+    }
+
+    /**
+     * Sicherer Datei-Download mit Content-Disposition: attachment und X-Content-Type-Options: nosniff (Architekturregel 8).
+     */
+    public static function download(string $filePath, string $originalFilename, string $mimeType, int $sizeBytes): never
+    {
+        $safeFilename = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($originalFilename)) ?: 'attachment.bin';
+
+        http_response_code(200);
+        header('Content-Type: ' . $mimeType);
+        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Length: ' . $sizeBytes);
+        header('Cache-Control: private, no-transform, no-store, must-revalidate');
+
+        readfile($filePath);
+        exit;
+    }
+
     public static function redirect(string $url, int $statusCode = 302): never
     {
         http_response_code($statusCode);

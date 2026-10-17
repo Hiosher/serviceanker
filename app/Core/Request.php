@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\DTOs\UploadedFileDto;
+
 final class Request
 {
     private array $jsonPayload = [];
@@ -60,6 +62,37 @@ final class Request
             ?? $_POST[$key]
             ?? $_GET[$key]
             ?? $default;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function all(): array
+    {
+        return array_merge($_GET, $_POST, $this->jsonPayload);
+    }
+
+    /**
+     * Kapselt $_FILES typsicher als UploadedFileDto (Architekturregel 1 & 8).
+     */
+    public function file(string $key): ?UploadedFileDto
+    {
+        if (!isset($_FILES[$key]) || !is_array($_FILES[$key])) {
+            return null;
+        }
+
+        $fileData = $_FILES[$key];
+        $errorCode = (int) ($fileData['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errorCode === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+
+        return new UploadedFileDto(
+            originalName: (string) ($fileData['name'] ?? ''),
+            tmpPath:      (string) ($fileData['tmp_name'] ?? ''),
+            sizeBytes:    (int) ($fileData['size'] ?? 0),
+            errorCode:    $errorCode,
+        );
     }
 
     public function header(string $name): ?string

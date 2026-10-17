@@ -2,35 +2,60 @@
 /**
  * @var int $activeUserCount
  * @var int $auditLogCount
+ * @var array{total: int, open_incidents: int, open_requests: int, pending: int} $ticketStats
  * @var list<\App\Models\AuditLog> $recentAuditLogs
  */
 $user        = (array) \App\Core\Session::get('user', []);
 $permissions = (array) \App\Core\Session::get('permissions', []);
+$stats       = $ticketStats ?? ['total' => 0, 'open_incidents' => 0, 'open_requests' => 0, 'pending' => 0];
 ?>
 <div class="grid-stats">
     <div class="card stat-card">
-        <div class="stat-label">Eingeloggte Rolle (RBAC)</div>
-        <div class="stat-value"><?= e($user['role_label'] ?? 'Unbekannt') ?></div>
-        <div class="stat-meta">Abteilung: <?= e($user['department'] ?? '–') ?></div>
+        <div class="stat-label">Offene Incidents (Störungen)</div>
+        <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
+        <div class="stat-meta"><a href="/tickets?type=incident">Zur Incident-Queue &rarr;</a></div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">Aktive Systembenutzer</div>
-        <div class="stat-value"><?= e($activeUserCount) ?></div>
-        <div class="stat-meta">6 ITIL-Standardrollen aktiv</div>
+        <div class="stat-label">Offene Service Requests</div>
+        <div class="stat-value"><?= e($stats['open_requests']) ?></div>
+        <div class="stat-meta"><a href="/tickets?type=service_request">Zu den Service-Anfragen &rarr;</a></div>
+    </div>
+
+    <div class="card stat-card">
+        <div class="stat-label">SLA-Pausiert (Pending States)</div>
+        <div class="stat-value"><?= e($stats['pending']) ?></div>
+        <div class="stat-meta">Warten auf Kunde / Drittanbieter</div>
     </div>
 
     <div class="card stat-card">
         <div class="stat-label">Revisionssichere Audit-Einträge</div>
         <div class="stat-value"><?= e($auditLogCount) ?></div>
-        <div class="stat-meta">Append-Only Historie (UTC)</div>
+        <div class="stat-meta">Append-Only Historie (UTC) &bull; <?= e($activeUserCount) ?> Benutzer</div>
     </div>
 </div>
+
+<?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+<section class="card mb-lg">
+    <div class="flex-between">
+        <div>
+            <h2 style="margin:0;font-size:1.05rem;">Schnellaktionen: ITIL-Prozesstrennung</h2>
+            <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.88rem;">
+                Wählen Sie den passenden ITIL-v4-Prozess für Ihr Anliegen:
+            </p>
+        </div>
+        <div class="filter-actions">
+            <a href="/tickets/create-incident" class="btn btn-primary">🚨 Störung melden (Incident)</a>
+            <a href="/tickets/create-request" class="btn btn-outline">🛒 Service Request aus Katalog bestellen</a>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
 
 <div class="grid-two-col">
     <section class="card">
         <div class="card-header">
-            <h2>Aktive Berechtigungen Ihrer Rolle</h2>
+            <h2>Aktive Berechtigungen Ihrer Rolle (<?= e($user['role_label'] ?? 'Unbekannt') ?>)</h2>
         </div>
         <div class="badge-list">
             <?php foreach ($permissions as $perm): ?>
@@ -41,13 +66,14 @@ $permissions = (array) \App\Core\Session::get('permissions', []);
 
     <section class="card">
         <div class="card-header">
-            <h2>Systemstatus (Meilenstein 1)</h2>
+            <h2>Systemstatus (Meilenstein 1 &amp; 2)</h2>
         </div>
         <ul class="check-list">
-            <li>✅ MySQL 8.0 Schema (3NF) &amp; Append-Only Audit-Log aktiv</li>
-            <li>✅ Session-Hardening, CSRF-Schutz &amp; Brute-Force-Lockout aktiv</li>
-            <li>✅ Rollenbasierte Zugriffskontrolle (RBAC) &amp; Revisor-Schreibschutz aktiv</li>
-            <li>✅ Deterministische UTC-Zeitstempel via <code>ClockInterface</code> aktiv</li>
+            <li>✅ Strikte Trennung Incident vs. Service Request inkl. JSON-Schema-Validierung</li>
+            <li>✅ Rollenbasierte ITIL State Machine mit Pflichtfeldprüfung (Lösungstext)</li>
+            <li>✅ Öffentliche Kundenkommunikation vs. geschützte interne Agenten-Notizen</li>
+            <li>✅ Sicheres Dateianhang-Management (Magic-Byte-Prüfung &amp; UUID außerhalb Webroot)</li>
+            <li>✅ Agent Collision Detection via Fetch-Heartbeat &amp; Optimistic Locking (HTTP 409)</li>
         </ul>
     </section>
 </div>

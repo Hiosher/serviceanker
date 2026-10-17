@@ -1,0 +1,729 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\AddTicketCommentDto;
+use App\DTOs\AssignTicketDto;
+use App\DTOs\ChangeTicketStatusDto;
+use App\DTOs\CreateIncidentDto;
+use App\DTOs\CreateServiceRequestDto;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\TicketFilterDto;
+use App\DTOs\TicketHeartbeatDto;
+use App\Enums\Priority;
+use App\Enums\TicketStatus;
+use App\Enums\TicketType;
+use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\ConflictException;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Models\ServiceCatalogItem;
+use App\Models\Ticket;
+use App\Models\TicketAttachment;
+use App\Models\TicketComment;
+use App\Models\TicketLock;
+use App\Models\User;
+use App\Repositories\TicketRepository;
+use App\Repositories\UserRepository;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Zentraler ITIL-v4 Ticketing-Service (Meilenstein 2).
+ * Kapselt Incident Management, Service Request Fulfillment (inkl. JSON-Schema-Validierung),
+ * State-Machine-Übergänge, öffentliche vs. interne Kommunikation, Dateianhänge,
+ * Optimistic Locking und Agent Collision Detection.
+ *
+ * Alle zustandsändernden Operationen laufen atomar mit dem Audit-Log in einer DB-Transaktion (Architekturregel 5).
+ */
+final readonly class TicketService
+{
+    private const HEARTBEAT_TTL_SECONDS = 30;
+
+    public function __construct(
+        private PDO $pdo,
+        private TicketRepository $ticketRepository,
+        private UserRepository $userRepository,
+        private TicketStateMachine $stateMachine,
+        private ServiceCatalogValidator $catalogValidator,
+        private AttachmentService $attachmentService,
+        private AuditLoggerService $auditLogger,
+        private ClockInterface $clock,
+    ) {}
+
+    /**
+     * @return list<ServiceCatalogItem>
+     */
+    public function listActiveCatalogItems(): array
+    {
+        return $this->ticketRepository->findAllActiveCatalogItems();
+    }
+
+    public function getCatalogItemById(int $id): ?ServiceCatalogItem
+    {
+        return $this->ticketRepository->findCatalogItemById($id);
+    }
+
+    /**
+     * @return list<User>
+     */
+    public function listAssignableStaff(): array
+    {
+        return $this->userRepository->findAssignableStaff();
+    }
+
+    /**
+     * @return array{total: int, open_incidents: int, open_requests: int, pending: int}
+     */
+    public function getSummaryStatsForUser(int $userId, bool $canViewAll): array
+    {
+        return $this->ticketRepository->getSummaryStats($canViewAll ? null : $userId);
+    }
+
+    /**
+     * Listet Tickets unter strikter Beachtung der Sichtbarkeitsregeln (ticket.view.all vs. ticket.view.own).
+     *
+     * @return list<Ticket>
+     */
+    public function listTicketsForUser(
+        TicketFilterDto $filter,
+        int $viewerUserId,
+        bool $canViewAll,
+    ): array {
+        $effectiveFilter = $canViewAll
+            ? $filter
+            : new TicketFilterDto(
+                type:            $filter->type,
+                status:          $filter->status,
+                priority:        $filter->priority,
+                requesterId:     $viewerUserId,
+                assignedAgentId: $filter->assignedAgentId,
+                searchQuery:     $filter->searchQuery,
+                limit:           $filter->limit,
+            );
+
+        return $this->ticketRepository->findByFilter($effectiveFilter);
+    }
+
+    /**
+     * Lädt alle Details eines Tickets und filtert interne Agenten-Notizen sowie interne Anhänge
+     * für Nicht-Staff-Rollen (Requester / Approver) strikt heraus.
+     *
+     * @return array{
+     *     ticket: Ticket,
+     *     catalogItem: ?ServiceCatalogItem,
+     *     comments: list<TicketComment>,
+     *     attachments: list<TicketAttachment>,
+     *     allowedNextStatuses: list<TicketStatus>
+     * }
+     */
+    public function getTicketDetailsForUser(
+        int $ticketId,
+        int $viewerUserId,
+        UserRole $viewerRole,
+        bool $canViewAll,
+    ): array {
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null) {
+            throw new NotFoundException("Ticket #{$ticketId} wurde nicht gefunden.");
+        }
+
+        if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
+            throw new AuthorizationException('Sie sind nur berechtigt, Ihre eigenen gemeldeten Tickets einzusehen.');
+        }
+
+        $canSeeInternal = $viewerRole->isStaff() || $viewerRole === UserRole::REVISOR;
+
+        $catalogItem = $ticket->catalogItemId !== null
+            ? $this->ticketRepository->findCatalogItemById($ticket->catalogItemId)
+            : null;
+
+        return [
+            'ticket'              => $ticket,
+            'catalogItem'         => $catalogItem,
+            'comments'            => $this->ticketRepository->findCommentsByTicketId($ticket->id, $canSeeInternal),
+            'attachments'         => $this->ticketRepository->findAttachmentsByTicketId($ticket->id, $canSeeInternal),
+            'allowedNextStatuses' => $this->stateMachine->allowedNextStatuses($ticket->status, $viewerRole),
+        ];
+    }
+
+    /**
+     * Erstellt ein neues Incident-Ticket (Störungsmeldung) atomar inkl. Dateianhang und Audit-Log.
+     */
+    public function createIncident(CreateIncidentDto $dto): Ticket
+    {
+        $title       = trim($dto->title);
+        $description = trim($dto->description);
+        $category    = trim($dto->category);
+
+        $errors = [];
+        if (strlen($title) < 5 || strlen($title) > 255) {
+            $errors['title'] = 'Bitte einen aussagekräftigen Betreff (5 bis 255 Zeichen) eingeben.';
+        }
+        if (strlen($description) < 10) {
+            $errors['description'] = 'Bitte die Störung detailliert beschreiben (mindestens 10 Zeichen).';
+        }
+        if ($category === '') {
+            $errors['category'] = 'Bitte eine Störungskategorie auswählen.';
+        }
+
+        if ($errors !== []) {
+            throw new ValidationException(reset($errors), $errors);
+        }
+
+        $priority = Priority::fromImpactAndUrgency($dto->impact, $dto->urgency);
+        $now      = $this->clock->now();
+        $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
+
+        $storedAttachment = null;
+        $this->pdo->beginTransaction();
+        try {
+            $ticketId = $this->ticketRepository->insertTicket(
+                ticketNumber:    $tempNum,
+                type:            TicketType::INCIDENT,
+                catalogItemId:   null,
+                requesterId:     $dto->requesterId,
+                assignedAgentId: null,
+                title:           $title,
+                description:     $description,
+                category:        $category,
+                status:          TicketStatus::NEW,
+                impact:          $dto->impact,
+                urgency:         $dto->urgency,
+                priority:        $priority,
+                customFields:    null,
+                nowUtc:          $now,
+            );
+
+            $ticketNumber = sprintf('%s-%s-%05d', TicketType::INCIDENT->prefix(), $now->format('Y'), $ticketId);
+            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+
+            if ($dto->attachment !== null && !$dto->attachment->isEmptyUpload()) {
+                $storedAttachment = $this->attachmentService->storeUploadedAttachment(
+                    ticketId:         $ticketId,
+                    commentId:        null,
+                    uploadedByUserId: $dto->requesterId,
+                    file:             $dto->attachment,
+                    isInternal:       false,
+                );
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->requesterId,
+                entityType:  'ticket',
+                entityId:    $ticketId,
+                action:      'incident_created',
+                oldValues:   null,
+                newValues:   [
+                    'ticket_number' => $ticketNumber,
+                    'type'          => TicketType::INCIDENT->value,
+                    'title'         => $title,
+                    'category'      => $category,
+                    'impact'        => $dto->impact->value,
+                    'urgency'       => $dto->urgency->value,
+                    'priority'      => $priority->value,
+                    'status'        => TicketStatus::NEW->value,
+                    'attachment'    => $storedAttachment?->originalFilename,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            if ($storedAttachment !== null) {
+                $this->attachmentService->deletePhysicalFile($storedAttachment->storedUuidFilename);
+            }
+            throw $e;
+        }
+
+        return $this->requireTicketById($ticketId);
+    }
+
+    /**
+     * Erstellt einen neuen Service Request auf Basis eines Service-Katalog-Eintrags
+     * inklusive JSON-Schema-Validierung der dynamischen Zusatzfelder.
+     */
+    public function createServiceRequest(CreateServiceRequestDto $dto): Ticket
+    {
+        $catalogItem = $this->ticketRepository->findCatalogItemById($dto->catalogItemId);
+        if ($catalogItem === null || !$catalogItem->isActive) {
+            throw new ValidationException('Bitte eine gültige Service-Leistung aus dem Service-Katalog auswählen.', [
+                'catalog_item_id' => 'Ungültiger Katalog-Eintrag',
+            ]);
+        }
+
+        $title       = trim($dto->title);
+        $description = trim($dto->description);
+
+        $errors = [];
+        if (strlen($title) < 5 || strlen($title) > 255) {
+            $errors['title'] = 'Bitte einen aussagekräftigen Betreff (5 bis 255 Zeichen) eingeben.';
+        }
+        if (strlen($description) < 10) {
+            $errors['description'] = 'Bitte die Anfrage und Begründung beschreiben (mindestens 10 Zeichen).';
+        }
+
+        if ($errors !== []) {
+            throw new ValidationException(reset($errors), $errors);
+        }
+
+        // Dynamische Zusatzfelder gegen das JSON-Schema des Katalog-Eintrags validieren
+        $validatedCustomFields = $this->catalogValidator->validateAndNormalize($catalogItem, $dto->customFields);
+
+        $impact   = $catalogItem->defaultImpact;
+        $priority = Priority::fromImpactAndUrgency($impact, $dto->urgency);
+        $now      = $this->clock->now();
+        $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
+
+        $storedAttachment = null;
+        $this->pdo->beginTransaction();
+        try {
+            $ticketId = $this->ticketRepository->insertTicket(
+                ticketNumber:    $tempNum,
+                type:            TicketType::SERVICE_REQUEST,
+                catalogItemId:   $catalogItem->id,
+                requesterId:     $dto->requesterId,
+                assignedAgentId: null,
+                title:           $title,
+                description:     $description,
+                category:        $catalogItem->category,
+                status:          TicketStatus::NEW,
+                impact:          $impact,
+                urgency:         $dto->urgency,
+                priority:        $priority,
+                customFields:    $validatedCustomFields,
+                nowUtc:          $now,
+            );
+
+            $ticketNumber = sprintf('%s-%s-%05d', TicketType::SERVICE_REQUEST->prefix(), $now->format('Y'), $ticketId);
+            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+
+            if ($dto->attachment !== null && !$dto->attachment->isEmptyUpload()) {
+                $storedAttachment = $this->attachmentService->storeUploadedAttachment(
+                    ticketId:         $ticketId,
+                    commentId:        null,
+                    uploadedByUserId: $dto->requesterId,
+                    file:             $dto->attachment,
+                    isInternal:       false,
+                );
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->requesterId,
+                entityType:  'ticket',
+                entityId:    $ticketId,
+                action:      'service_request_created',
+                oldValues:   null,
+                newValues:   [
+                    'ticket_number'   => $ticketNumber,
+                    'type'            => TicketType::SERVICE_REQUEST->value,
+                    'catalog_item_id' => $catalogItem->id,
+                    'catalog_name'    => $catalogItem->name,
+                    'title'           => $title,
+                    'priority'        => $priority->value,
+                    'custom_fields'   => $validatedCustomFields,
+                    'attachment'      => $storedAttachment?->originalFilename,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            if ($storedAttachment !== null) {
+                $this->attachmentService->deletePhysicalFile($storedAttachment->storedUuidFilename);
+            }
+            throw $e;
+        }
+
+        return $this->requireTicketById($ticketId);
+    }
+
+    /**
+     * Führt einen Statuswechsel über die TicketStateMachine unter Prüfung von Pflichtfeldern
+     * und Optimistic Locking durch und protokolliert ihn atomar im Audit-Log.
+     */
+    public function changeStatus(ChangeTicketStatusDto $dto): Ticket
+    {
+        $ticket = $this->requireTicketById($dto->ticketId);
+
+        if (!$dto->actorRole->isStaff() && $ticket->requesterId !== $dto->actorUserId) {
+            throw new AuthorizationException('Sie sind nicht berechtigt, den Status dieses Tickets zu ändern.');
+        }
+
+        $this->stateMachine->assertTransitionAllowed(
+            from:                      $ticket->status,
+            to:                        $dto->targetStatus,
+            role:                      $dto->actorRole,
+            resolutionSummary:         $dto->resolutionSummary,
+            comment:                   $dto->comment,
+            existingResolutionSummary: $ticket->resolutionSummary,
+        );
+
+        $now = $this->clock->now();
+
+        $resolutionSummary = $ticket->resolutionSummary;
+        if ($dto->resolutionSummary !== null && trim($dto->resolutionSummary) !== '') {
+            $resolutionSummary = trim($dto->resolutionSummary);
+        }
+
+        $resolvedAt = $ticket->resolvedAt;
+        $closedAt   = $ticket->closedAt;
+
+        if ($dto->targetStatus === TicketStatus::RESOLVED) {
+            $resolvedAt = $now;
+        } elseif ($dto->targetStatus === TicketStatus::CLOSED) {
+            $resolvedAt ??= $now;
+            $closedAt   = $now;
+        } elseif ($dto->targetStatus === TicketStatus::IN_PROGRESS && $ticket->status === TicketStatus::RESOLVED) {
+            // Wiedereröffnung nach Lösung setzt resolvedAt zurück
+            $resolvedAt = null;
+        }
+
+        $cleanComment = trim((string) $dto->comment);
+        $isInternalComment = $dto->actorRole->isStaff() ? $dto->isInternalComment : false;
+
+        $this->pdo->beginTransaction();
+        try {
+            $updated = $this->ticketRepository->updateStatusWithOptimisticLock(
+                ticketId:          $ticket->id,
+                newStatus:         $dto->targetStatus,
+                resolutionSummary: $resolutionSummary,
+                resolvedAtUtc:     $resolvedAt,
+                closedAtUtc:       $closedAt,
+                expectedVersion:   $dto->expectedVersion,
+                nowUtc:            $now,
+            );
+
+            if (!$updated) {
+                throw new ConflictException(
+                    'Bearbeitungskonflikt (HTTP 409): Das Ticket wurde zwischenzeitlich von einem anderen Bearbeiter aktualisiert. Bitte Seite neu laden.'
+                );
+            }
+
+            if ($cleanComment !== '') {
+                $this->ticketRepository->insertComment(
+                    ticketId:   $ticket->id,
+                    authorId:   $dto->actorUserId,
+                    body:       $cleanComment,
+                    isInternal: $isInternalComment,
+                    nowUtc:     $now,
+                );
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'ticket',
+                entityId:    $ticket->id,
+                action:      'status_changed',
+                oldValues:   [
+                    'status'             => $ticket->status->value,
+                    'resolution_summary' => $ticket->resolutionSummary,
+                    'version'            => $ticket->version,
+                ],
+                newValues:   [
+                    'status'             => $dto->targetStatus->value,
+                    'resolution_summary' => $resolutionSummary,
+                    'sla_paused'         => $dto->targetStatus->pausesSla(),
+                    'version'            => $ticket->version + 1,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->requireTicketById($ticket->id);
+    }
+
+    /**
+     * Weist ein Ticket einem Agenten zu (oder hebt die Zuweisung auf) unter Prüfung von Optimistic Locking.
+     */
+    public function assignAgent(AssignTicketDto $dto): Ticket
+    {
+        if (!$dto->actorRole->isStaff()) {
+            throw new AuthorizationException('Nur IT-Service-Desk-Mitarbeiter dürfen Ticket-Zuweisungen ändern.');
+        }
+
+        $ticket = $this->requireTicketById($dto->ticketId);
+
+        $targetAgentName = null;
+        if ($dto->assignedAgentId !== null) {
+            $agent = $this->userRepository->findById($dto->assignedAgentId);
+            if ($agent === null || !$agent->isActive || !$agent->role->isStaff()) {
+                throw new ValidationException('Der ausgewählte Bearbeiter ist ungültig oder kein aktiver IT-Agent.');
+            }
+            $targetAgentName = $agent->fullName();
+        }
+
+        $newStatus = $ticket->status;
+        if ($dto->assignedAgentId !== null && $ticket->status === TicketStatus::NEW) {
+            $newStatus = TicketStatus::ASSIGNED;
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $updated = $this->ticketRepository->updateAssignmentWithOptimisticLock(
+                ticketId:        $ticket->id,
+                assignedAgentId: $dto->assignedAgentId,
+                newStatus:       $newStatus,
+                expectedVersion: $dto->expectedVersion,
+                nowUtc:          $now,
+            );
+
+            if (!$updated) {
+                throw new ConflictException(
+                    'Bearbeitungskonflikt (HTTP 409): Das Ticket wurde zwischenzeitlich von einem anderen Bearbeiter geändert.'
+                );
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'ticket',
+                entityId:    $ticket->id,
+                action:      'assigned',
+                oldValues:   [
+                    'assigned_agent_id'   => $ticket->assignedAgentId,
+                    'assigned_agent_name' => $ticket->assignedAgentName,
+                    'status'              => $ticket->status->value,
+                    'version'             => $ticket->version,
+                ],
+                newValues:   [
+                    'assigned_agent_id'   => $dto->assignedAgentId,
+                    'assigned_agent_name' => $targetAgentName,
+                    'status'              => $newStatus->value,
+                    'version'             => $ticket->version + 1,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->requireTicketById($ticket->id);
+    }
+
+    /**
+     * Fügt eine öffentliche Kunden-Nachricht oder eine interne Agenten-Notiz (optional mit Dateianhang) hinzu.
+     */
+    public function addComment(AddTicketCommentDto $dto): TicketComment
+    {
+        $ticket = $this->requireTicketById($dto->ticketId);
+
+        if (!$dto->authorRole->isStaff() && $ticket->requesterId !== $dto->authorId) {
+            throw new AuthorizationException('Sie sind nicht berechtigt, dieses Ticket zu kommentieren.');
+        }
+
+        if ($dto->isInternal && !$dto->authorRole->isStaff()) {
+            throw new AuthorizationException('Nur IT-Support-Bearbeiter dürfen interne Agenten-Notizen verfassen.');
+        }
+
+        $body = trim($dto->body);
+        $hasAttachment = $dto->attachment !== null && !$dto->attachment->isEmptyUpload();
+
+        if ($body === '' && !$hasAttachment) {
+            throw new ValidationException('Bitte einen Nachrichtentext eingeben oder eine Datei anhängen.');
+        }
+
+        if ($body === '' && $hasAttachment) {
+            $body = '[Dateianhang hochgeladen: ' . $dto->attachment->originalName . ']';
+        }
+
+        $now = $this->clock->now();
+        $storedAttachment = null;
+
+        $this->pdo->beginTransaction();
+        try {
+            $commentId = $this->ticketRepository->insertComment(
+                ticketId:   $ticket->id,
+                authorId:   $dto->authorId,
+                body:       $body,
+                isInternal: $dto->isInternal,
+                nowUtc:     $now,
+            );
+
+            if ($hasAttachment && $dto->attachment !== null) {
+                $storedAttachment = $this->attachmentService->storeUploadedAttachment(
+                    ticketId:         $ticket->id,
+                    commentId:        $commentId,
+                    uploadedByUserId: $dto->authorId,
+                    file:             $dto->attachment,
+                    isInternal:       $dto->isInternal,
+                );
+            }
+
+            // Wenn der Kunde auf eine Rückfrage ("Warten auf Kunde") antwortet, wechselt das Ticket automatisch zurück in "In Bearbeitung"
+            $autoResumed = false;
+            if (
+                !$dto->isInternal
+                && $dto->authorId === $ticket->requesterId
+                && $ticket->status === TicketStatus::PENDING_CUSTOMER
+            ) {
+                $this->ticketRepository->updateStatusWithOptimisticLock(
+                    ticketId:          $ticket->id,
+                    newStatus:         TicketStatus::IN_PROGRESS,
+                    resolutionSummary: $ticket->resolutionSummary,
+                    resolvedAtUtc:     $ticket->resolvedAt,
+                    closedAtUtc:       $ticket->closedAt,
+                    expectedVersion:   $ticket->version,
+                    nowUtc:            $now,
+                );
+                $autoResumed = true;
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->authorId,
+                entityType:  'ticket',
+                entityId:    $ticket->id,
+                action:      $dto->isInternal ? 'internal_note_added' : 'public_comment_added',
+                oldValues:   $autoResumed ? ['status' => TicketStatus::PENDING_CUSTOMER->value] : null,
+                newValues:   [
+                    'comment_id'          => $commentId,
+                    'is_internal'         => $dto->isInternal,
+                    'attachment_filename' => $storedAttachment?->originalFilename,
+                    'auto_resumed_status' => $autoResumed ? TicketStatus::IN_PROGRESS->value : null,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            if ($storedAttachment !== null) {
+                $this->attachmentService->deletePhysicalFile($storedAttachment->storedUuidFilename);
+            }
+            throw $e;
+        }
+
+        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
+        foreach ($comments as $comment) {
+            if ($comment->id === $commentId) {
+                return $comment;
+            }
+        }
+
+        throw new RuntimeException('Erstellter Kommentar konnte nicht geladen werden.');
+    }
+
+    /**
+     * Prüft Berechtigungen zum Datei-Download (insb. Schutz interner Anhänge vor Requestern)
+     * und gibt das TicketAttachment samt sicherem Dateipfad außerhalb von public/ zurück.
+     *
+     * @return array{attachment: TicketAttachment, absolutePath: string}
+     */
+    public function getAuthorizedAttachmentForDownload(
+        int $ticketId,
+        int $attachmentId,
+        int $viewerUserId,
+        UserRole $viewerRole,
+        bool $canViewAll,
+    ): array {
+        $ticket = $this->requireTicketById($ticketId);
+
+        if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
+            throw new AuthorizationException('Zugriff auf diesen Dateianhang verweigert.');
+        }
+
+        $attachment = $this->ticketRepository->findAttachmentById($attachmentId);
+        if ($attachment === null || $attachment->ticketId !== $ticket->id) {
+            throw new NotFoundException('Dateianhang wurde nicht gefunden.');
+        }
+
+        $canSeeInternal = $viewerRole->isStaff() || $viewerRole === UserRole::REVISOR;
+        if ($attachment->isInternal && !$canSeeInternal) {
+            throw new AuthorizationException('Zugriff verweigert: Dieser Dateianhang gehört zu einer internen Agenten-Notiz.');
+        }
+
+        $absolutePath = $this->attachmentService->resolveAbsoluteFilePath($attachment);
+        if (!is_file($absolutePath) || !is_readable($absolutePath)) {
+            throw new NotFoundException('Die physische Datei des Anhangs ist auf dem Speichersystem nicht verfügbar.');
+        }
+
+        return [
+            'attachment'   => $attachment,
+            'absolutePath' => $absolutePath,
+        ];
+    }
+
+    /**
+     * Verarbeitet einen Agent-Collision-Detection-Heartbeat und gibt andere aktive Bearbeiter
+     * sowie den aktuellen Versionsstand (für Optimistic-Locking-Warnungen) zurück.
+     *
+     * @return array{activeLocks: list<TicketLock>, currentVersion: int, currentStatus: string, isOutdated: bool}
+     */
+    public function recordHeartbeatAndDetectCollisions(
+        TicketHeartbeatDto $dto,
+        UserRole $viewerRole,
+        bool $canViewAll,
+    ): array {
+        $ticket = $this->requireTicketById($dto->ticketId);
+
+        if (!$canViewAll && $ticket->requesterId !== $dto->userId) {
+            throw new AuthorizationException('Keine Berechtigung für dieses Ticket.');
+        }
+
+        $now       = $this->clock->now();
+        $threshold = $now->modify('-' . self::HEARTBEAT_TTL_SECONDS . ' seconds');
+
+        $this->ticketRepository->deleteExpiredHeartbeats($threshold);
+
+        if (!$viewerRole->isReadOnly()) {
+            $this->ticketRepository->upsertHeartbeat(
+                ticketId: $ticket->id,
+                userId:   $dto->userId,
+                mode:     $dto->mode,
+                nowUtc:   $now,
+            );
+        }
+
+        $activeLocks = $this->ticketRepository->findActiveLocksForTicket(
+            ticketId:      $ticket->id,
+            excludeUserId: $dto->userId,
+            thresholdUtc:  $threshold,
+        );
+
+        return [
+            'activeLocks'   => $activeLocks,
+            'currentVersion'=> $ticket->version,
+            'currentStatus' => $ticket->status->label(),
+            'isOutdated'    => $dto->clientVersion > 0 && $ticket->version !== $dto->clientVersion,
+        ];
+    }
+
+    private function requireTicketById(int $ticketId): Ticket
+    {
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null) {
+            throw new NotFoundException("Das angeforderte Ticket #{$ticketId} existiert nicht.");
+        }
+        return $ticket;
+    }
+}

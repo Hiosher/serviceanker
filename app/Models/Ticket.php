@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\Impact;
+use App\Enums\Priority;
+use App\Enums\TicketStatus;
+use App\Enums\TicketType;
+use App\Enums\Urgency;
+use DateTimeImmutable;
+
+final readonly class Ticket
+{
+    /**
+     * @param array<string, mixed>|null $customFields
+     */
+    public function __construct(
+        public int $id,
+        public string $ticketNumber,
+        public TicketType $type,
+        public ?int $catalogItemId,
+        public ?string $catalogItemName,
+        public int $requesterId,
+        public string $requesterName,
+        public ?string $requesterDepartment,
+        public ?int $assignedAgentId,
+        public ?string $assignedAgentName,
+        public ?int $masterTicketId,
+        public string $title,
+        public string $description,
+        public string $category,
+        public TicketStatus $status,
+        public Impact $impact,
+        public Urgency $urgency,
+        public Priority $priority,
+        public ?array $customFields,
+        public ?string $resolutionSummary,
+        public int $version,
+        public ?DateTimeImmutable $resolvedAt,
+        public ?DateTimeImmutable $closedAt,
+        public DateTimeImmutable $createdAt,
+        public DateTimeImmutable $updatedAt,
+    ) {}
+
+    public function isIncident(): bool
+    {
+        return $this->type === TicketType::INCIDENT;
+    }
+
+    public function isServiceRequest(): bool
+    {
+        return $this->type === TicketType::SERVICE_REQUEST;
+    }
+
+    public function isSlaPaused(): bool
+    {
+        return $this->status->pausesSla();
+    }
+}

@@ -72,10 +72,10 @@ ServiceAnker folgt einem erweiterten **Model-View-Controller (MVC)** Pattern, um
 * [x] Zentraler Router, Basis-MVC-Framework und unveränderlicher Audit-Logger.
 
 ### Meilenstein 2: Ticketing-Kern & Kollaboration
-* [ ] Strikte Trennung von Incident und Service Request (inkl. JSON-Schema-Unterstützung für dynamische Request-Felder).
-* [ ] Rollenbasierte *State Machine* (Definition erlaubter Statusübergänge und Pflichtfelder wie „Lösungstext bei Schließung“).
-* [ ] Öffentliche Kundenkommunikation vs. interne Agenten-Notizen.
-* [ ] Sicheres Dateianhang-Management (MIME-Validierung, Ablage außerhalb des Webroots) und *Agent Collision Detection* via Fetch-Heartbeat.
+* [x] Strikte Trennung von Incident und Service Request (inkl. JSON-Schema-Unterstützung für dynamische Request-Felder).
+* [x] Rollenbasierte *State Machine* (Definition erlaubter Statusübergänge und Pflichtfelder wie „Lösungstext bei Schließung“).
+* [x] Öffentliche Kundenkommunikation vs. interne Agenten-Notizen.
+* [x] Sicheres Dateianhang-Management (MIME-Validierung, Ablage außerhalb des Webroots) und *Agent Collision Detection* via Fetch-Heartbeat.
 
 ### Meilenstein 3: ITIL-Logik & Automatisierung
 * [ ] Prioritäts-Matrix ($\text{Impact} \times \text{Urgency}$) und automatische SLA-Profil-Zuweisung.

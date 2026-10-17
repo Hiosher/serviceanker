@@ -16,6 +16,19 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
             <span>📊</span> Dashboard
         </a>
 
+        <div class="nav-section">ITIL Ticketing &amp; Service</div>
+        <a href="/tickets" class="nav-link <?= $currentPath === '/tickets' ? 'active' : '' ?>">
+            <span>🎫</span> Ticket-Übersicht
+        </a>
+        <?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+            <a href="/tickets/create-incident" class="nav-link <?= $currentPath === '/tickets/create-incident' ? 'active' : '' ?>">
+                <span>🚨</span> Störung melden (Incident)
+            </a>
+            <a href="/tickets/create-request" class="nav-link <?= $currentPath === '/tickets/create-request' ? 'active' : '' ?>">
+                <span>🛒</span> Service-Katalog (Request)
+            </a>
+        <?php endif; ?>
+
         <?php if (\App\Core\Session::hasPermission('audit.view')): ?>
             <div class="nav-section">Governance &amp; Revision</div>
             <a href="/audit" class="nav-link <?= str_starts_with($currentPath, '/audit') ? 'active' : '' ?>">
@@ -32,6 +45,6 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     </nav>
 
     <div class="sidebar-footer">
-        <small>Meilenstein 1 &bull; Core &amp; RBAC</small>
+        <small>Meilenstein 2 &bull; Ticketing &amp; Kollaboration</small>
     </div>
 </aside>

@@ -315,6 +315,257 @@ try {
         echo "  [+] Benutzer '{$u['username']}' ({$u['role_slug']}) angelegt (ID: {$newUserId})." . PHP_EOL;
     }
 
+    // ------------------------------------------------------------------------
+    // 5. Meilenstein 2: Service-Katalog-Einträge (inkl. JSON-Schema) & Beispiel-Tickets
+    // ------------------------------------------------------------------------
+    $hasCatalogTable = (bool) $pdo->query("SHOW TABLES LIKE 'service_catalog_items'")->fetchColumn();
+    if ($hasCatalogTable) {
+        $catalogItems = [
+            [
+                'slug'              => 'hardware-order',
+                'name'              => 'Hardware-Bestellung (Notebook / Monitor / Zubehör)',
+                'category'          => 'Arbeitsplatz & Hardware',
+                'description'       => 'Standardisierte Anforderung von Endgeräten und Peripherie über den zentralen IT-Einkauf.',
+                'default_impact'    => 'low',
+                'default_urgency'   => 'medium',
+                'default_priority'  => 'p3_medium',
+                'requires_approval' => 1,
+                'form_schema'       => json_encode([
+                    [
+                        'name'        => 'hardware_model',
+                        'label'       => 'Gewünschtes Gerätemodell',
+                        'type'        => 'select',
+                        'required'    => true,
+                        'options'     => [
+                            'Business Notebook 14" (Standard)',
+                            'Developer Workstation 16" (32 GB RAM)',
+                            '27" 4K USB-C Monitor',
+                            'USB-C Dockingstation & Headset-Bundle',
+                        ],
+                    ],
+                    [
+                        'name'        => 'cost_center',
+                        'label'       => 'Kostenstelle',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'z.B. KST-4400',
+                    ],
+                    [
+                        'name'        => 'supervisor_name',
+                        'label'       => 'Freigebender Vorgesetzter',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'Vor- und Nachname der Führungskraft',
+                    ],
+                    [
+                        'name'        => 'delivery_room',
+                        'label'       => 'Standort / Raumnummer',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'z.B. HQ Berlin, Raum 3.14',
+                    ],
+                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ],
+            [
+                'slug'              => 'vpn-access',
+                'name'              => 'VPN-Fernzugriff & Firewall-Freischaltung',
+                'category'          => 'Netzwerk & Sicherheit',
+                'description'       => 'Beantragung eines zeitlich befristeten oder dauerhaften IPsec/WireGuard-VPN-Zugangs.',
+                'default_impact'    => 'medium',
+                'default_urgency'   => 'medium',
+                'default_priority'  => 'p3_medium',
+                'requires_approval' => 1,
+                'form_schema'       => json_encode([
+                    [
+                        'name'        => 'cost_center',
+                        'label'       => 'Kostenstelle',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'z.B. KST-4400',
+                    ],
+                    [
+                        'name'     => 'valid_from',
+                        'label'    => 'Gültig ab Datum',
+                        'type'     => 'date',
+                        'required' => true,
+                    ],
+                    [
+                        'name'     => 'valid_until',
+                        'label'    => 'Gültig bis Datum (optional bei Befristung)',
+                        'type'     => 'date',
+                        'required' => false,
+                    ],
+                    [
+                        'name'     => 'target_zone',
+                        'label'    => 'Ziel-Netzwerksegment',
+                        'type'     => 'select',
+                        'required' => true,
+                        'options'  => [
+                            'Standard Office LAN (E-Mail, ERP, Intranet)',
+                            'Entwicklungs- & Staging-Cluster',
+                            'Produktiv-Datenbanknetz (Hochsicherheitszone)',
+                        ],
+                    ],
+                    [
+                        'name'        => 'supervisor_name',
+                        'label'       => 'Genehmigender Abteilungsleiter',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'Name der Führungskraft',
+                    ],
+                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ],
+            [
+                'slug'              => 'software-license',
+                'name'              => 'Software-Lizenz & Anwendungsberechtigung',
+                'category'          => 'Software & Lizenzen',
+                'description'       => 'Zuweisung lizenzpflichtiger Fachanwendungen und Cloud-Subskriptionen.',
+                'default_impact'    => 'low',
+                'default_urgency'   => 'low',
+                'default_priority'  => 'p4_low',
+                'requires_approval' => 0,
+                'form_schema'       => json_encode([
+                    [
+                        'name'     => 'software_product',
+                        'label'    => 'Software-Produkt',
+                        'type'     => 'select',
+                        'required' => true,
+                        'options'  => [
+                            'JetBrains PhpStorm Enterprise',
+                            'Adobe Acrobat Pro',
+                            'Microsoft Visio Plan 2',
+                            'SAP GUI / FI-CO Buchhaltungsmodul',
+                        ],
+                    ],
+                    [
+                        'name'        => 'cost_center',
+                        'label'       => 'Kostenstelle',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'z.B. KST-4400',
+                    ],
+                    [
+                        'name'        => 'workstation_hostname',
+                        'label'       => 'Inventarname des Ziel-PCs (Hostname)',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'z.B. NB-FIN-042',
+                    ],
+                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ],
+        ];
+
+        $stmtCatalog = $pdo->prepare("
+            INSERT INTO `service_catalog_items` (
+                `slug`, `name`, `category`, `description`, `form_schema`,
+                `default_impact`, `default_urgency`, `default_priority`, `requires_approval`, `is_active`
+            ) VALUES (
+                :slug, :name, :category, :description, :form_schema,
+                :default_impact, :default_urgency, :default_priority, :requires_approval, 1
+            )
+            ON DUPLICATE KEY UPDATE
+                `name`        = VALUES(`name`),
+                `description` = VALUES(`description`),
+                `form_schema` = VALUES(`form_schema`)
+        ");
+
+        foreach ($catalogItems as $item) {
+            $stmtCatalog->execute($item);
+        }
+        echo "[OK] " . count($catalogItems) . " Service-Katalog-Vorlagen (JSON-Schema) synchronisiert." . PHP_EOL;
+
+        // Beispiel-Tickets anlegen, falls noch keine Tickets existieren
+        $ticketCount = (int) $pdo->query("SELECT COUNT(*) FROM `tickets`")->fetchColumn();
+        if ($ticketCount === 0) {
+            $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+            $catalogMap = $pdo->query("SELECT `slug`, `id` FROM `service_catalog_items`")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+            $requesterId = (int) ($userMap['requester'] ?? 1);
+            $agentId     = (int) ($userMap['agent'] ?? 1);
+
+            $stmtInsertTicket = $pdo->prepare("
+                INSERT INTO `tickets` (
+                    `ticket_number`, `type`, `catalog_item_id`, `requester_id`, `assigned_agent_id`,
+                    `title`, `description`, `category`, `status`, `impact`, `urgency`, `priority`, `custom_fields`, `version`
+                ) VALUES (
+                    :ticket_number, :type, :catalog_item_id, :requester_id, :assigned_agent_id,
+                    :title, :description, :category, :status, :impact, :urgency, :priority, :custom_fields, 1
+                )
+            ");
+
+            // 1. Beispiel-Incident
+            $stmtInsertTicket->execute([
+                ':ticket_number'     => 'INC-2026-00001',
+                ':type'              => 'incident',
+                ':catalog_item_id'   => null,
+                ':requester_id'      => $requesterId,
+                ':assigned_agent_id' => $agentId,
+                ':title'             => 'DATEV-/ERP-Datenbankverbindung bricht in der Finanzbuchhaltung ab',
+                ':description'       => 'Beim Buchen der Monatsabschlüsse erscheint seit 08:30 Uhr der Fehler SQLSTATE[08S01] Connection Reset. Die gesamte Abteilung Finanzbuchhaltung kann keine Buchungsläufe durchführen.',
+                ':category'          => 'ERP & Fachanwendungen',
+                ':status'            => 'in_progress',
+                ':impact'            => 'high',
+                ':urgency'           => 'high',
+                ':priority'          => 'p2_high',
+                ':custom_fields'     => null,
+            ]);
+            $incId = (int) $pdo->lastInsertId();
+
+            // 2. Beispiel-Service-Request
+            $stmtInsertTicket->execute([
+                ':ticket_number'     => 'SRQ-2026-00002',
+                ':type'              => 'service_request',
+                ':catalog_item_id'   => (int) $catalogMap['vpn-access'],
+                ':requester_id'      => $requesterId,
+                ':assigned_agent_id' => $agentId,
+                ':title'             => 'VPN-Fernzugriff für Homeoffice & Jahresabschlussprüfung',
+                ':description'       => 'Für die anstehende Jahresabschlussprüfung aus dem Homeoffice wird ein VPN-Zugang auf das Buchhaltungs-Subnetz benötigt.',
+                ':category'          => 'Netzwerk & Sicherheit',
+                ':status'            => 'pending_customer',
+                ':impact'            => 'medium',
+                ':urgency'           => 'medium',
+                ':priority'          => 'p3_medium',
+                ':custom_fields'     => json_encode([
+                    'cost_center'     => 'KST-4100 (Finanzbuchhaltung)',
+                    'valid_from'      => '2026-10-20',
+                    'valid_until'     => '2026-12-31',
+                    'target_zone'     => 'Standard Office LAN (E-Mail, ERP, Intranet)',
+                    'supervisor_name' => 'Dr. Markus Freigabe',
+                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ]);
+            $srqId = (int) $pdo->lastInsertId();
+
+            $stmtComment = $pdo->prepare("
+                INSERT INTO `ticket_comments` (`ticket_id`, `author_id`, `body`, `is_internal`)
+                VALUES (:ticket_id, :author_id, :body, :is_internal)
+            ");
+
+            // Öffentliche + Interne Notiz zu Incident #1
+            $stmtComment->execute([
+                ':ticket_id'   => $incId,
+                ':author_id'   => $agentId,
+                ':body'        => 'Wir haben die Störung übernommen und prüfen aktuell den Connection-Pool auf dem Datenbank-Cluster.',
+                ':is_internal' => 0,
+            ]);
+            $stmtComment->execute([
+                ':ticket_id'   => $incId,
+                ':author_id'   => $agentId,
+                ':body'        => 'INTERNE TECHNISCHE NOTIZ: Auf Node db-prod-02 läuft ein hängender Backup-Lock. Neustart des ProxySQL-Dienstes vorbereitet.',
+                ':is_internal' => 1,
+            ]);
+
+            // Rückfrage zu Service Request #2
+            $stmtComment->execute([
+                ':ticket_id'   => $srqId,
+                ':author_id'   => $agentId,
+                ':body'        => 'Bitte teilen Sie uns noch die Seriennummer Ihres Dienst-Notebooks mit, damit wir das VPN-Zertifikat ausstellen können (Status auf Warten auf Kunde gesetzt).',
+                ':is_internal' => 0,
+            ]);
+
+            echo "[OK] 2 Beispiel-Tickets (INC-2026-00001 & SRQ-2026-00002) inkl. Kommentaren angelegt." . PHP_EOL;
+        }
+    }
+
     $pdo->commit();
 
     echo "-------------------------------------------------------------" . PHP_EOL;

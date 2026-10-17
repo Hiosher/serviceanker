@@ -1,0 +1,176 @@
+<?php
+/**
+ * @var list<\App\Models\Ticket> $tickets
+ * @var array{total: int, open_incidents: int, open_requests: int, pending: int} $stats
+ * @var \App\DTOs\TicketFilterDto $filter
+ * @var bool $canViewAll
+ */
+use App\Enums\Priority;
+use App\Enums\TicketStatus;
+use App\Enums\TicketType;
+?>
+<div class="grid-stats">
+    <div class="card stat-card">
+        <div class="stat-label">Tickets gesamt</div>
+        <div class="stat-value"><?= e($stats['total']) ?></div>
+        <div class="stat-meta"><?= $canViewAll ? 'Systemweite Queue' : 'Ihre gemeldeten Vorgänge' ?></div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Offene Incidents</div>
+        <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
+        <div class="stat-meta">Störungsbehebung (ITIL Incident Mgmt)</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Offene Service Requests</div>
+        <div class="stat-value"><?= e($stats['open_requests']) ?></div>
+        <div class="stat-meta">Standard-Bestellungen aus Katalog</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">SLA-Uhr pausiert</div>
+        <div class="stat-value"><?= e($stats['pending']) ?></div>
+        <div class="stat-meta">Warten auf Kunde / Drittanbieter</div>
+    </div>
+</div>
+
+<section class="card mb-lg">
+    <div class="card-header flex-between">
+        <div>
+            <h2>Filter &amp; Volltextsuche</h2>
+            <p class="text-muted">Strikte Prozesstrennung nach ITIL v4: Incidents vs. Service Requests</p>
+        </div>
+        <?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+            <div class="filter-actions">
+                <a href="/tickets/create-incident" class="btn btn-primary btn-sm">🚨 Neue Störung (Incident)</a>
+                <a href="/tickets/create-request" class="btn btn-outline btn-sm">🛒 Neuer Service Request</a>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <form method="get" action="/tickets" class="filter-bar">
+        <div class="form-group">
+            <label for="filter-type">Prozesstyp</label>
+            <select id="filter-type" name="type" class="form-control">
+                <option value="">Alle Typen</option>
+                <?php foreach ([TicketType::INCIDENT, TicketType::SERVICE_REQUEST] as $t): ?>
+                    <option value="<?= e($t->value) ?>" <?= $filter->type === $t ? 'selected' : '' ?>>
+                        <?= e($t->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="filter-status">Status</label>
+            <select id="filter-status" name="status" class="form-control">
+                <option value="">Alle Status</option>
+                <?php foreach (TicketStatus::cases() as $s): ?>
+                    <option value="<?= e($s->value) ?>" <?= $filter->status === $s ? 'selected' : '' ?>>
+                        <?= e($s->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="filter-priority">Priorität</label>
+            <select id="filter-priority" name="priority" class="form-control">
+                <option value="">Alle Prioritäten</option>
+                <?php foreach (Priority::cases() as $p): ?>
+                    <option value="<?= e($p->value) ?>" <?= $filter->priority === $p ? 'selected' : '' ?>>
+                        <?= e($p->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-group" style="flex:1;min-width:220px;">
+            <label for="filter-q">Suchbegriff (Ticket-Nr., Betreff, Beschreibung)</label>
+            <input type="text" id="filter-q" name="q" class="form-control"
+                   value="<?= e($filter->searchQuery ?? '') ?>"
+                   placeholder="z.B. INC-2026, VPN, Laptop...">
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Filtern</button>
+            <a href="/tickets" class="btn btn-outline">Zurücksetzen</a>
+        </div>
+    </form>
+</section>
+
+<section class="card">
+    <div class="card-header flex-between">
+        <h2>Ergebnisliste (<?= e(count($tickets)) ?> Vorgänge)</h2>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Ticket-Nr.</th>
+                    <th>Typ</th>
+                    <th>Betreff &amp; Kategorie</th>
+                    <th>Priorität</th>
+                    <th>Status</th>
+                    <th>Melder</th>
+                    <th>Bearbeiter</th>
+                    <th>Erstellt (Lokal)</th>
+                    <th>Aktion</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if ($tickets === []): ?>
+                    <tr>
+                        <td colspan="9" class="text-center text-muted" style="padding:2rem;">
+                            Keine Tickets für die gewählten Filterkriterien gefunden.
+                        </td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($tickets as $ticket): ?>
+                        <tr>
+                            <td class="text-mono">
+                                <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
+                                    <strong><?= e($ticket->ticketNumber) ?></strong>
+                                </a>
+                            </td>
+                            <td>
+                                <span class="badge <?= e($ticket->type->badgeClass()) ?>">
+                                    <?= e($ticket->type->shortLabel()) ?>
+                                </span>
+                            </td>
+                            <td>
+                                <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-title-link">
+                                    <?= e($ticket->title) ?>
+                                </a>
+                                <div class="text-muted" style="font-size:0.78rem;">
+                                    <?= e($ticket->category) ?>
+                                    <?php if ($ticket->catalogItemName !== null): ?>
+                                        &bull; Katalog: <strong><?= e($ticket->catalogItemName) ?></strong>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge <?= e($ticket->priority->badgeClass()) ?>">
+                                    <?= e($ticket->priority->label()) ?>
+                                </span>
+                            </td>
+                            <td>
+                                <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
+                            </td>
+                            <td>
+                                <?= e($ticket->requesterName) ?>
+                                <?php if ($ticket->requesterDepartment !== null): ?>
+                                    <div class="text-muted" style="font-size:0.75rem;"><?= e($ticket->requesterDepartment) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= e($ticket->assignedAgentName ?? '– Offen –') ?></td>
+                            <td class="text-mono"><?= e(\App\Core\View::formatLocal($ticket->createdAt, 'd.m.Y H:i')) ?></td>
+                            <td>
+                                <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm">Öffnen &rarr;</a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</section>

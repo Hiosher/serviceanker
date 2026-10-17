@@ -1,0 +1,713 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use App\DTOs\TicketFilterDto;
+use App\Enums\CollisionMode;
+use App\Enums\Impact;
+use App\Enums\Priority;
+use App\Enums\TicketStatus;
+use App\Enums\TicketType;
+use App\Enums\Urgency;
+use App\Enums\UserRole;
+use App\Models\ServiceCatalogItem;
+use App\Models\Ticket;
+use App\Models\TicketAttachment;
+use App\Models\TicketComment;
+use App\Models\TicketLock;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+
+/**
+ * Kapselt sämtliche SQL-Zugriffe für Tickets, Service-Katalog, Kommentare,
+ * Dateianhänge und Agent Collision Detection (Architekturregel 3).
+ * WICHTIG: Keine Transaktionssteuerung und keine Geschäftslogik in diesem Repository!
+ */
+final readonly class TicketRepository
+{
+    private DateTimeZone $utc;
+
+    public function __construct(
+        private PDO $pdo,
+    ) {
+        $this->utc = new DateTimeZone('UTC');
+    }
+
+    /**
+     * @return list<ServiceCatalogItem>
+     */
+    public function findAllActiveCatalogItems(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT *
+            FROM `service_catalog_items`
+            WHERE `is_active` = 1
+            ORDER BY `category` ASC, `name` ASC
+        ");
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = $this->hydrateCatalogItem($row);
+        }
+
+        return $items;
+    }
+
+    public function findCatalogItemById(int $id): ?ServiceCatalogItem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT *
+            FROM `service_catalog_items`
+            WHERE `id` = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $id]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrateCatalogItem($row) : null;
+    }
+
+    public function findById(int $id): ?Ticket
+    {
+        $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . " WHERE t.`id` = :id LIMIT 1");
+        $stmt->execute([':id' => $id]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrateTicket($row) : null;
+    }
+
+    public function findByTicketNumber(string $ticketNumber): ?Ticket
+    {
+        $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . " WHERE t.`ticket_number` = :ticket_number LIMIT 1");
+        $stmt->execute([':ticket_number' => $ticketNumber]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrateTicket($row) : null;
+    }
+
+    /**
+     * @return list<Ticket>
+     */
+    public function findByFilter(TicketFilterDto $filter): array
+    {
+        $sql = $this->baseTicketSelectSql() . " WHERE 1 = 1";
+        $params = [];
+
+        if ($filter->type !== null) {
+            $sql .= " AND t.`type` = :type";
+            $params[':type'] = $filter->type->value;
+        }
+
+        if ($filter->status !== null) {
+            $sql .= " AND t.`status` = :status";
+            $params[':status'] = $filter->status->value;
+        }
+
+        if ($filter->priority !== null) {
+            $sql .= " AND t.`priority` = :priority";
+            $params[':priority'] = $filter->priority->value;
+        }
+
+        if ($filter->requesterId !== null) {
+            $sql .= " AND t.`requester_id` = :requester_id";
+            $params[':requester_id'] = $filter->requesterId;
+        }
+
+        if ($filter->assignedAgentId !== null) {
+            $sql .= " AND t.`assigned_agent_id` = :assigned_agent_id";
+            $params[':assigned_agent_id'] = $filter->assignedAgentId;
+        }
+
+        if ($filter->searchQuery !== null && trim($filter->searchQuery) !== '') {
+            $q = '%' . trim($filter->searchQuery) . '%';
+            $sql .= " AND (t.`ticket_number` LIKE :q1 OR t.`title` LIKE :q2 OR t.`description` LIKE :q3)";
+            $params[':q1'] = $q;
+            $params[':q2'] = $q;
+            $params[':q3'] = $q;
+        }
+
+        $limit = max(1, min(500, $filter->limit));
+        $sql .= " ORDER BY t.`created_at` DESC, t.`id` DESC LIMIT {$limit}";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $tickets = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $tickets[] = $this->hydrateTicket($row);
+        }
+
+        return $tickets;
+    }
+
+    /**
+     * @param array<string, mixed>|null $customFields
+     */
+    public function insertTicket(
+        string $ticketNumber,
+        TicketType $type,
+        ?int $catalogItemId,
+        int $requesterId,
+        ?int $assignedAgentId,
+        string $title,
+        string $description,
+        string $category,
+        TicketStatus $status,
+        Impact $impact,
+        Urgency $urgency,
+        Priority $priority,
+        ?array $customFields,
+        DateTimeImmutable $nowUtc,
+    ): int {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `tickets` (
+                `ticket_number`,
+                `type`,
+                `catalog_item_id`,
+                `requester_id`,
+                `assigned_agent_id`,
+                `title`,
+                `description`,
+                `category`,
+                `status`,
+                `impact`,
+                `urgency`,
+                `priority`,
+                `custom_fields`,
+                `version`,
+                `created_at`,
+                `updated_at`
+            ) VALUES (
+                :ticket_number,
+                :type,
+                :catalog_item_id,
+                :requester_id,
+                :assigned_agent_id,
+                :title,
+                :description,
+                :category,
+                :status,
+                :impact,
+                :urgency,
+                :priority,
+                :custom_fields,
+                1,
+                :created_at,
+                :updated_at
+            )
+        ");
+
+        $stmt->execute([
+            ':ticket_number'     => $ticketNumber,
+            ':type'              => $type->value,
+            ':catalog_item_id'   => $catalogItemId,
+            ':requester_id'      => $requesterId,
+            ':assigned_agent_id' => $assignedAgentId,
+            ':title'             => $title,
+            ':description'       => $description,
+            ':category'          => $category,
+            ':status'            => $status->value,
+            ':impact'            => $impact->value,
+            ':urgency'           => $urgency->value,
+            ':priority'          => $priority->value,
+            ':custom_fields'     => $customFields !== null
+                ? json_encode($customFields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
+                : null,
+            ':created_at'        => $timestamp,
+            ':updated_at'        => $timestamp,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function updateTicketNumber(int $ticketId, string $ticketNumber): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `ticket_number` = :ticket_number
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':ticket_number' => $ticketNumber,
+            ':id'            => $ticketId,
+        ]);
+    }
+
+    /**
+     * Aktualisiert den Ticket-Status unter Prüfung der erwarteten Versionsnummer (Optimistic Locking).
+     * Gibt false zurück, wenn das Ticket zwischenzeitlich von einem anderen Prozess verändert wurde.
+     */
+    public function updateStatusWithOptimisticLock(
+        int $ticketId,
+        TicketStatus $newStatus,
+        ?string $resolutionSummary,
+        ?DateTimeImmutable $resolvedAtUtc,
+        ?DateTimeImmutable $closedAtUtc,
+        int $expectedVersion,
+        DateTimeImmutable $nowUtc,
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `status`             = :status,
+                `resolution_summary` = :resolution_summary,
+                `resolved_at`        = :resolved_at,
+                `closed_at`          = :closed_at,
+                `version`            = `version` + 1,
+                `updated_at`         = :updated_at
+            WHERE `id` = :id
+              AND `version` = :expected_version
+        ");
+
+        $stmt->execute([
+            ':status'             => $newStatus->value,
+            ':resolution_summary' => $resolutionSummary,
+            ':resolved_at'        => $resolvedAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':closed_at'          => $closedAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':updated_at'         => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                 => $ticketId,
+            ':expected_version'   => $expectedVersion,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
+     * Aktualisiert die Bearbeiter-Zuweisung (und optional den Status) mit Optimistic Locking.
+     */
+    public function updateAssignmentWithOptimisticLock(
+        int $ticketId,
+        ?int $assignedAgentId,
+        TicketStatus $newStatus,
+        int $expectedVersion,
+        DateTimeImmutable $nowUtc,
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `assigned_agent_id` = :assigned_agent_id,
+                `status`            = :status,
+                `version`           = `version` + 1,
+                `updated_at`        = :updated_at
+            WHERE `id` = :id
+              AND `version` = :expected_version
+        ");
+
+        $stmt->execute([
+            ':assigned_agent_id' => $assignedAgentId,
+            ':status'            => $newStatus->value,
+            ':updated_at'        => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                => $ticketId,
+            ':expected_version'  => $expectedVersion,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    public function insertComment(
+        int $ticketId,
+        int $authorId,
+        string $body,
+        bool $isInternal,
+        DateTimeImmutable $nowUtc,
+    ): int {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `ticket_comments` (
+                `ticket_id`,
+                `author_id`,
+                `body`,
+                `is_internal`,
+                `created_at`
+            ) VALUES (
+                :ticket_id,
+                :author_id,
+                :body,
+                :is_internal,
+                :created_at
+            )
+        ");
+
+        $stmt->execute([
+            ':ticket_id'   => $ticketId,
+            ':author_id'   => $authorId,
+            ':body'        => $body,
+            ':is_internal' => $isInternal ? 1 : 0,
+            ':created_at'  => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * @return list<TicketComment>
+     */
+    public function findCommentsByTicketId(int $ticketId, bool $includeInternal): array
+    {
+        $sql = "
+            SELECT
+                tc.*,
+                CONCAT(u.`first_name`, ' ', u.`last_name`) AS `author_name`,
+                r.`slug` AS `author_role_slug`
+            FROM `ticket_comments` tc
+            INNER JOIN `users` u ON u.`id` = tc.`author_id`
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE tc.`ticket_id` = :ticket_id
+        ";
+
+        if (!$includeInternal) {
+            $sql .= " AND tc.`is_internal` = 0";
+        }
+
+        $sql .= " ORDER BY tc.`created_at` ASC, tc.`id` ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':ticket_id' => $ticketId]);
+
+        $comments = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $comments[] = $this->hydrateComment($row);
+        }
+
+        return $comments;
+    }
+
+    public function insertAttachment(
+        int $ticketId,
+        ?int $commentId,
+        int $uploadedByUserId,
+        string $originalFilename,
+        string $storedUuidFilename,
+        string $mimeType,
+        int $sizeBytes,
+        string $sha256Hash,
+        bool $isInternal,
+        DateTimeImmutable $nowUtc,
+    ): int {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `ticket_attachments` (
+                `ticket_id`,
+                `comment_id`,
+                `uploaded_by_user_id`,
+                `original_filename`,
+                `stored_uuid_filename`,
+                `mime_type`,
+                `size_bytes`,
+                `sha256_hash`,
+                `is_internal`,
+                `created_at`
+            ) VALUES (
+                :ticket_id,
+                :comment_id,
+                :uploaded_by_user_id,
+                :original_filename,
+                :stored_uuid_filename,
+                :mime_type,
+                :size_bytes,
+                :sha256_hash,
+                :is_internal,
+                :created_at
+            )
+        ");
+
+        $stmt->execute([
+            ':ticket_id'            => $ticketId,
+            ':comment_id'           => $commentId,
+            ':uploaded_by_user_id'  => $uploadedByUserId,
+            ':original_filename'    => $originalFilename,
+            ':stored_uuid_filename' => $storedUuidFilename,
+            ':mime_type'            => $mimeType,
+            ':size_bytes'           => $sizeBytes,
+            ':sha256_hash'          => $sha256Hash,
+            ':is_internal'          => $isInternal ? 1 : 0,
+            ':created_at'           => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * @return list<TicketAttachment>
+     */
+    public function findAttachmentsByTicketId(int $ticketId, bool $includeInternal): array
+    {
+        $sql = "
+            SELECT
+                ta.*,
+                CONCAT(u.`first_name`, ' ', u.`last_name`) AS `uploader_name`
+            FROM `ticket_attachments` ta
+            INNER JOIN `users` u ON u.`id` = ta.`uploaded_by_user_id`
+            WHERE ta.`ticket_id` = :ticket_id
+        ";
+
+        if (!$includeInternal) {
+            $sql .= " AND ta.`is_internal` = 0";
+        }
+
+        $sql .= " ORDER BY ta.`created_at` ASC, ta.`id` ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':ticket_id' => $ticketId]);
+
+        $attachments = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $attachments[] = $this->hydrateAttachment($row);
+        }
+
+        return $attachments;
+    }
+
+    public function findAttachmentById(int $attachmentId): ?TicketAttachment
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                ta.*,
+                CONCAT(u.`first_name`, ' ', u.`last_name`) AS `uploader_name`
+            FROM `ticket_attachments` ta
+            INNER JOIN `users` u ON u.`id` = ta.`uploaded_by_user_id`
+            WHERE ta.`id` = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $attachmentId]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrateAttachment($row) : null;
+    }
+
+    public function upsertHeartbeat(
+        int $ticketId,
+        int $userId,
+        CollisionMode $mode,
+        DateTimeImmutable $nowUtc,
+    ): void {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `ticket_locks` (`ticket_id`, `user_id`, `mode`, `last_heartbeat_at`)
+            VALUES (:ticket_id, :user_id, :mode, :last_heartbeat_at)
+            ON DUPLICATE KEY UPDATE
+                `mode`              = VALUES(`mode`),
+                `last_heartbeat_at` = VALUES(`last_heartbeat_at`)
+        ");
+
+        $stmt->execute([
+            ':ticket_id'         => $ticketId,
+            ':user_id'           => $userId,
+            ':mode'              => $mode->value,
+            ':last_heartbeat_at' => $timestamp,
+        ]);
+    }
+
+    public function deleteExpiredHeartbeats(DateTimeImmutable $thresholdUtc): void
+    {
+        $stmt = $this->pdo->prepare("
+            DELETE FROM `ticket_locks`
+            WHERE `last_heartbeat_at` < :threshold
+        ");
+        $stmt->execute([
+            ':threshold' => $thresholdUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /**
+     * @return list<TicketLock>
+     */
+    public function findActiveLocksForTicket(
+        int $ticketId,
+        int $excludeUserId,
+        DateTimeImmutable $thresholdUtc,
+    ): array {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                tl.`ticket_id`,
+                tl.`user_id`,
+                tl.`mode`,
+                tl.`last_heartbeat_at`,
+                u.`username`,
+                CONCAT(u.`first_name`, ' ', u.`last_name`) AS `full_name`,
+                r.`slug` AS `role_slug`
+            FROM `ticket_locks` tl
+            INNER JOIN `users` u ON u.`id` = tl.`user_id`
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE tl.`ticket_id` = :ticket_id
+              AND tl.`user_id` != :exclude_user_id
+              AND tl.`last_heartbeat_at` >= :threshold
+            ORDER BY tl.`last_heartbeat_at` DESC
+        ");
+
+        $stmt->execute([
+            ':ticket_id'       => $ticketId,
+            ':exclude_user_id' => $excludeUserId,
+            ':threshold'       => $thresholdUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+        ]);
+
+        $locks = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $locks[] = new TicketLock(
+                ticketId:        (int) $row['ticket_id'],
+                userId:          (int) $row['user_id'],
+                username:        (string) $row['username'],
+                fullName:        (string) $row['full_name'],
+                role:            UserRole::from((string) $row['role_slug']),
+                mode:            CollisionMode::from((string) $row['mode']),
+                lastHeartbeatAt: new DateTimeImmutable((string) $row['last_heartbeat_at'], $this->utc),
+            );
+        }
+
+        return $locks;
+    }
+
+    /**
+     * @return array{total: int, open_incidents: int, open_requests: int, pending: int}
+     */
+    public function getSummaryStats(?int $requesterId = null): array
+    {
+        $where = $requesterId !== null ? " WHERE `requester_id` = :requester_id" : "";
+        $params = $requesterId !== null ? [':requester_id' => $requesterId] : [];
+
+        $stmt = $this->pdo->prepare("
+            SELECT
+                COUNT(*) AS `total`,
+                COALESCE(SUM(CASE WHEN `type` = 'incident' AND `status` NOT IN ('resolved', 'closed') THEN 1 ELSE 0 END), 0) AS `open_incidents`,
+                COALESCE(SUM(CASE WHEN `type` = 'service_request' AND `status` NOT IN ('resolved', 'closed') THEN 1 ELSE 0 END), 0) AS `open_requests`,
+                COALESCE(SUM(CASE WHEN `status` IN ('pending_customer', 'pending_vendor') THEN 1 ELSE 0 END), 0) AS `pending`
+            FROM `tickets`
+            {$where}
+        ");
+        $stmt->execute($params);
+        $row = (array) $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return [
+            'total'          => (int) ($row['total'] ?? 0),
+            'open_incidents' => (int) ($row['open_incidents'] ?? 0),
+            'open_requests'  => (int) ($row['open_requests'] ?? 0),
+            'pending'        => (int) ($row['pending'] ?? 0),
+        ];
+    }
+
+    private function baseTicketSelectSql(): string
+    {
+        return "
+            SELECT
+                t.*,
+                sci.`name` AS `catalog_item_name`,
+                CONCAT(req.`first_name`, ' ', req.`last_name`) AS `requester_name`,
+                req.`department` AS `requester_department`,
+                CASE
+                    WHEN ag.`id` IS NOT NULL THEN CONCAT(ag.`first_name`, ' ', ag.`last_name`)
+                    ELSE NULL
+                END AS `assigned_agent_name`
+            FROM `tickets` t
+            INNER JOIN `users` req ON req.`id` = t.`requester_id`
+            LEFT JOIN `users` ag ON ag.`id` = t.`assigned_agent_id`
+            LEFT JOIN `service_catalog_items` sci ON sci.`id` = t.`catalog_item_id`
+        ";
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateCatalogItem(array $row): ServiceCatalogItem
+    {
+        $schema = isset($row['form_schema']) && is_string($row['form_schema'])
+            ? json_decode($row['form_schema'], true)
+            : [];
+
+        return new ServiceCatalogItem(
+            id:               (int) $row['id'],
+            slug:             (string) $row['slug'],
+            name:             (string) $row['name'],
+            category:         (string) $row['category'],
+            description:      (string) $row['description'],
+            formSchema:       is_array($schema) ? array_values($schema) : [],
+            defaultImpact:    Impact::from((string) $row['default_impact']),
+            defaultUrgency:   Urgency::from((string) $row['default_urgency']),
+            defaultPriority:  Priority::from((string) $row['default_priority']),
+            requiresApproval: (bool) $row['requires_approval'],
+            isActive:         (bool) $row['is_active'],
+            createdAt:        new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            updatedAt:        new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateTicket(array $row): Ticket
+    {
+        $customFields = isset($row['custom_fields']) && is_string($row['custom_fields']) && $row['custom_fields'] !== ''
+            ? json_decode($row['custom_fields'], true)
+            : null;
+
+        return new Ticket(
+            id:                  (int) $row['id'],
+            ticketNumber:        (string) $row['ticket_number'],
+            type:                TicketType::from((string) $row['type']),
+            catalogItemId:       isset($row['catalog_item_id']) ? (int) $row['catalog_item_id'] : null,
+            catalogItemName:     isset($row['catalog_item_name']) ? (string) $row['catalog_item_name'] : null,
+            requesterId:         (int) $row['requester_id'],
+            requesterName:       (string) $row['requester_name'],
+            requesterDepartment: isset($row['requester_department']) ? (string) $row['requester_department'] : null,
+            assignedAgentId:     isset($row['assigned_agent_id']) ? (int) $row['assigned_agent_id'] : null,
+            assignedAgentName:   isset($row['assigned_agent_name']) ? (string) $row['assigned_agent_name'] : null,
+            masterTicketId:      isset($row['master_ticket_id']) ? (int) $row['master_ticket_id'] : null,
+            title:               (string) $row['title'],
+            description:         (string) $row['description'],
+            category:            (string) $row['category'],
+            status:              TicketStatus::from((string) $row['status']),
+            impact:              Impact::from((string) $row['impact']),
+            urgency:             Urgency::from((string) $row['urgency']),
+            priority:            Priority::from((string) $row['priority']),
+            customFields:        is_array($customFields) ? $customFields : null,
+            resolutionSummary:   isset($row['resolution_summary']) ? (string) $row['resolution_summary'] : null,
+            version:             (int) $row['version'],
+            resolvedAt:          !empty($row['resolved_at'])
+                ? new DateTimeImmutable((string) $row['resolved_at'], $this->utc)
+                : null,
+            closedAt:            !empty($row['closed_at'])
+                ? new DateTimeImmutable((string) $row['closed_at'], $this->utc)
+                : null,
+            createdAt:           new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            updatedAt:           new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateComment(array $row): TicketComment
+    {
+        return new TicketComment(
+            id:         (int) $row['id'],
+            ticketId:   (int) $row['ticket_id'],
+            authorId:   (int) $row['author_id'],
+            authorName: (string) $row['author_name'],
+            authorRole: UserRole::from((string) $row['author_role_slug']),
+            body:       (string) $row['body'],
+            isInternal: (bool) $row['is_internal'],
+            createdAt:  new DateTimeImmutable((string) $row['created_at'], $this->utc),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateAttachment(array $row): TicketAttachment
+    {
+        return new TicketAttachment(
+            id:                 (int) $row['id'],
+            ticketId:           (int) $row['ticket_id'],
+            commentId:          isset($row['comment_id']) ? (int) $row['comment_id'] : null,
+            uploadedByUserId:   (int) $row['uploaded_by_user_id'],
+            uploaderName:       (string) $row['uploader_name'],
+            originalFilename:   (string) $row['original_filename'],
+            storedUuidFilename: (string) $row['stored_uuid_filename'],
+            mimeType:           (string) $row['mime_type'],
+            sizeBytes:          (int) $row['size_bytes'],
+            sha256Hash:         (string) $row['sha256_hash'],
+            isInternal:         (bool) $row['is_internal'],
+            createdAt:          new DateTimeImmutable((string) $row['created_at'], $this->utc),
+        );
+    }
+}

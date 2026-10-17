@@ -2,9 +2,11 @@
 declare(strict_types=1);
 
 use App\Controllers\Admin\UserController;
+use App\Controllers\Api\CollisionController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
+use App\Controllers\TicketController;
 use App\Middleware\AuthMiddleware;
 
 /** @var \App\Core\Router $router */
@@ -17,7 +19,23 @@ $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::cla
 // Geschützte Startseite (Dashboard)
 $router->get('/', [DashboardController::class, 'index'], [AuthMiddleware::class]);
 
-// Geschützte Routen mit granularer RBAC-Prüfung (Meilenstein 1)
+// Ticketing-Kern & Kollaboration (Meilenstein 2)
+$router->get('/tickets', [TicketController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/tickets/create-incident', [TicketController::class, 'createIncident'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->post('/tickets/incident', [TicketController::class, 'storeIncident'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->get('/tickets/create-request', [TicketController::class, 'createRequest'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->post('/tickets/request', [TicketController::class, 'storeRequest'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class]);
+$router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class]);
+$router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign']);
+$router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class]);
+$router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class]);
+
+// Asynchrone API-Endpunkte (Fetch API / JSON-Envelope)
+$router->post('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class]);
+$router->get('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class]);
+
+// Governance & Administration (Meilenstein 1)
 $router->get('/audit', [AuditLogController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
 $router->get('/admin/users', [UserController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/users', [UserController::class, 'store'], [AuthMiddleware::class, 'can:user.manage']);

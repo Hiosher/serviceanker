@@ -1,0 +1,170 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\UploadedFileDto;
+use App\Exceptions\ValidationException;
+use App\Models\TicketAttachment;
+use App\Repositories\TicketRepository;
+use finfo;
+use RuntimeException;
+
+/**
+ * Kapselt das sichere Dateianhang-Management gemäß Architekturregel 8:
+ * - Magic-Byte MIME-Prüfung via finfo_file()
+ * - Ablage außerhalb des public/-Webroots unter storage/attachments/ mit UUID-Dateinamen
+ * - SHA-256 Integritäts-Hash für Revisionssicherheit
+ */
+final readonly class AttachmentService
+{
+    private const MAX_FILE_SIZE_BYTES = 10_485_760; // 10 MB
+
+    /**
+     * Erlaubte MIME-Types (anhand tatsächlicher Magic-Bytes geprüft) -> Dateiendung
+     */
+    private const ALLOWED_MIME_TYPES = [
+        'application/pdf'  => 'pdf',
+        'image/png'        => 'png',
+        'image/jpeg'       => 'jpg',
+        'image/webp'       => 'webp',
+        'text/plain'       => 'txt',
+        'text/csv'         => 'csv',
+        'application/json' => 'json',
+        'application/zip'  => 'zip',
+    ];
+
+    private string $storageDir;
+
+    public function __construct(
+        private TicketRepository $ticketRepository,
+        private ClockInterface $clock,
+        ?string $storageDir = null,
+    ) {
+        $this->storageDir = $storageDir ?? (dirname(__DIR__, 2) . '/storage/attachments');
+    }
+
+    /**
+     * Validiert eine hochgeladene Datei anhand ihrer Magic-Bytes, speichert sie unter einer UUID
+     * außerhalb des Webroots und legt den Datenbankeintrag an.
+     * WICHTIG: Wird innerhalb einer bestehenden Service-Transaktion aufgerufen.
+     */
+    public function storeUploadedAttachment(
+        int $ticketId,
+        ?int $commentId,
+        int $uploadedByUserId,
+        UploadedFileDto $file,
+        bool $isInternal,
+    ): TicketAttachment {
+        if ($file->errorCode !== UPLOAD_ERR_OK) {
+            throw new ValidationException('Fehler beim Datei-Upload (Fehlercode: ' . $file->errorCode . ').');
+        }
+
+        if ($file->sizeBytes <= 0 || $file->sizeBytes > self::MAX_FILE_SIZE_BYTES) {
+            throw new ValidationException('Die Datei darf nicht leer sein und maximal 10 MB groß sein.');
+        }
+
+        if (!is_file($file->tmpPath) || !is_readable($file->tmpPath)) {
+            throw new ValidationException('Temporäre Upload-Datei konnte nicht gelesen werden.');
+        }
+
+        // Magic-Byte-Prüfung mit finfo (Architekturregel 8)
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo->file($file->tmpPath);
+
+        if (!is_string($detectedMime) || !isset(self::ALLOWED_MIME_TYPES[$detectedMime])) {
+            throw new ValidationException(
+                sprintf(
+                    "Nicht erlaubter Dateityp ('%s'). Erlaubt sind: PDF, PNG, JPG, WEBP, TXT, CSV, JSON, ZIP.",
+                    is_string($detectedMime) ? $detectedMime : 'unbekannt'
+                )
+            );
+        }
+
+        $extension = self::ALLOWED_MIME_TYPES[$detectedMime];
+        $uuidFilename = $this->generateUuidV4() . '.' . $extension;
+
+        if (!is_dir($this->storageDir) && !mkdir($this->storageDir, 0775, true) && !is_dir($this->storageDir)) {
+            throw new RuntimeException('Verzeichnis für Dateianhänge konnte nicht erstellt werden.');
+        }
+
+        $destinationPath = rtrim($this->storageDir, '/') . '/' . $uuidFilename;
+        $sha256Hash = hash_file('sha256', $file->tmpPath);
+        if ($sha256Hash === false) {
+            throw new RuntimeException('SHA-256 Hash der Datei konnte nicht berechnet werden.');
+        }
+
+        // Unterstützt sowohl HTTP-Uploads (move_uploaded_file) als auch CLI/Tests (copy)
+        $moved = is_uploaded_file($file->tmpPath)
+            ? move_uploaded_file($file->tmpPath, $destinationPath)
+            : copy($file->tmpPath, $destinationPath);
+
+        if (!$moved) {
+            throw new RuntimeException('Dateianhang konnte nicht im sicheren Speicher abgelegt werden.');
+        }
+
+        chmod($destinationPath, 0640);
+
+        $sanitizedOriginalName = $this->sanitizeOriginalFilename($file->originalName, $extension);
+
+        $attachmentId = $this->ticketRepository->insertAttachment(
+            ticketId:           $ticketId,
+            commentId:          $commentId,
+            uploadedByUserId:   $uploadedByUserId,
+            originalFilename:   $sanitizedOriginalName,
+            storedUuidFilename: $uuidFilename,
+            mimeType:           $detectedMime,
+            sizeBytes:          $file->sizeBytes,
+            sha256Hash:         $sha256Hash,
+            isInternal:         $isInternal,
+            nowUtc:             $this->clock->now(),
+        );
+
+        $created = $this->ticketRepository->findAttachmentById($attachmentId);
+        if ($created === null) {
+            throw new RuntimeException('Gespeicherter Dateianhang konnte nicht geladen werden.');
+        }
+
+        return $created;
+    }
+
+    /**
+     * Gibt den absoluten Dateipfad außerhalb von public/ zurück (inkl. Path-Traversal-Schutz).
+     */
+    public function resolveAbsoluteFilePath(TicketAttachment $attachment): string
+    {
+        $safeUuidFile = basename($attachment->storedUuidFilename);
+        return rtrim($this->storageDir, '/') . '/' . $safeUuidFile;
+    }
+
+    public function deletePhysicalFile(string $storedUuidFilename): void
+    {
+        $path = rtrim($this->storageDir, '/') . '/' . basename($storedUuidFilename);
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
+
+    private function generateUuidV4(): string
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
+
+    private function sanitizeOriginalFilename(string $rawName, string $fallbackExt): string
+    {
+        $base = trim(basename($rawName));
+        $base = preg_replace('/[^\w.\- äöüÄÖÜß]/u', '_', $base) ?? '';
+        $base = substr($base, 0, 200);
+
+        if ($base === '' || $base === '.' || $base === '..') {
+            return 'anhang.' . $fallbackExt;
+        }
+
+        return $base;
+    }
+}

@@ -9,16 +9,21 @@ use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
 use App\Services\AuditLoggerService;
 use App\Services\AuthService;
+use App\Services\TicketService;
 
 final readonly class DashboardController
 {
     public function __construct(
         private AuthService $authService,
         private AuditLoggerService $auditLoggerService,
+        private TicketService $ticketService,
     ) {}
 
     public function index(Request $request): void
     {
+        $userId     = (int) Session::get('user_id', 0);
+        $canViewAll = Session::hasPermission('ticket.view.all');
+
         $recentAuditLogs = Session::hasPermission('audit.view')
             ? $this->auditLoggerService->getLogs(new AuditLogFilterDto(limit: 8))
             : [];
@@ -27,6 +32,7 @@ final readonly class DashboardController
             'pageTitle'       => 'Dashboard – ServiceAnker ITSM',
             'activeUserCount' => $this->authService->countActiveUsers(),
             'auditLogCount'   => $this->auditLoggerService->countAll(),
+            'ticketStats'     => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll),
             'recentAuditLogs' => $recentAuditLogs,
         ]);
     }
