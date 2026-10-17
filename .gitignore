@@ -1,17 +1,27 @@
 # Lokale Umgebungsvariablen niemals ins Repo pushen!
-
 .env
+.env.*
+!.env.example
 
-# Hochgeladene Ticket-Anhänge und lokale Logs ausschließen
-
+# Laufzeitdaten (Anhänge, Exporte, Logs, Cron-Locks) ausschließen
 /storage/attachments/*
 !/storage/attachments/.gitkeep
+/storage/exports/*
+!/storage/exports/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep
+/storage/*.lock
+
+# PHPUnit & optionale Dev-Dependencies
+.phpunit.result.cache
+.phpunit.cache/
+/vendor/
 
 # IDE & Betriebssystem-Dateien
-
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+*.swp
+*.swo
+*~

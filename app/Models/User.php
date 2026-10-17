@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\UserRole;
+use DateTimeImmutable;
+
+final readonly class User
+{
+    public function __construct(
+        public int $id,
+        public int $roleId,
+        public UserRole $role,
+        public string $roleName,
+        public string $username,
+        public string $email,
+        public string $passwordHash,
+        public string $firstName,
+        public string $lastName,
+        public ?string $department,
+        public ?string $phone,
+        public bool $isActive,
+        public bool $isAnonymized,
+        public ?DateTimeImmutable $anonymizedAt,
+        public int $failedLoginAttempts,
+        public ?DateTimeImmutable $lockedUntil,
+        public ?DateTimeImmutable $lastLoginAt,
+        public DateTimeImmutable $createdAt,
+        public DateTimeImmutable $updatedAt,
+    ) {}
+
+    public function fullName(): string
+    {
+        return trim($this->firstName . ' ' . $this->lastName);
+    }
+
+    public function isLocked(DateTimeImmutable $nowUtc): bool
+    {
+        return $this->lockedUntil !== null && $this->lockedUntil > $nowUtc;
+    }
+}

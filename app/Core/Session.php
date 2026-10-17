@@ -28,20 +28,25 @@ final class Session
         session_name('SERVICEANKER_SID');
         session_start();
 
-        if (!isset($_SESSION['_csrf_token'])) {
-            $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+        if (!isset($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         }
     }
 
     public static function regenerate(): void
     {
         session_regenerate_id(true);
-        $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
 
     public static function getCsrfToken(): string
     {
-        return (string)($_SESSION['_csrf_token'] ?? '');
+        return (string)($_SESSION['csrf_token'] ?? '');
+    }
+
+    public static function has(string $key): bool
+    {
+        return isset($_SESSION[$key]);
     }
 
     public static function set(string $key, mixed $value): void
@@ -82,16 +87,37 @@ final class Session
      */
     public static function hasPermission(string $permissionSlug): bool
     {
-        $user = self::get('user');
-        if (!is_array($user)) {
+        if (!self::has('user_id')) {
             return false;
         }
 
-        if (($user['role_slug'] ?? '') === 'admin') {
+        $roleSlug = self::get('role_slug') ?? (self::get('user')['role_slug'] ?? '');
+        if ($roleSlug === 'admin') {
             return true;
         }
 
-        $permissions = self::get('permissions', []);
+        $permissions = (array) self::get('permissions', []);
         return in_array($permissionSlug, $permissions, true);
+    }
+
+    public static function flash(string $type, string $message): void
+    {
+        $flashes = (array) ($_SESSION['_flashes'] ?? []);
+        $flashes[] = [
+            'type'    => $type,
+            'message' => $message,
+        ];
+        $_SESSION['_flashes'] = $flashes;
+    }
+
+    /**
+     * @return list<array{type: string, message: string}>
+     */
+    public static function pullFlashes(): array
+    {
+        /** @var list<array{type: string, message: string}> $flashes */
+        $flashes = (array) ($_SESSION['_flashes'] ?? []);
+        unset($_SESSION['_flashes']);
+        return $flashes;
     }
 }

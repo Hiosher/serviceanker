@@ -22,6 +22,11 @@ final class Request
         }
     }
 
+    public static function capture(): self
+    {
+        return new self();
+    }
+
     public function method(): string
     {
         return strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -75,9 +80,7 @@ final class Request
 
     public function wantsJson(): bool
     {
-        $accept = $this->header('Accept') ?? '';
-        $xhr    = $this->header('X-Requested-With') ?? '';
-        return str_contains($accept, 'application/json') || strtolower($xhr) === 'xmlhttprequest';
+        return $this->expectsJson();
     }
 
     public function param(string $key, mixed $default = null): mixed

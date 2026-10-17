@@ -1,0 +1,52 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\AuditLogFilterDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Models\AuditLog;
+use App\Repositories\AuditLogRepository;
+
+final readonly class AuditLoggerService
+{
+    public function __construct(
+        private AuditLogRepository $auditLogRepository,
+        private ClockInterface $clock,
+    ) {}
+
+    public function record(RecordAuditLogDto $dto): int
+    {
+        return $this->auditLogRepository->insert($dto, $this->clock->now());
+    }
+
+    /**
+     * @return list<AuditLog>
+     */
+    public function getLogs(AuditLogFilterDto $filter): array
+    {
+        return $this->auditLogRepository->findByFilter($filter);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getDistinctEntityTypes(): array
+    {
+        return $this->auditLogRepository->findDistinctEntityTypes();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getDistinctActions(): array
+    {
+        return $this->auditLogRepository->findDistinctActions();
+    }
+
+    public function countAll(): int
+    {
+        return $this->auditLogRepository->countAll();
+    }
+}

@@ -67,9 +67,9 @@ ServiceAnker folgt einem erweiterten **Model-View-Controller (MVC)** Pattern, um
 ## 5. Meilensteine (Roadmap)
 
 ### Meilenstein 1: Fundament & Compliance-Basis
-* [ ] Relationales MySQL-Datenbankschema (3NF) inkl. Audit-Log-Tabellen.
-* [ ] Authentifizierung, Session-Security, CSRF-Schutz und Rollenmodell (RBAC: *Requester, Agent, Teamlead, Approver/CAB, Revisor, Admin*).
-* [ ] Zentraler Router, Basis-MVC-Framework und unveränderlicher Audit-Logger.
+* [x] Relationales MySQL-Datenbankschema (3NF) inkl. Audit-Log-Tabellen.
+* [x] Authentifizierung, Session-Security, CSRF-Schutz und Rollenmodell (RBAC: *Requester, Agent, Teamlead, Approver/CAB, Revisor, Admin*).
+* [x] Zentraler Router, Basis-MVC-Framework und unveränderlicher Audit-Logger.
 
 ### Meilenstein 2: Ticketing-Kern & Kollaboration
 * [ ] Strikte Trennung von Incident und Service Request (inkl. JSON-Schema-Unterstützung für dynamische Request-Felder).

@@ -1,0 +1,14 @@
+<?php
+declare(strict_types=1);
+
+namespace App\DTOs;
+
+final readonly class AuditLogFilterDto
+{
+    public function __construct(
+        public ?string $entityType = null,
+        public ?string $action = null,
+        public ?int $actorUserId = null,
+        public int $limit = 100,
+    ) {}
+}

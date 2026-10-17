@@ -1,0 +1,298 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\CreateUserRequestDto;
+use App\DTOs\LoginRequestDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Exceptions\ValidationException;
+use App\Models\User;
+use App\Repositories\UserRepository;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+final readonly class AuthService
+{
+    private const MAX_FAILED_ATTEMPTS = 5;
+    private const LOCKOUT_MINUTES     = 15;
+
+    public function __construct(
+        private PDO $pdo,
+        private UserRepository $userRepository,
+        private AuditLoggerService $auditLogger,
+        private ClockInterface $clock,
+    ) {}
+
+    /**
+     * Authentifiziert einen Benutzer, prüft Brute-Force-Sperren und protokolliert
+     * jeden Versuch revisionssicher in einer Datenbank-Transaktion (Architekturregel 5).
+     *
+     * @return array{user: User, permissions: list<string>}
+     */
+    public function authenticate(LoginRequestDto $dto): array
+    {
+        $identifier = trim($dto->identifier);
+        if ($identifier === '' || $dto->password === '') {
+            throw new ValidationException('Bitte Benutzername/E-Mail und Passwort eingeben.', [
+                'identifier' => 'Pflichtfeld',
+            ]);
+        }
+
+        $user = $this->userRepository->findByIdentifier($identifier);
+        $now  = $this->clock->now();
+
+        if ($user === null) {
+            throw new ValidationException('Ungültige Zugangsdaten.');
+        }
+
+        if (!$user->isActive || $user->isAnonymized) {
+            $this->recordAuthAuditInTransaction(
+                actorUserId: $user->id,
+                entityId:    $user->id,
+                action:      'login_blocked_inactive',
+                newValues:   ['username' => $user->username, 'is_active' => $user->isActive],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            );
+            throw new ValidationException('Dieses Benutzerkonto ist deaktiviert.');
+        }
+
+        if ($user->isLocked($now)) {
+            $this->recordAuthAuditInTransaction(
+                actorUserId: $user->id,
+                entityId:    $user->id,
+                action:      'login_blocked_locked',
+                newValues:   [
+                    'username'     => $user->username,
+                    'locked_until' => $user->lockedUntil?->format('Y-m-d H:i:s'),
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            );
+            throw new ValidationException(
+                'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt. Bitte später erneut versuchen.'
+            );
+        }
+
+        if (!password_verify($dto->password, $user->passwordHash)) {
+            $attempts    = $user->failedLoginAttempts + 1;
+            $lockedUntil = null;
+            $action      = 'login_failed';
+
+            if ($attempts >= self::MAX_FAILED_ATTEMPTS) {
+                $lockedUntil = $now->modify('+' . self::LOCKOUT_MINUTES . ' minutes');
+                $action      = 'account_locked';
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                $this->userRepository->updateFailedLoginState($user->id, $attempts, $lockedUntil);
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $user->id,
+                    entityType:  'auth',
+                    entityId:    $user->id,
+                    action:      $action,
+                    oldValues:   ['failed_login_attempts' => $user->failedLoginAttempts],
+                    newValues:   [
+                        'failed_login_attempts' => $attempts,
+                        'locked_until'          => $lockedUntil?->format('Y-m-d H:i:s'),
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+
+            throw new ValidationException('Ungültige Zugangsdaten.');
+        }
+
+        // Erfolgreicher Login: Fehlversuche zurücksetzen & Audit-Log atomar schreiben
+        $this->pdo->beginTransaction();
+        try {
+            $this->userRepository->recordSuccessfulLogin($user->id, $now);
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $user->id,
+                entityType:  'auth',
+                entityId:    $user->id,
+                action:      'login_succeeded',
+                oldValues:   null,
+                newValues:   [
+                    'username' => $user->username,
+                    'role'     => $user->role->value,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+        $updatedUser = $this->userRepository->findById($user->id) ?? $user;
+
+        return [
+            'user'        => $updatedUser,
+            'permissions' => $permissions,
+        ];
+    }
+
+    public function recordLogout(int $userId, string $ipAddress, string $userAgent): void
+    {
+        $this->recordAuthAuditInTransaction(
+            actorUserId: $userId,
+            entityId:    $userId,
+            action:      'logout',
+            newValues:   null,
+            ipAddress:   $ipAddress,
+            userAgent:   $userAgent,
+        );
+    }
+
+    /**
+     * Legt einen neuen Benutzer inklusive Audit-Log-Eintrag atomar in einer Transaktion an.
+     */
+    public function createUser(CreateUserRequestDto $dto): User
+    {
+        $errors = [];
+        $username  = trim($dto->username);
+        $email     = trim($dto->email);
+        $firstName = trim($dto->firstName);
+        $lastName  = trim($dto->lastName);
+
+        if ($username === '' || !preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $username)) {
+            $errors['username'] = 'Benutzername muss zwischen 3 und 50 Zeichen lang sein (a-z, 0-9, ., _, -).';
+        }
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            $errors['email'] = 'Bitte eine gültige E-Mail-Adresse angeben.';
+        }
+        if (strlen($dto->plainPassword) < 8) {
+            $errors['password'] = 'Das Passwort muss mindestens 8 Zeichen lang sein.';
+        }
+        if ($firstName === '' || $lastName === '') {
+            $errors['name'] = 'Vor- und Nachname sind Pflichtfelder.';
+        }
+
+        if ($errors !== []) {
+            throw new ValidationException('Bitte Eingaben überprüfen.', $errors);
+        }
+
+        if ($this->userRepository->existsByUsernameOrEmail($username, $email)) {
+            throw new ValidationException('Benutzername oder E-Mail-Adresse ist bereits vergeben.', [
+                'username' => 'Bereits vergeben',
+            ]);
+        }
+
+        $roleId = $this->userRepository->findRoleIdByRole($dto->role);
+        if ($roleId === null) {
+            throw new RuntimeException("Rolle '{$dto->role->value}' nicht in der Datenbank gefunden.");
+        }
+
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+        $passwordHash = password_hash($dto->plainPassword, $algo);
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $newUserId = $this->userRepository->insert(
+                roleId:       $roleId,
+                username:     $username,
+                email:        $email,
+                passwordHash: $passwordHash,
+                firstName:    $firstName,
+                lastName:     $lastName,
+                department:   $dto->department !== '' ? $dto->department : null,
+                phone:        $dto->phone !== '' ? $dto->phone : null,
+                nowUtc:       $now,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'user',
+                entityId:    $newUserId,
+                action:      'created',
+                oldValues:   null,
+                newValues:   [
+                    'username'   => $username,
+                    'email'      => $email,
+                    'role'       => $dto->role->value,
+                    'first_name' => $firstName,
+                    'last_name'  => $lastName,
+                    'department' => $dto->department,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $created = $this->userRepository->findById($newUserId);
+        if ($created === null) {
+            throw new RuntimeException('Angelegter Benutzer konnte nicht geladen werden.');
+        }
+
+        return $created;
+    }
+
+    /**
+     * @return list<User>
+     */
+    public function listAllUsers(): array
+    {
+        return $this->userRepository->findAll();
+    }
+
+    public function countActiveUsers(): int
+    {
+        return $this->userRepository->countAllActive();
+    }
+
+    /**
+     * @param array<string, mixed>|null $newValues
+     */
+    private function recordAuthAuditInTransaction(
+        ?int $actorUserId,
+        int $entityId,
+        string $action,
+        ?array $newValues,
+        string $ipAddress,
+        string $userAgent,
+    ): void {
+        $this->pdo->beginTransaction();
+        try {
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'auth',
+                entityId:    $entityId,
+                action:      $action,
+                oldValues:   null,
+                newValues:   $newValues,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+}

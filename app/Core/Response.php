@@ -32,9 +32,12 @@ final class Response
     {
         if ($request->wantsJson()) {
             self::json([
-                'status'  => 'error',
-                'code'    => $statusCode,
-                'message' => $message,
+                'success' => false,
+                'data'    => null,
+                'error'   => [
+                    'code'    => $statusCode,
+                    'message' => $message,
+                ],
             ], $statusCode);
         }
 

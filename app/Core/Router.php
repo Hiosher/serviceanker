@@ -75,7 +75,7 @@ final class Router
             }
 
             [$controllerClass, $action] = $handler;
-            $controller = new $controllerClass();
+            $controller = Container::getInstance()->get($controllerClass);
             return $controller->{$action}($req, ...array_values($params));
         };
 

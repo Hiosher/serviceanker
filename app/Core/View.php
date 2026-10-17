@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Core;
+namespace App\Core {
 
 use RuntimeException;
 
@@ -37,10 +37,29 @@ final class View
     }
 
     /**
-     * XSS-sicheres Escaping für Ausgaben in Views
+     * XSS-sicheres Escaping für Ausgaben in Views (Architekturregel 8)
      */
     public static function e(mixed $value): string
     {
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /**
+     * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6)
+     */
+    public static function formatLocal(\DateTimeImmutable $utcDate, string $format = 'd.m.Y H:i:s'): string
+    {
+        $tzName = (string) Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin');
+        return $utcDate->setTimezone(new \DateTimeZone($tzName))->format($format);
+    }
+}
+}
+
+namespace {
+    if (!function_exists('e')) {
+        function e(mixed $value): string
+        {
+            return \App\Core\View::e($value);
+        }
     }
 }

@@ -17,7 +17,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 // 1. .env Datei laden (falls vorhanden)
-$envFile = dirname(__DIR__) . '/.env';
+$envFile = dirname(__DIR__, 2) . '/.env';
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     foreach ($lines as $line) {
@@ -121,7 +121,7 @@ try {
         ['slug' => 'ticket.create',          'module' => 'ticket', 'description' => 'Neue Incidents und Service Requests erstellen'],
         ['slug' => 'ticket.view.own',        'module' => 'ticket', 'description' => 'Eigene gemeldete Tickets einsehen'],
         ['slug' => 'ticket.view.all',        'module' => 'ticket', 'description' => 'Alle Tickets im System einsehen'],
-        ['slug' => 'ticket.Work',            'module' => 'ticket', 'description' => 'Tickets bearbeiten, Status ändern und interne Notizen verfassen'],
+        ['slug' => 'ticket.work',            'module' => 'ticket', 'description' => 'Tickets bearbeiten, Status ändern und interne Notizen verfassen'],
         ['slug' => 'ticket.assign',          'module' => 'ticket', 'description' => 'Tickets Agenten oder Gruppen zuweisen'],
         ['slug' => 'ticket.link_master',     'module' => 'ticket', 'description' => 'Incidents zu Master/Child-Tickets bündeln'],
         // Approval-Modul
@@ -167,12 +167,12 @@ try {
             'ticket.create', 'ticket.view.own', 'kb.view',
         ],
         'agent' => [
-            'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.Work',
+            'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage',
         ],
         'teamlead' => [
-            'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.Work',
+            'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
             'user.view',
