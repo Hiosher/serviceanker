@@ -25,6 +25,8 @@ $serviceCenters = $serviceCenters ?? [];
         <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zurück zur Liste</a>
     </div>
 
+    <?php require dirname(__DIR__) . '/partials/broadcast_banner.php'; ?>
+
     <form method="post" action="/tickets/incident" enctype="multipart/form-data" class="form-stack">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 

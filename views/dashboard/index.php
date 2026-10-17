@@ -4,11 +4,16 @@
  * @var int $auditLogCount
  * @var array{total: int, open_incidents: int, open_requests: int, pending: int} $ticketStats
  * @var list<\App\Models\AuditLog> $recentAuditLogs
+ * @var list<\App\Models\ServiceIncidentBroadcast> $activeBanners
  */
 $user        = (array) \App\Core\Session::get('user', []);
 $permissions = (array) \App\Core\Session::get('permissions', []);
 $stats       = $ticketStats ?? ['total' => 0, 'open_incidents' => 0, 'open_requests' => 0, 'pending' => 0];
+$activeBanners = $activeBanners ?? [];
 ?>
+
+<?php require dirname(__DIR__) . '/partials/broadcast_banner.php'; ?>
+
 <div class="grid-stats">
     <div class="card stat-card">
         <div class="stat-label">Offene Incidents (Störungen)</div>

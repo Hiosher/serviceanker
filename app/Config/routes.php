@@ -161,3 +161,22 @@ $router->post('/api/admin/mail/queue/{id}/retry', [\App\Controllers\Api\MailMoni
 $router->post('/api/admin/mail/queue/retry-failed', [\App\Controllers\Api\MailMonitorApiController::class, 'retryFailedBatch'], [AuthMiddleware::class, 'can:mail_queue.manage']);
 $router->post('/api/admin/mail/queue/{id}/cancel', [\App\Controllers\Api\MailMonitorApiController::class, 'cancelQueue'], [AuthMiddleware::class, 'can:mail_queue.manage']);
 $router->post('/api/admin/mail/ingest/{id}/reprocess', [\App\Controllers\Api\MailMonitorApiController::class, 'reprocessIngest'], [AuthMiddleware::class, 'can:mail_queue.manage']);
+
+// F-009: Service-Status-Page, Wartungsfenster & Incident-Broadcast-Banner
+$router->get('/status', [\App\Controllers\StatusPageController::class, 'index']);
+$router->post('/status/subscribe', [\App\Controllers\StatusPageController::class, 'subscribe']);
+
+$router->get('/admin/services', [\App\Controllers\Admin\StatusController::class, 'index'], [AuthMiddleware::class, 'can:service_status.view']);
+$router->post('/admin/services', [\App\Controllers\Admin\StatusController::class, 'storeService'], [AuthMiddleware::class, 'can:service_status.manage']);
+$router->post('/admin/services/{id}', [\App\Controllers\Admin\StatusController::class, 'updateService'], [AuthMiddleware::class, 'can:service_status.manage']);
+$router->post('/admin/services/{id}/delete', [\App\Controllers\Admin\StatusController::class, 'deleteService'], [AuthMiddleware::class, 'can:service_status.manage']);
+$router->post('/admin/services/broadcast', [\App\Controllers\Admin\StatusController::class, 'storeBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
+$router->post('/admin/services/broadcast/{id}', [\App\Controllers\Admin\StatusController::class, 'updateBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
+$router->post('/admin/services/broadcast/{id}/resolve', [\App\Controllers\Admin\StatusController::class, 'resolveBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
+$router->post('/admin/services/broadcast/{id}/delete', [\App\Controllers\Admin\StatusController::class, 'deleteBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
+$router->post('/admin/services/broadcast/{id}/link-ticket', [\App\Controllers\Admin\StatusController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work']);
+
+// F-009 API: Asynchrone Broadcast-Aktionen & Deflection
+$router->post('/api/broadcasts/{id}/subscribe', [\App\Controllers\Api\StatusApiController::class, 'subscribe']);
+$router->get('/api/broadcasts/active', [\App\Controllers\Api\StatusApiController::class, 'activeBanners']);
+$router->post('/api/tickets/{id}/link-broadcast', [\App\Controllers\Api\StatusApiController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work']);

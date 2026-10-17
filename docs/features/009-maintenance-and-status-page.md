@@ -1,6 +1,6 @@
 # [F-009] Wartungsfenster, Service-Status-Page & Incident-Broadcast-Banner
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Umgesetzt
 * **ITIL v4 Practice:** Service Desk, Incident Management, Change Enablement
 * **Verwandte Features:** [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md), [`F-001 (Vorlagen)`](001-ticket-templates-webgui.md)
 
@@ -102,6 +102,6 @@ CREATE TABLE IF NOT EXISTS `service_incidents_broadcasts` (
 
 ## 6. Abnahmekriterien
 
-- [ ] Wartungsfenster mit `pause_sla = 1` pausieren die Netto-SLA-Berechnung deterministisch.
-- [ ] Banner werden im Requester-Portal ohne Performance-Einbußen gerendert.
-- [ ] Vollständige Audit-Protokollierung bei Status-Änderungen.
+- [x] Wartungsfenster mit `pause_sla = 1` pausieren die Netto-SLA-Berechnung deterministisch.
+- [x] Banner werden im Requester-Portal ohne Performance-Einbußen gerendert.
+- [x] Vollständige Audit-Protokollierung bei Status-Änderungen.

@@ -1,0 +1,577 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\EnqueueMailDto;
+use App\DTOs\LinkBroadcastTicketDto;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveBroadcastDto;
+use App\DTOs\SaveMonitoredServiceDto;
+use App\DTOs\SubscribeBroadcastDto;
+use App\Enums\BroadcastSeverity;
+use App\Enums\BroadcastStatus;
+use App\Enums\ServiceHealthStatus;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Models\MonitoredService;
+use App\Models\ServiceIncidentBroadcast;
+use App\Repositories\SlaRepository;
+use App\Repositories\StatusPageRepository;
+use DateTimeImmutable;
+use PDO;
+use Throwable;
+
+/**
+ * Service für Service-Status-Page, Wartungsfenster, Incident-Broadcast-Banner und Deflection (F-009).
+ */
+final readonly class StatusPageService
+{
+    public function __construct(
+        private StatusPageRepository $repository,
+        private AuditLoggerService $auditLogger,
+        private ClockInterface $clock,
+        private PDO $pdo,
+        private ?SmtpQueueService $smtpQueueService = null,
+        private ?SlaRepository $slaRepository = null,
+    ) {}
+
+    /**
+     * Aggregiert den Gesamtstatus aller Services und aktiven Meldungen.
+     *
+     * @return array{
+     *     services: list<MonitoredService>,
+     *     activeBroadcasts: list<ServiceIncidentBroadcast>,
+     *     activeBanners: list<ServiceIncidentBroadcast>,
+     *     systemHealth: ServiceHealthStatus,
+     *     lastUpdated: DateTimeImmutable
+     * }
+     */
+    public function getStatusOverview(bool $publicOnly = false): array
+    {
+        $services = $this->repository->findAllServices($publicOnly);
+        $activeBroadcasts = $this->repository->findAllBroadcasts(activeOnly: true);
+        $activeBanners = $this->repository->findActivePortalBanners();
+
+        $systemHealth = ServiceHealthStatus::OPERATIONAL;
+
+        foreach ($services as $service) {
+            if ($service->currentStatus === ServiceHealthStatus::MAJOR_OUTAGE) {
+                $systemHealth = ServiceHealthStatus::MAJOR_OUTAGE;
+                break;
+            }
+            if ($service->currentStatus === ServiceHealthStatus::PARTIAL_OUTAGE) {
+                $systemHealth = ServiceHealthStatus::PARTIAL_OUTAGE;
+            } elseif ($service->currentStatus === ServiceHealthStatus::DEGRADED && $systemHealth !== ServiceHealthStatus::PARTIAL_OUTAGE) {
+                $systemHealth = ServiceHealthStatus::DEGRADED;
+            } elseif ($service->currentStatus === ServiceHealthStatus::MAINTENANCE && $systemHealth === ServiceHealthStatus::OPERATIONAL) {
+                $systemHealth = ServiceHealthStatus::MAINTENANCE;
+            }
+        }
+
+        return [
+            'services'         => $services,
+            'activeBroadcasts' => $activeBroadcasts,
+            'activeBanners'    => $activeBanners,
+            'systemHealth'     => $systemHealth,
+            'lastUpdated'      => $this->clock->now(),
+        ];
+    }
+
+    /**
+     * @return list<ServiceIncidentBroadcast>
+     */
+    public function getActivePortalBanners(): array
+    {
+        return $this->repository->findActivePortalBanners();
+    }
+
+    /**
+     * @return list<MonitoredService>
+     */
+    public function getAllServices(): array
+    {
+        return $this->repository->findAllServices(publicOnly: false);
+    }
+
+    public function getService(int $id): ?MonitoredService
+    {
+        return $this->repository->findServiceById($id);
+    }
+
+    public function createService(SaveMonitoredServiceDto $dto, int $actorUserId): MonitoredService
+    {
+        $name = trim($dto->name);
+        if ($name === '' || strlen($name) < 2) {
+            throw new ValidationException('Der Name des Services muss mindestens 2 Zeichen lang sein.');
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $serviceId = $this->repository->insertService($dto, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'monitored_service',
+                entityId:    $serviceId,
+                action:      'create',
+                oldValues:   null,
+                newValues:   [
+                    'name'              => $name,
+                    'service_center_id' => $dto->serviceCenterId,
+                    'current_status'    => $dto->currentStatus->value,
+                    'ci_id'             => $dto->ciId,
+                    'is_visible_public' => $dto->isVisiblePublic,
+                ],
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+
+        $service = $this->repository->findServiceById($serviceId);
+        if ($service === null) {
+            throw new NotFoundException('Erstellter Service konnte nicht geladen werden.');
+        }
+
+        return $service;
+    }
+
+    public function updateService(int $id, SaveMonitoredServiceDto $dto, int $actorUserId): MonitoredService
+    {
+        $existing = $this->repository->findServiceById($id);
+        if ($existing === null) {
+            throw new NotFoundException("Der Service mit der ID #{$id} existiert nicht.");
+        }
+
+        $name = trim($dto->name);
+        if ($name === '' || strlen($name) < 2) {
+            throw new ValidationException('Der Name des Services muss mindestens 2 Zeichen lang sein.');
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->repository->updateService($id, $dto, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'monitored_service',
+                entityId:    $id,
+                action:      'update',
+                oldValues:   [
+                    'name'           => $existing->name,
+                    'current_status' => $existing->currentStatus->value,
+                    'ci_id'          => $existing->ciId,
+                ],
+                newValues:   [
+                    'name'           => $name,
+                    'current_status' => $dto->currentStatus->value,
+                    'ci_id'          => $dto->ciId,
+                ],
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+
+        $updated = $this->repository->findServiceById($id);
+        if ($updated === null) {
+            throw new NotFoundException('Aktualisierter Service konnte nicht geladen werden.');
+        }
+
+        return $updated;
+    }
+
+    public function deleteService(int $id, int $actorUserId): void
+    {
+        $existing = $this->repository->findServiceById($id);
+        if ($existing === null) {
+            throw new NotFoundException("Der Service mit der ID #{$id} existiert nicht.");
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->repository->deleteService($id);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'monitored_service',
+                entityId:    $id,
+                action:      'delete',
+                oldValues:   ['name' => $existing->name],
+                newValues:   null,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * @return list<ServiceIncidentBroadcast>
+     */
+    public function getAllBroadcasts(?bool $activeOnly = null): array
+    {
+        return $this->repository->findAllBroadcasts($activeOnly);
+    }
+
+    public function getBroadcast(int $id): ?ServiceIncidentBroadcast
+    {
+        return $this->repository->findBroadcastById($id);
+    }
+
+    public function createBroadcast(SaveBroadcastDto $dto, int $actorUserId): ServiceIncidentBroadcast
+    {
+        $title = trim($dto->title);
+        $message = trim($dto->message);
+
+        if ($title === '' || strlen($title) < 5) {
+            throw new ValidationException('Der Titel der Meldung muss mindestens 5 Zeichen lang sein.');
+        }
+        if ($message === '' || strlen($message) < 5) {
+            throw new ValidationException('Die Beschreibung muss mindestens 5 Zeichen lang sein.');
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $broadcastId = $this->repository->insertBroadcast($dto, $now);
+
+            // Ggf. verknüpften Service-Status automatisch anpassen
+            if ($dto->serviceId !== null && $dto->status->isActive()) {
+                $serviceStatus = match ($dto->severity) {
+                    BroadcastSeverity::CRITICAL => ServiceHealthStatus::MAJOR_OUTAGE,
+                    BroadcastSeverity::WARNING  => ServiceHealthStatus::DEGRADED,
+                    BroadcastSeverity::INFO     => $dto->status === BroadcastStatus::SCHEDULED
+                        ? ServiceHealthStatus::MAINTENANCE
+                        : ServiceHealthStatus::DEGRADED,
+                };
+                $this->repository->updateServiceStatus($dto->serviceId, $serviceStatus, $now);
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'service_broadcast',
+                entityId:    $broadcastId,
+                action:      'create',
+                oldValues:   null,
+                newValues:   [
+                    'title'      => $title,
+                    'service_id' => $dto->serviceId,
+                    'severity'   => $dto->severity->value,
+                    'status'     => $dto->status->value,
+                    'pause_sla'  => $dto->pauseSla,
+                    'banner'     => $dto->showBannerInPortal,
+                ],
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+
+        $broadcast = $this->repository->findBroadcastById($broadcastId);
+        if ($broadcast === null) {
+            throw new NotFoundException('Erstellte Störungsmeldung konnte nicht geladen werden.');
+        }
+
+        return $broadcast;
+    }
+
+    public function updateBroadcast(int $id, SaveBroadcastDto $dto, int $actorUserId): ServiceIncidentBroadcast
+    {
+        $existing = $this->repository->findBroadcastById($id);
+        if ($existing === null) {
+            throw new NotFoundException("Die Störungsmeldung mit der ID #{$id} existiert nicht.");
+        }
+
+        $title = trim($dto->title);
+        $message = trim($dto->message);
+
+        if ($title === '' || strlen($title) < 5) {
+            throw new ValidationException('Der Titel der Meldung muss mindestens 5 Zeichen lang sein.');
+        }
+        if ($message === '' || strlen($message) < 5) {
+            throw new ValidationException('Die Beschreibung muss mindestens 5 Zeichen lang sein.');
+        }
+
+        $now = $this->clock->now();
+        $isResolving = ($existing->status->isActive() && $dto->status === BroadcastStatus::RESOLVED);
+
+        $this->pdo->beginTransaction();
+        try {
+            $effectiveEndTime = $isResolving ? ($dto->endTime ?? $now) : $dto->endTime;
+
+            $saveDto = new SaveBroadcastDto(
+                id:                 $id,
+                serviceId:          $dto->serviceId,
+                title:              $title,
+                message:            $message,
+                severity:           $dto->severity,
+                status:             $dto->status,
+                startTime:          $dto->startTime,
+                endTime:            $effectiveEndTime,
+                pauseSla:           $dto->pauseSla,
+                showBannerInPortal: $dto->showBannerInPortal,
+                userId:             $dto->userId,
+            );
+
+            $this->repository->updateBroadcast($id, $saveDto, $now);
+
+            // Wenn auf RESOLVED gesetzt und Service vorhanden, prüfe ob Service wieder OPERATIONAL ist
+            if ($isResolving && $dto->serviceId !== null) {
+                $otherActive = $this->repository->findBroadcastsByService($dto->serviceId);
+                $stillActive = false;
+                foreach ($otherActive as $other) {
+                    if ($other->id !== $id && $other->status->isActive()) {
+                        $stillActive = true;
+                        break;
+                    }
+                }
+                if (!$stillActive) {
+                    $this->repository->updateServiceStatus($dto->serviceId, ServiceHealthStatus::OPERATIONAL, $now);
+                }
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'service_broadcast',
+                entityId:    $id,
+                action:      $isResolving ? 'resolve' : 'update',
+                oldValues:   [
+                    'status'   => $existing->status->value,
+                    'severity' => $existing->severity->value,
+                ],
+                newValues:   [
+                    'status'   => $dto->status->value,
+                    'severity' => $dto->severity->value,
+                ],
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+
+        if ($isResolving) {
+            $this->notifySubscribersOfResolution($id, $title);
+        }
+
+        $updated = $this->repository->findBroadcastById($id);
+        if ($updated === null) {
+            throw new NotFoundException('Aktualisierte Störungsmeldung konnte nicht geladen werden.');
+        }
+
+        return $updated;
+    }
+
+    public function resolveBroadcast(int $id, int $actorUserId): ServiceIncidentBroadcast
+    {
+        $existing = $this->repository->findBroadcastById($id);
+        if ($existing === null) {
+            throw new NotFoundException("Die Störungsmeldung mit der ID #{$id} existiert nicht.");
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->repository->updateBroadcastStatus($id, BroadcastStatus::RESOLVED, $now, $now);
+
+            if ($existing->serviceId !== null) {
+                $otherActive = $this->repository->findBroadcastsByService($existing->serviceId);
+                $stillActive = false;
+                foreach ($otherActive as $other) {
+                    if ($other->id !== $id && $other->status->isActive()) {
+                        $stillActive = true;
+                        break;
+                    }
+                }
+                if (!$stillActive) {
+                    $this->repository->updateServiceStatus($existing->serviceId, ServiceHealthStatus::OPERATIONAL, $now);
+                }
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'service_broadcast',
+                entityId:    $id,
+                action:      'resolve',
+                oldValues:   ['status' => $existing->status->value],
+                newValues:   ['status' => BroadcastStatus::RESOLVED->value, 'resolved_at' => $now->format('Y-m-d H:i:s')],
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+
+        $this->notifySubscribersOfResolution($id, $existing->title);
+
+        $resolved = $this->repository->findBroadcastById($id);
+        if ($resolved === null) {
+            throw new NotFoundException('Behobene Störungsmeldung konnte nicht geladen werden.');
+        }
+
+        return $resolved;
+    }
+
+    public function deleteBroadcast(int $id, int $actorUserId): void
+    {
+        $existing = $this->repository->findBroadcastById($id);
+        if ($existing === null) {
+            throw new NotFoundException("Die Störungsmeldung mit der ID #{$id} existiert nicht.");
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->repository->deleteBroadcast($id);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'service_broadcast',
+                entityId:    $id,
+                action:      'delete',
+                oldValues:   ['title' => $existing->title],
+                newValues:   null,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function subscribe(SubscribeBroadcastDto $dto): bool
+    {
+        $email = strtolower(trim($dto->email));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new ValidationException('Bitte geben Sie eine gültige E-Mail-Adresse für Benachrichtigungen ein.');
+        }
+
+        $broadcast = $this->repository->findBroadcastById($dto->broadcastId);
+        if ($broadcast === null) {
+            throw new NotFoundException("Die Störungsmeldung mit der ID #{$dto->broadcastId} existiert nicht.");
+        }
+
+        $now = $this->clock->now();
+        $this->repository->addSubscriber($dto->broadcastId, $dto->userId, $email, $now);
+
+        return true;
+    }
+
+    public function linkTicket(LinkBroadcastTicketDto $dto): void
+    {
+        $broadcast = $this->repository->findBroadcastById($dto->broadcastId);
+        if ($broadcast === null) {
+            throw new NotFoundException("Die Störungsmeldung mit der ID #{$dto->broadcastId} existiert nicht.");
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->repository->linkTicket($dto->broadcastId, $dto->ticketId, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->userId,
+                entityType:  'ticket',
+                entityId:    $dto->ticketId,
+                action:      'link_broadcast',
+                oldValues:   null,
+                newValues:   [
+                    'broadcast_id'    => $dto->broadcastId,
+                    'broadcast_title' => $broadcast->title,
+                ],
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public function unlinkTicket(int $broadcastId, int $ticketId, int $actorUserId): void
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $this->repository->unlinkTicket($broadcastId, $ticketId);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'ticket',
+                entityId:    $ticketId,
+                action:      'unlink_broadcast',
+                oldValues:   ['broadcast_id' => $broadcastId],
+                newValues:   null,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * @return list<ServiceIncidentBroadcast>
+     */
+    public function getBroadcastsForTicket(int $ticketId): array
+    {
+        return $this->repository->findBroadcastsForTicket($ticketId);
+    }
+
+    private function notifySubscribersOfResolution(int $broadcastId, string $title): void
+    {
+        $subscribers = $this->repository->findSubscribersByBroadcast($broadcastId);
+        if ($subscribers === []) {
+            return;
+        }
+
+        $now = $this->clock->now();
+        $subject = "[Entwarnung] Störung behoben: {$title}";
+        $body = "Hallo,\n\ndie gemeldete Störung / Wartung wurde erfolgreich behoben:\n\n"
+              . "Betreff: {$title}\n\n"
+              . "Der Service steht ab sofort wieder regulär zur Verfügung.\n\n"
+              . "Mit freundlichen Grüßen,\n"
+              . "Ihr ServiceAnker IT Service Desk";
+
+        foreach ($subscribers as $sub) {
+            $mailDto = new EnqueueMailDto(
+                ticketId:          null,
+                recipientEmail:    $sub->email,
+                recipientName:     $sub->userName ?? null,
+                subject:           $subject,
+                bodyText:          $body,
+                eventName:         'broadcast.resolved',
+                messageIdHeader:   '<broadcast-' . $broadcastId . '-' . bin2hex(random_bytes(6)) . '@serviceanker.local>',
+                inReplyToHeader:   null,
+                mailAccountId:     null,
+                serviceCenterId:   null,
+            );
+
+            if ($this->smtpQueueService !== null) {
+                $this->smtpQueueService->enqueue($mailDto);
+            } elseif ($this->slaRepository !== null) {
+                $this->slaRepository->enqueueMail($mailDto, $now);
+            }
+        }
+    }
+}

@@ -15,10 +15,12 @@ use App\Exceptions\ValidationException;
 use App\Models\Holiday;
 use App\Models\MailQueueItem;
 use App\Models\RoutingRule;
+use App\Models\ServiceIncidentBroadcast;
 use App\Models\SlaPause;
 use App\Models\SlaProfile;
 use App\Models\Ticket;
 use App\Repositories\SlaRepository;
+use App\Repositories\StatusPageRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use DateTimeImmutable;
@@ -35,6 +37,7 @@ use Throwable;
  * - Service-Zeitzonen (z.B. Europe/Berlin vs. UTC-Persistenz)
  * - Regionaler Feiertagskalender (inkl. halber Arbeitstage wie Heiligabend/Silvester)
  * - SLA-Pause-Logik nach dem Stop-Watch-Prinzip bei Pending-Status (Warten auf Kunde / Drittanbieter)
+ * - Determinierte SLA-Pausierung durch Wartungsfenster (F-009)
  */
 final readonly class SlaCalculatorService
 {
@@ -47,6 +50,7 @@ final readonly class SlaCalculatorService
         private ?UserRepository $userRepository = null,
         private ?AuditLoggerService $auditLogger = null,
         private ?PDO $pdo = null,
+        private ?StatusPageRepository $statusPageRepository = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -347,15 +351,18 @@ final readonly class SlaCalculatorService
     /**
      * Wertet den aktuellen Netto-SLA-Status, den prozentualen Verbrauch sowie alle SLA-Pausen
      * eines Tickets zum aktuellen Zeitpunkt ($this->clock->now()) aus.
+     * Berücksichtigt auch deterministisch pausierende Wartungsfenster (F-009).
      *
      * @param list<SlaPause>|null $pauses
      * @param list<Holiday>|null $holidays
+     * @param list<ServiceIncidentBroadcast>|null $maintenanceWindows
      */
     public function evaluateTicketSla(
         Ticket $ticket,
         ?SlaProfile $profile = null,
         ?array $pauses = null,
         ?array $holidays = null,
+        ?array $maintenanceWindows = null,
     ): SlaMetricsDto {
         if ($profile === null && $this->slaRepository !== null) {
             $profile = $ticket->slaProfileId !== null
@@ -422,6 +429,44 @@ final readonly class SlaCalculatorService
             $totalPausedSeconds = $ticket->slaPausedSeconds;
         }
 
+        // F-009: Wartungsfenster mit pause_sla = 1 deterministisch berücksichtigen
+        $isMaintenanceActive = false;
+        if ($maintenanceWindows === null && $this->statusPageRepository !== null) {
+            $maintenanceWindows = $this->statusPageRepository->findSlaPausingBroadcastsForTicket($ticket->id, $ticket->serviceCenterId);
+        }
+        $maintenanceWindows ??= [];
+
+        foreach ($maintenanceWindows as $window) {
+            if (!$window->pauseSla) {
+                continue;
+            }
+
+            $wStartUtc = $window->startTime->setTimezone($this->utc);
+            $wEndUtc   = $window->endTime?->setTimezone($this->utc);
+
+            $effectiveWindowStart = $wStartUtc > $ticket->createdAt ? $wStartUtc : $ticket->createdAt;
+            $cutoffEnd            = $wEndUtc ?? ($window->status->isActive() ? $evaluationEndUtc : null);
+
+            if ($cutoffEnd !== null && $cutoffEnd > $effectiveWindowStart) {
+                $effectiveWindowEnd = $cutoffEnd < $evaluationEndUtc ? $cutoffEnd : $evaluationEndUtc;
+                if ($effectiveWindowEnd > $effectiveWindowStart) {
+                    $totalPausedSeconds += $this->calculateNetBusinessSecondsBetween(
+                        fromUtc:  $effectiveWindowStart,
+                        toUtc:    $effectiveWindowEnd,
+                        profile:  $profile,
+                        holidays: $holidays,
+                    );
+                }
+            }
+
+            if ($window->status->isActive()
+                && $nowUtc >= $wStartUtc
+                && ($wEndUtc === null || $nowUtc < $wEndUtc)
+            ) {
+                $isMaintenanceActive = true;
+            }
+        }
+
         $netElapsedSeconds       = max(0, $grossBusinessSeconds - $totalPausedSeconds);
         $targetResolutionSeconds = $profile->resolutionTimeMinutes * 60;
         $remainingSeconds        = max(0, $targetResolutionSeconds - $netElapsedSeconds);
@@ -442,7 +487,7 @@ final readonly class SlaCalculatorService
 
         $isBreached = $netElapsedSeconds > $targetResolutionSeconds || $ticket->slaBreachedAt !== null;
         $isWarning  = !$isBreached && $consumedPercent >= $profile->warningThresholdPercent;
-        $isPaused   = $ticket->status->pausesSla();
+        $isPaused   = $ticket->status->pausesSla() || $isMaintenanceActive;
 
         if (!$ticket->status->isOpen()) {
             $status = $isBreached ? SlaStatus::BREACHED : SlaStatus::MET;

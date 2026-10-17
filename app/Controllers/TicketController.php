@@ -34,6 +34,7 @@ use App\Exceptions\ValidationException;
 use App\Services\ApprovalWorkflowService;
 use App\Services\CmdbService;
 use App\Services\ServiceCenterService;
+use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
 use App\Services\TicketService;
 use App\Services\TicketTransferService;
@@ -53,6 +54,7 @@ final readonly class TicketController
         private ?TemplateManagementService $templateService = null,
         private ?ServiceCenterService $serviceCenterService = null,
         private ?TicketTransferService $ticketTransferService = null,
+        private ?StatusPageService $statusPageService = null,
     ) {}
 
     public function index(Request $request): void
@@ -125,6 +127,10 @@ final readonly class TicketController
             ? $this->serviceCenterService->listActiveCenters()
             : [];
 
+        $activeBanners = $this->statusPageService !== null
+            ? $this->statusPageService->getActivePortalBanners()
+            : [];
+
         View::render('tickets/create_incident', [
             'pageTitle'      => 'Neue Störung melden (Incident Management) – ServiceAnker',
             'impacts'        => Impact::cases(),
@@ -132,6 +138,7 @@ final readonly class TicketController
             'templates'      => $templates,
             'categories'     => $allCategories,
             'serviceCenters' => $activeServiceCenters,
+            'activeBanners'  => $activeBanners,
         ]);
     }
 
@@ -263,6 +270,13 @@ final readonly class TicketController
             ? $this->serviceCenterService->listActiveCenters()
             : [];
 
+        $linkedBroadcasts = $this->statusPageService !== null
+            ? $this->statusPageService->getBroadcastsForTicket($ticketId)
+            : [];
+        $activeBroadcasts = $this->statusPageService !== null
+            ? $this->statusPageService->getAllBroadcasts(activeOnly: true)
+            : [];
+
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'              => $details['ticket'],
@@ -280,6 +294,8 @@ final readonly class TicketController
             'impacts'             => Impact::cases(),
             'urgencies'           => Urgency::cases(),
             'serviceCenters'      => $activeServiceCenters,
+            'linkedBroadcasts'    => $linkedBroadcasts,
+            'activeBroadcasts'    => $activeBroadcasts,
         ]);
     }
 

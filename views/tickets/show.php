@@ -481,6 +481,60 @@ if ($catalogItem !== null) {
                 </section>
             <?php endif; ?>
 
+            <!-- Großstörungen & Wartungsfenster (F-009) -->
+            <?php
+            $linkedBroadcasts = $linkedBroadcasts ?? [];
+            $activeBroadcasts = $activeBroadcasts ?? [];
+            ?>
+            <section class="card">
+                <div class="card-header">
+                    <h2>📢 Großstörungen &amp; Wartung (F-009)</h2>
+                    <p class="text-muted">Broadcast-Zuordnung &amp; Ticket-Verknüpfung</p>
+                </div>
+
+                <?php if ($linkedBroadcasts !== []): ?>
+                    <div class="form-stack mb-md">
+                        <?php foreach ($linkedBroadcasts as $lbc): ?>
+                            <div style="background:var(--bg-subtle, #f8fafc);border:1px solid var(--border-color, #e2e8f0);padding:0.75rem;border-radius:6px;">
+                                <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
+                                    <span class="badge <?= e($lbc->severity->badgeClass()) ?>"><?= e($lbc->severity->label()) ?></span>
+                                    <span class="badge <?= e($lbc->status->badgeClass()) ?>"><?= e($lbc->status->label()) ?></span>
+                                    <?php if ($lbc->pauseSla): ?>
+                                        <span class="badge badge-info" title="SLA-Frist ist pausiert">⏸ SLA pausiert</span>
+                                    <?php endif; ?>
+                                </div>
+                                <strong><?= e($lbc->title) ?></strong>
+                                <?php if ($lbc->serviceName !== null): ?>
+                                    <div class="text-muted" style="font-size:0.78rem;">Service: <?= e($lbc->serviceName) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <p class="text-muted" style="font-size:0.85rem;margin:0 0 0.75rem;">Keine aktiven Großstörungen mit diesem Ticket verknüpft.</p>
+                <?php endif; ?>
+
+                <?php if ($currentRole->isStaff() && $activeBroadcasts !== []): ?>
+                    <form method="post" action="/admin/services/broadcast/placeholder/link-ticket" class="form-stack"
+                          onsubmit="this.action = '/admin/services/broadcast/' + this.broadcast_select.value + '/link-ticket'; return true;">
+                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                        <input type="hidden" name="ticket_id" value="<?= e($ticket->id) ?>">
+                        <input type="hidden" name="redirect_to" value="/tickets/<?= e($ticket->id) ?>">
+
+                        <div class="form-group" style="margin-bottom:0.5rem;">
+                            <label for="broadcast_select" style="font-size:0.82rem;font-weight:600;">Mit aktiver Störung verknüpfen:</label>
+                            <select id="broadcast_select" name="broadcast_select" class="form-control form-control-sm" required>
+                                <option value="">– Großstörung / Wartung wählen –</option>
+                                <?php foreach ($activeBroadcasts as $abc): ?>
+                                    <option value="<?= e($abc->id) ?>"><?= e($abc->title) ?> (<?= e($abc->severity->label()) ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-outline btn-sm btn-block">🔗 An Großstörung anhängen</button>
+                    </form>
+                <?php endif; ?>
+            </section>
+
             <!-- Sichere Dateianhänge (Außerhalb von public/ mit nosniff-Download) -->
             <section class="card">
                 <div class="card-header">

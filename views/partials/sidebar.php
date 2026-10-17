@@ -19,6 +19,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </summary>
             <div class="nav-group-items">
                 <a href="/" class="nav-link <?= $currentPath === '/' ? 'active' : '' ?>">Dashboard</a>
+                <a href="/status" class="nav-link <?= $currentPath === '/status' ? 'active' : '' ?>">Service-Status-Page</a>
             </div>
         </details>
 
@@ -79,7 +80,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </details>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('service_center.manage')): ?>
+        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('service_center.manage') || \App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
             <details class="nav-group" data-nav-id="administration">
                 <summary class="nav-section">
                     <span>Administration</span>
@@ -104,6 +105,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('mail_monitor.view')): ?>
                         <a href="/admin/mail/monitor" class="nav-link <?= str_starts_with($currentPath, '/admin/mail/monitor') ? 'active' : '' ?>">Mail-Monitor &amp; Queue</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
+                        <a href="/admin/services" class="nav-link <?= str_starts_with($currentPath, '/admin/services') ? 'active' : '' ?>">Status &amp; Wartungsfenster</a>
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/gdpr" class="nav-link <?= str_starts_with($currentPath, '/admin/gdpr') ? 'active' : '' ?>">DSGVO &amp; Bereinigung</a>
