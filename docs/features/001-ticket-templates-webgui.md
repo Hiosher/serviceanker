@@ -1,6 +1,6 @@
 # [F-001] Vorlagen für Service- und Incident-Tickets über die WebGUI erstellen und verwalten
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management & Incident Management
 * **Verwandte Features:** [`F-002 (Multi-Service-Center)`](docs/features/002-service-centers-esm.md)
 

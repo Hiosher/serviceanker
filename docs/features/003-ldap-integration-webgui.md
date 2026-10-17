@@ -1,6 +1,6 @@
 # [F-003] LDAP/LDAPS-Integration: Authentifizierung, Benutzer- & Gruppen-Synchronisation über die WebGUI
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Workforce & Talent Management, Information Security Management
 * **Verwandte Features:** [`F-004 (Benutzer- & Rollenverwaltung)`](004-user-role-permission-management.md), [`F-001 (Vorlagen-Verwaltung)`](001-ticket-templates-webgui.md), [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md)
 
