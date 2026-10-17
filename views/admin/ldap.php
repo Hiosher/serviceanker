@@ -28,13 +28,6 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         </div>
     </div>
 
-    <?php if ($success = \App\Core\Session::getFlash('success')): ?>
-        <div class="alert alert-success" style="margin-bottom: 1rem;"><?= e($success) ?></div>
-    <?php endif; ?>
-    <?php if ($error = \App\Core\Session::getFlash('error')): ?>
-        <div class="alert alert-danger" style="margin-bottom: 1rem;"><?= e($error) ?></div>
-    <?php endif; ?>
-
     <!-- Status Overview Banner -->
     <div class="card" style="margin-bottom: 1.5rem; background: #f8fafc;">
         <div class="card-body" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">

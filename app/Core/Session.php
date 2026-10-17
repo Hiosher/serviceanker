@@ -110,6 +110,19 @@ final class Session
         $_SESSION['_flashes'] = $flashes;
     }
 
+    public static function getFlash(string $type): ?string
+    {
+        $flashes = (array) ($_SESSION['_flashes'] ?? []);
+        foreach ($flashes as $i => $flash) {
+            if (is_array($flash) && ($flash['type'] ?? '') === $type) {
+                unset($_SESSION['_flashes'][$i]);
+                $_SESSION['_flashes'] = array_values($_SESSION['_flashes']);
+                return (string) ($flash['message'] ?? '');
+            }
+        }
+        return null;
+    }
+
     /**
      * @return list<array{type: string, message: string}>
      */
