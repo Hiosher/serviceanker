@@ -23,14 +23,39 @@ UPDATE `roles` SET `is_system` = 1, `base_role` = `slug` WHERE `slug` IN ('reque
 -- ----------------------------------------------------------------------------
 -- 2. Erweiterung: users (Vorbereitung auth_source für F-003 & Deaktivierungs-Metadaten)
 -- ----------------------------------------------------------------------------
-ALTER TABLE `users`
-    ADD COLUMN `auth_source` VARCHAR(20) NOT NULL DEFAULT 'local'
-        COMMENT 'local = Lokales Passwort, ldap = Active Directory / OpenLDAP' AFTER `role_id`,
-    ADD COLUMN `deactivated_at` TIMESTAMP NULL DEFAULT NULL AFTER `is_active`,
-    ADD COLUMN `deactivated_by_user_id` INT UNSIGNED NULL AFTER `deactivated_at`,
-    ADD COLUMN `must_change_password` TINYINT(1) NOT NULL DEFAULT 0
-        COMMENT '1 = Benutzer muss beim nächsten Login sein Passwort ändern' AFTER `locked_until`,
-    ADD CONSTRAINT `fk_users_deactivated_by` FOREIGN KEY (`deactivated_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT;
+-- Spalte auth_source (falls noch nicht vorhanden)
+SET @col_auth_009_exists = (
+    SELECT COUNT(*) 
+    FROM information_schema.columns 
+    WHERE table_schema = DATABASE() 
+      AND table_name = 'users' 
+      AND column_name = 'auth_source'
+);
+SET @sql_col_auth_009 = IF(
+    @col_auth_009_exists = 0,
+    'ALTER TABLE `users` ADD COLUMN `auth_source` VARCHAR(20) NOT NULL DEFAULT \'local\' COMMENT \'local = Lokales Passwort, ldap = Active Directory / OpenLDAP\' AFTER `role_id`',
+    'SELECT 1'
+);
+PREPARE stmt_col_auth_009 FROM @sql_col_auth_009;
+EXECUTE stmt_col_auth_009;
+DEALLOCATE PREPARE stmt_col_auth_009;
+
+-- Deaktivierungs-Spalten & Foreign Key (falls noch nicht vorhanden)
+SET @col_deact_exists = (
+    SELECT COUNT(*) 
+    FROM information_schema.columns 
+    WHERE table_schema = DATABASE() 
+      AND table_name = 'users' 
+      AND column_name = 'deactivated_at'
+);
+SET @sql_col_deact = IF(
+    @col_deact_exists = 0,
+    'ALTER TABLE `users` ADD COLUMN `deactivated_at` TIMESTAMP NULL DEFAULT NULL AFTER `is_active`, ADD COLUMN `deactivated_by_user_id` INT UNSIGNED NULL AFTER `deactivated_at`, ADD COLUMN `must_change_password` TINYINT(1) NOT NULL DEFAULT 0 COMMENT \'1 = Benutzer muss beim nächsten Login sein Passwort ändern\' AFTER `locked_until`, ADD CONSTRAINT `fk_users_deactivated_by` FOREIGN KEY (`deactivated_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT',
+    'SELECT 1'
+);
+PREPARE stmt_col_deact FROM @sql_col_deact;
+EXECUTE stmt_col_deact;
+DEALLOCATE PREPARE stmt_col_deact;
 
 -- ----------------------------------------------------------------------------
 -- 3. Neue Berechtigung: role.manage

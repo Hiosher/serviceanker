@@ -65,15 +65,73 @@ CREATE TABLE IF NOT EXISTS `ldap_group_mappings` (
 -- ----------------------------------------------------------------------------
 -- 3. Erweiterung: users (Kennzeichnung von LDAP-Benutzern & eindeutige GUID)
 -- ----------------------------------------------------------------------------
-ALTER TABLE `users`
-    ADD COLUMN IF NOT EXISTS `auth_source` VARCHAR(20) NOT NULL DEFAULT 'local'
-        COMMENT 'Backed Enum AuthSource: local, ldap' AFTER `role_id`,
-    ADD COLUMN IF NOT EXISTS `ldap_guid` VARCHAR(100) NULL
-        COMMENT 'Eindeutige binäre/hexadezimale ObjectGUID bzw. entryUUID zur sicheren Zuordnung' AFTER `auth_source`,
-    ADD COLUMN IF NOT EXISTS `ldap_dn` VARCHAR(255) NULL
-        COMMENT 'Aktueller Distinguished Name im Verzeichnisdienst' AFTER `ldap_guid`,
-    ADD COLUMN IF NOT EXISTS `ldap_synced_at` TIMESTAMP NULL DEFAULT NULL
-        COMMENT 'Zeitstempel der letzten erfolgreichen Synchronisation' AFTER `ldap_dn`;
+-- Spalte auth_source (sofern noch nicht vorhanden)
+SET @col_auth_exists = (
+    SELECT COUNT(*) 
+    FROM information_schema.columns 
+    WHERE table_schema = DATABASE() 
+      AND table_name = 'users' 
+      AND column_name = 'auth_source'
+);
+SET @sql_col_auth = IF(
+    @col_auth_exists = 0,
+    'ALTER TABLE `users` ADD COLUMN `auth_source` VARCHAR(20) NOT NULL DEFAULT \'local\' COMMENT \'Backed Enum AuthSource: local, ldap\' AFTER `role_id`',
+    'SELECT 1'
+);
+PREPARE stmt_col_auth FROM @sql_col_auth;
+EXECUTE stmt_col_auth;
+DEALLOCATE PREPARE stmt_col_auth;
+
+-- Spalte ldap_guid (sofern noch nicht vorhanden)
+SET @col_guid_exists = (
+    SELECT COUNT(*) 
+    FROM information_schema.columns 
+    WHERE table_schema = DATABASE() 
+      AND table_name = 'users' 
+      AND column_name = 'ldap_guid'
+);
+SET @sql_col_guid = IF(
+    @col_guid_exists = 0,
+    'ALTER TABLE `users` ADD COLUMN `ldap_guid` VARCHAR(100) NULL COMMENT \'Eindeutige binäre/hexadezimale ObjectGUID bzw. entryUUID\' AFTER `auth_source`',
+    'SELECT 1'
+);
+PREPARE stmt_col_guid FROM @sql_col_guid;
+EXECUTE stmt_col_guid;
+DEALLOCATE PREPARE stmt_col_guid;
+
+-- Spalte ldap_dn (sofern noch nicht vorhanden)
+SET @col_dn_exists = (
+    SELECT COUNT(*) 
+    FROM information_schema.columns 
+    WHERE table_schema = DATABASE() 
+      AND table_name = 'users' 
+      AND column_name = 'ldap_dn'
+);
+SET @sql_col_dn = IF(
+    @col_dn_exists = 0,
+    'ALTER TABLE `users` ADD COLUMN `ldap_dn` VARCHAR(255) NULL COMMENT \'Aktueller Distinguished Name im Verzeichnisdienst\' AFTER `ldap_guid`',
+    'SELECT 1'
+);
+PREPARE stmt_col_dn FROM @sql_col_dn;
+EXECUTE stmt_col_dn;
+DEALLOCATE PREPARE stmt_col_dn;
+
+-- Spalte ldap_synced_at (sofern noch nicht vorhanden)
+SET @col_synced_exists = (
+    SELECT COUNT(*) 
+    FROM information_schema.columns 
+    WHERE table_schema = DATABASE() 
+      AND table_name = 'users' 
+      AND column_name = 'ldap_synced_at'
+);
+SET @sql_col_synced = IF(
+    @col_synced_exists = 0,
+    'ALTER TABLE `users` ADD COLUMN `ldap_synced_at` TIMESTAMP NULL DEFAULT NULL COMMENT \'Zeitstempel der letzten erfolgreichen Synchronisation\' AFTER `ldap_dn`',
+    'SELECT 1'
+);
+PREPARE stmt_col_synced FROM @sql_col_synced;
+EXECUTE stmt_col_synced;
+DEALLOCATE PREPARE stmt_col_synced;
 
 -- Eindeutiger Index auf ldap_guid (sofern noch nicht vorhanden)
 SET @guid_index_exists = (
