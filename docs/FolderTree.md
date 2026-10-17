@@ -106,7 +106,8 @@ serviceanker/                       # Repository-Root
 │       ├── _template.md            # Standard-Vorlage für neue Feature-Konzepte
 │       ├── 001-ticket-templates-webgui.md # F-001: Vorlagen-Verwaltung über WebGUI
 │       ├── 002-service-centers-esm.md     # F-002: Multi-Service-Center (ESM)
-│       └── 003-ldap-integration-webgui.md # F-003: LDAP(S)-Integration & WebGUI-Administration
+│       ├── 003-ldap-integration-webgui.md # F-003: LDAP(S)-Integration & WebGUI-Administration
+│       └── 004-user-role-permission-management.md # F-004: Erweiterte Benutzer- & Rollenverwaltung (RBAC)
 │
 ├── public/                         # DOCUMENT ROOT des Webservers (einziger öffentlicher Ordner!)
 │   ├── assets/

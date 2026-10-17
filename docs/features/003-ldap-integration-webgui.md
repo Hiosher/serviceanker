@@ -2,7 +2,7 @@
 
 * **Status:** 📝 Geplant
 * **ITIL v4 Practice:** Service Desk, Workforce & Talent Management, Information Security Management
-* **Verwandte Features:** [`F-001 (Vorlagen-Verwaltung)`](001-ticket-templates-webgui.md), [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md)
+* **Verwandte Features:** [`F-004 (Benutzer- & Rollenverwaltung)`](004-user-role-permission-management.md), [`F-001 (Vorlagen-Verwaltung)`](001-ticket-templates-webgui.md), [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md)
 
 ---
 
