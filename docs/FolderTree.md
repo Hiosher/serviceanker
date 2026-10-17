@@ -99,8 +99,14 @@ serviceanker/                       # Repository-Root
 │       └── 02_dev_users_and_sample_tickets.sql
 │
 ├── docs/                           # Projektdokumentation im Repo
-│   ├── pflichtenheft_v3.md         # Dein erweitertes Konzept
-│   └── architecture_decisions.md   # Kurze Notizen zu Design-Entscheidungen
+│   ├── specifications_v3.md        # Detailliertes ITIL-v4-Pflichtenheft
+│   ├── architecture_decisions.md   # Verbindliche Architektur-, Coding- & Sicherheitsregeln
+│   ├── roadmap.md                  # Produkt-Roadmap & Übersicht geplanter Features
+│   └── features/                   # Modulare Feature-Spezifikationen
+│       ├── _template.md            # Standard-Vorlage für neue Feature-Konzepte
+│       ├── 001-ticket-templates-webgui.md # F-001: Vorlagen-Verwaltung über WebGUI
+│       ├── 002-service-centers-esm.md     # F-002: Multi-Service-Center (ESM)
+│       └── 003-ldap-integration-webgui.md # F-003: LDAP(S)-Integration & WebGUI-Administration
 │
 ├── public/                         # DOCUMENT ROOT des Webservers (einziger öffentlicher Ordner!)
 │   ├── assets/

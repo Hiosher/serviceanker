@@ -21,6 +21,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 | :--- | :--- | :--- | :--- | :--- |
 | **F-001** | **WebGUI-Verwaltung für Service- & Incident-Vorlagen**<br>Erstellen, Bearbeiten und Deaktivieren von Incident- und Service-Request-Vorlagen inkl. dynamischem Formular-Generator (`form_schema`) direkt im Browser. | Service Request Management & Incident Management | [`001-ticket-templates-webgui.md`](docs/features/001-ticket-templates-webgui.md) | 📝 Geplant |
 | **F-002** | **Multi-Service-Center (Enterprise Service Management)**<br>Mandanten-/Bereichsfähigkeit für verschiedene Service-Center (IT, Orga, HR, Facility etc.), n:m-Zuweisung von Agents, automatisches Eingangs-Routing sowie revisionssicheres Verschieben von Tickets zwischen Service-Centern. | Service Desk, Request Fulfillment & Incident Management (ESM) | [`002-service-centers-esm.md`](docs/features/002-service-centers-esm.md) | 📝 Geplant |
+| **F-003** | **LDAP/LDAPS-Integration & WebGUI-Administration**<br>Zentrale Authentifizierung gegen Active Directory / OpenLDAP, Just-in-Time-Provisioning, Attribut- & Gruppen-Synchronisation, Zuordnung zu ITIL-Rollen & Service-Centern sowie interaktive Verbindungstests in der WebGUI. | Service Desk, Workforce & Information Security Management | [`003-ldap-integration-webgui.md`](docs/features/003-ldap-integration-webgui.md) | 📝 Geplant |
 
 ---
 
