@@ -14,11 +14,18 @@
             <h2>Configuration Management Database (CMDB)</h2>
             <p class="text-muted">Erfassung und Steuerung aller Configuration Items (CIs), Hardware-, Software- und Cloud-Assets nach ITIL v4.</p>
         </div>
-        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work')): ?>
-            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-create-ci').style.display='block'">
-                + Neues CI anlegen
-            </button>
-        <?php endif; ?>
+        <div class="d-flex gap-2">
+            <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm">
+                    🔑 Discovery API-Keys
+                </a>
+            <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
+                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-create-ci').style.display='block'">
+                    + Neues CI anlegen
+                </button>
+            <?php endif; ?>
+        </div>
     </div>
 
     <form method="get" action="/cmdb" class="filter-bar">
@@ -64,6 +71,7 @@
             <thead>
                 <tr>
                     <th>CI-Nummer</th>
+                    <th>Asset-Tag</th>
                     <th>Name / Hostname</th>
                     <th>Typ</th>
                     <th>Status</th>
@@ -76,7 +84,7 @@
             <tbody>
                 <?php if (empty($cis)): ?>
                     <tr>
-                        <td colspan="8" class="text-center text-muted py-4">
+                        <td colspan="9" class="text-center text-muted py-4">
                             Keine Configuration Items für die gewählten Filterkriterien gefunden.
                         </td>
                     </tr>
@@ -87,6 +95,13 @@
                                 <a href="/cmdb/<?= e($ci->id) ?>" class="fw-bold font-monospace">
                                     <?= e($ci->ciNumber) ?>
                                 </a>
+                            </td>
+                            <td>
+                                <?php if ($ci->assetTag): ?>
+                                    <span class="badge bg-secondary font-monospace"><?= e($ci->assetTag) ?></span>
+                                <?php else: ?>
+                                    <span class="text-muted">—</span>
+                                <?php endif; ?>
                             </td>
                             <td><?= e($ci->name) ?></td>
                             <td>
@@ -102,7 +117,10 @@
                             <td><code><?= e($ci->ipAddress ?? '—') ?></code></td>
                             <td><?= e($ci->location ?? '—') ?></td>
                             <td>
-                                <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">Details &amp; Topologie &rarr;</a>
+                                <div class="d-inline-flex gap-1">
+                                    <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">Details &rarr;</a>
+                                    <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm" title="Asset-Label">🏷️</a>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -130,6 +148,17 @@
                 <div class="form-group">
                     <label for="name">Name / Hostname *</label>
                     <input type="text" id="name" name="name" class="form-control" required placeholder="z.B. prod-db-primary">
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="asset_tag">Asset-Tag / Inventarnummer</label>
+                    <input type="text" id="asset_tag" name="asset_tag" class="form-control" placeholder="z.B. TAG-2026-00042">
+                </div>
+                <div class="form-group">
+                    <label for="barcode_data">Barcode-Wert (optional)</label>
+                    <input type="text" id="barcode_data" name="barcode_data" class="form-control" placeholder="z.B. 100042">
                 </div>
             </div>
 

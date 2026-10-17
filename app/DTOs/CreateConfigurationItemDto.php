@@ -20,5 +20,7 @@ final readonly class CreateConfigurationItemDto
         public ?string $location,
         public ?string $ipAddress,
         public ?array $attributes,
+        public ?string $assetTag = null,
+        public ?string $barcodeData = null,
     ) {}
 }

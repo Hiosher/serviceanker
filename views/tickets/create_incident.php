@@ -30,6 +30,20 @@ $serviceCenters = $serviceCenters ?? [];
     <form method="post" action="/tickets/incident" enctype="multipart/form-data" class="form-stack">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
+        <?php if (!empty($selectedCi)): ?>
+            <input type="hidden" name="ci_id" value="<?= e($selectedCi->id) ?>">
+            <div class="alert alert-info flex-between mb-3" style="background:#f0f9ff;border:1px solid #bae6fd;padding:0.75rem 1rem;border-radius:6px;">
+                <div>
+                    <strong>🖥️ Verknüpftes IT-Asset (CMDB):</strong>
+                    <span><?= e($selectedCi->name) ?> (<code><?= e($selectedCi->ciNumber) ?></code>)</span>
+                    <?php if ($selectedCi->assetTag): ?>
+                        <span class="badge bg-secondary font-monospace ms-2">Tag: <?= e($selectedCi->assetTag) ?></span>
+                    <?php endif; ?>
+                </div>
+                <span class="badge <?= e($selectedCi->status->badgeClass()) ?>"><?= e($selectedCi->status->label()) ?></span>
+            </div>
+        <?php endif; ?>
+
         <?php if ($templates !== []): ?>
             <div class="form-group" style="background:var(--bg-subtle,#f8fafc);padding:0.75rem 1rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
                 <label for="template_selector" style="font-weight:600;">📋 Vorlage für Störung wählen (optional)</label>

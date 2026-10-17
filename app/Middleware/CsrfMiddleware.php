@@ -17,6 +17,11 @@ final class CsrfMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
+        // Externe REST-APIs mit API-Schlüssel-Authentifizierung (z.B. CMDB Ingest) sind von CSRF befreit
+        if (str_starts_with($request->path(), '/api/v1/')) {
+            return $next($request);
+        }
+
         $sessionToken = (string) Session::get('csrf_token', '');
         $submittedToken = $request->header('X-CSRF-Token')
             ?? (string) $request->input('_csrf_token', '');

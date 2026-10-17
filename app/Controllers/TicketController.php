@@ -131,6 +131,15 @@ final readonly class TicketController
             ? $this->statusPageService->getActivePortalBanners()
             : [];
 
+        $selectedCi = null;
+        $ciIdParam = $request->input('ci_id');
+        $assetTagParam = $request->input('asset_tag');
+        if ($ciIdParam !== null && is_numeric($ciIdParam)) {
+            $selectedCi = $this->cmdbService->getCiById((int) $ciIdParam);
+        } elseif ($assetTagParam !== null && trim((string) $assetTagParam) !== '') {
+            $selectedCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
+        }
+
         View::render('tickets/create_incident', [
             'pageTitle'      => 'Neue Störung melden (Incident Management) – ServiceAnker',
             'impacts'        => Impact::cases(),
@@ -139,6 +148,7 @@ final readonly class TicketController
             'categories'     => $allCategories,
             'serviceCenters' => $activeServiceCenters,
             'activeBanners'  => $activeBanners,
+            'selectedCi'     => $selectedCi,
         ]);
     }
 
@@ -173,6 +183,21 @@ final readonly class TicketController
 
         try {
             $ticket = $this->ticketService->createIncident($dto);
+
+            $ciId = $request->input('ci_id') ? (int) $request->input('ci_id') : null;
+            if ($ciId !== null && $ciId > 0) {
+                try {
+                    $this->cmdbService->linkTicketToAsset(new LinkTicketAssetDto(
+                        ticketId:   $ticket->id,
+                        ciId:       $ciId,
+                        impactType: 'affected',
+                        userId:     $userId,
+                    ));
+                } catch (Throwable) {
+                    // Unkritischer Fehler beim Verknüpfen wird still abgefangen
+                }
+            }
+
             Session::flash(
                 'success',
                 "Incident {$ticket->ticketNumber} ({$ticket->priority->label()}) wurde erfolgreich erfasst."

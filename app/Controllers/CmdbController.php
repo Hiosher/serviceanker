@@ -9,19 +9,20 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
-use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\Enums\CiRelationType;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Services\AssetLabelService;
 use App\Services\CmdbService;
 
 final readonly class CmdbController
 {
     public function __construct(
         private CmdbService $cmdbService,
+        private ?AssetLabelService $assetLabelService = null,
     ) {}
 
     public function index(Request $request): void
@@ -36,12 +37,12 @@ final readonly class CmdbController
         $cis = $this->cmdbService->getAllCis($type, $status, $search !== '' ? $search : null);
 
         View::render('cmdb/index', [
-            'cis'          => $cis,
-            'selectedType' => $typeRaw,
+            'cis'           => $cis,
+            'selectedType'  => $typeRaw,
             'selectedStatus'=> $statusRaw,
-            'search'       => $search,
-            'ciTypes'      => CiType::cases(),
-            'ciStatuses'   => CiStatus::cases(),
+            'search'        => $search,
+            'ciTypes'       => CiType::cases(),
+            'ciStatuses'    => CiStatus::cases(),
         ]);
     }
 
@@ -58,11 +59,13 @@ final readonly class CmdbController
 
         $relationships = $this->cmdbService->getCiRelationships($id);
         $allCis        = $this->cmdbService->getAllCis();
+        $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, 5);
 
         View::render('cmdb/show', [
             'ci'            => $ci,
             'relationships' => $relationships,
             'allCis'        => $allCis,
+            'recentTickets' => $recentTickets,
             'relationTypes' => CiRelationType::cases(),
             'ciStatuses'    => CiStatus::cases(),
         ]);
@@ -89,14 +92,16 @@ final readonly class CmdbController
             }
 
             $dto = new CreateConfigurationItemDto(
-                ciNumber:   trim((string) $request->input('ci_number', '')),
-                name:       trim((string) $request->input('name', '')),
-                type:       $type,
-                status:     $status,
-                ownerId:    $request->input('owner_id') ? (int) $request->input('owner_id') : null,
-                location:   trim((string) $request->input('location', '')) ?: null,
-                ipAddress:  trim((string) $request->input('ip_address', '')) ?: null,
-                attributes: $attrs,
+                ciNumber:    trim((string) $request->input('ci_number', '')),
+                name:        trim((string) $request->input('name', '')),
+                type:        $type,
+                status:      $status,
+                ownerId:     $request->input('owner_id') ? (int) $request->input('owner_id') : null,
+                location:    trim((string) $request->input('location', '')) ?: null,
+                ipAddress:   trim((string) $request->input('ip_address', '')) ?: null,
+                attributes:  $attrs,
+                assetTag:    trim((string) $request->input('asset_tag', '')) ?: null,
+                barcodeData: trim((string) $request->input('barcode_data', '')) ?: null,
             );
 
             $ci = $this->cmdbService->createCi($dto, $userId);
@@ -135,6 +140,12 @@ final readonly class CmdbController
             Session::flash('error', $e->getMessage());
         }
 
+        $redirectTo = trim((string) $request->input('redirect_to', ''));
+        if ($redirectTo !== '') {
+            Response::redirect($redirectTo);
+            return;
+        }
+
         Response::redirect("/cmdb/{$ciId}");
     }
 
@@ -166,5 +177,70 @@ final readonly class CmdbController
         }
 
         Response::redirect("/cmdb/{$parentCiId}");
+    }
+
+    /**
+     * Druckansicht für das Barcode- / QR-Code-Asset-Etikett (F-010).
+     */
+    public function showLabel(Request $request, string $id): void
+    {
+        $id = (int) $id;
+        $ci = $this->cmdbService->getCiById($id);
+
+        if ($ci === null) {
+            Session::flash('error', 'Configuration Item nicht gefunden.');
+            Response::redirect('/cmdb');
+            return;
+        }
+
+        $labelService = $this->assetLabelService ?? new AssetLabelService();
+
+        $scheme = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $baseUrl = "{$scheme}://{$host}";
+
+        $labelSvg = $labelService->generateAssetLabelSvg($ci, $baseUrl);
+        $scanUrl = $labelService->getScanUrl($ci, $baseUrl);
+        $qrSvg = $labelService->generateQrCodeSvg($scanUrl, moduleSize: 4, margin: 2);
+        $barcodeVal = $ci->barcodeData ?: ($ci->assetTag ?: $ci->ciNumber);
+        $barcodeSvg = $labelService->generateBarcodeSvg($barcodeVal, height: 36, barWidth: 2);
+
+        if ($request->input('format') === 'svg') {
+            header('Content-Type: image/svg+xml; charset=utf-8');
+            header('Content-Disposition: inline; filename="asset-label-' . $ci->ciNumber . '.svg"');
+            echo $labelSvg;
+            exit;
+        }
+
+        View::render('cmdb/label', [
+            'ci'         => $ci,
+            'labelSvg'   => $labelSvg,
+            'scanUrl'    => $scanUrl,
+            'qrSvg'      => $qrSvg,
+            'barcodeSvg' => $barcodeSvg,
+            'barcodeVal' => $barcodeVal,
+        ]);
+    }
+
+    /**
+     * Mobile Schnellerfassung (Kamera-Scan / QR-Code Link) (F-010).
+     */
+    public function mobileScan(Request $request, string $assetTag): void
+    {
+        $ci = $this->cmdbService->getCiByAssetTag($assetTag);
+
+        if ($ci === null) {
+            Session::flash('error', "Kein Asset für Tag oder Nummer '{$assetTag}' in der CMDB gefunden.");
+            Response::redirect('/cmdb');
+            return;
+        }
+
+        $recentTickets = $this->cmdbService->getRecentTicketsForCi($ci->id, 10);
+
+        View::render('cmdb/mobile_scan', [
+            'ci'            => $ci,
+            'recentTickets' => $recentTickets,
+            'ciStatuses'    => CiStatus::cases(),
+        ]);
     }
 }

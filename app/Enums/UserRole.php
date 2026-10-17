@@ -9,18 +9,20 @@ enum UserRole: string
     case AGENT     = 'agent';
     case TEAMLEAD  = 'teamlead';
     case APPROVER  = 'approver';
-    case REVISOR   = 'revisor';
-    case ADMIN     = 'admin';
+    case REVISOR       = 'revisor';
+    case ASSET_MANAGER = 'asset_manager';
+    case ADMIN         = 'admin';
 
     public function label(): string
     {
         return match ($this) {
-            self::REQUESTER => 'Melder / Endanwender (Requester)',
-            self::AGENT     => 'Service Desk Agent',
-            self::TEAMLEAD  => 'Teamleiter / Service Owner',
-            self::APPROVER  => 'Genehmiger / CAB-Mitglied (Approver)',
-            self::REVISOR   => 'IT-Revisor / Auditor (Read-Only)',
-            self::ADMIN     => 'Systemadministrator',
+            self::REQUESTER     => 'Melder / Endanwender (Requester)',
+            self::AGENT         => 'Service Desk Agent',
+            self::TEAMLEAD      => 'Teamleiter / Service Owner',
+            self::APPROVER      => 'Genehmiger / CAB-Mitglied (Approver)',
+            self::REVISOR       => 'IT-Revisor / Auditor (Read-Only)',
+            self::ASSET_MANAGER => 'Asset Manager / CMDB-Verwalter',
+            self::ADMIN         => 'Systemadministrator',
         };
     }
 
@@ -32,7 +34,7 @@ enum UserRole: string
     public function isStaff(): bool
     {
         return match ($this) {
-            self::AGENT, self::TEAMLEAD, self::ADMIN => true,
+            self::AGENT, self::TEAMLEAD, self::ASSET_MANAGER, self::ADMIN => true,
             default => false,
         };
     }

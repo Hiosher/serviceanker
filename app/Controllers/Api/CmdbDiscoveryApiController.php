@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Api;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\ValidationException;
+use App\Services\CmdbDiscoveryService;
+use Throwable;
+
+/**
+ * REST API Endpunkt für automatisierte Discovery- & Ingest-Scanner (F-010).
+ * Unterstützt z.B. Lansweeper, Intune, OCS Inventory.
+ * Authentifizierung erfolgt per API-Key via Header X-API-Key oder Authorization: Bearer <key>.
+ */
+final readonly class CmdbDiscoveryApiController
+{
+    public function __construct(
+        private CmdbDiscoveryService $discoveryService,
+    ) {}
+
+    public function ingest(Request $request): void
+    {
+        $rawKey = $request->header('X-API-Key')
+            ?? $request->header('Authorization')
+            ?? (string) $request->input('api_key', '');
+
+        try {
+            $apiKey = $this->discoveryService->authenticateApiKey($rawKey);
+
+            $payload = $request->all();
+            $result = $this->discoveryService->ingest($payload, $apiKey);
+
+            Response::jsonSuccess($result, 200);
+        } catch (AuthorizationException $e) {
+            $code = $e->getCode() >= 400 && $e->getCode() < 500 ? $e->getCode() : 403;
+            Response::jsonError($e->getMessage(), $code);
+        } catch (ValidationException $e) {
+            Response::jsonError($e->getMessage(), 422, $e->getErrors());
+        } catch (Throwable $e) {
+            Response::jsonError('Fehler bei der Verarbeitung der Discovery-Daten: ' . $e->getMessage(), 500);
+        }
+    }
+}

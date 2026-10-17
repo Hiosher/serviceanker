@@ -115,7 +115,20 @@ final class Milestone4Test
             public function findByCiNumber(string $ciNumber): ?ConfigurationItem {
                 return $this->storage[$ciNumber] ?? null;
             }
-            public function insertCi(string $ciNumber, string $name, CiType $type, CiStatus $status, ?int $ownerId, ?string $location, ?string $ipAddress, ?array $attributes): int {
+            public function insertCi(
+                string $ciNumber,
+                string $name,
+                CiType $type,
+                CiStatus $status,
+                ?int $ownerId,
+                ?string $location,
+                ?string $ipAddress,
+                ?array $attributes,
+                ?string $assetTag = null,
+                ?string $barcodeData = null,
+                ?string $discoverySource = null,
+                ?DateTimeImmutable $lastDiscoverySyncAt = null,
+            ): int {
                 $ci = new ConfigurationItem(
                     id: 42,
                     ciNumber: $ciNumber,
@@ -129,6 +142,10 @@ final class Milestone4Test
                     attributes: $attributes,
                     createdAt: new DateTimeImmutable('2026-10-17 12:00:00'),
                     updatedAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                    assetTag: $assetTag,
+                    barcodeData: $barcodeData,
+                    lastDiscoverySyncAt: $lastDiscoverySyncAt,
+                    discoverySource: $discoverySource,
                 );
                 $this->storage[$ciNumber] = $ci;
                 return 42;

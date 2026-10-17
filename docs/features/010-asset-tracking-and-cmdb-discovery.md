@@ -1,6 +1,6 @@
 # [F-010] Automatisches Asset- & CMDB-Lifecycle-Tracking (Barcode/QR & Discovery-API)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Umgesetzt
 * **ITIL v4 Practice:** Service Configuration Management (CMDB), IT Asset Management (ITAM)
 * **Verwandte Features:** [`M4 (CMDB & Approvals)`](database/migrations/004_create_cmdb_and_approvals.sql), [`F-004 (Rollenverwaltung)`](004-user-role-permission-management.md)
 
@@ -43,7 +43,7 @@ flowchart LR
 ## 3. Datenbank-Design & Migrationen
 
 ```sql
--- Migration: database/migrations/015_create_cmdb_qr_and_discovery.sql
+-- Migration: database/migrations/013_create_cmdb_qr_and_discovery.sql
 
 ALTER TABLE `configuration_items`
     ADD COLUMN `asset_tag` VARCHAR(60) NULL UNIQUE AFTER `ci_number`,
@@ -82,6 +82,6 @@ CREATE TABLE IF NOT EXISTS `cmdb_api_keys` (
 
 ## 6. Abnahmekriterien
 
-- [ ] QR-Codes werden DSGVO-konform rein lokal auf dem Server generiert.
-- [ ] Änderungen via Discovery-API werden lückenlos im Audit-Trail dokumentiert.
-- [ ] Schneller Aufruf von Ticket-Erstellung bei mobilem Scan.
+- [x] QR-Codes werden DSGVO-konform rein lokal auf dem Server generiert.
+- [x] Änderungen via Discovery-API werden lückenlos im Audit-Trail dokumentiert.
+- [x] Schneller Aufruf von Ticket-Erstellung bei mobilem Scan.

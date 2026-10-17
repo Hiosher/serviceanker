@@ -7,8 +7,16 @@
  * @var list<\App\Enums\CiStatus> $ciStatuses
  */
 ?>
-<div class="mb-3">
+<div class="mb-3 flex-between">
     <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück zur CMDB-Übersicht</a>
+    <div class="d-flex gap-2">
+        <a href="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>" class="btn btn-outline btn-sm">
+            📱 Mobile Ansicht
+        </a>
+        <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-primary btn-sm">
+            🏷️ Asset-Label drucken (QR/Barcode)
+        </a>
+    </div>
 </div>
 
 <div class="grid-two-col mb-4">
@@ -28,6 +36,12 @@
                 <dt class="col-sm-4 text-muted">CI-Typ:</dt>
                 <dd class="col-sm-8"><?= e($ci->type->label()) ?></dd>
 
+                <dt class="col-sm-4 text-muted">Asset-Tag:</dt>
+                <dd class="col-sm-8 font-monospace fw-bold"><?= e($ci->assetTag ?? '—') ?></dd>
+
+                <dt class="col-sm-4 text-muted">Barcode:</dt>
+                <dd class="col-sm-8 font-monospace"><?= e($ci->barcodeData ?? '—') ?></dd>
+
                 <dt class="col-sm-4 text-muted">IP-Adresse:</dt>
                 <dd class="col-sm-8"><code><?= e($ci->ipAddress ?? '—') ?></code></dd>
 
@@ -36,6 +50,12 @@
 
                 <dt class="col-sm-4 text-muted">Verantwortlicher:</dt>
                 <dd class="col-sm-8"><?= e($ci->ownerName ?? '—') ?></dd>
+
+                <dt class="col-sm-4 text-muted">Discovery-Quelle:</dt>
+                <dd class="col-sm-8"><?= e($ci->discoverySource ?? 'Manuell') ?></dd>
+
+                <dt class="col-sm-4 text-muted">Letzter Sync:</dt>
+                <dd class="col-sm-8"><?= $ci->lastDiscoverySyncAt ? e($ci->lastDiscoverySyncAt->format('d.m.Y H:i:s')) . ' UTC' : '—' ?></dd>
 
                 <dt class="col-sm-4 text-muted">Erfasst am:</dt>
                 <dd class="col-sm-8"><?= e($ci->createdAt->format('d.m.Y H:i:s')) ?> UTC</dd>

@@ -1,12 +1,14 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\Admin\CmdbApiKeyController;
 use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\ServiceCenterController;
 use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
+use App\Controllers\Api\CmdbDiscoveryApiController;
 use App\Controllers\Api\CollisionController;
 use App\Controllers\Api\DeflectionController;
 use App\Controllers\Api\KpiController;
@@ -59,6 +61,20 @@ $router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class,
 $router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work']);
 $router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work']);
+
+// F-010: Automatisches Asset- & CMDB-Lifecycle-Tracking (Barcode/QR & Discovery)
+$router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class]);
+$router->get('/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class]);
+$router->get('/cmdb/scan/{assetTag}', [CmdbController::class, 'mobileScan'], [AuthMiddleware::class]);
+
+// F-010: CMDB Discovery API-Keys Verwaltung
+$router->get('/admin/cmdb/api-keys', [CmdbApiKeyController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->post('/admin/cmdb/api-keys', [CmdbApiKeyController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->post('/admin/cmdb/api-keys/{id}/toggle', [CmdbApiKeyController::class, 'toggle'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->post('/admin/cmdb/api-keys/{id}/delete', [CmdbApiKeyController::class, 'delete'], [AuthMiddleware::class, 'can:cmdb.manage']);
+
+// F-010 API: Authentifizierte REST-Schnittstelle für externe Scanner (Lansweeper, Intune, OCS)
+$router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest']);
 
 // Meilenstein 4: Wissensdatenbank (Knowledge Base)
 $router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class]);

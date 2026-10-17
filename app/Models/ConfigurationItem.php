@@ -25,6 +25,10 @@ final readonly class ConfigurationItem
         public ?array $attributes,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public ?string $assetTag = null,
+        public ?string $barcodeData = null,
+        public ?DateTimeImmutable $lastDiscoverySyncAt = null,
+        public ?string $discoverySource = null,
     ) {}
 
     /**
@@ -46,6 +50,11 @@ final readonly class ConfigurationItem
             $ownerName = (string) $data['owner_name'];
         }
 
+        $lastSync = null;
+        if (!empty($data['last_discovery_sync_at'])) {
+            $lastSync = new DateTimeImmutable((string) $data['last_discovery_sync_at']);
+        }
+
         return new self(
             id: (int) $data['id'],
             ciNumber: (string) $data['ci_number'],
@@ -59,6 +68,10 @@ final readonly class ConfigurationItem
             attributes: is_array($attrs) ? $attrs : null,
             createdAt: new DateTimeImmutable((string) $data['created_at']),
             updatedAt: new DateTimeImmutable((string) $data['updated_at']),
+            assetTag: isset($data['asset_tag']) && $data['asset_tag'] !== null ? (string) $data['asset_tag'] : null,
+            barcodeData: isset($data['barcode_data']) && $data['barcode_data'] !== null ? (string) $data['barcode_data'] : null,
+            lastDiscoverySyncAt: $lastSync,
+            discoverySource: isset($data['discovery_source']) && $data['discovery_source'] !== null ? (string) $data['discovery_source'] : null,
         );
     }
 }

@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\CreateCmdbApiKeyDto;
+use App\DTOs\UpdateCmdbApiKeyDto;
+use App\Enums\CiType;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Services\CmdbDiscoveryService;
+
+final readonly class CmdbApiKeyController
+{
+    public function __construct(
+        private CmdbDiscoveryService $discoveryService,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $keys = $this->discoveryService->getAllApiKeys();
+
+        View::render('admin/cmdb_api_keys', [
+            'keys'    => $keys,
+            'ciTypes' => CiType::cases(),
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $name = trim((string) $request->input('name', ''));
+        $allowedTypesRaw = $request->input('allowed_ci_types', []);
+
+        $allowedTypes = null;
+        if (is_array($allowedTypesRaw) && !empty($allowedTypesRaw)) {
+            $allowedTypes = array_values(array_filter(
+                array_map('strval', $allowedTypesRaw),
+                static fn(string $t) => CiType::tryFrom($t) !== null
+            ));
+        }
+
+        try {
+            $result = $this->discoveryService->createApiKey(
+                new CreateCmdbApiKeyDto(
+                    name:           $name,
+                    allowedCiTypes: !empty($allowedTypes) ? $allowedTypes : null,
+                    isActive:       true,
+                ),
+                actorUserId: $userId
+            );
+
+            Session::flash('success', "API-Schlüssel '{$name}' erfolgreich erstellt.");
+            Session::flash('new_api_key', $result['key']);
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/cmdb/api-keys');
+    }
+
+    public function toggle(Request $request, string $id): void
+    {
+        $id = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        $keys = $this->discoveryService->getAllApiKeys();
+        $target = null;
+        foreach ($keys as $k) {
+            if ($k->id === $id) {
+                $target = $k;
+                break;
+            }
+        }
+
+        if ($target === null) {
+            Session::flash('error', 'API-Schlüssel nicht gefunden.');
+            Response::redirect('/admin/cmdb/api-keys');
+            return;
+        }
+
+        try {
+            $this->discoveryService->updateApiKey(
+                new UpdateCmdbApiKeyDto(
+                    id:             $id,
+                    name:           $target->name,
+                    allowedCiTypes: $target->allowedCiTypes,
+                    isActive:       !$target->isActive,
+                ),
+                actorUserId: $userId
+            );
+
+            $statusText = !$target->isActive ? 'aktiviert' : 'deaktiviert';
+            Session::flash('success', "API-Schlüssel '{$target->name}' wurde {$statusText}.");
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/cmdb/api-keys');
+    }
+
+    public function delete(Request $request, string $id): void
+    {
+        $id = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->discoveryService->deleteApiKey($id, $userId);
+            Session::flash('success', 'API-Schlüssel erfolgreich gelöscht.');
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/cmdb/api-keys');
+    }
+}

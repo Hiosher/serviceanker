@@ -45,17 +45,26 @@ final readonly class CmdbService
             throw new ValidationException("Ein Configuration Item mit der Nummer '{$dto->ciNumber}' existiert bereits.");
         }
 
+        if ($dto->assetTag !== null && trim($dto->assetTag) !== '') {
+            $existingTag = $this->cmdbRepository->findByAssetTag(trim($dto->assetTag));
+            if ($existingTag !== null) {
+                throw new ValidationException("Ein Configuration Item mit dem Asset-Tag '{$dto->assetTag}' existiert bereits.");
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $ciId = $this->cmdbRepository->insertCi(
-                ciNumber: $dto->ciNumber,
-                name: $dto->name,
-                type: $dto->type,
-                status: $dto->status,
-                ownerId: $dto->ownerId,
-                location: $dto->location,
-                ipAddress: $dto->ipAddress,
-                attributes: $dto->attributes,
+                ciNumber:    $dto->ciNumber,
+                name:        $dto->name,
+                type:        $dto->type,
+                status:      $dto->status,
+                ownerId:     $dto->ownerId,
+                location:    $dto->location,
+                ipAddress:   $dto->ipAddress,
+                attributes:  $dto->attributes,
+                assetTag:    $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
+                barcodeData: $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -69,6 +78,7 @@ final readonly class CmdbService
                     'name'      => $dto->name,
                     'type'      => $dto->type->value,
                     'status'    => $dto->status->value,
+                    'asset_tag' => $dto->assetTag,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
@@ -338,4 +348,30 @@ final readonly class CmdbService
     {
         return $this->cmdbRepository->findKnownErrorById($id);
     }
+
+    public function getCiByAssetTag(string $assetTag): ?ConfigurationItem
+    {
+        $assetTag = trim($assetTag);
+        if ($assetTag === '') {
+            return null;
+        }
+
+        // Try exact match by asset_tag first
+        $ci = $this->cmdbRepository->findByAssetTag($assetTag);
+        if ($ci !== null) {
+            return $ci;
+        }
+
+        // Fallback: match by ci_number
+        return $this->cmdbRepository->findByCiNumber($assetTag);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function getRecentTicketsForCi(int $ciId, int $limit = 5): array
+    {
+        return $this->cmdbRepository->findRecentTicketsForCi($ciId, $limit);
+    }
 }
+

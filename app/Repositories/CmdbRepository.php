@@ -61,6 +61,59 @@ class CmdbRepository
         return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
     }
 
+    public function findByAssetTag(string $assetTag): ?ConfigurationItem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            FROM `configuration_items` ci
+            LEFT JOIN `users` u ON ci.owner_id = u.id
+            WHERE ci.asset_tag = :asset_tag
+            LIMIT 1
+        ");
+        $stmt->execute([':asset_tag' => $assetTag]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+    }
+
+    public function findBySerialNumber(string $serialNumber): ?ConfigurationItem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            FROM `configuration_items` ci
+            LEFT JOIN `users` u ON ci.owner_id = u.id
+            WHERE JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.serial_number')) = :serial1
+               OR JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.serial')) = :serial2
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':serial1' => $serialNumber,
+            ':serial2' => $serialNumber,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+    }
+
+    public function findByMacAddress(string $macAddress): ?ConfigurationItem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            FROM `configuration_items` ci
+            LEFT JOIN `users` u ON ci.owner_id = u.id
+            WHERE JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.mac_address')) = :mac1
+               OR JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.mac')) = :mac2
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':mac1' => $macAddress,
+            ':mac2' => $macAddress,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+    }
+
     /**
      * @return list<ConfigurationItem>
      */
@@ -85,12 +138,13 @@ class CmdbRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= " AND (ci.name LIKE :search1 OR ci.ci_number LIKE :search2 OR ci.ip_address LIKE :search3 OR ci.location LIKE :search4)";
+            $sql .= " AND (ci.name LIKE :search1 OR ci.ci_number LIKE :search2 OR ci.ip_address LIKE :search3 OR ci.location LIKE :search4 OR ci.asset_tag LIKE :search5)";
             $searchTerm = '%' . trim($search) . '%';
             $params[':search1'] = $searchTerm;
             $params[':search2'] = $searchTerm;
             $params[':search3'] = $searchTerm;
             $params[':search4'] = $searchTerm;
+            $params[':search5'] = $searchTerm;
         }
 
         $sql .= " ORDER BY ci.name ASC";
@@ -118,26 +172,108 @@ class CmdbRepository
         ?string $location,
         ?string $ipAddress,
         ?array $attributes,
+        ?string $assetTag = null,
+        ?string $barcodeData = null,
+        ?string $discoverySource = null,
+        ?DateTimeImmutable $lastDiscoverySyncAt = null,
     ): int {
         $stmt = $this->pdo->prepare("
             INSERT INTO `configuration_items`
-                (`ci_number`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `created_at`, `updated_at`)
+                (`ci_number`, `asset_tag`, `barcode_data`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `discovery_source`, `last_discovery_sync_at`, `created_at`, `updated_at`)
             VALUES
-                (:ci_number, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, UTC_TIMESTAMP(), UTC_TIMESTAMP())
+                (:ci_number, :asset_tag, :barcode_data, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, :discovery_source, :last_discovery_sync_at, UTC_TIMESTAMP(), UTC_TIMESTAMP())
         ");
 
         $stmt->execute([
-            ':ci_number'  => $ciNumber,
-            ':name'       => $name,
-            ':type'       => $type->value,
-            ':status'     => $status->value,
-            ':owner_id'   => $ownerId,
-            ':location'   => $location,
-            ':ip_address' => $ipAddress,
-            ':attributes' => $attributes !== null ? json_encode($attributes, JSON_THROW_ON_ERROR) : null,
+            ':ci_number'              => $ciNumber,
+            ':asset_tag'              => $assetTag,
+            ':barcode_data'           => $barcodeData,
+            ':name'                   => $name,
+            ':type'                   => $type->value,
+            ':status'                 => $status->value,
+            ':owner_id'               => $ownerId,
+            ':location'               => $location,
+            ':ip_address'             => $ipAddress,
+            ':attributes'             => $attributes !== null ? json_encode($attributes, JSON_THROW_ON_ERROR) : null,
+            ':discovery_source'       => $discoverySource,
+            ':last_discovery_sync_at' => $lastDiscoverySyncAt?->format('Y-m-d H:i:s'),
         ]);
 
         return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * Aktualisiert CI-Felder aus Discovery-Ingest (IP, Attribute, Location, Sync-Zeitstempel).
+     * @param array<string, mixed> $data
+     */
+    public function updateCiDiscovery(int $id, array $data): void
+    {
+        $fields = [];
+        $params = [':id' => $id];
+
+        if (array_key_exists('name', $data) && $data['name'] !== null) {
+            $fields[] = "`name` = :name";
+            $params[':name'] = (string) $data['name'];
+        }
+        if (array_key_exists('type', $data) && $data['type'] instanceof CiType) {
+            $fields[] = "`type` = :type";
+            $params[':type'] = $data['type']->value;
+        }
+        if (array_key_exists('location', $data)) {
+            $fields[] = "`location` = :location";
+            $params[':location'] = $data['location'];
+        }
+        if (array_key_exists('ip_address', $data)) {
+            $fields[] = "`ip_address` = :ip_address";
+            $params[':ip_address'] = $data['ip_address'];
+        }
+        if (array_key_exists('attributes', $data)) {
+            $fields[] = "`attributes` = :attributes";
+            $params[':attributes'] = is_array($data['attributes']) ? json_encode($data['attributes'], JSON_THROW_ON_ERROR) : $data['attributes'];
+        }
+        if (array_key_exists('asset_tag', $data) && $data['asset_tag'] !== null) {
+            $fields[] = "`asset_tag` = :asset_tag";
+            $params[':asset_tag'] = $data['asset_tag'];
+        }
+        if (array_key_exists('owner_id', $data) && $data['owner_id'] !== null) {
+            $fields[] = "`owner_id` = :owner_id";
+            $params[':owner_id'] = (int) $data['owner_id'];
+        }
+        if (array_key_exists('discovery_source', $data)) {
+            $fields[] = "`discovery_source` = :discovery_source";
+            $params[':discovery_source'] = (string) $data['discovery_source'];
+        }
+        if (array_key_exists('last_discovery_sync_at', $data)) {
+            $fields[] = "`last_discovery_sync_at` = :last_discovery_sync_at";
+            $val = $data['last_discovery_sync_at'];
+            $params[':last_discovery_sync_at'] = $val instanceof DateTimeImmutable ? $val->format('Y-m-d H:i:s') : (string) $val;
+        }
+
+        $fields[] = "`updated_at` = UTC_TIMESTAMP()";
+
+        $sql = "UPDATE `configuration_items` SET " . implode(', ', $fields) . " WHERE `id` = :id";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function findRecentTicketsForCi(int $ciId, int $limit = 5): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT t.id, t.ticket_number, t.title, t.type, t.status, t.priority, t.created_at, tal.impact_type
+            FROM `ticket_asset_links` tal
+            INNER JOIN `tickets` t ON tal.ticket_id = t.id
+            WHERE tal.ci_id = :ci_id
+            ORDER BY t.created_at DESC
+            LIMIT :limit
+        ");
+        $stmt->bindValue(':ci_id', $ciId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function updateStatus(int $ciId, CiStatus $status): void

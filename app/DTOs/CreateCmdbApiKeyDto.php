@@ -1,0 +1,16 @@
+<?php
+declare(strict_types=1);
+
+namespace App\DTOs;
+
+final readonly class CreateCmdbApiKeyDto
+{
+    /**
+     * @param list<string>|null $allowedCiTypes
+     */
+    public function __construct(
+        public string $name,
+        public ?array $allowedCiTypes = null,
+        public bool $isActive = true,
+    ) {}
+}
