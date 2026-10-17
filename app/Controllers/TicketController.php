@@ -8,11 +8,17 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\AddTicketCommentDto;
+use App\DTOs\ApplyWorkaroundDto;
 use App\DTOs\AssignTicketDto;
 use App\DTOs\ChangeTicketStatusDto;
 use App\DTOs\CreateIncidentDto;
+use App\DTOs\CreateProblemOrChangeDto;
 use App\DTOs\CreateServiceRequestDto;
+use App\DTOs\DecideApprovalDto;
+use App\DTOs\LinkMasterTicketDto;
+use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\TicketFilterDto;
+use App\Enums\ApprovalStatus;
 use App\Enums\Impact;
 use App\Enums\Priority;
 use App\Enums\TicketStatus;
@@ -24,17 +30,21 @@ use App\Exceptions\ConflictException;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Services\ApprovalWorkflowService;
+use App\Services\CmdbService;
 use App\Services\TicketService;
 use ValueError;
 
 /**
  * Web-Controller für das ITIL-Ticketing (Incident Management, Service Request Fulfillment,
- * Statusübergänge, Kommentare und sichere Dateianhänge) gemäß Architekturregel 4.
+ * Change Enablement, Approvals, CMDB-Links, Statusübergänge und Kommentare).
  */
 final readonly class TicketController
 {
     public function __construct(
         private TicketService $ticketService,
+        private ApprovalWorkflowService $approvalService,
+        private CmdbService $cmdbService,
     ) {}
 
     public function index(Request $request): void
@@ -192,6 +202,8 @@ final readonly class TicketController
         }
 
         $assignableStaff = $role->isStaff() ? $this->ticketService->listAssignableStaff() : [];
+        $approvals       = $this->approvalService->getApprovalsForTicket($ticketId);
+        $linkedAssets    = $this->cmdbService->getAssetsForTicket($ticketId);
 
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
@@ -204,6 +216,8 @@ final readonly class TicketController
             'slaPauses'           => $details['slaPauses'],
             'subtasks'            => $details['subtasks'],
             'assignableStaff'     => $assignableStaff,
+            'approvals'           => $approvals,
+            'linkedAssets'        => $linkedAssets,
             'currentRole'         => $role,
             'impacts'             => Impact::cases(),
             'urgencies'           => Urgency::cases(),
@@ -423,6 +437,155 @@ final readonly class TicketController
             mimeType:         $attachment->mimeType,
             sizeBytes:        $attachment->sizeBytes,
         );
+    }
+
+    public function createChange(Request $request): void
+    {
+        $cis = $this->cmdbService->getAllCis();
+
+        View::render('tickets/create_change', [
+            'impacts'   => Impact::cases(),
+            'urgencies' => Urgency::cases(),
+            'cis'       => $cis,
+        ]);
+    }
+
+    public function storeChange(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $impact  = Impact::from((string) $request->input('impact', Impact::MEDIUM->value));
+            $urgency = Urgency::from((string) $request->input('urgency', Urgency::MEDIUM->value));
+
+            $customFields = [
+                'rollback_plan' => trim((string) $request->input('rollback_plan', '')),
+            ];
+
+            $affectedCiId = (int) $request->input('affected_ci_id', 0);
+
+            $dto = new CreateProblemOrChangeDto(
+                type:          TicketType::CHANGE,
+                title:         (string) $request->input('title', ''),
+                description:   (string) $request->input('description', ''),
+                category:      (string) $request->input('category', 'Infrastruktur'),
+                impact:        $impact,
+                urgency:       $urgency,
+                creatorId:     $userId,
+                affectedCiIds: $affectedCiId > 0 ? [$affectedCiId] : null,
+                customFields:  $customFields,
+            );
+
+            $ticket = $this->ticketService->createProblemOrChange(
+                dto:       $dto,
+                ipAddress: $request->ip(),
+                userAgent: $request->userAgent(),
+            );
+
+            // Approvals initialisieren
+            $this->approvalService->initializeApprovalsForTicket($ticket->id, TicketType::CHANGE, true);
+
+            // CI Verknüpfung falls ausgewählt
+            if ($affectedCiId > 0) {
+                $this->cmdbService->linkTicketToAsset(new LinkTicketAssetDto(
+                    ticketId:   $ticket->id,
+                    ciId:       $affectedCiId,
+                    impactType: 'change_target',
+                    userId:     $userId,
+                ));
+            }
+
+            Session::flash('success', "Change Request {$ticket->ticketNumber} erfolgreich eingereicht. Genehmigungsprozess gestartet.");
+            Response::redirect('/tickets/' . $ticket->id);
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/tickets/create-change');
+        }
+    }
+
+    public function decideApproval(Request $request, string $id): void
+    {
+        $ticketId   = (int) $id;
+        $userId     = (int) Session::get('user_id', 0);
+        $roleSlug   = (string) Session::get('role_slug', 'requester');
+        $approvalId = (int) $request->input('approval_id', 0);
+        $decision   = ApprovalStatus::tryFrom((string) $request->input('decision', ''));
+        $comment    = trim((string) $request->input('comment', ''));
+
+        if ($decision === null || $approvalId <= 0) {
+            Session::flash('error', 'Ungültige Freigabeentscheidung.');
+            Response::redirect('/tickets/' . $ticketId);
+            return;
+        }
+
+        try {
+            $this->approvalService->decide(new DecideApprovalDto(
+                approvalId:   $approvalId,
+                decision:     $decision,
+                comment:      $comment !== '' ? $comment : null,
+                userId:       $userId,
+                userRoleSlug: $roleSlug,
+            ));
+            Session::flash('success', "Freigabeentscheidung ({$decision->label()}) wurde erfasst.");
+        } catch (ValidationException|AuthorizationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function linkMaster(Request $request, string $id): void
+    {
+        $childTicketId  = (int) $id;
+        $masterTicketId = (int) $request->input('master_ticket_id', 0);
+        $userId         = (int) Session::get('user_id', 0);
+
+        try {
+            $this->ticketService->linkMasterTicket(new LinkMasterTicketDto(
+                childTicketId:  $childTicketId,
+                masterTicketId: $masterTicketId,
+                userId:         $userId,
+            ), $request->ip(), $request->userAgent());
+            Session::flash('success', 'Ticket erfolgreich an Master-Ticket gekoppelt.');
+        } catch (ValidationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $childTicketId);
+    }
+
+    public function applyWorkaround(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $kedbId   = (int) $request->input('kedb_id', 0);
+        $userId   = (int) Session::get('user_id', 0);
+
+        $kedb = $this->cmdbService->getKnownErrorById($kedbId);
+        if ($kedb === null) {
+            Session::flash('error', 'KEDB-Eintrag nicht gefunden.');
+            Response::redirect('/tickets/' . $ticketId);
+            return;
+        }
+
+        try {
+            $this->ticketService->applyWorkaround(
+                dto: new ApplyWorkaroundDto(
+                    ticketId:        $ticketId,
+                    knownErrorId:    $kedbId,
+                    agentId:         $userId,
+                    addPublicComment: (bool) $request->input('public', 0),
+                ),
+                workaroundText: $kedb->workaround,
+                kedbNumber:     $kedb->kedbNumber,
+                ipAddress:      $request->ip(),
+                userAgent:      $request->userAgent(),
+            );
+            Session::flash('success', "Workaround aus {$kedb->kedbNumber} erfolgreich als Notiz hinzugefügt.");
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
     }
 
     private function currentUserRole(): UserRole

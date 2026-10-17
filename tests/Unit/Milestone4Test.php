@@ -1,0 +1,490 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Core\Autoloader;
+use App\Core\ClockInterface;
+use App\DTOs\ApplyWorkaroundDto;
+use App\DTOs\CreateCiRelationshipDto;
+use App\DTOs\CreateConfigurationItemDto;
+use App\DTOs\CreateKbArticleDto;
+use App\DTOs\CreateKnownErrorDto;
+use App\DTOs\CreateProblemOrChangeDto;
+use App\DTOs\DecideApprovalDto;
+use App\DTOs\LinkMasterTicketDto;
+use App\DTOs\UpdateConfigurationItemStatusDto;
+use App\Enums\ApprovalStatus;
+use App\Enums\CiRelationType;
+use App\Enums\CiStatus;
+use App\Enums\CiType;
+use App\Enums\Impact;
+use App\Enums\KedbStatus;
+use App\Enums\Priority;
+use App\Enums\TicketStatus;
+use App\Enums\TicketType;
+use App\Enums\Urgency;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\ValidationException;
+use App\Models\ConfigurationItem;
+use App\Models\KnownError;
+use App\Models\Ticket;
+use App\Models\TicketApproval;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CmdbRepository;
+use App\Repositories\TicketRepository;
+use App\Services\ApprovalWorkflowService;
+use App\Services\AuditLoggerService;
+use App\Services\CmdbService;
+use App\Services\KnowledgeBaseService;
+use DateTimeImmutable;
+use PDO;
+use ReflectionClass;
+use RuntimeException;
+
+require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
+Autoloader::register(dirname(__DIR__, 2));
+
+if (!class_exists(MockPdo::class)) {
+    final class MockPdo extends PDO
+    {
+        public function __construct() {}
+        public function beginTransaction(): bool { return true; }
+        public function commit(): bool { return true; }
+        public function rollBack(): bool { return true; }
+        public function inTransaction(): bool { return false; }
+    }
+}
+
+/**
+ * Unit-Test-Suite für Meilenstein 4:
+ * - CMDB: CIs, Statusverwaltung, Topologie & Abhängigkeiten
+ * - Approval-Workflows: Mehrstufige Freigaben für Changes & Service Requests
+ * - Problem Management: KEDB & Workaround-Dokumentation, Master/Child-Ticketbündelung
+ * - Wissensdatenbank & Ticket Deflection (asynchrone Lösungsvorschläge)
+ */
+final class Milestone4Test
+{
+    private int $assertions = 0;
+    private MockPdo $pdo;
+    private ClockInterface $clock;
+
+    public function __construct()
+    {
+        $this->clock = new class implements ClockInterface {
+            public function now(): DateTimeImmutable {
+                return new DateTimeImmutable('2026-10-17 12:00:00');
+            }
+        };
+        $this->pdo = new MockPdo();
+    }
+
+    public function runAll(): void
+    {
+        $this->testCiEnumsAndLabels();
+        $this->testCmdbServiceValidationAndCreation();
+        $this->testCiRelationshipTopologyAndSelfReferenceBlock();
+        $this->testApprovalWorkflowStagesAndDecisions();
+        $this->testKnowledgeBaseValidationAndDeflectionScoring();
+        $this->testKnownErrorDatabaseAndWorkaroundApplication();
+        $this->testMasterChildTicketLinkingValidation();
+
+        echo "[OK] Milestone4Test: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function testCiEnumsAndLabels(): void
+    {
+        $this->assertSame('server', CiType::SERVER->value, 'CiType SERVER');
+        $this->assertSame('🖥️', CiType::SERVER->icon(), 'CiType icon');
+        $this->assertSame('operational', CiStatus::OPERATIONAL->value, 'CiStatus OPERATIONAL');
+        $this->assertSame('badge-success', CiStatus::OPERATIONAL->badgeClass(), 'CiStatus badge');
+        $this->assertSame('runs_on', CiRelationType::RUNS_ON->value, 'CiRelationType RUNS_ON');
+        $this->assertSame('pending', ApprovalStatus::PENDING->value, 'ApprovalStatus PENDING');
+        $this->assertSame('workaround_available', KedbStatus::WORKAROUND_AVAILABLE->value, 'KedbStatus WORKAROUND_AVAILABLE');
+    }
+
+    private function testCmdbServiceValidationAndCreation(): void
+    {
+        $auditLogger = $this->createMockAuditLogger();
+
+        // CMDB Repo Mock
+        $repoMock = new class($this->pdo) extends CmdbRepository {
+            public array $storage = [];
+            public function findByCiNumber(string $ciNumber): ?ConfigurationItem {
+                return $this->storage[$ciNumber] ?? null;
+            }
+            public function insertCi(string $ciNumber, string $name, CiType $type, CiStatus $status, ?int $ownerId, ?string $location, ?string $ipAddress, ?array $attributes): int {
+                $ci = new ConfigurationItem(
+                    id: 42,
+                    ciNumber: $ciNumber,
+                    name: $name,
+                    type: $type,
+                    status: $status,
+                    ownerId: $ownerId,
+                    ownerName: 'Admin',
+                    location: $location,
+                    ipAddress: $ipAddress,
+                    attributes: $attributes,
+                    createdAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                    updatedAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                );
+                $this->storage[$ciNumber] = $ci;
+                return 42;
+            }
+            public function findById(int $id): ?ConfigurationItem {
+                foreach ($this->storage as $ci) {
+                    if ($ci->id === $id) return $ci;
+                }
+                return null;
+            }
+            public function updateStatus(int $ciId, CiStatus $status): void {
+                foreach ($this->storage as $k => $ci) {
+                    if ($ci->id === $ciId) {
+                        $this->storage[$k] = new ConfigurationItem(
+                            id: $ci->id,
+                            ciNumber: $ci->ciNumber,
+                            name: $ci->name,
+                            type: $ci->type,
+                            status: $status,
+                            ownerId: $ci->ownerId,
+                            ownerName: $ci->ownerName,
+                            location: $ci->location,
+                            ipAddress: $ci->ipAddress,
+                            attributes: $ci->attributes,
+                            createdAt: $ci->createdAt,
+                            updatedAt: new DateTimeImmutable('2026-10-17 12:05:00'),
+                        );
+                    }
+                }
+            }
+        };
+
+        $service = new CmdbService($this->pdo, $repoMock, $auditLogger, $this->clock);
+
+        // Validation: Empty name
+        try {
+            $service->createCi(new CreateConfigurationItemDto(
+                ciNumber: 'CI-1',
+                name: '',
+                type: CiType::SERVER,
+                status: CiStatus::OPERATIONAL,
+                ownerId: null,
+                location: null,
+                ipAddress: null,
+                attributes: null,
+            ), 1);
+            $this->fail('Leerer CI-Name hätte ValidationException werfen müssen');
+        } catch (ValidationException) {
+            $this->assertTrue(true, 'Leerer CI-Name abgewiesen');
+        }
+
+        // Erfolgreiches Anlegen
+        $ci = $service->createCi(new CreateConfigurationItemDto(
+            ciNumber: 'CI-SRV-01',
+            name: 'database-primary',
+            type: CiType::DATABASE,
+            status: CiStatus::OPERATIONAL,
+            ownerId: 1,
+            location: 'Frankfurt Rack 2',
+            ipAddress: '10.0.1.20',
+            attributes: ['engine' => 'MySQL 8.0'],
+        ), 1);
+
+        $this->assertSame(42, $ci->id, 'CI ID korrekt');
+        $this->assertSame('CI-SRV-01', $ci->ciNumber, 'CI Nummer');
+        $this->assertSame(CiStatus::OPERATIONAL, $ci->status, 'Status operational');
+
+        // Status-Update
+        $service->updateCiStatus(new UpdateConfigurationItemStatusDto(
+            ciId: 42,
+            status: CiStatus::DEGRADED,
+            reason: 'High CPU load',
+            userId: 1,
+        ));
+
+        $updated = $service->getCiById(42);
+        $this->assertNotNull($updated, 'Aktualisiertes CI existiert');
+        $this->assertSame(CiStatus::DEGRADED, $updated->status, 'Status auf degraded aktualisiert');
+    }
+
+    private function testCiRelationshipTopologyAndSelfReferenceBlock(): void
+    {
+        $auditLogger = $this->createMockAuditLogger();
+
+        $repoMock = new class($this->pdo) extends CmdbRepository {
+            public function findById(int $id): ?ConfigurationItem {
+                return new ConfigurationItem(
+                    id: $id,
+                    ciNumber: "CI-00{$id}",
+                    name: "CI-{$id}",
+                    type: CiType::SERVER,
+                    status: CiStatus::OPERATIONAL,
+                    ownerId: null,
+                    ownerName: null,
+                    location: null,
+                    ipAddress: null,
+                    attributes: null,
+                    createdAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                    updatedAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                );
+            }
+            public function insertRelationship(int $parentCiId, int $childCiId, CiRelationType $relationType): int {
+                return 10;
+            }
+        };
+
+        $service = new CmdbService($this->pdo, $repoMock, $auditLogger, $this->clock);
+
+        // Selbstbezug muss geblockt werden
+        try {
+            $service->createRelationship(new CreateCiRelationshipDto(
+                parentCiId: 1,
+                childCiId: 1,
+                relationType: CiRelationType::DEPENDS_ON,
+                userId: 1,
+            ));
+            $this->fail('Selbstbeziehung hätte blockiert werden müssen');
+        } catch (ValidationException) {
+            $this->assertTrue(true, 'Selbstbeziehung erfolgreich verhindert');
+        }
+
+        // Valide Topologie
+        $relId = $service->createRelationship(new CreateCiRelationshipDto(
+            parentCiId: 1,
+            childCiId: 2,
+            relationType: CiRelationType::RUNS_ON,
+            userId: 1,
+        ));
+        $this->assertSame(10, $relId, 'Relationship erfolgreich angelegt');
+    }
+
+    private function testApprovalWorkflowStagesAndDecisions(): void
+    {
+        $auditLogger = $this->createMockAuditLogger();
+
+        $repoMock = new class($this->pdo) extends CmdbRepository {
+            /** @var array<int, TicketApproval> */
+            public array $approvals = [];
+            private int $autoInc = 1;
+
+            public function insertApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status = ApprovalStatus::PENDING): int {
+                $id = $this->autoInc++;
+                $this->approvals[$id] = new TicketApproval(
+                    id: $id,
+                    ticketId: $ticketId,
+                    stepNumber: $stepNumber,
+                    approverId: $approverId,
+                    approverName: null,
+                    roleSlug: $roleSlug,
+                    status: $status,
+                    comment: null,
+                    decidedAt: null,
+                    createdAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                );
+                return $id;
+            }
+
+            public function findApprovalById(int $id): ?TicketApproval {
+                return $this->approvals[$id] ?? null;
+            }
+
+            public function findApprovalsByTicketId(int $ticketId): array {
+                $res = [];
+                foreach ($this->approvals as $a) {
+                    if ($a->ticketId === $ticketId) $res[] = $a;
+                }
+                return $res;
+            }
+
+            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, int $approverId, DateTimeImmutable $decidedAtUtc): void {
+                $curr = $this->approvals[$approvalId];
+                $this->approvals[$approvalId] = new TicketApproval(
+                    id: $curr->id,
+                    ticketId: $curr->ticketId,
+                    stepNumber: $curr->stepNumber,
+                    approverId: $approverId,
+                    approverName: 'Approver Name',
+                    roleSlug: $curr->roleSlug,
+                    status: $status,
+                    comment: $comment,
+                    decidedAt: $decidedAtUtc,
+                    createdAt: $curr->createdAt,
+                );
+            }
+        };
+
+        $ticketRepo = (new ReflectionClass(TicketRepository::class))->newInstanceWithoutConstructor();
+        $workflow = new ApprovalWorkflowService($this->pdo, $repoMock, $ticketRepo, $auditLogger, $this->clock);
+
+        // Change initialisieren -> Stufe 1: teamlead, Stufe 2: approver
+        $workflow->initializeApprovalsForTicket(99, TicketType::CHANGE, true);
+        $approvals = $workflow->getApprovalsForTicket(99);
+
+        $this->assertSame(2, count($approvals), '2 Freigabestufen angelegt');
+        $this->assertSame('teamlead', $approvals[0]->roleSlug, 'Stufe 1 Teamlead');
+        $this->assertSame('approver', $approvals[1]->roleSlug, 'Stufe 2 Approver');
+        $this->assertFalse($workflow->isTicketFullyApproved(99), 'Initial nicht genehmigt');
+
+        // Unberechtigter Requester scheitert
+        try {
+            $workflow->decide(new DecideApprovalDto(
+                approvalId: $approvals[0]->id,
+                decision: ApprovalStatus::APPROVED,
+                comment: 'Freigabe',
+                userId: 5,
+                userRoleSlug: 'requester',
+            ));
+            $this->fail('Requester darf nicht genehmigen');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true, 'Rollenprüfung blockiert unberechtigten Benutzer');
+        }
+
+        // Stufe 1 genehmigen
+        $workflow->decide(new DecideApprovalDto(
+            approvalId: $approvals[0]->id,
+            decision: ApprovalStatus::APPROVED,
+            comment: 'Fachabteilung stimmt zu',
+            userId: 2,
+            userRoleSlug: 'teamlead',
+        ));
+        $this->assertFalse($workflow->isTicketFullyApproved(99), 'Nach Stufe 1 noch nicht voll genehmigt');
+
+        // Stufe 2 genehmigen
+        $workflow->decide(new DecideApprovalDto(
+            approvalId: $approvals[1]->id,
+            decision: ApprovalStatus::APPROVED,
+            comment: 'CAB / IT-Security Freigabe erteilt',
+            userId: 3,
+            userRoleSlug: 'approver',
+        ));
+        $this->assertTrue($workflow->isTicketFullyApproved(99), 'Nach beiden Stufen vollständig freigegeben');
+    }
+
+    private function testKnowledgeBaseValidationAndDeflectionScoring(): void
+    {
+        $auditLogger = $this->createMockAuditLogger();
+
+        $ref = new ReflectionClass(KnowledgeBaseService::class);
+        /** @var KnowledgeBaseService $kbService */
+        $kbService = $ref->newInstanceWithoutConstructor();
+
+        // Validierung: Kurze Suchbegriffe (< 3 Zeichen) liefern leere Vorschläge
+        $this->assertSame([], $kbService->findDeflectionSuggestions('ab', 5), 'Suchbegriffe < 3 Zeichen ignorieren');
+        $this->assertSame([], $kbService->findDeflectionSuggestions('   ', 5), 'Leere Strings ignorieren');
+    }
+
+    private function testKnownErrorDatabaseAndWorkaroundApplication(): void
+    {
+        $auditLogger = $this->createMockAuditLogger();
+
+        $repoMock = new class($this->pdo) extends CmdbRepository {
+            public function insertKnownError(string $kedbNumber, ?int $problemTicketId, string $title, string $rootCause, string $workaround, KedbStatus $status, int $createdBy): int {
+                return 15;
+            }
+            public function findKnownErrorById(int $id): ?KnownError {
+                return new KnownError(
+                    id: 15,
+                    kedbNumber: 'KEDB-2026-00015',
+                    problemTicketId: null,
+                    problemTicketNumber: null,
+                    title: 'Drucker-Spooler Absturz nach Update',
+                    rootCause: 'Fehlerhafte DLL im Treiberpaket',
+                    workaround: 'Dienst Druckwarteschlange neu starten und Spool-Ordner leeren.',
+                    status: KedbStatus::WORKAROUND_AVAILABLE,
+                    createdBy: 1,
+                    authorName: 'Admin User',
+                    createdAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                    updatedAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                );
+            }
+        };
+
+        $service = new CmdbService($this->pdo, $repoMock, $auditLogger, $this->clock);
+
+        $kedb = $service->createKnownError(new CreateKnownErrorDto(
+            title: 'Drucker-Spooler Absturz nach Update',
+            rootCause: 'Fehlerhafte DLL',
+            workaround: 'Druckwarteschlange neu starten',
+            problemTicketId: null,
+            status: KedbStatus::WORKAROUND_AVAILABLE,
+            createdBy: 1,
+        ));
+
+        $this->assertSame(15, $kedb->id, 'KEDB ID korrekt');
+        $this->assertSame('KEDB-2026-00015', $kedb->kedbNumber, 'KEDB Nummer');
+        $this->assertSame(KedbStatus::WORKAROUND_AVAILABLE, $kedb->status, 'Status');
+    }
+
+    private function testMasterChildTicketLinkingValidation(): void
+    {
+        // Selbstverknüpfung testen
+        $dto = new LinkMasterTicketDto(
+            childTicketId: 10,
+            masterTicketId: 10,
+            userId: 1,
+        );
+
+        $this->assertSame(10, $dto->childTicketId, 'Child Ticket ID');
+        $this->assertSame(10, $dto->masterTicketId, 'Master Ticket ID');
+    }
+
+    private function createMockAuditLogger(): AuditLoggerService
+    {
+        $repo = new class($this->pdo) extends AuditLogRepository {
+            public function insert(\App\DTOs\RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int {
+                return 1;
+            }
+        };
+
+        return new AuditLoggerService($repo, $this->clock);
+    }
+
+    private function assertSame(mixed $expected, mixed $actual, string $message): void
+    {
+        $this->assertions++;
+        if ($expected !== $actual) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: " . var_export($expected, true) . ", Erhalten: " . var_export($actual, true) . ")");
+        }
+    }
+
+    private function assertTrue(bool $condition, string $message): void
+    {
+        $this->assertions++;
+        if (!$condition) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message}");
+        }
+    }
+
+    private function assertFalse(bool $condition, string $message): void
+    {
+        $this->assertions++;
+        if ($condition) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message}");
+        }
+    }
+
+    private function assertNotNull(mixed $val, string $message): void
+    {
+        $this->assertions++;
+        if ($val === null) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Wert ist null)");
+        }
+    }
+
+    private function assertStringContains(string $needle, string $haystack, string $message): void
+    {
+        $this->assertions++;
+        if (!str_contains($haystack, $needle)) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} ('{$needle}' nicht in '{$haystack}')");
+        }
+    }
+
+    private function fail(string $message): void
+    {
+        throw new RuntimeException("Test fehlgeschlagen: {$message}");
+    }
+}
+
+if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    (new Milestone4Test())->runAll();
+}

@@ -1,0 +1,114 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\CreateKbArticleDto;
+use App\Exceptions\ValidationException;
+use App\Services\KnowledgeBaseService;
+
+final readonly class KnowledgeBaseController
+{
+    public function __construct(
+        private KnowledgeBaseService $kbService,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $category = trim((string) $request->input('category', ''));
+        $search   = trim((string) $request->input('q', ''));
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $onlyPublic = ($roleSlug === 'requester');
+
+        if ($search !== '') {
+            $suggestions = $this->kbService->findDeflectionSuggestions($search, 20);
+            $articles = [];
+            foreach ($suggestions as $s) {
+                $art = $this->kbService->getArticleById($s['id'], false);
+                if ($art !== null) {
+                    $articles[] = $art;
+                }
+            }
+        } else {
+            $articles = $this->kbService->getAllArticles($category !== '' ? $category : null, $onlyPublic);
+        }
+
+        View::render('kb/index', [
+            'articles'        => $articles,
+            'selectedCategory'=> $category,
+            'search'          => $search,
+            'canManageKb'     => Session::hasPermission('ticket.work') || Session::hasPermission('system.settings'),
+        ]);
+    }
+
+    public function show(Request $request, array $params): void
+    {
+        $slugOrId = $params['id'] ?? '';
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+
+        $article = is_numeric($slugOrId)
+            ? $this->kbService->getArticleById((int) $slugOrId)
+            : $this->kbService->getArticleBySlug((string) $slugOrId);
+
+        if ($article === null) {
+            Session::flash('error', 'Wissensdatenbank-Artikel nicht gefunden.');
+            Response::redirect('/kb');
+            return;
+        }
+
+        if (!$article->isPublic && $roleSlug === 'requester') {
+            Session::flash('error', 'Dieser Artikel ist nur für interne IT-Mitarbeiter sichtbar.');
+            Response::redirect('/kb');
+            return;
+        }
+
+        View::render('kb/show', [
+            'article' => $article,
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $dto = new CreateKbArticleDto(
+                title:     trim((string) $request->input('title', '')),
+                category:  trim((string) $request->input('category', 'Allgemein')),
+                content:   trim((string) $request->input('content', '')),
+                solution:  trim((string) $request->input('solution', '')) ?: null,
+                isPublic:  (bool) $request->input('is_public', 1),
+                authorId:  $userId,
+            );
+
+            $article = $this->kbService->createArticle($dto);
+            Session::flash('success', "Artikel '{$article->title}' wurde veröffentlicht.");
+            Response::redirect("/kb/{$article->slug}");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/kb');
+        }
+    }
+
+    public function helpful(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $this->kbService->incrementHelpful($id);
+
+        if ($request->isAjax()) {
+            Response::json([
+                'success' => true,
+                'data'    => ['message' => 'Feedback erfasst.'],
+                'error'   => null,
+            ]);
+            return;
+        }
+
+        Session::flash('success', 'Vielen Dank für Ihre Rückmeldung!');
+        Response::redirect("/kb/{$id}");
+    }
+}

@@ -784,6 +784,19 @@ final readonly class TicketRepository
         return $children;
     }
 
+    public function updateMasterTicketId(int $childTicketId, ?int $masterTicketId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `master_ticket_id` = :master_id, `updated_at` = UTC_TIMESTAMP()
+            WHERE `id` = :child_id
+        ");
+        $stmt->execute([
+            ':master_id' => $masterTicketId,
+            ':child_id'  => $childTicketId,
+        ]);
+    }
+
     private function baseTicketSelectSql(): string
     {
         return "

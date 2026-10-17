@@ -90,10 +90,10 @@ ServiceAnker folgt einem erweiterten **Model-View-Controller (MVC)** Pattern, um
 * [x] Wissensdatenbank (Knowledge Base) inkl. Self-Service-Portal mit Live-Vorschlägen (**Ticket Deflection**).
 
 ### Meilenstein 5: Enterprise, Reporting & Datenschutz
-* [ ] KPI-Dashboards in Echtzeit (MTTR, First Contact Resolution Rate, Netto-SLA-Erfüllungsgrad, offene Backlog-Entwicklung).
-* [ ] Dedizierte **Revisor-Ansicht** (Read-Only-Prüfmodus mit Vollzugriff auf den Audit-Trail).
-* [ ] Berichts- und Nachweis-Exporte (PDF/CSV).
-* [ ] Automatisierte **DSGVO-Pseudonymisierungs-Routinen** zum datenschutzkonformen Bereinigen von Altdaten bei vollem Erhalt der Statistik-Integrität.
+* [x] KPI-Dashboards in Echtzeit (MTTR, First Contact Resolution Rate, Netto-SLA-Erfüllungsgrad, offene Backlog-Entwicklung).
+* [x] Dedizierte **Revisor-Ansicht** (Read-Only-Prüfmodus mit Vollzugriff auf den Audit-Trail).
+* [x] Berichts- und Nachweis-Exporte (PDF/CSV).
+* [x] Automatisierte **DSGVO-Pseudonymisierungs-Routinen** zum datenschutzkonformen Bereinigen von Altdaten bei vollem Erhalt der Statistik-Integrität.
 
 ---
 *Entwickelt nach dem Pflichtenheft ITIL-Ticketsystem V3.*

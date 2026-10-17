@@ -1,12 +1,18 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\UserController;
 use App\Controllers\Api\CollisionController;
+use App\Controllers\Api\DeflectionController;
+use App\Controllers\Api\KpiController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
+use App\Controllers\CmdbController;
 use App\Controllers\DashboardController;
+use App\Controllers\KnowledgeBaseController;
+use App\Controllers\ReportController;
 use App\Controllers\TicketController;
 use App\Middleware\AuthMiddleware;
 
@@ -26,6 +32,8 @@ $router->get('/tickets/create-incident', [TicketController::class, 'createIncide
 $router->post('/tickets/incident', [TicketController::class, 'storeIncident'], [AuthMiddleware::class, 'can:ticket.create']);
 $router->get('/tickets/create-request', [TicketController::class, 'createRequest'], [AuthMiddleware::class, 'can:ticket.create']);
 $router->post('/tickets/request', [TicketController::class, 'storeRequest'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->get('/tickets/create-change', [TicketController::class, 'createChange'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->post('/tickets/change', [TicketController::class, 'storeChange'], [AuthMiddleware::class, 'can:ticket.create']);
 $router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class]);
 $router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign']);
@@ -34,9 +42,36 @@ $router->post('/tickets/{id}/subtasks/{subtaskId}/toggle', [TicketController::cl
 $router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class]);
 $router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class]);
 
+// Meilenstein 4: Approvals & Master-Child Linking
+$router->post('/tickets/{id}/approvals/decide', [TicketController::class, 'decideApproval'], [AuthMiddleware::class]);
+$router->post('/tickets/{id}/link-master', [TicketController::class, 'linkMaster'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'applyWorkaround'], [AuthMiddleware::class, 'can:ticket.work']);
+
+// Meilenstein 4: CMDB & Configuration Items
+$router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class]);
+$router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work']);
+
+// Meilenstein 4: Wissensdatenbank (Knowledge Base)
+$router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->get('/kb/{id}', [KnowledgeBaseController::class, 'show'], [AuthMiddleware::class]);
+$router->post('/kb/{id}/helpful', [KnowledgeBaseController::class, 'helpful'], [AuthMiddleware::class]);
+
+// Meilenstein 5: Enterprise Reporting, KPI & DSGVO
+$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
+$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:audit.view']);
+$router->get('/revisor', [AuditLogController::class, 'revisor'], [AuthMiddleware::class, 'can:audit.view']);
+$router->get('/admin/gdpr', [GdprController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware::class, 'can:system.settings']);
+
 // Asynchrone API-Endpunkte (Fetch API / JSON-Envelope)
 $router->post('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class]);
 $router->get('/api/tickets/{id}/heartbeat', [CollisionController::class, 'heartbeat'], [AuthMiddleware::class]);
+$router->get('/api/deflection', [DeflectionController::class, 'suggest'], [AuthMiddleware::class]);
+$router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::class, 'can:audit.view']);
 
 // Governance, SLA-Konfiguration & Administration (Meilenstein 1 & 3)
 $router->get('/audit', [AuditLogController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);

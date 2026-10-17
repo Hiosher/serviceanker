@@ -1,5 +1,6 @@
 <?php
 $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 ?>
 <aside class="app-sidebar">
     <div class="sidebar-brand">
@@ -20,38 +21,62 @@ $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
         <a href="/tickets" class="nav-link <?= $currentPath === '/tickets' ? 'active' : '' ?>">
             <span>🎫</span> Ticket-Übersicht
         </a>
-        <?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+        <?php if (\App\Core\Session::hasPermission('ticket.create') && $roleSlug !== 'revisor'): ?>
             <a href="/tickets/create-incident" class="nav-link <?= $currentPath === '/tickets/create-incident' ? 'active' : '' ?>">
                 <span>🚨</span> Störung melden (Incident)
             </a>
             <a href="/tickets/create-request" class="nav-link <?= $currentPath === '/tickets/create-request' ? 'active' : '' ?>">
                 <span>🛒</span> Service-Katalog (Request)
             </a>
-        <?php endif; ?>
-
-        <?php if (\App\Core\Session::hasPermission('audit.view')): ?>
-            <div class="nav-section">Governance &amp; Revision</div>
-            <a href="/audit" class="nav-link <?= str_starts_with($currentPath, '/audit') ? 'active' : '' ?>">
-                <span>🛡️</span> Audit-Trail
+            <a href="/tickets/create-change" class="nav-link <?= $currentPath === '/tickets/create-change' ? 'active' : '' ?>">
+                <span>🔄</span> Change Request (RFC)
             </a>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('audit.view')): ?>
+        <div class="nav-section">Wissensmanagement &amp; CMDB</div>
+        <a href="/kb" class="nav-link <?= str_starts_with($currentPath, '/kb') ? 'active' : '' ?>">
+            <span>📚</span> Wissensdatenbank (KB)
+        </a>
+        <a href="/cmdb" class="nav-link <?= str_starts_with($currentPath, '/cmdb') ? 'active' : '' ?>">
+            <span>🗄️</span> CMDB &amp; Configuration Items
+        </a>
+
+        <?php if (\App\Core\Session::hasPermission('audit.view')): ?>
+            <div class="nav-section">Reporting &amp; Revision</div>
+            <a href="/reports" class="nav-link <?= str_starts_with($currentPath, '/reports') ? 'active' : '' ?>">
+                <span>📈</span> KPI &amp; Berichte
+            </a>
+            <a href="/revisor" class="nav-link <?= str_starts_with($currentPath, '/revisor') ? 'active' : '' ?>">
+                <span>🛡️</span> Revisor-Cockpit
+            </a>
+            <a href="/audit" class="nav-link <?= $currentPath === '/audit' ? 'active' : '' ?>">
+                <span>📜</span> Audit-Trail
+            </a>
+        <?php endif; ?>
+
+        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override')): ?>
             <div class="nav-section">ITIL Automatisierung</div>
             <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">
                 <span>⏱️</span> SLA, Matrix &amp; Workflows
             </a>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('user.view')): ?>
+        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings')): ?>
             <div class="nav-section">Administration</div>
-            <a href="/admin/users" class="nav-link <?= str_starts_with($currentPath, '/admin/users') ? 'active' : '' ?>">
-                <span>👥</span> Benutzer &amp; RBAC
-            </a>
+            <?php if (\App\Core\Session::hasPermission('user.view')): ?>
+                <a href="/admin/users" class="nav-link <?= str_starts_with($currentPath, '/admin/users') ? 'active' : '' ?>">
+                    <span>👥</span> Benutzer &amp; RBAC
+                </a>
+            <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
+                <a href="/admin/gdpr" class="nav-link <?= str_starts_with($currentPath, '/admin/gdpr') ? 'active' : '' ?>">
+                    <span>🔒</span> DSGVO &amp; Bereinigung
+                </a>
+            <?php endif; ?>
         <?php endif; ?>
     </nav>
 
     <div class="sidebar-footer">
-        <small>Meilenstein 3 &bull; ITIL-Logik &amp; Automatisierung</small>
+        <small>ServiceAnker &bull; ITIL v4 Enterprise Suite</small>
     </div>
 </aside>

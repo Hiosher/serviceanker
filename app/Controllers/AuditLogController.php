@@ -35,4 +35,26 @@ final readonly class AuditLogController
             'filter'      => $filter,
         ]);
     }
+
+    public function revisor(Request $request): void
+    {
+        $entityType = trim((string) $request->input('entity_type', ''));
+        $action     = trim((string) $request->input('action', ''));
+        $limitRaw   = (int) $request->input('limit', 100);
+
+        $filter = new AuditLogFilterDto(
+            entityType: $entityType !== '' ? $entityType : null,
+            action:     $action !== '' ? $action : null,
+            limit:      $limitRaw > 0 ? $limitRaw : 100,
+        );
+
+        View::render('revisor/index', [
+            'pageTitle'   => 'Revisor-Prüfcockpit – ServiceAnker ITSM',
+            'logs'        => $this->auditLoggerService->getLogs($filter),
+            'entityTypes' => $this->auditLoggerService->getDistinctEntityTypes(),
+            'actions'     => $this->auditLoggerService->getDistinctActions(),
+            'totalCount'  => $this->auditLoggerService->countAll(),
+            'filter'      => $filter,
+        ]);
+    }
 }

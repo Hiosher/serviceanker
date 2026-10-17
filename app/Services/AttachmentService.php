@@ -17,7 +17,7 @@ use RuntimeException;
  * - Ablage außerhalb des public/-Webroots unter storage/attachments/ mit UUID-Dateinamen
  * - SHA-256 Integritäts-Hash für Revisionssicherheit
  */
-final readonly class AttachmentService
+class AttachmentService
 {
     private const MAX_FILE_SIZE_BYTES = 10_485_760; // 10 MB
 

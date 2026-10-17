@@ -1,0 +1,89 @@
+/**
+ * Ticket Deflection (Meilenstein 4)
+ * Asynchrone Vorschläge aus der Wissensdatenbank während der Titeleingabe
+ */
+export function initTicketDeflection(inputSelector = '#title', containerSelector = '#deflection-suggestions') {
+    const titleInput = document.querySelector(inputSelector);
+    const container = document.querySelector(containerSelector);
+
+    if (!titleInput || !container) {
+        return;
+    }
+
+    let debounceTimer = null;
+
+    titleInput.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        const query = titleInput.value.trim();
+
+        if (query.length < 3) {
+            container.innerHTML = '';
+            container.style.display = 'none';
+            return;
+        }
+
+        debounceTimer = setTimeout(async () => {
+            try {
+                const response = await fetch(`/api/deflection?q=${encodeURIComponent(query)}`);
+                if (!response.ok) {
+                    return;
+                }
+
+                const json = await response.json();
+                if (json.success && json.data && json.data.suggestions && json.data.suggestions.length > 0) {
+                    renderSuggestions(container, json.data.suggestions);
+                } else {
+                    container.innerHTML = '';
+                    container.style.display = 'none';
+                }
+            } catch (err) {
+                console.debug('Deflection fetch error:', err);
+            }
+        }, 300);
+    });
+}
+
+function renderSuggestions(container, suggestions) {
+    let html = `
+        <div class="deflection-box card mb-4 border-info">
+            <div class="card-header bg-light-info d-flex justify-content-between align-items-center py-2">
+                <span>💡 <strong>Passende Lösungen aus der Wissensdatenbank:</strong> Konnte einer dieser Artikel Ihr Problem bereits lösen?</span>
+                <button type="button" class="btn btn-sm btn-link text-muted" onclick="this.closest('.deflection-box').style.display='none'">✕</button>
+            </div>
+            <div class="card-body p-2">
+                <ul class="list-group list-group-flush">
+    `;
+
+    suggestions.forEach(item => {
+        html += `
+            <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                <div>
+                    <span class="badge badge-info me-2">${escapeHtml(item.category)}</span>
+                    <a href="/kb/${encodeURIComponent(item.slug)}" target="_blank" class="fw-bold text-decoration-none">
+                        ${escapeHtml(item.title)} ↗
+                    </a>
+                    <div class="text-muted small mt-1">${escapeHtml(item.snippet)}</div>
+                </div>
+            </li>
+        `;
+    });
+
+    html += `
+                </ul>
+            </div>
+        </div>
+    `;
+
+    container.innerHTML = html;
+    container.style.display = 'block';
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}

@@ -21,6 +21,11 @@ final readonly class AuditLoggerService
         return $this->auditLogRepository->insert($dto, $this->clock->now());
     }
 
+    public function log(RecordAuditLogDto $dto): int
+    {
+        return $this->record($dto);
+    }
+
     /**
      * @return list<AuditLog>
      */

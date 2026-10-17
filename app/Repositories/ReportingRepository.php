@@ -1,0 +1,400 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use App\Models\GdprCleanupLog;
+use DateTimeImmutable;
+use PDO;
+
+class ReportingRepository
+{
+    public function __construct(
+        private PDO $pdo,
+    ) {}
+
+    /**
+     * Berechnet die Mean Time to Resolve (MTTR) in Netto-Minuten.
+     */
+    public function calculateMttrMinutes(): int
+    {
+        $stmt = $this->pdo->query("
+            SELECT AVG(
+                GREATEST(0, TIMESTAMPDIFF(MINUTE, created_at, resolved_at) - ROUND(sla_paused_seconds / 60))
+            ) as avg_netto_minutes
+            FROM `tickets`
+            WHERE `status` IN ('resolved', 'closed')
+              AND `resolved_at` IS NOT NULL
+        ");
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $result && $result['avg_netto_minutes'] !== null
+            ? (int) round((float) $result['avg_netto_minutes'])
+            : 0;
+    }
+
+    /**
+     * Berechnet die First Contact Resolution Rate (FCR) in Prozent.
+     */
+    public function calculateFcrRate(): float
+    {
+        // Resolved Tickets
+        $totalResolvedStmt = $this->pdo->query("
+            SELECT COUNT(*) FROM `tickets` WHERE `status` IN ('resolved', 'closed')
+        ");
+        $totalResolved = (int) $totalResolvedStmt->fetchColumn();
+
+        if ($totalResolved === 0) {
+            return 100.0;
+        }
+
+        // Tickets mit maximal 1 Agenten-Antwort
+        $fcrStmt = $this->pdo->query("
+            SELECT COUNT(*) FROM `tickets` t
+            WHERE t.`status` IN ('resolved', 'closed')
+              AND (
+                  SELECT COUNT(*)
+                  FROM `ticket_comments` c
+                  JOIN `users` u ON c.`author_id` = u.`id`
+                  JOIN `roles` r ON u.`role_id` = r.`id`
+                  WHERE c.`ticket_id` = t.`id` AND r.`slug` IN ('agent', 'teamlead', 'admin')
+              ) <= 1
+        ");
+        $fcrCount = (int) $fcrStmt->fetchColumn();
+
+        return round(($fcrCount / $totalResolved) * 100, 1);
+    }
+
+    /**
+     * Berechnet den Netto-SLA-Erfüllungsgrad in Prozent.
+     */
+    public function calculateSlaComplianceRate(): float
+    {
+        $stmt = $this->pdo->query("
+            SELECT
+                COUNT(*) as total_resolved,
+                SUM(CASE WHEN `sla_breached_at` IS NULL THEN 1 ELSE 0 END) as met_count
+            FROM `tickets`
+            WHERE `status` IN ('resolved', 'closed')
+        ");
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        $total = (int) ($row['total_resolved'] ?? 0);
+        $met   = (int) ($row['met_count'] ?? 0);
+
+        if ($total === 0) {
+            return 100.0;
+        }
+
+        return round(($met / $total) * 100, 1);
+    }
+
+    /**
+     * @return array{totalResolved: int, totalBreached: int, totalOpen: int}
+     */
+    public function getTicketStatusTotals(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT
+                SUM(CASE WHEN `status` IN ('resolved', 'closed') THEN 1 ELSE 0 END) as total_resolved,
+                SUM(CASE WHEN `sla_breached_at` IS NOT NULL THEN 1 ELSE 0 END) as total_breached,
+                SUM(CASE WHEN `status` NOT IN ('resolved', 'closed') THEN 1 ELSE 0 END) as total_open
+            FROM `tickets`
+        ");
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return [
+            'totalResolved' => (int) ($row['total_resolved'] ?? 0),
+            'totalBreached' => (int) ($row['total_breached'] ?? 0),
+            'totalOpen'     => (int) ($row['total_open'] ?? 0),
+        ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function getBacklogByPriority(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT `priority`, COUNT(*) as cnt
+            FROM `tickets`
+            WHERE `status` NOT IN ('resolved', 'closed')
+            GROUP BY `priority`
+        ");
+
+        $data = ['p1_critical' => 0, 'p2_high' => 0, 'p3_medium' => 0, 'p4_low' => 0];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $data[(string) $row['priority']] = (int) $row['cnt'];
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function getBacklogByStatus(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT `status`, COUNT(*) as cnt
+            FROM `tickets`
+            WHERE `status` NOT IN ('resolved', 'closed')
+            GROUP BY `status`
+        ");
+
+        $data = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $data[(string) $row['status']] = (int) $row['cnt'];
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function getVolumeByType(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT `type`, COUNT(*) as cnt
+            FROM `tickets`
+            GROUP BY `type`
+        ");
+
+        $data = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $data[(string) $row['type']] = (int) $row['cnt'];
+        }
+
+        return $data;
+    }
+
+    /**
+     * Lädt Tickets für den tabellarischen Datenexport.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function findTicketsForExport(?string $startDate = null, ?string $endDate = null): array
+    {
+        $sql = "
+            SELECT t.id, t.ticket_number, t.type, t.title, t.category, t.status, t.priority,
+                   u.username as requester_username,
+                   CONCAT(u.first_name, ' ', u.last_name) as requester_name,
+                   CONCAT(a.first_name, ' ', a.last_name) as agent_name,
+                   t.created_at, t.resolved_at, t.sla_breached_at, t.sla_paused_seconds
+            FROM `tickets` t
+            LEFT JOIN `users` u ON t.requester_id = u.id
+            LEFT JOIN `users` a ON t.assigned_agent_id = a.id
+            WHERE 1=1
+        ";
+        $params = [];
+
+        if ($startDate !== null && $startDate !== '') {
+            $sql .= " AND t.created_at >= :start_date";
+            $params[':start_date'] = $startDate . ' 00:00:00';
+        }
+        if ($endDate !== null && $endDate !== '') {
+            $sql .= " AND t.created_at <= :end_date";
+            $params[':end_date'] = $endDate . ' 23:59:59';
+        }
+
+        $sql .= " ORDER BY t.created_at DESC LIMIT 5000";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Lädt Audit-Logs für Revisions- & Compliance-Nachweise.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function findAuditLogsForExport(?string $startDate = null, ?string $endDate = null): array
+    {
+        $sql = "
+            SELECT al.id, al.created_at, al.action, al.entity_type, al.entity_id,
+                   al.user_id, u.username, CONCAT(u.first_name, ' ', u.last_name) as user_name,
+                   al.old_value, al.new_value, al.ip_address
+            FROM `audit_logs` al
+            LEFT JOIN `users` u ON al.user_id = u.id
+            WHERE 1=1
+        ";
+        $params = [];
+
+        if ($startDate !== null && $startDate !== '') {
+            $sql .= " AND al.created_at >= :start_date";
+            $params[':start_date'] = $startDate . ' 00:00:00';
+        }
+        if ($endDate !== null && $endDate !== '') {
+            $sql .= " AND al.created_at <= :end_date";
+            $params[':end_date'] = $endDate . ' 23:59:59';
+        }
+
+        $sql .= " ORDER BY al.created_at DESC LIMIT 10000";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // =========================================================================
+    // DSGVO-Pseudonymisierungs-Routinen (Datenbankoperationen)
+    // =========================================================================
+
+    /**
+     * Findet inaktive oder zur Löschung vorgemerkte Benutzer älter als Cutoff-Datum.
+     *
+     * @return list<array{id: int, username: string, email: string}>
+     */
+    public function findUsersForAnonymization(DateTimeImmutable $cutoffDate): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT id, username, email
+            FROM `users`
+            WHERE `is_active` = 0
+              AND `is_anonymized` = 0
+              AND `updated_at` <= :cutoff
+        ");
+        $stmt->execute([':cutoff' => $cutoffDate->format('Y-m-d H:i:s')]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function anonymizeUser(int $userId): void
+    {
+        $pseudonym = "anonymized-user-{$userId}";
+        $pseudoEmail = "{$pseudonym}@dsgvo-geloescht.local";
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `username` = :username,
+                `email` = :email,
+                `first_name` = 'Ehemaliger',
+                `last_name` = 'Mitarbeiter (DSGVO)',
+                `phone` = NULL,
+                `department` = 'Archiv',
+                `password_hash` = 'DELETED',
+                `is_anonymized` = 1,
+                `anonymized_at` = UTC_TIMESTAMP()
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':username' => $pseudonym,
+            ':email'    => $pseudoEmail,
+            ':id'       => $userId,
+        ]);
+    }
+
+    /**
+     * Findet geschlossene Tickets älter als Cutoff-Datum für Text-Scrubbing.
+     *
+     * @return list<int>
+     */
+    public function findClosedTicketIdsOlderThan(DateTimeImmutable $cutoffDate): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT id
+            FROM `tickets`
+            WHERE `status` = 'closed'
+              AND `closed_at` <= :cutoff
+              AND `description` NOT LIKE '[DSGVO-Bereinigt]%'
+        ");
+        $stmt->execute([':cutoff' => $cutoffDate->format('Y-m-d H:i:s')]);
+
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    public function scrubTicketDetails(int $ticketId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `description` = '[DSGVO-Bereinigt]: Personenbezogene Daten nach Ablauf der Aufbewahrungsfrist bereinigt.',
+                `resolution_summary` = '[DSGVO-Bereinigt]',
+                `custom_fields` = NULL
+            WHERE `id` = :id
+        ");
+        $stmt->execute([':id' => $ticketId]);
+
+        // Auch Kommentare des Tickets scrubben
+        $this->pdo->prepare("
+            UPDATE `ticket_comments`
+            SET `body` = '[DSGVO-Bereinigt]'
+            WHERE `ticket_id` = :id
+        ")->execute([':id' => $ticketId]);
+    }
+
+    /**
+     * @return list<array{id: int, stored_uuid_filename: string}>
+     */
+    public function findAttachmentsForDeletion(DateTimeImmutable $cutoffDate): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT a.id, a.stored_uuid_filename
+            FROM `ticket_attachments` a
+            JOIN `tickets` t ON a.ticket_id = t.id
+            WHERE t.status = 'closed'
+              AND t.closed_at <= :cutoff
+        ");
+        $stmt->execute([':cutoff' => $cutoffDate->format('Y-m-d H:i:s')]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function deleteAttachmentRecord(int $attachmentId): void
+    {
+        $stmt = $this->pdo->prepare("DELETE FROM `ticket_attachments` WHERE `id` = :id");
+        $stmt->execute([':id' => $attachmentId]);
+    }
+
+    public function insertGdprCleanupLog(
+        int $retentionDays,
+        int $usersAnonymized,
+        int $ticketsScrubbed,
+        int $commentsScrubbed,
+        int $attachmentsDeleted,
+        string $status,
+        string $details,
+    ): int {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `gdpr_cleanup_logs`
+                (`retention_days`, `users_anonymized`, `tickets_scrubbed`, `comments_scrubbed`, `attachments_deleted`, `status`, `details`, `executed_at`)
+            VALUES
+                (:retention_days, :users_anonymized, :tickets_scrubbed, :comments_scrubbed, :attachments_deleted, :status, :details, UTC_TIMESTAMP())
+        ");
+        $stmt->execute([
+            ':retention_days'      => $retentionDays,
+            ':users_anonymized'    => $usersAnonymized,
+            ':tickets_scrubbed'    => $ticketsScrubbed,
+            ':comments_scrubbed'   => $commentsScrubbed,
+            ':attachments_deleted' => $attachmentsDeleted,
+            ':status'              => $status,
+            ':details'             => $details,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * @return list<GdprCleanupLog>
+     */
+    public function findRecentGdprLogs(int $limit = 20): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT * FROM `gdpr_cleanup_logs`
+            ORDER BY `executed_at` DESC
+            LIMIT :limit
+        ");
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $logs = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $logs[] = GdprCleanupLog::fromDatabaseRow($row);
+        }
+
+        return $logs;
+    }
+}

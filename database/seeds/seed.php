@@ -856,6 +856,134 @@ try {
         }
     }
 
+    // ------------------------------------------------------------------------
+    // Meilenstein 4 & 5: CMDB Assets, KEDB & Wissensdatenbank (idempotent)
+    // ------------------------------------------------------------------------
+    $hasCmdb = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'configuration_items'")->fetchColumn();
+    if ($hasCmdb > 0) {
+        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $adminId = isset($userMap['admin']) ? (int) $userMap['admin'] : 1;
+        $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : 1;
+
+        // CIs einspielen
+        $ciCount = (int) $pdo->query("SELECT COUNT(*) FROM `configuration_items`")->fetchColumn();
+        if ($ciCount === 0) {
+            $stmtCi = $pdo->prepare("
+                INSERT INTO `configuration_items` (`ci_number`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `created_at`)
+                VALUES (:ci_number, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, UTC_TIMESTAMP())
+            ");
+
+            $stmtCi->execute([
+                ':ci_number'  => 'CI-SRV-001',
+                ':name'       => 'ERP Core Application Server',
+                ':type'       => 'server',
+                ':status'     => 'operational',
+                ':owner_id'   => $adminId,
+                ':location'   => 'RZ-Frankfurt-1 / Rack 12',
+                ':ip_address' => '10.100.1.15',
+                ':attributes' => json_encode(['os' => 'Ubuntu 24.04 LTS', 'cores' => 16, 'ram_gb' => 64]),
+            ]);
+            $srvId = (int) $pdo->lastInsertId();
+
+            $stmtCi->execute([
+                ':ci_number'  => 'CI-DB-001',
+                ':name'       => 'PostgreSQL Primary Cluster',
+                ':type'       => 'database',
+                ':status'     => 'operational',
+                ':owner_id'   => $adminId,
+                ':location'   => 'RZ-Frankfurt-1 / Rack 14',
+                ':ip_address' => '10.100.2.10',
+                ':attributes' => json_encode(['engine' => 'PostgreSQL 16', 'storage_tb' => 4]),
+            ]);
+            $dbId = (int) $pdo->lastInsertId();
+
+            $stmtCi->execute([
+                ':ci_number'  => 'CI-NET-001',
+                ':name'       => 'Core Spine Switch A',
+                ':type'       => 'network',
+                ':status'     => 'operational',
+                ':owner_id'   => $adminId,
+                ':location'   => 'RZ-Frankfurt-1 / Core Rack',
+                ':ip_address' => '10.100.0.1',
+                ':attributes' => json_encode(['model' => 'Cisco Nexus 9300', 'ports' => 48]),
+            ]);
+            $netId = (int) $pdo->lastInsertId();
+
+            $stmtCi->execute([
+                ':ci_number'  => 'CI-GW-001',
+                ':name'       => 'Corporate VPN Gateway',
+                ':type'       => 'network',
+                ':status'     => 'operational',
+                ':owner_id'   => $adminId,
+                ':location'   => 'DMZ Frankfurt',
+                ':ip_address' => '203.0.113.10',
+                ':attributes' => json_encode(['firmware' => 'v9.4.2', 'max_tunnels' => 500]),
+            ]);
+
+            // Topologie / Abhängigkeiten
+            $stmtRel = $pdo->prepare("
+                INSERT INTO `ci_relationships` (`parent_ci_id`, `child_ci_id`, `relation_type`, `created_at`)
+                VALUES (:parent, :child, :rel, UTC_TIMESTAMP())
+            ");
+            $stmtRel->execute([':parent' => $srvId, ':child' => $dbId, ':rel' => 'depends_on']);
+            $stmtRel->execute([':parent' => $srvId, ':child' => $netId, ':rel' => 'connects_to']);
+        }
+
+        // KEDB
+        $hasKedb = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'known_errors'")->fetchColumn();
+        if ($hasKedb > 0) {
+            $kedbCount = (int) $pdo->query("SELECT COUNT(*) FROM `known_errors`")->fetchColumn();
+            if ($kedbCount === 0) {
+                $stmtKedb = $pdo->prepare("
+                    INSERT INTO `known_errors` (`kedb_number`, `problem_ticket_id`, `title`, `root_cause`, `workaround`, `status`, `created_by`, `created_at`)
+                    VALUES (:num, NULL, :title, :cause, :workaround, :status, :author, UTC_TIMESTAMP())
+                ");
+                $stmtKedb->execute([
+                    ':num'        => 'KEDB-2026-0001',
+                    ':title'      => 'VPN-Client Verbindungsabbruch bei MTU-Größe > 1400',
+                    ':cause'      => 'Paketfragmentierung an upstream Dual-Stack DSL-Routern mit DS-Lite.',
+                    ':workaround' => 'MTU auf dem Client-Interface per PowerShell / Terminal fest auf 1380 Bytes konfigurieren.',
+                    ':status'     => 'workaround_available',
+                    ':author'     => $agentId,
+                ]);
+            }
+        }
+
+        // Wissensdatenbank (KB Articles)
+        $hasKb = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'kb_articles'")->fetchColumn();
+        if ($hasKb > 0) {
+            $kbCount = (int) $pdo->query("SELECT COUNT(*) FROM `kb_articles`")->fetchColumn();
+            if ($kbCount === 0) {
+                $stmtKb = $pdo->prepare("
+                    INSERT INTO `kb_articles` (`title`, `slug`, `category`, `content`, `solution`, `is_public`, `author_id`, `view_count`, `helpful_count`, `created_at`)
+                    VALUES (:title, :slug, :cat, :content, :sol, :public, :author, :views, :helpful, UTC_TIMESTAMP())
+                ");
+                $stmtKb->execute([
+                    ':title'   => 'VPN-Verbindung bricht ab oder schlägt fehl',
+                    ':slug'    => 'vpn-verbindung-bricht-ab',
+                    ':cat'     => 'Netzwerk & Remote Access',
+                    ':content' => 'Bei der Einwahl ins Firmennetzwerk über den VPN Client bricht die Authentifizierung mit einem Timeout ab oder die Verbindung wird nach wenigen Minuten getrennt.',
+                    ':sol'     => '1. Prüfen Sie, ob Ihre Internetverbindung stabil ist.\n2. Öffnen Sie die VPN-Client Einstellungen und stellen Sie die MTU auf 1380 ein.\n3. Führen Sie einen Re-Connect durch und bestätigen Sie die MFA-Aufforderung innerhalb von 30 Sekunden.',
+                    ':public'  => 1,
+                    ':author'  => $agentId,
+                    ':views'   => 45,
+                    ':helpful' => 41,
+                ]);
+                $stmtKb->execute([
+                    ':title'   => 'Passwort-Reset und Self-Service-Entsperrung',
+                    ':slug'    => 'passwort-reset-self-service',
+                    ':cat'     => 'Benutzerkonto & Zugriff',
+                    ':content' => 'Ihr Domain-Benutzerkonto ist nach mehrfacher Falscheingabe gesperrt oder das Kennwort ist abgelaufen.',
+                    ':sol'     => '1. Rufen Sie das Identitätsportal https://idm.serviceanker.local auf.\n2. Wählen Sie \'Passwort vergessen / entsperren\'.\n3. Geben Sie den per SMS oder Authenticator-App übermittelten Einmalcode ein und vergeben Sie ein neues Kennwort nach Richtlinie.',
+                    ':public'  => 1,
+                    ':author'  => $adminId,
+                    ':views'   => 88,
+                    ':helpful' => 82,
+                ]);
+            }
+        }
+    }
+
     $pdo->commit();
 
     echo "-------------------------------------------------------------" . PHP_EOL;

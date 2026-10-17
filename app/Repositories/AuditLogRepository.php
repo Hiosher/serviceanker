@@ -14,7 +14,7 @@ use PDO;
  * Append-Only Repository für den revisionssicheren Audit-Trail (Architekturregel 5).
  * WICHTIG: Dieses Repository darf NIEMALS update()- oder delete()-Methoden enthalten!
  */
-final readonly class AuditLogRepository
+class AuditLogRepository
 {
     private DateTimeZone $utc;
 

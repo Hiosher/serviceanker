@@ -26,7 +26,8 @@ use App\Enums\Urgency;
         <div class="form-group">
             <label for="title">Betreff der Störung *</label>
             <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
-                   placeholder="z.B. VPN-Verbindung bricht mit Fehlercode 809 ab">
+                   placeholder="z.B. VPN-Verbindung bricht mit Fehlercode 809 ab" autocomplete="off">
+            <div id="deflection-suggestions" class="mt-2" style="display:none;"></div>
         </div>
 
         <div class="grid-two-col">
@@ -83,3 +84,8 @@ use App\Enums\Urgency;
         </div>
     </form>
 </div>
+
+<script type="module">
+    import { initTicketDeflection } from '/assets/js/modules/deflection.js';
+    initTicketDeflection('#title', '#deflection-suggestions');
+</script>

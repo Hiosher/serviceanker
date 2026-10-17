@@ -6,10 +6,13 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\EventDispatcher;
 use App\DTOs\AddTicketCommentDto;
+use App\DTOs\ApplyWorkaroundDto;
 use App\DTOs\AssignTicketDto;
 use App\DTOs\ChangeTicketStatusDto;
 use App\DTOs\CreateIncidentDto;
+use App\DTOs\CreateProblemOrChangeDto;
 use App\DTOs\CreateServiceRequestDto;
+use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\OverrideTicketPriorityDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SlaMetricsDto;
@@ -947,6 +950,161 @@ final readonly class TicketService
             'currentStatus' => $ticket->status->label(),
             'isOutdated'    => $dto->clientVersion > 0 && $ticket->version !== $dto->clientVersion,
         ];
+    }
+
+    /**
+     * Erstellt ein Change- oder Problem-Ticket (Meilenstein 4).
+     */
+    public function createProblemOrChange(
+        CreateProblemOrChangeDto $dto,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): Ticket {
+        $title = trim($dto->title);
+        $description = trim($dto->description);
+        $category = trim($dto->category);
+
+        if ($title === '') {
+            throw new ValidationException('Bitte einen aussagekräftigen Titel angeben.');
+        }
+        if ($description === '') {
+            throw new ValidationException('Bitte eine detaillierte Beschreibung angeben.');
+        }
+
+        $priority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
+        $now      = $this->clock->now();
+        $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
+
+        $this->pdo->beginTransaction();
+        try {
+            $ticketId = $this->ticketRepository->insertTicket(
+                ticketNumber:    $tempNum,
+                type:            $dto->type,
+                catalogItemId:   null,
+                requesterId:     $dto->creatorId,
+                assignedAgentId: null,
+                title:           $title,
+                description:     $description,
+                category:        $category,
+                status:          TicketStatus::NEW,
+                impact:          $dto->impact,
+                urgency:         $dto->urgency,
+                priority:        $priority,
+                customFields:    $dto->customFields,
+                nowUtc:          $now,
+            );
+
+            $ticketNumber = sprintf('%s-%s-%05d', $dto->type->prefix(), $now->format('Y'), $ticketId);
+            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->creatorId,
+                entityType:  'ticket',
+                entityId:    $ticketId,
+                action:      $dto->type === TicketType::CHANGE ? 'change_created' : 'problem_created',
+                oldValues:   null,
+                newValues:   [
+                    'ticket_number' => $ticketNumber,
+                    'type'          => $dto->type->value,
+                    'title'         => $title,
+                    'category'      => $category,
+                    'priority'      => $priority->value,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $createdTicket = $this->requireTicketById($ticketId);
+            $this->eventDispatcher->dispatch(new TicketCreatedEvent(
+                ticket:      $createdTicket,
+                actorUserId: $dto->creatorId,
+                occurredAt:  $now,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+            return $createdTicket;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Koppelt ein Child-Ticket an ein führendes Master-/Problem-Ticket (Major Incident Bündelung).
+     */
+    public function linkMasterTicket(
+        LinkMasterTicketDto $dto,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): void {
+        $childTicket  = $this->requireTicketById($dto->childTicketId);
+        $masterTicket = $this->requireTicketById($dto->masterTicketId);
+
+        if ($childTicket->id === $masterTicket->id) {
+            throw new ValidationException('Ein Ticket kann nicht an sich selbst gekoppelt werden.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->ticketRepository->updateMasterTicketId($childTicket->id, $masterTicket->id);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->userId,
+                entityType:  'ticket',
+                entityId:    $childTicket->id,
+                action:      'master_ticket_linked',
+                oldValues:   [
+                    'master_ticket_id' => $childTicket->masterTicketId,
+                ],
+                newValues:   [
+                    'master_ticket_id'     => $masterTicket->id,
+                    'master_ticket_number' => $masterTicket->ticketNumber,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Wendet einen bekannten KEDB-Workaround auf ein Incident-Ticket an.
+     */
+    public function applyWorkaround(
+        ApplyWorkaroundDto $dto,
+        string $workaroundText,
+        string $kedbNumber,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): void {
+        $ticket = $this->requireTicketById($dto->ticketId);
+
+        $body = sprintf(
+            "[KEDB Workaround angewendet aus %s]:\n%s",
+            $kedbNumber,
+            $workaroundText
+        );
+
+        $this->addComment(new AddTicketCommentDto(
+            ticketId:   $ticket->id,
+            authorId:   $dto->agentId,
+            authorRole: UserRole::AGENT,
+            body:       $body,
+            isInternal: !$dto->addPublicComment,
+            attachment: null,
+            ipAddress:  $ipAddress,
+            userAgent:  $userAgent,
+        ));
     }
 
     private function requireTicketById(int $ticketId): Ticket

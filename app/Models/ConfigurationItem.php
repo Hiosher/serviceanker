@@ -1,0 +1,64 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\CiStatus;
+use App\Enums\CiType;
+use DateTimeImmutable;
+
+final readonly class ConfigurationItem
+{
+    /**
+     * @param array<string, mixed>|null $attributes
+     */
+    public function __construct(
+        public int $id,
+        public string $ciNumber,
+        public string $name,
+        public CiType $type,
+        public CiStatus $status,
+        public ?int $ownerId,
+        public ?string $ownerName,
+        public ?string $location,
+        public ?string $ipAddress,
+        public ?array $attributes,
+        public DateTimeImmutable $createdAt,
+        public DateTimeImmutable $updatedAt,
+    ) {}
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public static function fromDatabaseRow(array $data): self
+    {
+        $attrs = null;
+        if (!empty($data['attributes'])) {
+            $attrs = is_string($data['attributes'])
+                ? json_decode($data['attributes'], true)
+                : $data['attributes'];
+        }
+
+        $ownerName = null;
+        if (!empty($data['first_name']) || !empty($data['last_name'])) {
+            $ownerName = trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? ''));
+        } elseif (!empty($data['owner_name'])) {
+            $ownerName = (string) $data['owner_name'];
+        }
+
+        return new self(
+            id: (int) $data['id'],
+            ciNumber: (string) $data['ci_number'],
+            name: (string) $data['name'],
+            type: CiType::from((string) $data['type']),
+            status: CiStatus::from((string) $data['status']),
+            ownerId: isset($data['owner_id']) && $data['owner_id'] !== null ? (int) $data['owner_id'] : null,
+            ownerName: $ownerName,
+            location: isset($data['location']) && $data['location'] !== null ? (string) $data['location'] : null,
+            ipAddress: isset($data['ip_address']) && $data['ip_address'] !== null ? (string) $data['ip_address'] : null,
+            attributes: is_array($attrs) ? $attrs : null,
+            createdAt: new DateTimeImmutable((string) $data['created_at']),
+            updatedAt: new DateTimeImmutable((string) $data['updated_at']),
+        );
+    }
+}

@@ -1,0 +1,63 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\ReportExportRequestDto;
+use App\Enums\ExportFormat;
+use App\Enums\ReportType;
+use App\Services\ReportingService;
+
+final readonly class ReportController
+{
+    public function __construct(
+        private ReportingService $reportingService,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $kpis = $this->reportingService->getKpiDashboard();
+
+        View::render('reports/index', [
+            'kpis'        => $kpis,
+            'reportTypes' => ReportType::cases(),
+            'formats'     => ExportFormat::cases(),
+        ]);
+    }
+
+    public function export(Request $request): void
+    {
+        $userId   = (int) Session::get('user_id', 0);
+        $typeStr  = (string) $request->input('type', ReportType::KPI_SUMMARY->value);
+        $fmtStr   = (string) $request->input('format', ExportFormat::CSV->value);
+        $start    = trim((string) $request->input('start_date', '')) ?: null;
+        $end      = trim((string) $request->input('end_date', '')) ?: null;
+
+        $type   = ReportType::tryFrom($typeStr) ?? ReportType::KPI_SUMMARY;
+        $format = ExportFormat::tryFrom($fmtStr) ?? ExportFormat::CSV;
+
+        $dto = new ReportExportRequestDto(
+            reportType: $type,
+            format:     $format,
+            startDate:  $start,
+            endDate:    $end,
+            userId:     $userId,
+        );
+
+        $document = $this->reportingService->generateExport($dto);
+
+        header('Content-Type: ' . $document->mimeType);
+        header('Content-Disposition: attachment; filename="' . $document->filename . '"');
+        header('Content-Length: ' . $document->sizeBytes);
+        header('Cache-Control: no-cache, no-store, must-revalidate');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        echo $document->content;
+        exit;
+    }
+}
