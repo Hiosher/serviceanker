@@ -85,8 +85,12 @@ class CmdbRepository
         }
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= " AND (ci.name LIKE :search OR ci.ci_number LIKE :search OR ci.ip_address LIKE :search OR ci.location LIKE :search)";
-            $params[':search'] = '%' . trim($search) . '%';
+            $sql .= " AND (ci.name LIKE :search1 OR ci.ci_number LIKE :search2 OR ci.ip_address LIKE :search3 OR ci.location LIKE :search4)";
+            $searchTerm = '%' . trim($search) . '%';
+            $params[':search1'] = $searchTerm;
+            $params[':search2'] = $searchTerm;
+            $params[':search3'] = $searchTerm;
+            $params[':search4'] = $searchTerm;
         }
 
         $sql .= " ORDER BY ci.name ASC";
@@ -182,10 +186,13 @@ class CmdbRepository
             FROM `ci_relationships` r
             INNER JOIN `configuration_items` p ON r.parent_ci_id = p.id
             INNER JOIN `configuration_items` c ON r.child_ci_id = c.id
-            WHERE r.parent_ci_id = :ci_id OR r.child_ci_id = :ci_id
+            WHERE r.parent_ci_id = :parent_ci_id OR r.child_ci_id = :child_ci_id
             ORDER BY r.created_at ASC
         ");
-        $stmt->execute([':ci_id' => $ciId]);
+        $stmt->execute([
+            ':parent_ci_id' => $ciId,
+            ':child_ci_id'  => $ciId,
+        ]);
 
         $relationships = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
