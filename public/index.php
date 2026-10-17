@@ -6,6 +6,7 @@ use App\Core\ClockInterface;
 use App\Core\Container;
 use App\Core\Database;
 use App\Core\Env;
+use App\Core\EventDispatcher;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Router;
@@ -32,6 +33,10 @@ error_reporting(E_ALL);
 $container = Container::getInstance();
 $container->singleton(PDO::class, static fn(): PDO => Database::getConnection());
 $container->singleton(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
+$container->singleton(
+    EventDispatcher::class,
+    static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
+);
 
 // 4. Gehärtete Session starten & initiales CSRF-Token sicherstellen
 Session::start();

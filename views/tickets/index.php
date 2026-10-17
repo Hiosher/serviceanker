@@ -111,6 +111,7 @@ use App\Enums\TicketType;
                     <th>Betreff &amp; Kategorie</th>
                     <th>Priorität</th>
                     <th>Status</th>
+                    <th>Netto-SLA-Ziel</th>
                     <th>Melder</th>
                     <th>Bearbeiter</th>
                     <th>Erstellt (Lokal)</th>
@@ -120,7 +121,7 @@ use App\Enums\TicketType;
             <tbody>
                 <?php if ($tickets === []): ?>
                     <tr>
-                        <td colspan="9" class="text-center text-muted" style="padding:2rem;">
+                        <td colspan="10" class="text-center text-muted" style="padding:2rem;">
                             Keine Tickets für die gewählten Filterkriterien gefunden.
                         </td>
                     </tr>
@@ -155,6 +156,19 @@ use App\Enums\TicketType;
                             </td>
                             <td>
                                 <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
+                            </td>
+                            <td class="text-mono" style="font-size:0.78rem;">
+                                <?php if ($ticket->slaBreachedAt !== null): ?>
+                                    <span class="badge badge-danger">🚨 SLA Verletzt</span>
+                                <?php elseif ($ticket->isSlaPaused()): ?>
+                                    <span class="badge badge-warning">⏸ SLA Pausiert</span>
+                                <?php elseif ($ticket->slaWarningSentAt !== null): ?>
+                                    <span class="badge badge-warning">⚠️ &ge;80% Vorwarnung</span>
+                                <?php elseif ($ticket->resolutionDueAt !== null): ?>
+                                    <?= e(\App\Core\View::formatLocal($ticket->resolutionDueAt, 'd.m.Y H:i')) ?>
+                                <?php else: ?>
+                                    –
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?= e($ticket->requesterName) ?>

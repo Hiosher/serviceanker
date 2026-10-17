@@ -1,0 +1,122 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Events\Listeners;
+
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\TicketStatus;
+use App\Events\Contracts\EventListenerInterface;
+use App\Events\TicketCreatedEvent;
+use App\Repositories\SlaRepository;
+use App\Repositories\TicketRepository;
+use App\Services\AuditLoggerService;
+use App\Services\PriorityMatrixService;
+
+/**
+ * Observer-Listener (Meilenstein 3):
+ * Reagiert auf TicketCreatedEvent:
+ * 1. Ermittelt das passende SLA-Profil über die PriorityMatrixService und berechnet
+ *    die Netto-Reaktions- und Lösungsfristen (first_response_due_at, resolution_due_at).
+ * 2. Wertet aktive Routing-Regeln (routing_rules) aus, weist das Ticket bei Treffern
+ *    automatisch dem zuständigen Fach-Agenten zu und generiert parallele Sub-Tasks
+ *    (z.B. AD-Konto, Hardware, Schlüsselkarte beim Mitarbeiter-Onboarding).
+ */
+final readonly class StartSlaTimerListener implements EventListenerInterface
+{
+    public function __construct(
+        private PriorityMatrixService $priorityMatrix,
+        private TicketRepository $ticketRepository,
+        private SlaRepository $slaRepository,
+        private AuditLoggerService $auditLogger,
+    ) {}
+
+    public function handle(object $event): void
+    {
+        if (!$event instanceof TicketCreatedEvent) {
+            return;
+        }
+
+        $ticket = $event->ticket;
+
+        // 1. SLA-Profil & Netto-Fristen auf Basis von Impact x Urgency berechnen
+        $calculation = $this->priorityMatrix->determinePriorityAndSla(
+            impact:           $ticket->impact,
+            urgency:          $ticket->urgency,
+            referenceTimeUtc: $ticket->createdAt,
+        );
+
+        $this->ticketRepository->updateSlaTimers(
+            ticketId:             $ticket->id,
+            slaProfileId:         $calculation->slaProfile?->id,
+            firstResponseDueAtUtc: $calculation->firstResponseDueAt,
+            resolutionDueAtUtc:   $calculation->resolutionDueAt,
+            nowUtc:               $event->occurredAt,
+        );
+
+        // 2. Event-gesteuertes Regel-Routing & automatische Sub-Task-Generierung prüfen
+        $catalogSlug = null;
+        if ($ticket->catalogItemId !== null) {
+            $catalogItem = $this->ticketRepository->findCatalogItemById($ticket->catalogItemId);
+            $catalogSlug = $catalogItem?->slug;
+        }
+
+        $rules = $this->slaRepository->findActiveRoutingRules();
+        foreach ($rules as $rule) {
+            $matchesCatalog  = $rule->matchCatalogSlug !== null && $rule->matchCatalogSlug === $catalogSlug;
+            $matchesCategory = $rule->matchCategory !== null
+                && $rule->matchCatalogSlug === null
+                && strcasecmp($rule->matchCategory, $ticket->category) === 0;
+
+            if (!$matchesCatalog && !$matchesCategory) {
+                continue;
+            }
+
+            $routedAgentId = null;
+            if ($ticket->assignedAgentId === null && $rule->targetAgentId !== null) {
+                $currentTicket = $this->ticketRepository->findById($ticket->id);
+                if ($currentTicket !== null) {
+                    $this->ticketRepository->updateAssignmentWithOptimisticLock(
+                        ticketId:        $currentTicket->id,
+                        assignedAgentId: $rule->targetAgentId,
+                        newStatus:       TicketStatus::ASSIGNED,
+                        expectedVersion: $currentTicket->version,
+                        nowUtc:          $event->occurredAt,
+                    );
+                    $routedAgentId = $rule->targetAgentId;
+                }
+            }
+
+            $createdSubtasks = [];
+            foreach ($rule->subtaskTemplates as $tpl) {
+                $this->slaRepository->insertSubtask(
+                    ticketId:      $ticket->id,
+                    title:         $tpl['title'],
+                    assignedGroup: $tpl['assigned_group'],
+                    nowUtc:        $event->occurredAt,
+                );
+                $createdSubtasks[] = $tpl['title'] . ' (' . $tpl['assigned_group'] . ')';
+            }
+
+            if ($routedAgentId !== null || $createdSubtasks !== []) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $event->actorUserId,
+                    entityType:  'ticket',
+                    entityId:    $ticket->id,
+                    action:      'workflow_rule_applied',
+                    oldValues:   null,
+                    newValues:   [
+                        'rule_name'          => $rule->name,
+                        'auto_assigned_to'   => $rule->targetAgentName ?? $routedAgentId,
+                        'generated_subtasks' => $createdSubtasks,
+                        'sla_profile'        => $calculation->slaProfile?->name,
+                    ],
+                    ipAddress:   $event->ipAddress,
+                    userAgent:   $event->userAgent,
+                ));
+            }
+
+            // Erste passende Regel nach Prioritätsreihenfolge anwenden
+            break;
+        }
+    }
+}

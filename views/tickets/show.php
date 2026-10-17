@@ -188,8 +188,104 @@ if ($catalogItem !== null) {
             </section>
         </div>
 
-        <!-- Rechte Seitenleiste: Metadaten, State-Machine-Aktionen, Zuweisung & Dateianhänge -->
+        <!-- Rechte Seitenleiste: Netto-SLA-Monitor, Sub-Tasks, Metadaten, State-Machine-Aktionen, Zuweisung & Dateianhänge -->
         <aside class="form-stack">
+            <?php if (isset($slaMetrics)): ?>
+                <section class="card">
+                    <div class="card-header flex-between">
+                        <div>
+                            <h2>⏱️ Netto-SLA-Monitor</h2>
+                            <p class="text-muted"><?= e($slaMetrics->profile !== null ? $slaMetrics->profile->name : ($ticket->slaProfileName ?? 'Standard-SLA')) ?></p>
+                        </div>
+                        <span class="badge <?= e($slaMetrics->status->badgeClass()) ?>">
+                            <?= e($slaMetrics->status->label()) ?>
+                        </span>
+                    </div>
+
+                    <div style="margin-bottom:0.8rem;">
+                        <div class="flex-between" style="font-size:0.82rem;margin-bottom:0.25rem;">
+                            <span>Netto-Lösungszeit verbraucht</span>
+                            <strong class="text-mono"><?= e($slaMetrics->consumedPercentage) ?>%</strong>
+                        </div>
+                        <div style="background:var(--border-color);border-radius:999px;height:8px;overflow:hidden;">
+                            <div style="width:<?= e(min(100, (int) round($slaMetrics->consumedPercentage))) ?>%;height:100%;background:<?= $slaMetrics->status === \App\Enums\SlaStatus::BREACHED ? 'var(--color-danger, #dc2626)' : ($slaMetrics->status === \App\Enums\SlaStatus::WARNING ? 'var(--color-warning, #d97706)' : 'var(--color-primary, #2563eb)') ?>;"></div>
+                        </div>
+                    </div>
+
+                    <dl class="meta-list">
+                        <dt>Reaktionsziel (UTC/Lokal)</dt>
+                        <dd class="text-mono">
+                            <?= $slaMetrics->firstResponseDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->firstResponseDueAt, 'd.m.Y H:i')) : '–' ?>
+                        </dd>
+
+                        <dt>Lösungsziel (Netto)</dt>
+                        <dd class="text-mono">
+                            <strong><?= $slaMetrics->resolutionDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->resolutionDueAt, 'd.m.Y H:i')) : '–' ?></strong>
+                        </dd>
+
+                        <dt>Verstrichene Netto-Zeit</dt>
+                        <dd class="text-mono"><?= e($slaMetrics->formattedElapsedBusinessTime()) ?></dd>
+
+                        <dt>Restzeit (Netto)</dt>
+                        <dd class="text-mono"><?= e($slaMetrics->formattedRemainingBusinessTime()) ?></dd>
+
+                        <dt>Pausierte Zeit (Pending)</dt>
+                        <dd class="text-mono"><?= e($slaMetrics->formattedTotalPausedTime()) ?> <?= $slaMetrics->isPaused ? '(⏸ aktiv)' : '' ?></dd>
+                    </dl>
+
+                    <?php if (!empty($slaPauses)): ?>
+                        <hr style="border:0;border-top:1px solid var(--border-color);margin:0.8rem 0;">
+                        <div style="font-size:0.8rem;">
+                            <strong>SLA-Pausen-Historie (Stop-Watch):</strong>
+                            <ul style="margin:0.35rem 0 0 1rem;padding:0;">
+                                <?php foreach ($slaPauses as $pause): ?>
+                                    <li>
+                                        <code><?= e($pause->pauseStatus->value) ?></code>:
+                                        <?= e(\App\Core\View::formatLocal($pause->startedAt, 'd.m. H:i')) ?>
+                                        &rarr;
+                                        <?= $pause->endedAt !== null ? e(\App\Core\View::formatLocal($pause->endedAt, 'd.m. H:i')) . ' (' . e($pause->formattedNetDuration()) . ')' : '<em>läuft</em>' ?>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
+
+            <?php if (!empty($subtasks)): ?>
+                <section class="card">
+                    <div class="card-header">
+                        <h2>📋 Parallele Workflow-Subtasks (<?= e(count($subtasks)) ?>)</h2>
+                        <p class="text-muted">Automatisch erzeugt durch Event-Dispatcher</p>
+                    </div>
+                    <div class="form-stack" style="gap:0.5rem;">
+                        <?php foreach ($subtasks as $subtask): ?>
+                            <div class="custom-field-item flex-between" style="align-items:center;">
+                                <div>
+                                    <div style="<?= $subtask->isCompleted ? 'text-decoration:line-through;opacity:0.75;' : 'font-weight:600;' ?>">
+                                        <?= $subtask->isCompleted ? '✅' : '⬜' ?> <?= e($subtask->title) ?>
+                                    </div>
+                                    <div class="text-muted" style="font-size:0.75rem;">
+                                        Team: <strong><?= e($subtask->assignedGroup) ?></strong>
+                                        <?php if ($subtask->completedByUserName !== null): ?>
+                                            &bull; Erledigt von <?= e($subtask->completedByUserName) ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php if ($currentRole->isStaff()): ?>
+                                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/subtasks/<?= e($subtask->id) ?>/toggle">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <button type="submit" class="btn btn-outline btn-sm">
+                                            <?= $subtask->isCompleted ? 'Öffnen' : 'Erledigen' ?>
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+            <?php endif; ?>
+
             <section class="card">
                 <div class="card-header">
                     <h2>Prozess- &amp; Klassifizierungsdaten</h2>
@@ -219,6 +315,45 @@ if ($catalogItem !== null) {
                     <dt>Letzte Aktualisierung</dt>
                     <dd class="text-mono"><?= e(\App\Core\View::formatLocal($ticket->updatedAt, 'd.m.Y H:i:s')) ?></dd>
                 </dl>
+
+                <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
+                    <hr style="border:0;border-top:1px solid var(--border-color);margin:1rem 0;">
+                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/priority" class="form-stack">
+                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                        <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                        <h3 style="font-size:0.9rem;margin:0;">Prioritätsmatrix &amp; SLA neu berechnen</h3>
+
+                        <div class="form-group">
+                            <label for="override-impact">Auswirkung (Impact)</label>
+                            <select id="override-impact" name="impact" class="form-control">
+                                <?php foreach ($impacts as $imp): ?>
+                                    <option value="<?= e($imp->value) ?>" <?= $ticket->impact === $imp ? 'selected' : '' ?>>
+                                        <?= e($imp->label()) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="override-urgency">Dringlichkeit (Urgency)</label>
+                            <select id="override-urgency" name="urgency" class="form-control">
+                                <?php foreach ($urgencies as $urg): ?>
+                                    <option value="<?= e($urg->value) ?>" <?= $ticket->urgency === $urg ? 'selected' : '' ?>>
+                                        <?= e($urg->label()) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="override-reason">Revisionssichere Begründung (Pflicht) *</label>
+                            <input type="text" id="override-reason" name="reason" class="form-control"
+                                   placeholder="z.B. Ganze Abteilung betroffen..." required minlength="5">
+                        </div>
+
+                        <button type="submit" class="btn btn-outline btn-sm btn-block">Matrix &amp; SLA-Ziele aktualisieren</button>
+                    </form>
+                <?php endif; ?>
             </section>
 
             <?php if (!$currentRole->isReadOnly() && $allowedNextStatuses !== []): ?>

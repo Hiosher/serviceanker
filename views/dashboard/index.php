@@ -66,14 +66,15 @@ $stats       = $ticketStats ?? ['total' => 0, 'open_incidents' => 0, 'open_reque
 
     <section class="card">
         <div class="card-header">
-            <h2>Systemstatus (Meilenstein 1 &amp; 2)</h2>
+            <h2>Systemstatus (Meilenstein 1 bis 3)</h2>
         </div>
         <ul class="check-list">
             <li>✅ Strikte Trennung Incident vs. Service Request inkl. JSON-Schema-Validierung</li>
             <li>✅ Rollenbasierte ITIL State Machine mit Pflichtfeldprüfung (Lösungstext)</li>
-            <li>✅ Öffentliche Kundenkommunikation vs. geschützte interne Agenten-Notizen</li>
-            <li>✅ Sicheres Dateianhang-Management (Magic-Byte-Prüfung &amp; UUID außerhalb Webroot)</li>
-            <li>✅ Agent Collision Detection via Fetch-Heartbeat &amp; Optimistic Locking (HTTP 409)</li>
+            <li>✅ Prioritätsmatrix (Impact &times; Urgency) &amp; automatische SLA-Profil-Zuweisung</li>
+            <li>✅ Netto-SLA-Engine mit Geschäftszeiten, Feiertagskalender &amp; Stop-Watch-Pausen</li>
+            <li>✅ Event-Dispatcher für Auto-Routing, parallele Sub-Tasks &amp; Child-Ticket-Vererbung</li>
+            <li>✅ IMAP-E-Mail-Ingest (mit Loop-Protection) &amp; asynchrone SMTP-Versand-Queue</li>
         </ul>
     </section>
 </div>

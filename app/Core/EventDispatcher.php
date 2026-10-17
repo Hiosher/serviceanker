@@ -1,0 +1,91 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+use App\Events\Contracts\EventListenerInterface;
+use App\Events\Listeners\CloseChildTicketsListener;
+use App\Events\Listeners\PauseSlaOnPendingListener;
+use App\Events\Listeners\QueueNotificationMailListener;
+use App\Events\Listeners\StartSlaTimerListener;
+use App\Events\TicketCreatedEvent;
+use App\Events\TicketStatusChangedEvent;
+
+/**
+ * Zentraler Event-Dispatcher nach dem Observer-Pattern (Meilenstein 3 / Architekturregel 7).
+ * Entkoppelt Kernprozesse im Service-Layer von Folgeaktionen (SLA-Timer-Start,
+ * SLA-Pausen-Steuerung, Sub-Task-Generierung, Child-Ticket-Vererbung, Mail-Queueing).
+ */
+final class EventDispatcher
+{
+    /**
+     * @var array<class-string, list<EventListenerInterface|callable|class-string<EventListenerInterface>>>
+     */
+    private array $listeners = [];
+
+    public function __construct(
+        private readonly ?Container $container = null,
+    ) {}
+
+    public static function createWithDefaultListeners(Container $container): self
+    {
+        $dispatcher = new self($container);
+
+        $dispatcher->listen(TicketCreatedEvent::class, StartSlaTimerListener::class);
+        $dispatcher->listen(TicketCreatedEvent::class, QueueNotificationMailListener::class);
+
+        $dispatcher->listen(TicketStatusChangedEvent::class, PauseSlaOnPendingListener::class);
+        $dispatcher->listen(TicketStatusChangedEvent::class, CloseChildTicketsListener::class);
+        $dispatcher->listen(TicketStatusChangedEvent::class, QueueNotificationMailListener::class);
+
+        return $dispatcher;
+    }
+
+    /**
+     * Registriert einen Listener für eine bestimmte Event-Klasse.
+     *
+     * @param class-string $eventClass
+     * @param EventListenerInterface|callable(object):void|class-string<EventListenerInterface> $listener
+     */
+    public function listen(string $eventClass, EventListenerInterface|callable|string $listener): void
+    {
+        $this->listeners[$eventClass][] = $listener;
+    }
+
+    /**
+     * Feuert ein Domain-Event synchron an alle registrierten Listener.
+     */
+    public function dispatch(object $event): void
+    {
+        $eventClass = $event::class;
+        $registered = $this->listeners[$eventClass] ?? [];
+
+        foreach ($registered as $listener) {
+            if (is_string($listener)) {
+                $container = $this->container ?? Container::getInstance();
+                /** @var EventListenerInterface $instance */
+                $instance = $container->get($listener);
+                $instance->handle($event);
+                continue;
+            }
+
+            if ($listener instanceof EventListenerInterface) {
+                $listener->handle($event);
+                continue;
+            }
+
+            if (is_callable($listener)) {
+                $listener($event);
+            }
+        }
+    }
+
+    /**
+     * @param class-string $eventClass
+     * @return list<EventListenerInterface|callable|class-string<EventListenerInterface>>
+     */
+    public function getListenersForEvent(string $eventClass): array
+    {
+        return $this->listeners[$eventClass] ?? [];
+    }
+}

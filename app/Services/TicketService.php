@@ -4,28 +4,35 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\EventDispatcher;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\AssignTicketDto;
 use App\DTOs\ChangeTicketStatusDto;
 use App\DTOs\CreateIncidentDto;
 use App\DTOs\CreateServiceRequestDto;
+use App\DTOs\OverrideTicketPriorityDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SlaMetricsDto;
 use App\DTOs\TicketFilterDto;
 use App\DTOs\TicketHeartbeatDto;
-use App\Enums\Priority;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\UserRole;
+use App\Events\TicketCreatedEvent;
+use App\Events\TicketStatusChangedEvent;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ServiceCatalogItem;
+use App\Models\SlaPause;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
 use App\Models\TicketLock;
+use App\Models\TicketSubtask;
 use App\Models\User;
+use App\Repositories\SlaRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use PDO;
@@ -33,10 +40,10 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Zentraler ITIL-v4 Ticketing-Service (Meilenstein 2).
+ * Zentraler ITIL-v4 Ticketing-Service (Meilenstein 2 & 3).
  * Kapselt Incident Management, Service Request Fulfillment (inkl. JSON-Schema-Validierung),
- * State-Machine-Übergänge, öffentliche vs. interne Kommunikation, Dateianhänge,
- * Optimistic Locking und Agent Collision Detection.
+ * State-Machine-Übergänge, Prioritäts-Matrix & Netto-SLA-Steuerung, Event-Dispatching,
+ * öffentliche vs. interne Kommunikation, Dateianhänge, Optimistic Locking und Agent Collision Detection.
  *
  * Alle zustandsändernden Operationen laufen atomar mit dem Audit-Log in einer DB-Transaktion (Architekturregel 5).
  */
@@ -48,10 +55,14 @@ final readonly class TicketService
         private PDO $pdo,
         private TicketRepository $ticketRepository,
         private UserRepository $userRepository,
+        private SlaRepository $slaRepository,
         private TicketStateMachine $stateMachine,
         private ServiceCatalogValidator $catalogValidator,
+        private PriorityMatrixService $priorityMatrix,
+        private SlaCalculatorService $slaCalculator,
         private AttachmentService $attachmentService,
         private AuditLoggerService $auditLogger,
+        private EventDispatcher $eventDispatcher,
         private ClockInterface $clock,
     ) {}
 
@@ -110,15 +121,18 @@ final readonly class TicketService
     }
 
     /**
-     * Lädt alle Details eines Tickets und filtert interne Agenten-Notizen sowie interne Anhänge
-     * für Nicht-Staff-Rollen (Requester / Approver) strikt heraus.
+     * Lädt alle Details eines Tickets (inkl. Netto-SLA-Metriken, SLA-Pausen und generierten Sub-Tasks)
+     * und filtert interne Agenten-Notizen sowie interne Anhänge für Nicht-Staff-Rollen strikt heraus.
      *
      * @return array{
      *     ticket: Ticket,
      *     catalogItem: ?ServiceCatalogItem,
      *     comments: list<TicketComment>,
      *     attachments: list<TicketAttachment>,
-     *     allowedNextStatuses: list<TicketStatus>
+     *     allowedNextStatuses: list<TicketStatus>,
+     *     slaMetrics: SlaMetricsDto,
+     *     slaPauses: list<SlaPause>,
+     *     subtasks: list<TicketSubtask>
      * }
      */
     public function getTicketDetailsForUser(
@@ -142,17 +156,25 @@ final readonly class TicketService
             ? $this->ticketRepository->findCatalogItemById($ticket->catalogItemId)
             : null;
 
+        $slaPauses  = $this->slaRepository->findPausesByTicketId($ticket->id);
+        $slaMetrics = $this->slaCalculator->evaluateTicketSla($ticket, null, $slaPauses);
+        $subtasks   = $this->slaRepository->findSubtasksByTicketId($ticket->id);
+
         return [
             'ticket'              => $ticket,
             'catalogItem'         => $catalogItem,
             'comments'            => $this->ticketRepository->findCommentsByTicketId($ticket->id, $canSeeInternal),
             'attachments'         => $this->ticketRepository->findAttachmentsByTicketId($ticket->id, $canSeeInternal),
             'allowedNextStatuses' => $this->stateMachine->allowedNextStatuses($ticket->status, $viewerRole),
+            'slaMetrics'          => $slaMetrics,
+            'slaPauses'           => $slaPauses,
+            'subtasks'            => $subtasks,
         ];
     }
 
     /**
-     * Erstellt ein neues Incident-Ticket (Störungsmeldung) atomar inkl. Dateianhang und Audit-Log.
+     * Erstellt ein neues Incident-Ticket (Störungsmeldung) atomar inkl. Prioritäts-Matrix,
+     * SLA-Timer-Start, Event-Dispatching, Dateianhang und Audit-Log.
      */
     public function createIncident(CreateIncidentDto $dto): Ticket
     {
@@ -175,7 +197,7 @@ final readonly class TicketService
             throw new ValidationException(reset($errors), $errors);
         }
 
-        $priority = Priority::fromImpactAndUrgency($dto->impact, $dto->urgency);
+        $priority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
         $now      = $this->clock->now();
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
 
@@ -233,6 +255,15 @@ final readonly class TicketService
                 userAgent:   $dto->userAgent,
             ));
 
+            $createdTicket = $this->requireTicketById($ticketId);
+            $this->eventDispatcher->dispatch(new TicketCreatedEvent(
+                ticket:      $createdTicket,
+                actorUserId: $dto->requesterId,
+                occurredAt:  $now,
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
             $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -249,7 +280,7 @@ final readonly class TicketService
 
     /**
      * Erstellt einen neuen Service Request auf Basis eines Service-Katalog-Eintrags
-     * inklusive JSON-Schema-Validierung der dynamischen Zusatzfelder.
+     * inklusive JSON-Schema-Validierung, Prioritäts-Matrix, SLA-Timer-Start und Sub-Task-Generierung.
      */
     public function createServiceRequest(CreateServiceRequestDto $dto): Ticket
     {
@@ -279,7 +310,7 @@ final readonly class TicketService
         $validatedCustomFields = $this->catalogValidator->validateAndNormalize($catalogItem, $dto->customFields);
 
         $impact   = $catalogItem->defaultImpact;
-        $priority = Priority::fromImpactAndUrgency($impact, $dto->urgency);
+        $priority = $this->priorityMatrix->calculatePriority($impact, $dto->urgency);
         $now      = $this->clock->now();
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
 
@@ -336,6 +367,15 @@ final readonly class TicketService
                 userAgent:   $dto->userAgent,
             ));
 
+            $createdTicket = $this->requireTicketById($ticketId);
+            $this->eventDispatcher->dispatch(new TicketCreatedEvent(
+                ticket:      $createdTicket,
+                actorUserId: $dto->requesterId,
+                occurredAt:  $now,
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
             $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -352,7 +392,8 @@ final readonly class TicketService
 
     /**
      * Führt einen Statuswechsel über die TicketStateMachine unter Prüfung von Pflichtfeldern
-     * und Optimistic Locking durch und protokolliert ihn atomar im Audit-Log.
+     * und Optimistic Locking durch, feuert TicketStatusChangedEvent (SLA-Pause, Child-Vererbung, Mail-Queue)
+     * und protokolliert alles atomar in derselben DB-Transaktion.
      */
     public function changeStatus(ChangeTicketStatusDto $dto): Ticket
     {
@@ -442,6 +483,18 @@ final readonly class TicketService
                 userAgent:   $dto->userAgent,
             ));
 
+            $updatedTicket = $this->requireTicketById($ticket->id);
+            $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
+                ticket:         $updatedTicket,
+                previousStatus: $ticket->status,
+                newStatus:      $dto->targetStatus,
+                actorUserId:    $dto->actorUserId,
+                comment:        $cleanComment !== '' ? $cleanComment : null,
+                occurredAt:     $now,
+                ipAddress:      $dto->ipAddress,
+                userAgent:      $dto->userAgent,
+            ));
+
             $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -451,6 +504,162 @@ final readonly class TicketService
         }
 
         return $this->requireTicketById($ticket->id);
+    }
+
+    /**
+     * Übersteuert Auswirkung (Impact), Dringlichkeit (Urgency) sowie das resultierende
+     * SLA-Profil mit Pflichtbegründung (Berechtigung sla.override) unter Optimistic Locking.
+     */
+    public function overridePriorityAndSla(OverrideTicketPriorityDto $dto): Ticket
+    {
+        if (!$dto->actorRole->isStaff()) {
+            throw new AuthorizationException('Nur berechtigte IT-Verantwortliche dürfen die Prioritäts-Matrix übersteuern.');
+        }
+
+        $reason = trim($dto->reason);
+        if (strlen($reason) < 10) {
+            throw new ValidationException('Für eine SLA-/Prioritäts-Übersteuerung ist eine revisionssichere Pflichtbegründung (mindestens 10 Zeichen) erforderlich.');
+        }
+
+        $ticket      = $this->requireTicketById($dto->ticketId);
+        $now         = $this->clock->now();
+        $calculation = $this->priorityMatrix->determinePriorityAndSla(
+            impact:           $dto->impact,
+            urgency:          $dto->urgency,
+            referenceTimeUtc: $ticket->createdAt,
+        );
+
+        $newResolutionDueAt = $calculation->resolutionDueAt;
+        if ($newResolutionDueAt !== null && $calculation->slaProfile !== null && $ticket->slaPausedSeconds > 0) {
+            $holidays = $this->slaRepository->findHolidaysByCalendar($calculation->slaProfile->calendarCode);
+            $newResolutionDueAt = $this->slaCalculator->addNetBusinessSeconds(
+                startUtc:        $newResolutionDueAt,
+                netSecondsToAdd: $ticket->slaPausedSeconds,
+                profile:         $calculation->slaProfile,
+                holidays:        $holidays,
+            );
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $updated = $this->ticketRepository->updatePriorityAndSlaWithOptimisticLock(
+                ticketId:             $ticket->id,
+                impact:               $dto->impact,
+                urgency:              $dto->urgency,
+                priority:             $calculation->priority,
+                slaProfileId:         $calculation->slaProfile?->id,
+                firstResponseDueAtUtc: $calculation->firstResponseDueAt,
+                resolutionDueAtUtc:   $newResolutionDueAt,
+                expectedVersion:      $dto->expectedVersion,
+                nowUtc:               $now,
+            );
+
+            if (!$updated) {
+                throw new ConflictException(
+                    'Bearbeitungskonflikt (HTTP 409): Das Ticket wurde zwischenzeitlich von einem anderen Bearbeiter geändert.'
+                );
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'ticket',
+                entityId:    $ticket->id,
+                action:      'priority_sla_overridden',
+                oldValues:   [
+                    'impact'            => $ticket->impact->value,
+                    'urgency'           => $ticket->urgency->value,
+                    'priority'          => $ticket->priority->value,
+                    'sla_profile_id'    => $ticket->slaProfileId,
+                    'resolution_due_at' => $ticket->resolutionDueAt?->format('Y-m-d H:i:s'),
+                    'version'           => $ticket->version,
+                ],
+                newValues:   [
+                    'impact'            => $dto->impact->value,
+                    'urgency'           => $dto->urgency->value,
+                    'priority'          => $calculation->priority->value,
+                    'sla_profile_id'    => $calculation->slaProfile?->id,
+                    'sla_profile_name'  => $calculation->slaProfile?->name,
+                    'resolution_due_at' => $newResolutionDueAt?->format('Y-m-d H:i:s'),
+                    'reason'            => $reason,
+                    'version'           => $ticket->version + 1,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->requireTicketById($ticket->id);
+    }
+
+    /**
+     * Schaltet den Erledigungsstatus einer automatisch generierten Teilaufgabe (Sub-Task) um.
+     */
+    public function toggleSubtask(
+        int $ticketId,
+        int $subtaskId,
+        int $actorUserId,
+        UserRole $actorRole,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): TicketSubtask {
+        if (!$actorRole->isStaff()) {
+            throw new AuthorizationException('Nur IT-Service-Desk-Mitarbeiter dürfen Teilaufgaben (Sub-Tasks) abhaken.');
+        }
+
+        $ticket  = $this->requireTicketById($ticketId);
+        $subtask = $this->slaRepository->findSubtaskById($subtaskId);
+        if ($subtask === null || $subtask->ticketId !== $ticket->id) {
+            throw new NotFoundException('Die angeforderte Teilaufgabe existiert nicht.');
+        }
+
+        $newCompletedState = !$subtask->isCompleted;
+        $now               = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->slaRepository->updateSubtaskCompletion(
+                subtaskId:         $subtask->id,
+                isCompleted:       $newCompletedState,
+                completedByUserId: $actorUserId,
+                completedAtUtc:    $now,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'ticket',
+                entityId:    $ticket->id,
+                action:      'subtask_toggled',
+                oldValues:   [
+                    'subtask_id'   => $subtask->id,
+                    'is_completed' => $subtask->isCompleted,
+                ],
+                newValues:   [
+                    'subtask_id'     => $subtask->id,
+                    'title'          => $subtask->title,
+                    'assigned_group' => $subtask->assignedGroup,
+                    'is_completed'   => $newCompletedState,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->slaRepository->findSubtaskById($subtask->id)
+            ?? throw new RuntimeException('Aktualisierte Teilaufgabe konnte nicht geladen werden.');
     }
 
     /**
@@ -494,6 +703,10 @@ final readonly class TicketService
                 throw new ConflictException(
                     'Bearbeitungskonflikt (HTTP 409): Das Ticket wurde zwischenzeitlich von einem anderen Bearbeiter geändert.'
                 );
+            }
+
+            if ($ticket->firstRespondedAt === null && $dto->assignedAgentId !== null) {
+                $this->ticketRepository->markFirstResponded($ticket->id, $now);
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -577,6 +790,10 @@ final readonly class TicketService
                 );
             }
 
+            if ($dto->authorRole->isStaff() && !$dto->isInternal && $ticket->firstRespondedAt === null) {
+                $this->ticketRepository->markFirstResponded($ticket->id, $now);
+            }
+
             // Wenn der Kunde auf eine Rückfrage ("Warten auf Kunde") antwortet, wechselt das Ticket automatisch zurück in "In Bearbeitung"
             $autoResumed = false;
             if (
@@ -611,6 +828,20 @@ final readonly class TicketService
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
             ));
+
+            if ($autoResumed) {
+                $resumedTicket = $this->requireTicketById($ticket->id);
+                $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
+                    ticket:         $resumedTicket,
+                    previousStatus: TicketStatus::PENDING_CUSTOMER,
+                    newStatus:      TicketStatus::IN_PROGRESS,
+                    actorUserId:    $dto->authorId,
+                    comment:        $body,
+                    occurredAt:     $now,
+                    ipAddress:      $dto->ipAddress,
+                    userAgent:      $dto->userAgent,
+                ));
+            }
 
             $this->pdo->commit();
         } catch (Throwable $e) {

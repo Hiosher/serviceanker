@@ -78,10 +78,10 @@ ServiceAnker folgt einem erweiterten **Model-View-Controller (MVC)** Pattern, um
 * [x] Sicheres Dateianhang-Management (MIME-Validierung, Ablage außerhalb des Webroots) und *Agent Collision Detection* via Fetch-Heartbeat.
 
 ### Meilenstein 3: ITIL-Logik & Automatisierung
-* [ ] Prioritäts-Matrix ($\text{Impact} \times \text{Urgency}$) und automatische SLA-Profil-Zuweisung.
-* [ ] SLA-Kalkulations-Engine mit Geschäftszeiten, Feiertagskalendern und **SLA-Pause-Tracking** bei *Pending*-Status.
-* [ ] Event-Dispatcher (Observer-Pattern) für Regel-Routing und automatische Sub-Task-Generierung.
-* [ ] IMAP-Import (inkl. **Loop-Protection** & Thread-Matching) sowie asynchrone SMTP-Versand-Queue.
+* [x] Prioritäts-Matrix ($\text{Impact} \times \text{Urgency}$) und automatische SLA-Profil-Zuweisung.
+* [x] SLA-Kalkulations-Engine mit Geschäftszeiten, Feiertagskalendern und **SLA-Pause-Tracking** bei *Pending*-Status.
+* [x] Event-Dispatcher (Observer-Pattern) für Regel-Routing und automatische Sub-Task-Generierung.
+* [x] IMAP-Import (inkl. **Loop-Protection** & Thread-Matching) sowie asynchrone SMTP-Versand-Queue.
 
 ### Meilenstein 4: Service-Katalog, CMDB & Problem Management
 * [ ] Mehrstufige Approval-Workflows für Service Requests und Changes.

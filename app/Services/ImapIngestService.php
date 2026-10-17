@@ -1,0 +1,448 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\Env;
+use App\DTOs\AddTicketCommentDto;
+use App\DTOs\CreateIncidentDto;
+use App\DTOs\InboundEmailDto;
+use App\Enums\Impact;
+use App\Enums\TicketStatus;
+use App\Enums\Urgency;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Repositories\SlaRepository;
+use App\Repositories\TicketRepository;
+use App\Repositories\UserRepository;
+use DateTimeZone;
+
+/**
+ * Intelligentes IMAP-E-Mail-Gateway mit mehrstufiger Loop-Protection & Thread-Matching (Meilenstein 3).
+ *
+ * Funktionen:
+ * 1. Idempotente Duplikatprüfung anhand der RFC-5322 `Message-ID`.
+ * 2. Mehrstufiger Loop-Schutz (RFC 3834 `Auto-Submitted`, `Precedence`, `X-Auto-Response-Suppress`,
+ *    Mailer-Daemon/No-Reply-Filter sowie Rate-Limiting pro Absenderadresse gegen Mail-Stürme).
+ * 3. Intelligentes Thread-Matching über Ticket-Tags im Betreff (`[INC-2026-00001]`, `[SRQ-2026-00002]`)
+ *    oder `In-Reply-To` / `References` Header.
+ * 4. Automatische Anlage von Kommentaren (inkl. Auto-Resume aus `pending_customer`) oder neuen Incidents.
+ */
+final readonly class ImapIngestService
+{
+    private const RATE_LIMIT_WINDOW_MINUTES = 15;
+    private const RATE_LIMIT_MAX_EMAILS     = 5;
+
+    public function __construct(
+        private TicketService $ticketService,
+        private TicketRepository $ticketRepository,
+        private SlaRepository $slaRepository,
+        private UserRepository $userRepository,
+        private ClockInterface $clock,
+    ) {}
+
+    /**
+     * Prüft E-Mail-Header und Absender auf Auto-Responder / Out-of-Office / Mailinglisten,
+     * um Endlosschleifen zwischen Ticketsystemen zuverlässig zu verhindern.
+     *
+     * @param array<string, string> $headers
+     * @return array{suppressed: bool, reason: ?string}
+     */
+    public function evaluateLoopProtectionHeaders(
+        string $senderEmail,
+        string $subject,
+        array $headers,
+    ): array {
+        $normalizedHeaders = [];
+        foreach ($headers as $k => $v) {
+            $normalizedHeaders[strtolower(trim((string) $k))] = strtolower(trim((string) $v));
+        }
+
+        $cleanSender = strtolower(trim($senderEmail));
+        $ownFrom     = strtolower((string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'));
+
+        // 1. Eigene Systemadresse oder typische System-/Daemon-Absender blockieren
+        if (
+            $cleanSender === $ownFrom
+            || str_starts_with($cleanSender, 'mailer-daemon@')
+            || str_starts_with($cleanSender, 'postmaster@')
+            || str_starts_with($cleanSender, 'noreply@')
+            || str_starts_with($cleanSender, 'no-reply@')
+        ) {
+            return [
+                'suppressed' => true,
+                'reason'     => "System- oder No-Reply-Absenderadresse ({$cleanSender})",
+            ];
+        }
+
+        // 2. RFC 3834 Auto-Submitted Header prüfen (alles außer 'no' wird verworfen)
+        $autoSubmitted = $normalizedHeaders['auto-submitted'] ?? 'no';
+        if ($autoSubmitted !== '' && $autoSubmitted !== 'no') {
+            return [
+                'suppressed' => true,
+                'reason'     => "Header Auto-Submitted: {$autoSubmitted}",
+            ];
+        }
+
+        // 3. Precedence Header prüfen (bulk, junk, list, auto_reply)
+        $precedence = $normalizedHeaders['precedence'] ?? '';
+        if (in_array($precedence, ['bulk', 'junk', 'list', 'auto_reply'], true)) {
+            return [
+                'suppressed' => true,
+                'reason'     => "Header Precedence: {$precedence}",
+            ];
+        }
+
+        // 4. Microsoft Exchange / O365 X-Auto-Response-Suppress & X-Autoreply & X-Loop Header
+        $suppressHeader = $normalizedHeaders['x-auto-response-suppress'] ?? '';
+        if ($suppressHeader !== '' && $suppressHeader !== 'none') {
+            return [
+                'suppressed' => true,
+                'reason'     => "Header X-Auto-Response-Suppress: {$suppressHeader}",
+            ];
+        }
+
+        if (isset($normalizedHeaders['x-autoreply']) || isset($normalizedHeaders['x-loop'])) {
+            return [
+                'suppressed' => true,
+                'reason'     => 'Header X-Autoreply / X-Loop gesetzt',
+            ];
+        }
+
+        // 5. Out-of-Office Betreff-Erkennung bei leerem Return-Path
+        $returnPath = $normalizedHeaders['return-path'] ?? '';
+        if ($returnPath === '<>' || $returnPath === '') {
+            $lowerSubject = function_exists('mb_strtolower') ? mb_strtolower($subject) : strtolower($subject);
+            foreach (['out of office', 'abwesenheitsnotiz', 'automatische antwort', 'auto-reply', 'undeliverable'] as $pattern) {
+                if (str_contains($lowerSubject, $pattern)) {
+                    return [
+                        'suppressed' => true,
+                        'reason'     => "Null-Return-Path mit Auto-Responder-Betreff ({$pattern})",
+                    ];
+                }
+            }
+        }
+
+        return ['suppressed' => false, 'reason' => null];
+    }
+
+    /**
+     * Extrahiert eine Ticket-Referenznummer (z.B. INC-2026-00001 oder SRQ-2026-00002) aus dem Betreff.
+     */
+    public function extractTicketNumberFromSubject(string $subject): ?string
+    {
+        if (preg_match('/\b((?:INC|SRQ|CHG|PRB)-\d{4}-\d{5})\b/i', $subject, $matches) === 1) {
+            return strtoupper($matches[1]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Verarbeitet eine einzelne eingehende E-Mail (aus IMAP oder Test-Harness) idempotent.
+     *
+     * @return array{action: string, ticketId: ?int, reason: ?string}
+     */
+    public function processInboundEmail(InboundEmailDto $email): array
+    {
+        $nowUtc    = ($email->receivedAt ?? $this->clock->now())->setTimezone(new DateTimeZone('UTC'));
+        $messageId = trim($email->messageId) !== ''
+            ? trim($email->messageId)
+            : '<generated-' . hash('sha256', $email->fromEmail . '|' . $email->subject . '|' . $email->bodyText) . '@ingest>';
+
+        // 1. Idempotenz-Prüfung: Wurde diese Message-ID bereits verarbeitet?
+        if ($this->slaRepository->hasIngestedMessageId($messageId)) {
+            return [
+                'action'   => 'ignored_duplicate',
+                'ticketId' => null,
+                'reason'   => "Message-ID {$messageId} wurde bereits importiert.",
+            ];
+        }
+
+        // 2. Mehrstufige Header-Loop-Protection prüfen
+        $loopCheck = $this->evaluateLoopProtectionHeaders(
+            senderEmail: $email->fromEmail,
+            subject:     $email->subject,
+            headers:     $email->headers,
+        );
+
+        if ($loopCheck['suppressed']) {
+            $this->slaRepository->insertIngestLog(
+                messageId:         $messageId,
+                inReplyTo:         $email->inReplyTo,
+                senderEmail:       $email->fromEmail,
+                subject:           $email->subject,
+                ticketId:          null,
+                actionTaken:       'suppressed_loop_header',
+                suppressionReason: $loopCheck['reason'],
+                processedAtUtc:    $nowUtc,
+            );
+
+            return [
+                'action'   => 'suppressed_loop_header',
+                'ticketId' => null,
+                'reason'   => $loopCheck['reason'],
+            ];
+        }
+
+        // 3. Rate-Limiting pro Absenderadresse prüfen (Schutz vor Mail-Loops / Floods)
+        $windowStartUtc = $nowUtc->modify('-' . self::RATE_LIMIT_WINDOW_MINUTES . ' minutes');
+        $recentCount    = $this->slaRepository->countRecentIngestsBySender($email->fromEmail, $windowStartUtc);
+
+        if ($recentCount >= self::RATE_LIMIT_MAX_EMAILS) {
+            $reason = sprintf(
+                'Rate-Limit überschritten: >= %d E-Mails von %s innerhalb von %d Minuten',
+                self::RATE_LIMIT_MAX_EMAILS,
+                $email->fromEmail,
+                self::RATE_LIMIT_WINDOW_MINUTES
+            );
+
+            $this->slaRepository->insertIngestLog(
+                messageId:         $messageId,
+                inReplyTo:         $email->inReplyTo,
+                senderEmail:       $email->fromEmail,
+                subject:           $email->subject,
+                ticketId:          null,
+                actionTaken:       'suppressed_rate_limit',
+                suppressionReason: $reason,
+                processedAtUtc:    $nowUtc,
+            );
+
+            return [
+                'action'   => 'suppressed_rate_limit',
+                'ticketId' => null,
+                'reason'   => $reason,
+            ];
+        }
+
+        // 4. Absender einem bekannten Benutzer zuordnen (oder Fallback auf Standard-Requester)
+        $senderUser = $this->resolveSenderUser($email->fromEmail);
+
+        // 5. Thread-Matching: Bestehendes Ticket über Betreff-Tag oder In-Reply-To / References suchen
+        $matchedTicket = $this->matchExistingTicket($email);
+
+        $cleanBody = trim($email->bodyText);
+        if (strlen($cleanBody) < 10) {
+            $cleanBody = str_pad($cleanBody !== '' ? $cleanBody : 'E-Mail-Nachricht ohne Textkörper.', 12, '.');
+        }
+
+        // 6a. Wenn ein offenes Ticket gefunden wurde -> Öffentlichen Kommentar anhängen (inkl. Auto-Resume aus Pending)
+        if ($matchedTicket !== null && $matchedTicket->status !== TicketStatus::CLOSED) {
+            $this->ticketService->addComment(new AddTicketCommentDto(
+                ticketId:   $matchedTicket->id,
+                authorId:   $senderUser->id,
+                authorRole: $senderUser->role,
+                body:       "[E-Mail-Antwort von {$email->fromEmail}]\n\n" . $cleanBody,
+                isInternal: false,
+                attachment: null,
+                ipAddress:  '127.0.0.1',
+                userAgent:  'CLI/ImapIngestService',
+            ));
+
+            $this->slaRepository->insertIngestLog(
+                messageId:         $messageId,
+                inReplyTo:         $email->inReplyTo,
+                senderEmail:       $email->fromEmail,
+                subject:           $email->subject,
+                ticketId:          $matchedTicket->id,
+                actionTaken:       'comment_added',
+                suppressionReason: null,
+                processedAtUtc:    $nowUtc,
+            );
+
+            return [
+                'action'   => 'comment_added',
+                'ticketId' => $matchedTicket->id,
+                'reason'   => null,
+            ];
+        }
+
+        // 6b. Kein offenes Ticket gefunden -> Neues Incident-Ticket eröffnen
+        $cleanSubject = trim($email->subject);
+        if (strlen($cleanSubject) < 5) {
+            $cleanSubject = 'E-Mail-Störungsmeldung: ' . ($cleanSubject !== '' ? $cleanSubject : 'Ohne Betreff');
+        }
+
+        $ticket = $this->ticketService->createIncident(new CreateIncidentDto(
+            title:       function_exists('mb_substr') ? mb_substr($cleanSubject, 0, 250) : substr($cleanSubject, 0, 250),
+            description: "[E-Mail-Import von {$email->fromName} <{$email->fromEmail}>]\n\n" . $cleanBody,
+            category:    'E-Mail & Kommunikation',
+            impact:      Impact::MEDIUM,
+            urgency:     Urgency::MEDIUM,
+            requesterId: $senderUser->id,
+            attachment:  null,
+            ipAddress:   '127.0.0.1',
+            userAgent:   'CLI/ImapIngestService',
+        ));
+
+        $this->ticketRepository->updateExternalMessageId($ticket->id, $messageId);
+
+        $this->slaRepository->insertIngestLog(
+            messageId:         $messageId,
+            inReplyTo:         $email->inReplyTo,
+            senderEmail:       $email->fromEmail,
+            subject:           $email->subject,
+            ticketId:          $ticket->id,
+            actionTaken:       'ticket_created',
+            suppressionReason: null,
+            processedAtUtc:    $nowUtc,
+        );
+
+        return [
+            'action'   => 'ticket_created',
+            'ticketId' => $ticket->id,
+            'reason'   => null,
+        ];
+    }
+
+    /**
+     * Ruft ungelesene E-Mails über die PHP-IMAP-Extension ab (falls IMAP_HOST in .env konfiguriert ist).
+     *
+     * @return array{polled: int, created: int, commented: int, suppressed: int}
+     */
+    public function pollMailbox(): array
+    {
+        $imapHost = trim((string) Env::get('IMAP_HOST', ''));
+        $imapUser = trim((string) Env::get('IMAP_USERNAME', ''));
+        $imapPass = (string) Env::get('IMAP_PASSWORD', '');
+        $imapPort = (int) Env::get('IMAP_PORT', '143');
+        $imapFlags = trim((string) Env::get('IMAP_FLAGS', '/imap/notls'));
+
+        if ($imapHost === '' || $imapUser === '' || !function_exists('imap_open')) {
+            return ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
+        }
+
+        $mailbox = sprintf('{%s:%d%s}INBOX', $imapHost, $imapPort, $imapFlags);
+        $inbox   = @imap_open($mailbox, $imapUser, $imapPass);
+        if ($inbox === false) {
+            return ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
+        }
+
+        $polled     = 0;
+        $created    = 0;
+        $commented  = 0;
+        $suppressed = 0;
+
+        try {
+            $msgNumbers = imap_search($inbox, 'UNSEEN') ?: [];
+            foreach ($msgNumbers as $msgNum) {
+                $polled++;
+                $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
+                $overview   = imap_headerinfo($inbox, (int) $msgNum);
+                $body       = (string) imap_fetchbody($inbox, (int) $msgNum, '1');
+
+                $parsedHeaders = $this->parseRawHeaderLines($rawHeaders);
+                $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
+                    ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
+                    : 'requester@serviceanker.local';
+                $fromName      = isset($overview->from[0]->personal)
+                    ? imap_utf8((string) $overview->from[0]->personal)
+                    : $fromEmail;
+                $subject       = isset($overview->subject)
+                    ? imap_utf8((string) $overview->subject)
+                    : 'E-Mail-Meldung';
+                $messageId     = (string) ($overview->message_id ?? ('<imap-' . $msgNum . '-' . time() . '@local>'));
+                $inReplyTo     = isset($overview->in_reply_to) ? (string) $overview->in_reply_to : null;
+                $references    = isset($overview->references) ? (string) $overview->references : null;
+
+                $result = $this->processInboundEmail(new InboundEmailDto(
+                    messageId:  $messageId,
+                    inReplyTo:  $inReplyTo,
+                    references: $references,
+                    fromEmail:  $fromEmail,
+                    fromName:   $fromName,
+                    subject:    $subject,
+                    bodyText:   quoted_printable_decode($body),
+                    headers:    $parsedHeaders,
+                ));
+
+                if ($result['action'] === 'ticket_created') {
+                    $created++;
+                } elseif ($result['action'] === 'comment_added') {
+                    $commented++;
+                } else {
+                    $suppressed++;
+                }
+
+                imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
+            }
+        } finally {
+            imap_close($inbox);
+        }
+
+        return [
+            'polled'     => $polled,
+            'created'    => $created,
+            'commented'  => $commented,
+            'suppressed' => $suppressed,
+        ];
+    }
+
+    private function matchExistingTicket(InboundEmailDto $email): ?Ticket
+    {
+        // 1. Primäres Matching über Ticket-Tag im Betreff (z.B. [INC-2026-00001] oder SRQ-2026-00002)
+        $ticketNumber = $this->extractTicketNumberFromSubject($email->subject);
+        if ($ticketNumber !== null) {
+            $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
+            if ($ticket !== null) {
+                return $ticket;
+            }
+        }
+
+        // 2. Sekundäres Matching über In-Reply-To Header
+        if ($email->inReplyTo !== null && trim($email->inReplyTo) !== '') {
+            $ticketId = $this->slaRepository->findTicketIdByMessageReference($email->inReplyTo);
+            if ($ticketId !== null) {
+                return $this->ticketRepository->findById($ticketId);
+            }
+        }
+
+        // 3. Tertiäres Matching über References Header-Kette
+        if ($email->references !== null && trim($email->references) !== '') {
+            if (preg_match_all('/<[^>]+>/', $email->references, $refMatches)) {
+                foreach (array_reverse($refMatches[0]) as $refId) {
+                    $ticketId = $this->slaRepository->findTicketIdByMessageReference($refId);
+                    if ($ticketId !== null) {
+                        return $this->ticketRepository->findById($ticketId);
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function resolveSenderUser(string $fromEmail): User
+    {
+        $user = $this->userRepository->findByIdentifier(strtolower(trim($fromEmail)));
+        if ($user !== null && $user->isActive) {
+            return $user;
+        }
+
+        // Fallback auf den Standard-Requester-Account für externe E-Mail-Melder
+        $fallback = $this->userRepository->findByIdentifier('requester');
+        if ($fallback !== null) {
+            return $fallback;
+        }
+
+        $allUsers = $this->userRepository->findAll();
+        return $allUsers[0];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function parseRawHeaderLines(string $rawHeaders): array
+    {
+        $headers = [];
+        $lines   = preg_split('/\r\n|\r|\n/', $rawHeaders) ?: [];
+        foreach ($lines as $line) {
+            if (str_contains($line, ':')) {
+                [$k, $v] = explode(':', $line, 2);
+                $headers[strtolower(trim($k))] = trim($v);
+            }
+        }
+        return $headers;
+    }
+}

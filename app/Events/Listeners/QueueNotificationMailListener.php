@@ -1,0 +1,143 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Events\Listeners;
+
+use App\DTOs\EnqueueMailDto;
+use App\Events\Contracts\EventListenerInterface;
+use App\Events\TicketCreatedEvent;
+use App\Events\TicketStatusChangedEvent;
+use App\Repositories\SlaRepository;
+use App\Repositories\UserRepository;
+
+/**
+ * Observer-Listener (Meilenstein 3 / Architekturregel 7):
+ * Reiht ausgehende E-Mail-Benachrichtigungen bei Ticket-Erstellung und Statuswechseln
+ * asynchron in die Datenbank-Warteschlange (`mail_queue`) ein.
+ *
+ * WICHTIG: Baut niemals synchrone SMTP-Verbindungen während eines HTTP-Requests auf!
+ */
+final readonly class QueueNotificationMailListener implements EventListenerInterface
+{
+    public function __construct(
+        private SlaRepository $slaRepository,
+        private UserRepository $userRepository,
+    ) {}
+
+    public function handle(object $event): void
+    {
+        if ($event instanceof TicketCreatedEvent) {
+            $this->queueTicketCreatedMail($event);
+            return;
+        }
+
+        if ($event instanceof TicketStatusChangedEvent) {
+            $this->queueStatusChangedMail($event);
+        }
+    }
+
+    private function queueTicketCreatedMail(TicketCreatedEvent $event): void
+    {
+        $ticket    = $event->ticket;
+        $requester = $this->userRepository->findById($ticket->requesterId);
+        if ($requester === null || !$requester->isActive) {
+            return;
+        }
+
+        $subject = sprintf('[%s] Eingangsbestätigung: %s', $ticket->ticketNumber, $ticket->title);
+        $body    = implode("\n", [
+            "Hallo {$requester->fullName()},",
+            "",
+            "vielen Dank für Ihre Meldung. Ihr Vorgang wurde im ServiceAnker ITSM-System registriert:",
+            "",
+            "Ticket-Nummer: {$ticket->ticketNumber}",
+            "Prozesstyp:    {$ticket->type->label()}",
+            "Kategorie:     {$ticket->category}",
+            "Priorität:     {$ticket->priority->label()}",
+            "Status:        {$ticket->status->label()}",
+            "",
+            "Sie können auf diese E-Mail antworten (bitte das Tag [{$ticket->ticketNumber}] im Betreff belassen),",
+            "um weitere Informationen direkt zum Vorgang hinzuzufügen.",
+            "",
+            "-- ",
+            "ServiceAnker IT Service Desk",
+        ]);
+
+        $messageId = sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+        $this->slaRepository->enqueueMail(new EnqueueMailDto(
+            ticketId:        $ticket->id,
+            recipientEmail:  $requester->email,
+            recipientName:   $requester->fullName(),
+            subject:         $subject,
+            bodyText:        $body,
+            eventName:       'ticket.created',
+            messageIdHeader: $messageId,
+            inReplyToHeader: $ticket->externalMessageId,
+        ), $event->occurredAt);
+    }
+
+    private function queueStatusChangedMail(TicketStatusChangedEvent $event): void
+    {
+        $ticket    = $event->ticket;
+        $requester = $this->userRepository->findById($ticket->requesterId);
+        if ($requester === null || !$requester->isActive) {
+            return;
+        }
+
+        $subject = sprintf(
+            '[%s] Status-Update (%s): %s',
+            $ticket->ticketNumber,
+            $event->newStatus->label(),
+            $ticket->title
+        );
+
+        $lines = [
+            "Hallo {$requester->fullName()},",
+            "",
+            "der Status Ihres Tickets {$ticket->ticketNumber} hat sich geändert:",
+            "",
+            "Vorheriger Status: {$event->previousStatus->label()}",
+            "Neuer Status:      {$event->newStatus->label()}",
+        ];
+
+        if ($event->newStatus->pausesSla()) {
+            $lines[] = "SLA-Hinweis:       ⏸ Die SLA-Bearbeitungszeit pausiert, bis Ihre Rückmeldung vorliegt.";
+        }
+
+        if ($event->comment !== null && trim($event->comment) !== '') {
+            $lines[] = "";
+            $lines[] = "Mitteilung des Service Desks:";
+            $lines[] = trim($event->comment);
+        }
+
+        if ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '' && !$event->newStatus->isOpen()) {
+            $lines[] = "";
+            $lines[] = "Dokumentierte Lösung:";
+            $lines[] = trim($ticket->resolutionSummary);
+        }
+
+        $lines[] = "";
+        $lines[] = "-- ";
+        $lines[] = "ServiceAnker IT Service Desk";
+
+        $messageId = sprintf(
+            '<ticket-%d-status-%s-%d@serviceanker.local>',
+            $ticket->id,
+            $event->newStatus->value,
+            $ticket->version
+        );
+        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+        $this->slaRepository->enqueueMail(new EnqueueMailDto(
+            ticketId:        $ticket->id,
+            recipientEmail:  $requester->email,
+            recipientName:   $requester->fullName(),
+            subject:         $subject,
+            bodyText:        implode("\n", $lines),
+            eventName:       'ticket.status_changed',
+            messageIdHeader: $messageId,
+            inReplyToHeader: $inReplyTo,
+        ), $event->occurredAt);
+    }
+}

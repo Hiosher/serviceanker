@@ -586,12 +586,211 @@ final readonly class TicketRepository
         ];
     }
 
+    /**
+     * Setzt initial das SLA-Profil sowie Reaktions- und Lösungsfristen für ein Ticket.
+     */
+    public function updateSlaTimers(
+        int $ticketId,
+        ?int $slaProfileId,
+        ?DateTimeImmutable $firstResponseDueAtUtc,
+        ?DateTimeImmutable $resolutionDueAtUtc,
+        DateTimeImmutable $nowUtc,
+    ): void {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `sla_profile_id`        = :sla_profile_id,
+                `first_response_due_at` = :first_response_due_at,
+                `resolution_due_at`     = :resolution_due_at,
+                `updated_at`            = :updated_at
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':sla_profile_id'        => $slaProfileId,
+            ':first_response_due_at' => $firstResponseDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':resolution_due_at'     => $resolutionDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':updated_at'            => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                    => $ticketId,
+        ]);
+    }
+
+    /**
+     * Verschiebt nach Beendigung einer SLA-Pause die Netto-Lösungsfrist und speichert die kumulierte Pausenzeit.
+     */
+    public function updateSlaPauseExtension(
+        int $ticketId,
+        ?DateTimeImmutable $newResolutionDueAtUtc,
+        int $totalPausedSeconds,
+        DateTimeImmutable $nowUtc,
+    ): void {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `resolution_due_at`  = :resolution_due_at,
+                `sla_paused_seconds` = :sla_paused_seconds,
+                `updated_at`         = :updated_at
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':resolution_due_at'  => $newResolutionDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':sla_paused_seconds' => max(0, $totalPausedSeconds),
+            ':updated_at'         => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                 => $ticketId,
+        ]);
+    }
+
+    /**
+     * Dokumentiert den Zeitstempel der ersten Reaktion durch das IT-Service-Desk (nur wenn noch NULL).
+     */
+    public function markFirstResponded(int $ticketId, DateTimeImmutable $respondedAtUtc): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `first_responded_at` = :first_responded_at
+            WHERE `id` = :id
+              AND `first_responded_at` IS NULL
+        ");
+
+        $stmt->execute([
+            ':first_responded_at' => $respondedAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                  => $ticketId,
+        ]);
+    }
+
+    public function markSlaWarningSent(int $ticketId, DateTimeImmutable $warningAtUtc): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `sla_warning_sent_at` = :warning_at
+            WHERE `id` = :id
+              AND `sla_warning_sent_at` IS NULL
+        ");
+
+        $stmt->execute([
+            ':warning_at' => $warningAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'          => $ticketId,
+        ]);
+    }
+
+    public function markSlaBreached(int $ticketId, DateTimeImmutable $breachedAtUtc): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `sla_breached_at` = :breached_at
+            WHERE `id` = :id
+              AND `sla_breached_at` IS NULL
+        ");
+
+        $stmt->execute([
+            ':breached_at' => $breachedAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'          => $ticketId,
+        ]);
+    }
+
+    public function updateExternalMessageId(int $ticketId, string $externalMessageId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `external_message_id` = :external_message_id
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':external_message_id' => substr(trim($externalMessageId), 0, 255),
+            ':id'                  => $ticketId,
+        ]);
+    }
+
+    /**
+     * Übersteuert Impact, Urgency, Priority und das zugehörige SLA-Profil unter Optimistic Locking.
+     */
+    public function updatePriorityAndSlaWithOptimisticLock(
+        int $ticketId,
+        Impact $impact,
+        Urgency $urgency,
+        Priority $priority,
+        ?int $slaProfileId,
+        ?DateTimeImmutable $firstResponseDueAtUtc,
+        ?DateTimeImmutable $resolutionDueAtUtc,
+        int $expectedVersion,
+        DateTimeImmutable $nowUtc,
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `impact`                = :impact,
+                `urgency`               = :urgency,
+                `priority`              = :priority,
+                `sla_profile_id`        = :sla_profile_id,
+                `first_response_due_at` = :first_response_due_at,
+                `resolution_due_at`     = :resolution_due_at,
+                `version`               = `version` + 1,
+                `updated_at`            = :updated_at
+            WHERE `id` = :id
+              AND `version` = :expected_version
+        ");
+
+        $stmt->execute([
+            ':impact'                => $impact->value,
+            ':urgency'               => $urgency->value,
+            ':priority'              => $priority->value,
+            ':sla_profile_id'        => $slaProfileId,
+            ':first_response_due_at' => $firstResponseDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':resolution_due_at'     => $resolutionDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':updated_at'            => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                    => $ticketId,
+            ':expected_version'      => $expectedVersion,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
+     * Lädt alle offenen Tickets für den zyklischen SLA-Überwachungs-Worker (Meilenstein 3).
+     *
+     * @return list<Ticket>
+     */
+    public function findOpenTicketsForSlaCheck(): array
+    {
+        $stmt = $this->pdo->query(
+            $this->baseTicketSelectSql()
+            . " WHERE t.`status` NOT IN ('resolved', 'closed') ORDER BY t.`resolution_due_at` ASC, t.`id` ASC"
+        );
+
+        $tickets = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $tickets[] = $this->hydrateTicket($row);
+        }
+
+        return $tickets;
+    }
+
+    /**
+     * Lädt alle offenen Child-Tickets eines Master-Tickets (für CloseChildTicketsListener).
+     *
+     * @return list<Ticket>
+     */
+    public function findOpenChildTickets(int $masterTicketId): array
+    {
+        $stmt = $this->pdo->prepare(
+            $this->baseTicketSelectSql()
+            . " WHERE t.`master_ticket_id` = :master_id AND t.`status` NOT IN ('resolved', 'closed') ORDER BY t.`id` ASC"
+        );
+        $stmt->execute([':master_id' => $masterTicketId]);
+
+        $children = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $children[] = $this->hydrateTicket($row);
+        }
+
+        return $children;
+    }
+
     private function baseTicketSelectSql(): string
     {
         return "
             SELECT
                 t.*,
                 sci.`name` AS `catalog_item_name`,
+                sp.`name` AS `sla_profile_name`,
                 CONCAT(req.`first_name`, ' ', req.`last_name`) AS `requester_name`,
                 req.`department` AS `requester_department`,
                 CASE
@@ -602,6 +801,7 @@ final readonly class TicketRepository
             INNER JOIN `users` req ON req.`id` = t.`requester_id`
             LEFT JOIN `users` ag ON ag.`id` = t.`assigned_agent_id`
             LEFT JOIN `service_catalog_items` sci ON sci.`id` = t.`catalog_item_id`
+            LEFT JOIN `sla_profiles` sp ON sp.`id` = t.`sla_profile_id`
         ";
     }
 
@@ -670,6 +870,25 @@ final readonly class TicketRepository
                 : null,
             createdAt:           new DateTimeImmutable((string) $row['created_at'], $this->utc),
             updatedAt:           new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+            slaProfileId:        isset($row['sla_profile_id']) ? (int) $row['sla_profile_id'] : null,
+            slaProfileName:      isset($row['sla_profile_name']) ? (string) $row['sla_profile_name'] : null,
+            firstResponseDueAt:  !empty($row['first_response_due_at'])
+                ? new DateTimeImmutable((string) $row['first_response_due_at'], $this->utc)
+                : null,
+            firstRespondedAt:    !empty($row['first_responded_at'])
+                ? new DateTimeImmutable((string) $row['first_responded_at'], $this->utc)
+                : null,
+            resolutionDueAt:     !empty($row['resolution_due_at'])
+                ? new DateTimeImmutable((string) $row['resolution_due_at'], $this->utc)
+                : null,
+            slaPausedSeconds:    isset($row['sla_paused_seconds']) ? (int) $row['sla_paused_seconds'] : 0,
+            slaWarningSentAt:    !empty($row['sla_warning_sent_at'])
+                ? new DateTimeImmutable((string) $row['sla_warning_sent_at'], $this->utc)
+                : null,
+            slaBreachedAt:       !empty($row['sla_breached_at'])
+                ? new DateTimeImmutable((string) $row['sla_breached_at'], $this->utc)
+                : null,
+            externalMessageId:   isset($row['external_message_id']) ? (string) $row['external_message_id'] : null,
         );
     }
 

@@ -200,9 +200,84 @@ final readonly class TicketController
             'comments'            => $details['comments'],
             'attachments'         => $details['attachments'],
             'allowedNextStatuses' => $details['allowedNextStatuses'],
+            'slaMetrics'          => $details['slaMetrics'],
+            'slaPauses'           => $details['slaPauses'],
+            'subtasks'            => $details['subtasks'],
             'assignableStaff'     => $assignableStaff,
             'currentRole'         => $role,
+            'impacts'             => Impact::cases(),
+            'urgencies'           => Urgency::cases(),
         ]);
+    }
+
+    public function overridePriority(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $role     = $this->currentUserRole();
+
+        try {
+            $impact  = Impact::from((string) $request->input('impact', Impact::MEDIUM->value));
+            $urgency = Urgency::from((string) $request->input('urgency', Urgency::MEDIUM->value));
+        } catch (ValueError) {
+            Session::flash('error', 'Ungültige Auswahl für Auswirkung (Impact) oder Dringlichkeit (Urgency).');
+            Response::redirect('/tickets/' . $ticketId);
+        }
+
+        $dto = new \App\DTOs\OverrideTicketPriorityDto(
+            ticketId:        $ticketId,
+            impact:          $impact,
+            urgency:         $urgency,
+            reason:          (string) $request->input('reason', ''),
+            expectedVersion: (int) $request->input('version', 1),
+            actorUserId:     $userId,
+            actorRole:       $role,
+            ipAddress:       $request->ip(),
+            userAgent:       $request->userAgent(),
+        );
+
+        try {
+            $updated = $this->ticketService->overridePriorityAndSla($dto);
+            Session::flash(
+                'success',
+                "Priorität auf '{$updated->priority->label()}' ({$updated->slaProfileName}) übersteuert (Version {$updated->version})."
+            );
+        } catch (ValidationException|ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function toggleSubtask(Request $request, string $id, string $subtaskId): void
+    {
+        $ticketId = (int) $id;
+        $subId    = (int) $subtaskId;
+        $userId   = (int) Session::get('user_id', 0);
+        $role     = $this->currentUserRole();
+
+        try {
+            $subtask = $this->ticketService->toggleSubtask(
+                ticketId:    $ticketId,
+                subtaskId:   $subId,
+                actorUserId: $userId,
+                actorRole:   $role,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            $stateText = $subtask->isCompleted ? 'als erledigt markiert' : 'wieder geöffnet';
+            Session::flash('success', "Teilaufgabe '{$subtask->title}' wurde {$stateText}.");
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
     }
 
     public function changeStatus(Request $request, string $id): void

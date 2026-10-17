@@ -453,6 +453,49 @@ try {
                     ],
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ],
+            [
+                'slug'              => 'employee-onboarding',
+                'name'              => 'Mitarbeiter-Onboarding (IT-Arbeitsplatz, AD-Konto & Zutritt)',
+                'category'          => 'Zugriff & Identität',
+                'description'       => 'Vollständige Bereitstellung für neue Mitarbeitende inkl. automatischer Sub-Tasks für IAM, Hardware und Gebäudesicherheit.',
+                'default_impact'    => 'medium',
+                'default_urgency'   => 'medium',
+                'default_priority'  => 'p3_medium',
+                'requires_approval' => 1,
+                'form_schema'       => json_encode([
+                    [
+                        'name'        => 'employee_fullname',
+                        'label'       => 'Vor- und Nachname des neuen Mitarbeitenden',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'z.B. Jonas Neuzugang',
+                    ],
+                    [
+                        'name'     => 'start_date',
+                        'label'    => 'Eintrittsdatum',
+                        'type'     => 'date',
+                        'required' => true,
+                    ],
+                    [
+                        'name'        => 'cost_center',
+                        'label'       => 'Kostenstelle / Abteilung',
+                        'type'        => 'text',
+                        'required'    => true,
+                        'placeholder' => 'z.B. KST-2100 (Engineering)',
+                    ],
+                    [
+                        'name'     => 'workplace_bundle',
+                        'label'    => 'Arbeitsplatz-Ausstattung',
+                        'type'     => 'select',
+                        'required' => true,
+                        'options'  => [
+                            'Standard Office Bundle (Notebook 14" + Docking)',
+                            'Engineering Bundle (Workstation 16" + Dual-Monitor)',
+                            'Remote-First Bundle (Notebook 14" + LTE/VPN-Token)',
+                        ],
+                    ],
+                ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            ],
         ];
 
         $stmtCatalog = $pdo->prepare("
@@ -563,6 +606,253 @@ try {
             ]);
 
             echo "[OK] 2 Beispiel-Tickets (INC-2026-00001 & SRQ-2026-00002) inkl. Kommentaren angelegt." . PHP_EOL;
+        }
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. Meilenstein 3: SLA-Profile, Feiertagskalender, Regel-Routing & Sub-Tasks
+    // ------------------------------------------------------------------------
+    $hasSlaProfilesTable = (bool) $pdo->query("SHOW TABLES LIKE 'sla_profiles'")->fetchColumn();
+    if ($hasSlaProfilesTable) {
+        $slaProfiles = [
+            [
+                'slug'                      => 'sla-p1-24x7',
+                'name'                      => 'Platin 24/7 Major Incident (P1 Kritisch)',
+                'priority'                  => 'p1_critical',
+                'response_time_minutes'     => 15,
+                'resolution_time_minutes'   => 240, // 4 Netto-Stunden (24/7)
+                'warning_threshold_percent' => 75,
+                'timezone'                  => 'Europe/Berlin',
+                'calendar_code'             => 'DE-BUND',
+                'is_24x7'                   => 1,
+                'business_days'             => json_encode([1, 2, 3, 4, 5, 6, 7], JSON_THROW_ON_ERROR),
+                'work_start_time'           => '00:00:00',
+                'work_end_time'             => '23:59:59',
+            ],
+            [
+                'slug'                      => 'sla-p2-business',
+                'name'                      => 'Gold Business Hours (P2 Hoch)',
+                'priority'                  => 'p2_high',
+                'response_time_minutes'     => 30,
+                'resolution_time_minutes'   => 240, // 4 Netto-Geschäftsstunden (Mo-Fr 08:00-17:00)
+                'warning_threshold_percent' => 80,
+                'timezone'                  => 'Europe/Berlin',
+                'calendar_code'             => 'DE-BUND',
+                'is_24x7'                   => 0,
+                'business_days'             => json_encode([1, 2, 3, 4, 5], JSON_THROW_ON_ERROR),
+                'work_start_time'           => '08:00:00',
+                'work_end_time'             => '17:00:00',
+            ],
+            [
+                'slug'                      => 'sla-p3-standard',
+                'name'                      => 'Silber Standard Service (P3 Mittel)',
+                'priority'                  => 'p3_medium',
+                'response_time_minutes'     => 120,
+                'resolution_time_minutes'   => 540, // 9 Netto-Geschäftsstunden (1 Arbeitstag Mo-Fr 08:00-17:00)
+                'warning_threshold_percent' => 80,
+                'timezone'                  => 'Europe/Berlin',
+                'calendar_code'             => 'DE-BUND',
+                'is_24x7'                   => 0,
+                'business_days'             => json_encode([1, 2, 3, 4, 5], JSON_THROW_ON_ERROR),
+                'work_start_time'           => '08:00:00',
+                'work_end_time'             => '17:00:00',
+            ],
+            [
+                'slug'                      => 'sla-p4-low',
+                'name'                      => 'Bronze Standard (P4 Niedrig)',
+                'priority'                  => 'p4_low',
+                'response_time_minutes'     => 240,
+                'resolution_time_minutes'   => 1620, // 27 Netto-Geschäftsstunden (3 Arbeitstage Mo-Fr 08:00-17:00)
+                'warning_threshold_percent' => 85,
+                'timezone'                  => 'Europe/Berlin',
+                'calendar_code'             => 'DE-BUND',
+                'is_24x7'                   => 0,
+                'business_days'             => json_encode([1, 2, 3, 4, 5], JSON_THROW_ON_ERROR),
+                'work_start_time'           => '08:00:00',
+                'work_end_time'             => '17:00:00',
+            ],
+        ];
+
+        $stmtSlaProfile = $pdo->prepare("
+            INSERT INTO `sla_profiles` (
+                `slug`, `name`, `priority`, `response_time_minutes`, `resolution_time_minutes`,
+                `warning_threshold_percent`, `timezone`, `calendar_code`, `is_24x7`,
+                `business_days`, `work_start_time`, `work_end_time`, `is_active`
+            ) VALUES (
+                :slug, :name, :priority, :response_time_minutes, :resolution_time_minutes,
+                :warning_threshold_percent, :timezone, :calendar_code, :is_24x7,
+                :business_days, :work_start_time, :work_end_time, 1
+            )
+            ON DUPLICATE KEY UPDATE
+                `name`                      = VALUES(`name`),
+                `response_time_minutes`     = VALUES(`response_time_minutes`),
+                `resolution_time_minutes`   = VALUES(`resolution_time_minutes`),
+                `warning_threshold_percent` = VALUES(`warning_threshold_percent`)
+        ");
+
+        foreach ($slaProfiles as $sp) {
+            $stmtSlaProfile->execute($sp);
+        }
+        echo "[OK] " . count($slaProfiles) . " ITIL-SLA-Profile (P1 bis P4 inkl. Geschäftszeiten) synchronisiert." . PHP_EOL;
+
+        // Feiertagskalender (DE-BUND) einspielen
+        $holidays = [
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-01-01', 'name' => 'Neujahr', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-03', 'name' => 'Karfreitag', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-06', 'name' => 'Ostermontag', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-01', 'name' => 'Tag der Arbeit', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-14', 'name' => 'Christi Himmelfahrt', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-25', 'name' => 'Pfingstmontag', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-10-03', 'name' => 'Tag der Deutschen Einheit', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-24', 'name' => 'Heiligabend (Halber Arbeitstag bis 12:30)', 'is_half_day' => 1],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-25', 'name' => '1. Weihnachtsfeiertag', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-26', 'name' => '2. Weihnachtsfeiertag', 'is_half_day' => 0],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-31', 'name' => 'Silvester (Halber Arbeitstag bis 12:30)', 'is_half_day' => 1],
+            ['calendar_code' => 'DE-BUND', 'holiday_date' => '2027-01-01', 'name' => 'Neujahr 2027', 'is_half_day' => 0],
+        ];
+
+        $stmtHoliday = $pdo->prepare("
+            INSERT INTO `holidays` (`calendar_code`, `holiday_date`, `name`, `is_half_day`)
+            VALUES (:calendar_code, :holiday_date, :name, :is_half_day)
+            ON DUPLICATE KEY UPDATE
+                `name`        = VALUES(`name`),
+                `is_half_day` = VALUES(`is_half_day`)
+        ");
+
+        foreach ($holidays as $h) {
+            $stmtHoliday->execute($h);
+        }
+        echo "[OK] " . count($holidays) . " Feiertage im Kalender 'DE-BUND' synchronisiert." . PHP_EOL;
+
+        // Regel-Engine (routing_rules) für automatisches Kategorie-Routing & Sub-Task-Generierung
+        $ruleCount = (int) $pdo->query("SELECT COUNT(*) FROM `routing_rules`")->fetchColumn();
+        if ($ruleCount === 0) {
+            $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+            $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : null;
+            $leadId  = isset($userMap['teamlead']) ? (int) $userMap['teamlead'] : null;
+
+            $rules = [
+                [
+                    'name'               => 'Mitarbeiter-Onboarding Workflow (Parallele Teilaufgaben)',
+                    'match_category'     => 'Zugriff & Identität',
+                    'match_catalog_slug' => 'employee-onboarding',
+                    'target_agent_id'    => $agentId,
+                    'priority_order'     => 1,
+                    'subtask_templates'  => json_encode([
+                        ['title' => 'Active-Directory-Konto, E-Mail-Postfach & MFA-Token einrichten', 'assigned_group' => 'Identity & Access Management (IAM)'],
+                        ['title' => 'Endgerät (Notebook/Workstation) betanken und im CMDB-Bestand zuweisen', 'assigned_group' => 'Workplace & Field Service'],
+                        ['title' => 'Transponder / Schlüsselkarte für Zutrittskontrolle codieren', 'assigned_group' => 'Facility & Corporate Security'],
+                    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ],
+                [
+                    'name'               => 'VPN & Firewall-Freischaltung (Netzwerksicherheit)',
+                    'match_category'     => 'Netzwerk & Sicherheit',
+                    'match_catalog_slug' => 'vpn-access',
+                    'target_agent_id'    => $agentId,
+                    'priority_order'     => 2,
+                    'subtask_templates'  => json_encode([
+                        ['title' => 'X.509 Client-Zertifikat für Dienstgerät ausstellen', 'assigned_group' => 'Network & Security Operations'],
+                        ['title' => 'Firewall-ACL für Ziel-Subnetz konfigurieren und dokumentieren', 'assigned_group' => 'Network & Security Operations'],
+                    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ],
+                [
+                    'name'               => 'Hardware-Bereitstellung & Asset-Inventarisierung',
+                    'match_category'     => 'Arbeitsplatz & Hardware',
+                    'match_catalog_slug' => 'hardware-order',
+                    'target_agent_id'    => $agentId,
+                    'priority_order'     => 3,
+                    'subtask_templates'  => json_encode([
+                        ['title' => 'Lagerbestand prüfen bzw. Bestellung über IT-Einkauf auslösen', 'assigned_group' => 'IT Asset Management'],
+                        ['title' => 'Gerät inventarisieren und Übergabeprotokoll erstellen', 'assigned_group' => 'Workplace & Field Service'],
+                    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ],
+                [
+                    'name'               => 'Kritische ERP- & Datenbank-Störungen (2nd Level Eskalation)',
+                    'match_category'     => 'ERP & Fachanwendungen',
+                    'match_catalog_slug' => null,
+                    'target_agent_id'    => $leadId ?? $agentId,
+                    'priority_order'     => 5,
+                    'subtask_templates'  => json_encode([
+                        ['title' => 'Datenbank-Cluster & Connection-Pool-Metriken prüfen', 'assigned_group' => 'Database & Application Engineering'],
+                    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ],
+            ];
+
+            $stmtRule = $pdo->prepare("
+                INSERT INTO `routing_rules` (
+                    `name`, `match_category`, `match_catalog_slug`, `target_agent_id`,
+                    `subtask_templates`, `priority_order`, `is_active`
+                ) VALUES (
+                    :name, :match_category, :match_catalog_slug, :target_agent_id,
+                    :subtask_templates, :priority_order, 1
+                )
+            ");
+
+            foreach ($rules as $rule) {
+                $stmtRule->execute($rule);
+            }
+            echo "[OK] " . count($rules) . " Event-Routing-Regeln & Sub-Task-Vorlagen angelegt." . PHP_EOL;
+        }
+
+        // Bestehende Beispiel-Tickets mit SLA-Profilen, Fristen, SLA-Pause und Sub-Tasks verknüpfen
+        $slaMap = $pdo->query("SELECT `priority`, `id` FROM `sla_profiles`")->fetchAll(PDO::FETCH_KEY_PAIR);
+        if (isset($slaMap['p2_high'], $slaMap['p3_medium'])) {
+            $pdo->prepare("
+                UPDATE `tickets`
+                SET `sla_profile_id`        = :sla_id,
+                    `first_response_due_at` = DATE_ADD(`created_at`, INTERVAL 30 MINUTE),
+                    `first_responded_at`    = DATE_ADD(`created_at`, INTERVAL 12 MINUTE),
+                    `resolution_due_at`     = DATE_ADD(`created_at`, INTERVAL 4 HOUR)
+                WHERE `ticket_number` = 'INC-2026-00001'
+                  AND `sla_profile_id` IS NULL
+            ")->execute([':sla_id' => (int) $slaMap['p2_high']]);
+
+            $pdo->prepare("
+                UPDATE `tickets`
+                SET `sla_profile_id`        = :sla_id,
+                    `first_response_due_at` = DATE_ADD(`created_at`, INTERVAL 2 HOUR),
+                    `first_responded_at`    = DATE_ADD(`created_at`, INTERVAL 25 MINUTE),
+                    `resolution_due_at`     = DATE_ADD(`created_at`, INTERVAL 24 HOUR)
+                WHERE `ticket_number` = 'SRQ-2026-00002'
+                  AND `sla_profile_id` IS NULL
+            ")->execute([':sla_id' => (int) $slaMap['p3_medium']]);
+
+            $srqTicketId = (int) $pdo->query("SELECT `id` FROM `tickets` WHERE `ticket_number` = 'SRQ-2026-00002' LIMIT 1")->fetchColumn();
+            if ($srqTicketId > 0) {
+                $pauseExists = (int) $pdo->query("SELECT COUNT(*) FROM `sla_pauses` WHERE `ticket_id` = {$srqTicketId}")->fetchColumn();
+                if ($pauseExists === 0) {
+                    $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                    $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : null;
+
+                    $pdo->prepare("
+                        INSERT INTO `sla_pauses` (`ticket_id`, `pause_status`, `reason`, `started_at`, `ended_at`, `net_paused_seconds`, `created_by_user_id`)
+                        VALUES (:ticket_id, 'pending_customer', 'Rückfrage an Melderin bezüglich Seriennummer des Dienst-Notebooks', UTC_TIMESTAMP(), NULL, 0, :user_id)
+                    ")->execute([
+                        ':ticket_id' => $srqTicketId,
+                        ':user_id'   => $agentId,
+                    ]);
+                }
+
+                $subtaskExists = (int) $pdo->query("SELECT COUNT(*) FROM `ticket_subtasks` WHERE `ticket_id` = {$srqTicketId}")->fetchColumn();
+                if ($subtaskExists === 0) {
+                    $stmtSub = $pdo->prepare("
+                        INSERT INTO `ticket_subtasks` (`ticket_id`, `title`, `assigned_group`, `is_completed`)
+                        VALUES (:ticket_id, :title, :assigned_group, :is_completed)
+                    ");
+                    $stmtSub->execute([
+                        ':ticket_id'      => $srqTicketId,
+                        ':title'          => 'X.509 Client-Zertifikat für Dienstgerät ausstellen',
+                        ':assigned_group' => 'Network & Security Operations',
+                        ':is_completed'   => 0,
+                    ]);
+                    $stmtSub->execute([
+                        ':ticket_id'      => $srqTicketId,
+                        ':title'          => 'Firewall-ACL für Ziel-Subnetz konfigurieren und dokumentieren',
+                        ':assigned_group' => 'Network & Security Operations',
+                        ':is_completed'   => 0,
+                    ]);
+                }
+            }
         }
     }
 

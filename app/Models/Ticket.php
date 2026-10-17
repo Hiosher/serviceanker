@@ -41,6 +41,15 @@ final readonly class Ticket
         public ?DateTimeImmutable $closedAt,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public ?int $slaProfileId = null,
+        public ?string $slaProfileName = null,
+        public ?DateTimeImmutable $firstResponseDueAt = null,
+        public ?DateTimeImmutable $firstRespondedAt = null,
+        public ?DateTimeImmutable $resolutionDueAt = null,
+        public int $slaPausedSeconds = 0,
+        public ?DateTimeImmutable $slaWarningSentAt = null,
+        public ?DateTimeImmutable $slaBreachedAt = null,
+        public ?string $externalMessageId = null,
     ) {}
 
     public function isIncident(): bool
