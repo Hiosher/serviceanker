@@ -32,6 +32,7 @@ Bevor Sie das Deployment starten, stellen Sie sicher, dass die Voraussetzungen f
   ```powershell
   .\deploy.ps1
   ```
+---
 
 Die Deployment-Skripte führen vorab automatische Pre-Flight-Checks durch:
 * **Port-Konflikt-Prüfung:** Erkennt belegte Host-Ports (Web-App, MySQL, Mailpit) und schlägt automatisch freie Ausweich-Ports vor.
