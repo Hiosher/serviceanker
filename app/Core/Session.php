@@ -106,14 +106,19 @@ final class Session
         return $id !== null ? (int) $id : null;
     }
 
-    public static function flash(string $type, string $message): void
+    public static function flash(string $type, ?string $message = null): ?string
     {
+        if ($message === null) {
+            return self::getFlash($type);
+        }
+
         $flashes = (array) ($_SESSION['_flashes'] ?? []);
         $flashes[] = [
             'type'    => $type,
             'message' => $message,
         ];
         $_SESSION['_flashes'] = $flashes;
+        return null;
     }
 
     public static function getFlash(string $type): ?string

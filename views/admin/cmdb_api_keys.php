@@ -5,7 +5,7 @@
  */
 use App\Core\Session;
 
-$newApiKey = Session::flash('new_api_key');
+$newApiKey = Session::getFlash('new_api_key');
 ?>
 <div class="mb-4 flex-between">
     <div>

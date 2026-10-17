@@ -9,7 +9,7 @@
 use App\Core\Session;
 
 $canManage = Session::hasPermission('webhook.manage') && Session::get('role_slug') !== 'revisor';
-$newMonitoringToken = Session::flash('new_monitoring_token');
+$newMonitoringToken = Session::getFlash('new_monitoring_token');
 $csrfToken = (string) Session::get('csrf_token', '');
 ?>
 
