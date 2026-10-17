@@ -1,4 +1,4 @@
-# [F-003] LDAP/LDAPS-Integration: Authentifizierung, Benutzer- & Gruppen-Synchronisation über die WebGUI
+# [F-003] LDAP/LDAPS-Integration: Authentifizierung, Benutzer- & Gruppen-Synchronisation über die Web-GUI
 
 * **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Workforce & Talent Management, Information Security Management
