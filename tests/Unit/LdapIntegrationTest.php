@@ -103,6 +103,19 @@ final class LdapIntegrationTest
             $ref = new ReflectionClass($className);
             $this->assertTrue($ref->isReadOnly(), "{$className} muss readonly deklariert sein.");
         }
+
+        $serviceRef = new ReflectionClass(\App\Services\LdapSyncService::class);
+        $saveConfigParam = $serviceRef->getMethod('saveConfig')->getParameters()[0];
+        $this->assertSame(SaveLdapConfigDto::class, $saveConfigParam->getType()?->getName(), 'saveConfig Param 0 must be App\DTOs\SaveLdapConfigDto');
+
+        $saveMappingParam = $serviceRef->getMethod('saveMapping')->getParameters()[0];
+        $this->assertSame(SaveLdapGroupMappingDto::class, $saveMappingParam->getType()?->getName(), 'saveMapping Param 0 must be App\DTOs\SaveLdapGroupMappingDto');
+
+        $req = new \App\Core\Request();
+        $this->assertFalse($req->has('is_enabled'), 'Request::has for missing key');
+        $_POST['is_enabled'] = '1';
+        $this->assertTrue($req->has('is_enabled'), 'Request::has for POST key');
+        unset($_POST['is_enabled']);
     }
 
     private function testEnums(): void

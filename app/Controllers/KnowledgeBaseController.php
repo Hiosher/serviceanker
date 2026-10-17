@@ -45,9 +45,9 @@ final readonly class KnowledgeBaseController
         ]);
     }
 
-    public function show(Request $request, array $params): void
+    public function show(Request $request, string $id): void
     {
-        $slugOrId = $params['id'] ?? '';
+        $slugOrId = $id;
         $roleSlug = (string) Session::get('role_slug', 'requester');
 
         $article = is_numeric($slugOrId)
@@ -94,12 +94,12 @@ final readonly class KnowledgeBaseController
         }
     }
 
-    public function helpful(Request $request, array $params): void
+    public function helpful(Request $request, string $id): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = (int) $id;
         $this->kbService->incrementHelpful($id);
 
-        if ($request->isAjax()) {
+        if ($request->expectsJson() || $request->isAjax()) {
             Response::json([
                 'success' => true,
                 'data'    => ['message' => 'Feedback erfasst.'],
@@ -112,3 +112,4 @@ final readonly class KnowledgeBaseController
         Response::redirect("/kb/{$id}");
     }
 }
+

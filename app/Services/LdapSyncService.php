@@ -7,6 +7,8 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\DTOs\LdapSyncResultDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveLdapConfigDto;
+use App\DTOs\SaveLdapGroupMappingDto;
 use App\Enums\LdapSyncStatus;
 use App\Models\LdapConfig;
 use App\Models\LdapGroupMapping;

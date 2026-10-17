@@ -45,9 +45,9 @@ final readonly class CmdbController
         ]);
     }
 
-    public function show(Request $request, array $params): void
+    public function show(Request $request, string $id): void
     {
-        $id = (int) ($params['id'] ?? 0);
+        $id = (int) $id;
         $ci = $this->cmdbService->getCiById($id);
 
         if ($ci === null) {
@@ -108,9 +108,9 @@ final readonly class CmdbController
         }
     }
 
-    public function updateStatus(Request $request, array $params): void
+    public function updateStatus(Request $request, string $id): void
     {
-        $ciId   = (int) ($params['id'] ?? 0);
+        $ciId   = (int) $id;
         $userId = (int) Session::get('user_id', 0);
 
         $statusStr = (string) $request->input('status', '');
@@ -138,9 +138,9 @@ final readonly class CmdbController
         Response::redirect("/cmdb/{$ciId}");
     }
 
-    public function addRelationship(Request $request, array $params): void
+    public function addRelationship(Request $request, string $id): void
     {
-        $parentCiId = (int) ($params['id'] ?? 0);
+        $parentCiId = (int) $id;
         $userId     = (int) Session::get('user_id', 0);
 
         $childCiId  = (int) $request->input('child_ci_id', 0);
@@ -149,7 +149,7 @@ final readonly class CmdbController
 
         if ($relType === null || $childCiId <= 0) {
             Session::flash('error', 'Ungültige Beziehungsdaten angegeben.');
-            Response::redirect("/cmdb/{parentCiId}");
+            Response::redirect("/cmdb/{$parentCiId}");
             return;
         }
 

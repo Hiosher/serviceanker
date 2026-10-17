@@ -100,6 +100,12 @@ final class Session
         return in_array($permissionSlug, $permissions, true);
     }
 
+    public static function userId(): ?int
+    {
+        $id = self::get('user_id');
+        return $id !== null ? (int) $id : null;
+    }
+
     public static function flash(string $type, string $message): void
     {
         $flashes = (array) ($_SESSION['_flashes'] ?? []);

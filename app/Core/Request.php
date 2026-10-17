@@ -64,6 +64,13 @@ final class Request
             ?? $default;
     }
 
+    public function has(string $key): bool
+    {
+        return array_key_exists($key, $this->jsonPayload)
+            || array_key_exists($key, $_POST)
+            || array_key_exists($key, $_GET);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -112,6 +119,11 @@ final class Request
     }
 
     public function wantsJson(): bool
+    {
+        return $this->expectsJson();
+    }
+
+    public function isAjax(): bool
     {
         return $this->expectsJson();
     }

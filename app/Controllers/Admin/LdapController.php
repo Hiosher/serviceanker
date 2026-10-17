@@ -163,10 +163,10 @@ final readonly class LdapController
         Response::redirect('/admin/ldap#tab-mappings');
     }
 
-    public function deleteMapping(Request $request): void
+    public function deleteMapping(Request $request, string $id = ''): void
     {
-        $id = (int) ($request->param('id') ?? $request->input('id'));
-        $actorUserId = Session::userId();
+        $id = (int) ($id !== '' ? $id : ($request->param('id') ?? $request->input('id')));
+        $actorUserId = Session::userId() ?? 0;
 
         if ($id > 0) {
             try {

@@ -88,6 +88,7 @@ final class Milestone4Test
         $this->testKnowledgeBaseValidationAndDeflectionScoring();
         $this->testKnownErrorDatabaseAndWorkaroundApplication();
         $this->testMasterChildTicketLinkingValidation();
+        $this->testControllerRouteParameterSignatures();
 
         echo "[OK] Milestone4Test: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -426,6 +427,26 @@ final class Milestone4Test
 
         $this->assertSame(10, $dto->childTicketId, 'Child Ticket ID');
         $this->assertSame(10, $dto->masterTicketId, 'Master Ticket ID');
+    }
+
+    private function testControllerRouteParameterSignatures(): void
+    {
+        $kbRef = new ReflectionClass(\App\Controllers\KnowledgeBaseController::class);
+        $showParams = $kbRef->getMethod('show')->getParameters();
+        $this->assertSame('string', $showParams[1]->getType()?->getName(), 'KnowledgeBaseController::show 2nd param must be string');
+
+        $helpfulParams = $kbRef->getMethod('helpful')->getParameters();
+        $this->assertSame('string', $helpfulParams[1]->getType()?->getName(), 'KnowledgeBaseController::helpful 2nd param must be string');
+
+        $cmdbRef = new ReflectionClass(\App\Controllers\CmdbController::class);
+        $cmdbShowParams = $cmdbRef->getMethod('show')->getParameters();
+        $this->assertSame('string', $cmdbShowParams[1]->getType()?->getName(), 'CmdbController::show 2nd param must be string');
+
+        $cmdbUpdateParams = $cmdbRef->getMethod('updateStatus')->getParameters();
+        $this->assertSame('string', $cmdbUpdateParams[1]->getType()?->getName(), 'CmdbController::updateStatus 2nd param must be string');
+
+        $cmdbRelParams = $cmdbRef->getMethod('addRelationship')->getParameters();
+        $this->assertSame('string', $cmdbRelParams[1]->getType()?->getName(), 'CmdbController::addRelationship 2nd param must be string');
     }
 
     private function createMockAuditLogger(): AuditLoggerService
