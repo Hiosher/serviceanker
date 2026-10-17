@@ -1,4 +1,4 @@
-FROM php:8.2-apache
+FROM php:8.2-apache-bookworm
 
 # 1. System-Pakete und PHP-Erweiterungen (inkl. PDO-MySQL, Intl, Zip, Opcache & IMAP) installieren
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -36,6 +36,10 @@ RUN printf "date.timezone = UTC\ndisplay_errors = On\nerror_reporting = E_ALL\nu
 RUN cat <<'EOF' > /usr/local/bin/serviceanker-entrypoint.sh
 #!/usr/bin/env bash
 set -e
+
+if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
+    cp /var/www/html/.env.example /var/www/html/.env
+fi
 
 # Storage-Ordner sicherstellen & Schreibrechte für www-data vergeben
 mkdir -p /var/www/html/storage/attachments \

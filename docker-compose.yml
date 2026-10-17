@@ -11,7 +11,8 @@ services:
     volumes:
       - ./:/var/www/html
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       CONTAINER_ROLE: app
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
@@ -37,7 +38,8 @@ services:
     volumes:
       - ./:/var/www/html
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       CONTAINER_ROLE: worker
       WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-60}
