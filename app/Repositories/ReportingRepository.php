@@ -215,10 +215,10 @@ class ReportingRepository
     {
         $sql = "
             SELECT al.id, al.created_at, al.action, al.entity_type, al.entity_id,
-                   al.user_id, u.username, CONCAT(u.first_name, ' ', u.last_name) as user_name,
-                   al.old_value, al.new_value, al.ip_address
+                   al.actor_user_id, u.username, CONCAT(u.first_name, ' ', u.last_name) as user_name,
+                   al.old_values, al.new_values, al.ip_address
             FROM `audit_logs` al
-            LEFT JOIN `users` u ON al.user_id = u.id
+            LEFT JOIN `users` u ON al.actor_user_id = u.id
             WHERE 1=1
         ";
         $params = [];
