@@ -401,6 +401,19 @@ class TicketRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    public function updateCommentEmailId(int $commentId, int $emailId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `ticket_comments`
+            SET `is_email` = 1, `email_id` = :email_id
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':email_id' => $emailId,
+            ':id'       => $commentId,
+        ]);
+    }
+
     /**
      * @return list<TicketComment>
      */
@@ -1022,6 +1035,8 @@ class TicketRepository
             body:       (string) $row['body'],
             isInternal: (bool) $row['is_internal'],
             createdAt:  new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            isEmail:    !empty($row['is_email']),
+            emailId:    isset($row['email_id']) && $row['email_id'] !== null ? (int) $row['email_id'] : null,
         );
     }
 

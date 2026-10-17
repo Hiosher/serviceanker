@@ -131,12 +131,21 @@ if ($catalogItem !== null) {
                         </p>
                     <?php else: ?>
                         <?php foreach ($comments as $comment): ?>
-                            <article class="comment-card <?= $comment->isInternal ? 'comment-internal' : 'comment-public' ?>">
+                            <?php $commentEmail = ($emailsByCommentId ?? [])[$comment->id] ?? null; ?>
+                            <article class="comment-card <?= $comment->isInternal ? 'comment-internal' : ($comment->isEmail ? 'comment-email' : 'comment-public') ?>" style="<?= $comment->isEmail ? 'border-left: 3px solid var(--color-primary, #2563eb);' : '' ?>">
                                 <header class="comment-header flex-between">
                                     <div>
                                         <strong><?= e($comment->authorName) ?></strong>
                                         <span class="badge"><?= e($comment->authorRole->label()) ?></span>
-                                        <?php if ($comment->isInternal): ?>
+                                        <?php if ($comment->isEmail): ?>
+                                            <?php if ($commentEmail !== null && $commentEmail->direction->isOutbound()): ?>
+                                                <span class="badge badge-primary">✉️ Ausgehende E-Mail an: <?= e($commentEmail->recipientEmail) ?></span>
+                                            <?php elseif ($commentEmail !== null && $commentEmail->direction->isInbound()): ?>
+                                                <span class="badge badge-success">📥 Eingehende E-Mail von: <?= e($commentEmail->senderEmail) ?></span>
+                                            <?php else: ?>
+                                                <span class="badge badge-primary">✉️ E-Mail-Kommunikation</span>
+                                            <?php endif; ?>
+                                        <?php elseif ($comment->isInternal): ?>
                                             <span class="badge badge-internal">🔒 Interne Agenten-Notiz (für Melder unsichtbar)</span>
                                         <?php else: ?>
                                             <span class="badge badge-permission">🌐 Öffentliche Kundenkommunikation</span>
@@ -147,6 +156,21 @@ if ($catalogItem !== null) {
                                     </time>
                                 </header>
                                 <div class="comment-body"><?= nl2br(e($comment->body)) ?></div>
+                                <?php if ($commentEmail !== null): ?>
+                                    <details style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted, #64748b);">
+                                        <summary style="cursor:pointer;user-select:none;">E-Mail-Header &amp; Threading-Details</summary>
+                                        <div style="padding:0.4rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;margin-top:0.25rem;">
+                                            <div><strong>Message-ID:</strong> <code><?= e($commentEmail->messageId) ?></code></div>
+                                            <?php if ($commentEmail->inReplyTo !== null): ?>
+                                                <div><strong>In-Reply-To:</strong> <code><?= e($commentEmail->inReplyTo) ?></code></div>
+                                            <?php endif; ?>
+                                            <?php if ($commentEmail->ccEmails !== null): ?>
+                                                <div><strong>CC:</strong> <?= e($commentEmail->ccEmails) ?></div>
+                                            <?php endif; ?>
+                                            <div><strong>Betreff:</strong> <?= e($commentEmail->subject) ?></div>
+                                        </div>
+                                    </details>
+                                <?php endif; ?>
                             </article>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -154,7 +178,15 @@ if ($catalogItem !== null) {
 
                 <?php if (!$currentRole->isReadOnly()): ?>
                     <hr style="border:0;border-top:1px solid var(--border-color);margin:1.5rem 0;">
-                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/comments" enctype="multipart/form-data" class="form-stack" data-collision-watch="true">
+
+                    <?php if ($currentRole->isStaff()): ?>
+                        <div class="tabs-nav mb-md" style="display:flex;gap:0.5rem;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;">
+                            <button type="button" class="btn btn-sm btn-primary" id="tab-btn-comment" onclick="showTicketActionTab('comment')">💬 Portal-Kommentar / Notiz</button>
+                            <button type="button" class="btn btn-sm btn-outline" id="tab-btn-email" onclick="showTicketActionTab('email')">✉️ E-Mail verfassen</button>
+                        </div>
+                    <?php endif; ?>
+
+                    <form id="form-ticket-comment" method="post" action="/tickets/<?= e($ticket->id) ?>/comments" enctype="multipart/form-data" class="form-stack" data-collision-watch="true">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                         <div class="form-group">
@@ -187,6 +219,161 @@ if ($catalogItem !== null) {
                             <button type="submit" class="btn btn-primary">Beitrag absenden</button>
                         </div>
                     </form>
+
+                    <?php if ($currentRole->isStaff()): ?>
+                        <form id="form-ticket-email" method="post" action="/tickets/<?= e($ticket->id) ?>/email" enctype="multipart/form-data" class="form-stack" style="display:none;" data-collision-watch="true">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                            <!-- Fester Absender-Badge (Service-Center) -->
+                            <div class="alert alert-info" style="margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;">
+                                <div>
+                                    <strong>Absender (Service-Center):</strong>
+                                    <?= e($senderContext['name'] ?? 'Support') ?> &lt;<?= e($senderContext['email'] ?? 'support@serviceanker.local') ?>&gt;
+                                    <span class="badge" style="margin-left:0.5rem;">Center: <?= e($senderContext['serviceCenterName'] ?? 'Allgemein') ?></span>
+                                </div>
+                                <span class="text-muted" style="font-size:0.8rem;">(unveränderlich)</span>
+                            </div>
+
+                            <!-- Empfängerauswahl -->
+                            <div class="card" style="padding:0.75rem;background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-color);margin-bottom:1rem;">
+                                <label style="font-weight:600;margin-bottom:0.5rem;display:block;">Empfänger auswählen *</label>
+                                <div style="display:flex;gap:1.5rem;margin-bottom:0.5rem;">
+                                    <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
+                                        <input type="radio" name="recipient_type" value="requester" checked onchange="toggleRecipientType(this.value)">
+                                        <span><strong>Melder:</strong> <?= e($ticket->requesterName) ?> &lt;<?= e($ticket->requesterEmail) ?>&gt;</span>
+                                    </label>
+                                    <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
+                                        <input type="radio" name="recipient_type" value="third_party" onchange="toggleRecipientType(this.value)">
+                                        <span>Externer Dritter / Lieferant / Partner</span>
+                                    </label>
+                                </div>
+
+                                <div id="email-requester-display" style="font-size:0.85rem;color:var(--text-muted);">
+                                    <input type="hidden" id="recipient-email-requester" name="recipient_email" value="<?= e($ticket->requesterEmail) ?>">
+                                    <input type="hidden" id="recipient-name-requester" name="recipient_name" value="<?= e($ticket->requesterName) ?>">
+                                </div>
+
+                                <div id="email-third-party-fields" style="display:none;" class="grid-two-col mt-sm">
+                                    <div class="form-group">
+                                        <label for="recipient-email-ext">E-Mail-Adresse des Dritten *</label>
+                                        <input type="email" id="recipient-email-ext" class="form-control" placeholder="z. B. support@dell.com oder dienstleister@partner.de">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="recipient-name-ext">Name / Firmenname (optional)</label>
+                                        <input type="text" id="recipient-name-ext" class="form-control" placeholder="z. B. Dell ProSupport oder Telekom Netzbetrieb">
+                                    </div>
+                                </div>
+
+                                <div class="form-group mt-sm">
+                                    <label for="email-cc">CC (weitere Empfänger, kommagetrennt, optional)</label>
+                                    <input type="text" id="email-cc" name="cc_emails" class="form-control" placeholder="z. B. teamleitung@firma.de, partner@extern.de">
+                                </div>
+                            </div>
+
+                            <!-- Betreff -->
+                            <div class="form-group">
+                                <label for="email-subject">Betreff *</label>
+                                <input type="text" id="email-subject" name="subject" class="form-control"
+                                       value="[<?= e($ticket->ticketNumber) ?>] <?= e($ticket->title) ?>" required>
+                            </div>
+
+                            <!-- E-Mail-Body -->
+                            <div class="form-group">
+                                <label for="email-body">Nachrichtentext *</label>
+                                <textarea id="email-body" name="body" rows="6" class="form-control"
+                                          placeholder="Nachricht an den Empfänger formulieren..." required></textarea>
+                            </div>
+
+                            <!-- Signatur-Vorschau -->
+                            <?php if (!empty($senderContext['signatureText'])): ?>
+                                <details style="margin-bottom:1rem;font-size:0.85rem;color:var(--text-muted);">
+                                    <summary style="cursor:pointer;">✍️ Center-Signatur-Vorschau anzeigen</summary>
+                                    <div style="padding:0.5rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;white-space:pre-wrap;margin-top:0.25rem;border:1px solid var(--border-color);"><?= e($senderContext['signatureText']) ?></div>
+                                </details>
+                            <?php endif; ?>
+
+                            <!-- Statuswechsel-Option & Anhang -->
+                            <div class="grid-two-col">
+                                <div class="form-group">
+                                    <label for="email-transition-status">Status nach Versand ändern (Netto-SLA)</label>
+                                    <select id="email-transition-status" name="transition_status" class="form-control">
+                                        <option value="">Status nicht ändern (aktuell: <?= e($ticket->status->label()) ?>)</option>
+                                        <option value="pending_customer" selected>⏸ Warten auf Kunde (pending_customer – pausiert Netto-SLA)</option>
+                                        <option value="pending_vendor">⏸ Warten auf Lieferant / Dritter (pending_vendor – pausiert Netto-SLA)</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="email-attachment">Dateianhang beifügen (max. 10 MB)</label>
+                                    <input type="file" id="email-attachment" name="attachment" class="form-control"
+                                           accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
+                                </div>
+                            </div>
+
+                            <div>
+                                <button type="submit" class="btn btn-primary">✉️ E-Mail jetzt senden &amp; im Verlauf erfassen</button>
+                            </div>
+                        </form>
+
+                        <script>
+                        function showTicketActionTab(tab) {
+                            const btnComment = document.getElementById('tab-btn-comment');
+                            const btnEmail = document.getElementById('tab-btn-email');
+                            const formComment = document.getElementById('form-ticket-comment');
+                            const formEmail = document.getElementById('form-ticket-email');
+
+                            if (tab === 'email') {
+                                btnEmail.classList.remove('btn-outline');
+                                btnEmail.classList.add('btn-primary');
+                                btnComment.classList.remove('btn-primary');
+                                btnComment.classList.add('btn-outline');
+                                formComment.style.display = 'none';
+                                formEmail.style.display = 'block';
+                            } else {
+                                btnComment.classList.remove('btn-outline');
+                                btnComment.classList.add('btn-primary');
+                                btnEmail.classList.remove('btn-primary');
+                                btnEmail.classList.add('btn-outline');
+                                formEmail.style.display = 'none';
+                                formComment.style.display = 'block';
+                            }
+                        }
+
+                        function toggleRecipientType(type) {
+                            const reqDisplay = document.getElementById('email-requester-display');
+                            const extFields = document.getElementById('email-third-party-fields');
+                            const reqEmail = document.getElementById('recipient-email-requester');
+                            const reqName = document.getElementById('recipient-name-requester');
+                            const extEmail = document.getElementById('recipient-email-ext');
+                            const extName = document.getElementById('recipient-name-ext');
+                            const statusSelect = document.getElementById('email-transition-status');
+
+                            if (type === 'third_party') {
+                                reqDisplay.style.display = 'none';
+                                extFields.style.display = 'grid';
+                                reqEmail.removeAttribute('name');
+                                reqName.removeAttribute('name');
+                                extEmail.setAttribute('name', 'recipient_email');
+                                extName.setAttribute('name', 'recipient_name');
+                                extEmail.required = true;
+                                if (statusSelect) {
+                                    statusSelect.value = 'pending_vendor';
+                                }
+                            } else {
+                                reqDisplay.style.display = 'block';
+                                extFields.style.display = 'none';
+                                extEmail.removeAttribute('name');
+                                extName.removeAttribute('name');
+                                extEmail.required = false;
+                                reqEmail.setAttribute('name', 'recipient_email');
+                                reqName.setAttribute('name', 'recipient_name');
+                                if (statusSelect) {
+                                    statusSelect.value = 'pending_customer';
+                                }
+                            }
+                        }
+                        </script>
+                    <?php endif; ?>
                 <?php endif; ?>
             </section>
         </div>

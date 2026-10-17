@@ -849,6 +849,10 @@ final readonly class TicketService
                 nowUtc:     $now,
             );
 
+            if ($dto->isEmail && $dto->emailId !== null) {
+                $this->ticketRepository->updateCommentEmailId($commentId, $dto->emailId);
+            }
+
             if ($hasAttachment && $dto->attachment !== null) {
                 $storedAttachment = $this->attachmentService->storeUploadedAttachment(
                     ticketId:         $ticket->id,
@@ -863,13 +867,18 @@ final readonly class TicketService
                 $this->ticketRepository->markFirstResponded($ticket->id, $now);
             }
 
-            // Wenn der Kunde auf eine Rückfrage ("Warten auf Kunde") antwortet, wechselt das Ticket automatisch zurück in "In Bearbeitung"
+            // Wenn der Melder oder ein externer Dritter (per E-Mail) antwortet, wechselt das Ticket automatisch zurück in "In Bearbeitung"
             $autoResumed = false;
-            if (
-                !$dto->isInternal
-                && $dto->authorId === $ticket->requesterId
-                && $ticket->status === TicketStatus::PENDING_CUSTOMER
-            ) {
+            $previousPendingStatus = null;
+            if (!$dto->isInternal) {
+                if ($ticket->status === TicketStatus::PENDING_CUSTOMER && ($dto->authorId === $ticket->requesterId || $dto->isEmail)) {
+                    $previousPendingStatus = TicketStatus::PENDING_CUSTOMER;
+                } elseif ($ticket->status === TicketStatus::PENDING_VENDOR && $dto->isEmail) {
+                    $previousPendingStatus = TicketStatus::PENDING_VENDOR;
+                }
+            }
+
+            if ($previousPendingStatus !== null) {
                 $this->ticketRepository->updateStatusWithOptimisticLock(
                     ticketId:          $ticket->id,
                     newStatus:         TicketStatus::IN_PROGRESS,
@@ -887,10 +896,12 @@ final readonly class TicketService
                 entityType:  'ticket',
                 entityId:    $ticket->id,
                 action:      $dto->isInternal ? 'internal_note_added' : 'public_comment_added',
-                oldValues:   $autoResumed ? ['status' => TicketStatus::PENDING_CUSTOMER->value] : null,
+                oldValues:   $autoResumed && $previousPendingStatus !== null ? ['status' => $previousPendingStatus->value] : null,
                 newValues:   [
                     'comment_id'          => $commentId,
                     'is_internal'         => $dto->isInternal,
+                    'is_email'            => $dto->isEmail,
+                    'email_id'            => $dto->emailId,
                     'attachment_filename' => $storedAttachment?->originalFilename,
                     'auto_resumed_status' => $autoResumed ? TicketStatus::IN_PROGRESS->value : null,
                 ],
@@ -898,11 +909,11 @@ final readonly class TicketService
                 userAgent:   $dto->userAgent,
             ));
 
-            if ($autoResumed) {
+            if ($autoResumed && $previousPendingStatus !== null) {
                 $resumedTicket = $this->requireTicketById($ticket->id);
                 $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
                     ticket:         $resumedTicket,
-                    previousStatus: TicketStatus::PENDING_CUSTOMER,
+                    previousStatus: $previousPendingStatus,
                     newStatus:      TicketStatus::IN_PROGRESS,
                     actorUserId:    $dto->authorId,
                     comment:        $body,

@@ -16,5 +16,7 @@ final readonly class AddTicketCommentDto
         public ?UploadedFileDto $attachment,
         public string $ipAddress,
         public string $userAgent,
+        public bool $isEmail = false,
+        public ?int $emailId = null,
     ) {}
 }

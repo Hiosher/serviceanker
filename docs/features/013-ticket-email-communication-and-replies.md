@@ -1,6 +1,6 @@
 # [F-013] Ticket-basierte E-Mail-Kommunikation mit Meldern und Dritten (Outbound Mailing & Inbound Reply-Threading)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Incident Management, Service Request Management, Information Security Management
 * **Verwandte Features:** [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md), [`F-005 (Microsoft Graph & Multi-Account E-Mail-Integration)`](005-ms-graph-mail-integration.md), [`F-006 (Mail-Administration & Monitor)`](006-mail-administration-and-monitor.md), [`M2 (Ticketing & Comments)`](database/migrations/002_create_tickets_and_comments.sql), [`M3 (Netto-SLA & Mail-Queue)`](database/migrations/003_create_sla_and_holidays.sql)
 

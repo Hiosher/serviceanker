@@ -658,7 +658,24 @@ class SlaRepository
             return null;
         }
 
-        // 1. Suche in tickets.external_message_id
+        // 1. Suche in ticket_emails.message_id (F-013: Outbound/Inbound Mails)
+        try {
+            $stmtEmails = $this->pdo->prepare("
+                SELECT `ticket_id`
+                FROM `ticket_emails`
+                WHERE `message_id` = :msg_id
+                LIMIT 1
+            ");
+            $stmtEmails->execute([':msg_id' => $cleanRef]);
+            $teId = $stmtEmails->fetchColumn();
+            if ($teId !== false && $teId !== null) {
+                return (int) $teId;
+            }
+        } catch (\Throwable) {
+            // Tabelle ticket_emails existiert evtl. in manchen alten Migrations-Ständen noch nicht
+        }
+
+        // 2. Suche in tickets.external_message_id
         $stmtTicket = $this->pdo->prepare("
             SELECT `id`
             FROM `tickets`

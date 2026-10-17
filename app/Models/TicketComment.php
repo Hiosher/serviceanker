@@ -17,5 +17,8 @@ final readonly class TicketComment
         public string $body,
         public bool $isInternal,
         public DateTimeImmutable $createdAt,
+        public bool $isEmail = false,
+        public ?int $emailId = null,
+        public ?TicketEmail $email = null,
     ) {}
 }

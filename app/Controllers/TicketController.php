@@ -17,9 +17,11 @@ use App\DTOs\CreateServiceRequestDto;
 use App\DTOs\DecideApprovalDto;
 use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\LinkTicketAssetDto;
+use App\DTOs\SendTicketEmailDto;
 use App\DTOs\TicketFilterDto;
 use App\DTOs\TransferTicketServiceCenterDto;
 use App\Enums\ApprovalStatus;
+use App\Enums\EmailRecipientType;
 use App\Enums\Impact;
 use App\Enums\Priority;
 use App\Enums\TicketStatus;
@@ -36,6 +38,7 @@ use App\Services\CmdbService;
 use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
+use App\Services\TicketEmailService;
 use App\Services\TicketService;
 use App\Services\TicketTransferService;
 use Throwable;
@@ -55,6 +58,7 @@ final readonly class TicketController
         private ?ServiceCenterService $serviceCenterService = null,
         private ?TicketTransferService $ticketTransferService = null,
         private ?StatusPageService $statusPageService = null,
+        private ?TicketEmailService $ticketEmailService = null,
     ) {}
 
     public function index(Request $request): void
@@ -304,6 +308,19 @@ final readonly class TicketController
             ? $this->statusPageService->getAllBroadcasts(activeOnly: true)
             : [];
 
+        $senderContext = $this->ticketEmailService !== null
+            ? $this->ticketEmailService->resolveSenderContext($details['ticket'])
+            : null;
+        $threadEmails = $this->ticketEmailService !== null
+            ? $this->ticketEmailService->getThreadForTicket($ticketId)
+            : [];
+        $emailsByCommentId = [];
+        foreach ($threadEmails as $te) {
+            if ($te->commentId !== null) {
+                $emailsByCommentId[$te->commentId] = $te;
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'              => $details['ticket'],
@@ -323,7 +340,69 @@ final readonly class TicketController
             'serviceCenters'      => $activeServiceCenters,
             'linkedBroadcasts'    => $linkedBroadcasts,
             'activeBroadcasts'    => $activeBroadcasts,
+            'senderContext'       => $senderContext,
+            'emailsByCommentId'   => $emailsByCommentId,
+            'threadEmails'        => $threadEmails,
         ]);
+    }
+
+    public function sendEmail(Request $request, string $id): void
+    {
+        $ticketId    = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $role        = $this->currentUserRole();
+
+        if ($this->ticketEmailService === null) {
+            Session::flash('error', 'Ticket-E-Mail-Dienst ist nicht initialisiert.');
+            Response::redirect('/tickets/' . $ticketId);
+            return;
+        }
+
+        $recipientTypeRaw = (string) $request->input('recipient_type', 'requester');
+        $recipientType    = EmailRecipientType::tryFrom($recipientTypeRaw) ?? EmailRecipientType::REQUESTER;
+        $recipientEmail   = (string) $request->input('recipient_email', '');
+        $recipientName    = $request->input('recipient_name') !== null && trim((string) $request->input('recipient_name')) !== ''
+            ? trim((string) $request->input('recipient_name'))
+            : null;
+        $ccEmails         = $request->input('cc_emails') !== null && trim((string) $request->input('cc_emails')) !== ''
+            ? trim((string) $request->input('cc_emails'))
+            : null;
+        $subject          = (string) $request->input('subject', '');
+        $body             = (string) $request->input('body', '');
+        $transitionRaw    = $request->input('transition_status');
+        $transitionStatus = !empty($transitionRaw) ? TicketStatus::tryFrom((string) $transitionRaw) : null;
+        $attachment       = $request->file('attachment');
+
+        $dto = new SendTicketEmailDto(
+            ticketId:         $ticketId,
+            authorId:         $actorUserId,
+            authorRole:       $role,
+            recipientType:    $recipientType,
+            recipientEmail:   $recipientEmail,
+            recipientName:    $recipientName,
+            ccEmails:         $ccEmails,
+            subject:          $subject,
+            body:             $body,
+            transitionStatus: $transitionStatus,
+            attachment:       $attachment,
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+        );
+
+        try {
+            $this->ticketEmailService->sendEmail($dto);
+            Session::flash('success', 'E-Mail erfolgreich versendet und im Verlauf protokolliert.');
+        } catch (ValidationException|ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Versenden der E-Mail: ' . $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
     }
 
     public function transferCenter(Request $request, string $id): void

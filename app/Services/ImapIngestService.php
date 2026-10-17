@@ -6,20 +6,28 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Crypto;
 use App\Core\Env;
+use App\Core\EventDispatcher;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\CreateIncidentDto;
 use App\DTOs\InboundEmailDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\EmailDirection;
+use App\Enums\EmailRecipientType;
 use App\Enums\Impact;
 use App\Enums\MailPostProcessAction;
 use App\Enums\MailProviderType;
 use App\Enums\MailSyncStatus;
 use App\Enums\TicketStatus;
 use App\Enums\Urgency;
+use App\Events\TicketEmailReceivedEvent;
 use App\Models\MailAccount;
 use App\Models\Ticket;
+use App\Models\TicketEmail;
 use App\Models\User;
+use App\Repositories\AuditLogRepository;
 use App\Repositories\MailAccountRepository;
 use App\Repositories\SlaRepository;
+use App\Repositories\TicketEmailRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\Contracts\MsGraphClientInterface;
@@ -55,6 +63,9 @@ final readonly class ImapIngestService
         private ?MsGraphClientInterface $msGraphClient = null,
         private ?AttachmentService $attachmentService = null,
         private ?\App\Repositories\MailSettingsRepository $mailSettingsRepository = null,
+        private ?TicketEmailRepository $ticketEmailRepository = null,
+        private ?EventDispatcher $eventDispatcher = null,
+        private ?AuditLogRepository $auditLogRepository = null,
     ) {}
 
     /**
@@ -264,16 +275,58 @@ final readonly class ImapIngestService
 
         // 6a. Wenn ein offenes Ticket gefunden wurde -> Öffentlichen Kommentar anhängen (inkl. Auto-Resume aus Pending)
         if ($matchedTicket !== null && $matchedTicket->status !== TicketStatus::CLOSED) {
+            $reqUser = $this->userRepository->findById($matchedTicket->requesterId);
+            $isRequester = ($reqUser !== null && strtolower(trim($email->fromEmail)) === strtolower(trim($reqUser->email)));
+
+            $recipientType = $isRequester ? EmailRecipientType::REQUESTER : EmailRecipientType::THIRD_PARTY;
+            $senderLabel   = $isRequester ? 'Melder' : 'externem Dritten';
+            $commentBody   = sprintf("[E-Mail-Antwort von %s: %s]\n\n%s", $senderLabel, $email->fromEmail, $cleanBody);
+
+            $emailId = null;
+            $persistedEmail = null;
+            if ($this->ticketEmailRepository !== null) {
+                $emailModel = new TicketEmail(
+                    id:                 0,
+                    ticketId:           $matchedTicket->id,
+                    commentId:          null,
+                    direction:          EmailDirection::INBOUND,
+                    recipientType:      $recipientType,
+                    senderEmail:        $email->fromEmail,
+                    senderName:         $email->fromName,
+                    recipientEmail:     $matchedTicket->serviceCenterName ?? 'support@serviceanker.local',
+                    recipientName:      null,
+                    ccEmails:           null,
+                    subject:            $email->subject,
+                    bodyText:           $cleanBody,
+                    bodyHtml:           null,
+                    messageId:          $messageId,
+                    inReplyTo:          $email->inReplyTo,
+                    referencesHeader:   $email->references,
+                    mailAccountId:      $email->mailAccountId,
+                    serviceCenterId:    $matchedTicket->serviceCenterId ?? 1,
+                    createdByUserId:    null,
+                    createdAt:          $nowUtc,
+                );
+                $emailId = $this->ticketEmailRepository->insert($emailModel);
+            }
+
             $comment = $this->ticketService->addComment(new AddTicketCommentDto(
                 ticketId:   $matchedTicket->id,
                 authorId:   $senderUser->id,
                 authorRole: $senderUser->role,
-                body:       "[E-Mail-Antwort von {$email->fromEmail}]\n\n" . $cleanBody,
+                body:       $commentBody,
                 isInternal: false,
                 attachment: null,
                 ipAddress:  '127.0.0.1',
                 userAgent:  'CLI/ImapIngestService',
+                isEmail:    true,
+                emailId:    $emailId,
             ));
+
+            if ($emailId !== null && $this->ticketEmailRepository !== null) {
+                $this->ticketEmailRepository->updateCommentId($emailId, $comment->id);
+                $persistedEmail = $this->ticketEmailRepository->findById($emailId);
+            }
 
             if (!empty($email->attachments) && isset($this->attachmentService) && $this->attachmentService !== null) {
                 foreach ($email->attachments as $att) {
@@ -286,6 +339,38 @@ final readonly class ImapIngestService
                         isInternal:       false,
                     );
                 }
+            }
+
+            if ($this->auditLogRepository !== null) {
+                $this->auditLogRepository->insert(new RecordAuditLogDto(
+                    actorUserId: null,
+                    entityType:  'ticket',
+                    entityId:    $matchedTicket->id,
+                    action:      'ticket_email_received',
+                    oldValues:   ['status' => $matchedTicket->status->value],
+                    newValues:   [
+                        'email_id'          => $emailId,
+                        'direction'         => EmailDirection::INBOUND->value,
+                        'recipient_type'    => $recipientType->value,
+                        'sender_email'      => $email->fromEmail,
+                        'sender_name'       => $email->fromName,
+                        'subject'           => $email->subject,
+                        'message_id'        => $messageId,
+                        'in_reply_to'       => $email->inReplyTo,
+                        'service_center_id' => $matchedTicket->serviceCenterId,
+                    ],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/ImapIngestService',
+                ), $nowUtc);
+            }
+
+            if ($this->eventDispatcher !== null && $persistedEmail !== null) {
+                $this->eventDispatcher->dispatch(new TicketEmailReceivedEvent(
+                    ticket:     $matchedTicket,
+                    email:      $persistedEmail,
+                    comment:    $comment,
+                    occurredAt: $nowUtc,
+                ));
             }
 
             $this->slaRepository->insertIngestLog(
@@ -684,32 +769,67 @@ final readonly class ImapIngestService
 
     private function matchExistingTicket(InboundEmailDto $email): ?Ticket
     {
-        // 1. Primäres Matching über Ticket-Tag im Betreff (z.B. [INC-2026-00001] oder SRQ-2026-00002)
-        $ticketNumber = $this->extractTicketNumberFromSubject($email->subject);
-        if ($ticketNumber !== null) {
-            $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
-            if ($ticket !== null) {
-                return $ticket;
+        // 1. Primär: ticket_emails.message_id über In-Reply-To oder References
+        if ($email->inReplyTo !== null && trim($email->inReplyTo) !== '') {
+            $cleanInReplyTo = trim($email->inReplyTo);
+            if ($this->ticketEmailRepository !== null) {
+                $te = $this->ticketEmailRepository->findByMessageId($cleanInReplyTo);
+                if ($te !== null) {
+                    $t = $this->ticketRepository->findById($te->ticketId);
+                    if ($t !== null) {
+                        return $t;
+                    }
+                }
             }
         }
 
-        // 2. Sekundäres Matching über In-Reply-To Header
+        if ($email->references !== null && trim($email->references) !== '') {
+            if (preg_match_all('/<[^>]+>/', $email->references, $refMatches)) {
+                foreach (array_reverse($refMatches[0]) as $refId) {
+                    if ($this->ticketEmailRepository !== null) {
+                        $te = $this->ticketEmailRepository->findByMessageId($refId);
+                        if ($te !== null) {
+                            $t = $this->ticketRepository->findById($te->ticketId);
+                            if ($t !== null) {
+                                return $t;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Sekundär: mail_queue.message_id_header / tickets.external_message_id
         if ($email->inReplyTo !== null && trim($email->inReplyTo) !== '') {
             $ticketId = $this->slaRepository->findTicketIdByMessageReference($email->inReplyTo);
             if ($ticketId !== null) {
-                return $this->ticketRepository->findById($ticketId);
+                $t = $this->ticketRepository->findById($ticketId);
+                if ($t !== null) {
+                    return $t;
+                }
             }
         }
 
-        // 3. Tertiäres Matching über References Header-Kette
         if ($email->references !== null && trim($email->references) !== '') {
             if (preg_match_all('/<[^>]+>/', $email->references, $refMatches)) {
                 foreach (array_reverse($refMatches[0]) as $refId) {
                     $ticketId = $this->slaRepository->findTicketIdByMessageReference($refId);
                     if ($ticketId !== null) {
-                        return $this->ticketRepository->findById($ticketId);
+                        $t = $this->ticketRepository->findById($ticketId);
+                        if ($t !== null) {
+                            return $t;
+                        }
                     }
                 }
+            }
+        }
+
+        // 3. Tertiär: Betreff-Tag [INC-2026-00001] oder [SRQ-...]
+        $ticketNumber = $this->extractTicketNumberFromSubject($email->subject);
+        if ($ticketNumber !== null) {
+            $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
+            if ($ticket !== null) {
+                return $ticket;
             }
         }
 

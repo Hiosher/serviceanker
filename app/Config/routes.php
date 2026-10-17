@@ -48,6 +48,7 @@ $router->post('/tickets/{id}/priority', [TicketController::class, 'overridePrior
 $router->post('/tickets/{id}/transfer-center', [TicketController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center']);
 $router->post('/tickets/{id}/subtasks/{subtaskId}/toggle', [TicketController::class, 'toggleSubtask'], [AuthMiddleware::class, 'can:ticket.work']);
 $router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class]);
+$router->post('/tickets/{id}/email', [TicketController::class, 'sendEmail'], [AuthMiddleware::class, 'can:ticket.email.send']);
 $router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class]);
 
 // Meilenstein 4: Approvals & Master-Child Linking
