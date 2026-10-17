@@ -144,3 +144,20 @@ $router->post('/admin/mail-accounts/{id}/delete', [\App\Controllers\Admin\MailAc
 $router->post('/api/admin/mail-accounts/test-connection', [\App\Controllers\Api\MailAccountApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:mail_account.manage']);
 $router->post('/api/admin/mail-accounts/{id}/send-test', [\App\Controllers\Api\MailAccountApiController::class, 'sendTest'], [AuthMiddleware::class, 'can:mail_account.manage']);
 $router->post('/api/admin/mail-accounts/{id}/poll-now', [\App\Controllers\Api\MailAccountApiController::class, 'pollNow'], [AuthMiddleware::class, 'can:mail_account.manage']);
+
+// F-006: Zentrale Mail-Administration & Service-Center-Postfachverwaltung
+$router->get('/admin/mail', [\App\Controllers\Admin\MailAdministrationController::class, 'index'], [AuthMiddleware::class, 'can:mail_monitor.view']);
+$router->get('/admin/mail/center-profiles', [\App\Controllers\Admin\MailAdministrationController::class, 'centerProfiles'], [AuthMiddleware::class, 'can:mail.manage']);
+$router->get('/admin/mail/center-profiles/{id}/edit', [\App\Controllers\Admin\MailAdministrationController::class, 'editCenterProfile'], [AuthMiddleware::class, 'can:mail.manage']);
+$router->post('/admin/mail/center-profiles/{id}', [\App\Controllers\Admin\MailAdministrationController::class, 'saveCenterProfile'], [AuthMiddleware::class, 'can:mail.manage']);
+$router->get('/admin/mail/settings', [\App\Controllers\Admin\MailAdministrationController::class, 'settings'], [AuthMiddleware::class, 'can:mail.manage']);
+$router->post('/admin/mail/settings', [\App\Controllers\Admin\MailAdministrationController::class, 'saveSettings'], [AuthMiddleware::class, 'can:mail.manage']);
+
+// F-006: Mail-Monitor WebGUI
+$router->get('/admin/mail/monitor', [\App\Controllers\Admin\MailMonitorController::class, 'index'], [AuthMiddleware::class, 'can:mail_monitor.view']);
+
+// F-006 API: Mail-Monitor Aktionen (Queue Retry, Cancel, Ingest Reprocess)
+$router->post('/api/admin/mail/queue/{id}/retry', [\App\Controllers\Api\MailMonitorApiController::class, 'retryQueue'], [AuthMiddleware::class, 'can:mail_queue.manage']);
+$router->post('/api/admin/mail/queue/retry-failed', [\App\Controllers\Api\MailMonitorApiController::class, 'retryFailedBatch'], [AuthMiddleware::class, 'can:mail_queue.manage']);
+$router->post('/api/admin/mail/queue/{id}/cancel', [\App\Controllers\Api\MailMonitorApiController::class, 'cancelQueue'], [AuthMiddleware::class, 'can:mail_queue.manage']);
+$router->post('/api/admin/mail/ingest/{id}/reprocess', [\App\Controllers\Api\MailMonitorApiController::class, 'reprocessIngest'], [AuthMiddleware::class, 'can:mail_queue.manage']);

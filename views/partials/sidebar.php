@@ -93,6 +93,16 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <span>✉️</span> E-Mail-Postfächer
                 </a>
             <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('mail.manage')): ?>
+                <a href="/admin/mail" class="nav-link <?= $currentPath === '/admin/mail' || str_starts_with($currentPath, '/admin/mail/center-profiles') || str_starts_with($currentPath, '/admin/mail/settings') ? 'active' : '' ?>">
+                    <span>⚙️</span> Mail-Administration
+                </a>
+            <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('mail_monitor.view')): ?>
+                <a href="/admin/mail/monitor" class="nav-link <?= str_starts_with($currentPath, '/admin/mail/monitor') ? 'active' : '' ?>">
+                    <span>📊</span> Mail-Monitor &amp; Queue
+                </a>
+            <?php endif; ?>
             <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                 <a href="/admin/gdpr" class="nav-link <?= str_starts_with($currentPath, '/admin/gdpr') ? 'active' : '' ?>">
                     <span>🔒</span> DSGVO &amp; Bereinigung

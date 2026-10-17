@@ -26,5 +26,13 @@ final readonly class MailQueueItem
         public ?DateTimeImmutable $sentAt,
         public DateTimeImmutable $createdAt,
         public ?int $mailAccountId = null,
+        public ?int $serviceCenterId = null,
+        public ?DateTimeImmutable $cancelledAt = null,
+        public ?int $cancelledByUserId = null,
+        public ?DateTimeImmutable $lastRetriedAt = null,
+        public ?string $serviceCenterName = null,
+        public ?string $cancelledByUserName = null,
+        public ?string $ticketNumber = null,
+        public ?string $mailAccountName = null,
     ) {}
 }

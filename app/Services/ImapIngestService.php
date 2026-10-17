@@ -54,6 +54,7 @@ final readonly class ImapIngestService
         private ?MailAccountService $mailAccountService = null,
         private ?MsGraphClientInterface $msGraphClient = null,
         private ?AttachmentService $attachmentService = null,
+        private ?\App\Repositories\MailSettingsRepository $mailSettingsRepository = null,
     ) {}
 
     /**
@@ -178,6 +179,8 @@ final readonly class ImapIngestService
             ];
         }
 
+        $rawHeaders = !empty($email->headers) ? json_encode($email->headers, JSON_UNESCAPED_UNICODE) : null;
+
         // 2. Mehrstufige Header-Loop-Protection prüfen
         $loopCheck = $this->evaluateLoopProtectionHeaders(
             senderEmail: $email->fromEmail,
@@ -196,6 +199,8 @@ final readonly class ImapIngestService
                 suppressionReason: $loopCheck['reason'],
                 processedAtUtc:    $nowUtc,
                 mailAccountId:     $email->mailAccountId,
+                serviceCenterId:   $email->targetServiceCenterId,
+                rawHeaders:        $rawHeaders,
             );
 
             return [
@@ -206,15 +211,23 @@ final readonly class ImapIngestService
         }
 
         // 3. Rate-Limiting pro Absenderadresse prüfen (Schutz vor Mail-Loops / Floods)
-        $windowStartUtc = $nowUtc->modify('-' . self::RATE_LIMIT_WINDOW_MINUTES . ' minutes');
+        $rateLimitWindow = self::RATE_LIMIT_WINDOW_MINUTES;
+        $rateLimitMax = self::RATE_LIMIT_MAX_EMAILS;
+        if ($this->mailSettingsRepository !== null) {
+            $settings = $this->mailSettingsRepository->loadGlobalMailSettings();
+            $rateLimitWindow = $settings->rateLimitWindowMinutes;
+            $rateLimitMax = $settings->rateLimitMaxEmails;
+        }
+
+        $windowStartUtc = $nowUtc->modify('-' . $rateLimitWindow . ' minutes');
         $recentCount    = $this->slaRepository->countRecentIngestsBySender($email->fromEmail, $windowStartUtc);
 
-        if ($recentCount >= self::RATE_LIMIT_MAX_EMAILS) {
+        if ($recentCount >= $rateLimitMax) {
             $reason = sprintf(
                 'Rate-Limit überschritten: >= %d E-Mails von %s innerhalb von %d Minuten',
-                self::RATE_LIMIT_MAX_EMAILS,
+                $rateLimitMax,
                 $email->fromEmail,
-                self::RATE_LIMIT_WINDOW_MINUTES
+                $rateLimitWindow
             );
 
             $this->slaRepository->insertIngestLog(
@@ -227,6 +240,8 @@ final readonly class ImapIngestService
                 suppressionReason: $reason,
                 processedAtUtc:    $nowUtc,
                 mailAccountId:     $email->mailAccountId,
+                serviceCenterId:   $email->targetServiceCenterId,
+                rawHeaders:        $rawHeaders,
             );
 
             return [
@@ -283,6 +298,8 @@ final readonly class ImapIngestService
                 suppressionReason: null,
                 processedAtUtc:    $nowUtc,
                 mailAccountId:     $email->mailAccountId,
+                serviceCenterId:   $email->targetServiceCenterId,
+                rawHeaders:        $rawHeaders,
             );
 
             return [
@@ -339,6 +356,8 @@ final readonly class ImapIngestService
             suppressionReason: null,
             processedAtUtc:    $nowUtc,
             mailAccountId:     $email->mailAccountId,
+            serviceCenterId:   $email->targetServiceCenterId,
+            rawHeaders:        $rawHeaders,
         );
 
         return [

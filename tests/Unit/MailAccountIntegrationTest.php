@@ -1215,7 +1215,7 @@ final class MailAccountIntegrationTest
         return new class($this->pdo) extends SlaRepository {
             public function hasIngestedMessageId(string $messageId): bool { return false; }
             public function countRecentIngestsBySender(string $senderEmail, DateTimeImmutable $sinceUtc): int { return 0; }
-            public function insertIngestLog(string $messageId, ?string $inReplyTo, string $senderEmail, string $subject, ?int $ticketId, string $actionTaken, ?string $suppressionReason, DateTimeImmutable $processedAtUtc, ?int $mailAccountId = null): int { return 1; }
+            public function insertIngestLog(string $messageId, ?string $inReplyTo, string $senderEmail, string $subject, ?int $ticketId, string $actionTaken, ?string $suppressionReason, DateTimeImmutable $processedAtUtc, ?int $mailAccountId = null, ?int $serviceCenterId = null, ?string $rawHeaders = null): int { return 1; }
             public function findTicketIdByMessageReference(string $ref): ?int { return null; }
         };
     }

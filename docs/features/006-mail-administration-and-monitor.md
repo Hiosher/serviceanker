@@ -1,6 +1,6 @@
 # [F-006] Zentrale Mail-Administration, Mail-Monitor & Service-Center-Postfachverwaltung
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Umgesetzt / Abgenommen
 * **ITIL v4 Practice:** Service Desk, Incident Management, Service Request Fulfillment, Information Security Management
 * **Verwandte Features:** [`F-005 (Microsoft Graph & Multi-Account E-Mail-Integration)`](005-ms-graph-mail-integration.md), [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md), [`F-004 (Benutzer- & Rollenverwaltung)`](004-user-role-permission-management.md)
 
@@ -241,10 +241,10 @@ Gemäß **Architekturregel 1, 2 & 3** (`declare(strict_types=1)`, keine losen Ar
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Vollständige Einhaltung der Architekturregeln (`declare(strict_types=1);`, DTOs, UTC, atomare Transaktionen mit `audit_logs`).
-- [ ] Jedem Service-Center kann ein spezifisches Inbound- und Outbound-Postfach (`mail_accounts`) sowie eine eigene Signatur zugewiesen werden.
-- [ ] Der Mail-Monitor zeigt den aktuellen Zustand der `mail_queue` und `mail_ingest_logs` echtzeitnah und filterbar an.
-- [ ] Fehlgeschlagene Mails können per Einzel- und Batch-Retry erneut in die Warteschlange eingereiht werden; alle Aktionen werden im Audit-Trail dokumentiert.
-- [ ] Unterdrückte Ingest-Mails (z. B. durch Rate-Limiting) können über die WebGUI eingesehen und bei Bedarf manuell in Tickets überführt werden.
-- [ ] Revisor-Rolle besitzt reinen Lesezugriff auf Einstellungen, Monitor und Queue ohne Ausführungsrechte für Retries oder Stornierungen.
-- [ ] Unit- und Integrationstests decken Queue-Retry, Cancel, Center-Mapping und Berechtigungsprüfungen ab.
+- [x] Vollständige Einhaltung der Architekturregeln (`declare(strict_types=1);`, DTOs, UTC, atomare Transaktionen mit `audit_logs`).
+- [x] Jedem Service-Center kann ein spezifisches Inbound- und Outbound-Postfach (`mail_accounts`) sowie eine eigene Signatur zugewiesen werden.
+- [x] Der Mail-Monitor zeigt den aktuellen Zustand der `mail_queue` und `mail_ingest_logs` echtzeitnah und filterbar an.
+- [x] Fehlgeschlagene Mails können per Einzel- und Batch-Retry erneut in die Warteschlange eingereiht werden; alle Aktionen werden im Audit-Trail dokumentiert.
+- [x] Unterdrückte Ingest-Mails (z. B. durch Rate-Limiting) können über die WebGUI eingesehen und bei Bedarf manuell in Tickets überführt werden.
+- [x] Revisor-Rolle besitzt reinen Lesezugriff auf Einstellungen, Monitor und Queue ohne Ausführungsrechte für Retries oder Stornierungen.
+- [x] Unit- und Integrationstests decken Queue-Retry, Cancel, Center-Mapping und Berechtigungsprüfungen ab.

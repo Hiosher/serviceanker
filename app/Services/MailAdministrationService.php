@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveGlobalMailSettingsDto;
+use App\DTOs\SaveMailCenterProfileDto;
+use App\Exceptions\ValidationException;
+use App\Models\MailCenterProfile;
+use App\Repositories\MailAccountRepository;
+use App\Repositories\MailCenterProfileRepository;
+use App\Repositories\MailSettingsRepository;
+use App\Repositories\ServiceCenterRepository;
+use PDO;
+use Throwable;
+
+final readonly class MailAdministrationService
+{
+    public function __construct(
+        private MailCenterProfileRepository $profileRepository,
+        private MailSettingsRepository $settingsRepository,
+        private MailAccountRepository $mailAccountRepository,
+        private ?ServiceCenterRepository $serviceCenterRepository,
+        private AuditLoggerService $auditLogger,
+        private ClockInterface $clock,
+        private PDO $pdo,
+    ) {}
+
+    /**
+     * @return list<MailCenterProfile>
+     */
+    public function getAllCenterProfiles(): array
+    {
+        return $this->profileRepository->findAll();
+    }
+
+    public function getCenterProfile(int $serviceCenterId): ?MailCenterProfile
+    {
+        return $this->profileRepository->findByServiceCenterId($serviceCenterId);
+    }
+
+    public function saveCenterProfile(
+        SaveMailCenterProfileDto $dto,
+        int $userId = 1,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI',
+    ): MailCenterProfile {
+        if ($this->serviceCenterRepository !== null && $this->serviceCenterRepository->findById($dto->serviceCenterId) === null) {
+            throw new ValidationException("Das angegebene Service-Center (ID {$dto->serviceCenterId}) existiert nicht.");
+        }
+
+        if ($dto->inboundAccountId !== null) {
+            $inAcc = $this->mailAccountRepository->findById($dto->inboundAccountId);
+            if ($inAcc === null) {
+                throw new ValidationException("Das angegebene Inbound-Postfach (ID {$dto->inboundAccountId}) existiert nicht.");
+            }
+            if (!$inAcc->isIngestEnabled) {
+                throw new ValidationException("Das Postfach '{$inAcc->name}' ist nicht für den E-Mail-Empfang aktiviert.");
+            }
+        }
+
+        if ($dto->outboundAccountId !== null) {
+            $outAcc = $this->mailAccountRepository->findById($dto->outboundAccountId);
+            if ($outAcc === null) {
+                throw new ValidationException("Das angegebene Outbound-Postfach (ID {$dto->outboundAccountId}) existiert nicht.");
+            }
+            if (!$outAcc->isOutboundEnabled) {
+                throw new ValidationException("Das Postfach '{$outAcc->name}' ist nicht für den Versand aktiviert.");
+            }
+        }
+
+        $existing = $this->profileRepository->findByServiceCenterId($dto->serviceCenterId);
+        $oldValues = $existing?->toArray();
+
+        $this->pdo->beginTransaction();
+        try {
+            $nowUtc = $this->clock->now();
+            $savedProfile = $this->profileRepository->save($dto, $nowUtc);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType:  'mail_center_profile',
+                entityId:    $savedProfile->id,
+                action:      $existing !== null ? 'updated' : 'created',
+                oldValues:   $oldValues,
+                newValues:   $savedProfile->toArray(),
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+            return $savedProfile;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function getGlobalSettings(): SaveGlobalMailSettingsDto
+    {
+        return $this->settingsRepository->loadGlobalMailSettings();
+    }
+
+    public function saveGlobalSettings(
+        SaveGlobalMailSettingsDto $dto,
+        int $userId = 1,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI',
+    ): void {
+        if ($dto->rateLimitWindowMinutes < 1 || $dto->rateLimitWindowMinutes > 1440) {
+            throw new ValidationException('Das Rate-Limit-Zeitfenster muss zwischen 1 und 1440 Minuten liegen.');
+        }
+
+        if ($dto->rateLimitMaxEmails < 1 || $dto->rateLimitMaxEmails > 1000) {
+            throw new ValidationException('Die maximale Anzahl an E-Mails pro Zeitfenster muss zwischen 1 und 1000 liegen.');
+        }
+
+        if ($dto->maxAttachmentSizeMb < 1 || $dto->maxAttachmentSizeMb > 100) {
+            throw new ValidationException('Das globale Dateianhangs-Größenlimit muss zwischen 1 und 100 MB liegen.');
+        }
+
+        $cleanEmail = trim($dto->fallbackSenderEmail);
+        if (!filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new ValidationException('Die Fallback-Absender-E-Mail-Adresse ist ungültig.');
+        }
+
+        if (trim($dto->fallbackSenderName) === '') {
+            throw new ValidationException('Der Fallback-Absendername darf nicht leer sein.');
+        }
+
+        $existing = $this->settingsRepository->loadGlobalMailSettings();
+        $oldValues = $existing->toArray();
+
+        $this->pdo->beginTransaction();
+        try {
+            $nowUtc = $this->clock->now();
+            $this->settingsRepository->persistGlobalMailSettings($dto, $nowUtc);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType:  'system_settings',
+                entityId:    0,
+                action:      'mail_settings_updated',
+                oldValues:   $oldValues,
+                newValues:   $dto->toArray(),
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Ermittelt die effektiven Mailing-Parameter (Absenderadresse, Name, Signaturen, Auto-Reply)
+     * für ein gegebenes Service-Center unter Berücksichtigung von Center-Profilen und System-Defaults.
+     *
+     * @return array{
+     *     fromEmail: string,
+     *     fromName: string,
+     *     outboundAccountId: ?int,
+     *     signatureHtml: string,
+     *     signatureText: string,
+     *     autoReplyEnabled: bool,
+     *     autoReplySubjectTemplate: string,
+     *     autoReplyBodyTemplate: ?string
+     * }
+     */
+    public function resolveEffectiveSender(int $serviceCenterId): array
+    {
+        $global = $this->getGlobalSettings();
+        $profile = $this->getCenterProfile($serviceCenterId);
+
+        $fromEmail = $global->fallbackSenderEmail;
+        $fromName  = $global->fallbackSenderName;
+        $outboundAccountId = null;
+        $signatureHtml = $global->globalDisclaimerHtml ?? '';
+        $signatureText = $global->globalDisclaimerText ?? '';
+        $autoReplyEnabled = $global->autoReplyEnabled;
+        $autoReplySubject = 'Eingangsbestätigung: [{ticket_number}] {subject}';
+        $autoReplyBody = null;
+
+        if ($profile !== null) {
+            if ($profile->outboundAccountId !== null) {
+                $outboundAccount = $this->mailAccountRepository->findById($profile->outboundAccountId);
+                if ($outboundAccount !== null && $outboundAccount->isOutboundEnabled) {
+                    $fromEmail = $outboundAccount->emailAddress;
+                    $fromName  = $profile->senderDisplayName ?: $outboundAccount->fromName;
+                    $outboundAccountId = $outboundAccount->id;
+                }
+            }
+
+            if (!empty($profile->senderDisplayName)) {
+                $fromName = $profile->senderDisplayName;
+            }
+
+            if (!empty($profile->emailSignatureHtml)) {
+                $signatureHtml = $profile->emailSignatureHtml . ($signatureHtml !== '' ? '<br>' . $signatureHtml : '');
+            }
+
+            if (!empty($profile->emailSignatureText)) {
+                $signatureText = $profile->emailSignatureText . ($signatureText !== '' ? "\n" . $signatureText : '');
+            }
+
+            $autoReplyEnabled = $profile->autoReplyEnabled && $global->autoReplyEnabled;
+
+            if (!empty($profile->autoReplySubjectTemplate)) {
+                $autoReplySubject = $profile->autoReplySubjectTemplate;
+            }
+
+            if (!empty($profile->autoReplyBodyTemplate)) {
+                $autoReplyBody = $profile->autoReplyBodyTemplate;
+            }
+        }
+
+        // Falls noch kein outboundAccountId ermittelt wurde: Standard-Outbound-Konto suchen
+        if ($outboundAccountId === null) {
+            $defaultAcc = $this->mailAccountRepository->findDefaultOutboundAccount();
+            if ($defaultAcc !== null && $defaultAcc->isOutboundEnabled) {
+                $outboundAccountId = $defaultAcc->id;
+                if ($fromEmail === $global->fallbackSenderEmail) {
+                    $fromEmail = $defaultAcc->emailAddress;
+                    $fromName  = $fromName ?: $defaultAcc->fromName;
+                }
+            }
+        }
+
+        return [
+            'fromEmail'                => $fromEmail,
+            'fromName'                 => $fromName,
+            'outboundAccountId'        => $outboundAccountId,
+            'signatureHtml'            => $signatureHtml,
+            'signatureText'            => $signatureText,
+            'autoReplyEnabled'         => $autoReplyEnabled,
+            'autoReplySubjectTemplate' => $autoReplySubject,
+            'autoReplyBodyTemplate'    => $autoReplyBody,
+        ];
+    }
+}

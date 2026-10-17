@@ -148,6 +148,12 @@ try {
         ['slug' => 'service_center.manage',   'module' => 'admin',  'description' => 'Service-Center anlegen, bearbeiten und Agenten zuweisen'],
         ['slug' => 'ticket.transfer_center',  'module' => 'ticket', 'description' => 'Tickets an ein anderes Service-Center verschieben/übertragen'],
         ['slug' => 'service_center.view_all', 'module' => 'audit',  'description' => 'Systemweiter Lesezugriff auf alle Service-Center'],
+        // E-Mail & MS Graph Integration (F-005) & Mail-Administration / Monitor (F-006)
+        ['slug' => 'mail_account.manage',     'module' => 'admin',  'description' => 'E-Mail-Postfächer anlegen, bearbeiten und testen'],
+        ['slug' => 'mail_account.view',       'module' => 'audit',  'description' => 'Revisionssicherer Lesezugriff auf E-Mail-Postfächer'],
+        ['slug' => 'mail.manage',              'module' => 'admin',  'description' => 'Allgemeine Mailing-Administration, globale Limits & Templates verwalten'],
+        ['slug' => 'mail_queue.manage',        'module' => 'admin',  'description' => 'Mail-Monitor: Ausstehende Queue-Mails erneut senden (Retry) oder abbrechen'],
+        ['slug' => 'mail_monitor.view',        'module' => 'admin',  'description' => 'Mail-Monitor einsehen: Queue-Status und Ingest-Logs analysieren'],
     ];
 
     $stmtPerm = $pdo->prepare("
@@ -184,7 +190,7 @@ try {
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
             'user.view', 'template.manage', 'template.use', 'template.view',
-            'ticket.transfer_center',
+            'ticket.transfer_center', 'mail_monitor.view',
         ],
         'approver' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -194,7 +200,7 @@ try {
             // Revisor erhält Lesezugriff auf alle relevanten Prüfbereiche + Export
             'ticket.view.all', 'cmdb.view', 'kb.view', 'report.view',
             'report.export', 'audit.view', 'user.view', 'template.view',
-            'service_center.view_all',
+            'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
         ],
         'admin' => array_keys($permMap), // Admin erhält alle Berechtigungen
     ];

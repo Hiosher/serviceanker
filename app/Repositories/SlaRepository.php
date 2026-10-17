@@ -413,6 +413,7 @@ class SlaRepository
             INSERT IGNORE INTO `mail_queue` (
                 `ticket_id`,
                 `mail_account_id`,
+                `service_center_id`,
                 `recipient_email`,
                 `recipient_name`,
                 `subject`,
@@ -428,6 +429,7 @@ class SlaRepository
             ) VALUES (
                 :ticket_id,
                 :mail_account_id,
+                :service_center_id,
                 :recipient_email,
                 :recipient_name,
                 :subject,
@@ -446,6 +448,7 @@ class SlaRepository
         $stmt->execute([
             ':ticket_id'          => $dto->ticketId,
             ':mail_account_id'    => $dto->mailAccountId,
+            ':service_center_id'  => $dto->serviceCenterId,
             ':recipient_email'    => $dto->recipientEmail,
             ':recipient_name'     => $dto->recipientName,
             ':subject'            => $dto->subject,
@@ -600,10 +603,13 @@ class SlaRepository
         ?string $suppressionReason,
         DateTimeImmutable $processedAtUtc,
         ?int $mailAccountId = null,
+        ?int $serviceCenterId = null,
+        ?string $rawHeaders = null,
     ): int {
         $stmt = $this->pdo->prepare("
             INSERT IGNORE INTO `mail_ingest_logs` (
                 `mail_account_id`,
+                `service_center_id`,
                 `message_id`,
                 `in_reply_to`,
                 `sender_email`,
@@ -611,9 +617,11 @@ class SlaRepository
                 `ticket_id`,
                 `action_taken`,
                 `suppression_reason`,
+                `raw_headers`,
                 `processed_at`
             ) VALUES (
                 :mail_account_id,
+                :service_center_id,
                 :message_id,
                 :in_reply_to,
                 :sender_email,
@@ -621,12 +629,14 @@ class SlaRepository
                 :ticket_id,
                 :action_taken,
                 :suppression_reason,
+                :raw_headers,
                 :processed_at
             )
         ");
 
         $stmt->execute([
             ':mail_account_id'    => $mailAccountId,
+            ':service_center_id'  => $serviceCenterId,
             ':message_id'         => substr(trim($messageId), 0, 255),
             ':in_reply_to'        => $inReplyTo !== null ? substr(trim($inReplyTo), 0, 255) : null,
             ':sender_email'       => strtolower(substr(trim($senderEmail), 0, 191)),
@@ -634,6 +644,7 @@ class SlaRepository
             ':ticket_id'          => $ticketId,
             ':action_taken'       => $actionTaken,
             ':suppression_reason' => $suppressionReason !== null ? substr(trim($suppressionReason), 0, 255) : null,
+            ':raw_headers'        => $rawHeaders,
             ':processed_at'       => $processedAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
 
@@ -844,6 +855,14 @@ class SlaRepository
                 : null,
             createdAt:       new DateTimeImmutable((string) $row['created_at'], $this->utc),
             mailAccountId:   isset($row['mail_account_id']) ? (int) $row['mail_account_id'] : null,
+            serviceCenterId: isset($row['service_center_id']) ? (int) $row['service_center_id'] : null,
+            cancelledAt:     !empty($row['cancelled_at']) ? new DateTimeImmutable((string) $row['cancelled_at'], $this->utc) : null,
+            cancelledByUserId: isset($row['cancelled_by_user_id']) ? (int) $row['cancelled_by_user_id'] : null,
+            lastRetriedAt:   !empty($row['last_retried_at']) ? new DateTimeImmutable((string) $row['last_retried_at'], $this->utc) : null,
+            serviceCenterName: isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
+            cancelledByUserName: isset($row['cancelled_by_user_name']) ? (string) $row['cancelled_by_user_name'] : null,
+            ticketNumber:    isset($row['ticket_number']) ? (string) $row['ticket_number'] : null,
+            mailAccountName: isset($row['mail_account_name']) ? (string) $row['mail_account_name'] : null,
         );
     }
 }
