@@ -52,6 +52,7 @@ final readonly class Ticket
         public ?string $externalMessageId = null,
         public int $serviceCenterId = 1,
         public ?string $serviceCenterName = null,
+        public ?string $externalAlarmId = null,
     ) {}
 
     public function isIncident(): bool

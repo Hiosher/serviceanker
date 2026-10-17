@@ -114,6 +114,29 @@ class CmdbRepository
         return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
     }
 
+    public function findByNameOrHost(string $host): ?ConfigurationItem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            FROM `configuration_items` ci
+            LEFT JOIN `users` u ON ci.owner_id = u.id
+            WHERE ci.name = :name
+               OR ci.ci_number = :ci_number
+               OR ci.asset_tag = :asset_tag
+               OR ci.ip_address = :ip
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':name'      => $host,
+            ':ci_number' => $host,
+            ':asset_tag' => $host,
+            ':ip'        => $host,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+    }
+
     /**
      * @return list<ConfigurationItem>
      */

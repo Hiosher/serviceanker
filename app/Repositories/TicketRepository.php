@@ -761,6 +761,19 @@ class TicketRepository
         ]);
     }
 
+    public function updateExternalAlarmId(int $ticketId, ?string $externalAlarmId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `external_alarm_id` = :external_alarm_id
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':external_alarm_id' => $externalAlarmId !== null ? substr(trim($externalAlarmId), 0, 100) : null,
+            ':id'                => $ticketId,
+        ]);
+    }
+
     /**
      * Übersteuert Impact, Urgency, Priority und das zugehörige SLA-Profil unter Optimistic Locking.
      */
@@ -856,6 +869,20 @@ class TicketRepository
             ':master_id' => $masterTicketId,
             ':child_id'  => $childTicketId,
         ]);
+    }
+
+    public function findOpenByExternalAlarmId(string $externalAlarmId): ?Ticket
+    {
+        $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . "
+            WHERE t.`external_alarm_id` = :alarm_id
+              AND t.`status` NOT IN ('resolved', 'closed')
+            ORDER BY t.`id` DESC
+            LIMIT 1
+        ");
+        $stmt->execute([':alarm_id' => $externalAlarmId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? $this->hydrateTicket($row) : null;
     }
 
     private function baseTicketSelectSql(): string
@@ -977,6 +1004,7 @@ class TicketRepository
             externalMessageId:   isset($row['external_message_id']) ? (string) $row['external_message_id'] : null,
             serviceCenterId:     isset($row['service_center_id']) ? (int) $row['service_center_id'] : 1,
             serviceCenterName:   isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
+            externalAlarmId:     isset($row['external_alarm_id']) ? (string) $row['external_alarm_id'] : null,
         );
     }
 

@@ -1,6 +1,6 @@
 # [F-011] Webhook- & Event-Automation-Engine (Outbound Webhooks & REST Trigger)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Incident Management, Continual Improvement
 * **Verwandte Features:** [`M3 (Routing & SLA)`](database/migrations/003_create_sla_and_holidays.sql), [`F-002 (Service-Center)`](002-service-centers-esm.md)
 
@@ -46,7 +46,7 @@ flowchart LR
 ## 3. Datenbank-Design & Migrationen
 
 ```sql
--- Migration: database/migrations/016_create_webhooks.sql
+-- Migration: database/migrations/014_create_webhooks.sql
 
 CREATE TABLE IF NOT EXISTS `webhook_subscriptions` (
     `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -99,6 +99,6 @@ CREATE TABLE IF NOT EXISTS `webhook_queue` (
 
 ## 6. Abnahmekriterien
 
-- [ ] Webhook-Ausführung erfolgt zu 100% asynchron über die Datenbank-Queue.
-- [ ] Schutz vor Datenlecks: Sensible Ticket-Daten können auf Wunsch gefiltert/maskiert werden.
-- [ ] Revisionssicherer Audit-Trail für jede Webhook-Aktion.
+- [x] Webhook-Ausführung erfolgt zu 100% asynchron über die Datenbank-Queue.
+- [x] Schutz vor Datenlecks: Sensible Ticket-Daten können auf Wunsch gefiltert/maskiert werden.
+- [x] Revisionssicherer Audit-Trail für jede Webhook-Aktion.

@@ -63,7 +63,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </details>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage')): ?>
+        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
             <details class="nav-group" data-nav-id="itil-automation">
                 <summary class="nav-section">
                     <span>ITIL Automatisierung</span>
@@ -75,6 +75,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen &amp; Katalog</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
+                        <a href="/admin/webhooks" class="nav-link <?= str_starts_with($currentPath, '/admin/webhooks') ? 'active' : '' ?>">Webhooks &amp; Events</a>
                     <?php endif; ?>
                 </div>
             </details>

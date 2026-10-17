@@ -4,12 +4,14 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\EventDispatcher;
 use App\DTOs\CreateHolidayDto;
 use App\DTOs\EnqueueMailDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SlaMetricsDto;
 use App\DTOs\UpdateSlaProfileDto;
 use App\Enums\SlaStatus;
+use App\Events\SlaBreachedEvent;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\Holiday;
@@ -51,6 +53,7 @@ final readonly class SlaCalculatorService
         private ?AuditLoggerService $auditLogger = null,
         private ?PDO $pdo = null,
         private ?StatusPageRepository $statusPageRepository = null,
+        private ?EventDispatcher $eventDispatcher = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -685,6 +688,16 @@ final readonly class SlaCalculatorService
             eventName:       $eventName,
             messageIdHeader: $messageId,
         ), $nowUtc);
+
+        if ($this->eventDispatcher !== null) {
+            $this->eventDispatcher->dispatch(new SlaBreachedEvent(
+                ticket:             $ticket,
+                isBreach:           $isBreach,
+                occurredAt:         $nowUtc,
+                slaProfileName:     $metrics->profile?->name ?? 'Standard',
+                consumedPercentage: $metrics->consumedPercentage . '%',
+            ));
+        }
     }
 
     /**

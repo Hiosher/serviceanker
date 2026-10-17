@@ -4,10 +4,12 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\EventDispatcher;
 use App\DTOs\DecideApprovalDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\TicketType;
+use App\Events\ApprovalRequestedEvent;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -25,6 +27,7 @@ final readonly class ApprovalWorkflowService
         private TicketRepository $ticketRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
+        private ?EventDispatcher $eventDispatcher = null,
     ) {}
 
     /**
@@ -59,6 +62,23 @@ final readonly class ApprovalWorkflowService
                 roleSlug: 'approver',
                 status: ApprovalStatus::PENDING,
             );
+        }
+
+        if ($this->eventDispatcher !== null) {
+            $approvals = $this->cmdbRepository->findApprovalsByTicketId($ticketId);
+            $ticket = $this->ticketRepository->findById($ticketId);
+            if ($ticket !== null) {
+                $now = $this->clock->now();
+                foreach ($approvals as $approval) {
+                    if ($approval->status === ApprovalStatus::PENDING) {
+                        $this->eventDispatcher->dispatch(new ApprovalRequestedEvent(
+                            ticket:     $ticket,
+                            approval:   $approval,
+                            occurredAt: $now,
+                        ));
+                    }
+                }
+            }
         }
     }
 

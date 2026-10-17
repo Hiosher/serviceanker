@@ -3,11 +3,14 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\Listeners\CloseChildTicketsListener;
 use App\Events\Listeners\PauseSlaOnPendingListener;
 use App\Events\Listeners\QueueNotificationMailListener;
+use App\Events\Listeners\QueueWebhookEventListener;
 use App\Events\Listeners\StartSlaTimerListener;
+use App\Events\SlaBreachedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
@@ -15,7 +18,7 @@ use App\Events\TicketTransferredEvent;
 /**
  * Zentraler Event-Dispatcher nach dem Observer-Pattern (Meilenstein 3 / Architekturregel 7).
  * Entkoppelt Kernprozesse im Service-Layer von Folgeaktionen (SLA-Timer-Start,
- * SLA-Pausen-Steuerung, Sub-Task-Generierung, Child-Ticket-Vererbung, Mail-Queueing).
+ * SLA-Pausen-Steuerung, Sub-Task-Generierung, Child-Ticket-Vererbung, Mail-Queueing, Webhooks).
  */
 final class EventDispatcher
 {
@@ -34,12 +37,18 @@ final class EventDispatcher
 
         $dispatcher->listen(TicketCreatedEvent::class, StartSlaTimerListener::class);
         $dispatcher->listen(TicketCreatedEvent::class, QueueNotificationMailListener::class);
+        $dispatcher->listen(TicketCreatedEvent::class, QueueWebhookEventListener::class);
 
         $dispatcher->listen(TicketStatusChangedEvent::class, PauseSlaOnPendingListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, CloseChildTicketsListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, QueueNotificationMailListener::class);
+        $dispatcher->listen(TicketStatusChangedEvent::class, QueueWebhookEventListener::class);
 
         $dispatcher->listen(TicketTransferredEvent::class, QueueNotificationMailListener::class);
+        $dispatcher->listen(TicketTransferredEvent::class, QueueWebhookEventListener::class);
+
+        $dispatcher->listen(SlaBreachedEvent::class, QueueWebhookEventListener::class);
+        $dispatcher->listen(ApprovalRequestedEvent::class, QueueWebhookEventListener::class);
 
         return $dispatcher;
     }

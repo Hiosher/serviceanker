@@ -196,3 +196,20 @@ $router->post('/admin/services/broadcast/{id}/link-ticket', [\App\Controllers\Ad
 $router->post('/api/broadcasts/{id}/subscribe', [\App\Controllers\Api\StatusApiController::class, 'subscribe']);
 $router->get('/api/broadcasts/active', [\App\Controllers\Api\StatusApiController::class, 'activeBanners']);
 $router->post('/api/tickets/{id}/link-broadcast', [\App\Controllers\Api\StatusApiController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work']);
+
+// F-011: Webhook- & Event-Automation-Engine
+$router->get('/admin/webhooks', [\App\Controllers\Admin\WebhookController::class, 'index'], [AuthMiddleware::class, 'can:webhook.view']);
+$router->post('/admin/webhooks', [\App\Controllers\Admin\WebhookController::class, 'store'], [AuthMiddleware::class, 'can:webhook.manage']);
+$router->post('/admin/webhooks/{id}', [\App\Controllers\Admin\WebhookController::class, 'update'], [AuthMiddleware::class, 'can:webhook.manage']);
+$router->post('/admin/webhooks/{id}/toggle', [\App\Controllers\Admin\WebhookController::class, 'toggle'], [AuthMiddleware::class, 'can:webhook.manage']);
+$router->post('/admin/webhooks/{id}/delete', [\App\Controllers\Admin\WebhookController::class, 'delete'], [AuthMiddleware::class, 'can:webhook.manage']);
+$router->post('/admin/webhooks/{id}/test', [\App\Controllers\Admin\WebhookController::class, 'test'], [AuthMiddleware::class, 'can:webhook.manage']);
+
+// F-011: Inbound-Monitoring-API-Tokens & Queue Actions
+$router->post('/admin/webhooks/tokens', [\App\Controllers\Admin\WebhookController::class, 'storeToken'], [AuthMiddleware::class, 'can:webhook.manage']);
+$router->post('/admin/webhooks/tokens/{id}/toggle', [\App\Controllers\Admin\WebhookController::class, 'toggleToken'], [AuthMiddleware::class, 'can:webhook.manage']);
+$router->post('/admin/webhooks/tokens/{id}/delete', [\App\Controllers\Admin\WebhookController::class, 'deleteToken'], [AuthMiddleware::class, 'can:webhook.manage']);
+$router->post('/admin/webhooks/queue/{id}/retry', [\App\Controllers\Admin\WebhookController::class, 'retryQueue'], [AuthMiddleware::class, 'can:webhook.manage']);
+
+// F-011 API: Inbound Monitoring Alert REST-Trigger (Zabbix, Checkmk, Prometheus, Grafana)
+$router->post('/api/v1/inbound/monitoring-alert', [\App\Controllers\Api\MonitoringAlertApiController::class, 'handle']);
