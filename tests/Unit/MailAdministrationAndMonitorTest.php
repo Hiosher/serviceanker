@@ -56,11 +56,47 @@ Autoloader::register(dirname(__DIR__, 2));
 if (!class_exists(MockPdo::class)) {
     class MockPdo extends PDO
     {
+        public ?string $lastPreparedSql = null;
+        public ?array $lastExecutedParams = null;
+
         public function __construct() {}
         public function beginTransaction(): bool { return true; }
         public function commit(): bool { return true; }
         public function rollBack(): bool { return true; }
         public function inTransaction(): bool { return false; }
+
+        public function prepare(string $query, array $options = []): \PDOStatement|false
+        {
+            $this->lastPreparedSql = $query;
+            return new class($this, $query) extends \PDOStatement {
+                public function __construct(private MockPdo $pdoMock, private string $sql) {}
+
+                public function execute(?array $params = null): bool
+                {
+                    $this->pdoMock->lastExecutedParams = $params;
+                    preg_match_all('/:([a-zA-Z0-9_]+)/', $this->sql, $matches);
+                    $counts = array_count_values($matches[1]);
+                    foreach ($counts as $param => $cnt) {
+                        if ($cnt > 1) {
+                            throw new \PDOException("SQLSTATE[HY093]: Invalid parameter number (doppelter Parameter :{$param})");
+                        }
+                    }
+                    if ($params !== null) {
+                        foreach (array_keys($counts) as $param) {
+                            if (!array_key_exists($param, $params) && !array_key_exists(':' . $param, $params)) {
+                                throw new \PDOException("SQLSTATE[HY093]: Invalid parameter number (fehlender Parameter :{$param})");
+                            }
+                        }
+                    }
+                    return true;
+                }
+
+                public function rowCount(): int
+                {
+                    return 1;
+                }
+            };
+        }
     }
 }
 
@@ -108,6 +144,7 @@ final class MailAdministrationAndMonitorTest
         $this->testMailMonitorQueueCancelAndAudit();
         $this->testMailMonitorReprocessSuppressedMailToTicket();
         $this->testRbacRevisorAndTeamleadScoping();
+        $this->testMailMonitorRepositoryCancelQueueItemSql();
 
         echo "[OK] MailAdministrationAndMonitorTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -676,6 +713,21 @@ final class MailAdministrationAndMonitorTest
         // Aber in eigenem Center 1 ist Teamlead autorisiert:
         $success = $monitorService->retryQueueItem(id: 10, actingUserId: 50, userRole: 'teamlead');
         $this->assertTrue($success, 'Teamlead can retry items within own center');
+    }
+
+    private function testMailMonitorRepositoryCancelQueueItemSql(): void
+    {
+        $mockPdo = new MockPdo();
+        $realRepo = new MailMonitorRepository($mockPdo);
+
+        $now = new DateTimeImmutable('2026-10-17 12:00:00');
+        $result = $realRepo->cancelQueueItem(id: 1, userId: 42, cancelledAtUtc: $now);
+
+        $this->assertTrue($result, 'cancelQueueItem should succeed');
+        $this->assertTrue($mockPdo->lastPreparedSql !== null, 'Prepared SQL should be present');
+        $this->assertTrue(str_contains((string) $mockPdo->lastPreparedSql, ':not_cancelled_status'), 'Should use distinct placeholder');
+        $this->assertSame(42, $mockPdo->lastExecutedParams[':cancelled_by_user_id'] ?? null, 'cancelled_by_user_id should match');
+        $this->assertSame(1, $mockPdo->lastExecutedParams[':id'] ?? null, 'id should match');
     }
 
     // ------------------------------------------------------------------------

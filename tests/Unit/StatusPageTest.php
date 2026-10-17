@@ -48,12 +48,53 @@ if (!class_exists('Tests\Unit\MockStatusPdo')) {
         public int $beginTransactionCalls = 0;
         public int $commitCalls = 0;
         public int $rollBackCalls = 0;
+        public ?string $lastPreparedSql = null;
+        public ?array $lastExecutedParams = null;
 
         public function __construct() {}
         public function beginTransaction(): bool { $this->beginTransactionCalls++; return true; }
         public function commit(): bool { $this->commitCalls++; return true; }
         public function rollBack(): bool { $this->rollBackCalls++; return true; }
         public function inTransaction(): bool { return false; }
+
+        public function prepare(string $query, array $options = []): \PDOStatement|false
+        {
+            $this->lastPreparedSql = $query;
+            return new class($this, $query) extends \PDOStatement {
+                public function __construct(private MockStatusPdo $pdoMock, private string $sql) {}
+
+                public function execute(?array $params = null): bool
+                {
+                    $this->pdoMock->lastExecutedParams = $params;
+                    // Überprüfung auf doppelte Named-Parameter (verursacht SQLSTATE[HY093] wenn ATTR_EMULATE_PREPARES=false)
+                    preg_match_all('/:([a-zA-Z0-9_]+)/', $this->sql, $matches);
+                    $counts = array_count_values($matches[1]);
+                    foreach ($counts as $param => $cnt) {
+                        if ($cnt > 1) {
+                            throw new \PDOException("SQLSTATE[HY093]: Invalid parameter number (doppelter Parameter :{$param})");
+                        }
+                    }
+                    if ($params !== null) {
+                        foreach (array_keys($counts) as $param) {
+                            if (!array_key_exists($param, $params) && !array_key_exists(':' . $param, $params)) {
+                                throw new \PDOException("SQLSTATE[HY093]: Invalid parameter number (fehlender Parameter :{$param})");
+                            }
+                        }
+                    }
+                    return true;
+                }
+
+                public function fetchAll(int $mode = \PDO::FETCH_DEFAULT, mixed ...$args): array
+                {
+                    return [];
+                }
+
+                public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+                {
+                    return false;
+                }
+            };
+        }
     }
 }
 
@@ -512,6 +553,7 @@ final class StatusPageTest
         $this->testTicketLinkingAndDeflection();
         $this->testMaintenanceWindowPausesSlaDeterministically();
         $this->testAggregatedSystemHealthHierarchy();
+        $this->testFindSlaPausingBroadcastsSqlExecutionWithPdo();
 
         echo "[OK] StatusPageTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -911,6 +953,26 @@ final class StatusPageTest
         // 1 Service MAJOR_OUTAGE -> SystemHealth = MAJOR_OUTAGE
         $s4 = $service->createService(new SaveMonitoredServiceDto(null, 1, 'S4', null, ServiceHealthStatus::MAJOR_OUTAGE), 1);
         $this->assertSame(ServiceHealthStatus::MAJOR_OUTAGE, $service->getStatusOverview()['systemHealth']);
+    }
+
+    public function testFindSlaPausingBroadcastsSqlExecutionWithPdo(): void
+    {
+        $pdo = new MockStatusPdo();
+        $realRepo = new StatusPageRepository($pdo);
+
+        // Aufruf ohne Service-Center (darf keine doppelten Parameter haben und nicht mit HY093 fehlschlagen)
+        $result = $realRepo->findSlaPausingBroadcastsForTicket(ticketId: 42, serviceCenterId: null);
+        $this->assertSame([], $result);
+        $this->assertTrue($pdo->lastPreparedSql !== null);
+        $this->assertTrue(str_contains((string) $pdo->lastPreparedSql, ':ticket_id_broadcast'));
+        $this->assertTrue(str_contains((string) $pdo->lastPreparedSql, ':ticket_id_asset'));
+        $this->assertSame(42, $pdo->lastExecutedParams['ticket_id_broadcast'] ?? null);
+        $this->assertSame(42, $pdo->lastExecutedParams['ticket_id_asset'] ?? null);
+
+        // Aufruf mit Service-Center
+        $resultWithCenter = $realRepo->findSlaPausingBroadcastsForTicket(ticketId: 42, serviceCenterId: 5);
+        $this->assertSame([], $resultWithCenter);
+        $this->assertSame(5, $pdo->lastExecutedParams['service_center_id'] ?? null);
     }
 
     private function createFixedClock(string $utcDateTime): ClockInterface

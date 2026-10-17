@@ -200,7 +200,7 @@ class MailMonitorRepository
                 `cancelled_at`         = :cancelled_at,
                 `cancelled_by_user_id` = :cancelled_by_user_id
             WHERE `id` = :id
-              AND `status` NOT IN (:sent_status, :cancelled_status)
+              AND `status` NOT IN (:sent_status, :not_cancelled_status)
         ");
 
         $stmt->execute([
@@ -208,6 +208,7 @@ class MailMonitorRepository
             ':cancelled_at'         => $cancelledAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':cancelled_by_user_id' => $userId,
             ':sent_status'          => MailQueueStatus::SENT->value,
+            ':not_cancelled_status' => MailQueueStatus::CANCELLED->value,
             ':id'                   => $id,
         ]);
 

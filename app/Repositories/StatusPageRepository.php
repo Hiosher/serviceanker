@@ -500,15 +500,18 @@ class StatusPageRepository
             FROM service_incidents_broadcasts sib
             LEFT JOIN monitored_services ms ON sib.service_id = ms.id
             LEFT JOIN users u ON sib.created_by_user_id = u.id
-            LEFT JOIN service_broadcast_tickets sbt ON sib.id = sbt.broadcast_id AND sbt.ticket_id = :ticket_id
-            LEFT JOIN ticket_asset_links tal ON tal.ticket_id = :ticket_id AND tal.ci_id = ms.ci_id
+            LEFT JOIN service_broadcast_tickets sbt ON sib.id = sbt.broadcast_id AND sbt.ticket_id = :ticket_id_broadcast
+            LEFT JOIN ticket_asset_links tal ON tal.ticket_id = :ticket_id_asset AND tal.ci_id = ms.ci_id
             WHERE sib.pause_sla = 1
               AND (
                   sbt.ticket_id IS NOT NULL
                   OR tal.ci_id IS NOT NULL
         ";
 
-        $params = ['ticket_id' => $ticketId];
+        $params = [
+            'ticket_id_broadcast' => $ticketId,
+            'ticket_id_asset'     => $ticketId,
+        ];
 
         if ($serviceCenterId !== null) {
             $sql .= " OR (ms.service_center_id = :service_center_id)";
