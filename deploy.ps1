@@ -100,6 +100,7 @@ function Check-Port($varName, $label, $defaultPort) {
 Write-Host "🔍 [1/3] Prüfe Host-Ports..." -ForegroundColor Cyan
 Check-Port "APP_PORT" "Web-App" 8080
 Check-Port "DB_EXTERNAL_PORT" "MySQL extern" 3306
+Check-Port "PMA_PORT" "phpMyAdmin" 8081
 Check-Port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
 Check-Port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
 Write-Host "✅ Alle Ports sind frei und vorkonfiguriert." -ForegroundColor Green
@@ -146,6 +147,7 @@ docker compose down --remove-orphans 2>$null
 docker compose up -d --build
 
 $appP = Get-EnvVar "APP_PORT" "8080"
+$pmaP = Get-EnvVar "PMA_PORT" "8081"
 $mailP = Get-EnvVar "MAILPIT_UI_PORT" "8025"
 $dbP = Get-EnvVar "DB_EXTERNAL_PORT" "3306"
 $dbUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
@@ -156,6 +158,7 @@ Write-Host "==================================================" -ForegroundColor
 Write-Host "🎉 ServiceAnker erfolgreich gestartet!" -ForegroundColor Green
 Write-Host "==================================================" -ForegroundColor Green
 Write-Host "🌐 Web-App:        http://localhost:$appP"
+Write-Host "🐬 phpMyAdmin:     http://localhost:$pmaP"
 Write-Host "✉️  Mailpit:        http://localhost:$mailP"
 Write-Host "🗄️  MySQL (extern): localhost:$dbP (DB: $dbName, User: $dbUser)"
 Write-Host "=================================================="

@@ -7,7 +7,7 @@ Bevor Sie das Deployment starten, stellen Sie sicher, dass die Voraussetzungen f
 ### Allgemeine Voraussetzungen
 * **Docker & Docker Compose:** Docker Engine 24+ oder Docker Desktop 4.20+ mit Docker Compose v2 (`docker compose`).
 * **Hardware-Ressourcen:** Mind. 2 GB freier RAM (4 GB empfohlen) sowie ca. 2 GB freier Festplattenspeicher für Container-Images & Datenbank-Volumes.
-* **Netzwerk:** Standardmäßig `8080` (Web-App), `3306` (MySQL) sowie `8025`/`1025` (Mailpit). *(Eventuelle Port-Konflikte werden von den Deployment-Skripten automatisch abgefangen).*
+* **Netzwerk:** Standardmäßig `8080` (Web-App), `8081` (phpMyAdmin), `3306` (MySQL) sowie `8025`/`1025` (Mailpit). *(Eventuelle Port-Konflikte werden von den Deployment-Skripten automatisch abgefangen).*
 
 ### Plattformspezifische Voraussetzungen
 | Plattform | Voraussetzungen & Besonderheiten |
@@ -53,6 +53,9 @@ Beim Start erledigt der Container-Entrypoint automatisch:
 ## 3. Erreichbarkeit & Zugangsdaten
 
 * **ServiceAnker Web-App:** [http://localhost:8080](http://localhost:8080)
+* **phpMyAdmin (Web-Datenbankverwaltung):** [http://localhost:8081](http://localhost:8081)
+  * **Server:** `db` *(vorkonfiguriert)*
+  * **Benutzer:** `serviceanker_user` (Passwort: `secret_password`) oder `root` (Passwort: `root_secret`)
 * **Mailpit (Webmail-Testoberfläche):** [http://localhost:8025](http://localhost:8025)
 * **MySQL (extern z. B. via DBeaver / TablePlus / DataGrip):**
   * **Host:** `127.0.0.1` | **Port:** `3306`

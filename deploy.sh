@@ -114,6 +114,7 @@ check_and_configure_port() {
 echo "🔍 [1/3] Prüfe Host-Ports..."
 check_and_configure_port "APP_PORT" "Web-App" 8080
 check_and_configure_port "DB_EXTERNAL_PORT" "MySQL extern" 3306
+check_and_configure_port "PMA_PORT" "phpMyAdmin" 8081
 check_and_configure_port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
 check_and_configure_port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
 echo "✅ Alle benötigten Ports sind frei und vorkonfiguriert."
@@ -166,6 +167,7 @@ docker compose down --remove-orphans >/dev/null 2>&1 || true
 docker compose up -d --build
 
 APP_P=$(get_env_var "APP_PORT" "8080")
+PMA_P=$(get_env_var "PMA_PORT" "8081")
 MAIL_P=$(get_env_var "MAILPIT_UI_PORT" "8025")
 DB_P=$(get_env_var "DB_EXTERNAL_PORT" "3306")
 DB_USER=$(get_env_var "DB_USERNAME" "serviceanker_user")
@@ -176,6 +178,7 @@ echo "=================================================="
 echo "🎉 ServiceAnker erfolgreich gestartet!"
 echo "=================================================="
 echo "🌐 Web-App:        http://localhost:${APP_P}"
+echo "🐬 phpMyAdmin:     http://localhost:${PMA_P}"
 echo "✉️  Mailpit:        http://localhost:${MAIL_P}"
 echo "🗄️  MySQL (extern): localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})"
 echo "=================================================="

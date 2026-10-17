@@ -91,5 +91,20 @@ services:
       - "${MAILPIT_UI_PORT:-8025}:8025"   # Web-Oberfläche unter http://localhost:8025
       - "${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP-Port
 
+  # 5. phpMyAdmin (Web-basierte MySQL-Datenbankverwaltung)
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: serviceanker_pma
+    restart: unless-stopped
+    ports:
+      - "${PMA_PORT:-8081}:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 64M
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db_data:
