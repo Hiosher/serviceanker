@@ -1,0 +1,206 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\RecordAuditLogDto;
+use App\Exceptions\ValidationException;
+use App\Models\LdapConfig;
+use App\Models\LdapUserRecord;
+use App\Models\User;
+use App\Repositories\LdapConfigRepository;
+use App\Repositories\LdapGroupMappingRepository;
+use App\Repositories\UserRepository;
+use App\Services\Contracts\LdapClientInterface;
+use PDO;
+use Throwable;
+
+final readonly class LdapAuthService
+{
+    public function __construct(
+        private PDO $pdo,
+        private LdapConfigRepository $configRepository,
+        private LdapGroupMappingRepository $groupMappingRepository,
+        private UserRepository $userRepository,
+        private AuditLoggerService $auditLogger,
+        private LdapClientInterface $ldapClient,
+        private ClockInterface $clock,
+    ) {}
+
+    /**
+     * @return array{user: User, permissions: list<string>}|null
+     */
+    public function attemptLdapLogin(string $username, string $password, string $ipAddress, string $userAgent): ?array
+    {
+        $config = $this->configRepository->findConfig();
+        if ($config === null || !$config->isEnabled) {
+            return null;
+        }
+
+        $now = $this->clock->now();
+
+        $authenticated = $this->ldapClient->authenticate($config, $username, $password);
+        if (!$authenticated) {
+            return null;
+        }
+
+        $ldapUser = $this->ldapClient->findUserByUsername($config, $username);
+        if ($ldapUser === null) {
+            return null;
+        }
+
+        // Determine target role based on group mappings (ordered by priority DESC)
+        $roleId = $this->resolveRoleId($config, $ldapUser);
+
+        // Find existing local user by GUID, username, or email
+        $user = $this->userRepository->findByLdapGuid($ldapUser->guid)
+            ?? $this->userRepository->findByUsername($ldapUser->username)
+            ?? $this->userRepository->findByIdentifier($ldapUser->email);
+
+        if ($user === null) {
+            if (!$config->jitProvisioning) {
+                throw new ValidationException('Benutzerkonto existiert nicht im lokalen System und automatische Benutzeranlage (JIT) ist deaktiviert.');
+            }
+
+            // Create new LDAP user
+            $this->pdo->beginTransaction();
+            try {
+                $newUserId = $this->userRepository->createLdapUser(
+                    username:   $ldapUser->username,
+                    email:      $ldapUser->email,
+                    firstName:  $ldapUser->firstName,
+                    lastName:   $ldapUser->lastName,
+                    department: $ldapUser->department,
+                    phone:      $ldapUser->phone,
+                    roleId:     $roleId,
+                    ldapGuid:   $ldapUser->guid,
+                    ldapDn:     $ldapUser->dn,
+                    nowUtc:     $now,
+                );
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $newUserId,
+                    entityType:  'user',
+                    entityId:    $newUserId,
+                    action:      'created',
+                    oldValues:   null,
+                    newValues:   [
+                        'auth_source' => 'ldap',
+                        'ldap_guid'   => $ldapUser->guid,
+                        'username'    => $ldapUser->username,
+                        'email'       => $ldapUser->email,
+                        'role_id'     => $roleId,
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ));
+
+                $this->userRepository->recordSuccessfulLogin($newUserId, $now);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $newUserId,
+                    entityType:  'auth',
+                    entityId:    $newUserId,
+                    action:      'login_succeeded',
+                    oldValues:   null,
+                    newValues:   [
+                        'auth_source' => 'ldap',
+                        'username'    => $ldapUser->username,
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ));
+
+                $this->pdo->commit();
+                $userId = $newUserId;
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        } else {
+            if (!$user->isActive || $user->isAnonymized) {
+                throw new ValidationException('Dieses Benutzerkonto ist deaktiviert.');
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                if ($config->syncOnLogin) {
+                    $this->userRepository->updateLdapUserData(
+                        userId:     $user->id,
+                        email:      $ldapUser->email,
+                        firstName:  $ldapUser->firstName,
+                        lastName:   $ldapUser->lastName,
+                        department: $ldapUser->department,
+                        phone:      $ldapUser->phone,
+                        roleId:     $roleId,
+                        ldapDn:     $ldapUser->dn,
+                        nowUtc:     $now,
+                    );
+                }
+
+                $this->userRepository->recordSuccessfulLogin($user->id, $now);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $user->id,
+                    entityType:  'auth',
+                    entityId:    $user->id,
+                    action:      'login_succeeded',
+                    oldValues:   null,
+                    newValues:   [
+                        'auth_source' => 'ldap',
+                        'username'    => $user->username,
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ));
+
+                $this->pdo->commit();
+                $userId = $user->id;
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        }
+
+        $loadedUser = $this->userRepository->findById($userId);
+        if ($loadedUser === null) {
+            throw new \RuntimeException('Benutzer konnte nach LDAP-Login nicht geladen werden.');
+        }
+
+        $permissions = $this->userRepository->findPermissionSlugsByRoleId($loadedUser->roleId);
+
+        return [
+            'user'        => $loadedUser,
+            'permissions' => $permissions,
+        ];
+    }
+
+    private function resolveRoleId(LdapConfig $config, LdapUserRecord $userRecord): int
+    {
+        $mappings = $this->groupMappingRepository->findAllByConfigId($config->id);
+        if (empty($mappings) || empty($userRecord->groups)) {
+            return $config->defaultRoleId;
+        }
+
+        $userGroupsLower = array_map('strtolower', $userRecord->groups);
+
+        foreach ($mappings as $mapping) {
+            $mappingDnLower = strtolower($mapping->groupDn);
+            $mappingNameLower = strtolower($mapping->groupName);
+
+            foreach ($userGroupsLower as $ug) {
+                if ($ug === $mappingDnLower || $ug === $mappingNameLower || str_contains($ug, "cn={$mappingNameLower},") || str_starts_with($ug, "cn={$mappingNameLower}")) {
+                    return $mapping->targetRoleId;
+                }
+            }
+        }
+
+        return $config->defaultRoleId;
+    }
+}

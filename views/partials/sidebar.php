@@ -71,6 +71,11 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <span>🛡️</span> Rollen &amp; Berechtigungen
                 </a>
             <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('ldap.view') || \App\Core\Session::hasPermission('ldap.manage')): ?>
+                <a href="/admin/ldap" class="nav-link <?= str_starts_with($currentPath, '/admin/ldap') ? 'active' : '' ?>">
+                    <span>🔑</span> Verzeichnisdienst (LDAP)
+                </a>
+            <?php endif; ?>
             <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                 <a href="/admin/gdpr" class="nav-link <?= str_starts_with($currentPath, '/admin/gdpr') ? 'active' : '' ?>">
                     <span>🔒</span> DSGVO &amp; Bereinigung

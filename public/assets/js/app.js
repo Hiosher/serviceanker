@@ -1,5 +1,6 @@
 import { apiRequest } from './modules/api.js';
 import { initCollisionDetection } from './modules/collision.js';
+import { initLdapAdmin } from './modules/ldap.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -7,4 +8,5 @@ window.ServiceAnker = {
 
 document.addEventListener('DOMContentLoaded', () => {
     initCollisionDetection();
+    initLdapAdmin();
 });

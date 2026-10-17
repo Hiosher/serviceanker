@@ -37,6 +37,10 @@ $container->singleton(
     EventDispatcher::class,
     static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
 );
+$container->singleton(
+    \App\Services\Contracts\LdapClientInterface::class,
+    static fn(Container $c): \App\Services\Contracts\LdapClientInterface => $c->get(\App\Services\LdapClientService::class)
+);
 
 // 4. Gehärtete Session starten & initiales CSRF-Token sicherstellen
 Session::start();

@@ -32,6 +32,9 @@ final readonly class User
         public bool $mustChangePassword = false,
         public ?DateTimeImmutable $deactivatedAt = null,
         public ?int $deactivatedByUserId = null,
+        public ?string $ldapGuid = null,
+        public ?string $ldapDn = null,
+        public ?DateTimeImmutable $ldapSyncedAt = null,
     ) {}
 
     public function fullName(): string

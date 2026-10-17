@@ -24,6 +24,7 @@ final readonly class AuthService
         private UserRepository $userRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
+        private ?LdapAuthService $ldapAuthService = null,
     ) {}
 
     /**
@@ -45,6 +46,17 @@ final readonly class AuthService
         $now  = $this->clock->now();
 
         if ($user === null) {
+            if ($this->ldapAuthService !== null) {
+                $ldapResult = $this->ldapAuthService->attemptLdapLogin(
+                    $identifier,
+                    $dto->password,
+                    $dto->ipAddress,
+                    $dto->userAgent
+                );
+                if ($ldapResult !== null) {
+                    return $ldapResult;
+                }
+            }
             throw new ValidationException('Ungültige Zugangsdaten.');
         }
 
@@ -77,7 +89,22 @@ final readonly class AuthService
             );
         }
 
-        if (!password_verify($dto->password, $user->passwordHash)) {
+        $passwordValid = false;
+        if ($user->authSource === 'ldap' && $this->ldapAuthService !== null) {
+            $ldapResult = $this->ldapAuthService->attemptLdapLogin(
+                $user->username,
+                $dto->password,
+                $dto->ipAddress,
+                $dto->userAgent
+            );
+            if ($ldapResult !== null) {
+                return $ldapResult;
+            }
+        } else {
+            $passwordValid = password_verify($dto->password, $user->passwordHash);
+        }
+
+        if (!$passwordValid) {
             $attempts    = $user->failedLoginAttempts + 1;
             $lockedUntil = null;
             $action      = 'login_failed';

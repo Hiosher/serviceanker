@@ -1,0 +1,432 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\LdapSyncResultDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\LdapSyncStatus;
+use App\Models\LdapConfig;
+use App\Models\LdapGroupMapping;
+use App\Models\LdapUserRecord;
+use App\Repositories\LdapConfigRepository;
+use App\Repositories\LdapGroupMappingRepository;
+use App\Repositories\UserRepository;
+use App\Services\Contracts\LdapClientInterface;
+use PDO;
+use Throwable;
+
+class LdapSyncService
+{
+    public function __construct(
+        private PDO $pdo,
+        private LdapConfigRepository $configRepository,
+        private LdapGroupMappingRepository $groupMappingRepository,
+        private UserRepository $userRepository,
+        private AuditLoggerService $auditLogger,
+        private LdapClientInterface $ldapClient,
+        private ClockInterface $clock,
+    ) {}
+
+    public function saveConfig(SaveLdapConfigDto $dto, ?int $existingId = null, ?int $actorUserId = null): LdapConfig
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $config = $this->configRepository->save($dto, $existingId);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'ldap_config',
+                entityId:    $config->id,
+                action:      'saved',
+                oldValues:   null,
+                newValues:   [
+                    'is_enabled'               => $config->isEnabled,
+                    'server_name'              => $config->serverName,
+                    'host'                     => $config->host,
+                    'port'                     => $config->port,
+                    'encryption'               => $config->encryption->value,
+                    'verify_cert'              => $config->verifyCert,
+                    'ca_cert_path'             => $config->caCertPath,
+                    'bind_dn'                  => $config->bindDn,
+                    'bind_password'            => $dto->bindPassword !== null ? '********' : null,
+                    'base_dn'                  => $config->baseDn,
+                    'user_search_filter'       => $config->userSearchFilter,
+                    'user_sync_filter'         => $config->userSyncFilter,
+                    'group_base_dn'            => $config->groupBaseDn,
+                    'group_search_filter'      => $config->groupSearchFilter,
+                    'default_role_id'          => $config->defaultRoleId,
+                    'jit_provisioning'         => $config->jitProvisioning,
+                    'sync_on_login'            => $config->syncOnLogin,
+                    'deactivate_missing_users' => $config->deactivateMissingUsers,
+                ],
+            ));
+
+            $this->pdo->commit();
+            return $config;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function saveMapping(SaveLdapGroupMappingDto $dto, ?int $existingId = null, ?int $actorUserId = null): LdapGroupMapping
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $mapping = $this->groupMappingRepository->save($dto, $existingId);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'ldap_group_mapping',
+                entityId:    $mapping->id,
+                action:      $existingId !== null ? 'updated' : 'created',
+                oldValues:   null,
+                newValues:   [
+                    'ldap_config_id' => $mapping->ldapConfigId,
+                    'group_dn'       => $mapping->groupDn,
+                    'group_name'     => $mapping->groupName,
+                    'target_role_id' => $mapping->targetRoleId,
+                    'priority'       => $mapping->priority,
+                ],
+            ));
+
+            $this->pdo->commit();
+            return $mapping;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteMapping(int $mappingId, ?int $actorUserId = null): bool
+    {
+        $existing = $this->groupMappingRepository->findById($mappingId);
+        if ($existing === null) {
+            return false;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->groupMappingRepository->delete($mappingId);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'ldap_group_mapping',
+                entityId:    $mappingId,
+                action:      'deleted',
+                oldValues:   [
+                    'group_dn'       => $existing->groupDn,
+                    'group_name'     => $existing->groupName,
+                    'target_role_id' => $existing->targetRoleId,
+                ],
+                newValues:   null,
+            ));
+
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function sync(?int $actorUserId = null): LdapSyncResultDto
+    {
+        $startTime = microtime(true);
+        $now = $this->clock->now();
+
+        $config = $this->configRepository->findConfig();
+        if ($config === null) {
+            return new LdapSyncResultDto(
+                status: LdapSyncStatus::FAILED,
+                usersImported: 0,
+                usersUpdated: 0,
+                usersDeactivated: 0,
+                usersSkipped: 0,
+                durationSeconds: 0.0,
+                errors: ['Keine LDAP-Konfiguration hinterlegt.'],
+                syncedAt: $now
+            );
+        }
+
+        if (!$config->isEnabled) {
+            return new LdapSyncResultDto(
+                status: LdapSyncStatus::WARNING,
+                usersImported: 0,
+                usersUpdated: 0,
+                usersDeactivated: 0,
+                usersSkipped: 0,
+                durationSeconds: 0.0,
+                warnings: ['LDAP-Integration ist derzeit deaktiviert.'],
+                syncedAt: $now
+            );
+        }
+
+        $imported = 0;
+        $updated = 0;
+        $deactivated = 0;
+        $skipped = 0;
+        $errors = [];
+        $warnings = [];
+
+        try {
+            $ldapUsers = $this->ldapClient->searchUsers($config);
+        } catch (Throwable $e) {
+            $errors[] = 'Fehler beim Abruf der LDAP-Benutzer: ' . $e->getMessage();
+            $duration = round(microtime(true) - $startTime, 3);
+            $result = new LdapSyncResultDto(
+                status: LdapSyncStatus::FAILED,
+                usersImported: 0,
+                usersUpdated: 0,
+                usersDeactivated: 0,
+                usersSkipped: 0,
+                durationSeconds: $duration,
+                errors: $errors,
+                syncedAt: $now
+            );
+            $this->configRepository->updateSyncStatus($config->id, LdapSyncStatus::FAILED, implode('; ', $errors), $now);
+            return $result;
+        }
+
+        $groupMappings = $this->groupMappingRepository->findAllByConfigId($config->id);
+        $existingLdapUsers = $this->userRepository->findAllLdapUsers();
+
+        // Index existing users by guid, username, and email
+        $existingByGuid = [];
+        $existingByUsername = [];
+        $existingByEmail = [];
+        foreach ($existingLdapUsers as $eu) {
+            if (!empty($eu->ldapGuid)) {
+                $existingByGuid[$eu->ldapGuid] = $eu;
+            }
+            $existingByUsername[strtolower($eu->username)] = $eu;
+            $existingByEmail[strtolower($eu->email)] = $eu;
+        }
+
+        $seenGuids = [];
+
+        foreach ($ldapUsers as $record) {
+            if (empty($record->username) || empty($record->email)) {
+                $warnings[] = "Benutzer mit DN '{$record->dn}' übersprungen: Benutzername oder E-Mail fehlt.";
+                $skipped++;
+                continue;
+            }
+
+            $seenGuids[$record->guid] = true;
+            $targetRoleId = $this->resolveRoleId($config, $groupMappings, $record);
+
+            $existing = $existingByGuid[$record->guid]
+                ?? $existingByUsername[strtolower($record->username)]
+                ?? $existingByEmail[strtolower($record->email)]
+                ?? null;
+
+            if ($existing === null) {
+                // Import new user
+                $this->pdo->beginTransaction();
+                try {
+                    $newId = $this->userRepository->createLdapUser(
+                        username:   $record->username,
+                        email:      $record->email,
+                        firstName:  $record->firstName,
+                        lastName:   $record->lastName,
+                        department: $record->department,
+                        phone:      $record->phone,
+                        roleId:     $targetRoleId,
+                        ldapGuid:   $record->guid,
+                        ldapDn:     $record->dn,
+                        nowUtc:     $now,
+                    );
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'user',
+                        entityId:    $newId,
+                        action:      'created',
+                        oldValues:   null,
+                        newValues:   [
+                            'auth_source' => 'ldap',
+                            'ldap_guid'   => $record->guid,
+                            'username'    => $record->username,
+                            'email'       => $record->email,
+                            'role_id'     => $targetRoleId,
+                        ],
+                    ));
+
+                    if (!$record->isActive) {
+                        $this->userRepository->deactivateUser($newId, $now);
+                    }
+
+                    $this->pdo->commit();
+                    $imported++;
+                } catch (Throwable $e) {
+                    if ($this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    $errors[] = "Fehler beim Anlegen von '{$record->username}': " . $e->getMessage();
+                }
+            } else {
+                // Update existing user
+                $this->pdo->beginTransaction();
+                try {
+                    $this->userRepository->updateLdapUserData(
+                        userId:     $existing->id,
+                        email:      $record->email,
+                        firstName:  $record->firstName,
+                        lastName:   $record->lastName,
+                        department: $record->department,
+                        phone:      $record->phone,
+                        roleId:     $targetRoleId,
+                        ldapDn:     $record->dn,
+                        nowUtc:     $now,
+                    );
+
+                    if (!$record->isActive && $existing->isActive) {
+                        $this->userRepository->deactivateUser($existing->id, $now);
+                    }
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'user',
+                        entityId:    $existing->id,
+                        action:      'ldap_synced',
+                        oldValues:   [
+                            'role_id' => $existing->roleId,
+                            'email'   => $existing->email,
+                        ],
+                        newValues:   [
+                            'role_id'   => $targetRoleId,
+                            'email'     => $record->email,
+                            'is_active' => $record->isActive,
+                        ],
+                    ));
+
+                    $this->pdo->commit();
+                    $updated++;
+                } catch (Throwable $e) {
+                    if ($this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    $errors[] = "Fehler beim Aktualisieren von '{$record->username}': " . $e->getMessage();
+                }
+            }
+        }
+
+        // Deactivate missing users if configured
+        if ($config->deactivateMissingUsers) {
+            foreach ($existingLdapUsers as $eu) {
+                if ($eu->isActive && !empty($eu->ldapGuid) && !isset($seenGuids[$eu->ldapGuid])) {
+                    $this->pdo->beginTransaction();
+                    try {
+                        $this->userRepository->deactivateUser($eu->id, $now);
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $actorUserId,
+                            entityType:  'user',
+                            entityId:    $eu->id,
+                            action:      'deactivated',
+                            oldValues:   ['is_active' => 1],
+                            newValues:   ['is_active' => 0, 'reason' => 'missing_in_ldap'],
+                        ));
+                        $this->pdo->commit();
+                        $deactivated++;
+                    } catch (Throwable $e) {
+                        if ($this->pdo->inTransaction()) {
+                            $this->pdo->rollBack();
+                        }
+                        $errors[] = "Fehler beim Deaktivieren des entfallenen Benutzers '{$eu->username}': " . $e->getMessage();
+                    }
+                }
+            }
+        }
+
+        $duration = round(microtime(true) - $startTime, 3);
+        $status = LdapSyncStatus::SUCCESS;
+        if (!empty($errors)) {
+            $status = !empty($imported) || !empty($updated) ? LdapSyncStatus::WARNING : LdapSyncStatus::FAILED;
+        } elseif (!empty($warnings)) {
+            $status = LdapSyncStatus::WARNING;
+        }
+
+        $summaryMsg = sprintf(
+            'Sync %s in %.2fs: %d importiert, %d aktualisiert, %d deaktiviert, %d übersprungen.',
+            $status->label(),
+            $duration,
+            $imported,
+            $updated,
+            $deactivated,
+            $skipped
+        );
+
+        $this->configRepository->updateSyncStatus($config->id, $status, $summaryMsg, $now);
+
+        // Record audit log for the sync run
+        $this->pdo->beginTransaction();
+        try {
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'ldap_config',
+                entityId:    $config->id,
+                action:      'synced',
+                oldValues:   null,
+                newValues:   [
+                    'status'      => $status->value,
+                    'imported'    => $imported,
+                    'updated'     => $updated,
+                    'deactivated' => $deactivated,
+                    'skipped'     => $skipped,
+                    'duration_s'  => $duration,
+                ],
+            ));
+            $this->pdo->commit();
+        } catch (Throwable) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+        }
+
+        return new LdapSyncResultDto(
+            status: $status,
+            usersImported: $imported,
+            usersUpdated: $updated,
+            usersDeactivated: $deactivated,
+            usersSkipped: $skipped,
+            durationSeconds: $duration,
+            errors: $errors,
+            warnings: $warnings,
+            syncedAt: $now
+        );
+    }
+
+    /**
+     * @param LdapGroupMapping[] $mappings
+     */
+    private function resolveRoleId(LdapConfig $config, array $mappings, LdapUserRecord $record): int
+    {
+        if (empty($mappings) || empty($record->groups)) {
+            return $config->defaultRoleId;
+        }
+
+        $userGroupsLower = array_map('strtolower', $record->groups);
+
+        foreach ($mappings as $mapping) {
+            $mappingDnLower = strtolower($mapping->groupDn);
+            $mappingNameLower = strtolower($mapping->groupName);
+
+            foreach ($userGroupsLower as $ug) {
+                if ($ug === $mappingDnLower || $ug === $mappingNameLower || str_contains($ug, "cn={$mappingNameLower},") || str_starts_with($ug, "cn={$mappingNameLower}")) {
+                    return $mapping->targetRoleId;
+                }
+            }
+        }
+
+        return $config->defaultRoleId;
+    }
+}

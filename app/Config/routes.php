@@ -91,3 +91,16 @@ $router->post('/admin/roles', [RoleController::class, 'store'], [AuthMiddleware:
 $router->get('/admin/roles/{id}/permissions', [RoleController::class, 'editPermissions'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/roles/{id}/permissions', [RoleController::class, 'updatePermissions'], [AuthMiddleware::class, 'can:role.manage']);
 $router->post('/admin/roles/{id}/delete', [RoleController::class, 'delete'], [AuthMiddleware::class, 'can:role.manage']);
+
+// F-003: LDAP/LDAPS-Integration
+$router->get('/admin/ldap', [\App\Controllers\Admin\LdapController::class, 'index'], [AuthMiddleware::class, 'can:ldap.view']);
+$router->post('/admin/ldap', [\App\Controllers\Admin\LdapController::class, 'save'], [AuthMiddleware::class, 'can:ldap.manage']);
+$router->post('/admin/ldap/mappings', [\App\Controllers\Admin\LdapController::class, 'saveMapping'], [AuthMiddleware::class, 'can:ldap.manage']);
+$router->post('/admin/ldap/mappings/{id}/delete', [\App\Controllers\Admin\LdapController::class, 'deleteMapping'], [AuthMiddleware::class, 'can:ldap.manage']);
+
+// F-003 API: Asynchrone LDAP-Diagnose & Sofort-Sync
+$router->post('/api/ldap/test-connection', [\App\Controllers\Api\LdapApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:ldap.manage']);
+$router->post('/api/ldap/test-bind', [\App\Controllers\Api\LdapApiController::class, 'testBind'], [AuthMiddleware::class, 'can:ldap.manage']);
+$router->post('/api/ldap/test-query', [\App\Controllers\Api\LdapApiController::class, 'testQuery'], [AuthMiddleware::class, 'can:ldap.manage']);
+$router->get('/api/ldap/browse-groups', [\App\Controllers\Api\LdapApiController::class, 'browseGroups'], [AuthMiddleware::class, 'can:ldap.manage']);
+$router->post('/api/ldap/sync-now', [\App\Controllers\Api\LdapApiController::class, 'syncNow'], [AuthMiddleware::class, 'can:ldap.sync']);

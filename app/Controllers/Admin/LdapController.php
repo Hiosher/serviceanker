@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\SaveLdapConfigDto;
+use App\DTOs\SaveLdapGroupMappingDto;
+use App\Enums\LdapEncryption;
+use App\Exceptions\ValidationException;
+use App\Repositories\LdapConfigRepository;
+use App\Repositories\LdapGroupMappingRepository;
+use App\Repositories\RoleRepository;
+use App\Services\LdapSyncService;
+
+final readonly class LdapController
+{
+    public function __construct(
+        private LdapConfigRepository $configRepository,
+        private LdapGroupMappingRepository $groupMappingRepository,
+        private RoleRepository $roleRepository,
+        private LdapSyncService $syncService,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $config = $this->configRepository->findConfig();
+        $mappings = $config !== null ? $this->groupMappingRepository->findAllByConfigId($config->id) : [];
+        $roles = $this->roleRepository->findAll();
+
+        View::render('admin/ldap', [
+            'pageTitle' => 'LDAP / Active Directory Integration – ServiceAnker',
+            'config'    => $config,
+            'mappings'  => $mappings,
+            'roles'     => $roles,
+            'encryptions' => LdapEncryption::cases(),
+        ]);
+    }
+
+    public function save(Request $request): void
+    {
+        $host = trim((string) $request->input('host', ''));
+        $baseDn = trim((string) $request->input('base_dn', ''));
+        $defaultRoleId = (int) $request->input('default_role_id', 0);
+
+        $errors = [];
+        if ($host === '') {
+            $errors['host'] = 'Server Hostname oder IP ist erforderlich.';
+        }
+        if ($baseDn === '') {
+            $errors['base_dn'] = 'Benutzer Basis-DN ist erforderlich.';
+        }
+        if ($defaultRoleId <= 0) {
+            $errors['default_role_id'] = 'Bitte eine gültige Standardrolle wählen.';
+        }
+
+        if (!empty($errors)) {
+            Session::flash('error', implode(' ', $errors));
+            Response::redirect('/admin/ldap');
+            return;
+        }
+
+        $encryption = LdapEncryption::tryFrom((string) $request->input('encryption', 'ldaps')) ?? LdapEncryption::LDAPS;
+        $port = (int) $request->input('port', $encryption->defaultPort());
+        if ($port <= 0 || $port > 65535) {
+            $port = $encryption->defaultPort();
+        }
+
+        $attributeMapping = [
+            'username'   => trim((string) $request->input('attr_username', 'sAMAccountName')),
+            'email'      => trim((string) $request->input('attr_email', 'mail')),
+            'first_name' => trim((string) $request->input('attr_first_name', 'givenName')),
+            'last_name'  => trim((string) $request->input('attr_last_name', 'sn')),
+            'department' => trim((string) $request->input('attr_department', 'department')),
+            'phone'      => trim((string) $request->input('attr_phone', 'telephoneNumber')),
+            'guid'       => trim((string) $request->input('attr_guid', 'objectGUID')),
+        ];
+
+        $bindPassword = $request->input('bind_password');
+        $bindPasswordStr = is_string($bindPassword) && $bindPassword !== '' ? $bindPassword : null;
+
+        $existing = $this->configRepository->findConfig();
+
+        $dto = new SaveLdapConfigDto(
+            isEnabled:              $request->has('is_enabled'),
+            serverName:             trim((string) $request->input('server_name', 'Primary Domain Controller')),
+            host:                   $host,
+            port:                   $port,
+            encryption:             $encryption,
+            verifyCert:             $request->has('verify_cert'),
+            caCertPath:             trim((string) $request->input('ca_cert_path')) ?: null,
+            bindDn:                 trim((string) $request->input('bind_dn')) ?: null,
+            bindPassword:           $bindPasswordStr,
+            baseDn:                 $baseDn,
+            userSearchFilter:       trim((string) $request->input('user_search_filter', '(&(objectClass=user)(sAMAccountName={username}))')),
+            userSyncFilter:         trim((string) $request->input('user_sync_filter', '(&(objectClass=user)(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))')),
+            groupBaseDn:            trim((string) $request->input('group_base_dn')) ?: null,
+            groupSearchFilter:      trim((string) $request->input('group_search_filter', '(&(objectClass=group)(cn=*))')),
+            groupMemberAttribute:   trim((string) $request->input('group_member_attribute', 'member')),
+            attributeMapping:       $attributeMapping,
+            defaultRoleId:          $defaultRoleId,
+            jitProvisioning:        $request->has('jit_provisioning'),
+            syncOnLogin:            $request->has('sync_on_login'),
+            deactivateMissingUsers: $request->has('deactivate_missing_users'),
+        );
+
+        $actorUserId = Session::userId();
+
+        try {
+            $this->syncService->saveConfig($dto, $existing?->id, $actorUserId);
+            Session::flash('success', 'LDAP-Konfiguration wurde erfolgreich gespeichert.');
+        } catch (\Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/ldap');
+    }
+
+    public function saveMapping(Request $request): void
+    {
+        $groupDn = trim((string) $request->input('group_dn', ''));
+        $groupName = trim((string) $request->input('group_name', ''));
+        $targetRoleId = (int) $request->input('target_role_id', 0);
+        $priority = (int) $request->input('priority', 10);
+        $mappingIdRaw = $request->input('mapping_id');
+        $mappingId = !empty($mappingIdRaw) ? (int) $mappingIdRaw : null;
+
+        $config = $this->configRepository->findConfig();
+        if ($config === null) {
+            Session::flash('error', 'Bitte zuerst die Server-Basiskonfiguration speichern.');
+            Response::redirect('/admin/ldap');
+            return;
+        }
+
+        if ($groupDn === '' || $groupName === '' || $targetRoleId <= 0) {
+            Session::flash('error', 'Bitte Gruppen-DN, Gruppen-Name und Zielrolle vollständig ausfüllen.');
+            Response::redirect('/admin/ldap#tab-mappings');
+            return;
+        }
+
+        $dto = new SaveLdapGroupMappingDto(
+            ldapConfigId:          $config->id,
+            groupDn:               $groupDn,
+            groupName:             $groupName,
+            targetRoleId:          $targetRoleId,
+            targetServiceCenterId: null,
+            priority:              $priority,
+        );
+
+        $actorUserId = Session::userId();
+
+        try {
+            $this->syncService->saveMapping($dto, $mappingId, $actorUserId);
+            Session::flash('success', 'Gruppen-Mapping erfolgreich gespeichert.');
+        } catch (\Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern des Mappings: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/ldap#tab-mappings');
+    }
+
+    public function deleteMapping(Request $request): void
+    {
+        $id = (int) ($request->param('id') ?? $request->input('id'));
+        $actorUserId = Session::userId();
+
+        if ($id > 0) {
+            try {
+                $this->syncService->deleteMapping($id, $actorUserId);
+                Session::flash('success', 'Gruppen-Mapping wurde gelöscht.');
+            } catch (\Throwable $e) {
+                Session::flash('error', 'Fehler beim Löschen: ' . $e->getMessage());
+            }
+        }
+
+        Response::redirect('/admin/ldap#tab-mappings');
+    }
+}

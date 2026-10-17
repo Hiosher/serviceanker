@@ -459,6 +459,199 @@ class UserRepository
         return (int) $this->pdo->query("SELECT COUNT(*) FROM `users` WHERE `is_active` = 1")->fetchColumn();
     }
 
+    public function findByLdapGuid(string $guid): ?User
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`ldap_guid` = :guid
+            LIMIT 1
+        ");
+        $stmt->execute([':guid' => $guid]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
+    public function findByLdapDn(string $dn): ?User
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`ldap_dn` = :dn
+            LIMIT 1
+        ");
+        $stmt->execute([':dn' => $dn]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
+    public function findByUsername(string $username): ?User
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`username` = :username
+            LIMIT 1
+        ");
+        $stmt->execute([':username' => $username]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
+    /**
+     * @return User[]
+     */
+    public function findAllLdapUsers(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`auth_source` = 'ldap'
+            ORDER BY u.`username` ASC
+        ");
+
+        $users = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $users[] = $this->hydrate($row);
+        }
+        return $users;
+    }
+
+    public function createLdapUser(
+        string $username,
+        string $email,
+        string $firstName,
+        string $lastName,
+        ?string $department,
+        ?string $phone,
+        int $roleId,
+        string $ldapGuid,
+        string $ldapDn,
+        DateTimeImmutable $nowUtc
+    ): int {
+        $now = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $randomSecret = bin2hex(random_bytes(32));
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+        $dummyPasswordHash = password_hash($randomSecret, $algo);
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `users` (
+                `role_id`, `auth_source`, `ldap_guid`, `ldap_dn`, `ldap_synced_at`,
+                `username`, `email`, `password_hash`, `first_name`, `last_name`,
+                `department`, `phone`, `is_active`, `is_anonymized`,
+                `failed_login_attempts`, `created_at`, `updated_at`
+            ) VALUES (
+                :role_id, 'ldap', :ldap_guid, :ldap_dn, :ldap_synced_at,
+                :username, :email, :password_hash, :first_name, :last_name,
+                :department, :phone, 1, 0,
+                0, :created_at, :updated_at
+            )
+        ");
+
+        $stmt->execute([
+            ':role_id'        => $roleId,
+            ':ldap_guid'      => $ldapGuid,
+            ':ldap_dn'        => $ldapDn,
+            ':ldap_synced_at' => $now,
+            ':username'       => $username,
+            ':email'          => $email,
+            ':password_hash'  => $dummyPasswordHash,
+            ':first_name'     => $firstName,
+            ':last_name'      => $lastName,
+            ':department'     => $department,
+            ':phone'          => $phone,
+            ':created_at'     => $now,
+            ':updated_at'     => $now,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function updateLdapUserData(
+        int $userId,
+        string $email,
+        string $firstName,
+        string $lastName,
+        ?string $department,
+        ?string $phone,
+        int $roleId,
+        string $ldapDn,
+        DateTimeImmutable $nowUtc
+    ): void {
+        $now = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `email` = :email,
+                `first_name` = :first_name,
+                `last_name` = :last_name,
+                `department` = :department,
+                `phone` = :phone,
+                `role_id` = :role_id,
+                `ldap_dn` = :ldap_dn,
+                `ldap_synced_at` = :ldap_synced_at,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':email'          => $email,
+            ':first_name'     => $firstName,
+            ':last_name'      => $lastName,
+            ':department'     => $department,
+            ':phone'          => $phone,
+            ':role_id'        => $roleId,
+            ':ldap_dn'        => $ldapDn,
+            ':ldap_synced_at' => $now,
+            ':updated_at'     => $now,
+            ':id'             => $userId,
+        ]);
+    }
+
+    public function deactivateUser(int $userId, DateTimeImmutable $nowUtc): void
+    {
+        $now = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `is_active` = 0,
+                `deactivated_at` = :deactivated_at,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':deactivated_at' => $now,
+            ':updated_at'     => $now,
+            ':id'             => $userId,
+        ]);
+    }
+
+
     /**
      * @param array<string, mixed> $row
      */
@@ -501,6 +694,11 @@ class UserRepository
                 : null,
             deactivatedByUserId: !empty($row['deactivated_by_user_id'])
                 ? (int) $row['deactivated_by_user_id']
+                : null,
+            ldapGuid:            isset($row['ldap_guid']) && $row['ldap_guid'] !== '' ? (string) $row['ldap_guid'] : null,
+            ldapDn:              isset($row['ldap_dn']) && $row['ldap_dn'] !== '' ? (string) $row['ldap_dn'] : null,
+            ldapSyncedAt:        !empty($row['ldap_synced_at'])
+                ? new DateTimeImmutable((string) $row['ldap_synced_at'], $this->utc)
                 : null,
         );
     }
