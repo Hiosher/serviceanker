@@ -1,4 +1,4 @@
-# [F-001] Vorlagen für Service- und Incident-Tickets über die WebGUI erstellen und verwalten
+# [F-001] Vorlagen für Service- und Incident-Tickets über die Web-GUI erstellen und verwalten
 
 * **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management & Incident Management
