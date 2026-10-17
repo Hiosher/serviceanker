@@ -1,0 +1,161 @@
+# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
+$ErrorActionPreference = "Stop"
+$EnvFile = ".env"
+$EnvExample = ".env.example"
+
+Write-Host "==================================================" -ForegroundColor Cyan
+Write-Host "⚓ ServiceAnker – Zero-Touch Deployment (Windows)" -ForegroundColor Cyan
+Write-Host "==================================================" -ForegroundColor Cyan
+
+# 1. Sicherstellen, dass .env existiert
+if (-not (Test-Path $EnvFile)) {
+    if (Test-Path $EnvExample) {
+        Write-Host "📄 Erstelle .env aus .env.example..." -ForegroundColor Yellow
+        Copy-Item $EnvExample $EnvFile
+    } else {
+        Write-Error "Weder .env noch .env.example gefunden!"
+        exit 1
+    }
+}
+
+function Get-EnvVar($key, $defaultVal) {
+    $line = Get-Content $EnvFile | Where-Object { $_ -match "^$key=" } | Select-Object -First 1
+    if ($line) {
+        return ($line -replace "^$key=", "").Trim("`"' ")
+    }
+    return $defaultVal
+}
+
+function Set-EnvVar($key, $val) {
+    $content = Get-Content $EnvFile
+    if ($content -match "^$key=") {
+        $content = $content -replace "^$key=.*", "$key=$val"
+    } else {
+        $content += "$key=$val"
+    }
+    Set-Content -Path $EnvFile -Value $content -Encoding UTF8
+}
+
+function Test-PortInUse($port) {
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $async = $client.BeginConnect("127.0.0.1", [int]$port, $null, $null)
+        if ($async.AsyncWaitHandle.WaitOne(400, $false) -and $client.Connected) {
+            $client.EndConnect($async)
+            $client.Close()
+            return $true
+        }
+        $client.Close()
+        return $false
+    } catch {
+        return $false
+    }
+}
+
+function Find-FreePort($startPort) {
+    $p = [int]$startPort
+    while (Test-PortInUse $p) {
+        $p++
+    }
+    return $p
+}
+
+# ---------------------------------------------------------
+# ANFORDERUNG 1: Ports prüfen, Änderung vorschlagen oder Abbruch
+# ---------------------------------------------------------
+function Check-Port($varName, $label, $defaultPort) {
+    $currPort = [int](Get-EnvVar $varName $defaultPort)
+    if (Test-PortInUse $currPort) {
+        $suggested = Find-FreePort ($currPort + 1)
+        Write-Host ""
+        Write-Host "⚠️  Port-Konflikt: Port $currPort ($label) ist auf dem Host bereits belegt!" -ForegroundColor Yellow
+        Write-Host "   [1] Vorgeschlagenen freien Port verwenden: $suggested"
+        Write-Host "   [2] Anderen Port manuell eingeben"
+        Write-Host "   [3] Deployment abbrechen"
+        $choice = Read-Host "Auswahl [1/2/3] (Standard: 1)"
+        if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }
+
+        switch ($choice) {
+            "1" {
+                Write-Host "-> Setze $varName=$suggested" -ForegroundColor Green
+                Set-EnvVar $varName $suggested
+            }
+            "2" {
+                $custom = Read-Host "Bitte gewünschten Port eingeben"
+                while (Test-PortInUse [int]$custom) {
+                    Write-Host "❌ Port $custom ist ebenfalls belegt!" -ForegroundColor Red
+                    $custom = Read-Host "Bitte einen anderen Port eingeben"
+                }
+                Write-Host "-> Setze $varName=$custom" -ForegroundColor Green
+                Set-EnvVar $varName $custom
+            }
+            default {
+                Write-Host "🛑 Deployment durch Benutzer abgebrochen." -ForegroundColor Red
+                exit 1
+            }
+        }
+    }
+}
+
+Write-Host "🔍 [1/3] Prüfe Host-Ports..." -ForegroundColor Cyan
+Check-Port "APP_PORT" "Web-App" 8080
+Check-Port "DB_EXTERNAL_PORT" "MySQL extern" 3306
+Check-Port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
+Check-Port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
+Write-Host "✅ Alle Ports sind frei und vorkonfiguriert." -ForegroundColor Green
+
+# ---------------------------------------------------------
+# ANFORDERUNG 2: Abfrage Datenbank-Passwort
+# ---------------------------------------------------------
+Write-Host ""
+Write-Host "🔐 [2/3] Datenbank-Sicherheit" -ForegroundColor Cyan
+$currPw = Get-EnvVar "DB_PASSWORD" "secret_password"
+Write-Host "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$currPw')"
+Write-Host "   [1] Mit Vorgabe fortfahren (Standard)"
+Write-Host "   [2] Neues Passwort vergeben"
+$pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
+
+if ($pwChoice -eq "2") {
+    while ($true) {
+        $sec1 = Read-Host "Neues DB-Passwort eingeben" -AsSecureString
+        $newPw = [System.Net.NetworkCredential]::new("", $sec1).Password
+        $sec2 = Read-Host "Passwort bestätigen" -AsSecureString
+        $confirmPw = [System.Net.NetworkCredential]::new("", $sec2).Password
+
+        if ([string]::IsNullOrWhiteSpace($newPw)) {
+            Write-Host "⚠️  Passwort darf nicht leer sein! Bitte erneut versuchen." -ForegroundColor Yellow
+        } elseif ($newPw -ne $confirmPw) {
+            Write-Host "❌ Passwörter stimmen nicht überein! Bitte erneut versuchen." -ForegroundColor Red
+        } else {
+            Set-EnvVar "DB_PASSWORD" $newPw
+            Set-EnvVar "DB_ROOT_PASSWORD" "${newPw}_root"
+            Write-Host "✅ Datenbank-Passwort in .env aktualisiert." -ForegroundColor Green
+            break
+        }
+    }
+} else {
+    Write-Host "-> Vorgabe-Passwort wird beibehalten."
+}
+
+# ---------------------------------------------------------
+# 3. Docker Compose starten
+# ---------------------------------------------------------
+Write-Host ""
+Write-Host "🚀 [3/3] Starte Container mit Docker Compose..." -ForegroundColor Cyan
+docker compose down --remove-orphans 2>$null
+docker compose up -d --build
+
+$appP = Get-EnvVar "APP_PORT" "8080"
+$mailP = Get-EnvVar "MAILPIT_UI_PORT" "8025"
+$dbP = Get-EnvVar "DB_EXTERNAL_PORT" "3306"
+$dbUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
+$dbName = Get-EnvVar "DB_DATABASE" "serviceanker"
+
+Write-Host ""
+Write-Host "==================================================" -ForegroundColor Green
+Write-Host "🎉 ServiceAnker erfolgreich gestartet!" -ForegroundColor Green
+Write-Host "==================================================" -ForegroundColor Green
+Write-Host "🌐 Web-App:        http://localhost:$appP"
+Write-Host "✉️  Mailpit:        http://localhost:$mailP"
+Write-Host "🗄️  MySQL (extern): localhost:$dbP (DB: $dbName, User: $dbUser)"
+Write-Host "=================================================="

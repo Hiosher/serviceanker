@@ -1,17 +1,44 @@
 # ServiceAnker – Schnellstart & Deployment (Docker)
 
-## 1. One-Command-Start (Zero-Touch Deployment)
+## 1. Systemvoraussetzungen
 
+Bevor Sie das Deployment starten, stellen Sie sicher, dass die Voraussetzungen für Ihr Betriebssystem erfüllt sind:
+
+### Allgemeine Voraussetzungen
+* **Docker & Docker Compose:** Docker Engine 24+ oder Docker Desktop 4.20+ mit Docker Compose v2 (`docker compose`).
+* **Hardware-Ressourcen:** Mind. 2 GB freier RAM (4 GB empfohlen) sowie ca. 2 GB freier Festplattenspeicher für Container-Images & Datenbank-Volumes.
+* **Netzwerk:** Standardmäßig `8080` (Web-App), `3306` (MySQL) sowie `8025`/`1025` (Mailpit). *(Eventuelle Port-Konflikte werden von den Deployment-Skripten automatisch abgefangen).*
+
+### Plattformspezifische Voraussetzungen
+| Plattform | Voraussetzungen & Besonderheiten |
+| :--- | :--- |
+| **Linux** (Ubuntu, Debian, Fedora, Arch etc.) | • Docker Engine & Docker Compose Plugin installiert (`docker compose version`)<br>• Benutzer in der Docker-Gruppe (`sudo usermod -aG docker $USER`), um Befehle ohne `sudo` auszuführen<br>• `bash` und gesetzte Ausführungsrechte (`chmod +x deploy.sh`) |
+| **macOS** (Intel & Apple Silicon M1/M2/M3/M4) | • **Docker Desktop für Mac** installiert und gestartet<br>• Standard-Terminal (`zsh` oder `bash`) |
+| **Windows** (Windows 10 ab Build 19041 / Windows 11) | • **Docker Desktop für Windows** installiert und gestartet<br>• Windows-Features: WSL 2 (empfohlen) oder Hyper-V aktiviert<br>• PowerShell 5.1 oder 7+ (auf Windows 10/11 standardmäßig vorinstalliert)<br>• Keine Admin-Rechte für `deploy.bat` erforderlich |
+| **WSL 2** (Windows Subsystem for Linux) | • Linux-Distribution (z. B. Ubuntu 22.04 / 24.04 LTS)<br>• In Docker Desktop aktiviert: *Settings → Resources → WSL Integration → [x] Enable integration with default / distro*<br>• Ausführung erfolgt transparent wie unter nativem Linux |
+
+---
+
+## 2. One-Command-Start (Zero-Touch Deployment)
+
+### Linux / macOS / WSL2:
 ```bash
 ./deploy.sh
 ```
 
-Das Skript `deploy.sh` führt vorab automatische Pre-Flight-Checks durch:
+### Windows (Eingabeaufforderung / PowerShell / Explorer):
+* **Per Doppelklick:** Einfach [`deploy.bat`](deploy.bat) im Datei-Explorer doppelklicken.
+* **Oder im Terminal:**
+  ```powershell
+  .\deploy.ps1
+  ```
+
+Die Deployment-Skripte führen vorab automatische Pre-Flight-Checks durch:
 * **Port-Konflikt-Prüfung:** Erkennt belegte Host-Ports (Web-App, MySQL, Mailpit) und schlägt automatisch freie Ausweich-Ports vor.
 * **Sicherheits-Setup:** Ermöglicht die interaktive Vergabe eines individuellen Datenbank-Passworts oder das Beibehalten der Standard-Vorgaben.
 * **Automatisierter Start:** Startet anschließend `docker compose up -d --build`.
 
-*(Alternativ weiterhin manuell startbar via `cp -n .env.example .env && docker compose up -d --build`)*
+*(Alternativ weiterhin manuell startbar via `docker compose up -d --build`)*
 
 Beim Start erledigt der Container-Entrypoint automatisch:
 1. Warten auf den MySQL-Healthcheck (`service_healthy`).
@@ -22,7 +49,7 @@ Beim Start erledigt der Container-Entrypoint automatisch:
 
 ---
 
-## 2. Erreichbarkeit & Zugangsdaten
+## 3. Erreichbarkeit & Zugangsdaten
 
 * **ServiceAnker Web-App:** [http://localhost:8080](http://localhost:8080)
 * **Mailpit (Webmail-Testoberfläche):** [http://localhost:8025](http://localhost:8025)
@@ -43,7 +70,7 @@ Beim Start erledigt der Container-Entrypoint automatisch:
 
 ---
 
-## 3. Nützliche CLI-Befehle (optional)
+## 4. Nützliche CLI-Befehle (optional)
 
 ```bash
 # Logs von Web-App und Hintergrund-Worker verfolgen
