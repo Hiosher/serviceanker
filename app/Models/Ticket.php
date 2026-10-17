@@ -50,6 +50,8 @@ final readonly class Ticket
         public ?DateTimeImmutable $slaWarningSentAt = null,
         public ?DateTimeImmutable $slaBreachedAt = null,
         public ?string $externalMessageId = null,
+        public int $serviceCenterId = 1,
+        public ?string $serviceCenterName = null,
     ) {}
 
     public function isIncident(): bool

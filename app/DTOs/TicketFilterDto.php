@@ -17,5 +17,8 @@ final readonly class TicketFilterDto
         public ?int $assignedAgentId = null,
         public ?string $searchQuery = null,
         public int $limit = 100,
+        public ?int $serviceCenterId = null,
+        /** @var list<int>|null */
+        public ?array $allowedServiceCenterIds = null,
     ) {}
 }

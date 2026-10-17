@@ -1,6 +1,6 @@
 # [F-002] Multi-Service-Center (IT, Orga, HR etc.), Agent-Zuordnung & Ticket-Verschiebung
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Incident Management & Service Request Fulfillment (Enterprise Service Management / ESM)
 * **Verwandte Features:** [`F-001 (Ticket- & Katalog-Vorlagen über WebGUI)`](docs/features/001-ticket-templates-webgui.md)
 

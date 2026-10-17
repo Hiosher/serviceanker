@@ -7,6 +7,7 @@ use App\DTOs\EnqueueMailDto;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
+use App\Events\TicketTransferredEvent;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
 
@@ -33,6 +34,12 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
 
         if ($event instanceof TicketStatusChangedEvent) {
             $this->queueStatusChangedMail($event);
+            return;
+        }
+
+        if ($event instanceof TicketTransferredEvent) {
+            $this->queueTicketTransferredMail($event);
+            return;
         }
     }
 
@@ -140,4 +147,49 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             inReplyToHeader: $inReplyTo,
         ), $event->occurredAt);
     }
+
+    private function queueTicketTransferredMail(TicketTransferredEvent $event): void
+    {
+        $ticket       = $event->ticket;
+        $targetCenter = $event->targetServiceCenter;
+        $sourceCenter = $event->sourceServiceCenter;
+
+        $recipientEmail = $targetCenter->contactEmail;
+        if ($recipientEmail === null || trim($recipientEmail) === '') {
+            return;
+        }
+
+        $subject = sprintf('[%s] Vorgangsübernahme an Service-Center %s: %s', $ticket->ticketNumber, $targetCenter->name, $ticket->title);
+        $lines = [
+            "Hallo Team {$targetCenter->name},",
+            "",
+            "an Ihr Service-Center wurde ein Ticket aus dem Service-Center '{$sourceCenter->name}' übertragen:",
+            "",
+            "Ticket-Nummer: {$ticket->ticketNumber}",
+            "Betreff:       {$ticket->title}",
+            "Priorität:     {$ticket->priority->label()}",
+            "Aktueller Status: {$ticket->status->label()}",
+            "Übergabenotiz: {$event->transferReason}",
+            "",
+            "Bitte prüfen Sie den Vorgang in Ihrer Queue.",
+            "",
+            "-- ",
+            "ServiceAnker ITSM & Enterprise Service Management",
+        ];
+
+        $messageId = sprintf('<ticket-%d-transferred-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
+        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+        $this->slaRepository->enqueueMail(new EnqueueMailDto(
+            ticketId:        $ticket->id,
+            recipientEmail:  $recipientEmail,
+            recipientName:   $targetCenter->name,
+            subject:         $subject,
+            bodyText:        implode("\n", $lines),
+            eventName:       'ticket.transferred',
+            messageIdHeader: $messageId,
+            inReplyToHeader: $inReplyTo,
+        ), $event->occurredAt);
+    }
 }
+

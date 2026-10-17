@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+
+namespace App\DTOs;
+
+/**
+ * DTO für das Erstellen und Bearbeiten eines Service-Centers inkl. Agent-Zuweisung (F-002).
+ */
+final readonly class SaveServiceCenterDto
+{
+    /**
+     * @param list<int> $agentUserIds
+     */
+    public function __construct(
+        public ?int $id,
+        public string $slug,
+        public string $codePrefix,
+        public string $name,
+        public ?string $description = null,
+        public ?string $contactEmail = null,
+        public ?int $defaultSlaProfileId = null,
+        public bool $isConfidential = false,
+        public bool $isActive = true,
+        public array $agentUserIds = [],
+        public ?int $primaryUserId = null,
+    ) {}
+}

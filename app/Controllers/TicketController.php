@@ -18,6 +18,7 @@ use App\DTOs\DecideApprovalDto;
 use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\TicketFilterDto;
+use App\DTOs\TransferTicketServiceCenterDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\Impact;
 use App\Enums\Priority;
@@ -32,8 +33,10 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Services\ApprovalWorkflowService;
 use App\Services\CmdbService;
+use App\Services\ServiceCenterService;
 use App\Services\TemplateManagementService;
 use App\Services\TicketService;
+use App\Services\TicketTransferService;
 use Throwable;
 use ValueError;
 
@@ -48,6 +51,8 @@ final readonly class TicketController
         private ApprovalWorkflowService $approvalService,
         private CmdbService $cmdbService,
         private ?TemplateManagementService $templateService = null,
+        private ?ServiceCenterService $serviceCenterService = null,
+        private ?TicketTransferService $ticketTransferService = null,
     ) {}
 
     public function index(Request $request): void
@@ -59,26 +64,39 @@ final readonly class TicketController
         $statusRaw   = trim((string) $request->input('status', ''));
         $priorityRaw = trim((string) $request->input('priority', ''));
         $searchQuery = trim((string) $request->input('q', ''));
+        $selectedCenterId = $request->input('center_id') !== null && is_numeric($request->input('center_id')) && (int) $request->input('center_id') > 0
+            ? (int) $request->input('center_id')
+            : null;
+
+        $userCenters = [];
+        if ($this->serviceCenterService !== null) {
+            $userCenters = Session::hasPermission('service_center.view_all') || Session::get('role_slug') === 'admin'
+                ? $this->serviceCenterService->listActiveCenters()
+                : $this->serviceCenterService->getCentersForUser($userId);
+        }
 
         $filter = new TicketFilterDto(
-            type:        $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
-            status:      $statusRaw !== '' ? TicketStatus::tryFrom($statusRaw) : null,
-            priority:    $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
-            searchQuery: $searchQuery !== '' ? $searchQuery : null,
-            limit:       100,
+            type:            $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
+            status:          $statusRaw !== '' ? TicketStatus::tryFrom($statusRaw) : null,
+            priority:        $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null,
+            searchQuery:     $searchQuery !== '' ? $searchQuery : null,
+            limit:           100,
+            serviceCenterId: $selectedCenterId,
         );
 
         $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll);
         $stats   = $this->ticketService->getSummaryStatsForUser($userId, $canViewAll);
 
         View::render('tickets/index', [
-            'pageTitle'  => $canViewAll
+            'pageTitle'        => $canViewAll
                 ? 'Ticket-Queue (Incidents & Service Requests) – ServiceAnker'
                 : 'Meine Tickets (Self-Service) – ServiceAnker',
-            'tickets'    => $tickets,
-            'stats'      => $stats,
-            'filter'     => $filter,
-            'canViewAll' => $canViewAll,
+            'tickets'          => $tickets,
+            'stats'            => $stats,
+            'filter'           => $filter,
+            'canViewAll'       => $canViewAll,
+            'userCenters'      => $userCenters,
+            'selectedCenterId' => $selectedCenterId,
         ]);
     }
 
@@ -103,12 +121,17 @@ final readonly class TicketController
         ];
         $allCategories = array_values(array_unique(array_merge($defaultCategories, $templateCategories)));
 
+        $activeServiceCenters = $this->serviceCenterService !== null
+            ? $this->serviceCenterService->listActiveCenters()
+            : [];
+
         View::render('tickets/create_incident', [
-            'pageTitle'  => 'Neue Störung melden (Incident Management) – ServiceAnker',
-            'impacts'    => Impact::cases(),
-            'urgencies'  => Urgency::cases(),
-            'templates'  => $templates,
-            'categories' => $allCategories,
+            'pageTitle'      => 'Neue Störung melden (Incident Management) – ServiceAnker',
+            'impacts'        => Impact::cases(),
+            'urgencies'      => Urgency::cases(),
+            'templates'      => $templates,
+            'categories'     => $allCategories,
+            'serviceCenters' => $activeServiceCenters,
         ]);
     }
 
@@ -124,16 +147,21 @@ final readonly class TicketController
             Response::redirect('/tickets/create-incident');
         }
 
+        $serviceCenterId = $request->input('service_center_id') !== null && is_numeric($request->input('service_center_id')) && (int) $request->input('service_center_id') > 0
+            ? (int) $request->input('service_center_id')
+            : null;
+
         $dto = new CreateIncidentDto(
-            title:       (string) $request->input('title', ''),
-            description: (string) $request->input('description', ''),
-            category:    (string) $request->input('category', ''),
-            impact:      $impact,
-            urgency:     $urgency,
-            requesterId: $userId,
-            attachment:  $request->file('attachment'),
-            ipAddress:   $request->ip(),
-            userAgent:   $request->userAgent(),
+            title:           (string) $request->input('title', ''),
+            description:     (string) $request->input('description', ''),
+            category:        (string) $request->input('category', ''),
+            impact:          $impact,
+            urgency:         $urgency,
+            requesterId:     $userId,
+            attachment:      $request->file('attachment'),
+            ipAddress:       $request->ip(),
+            userAgent:       $request->userAgent(),
+            serviceCenterId: $serviceCenterId,
         );
 
         try {
@@ -183,16 +211,21 @@ final readonly class TicketController
         $rawCustomFields = $request->input('custom_fields', []);
         $customFields = is_array($rawCustomFields) ? $rawCustomFields : [];
 
+        $serviceCenterId = $request->input('service_center_id') !== null && is_numeric($request->input('service_center_id')) && (int) $request->input('service_center_id') > 0
+            ? (int) $request->input('service_center_id')
+            : null;
+
         $dto = new CreateServiceRequestDto(
-            catalogItemId: $catalogItemId,
-            title:         (string) $request->input('title', ''),
-            description:   (string) $request->input('description', ''),
-            urgency:       $urgency,
-            customFields:  $customFields,
-            requesterId:   $userId,
-            attachment:    $request->file('attachment'),
-            ipAddress:     $request->ip(),
-            userAgent:     $request->userAgent(),
+            catalogItemId:   $catalogItemId,
+            title:           (string) $request->input('title', ''),
+            description:     (string) $request->input('description', ''),
+            urgency:         $urgency,
+            customFields:    $customFields,
+            requesterId:     $userId,
+            attachment:      $request->file('attachment'),
+            ipAddress:       $request->ip(),
+            userAgent:       $request->userAgent(),
+            serviceCenterId: $serviceCenterId,
         );
 
         try {
@@ -226,6 +259,9 @@ final readonly class TicketController
         $assignableStaff = $role->isStaff() ? $this->ticketService->listAssignableStaff() : [];
         $approvals       = $this->approvalService->getApprovalsForTicket($ticketId);
         $linkedAssets    = $this->cmdbService->getAssetsForTicket($ticketId);
+        $activeServiceCenters = $this->serviceCenterService !== null
+            ? $this->serviceCenterService->listActiveCenters()
+            : [];
 
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
@@ -243,7 +279,49 @@ final readonly class TicketController
             'currentRole'         => $role,
             'impacts'             => Impact::cases(),
             'urgencies'           => Urgency::cases(),
+            'serviceCenters'      => $activeServiceCenters,
         ]);
+    }
+
+    public function transferCenter(Request $request, string $id): void
+    {
+        $ticketId       = (int) $id;
+        $actorUserId    = (int) Session::get('user_id', 0);
+        $targetCenterId = (int) $request->input('target_service_center_id', 0);
+        $targetAgentId  = $request->input('target_agent_id') !== null && is_numeric($request->input('target_agent_id')) && (int) $request->input('target_agent_id') > 0
+            ? (int) $request->input('target_agent_id')
+            : null;
+        $reason         = (string) $request->input('transfer_reason', '');
+        $version        = (int) $request->input('version', 1);
+
+        $dto = new TransferTicketServiceCenterDto(
+            ticketId:              $ticketId,
+            targetServiceCenterId: $targetCenterId,
+            targetAgentId:         $targetAgentId,
+            transferReason:        $reason,
+            actorUserId:           $actorUserId,
+            expectedVersion:       $version,
+            ipAddress:             $request->ip(),
+            userAgent:             $request->userAgent(),
+        );
+
+        try {
+            $updated = $this->ticketTransferService !== null
+                ? $this->ticketTransferService->transferToServiceCenter($dto)
+                : $this->ticketService->transferServiceCenter($dto);
+
+            Session::flash('success', "Ticket wurde erfolgreich an das Service-Center '{$updated->serviceCenterName}' übertragen.");
+        } catch (ConflictException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Übertragen des Tickets: ' . $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
     }
 
     public function overridePriority(Request $request, string $id): void

@@ -7,8 +7,11 @@
  * @var list<\App\Enums\TicketStatus> $allowedNextStatuses
  * @var list<\App\Models\User> $assignableStaff
  * @var \App\Enums\UserRole $currentRole
+ * @var list<\App\Models\ServiceCenter> $serviceCenters
  */
 use App\Enums\TicketStatus;
+
+$serviceCenters = $serviceCenters ?? [];
 
 $schemaFieldLabels = [];
 if ($catalogItem !== null) {
@@ -297,6 +300,13 @@ if ($catalogItem !== null) {
                     <dt>ITIL-Prozesstyp</dt>
                     <dd><?= e($ticket->type->label()) ?></dd>
 
+                    <dt>Service-Center</dt>
+                    <dd>
+                        <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;">
+                            🏢 <?= e($ticket->serviceCenterName ?? 'IT') ?>
+                        </span>
+                    </dd>
+
                     <dt>Kategorie</dt>
                     <dd><?= e($ticket->category) ?></dd>
 
@@ -429,6 +439,44 @@ if ($catalogItem !== null) {
                         </div>
 
                         <button type="submit" class="btn btn-outline btn-block">Zuweisung speichern</button>
+                    </form>
+                </section>
+            <?php endif; ?>
+
+            <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters)): ?>
+                <section class="card">
+                    <div class="card-header">
+                        <h2>🏢 Center-Transfer (ESM)</h2>
+                        <p class="text-muted">An anderes Fach-Service-Center übergeben</p>
+                    </div>
+                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/transfer-center" class="form-stack">
+                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                        <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+
+                        <div class="form-group">
+                            <label for="target_service_center_id">Ziel-Service-Center *</label>
+                            <select id="target_service_center_id" name="target_service_center_id" class="form-control" required>
+                                <option value="">– Ziel-Center wählen –</option>
+                                <?php foreach ($serviceCenters as $sc): ?>
+                                    <?php if ($sc->id !== $ticket->serviceCenterId): ?>
+                                        <option value="<?= e($sc->id) ?>">
+                                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' 🔒 Vertraulich' : '' ?>
+                                        </option>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="transfer_reason">Übergabe-Begründung (Pflicht, min. 5 Zeichen) *</label>
+                            <textarea id="transfer_reason" name="transfer_reason" rows="3" class="form-control" required minlength="5"
+                                      placeholder="Warum wird das Ticket übergeben? Was wurde bereits unternommen?"></textarea>
+                            <small class="text-muted">Wird als interne Übergabenotiz dokumentiert. Bearbeiter wird ggf. entkoppelt und Status auf NEU gesetzt.</small>
+                        </div>
+
+                        <button type="submit" class="btn btn-warning btn-block" onclick="return confirm('Ticket wirklich an das gewählte Service-Center übergeben?');">
+                            🔄 An Service-Center übergeben
+                        </button>
                     </form>
                 </section>
             <?php endif; ?>

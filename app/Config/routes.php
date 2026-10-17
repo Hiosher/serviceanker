@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\RoleController;
+use App\Controllers\Admin\ServiceCenterController;
 use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
@@ -10,6 +11,7 @@ use App\Controllers\Api\CollisionController;
 use App\Controllers\Api\DeflectionController;
 use App\Controllers\Api\KpiController;
 use App\Controllers\Api\TemplateApiController;
+use App\Controllers\Api\TicketApiController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\CmdbController;
@@ -41,6 +43,7 @@ $router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware
 $router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class]);
 $router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign']);
 $router->post('/tickets/{id}/priority', [TicketController::class, 'overridePriority'], [AuthMiddleware::class, 'can:sla.override']);
+$router->post('/tickets/{id}/transfer-center', [TicketController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center']);
 $router->post('/tickets/{id}/subtasks/{subtaskId}/toggle', [TicketController::class, 'toggleSubtask'], [AuthMiddleware::class, 'can:ticket.work']);
 $router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class]);
 $router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class]);
@@ -118,3 +121,12 @@ $router->post('/admin/templates/{id}/delete', [TemplateController::class, 'delet
 
 // F-001 API: Asynchrones Nachladen von Vorlagendaten
 $router->get('/api/templates/{id}', [TemplateApiController::class, 'show'], [AuthMiddleware::class]);
+
+// F-002: Multi-Service-Center (ESM) Administration & Agent-Zuweisung
+$router->get('/admin/service-centers', [ServiceCenterController::class, 'index'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers', [ServiceCenterController::class, 'store'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/{id}', [ServiceCenterController::class, 'update'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/{id}/agents', [ServiceCenterController::class, 'assignAgents'], [AuthMiddleware::class, 'can:service_center.manage']);
+
+// F-002 API: Asynchrone Ticket-Übergabe an anderes Service-Center (Transfer)
+$router->post('/api/tickets/{id}/transfer-center', [TicketApiController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center']);

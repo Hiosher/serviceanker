@@ -24,7 +24,7 @@ use PDO;
  *
  * WICHTIG: Keine Transaktionssteuerung und keine Geschäftslogik in diesem Repository!
  */
-final readonly class SlaRepository
+class SlaRepository
 {
     private DateTimeZone $utc;
 
@@ -284,12 +284,14 @@ final readonly class SlaRepository
         $stmt = $this->pdo->query("
             SELECT
                 rr.*,
+                sc.`name` AS `target_service_center_name`,
                 CASE
                     WHEN u.`id` IS NOT NULL THEN CONCAT(u.`first_name`, ' ', u.`last_name`)
                     ELSE NULL
                 END AS `target_agent_name`
             FROM `routing_rules` rr
             LEFT JOIN `users` u ON u.`id` = rr.`target_agent_id`
+            LEFT JOIN `service_centers` sc ON sc.`id` = rr.`target_service_center_id`
             WHERE rr.`is_active` = 1
             ORDER BY rr.`priority_order` ASC, rr.`id` ASC
         ");
@@ -782,9 +784,11 @@ final readonly class SlaRepository
             targetAgentId:    isset($row['target_agent_id']) ? (int) $row['target_agent_id'] : null,
             targetAgentName:  isset($row['target_agent_name']) ? (string) $row['target_agent_name'] : null,
             subtaskTemplates: $templates,
-            priorityOrder:    (int) $row['priority_order'],
-            isActive:         (bool) $row['is_active'],
-            createdAt:        new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            priorityOrder:           (int) $row['priority_order'],
+            isActive:                (bool) $row['is_active'],
+            createdAt:               new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            targetServiceCenterId:   isset($row['target_service_center_id']) ? (int) $row['target_service_center_id'] : null,
+            targetServiceCenterName: isset($row['target_service_center_name']) ? (string) $row['target_service_center_name'] : null,
         );
     }
 

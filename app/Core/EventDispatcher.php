@@ -10,6 +10,7 @@ use App\Events\Listeners\QueueNotificationMailListener;
 use App\Events\Listeners\StartSlaTimerListener;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
+use App\Events\TicketTransferredEvent;
 
 /**
  * Zentraler Event-Dispatcher nach dem Observer-Pattern (Meilenstein 3 / Architekturregel 7).
@@ -37,6 +38,8 @@ final class EventDispatcher
         $dispatcher->listen(TicketStatusChangedEvent::class, PauseSlaOnPendingListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, CloseChildTicketsListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, QueueNotificationMailListener::class);
+
+        $dispatcher->listen(TicketTransferredEvent::class, QueueNotificationMailListener::class);
 
         return $dispatcher;
     }

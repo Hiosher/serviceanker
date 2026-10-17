@@ -25,7 +25,7 @@ use PDO;
  * Dateianhänge und Agent Collision Detection (Architekturregel 3).
  * WICHTIG: Keine Transaktionssteuerung und keine Geschäftslogik in diesem Repository!
  */
-final readonly class TicketRepository
+class TicketRepository
 {
     private DateTimeZone $utc;
 
@@ -125,6 +125,23 @@ final readonly class TicketRepository
             $params[':assigned_agent_id'] = $filter->assignedAgentId;
         }
 
+        if ($filter->serviceCenterId !== null) {
+            $sql .= " AND t.`service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $filter->serviceCenterId;
+        } elseif ($filter->allowedServiceCenterIds !== null) {
+            if ($filter->allowedServiceCenterIds === []) {
+                $sql .= " AND 1 = 0";
+            } else {
+                $scPlaceholders = [];
+                foreach (array_values($filter->allowedServiceCenterIds) as $idx => $scId) {
+                    $key = ':sc_allowed_' . $idx;
+                    $scPlaceholders[] = $key;
+                    $params[$key] = (int) $scId;
+                }
+                $sql .= " AND t.`service_center_id` IN (" . implode(', ', $scPlaceholders) . ")";
+            }
+        }
+
         if ($filter->searchQuery !== null && trim($filter->searchQuery) !== '') {
             $q = '%' . trim($filter->searchQuery) . '%';
             $sql .= " AND (t.`ticket_number` LIKE :q1 OR t.`title` LIKE :q2 OR t.`description` LIKE :q3)";
@@ -165,6 +182,7 @@ final readonly class TicketRepository
         Priority $priority,
         ?array $customFields,
         DateTimeImmutable $nowUtc,
+        int $serviceCenterId = 1,
     ): int {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
@@ -173,6 +191,7 @@ final readonly class TicketRepository
                 `ticket_number`,
                 `type`,
                 `catalog_item_id`,
+                `service_center_id`,
                 `requester_id`,
                 `assigned_agent_id`,
                 `title`,
@@ -190,6 +209,7 @@ final readonly class TicketRepository
                 :ticket_number,
                 :type,
                 :catalog_item_id,
+                :service_center_id,
                 :requester_id,
                 :assigned_agent_id,
                 :title,
@@ -210,6 +230,7 @@ final readonly class TicketRepository
             ':ticket_number'     => $ticketNumber,
             ':type'              => $type->value,
             ':catalog_item_id'   => $catalogItemId,
+            ':service_center_id' => $serviceCenterId,
             ':requester_id'      => $requesterId,
             ':assigned_agent_id' => $assignedAgentId,
             ':title'             => $title,
@@ -302,6 +323,41 @@ final readonly class TicketRepository
 
         $stmt->execute([
             ':assigned_agent_id' => $assignedAgentId,
+            ':status'            => $newStatus->value,
+            ':updated_at'        => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                => $ticketId,
+            ':expected_version'  => $expectedVersion,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
+     * Verschiebt ein Ticket an ein anderes Service-Center inkl. optionalem Ziel-Agent
+     * und Optimistic-Locking-Prüfung (Architekturregel 4 & F-002).
+     */
+    public function transferServiceCenterWithOptimisticLock(
+        int $ticketId,
+        int $targetServiceCenterId,
+        ?int $targetAgentId,
+        TicketStatus $newStatus,
+        int $expectedVersion,
+        DateTimeImmutable $nowUtc,
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `service_center_id` = :service_center_id,
+                `assigned_agent_id` = :assigned_agent_id,
+                `status`            = :status,
+                `version`           = `version` + 1,
+                `updated_at`        = :updated_at
+            WHERE `id` = :id
+              AND `version` = :expected_version
+        ");
+
+        $stmt->execute([
+            ':service_center_id' => $targetServiceCenterId,
+            ':assigned_agent_id' => $targetAgentId,
             ':status'            => $newStatus->value,
             ':updated_at'        => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':id'                => $ticketId,
@@ -809,6 +865,7 @@ final readonly class TicketRepository
                 t.*,
                 sci.`name` AS `catalog_item_name`,
                 sp.`name` AS `sla_profile_name`,
+                sc.`name` AS `service_center_name`,
                 CONCAT(req.`first_name`, ' ', req.`last_name`) AS `requester_name`,
                 req.`department` AS `requester_department`,
                 CASE
@@ -820,6 +877,7 @@ final readonly class TicketRepository
             LEFT JOIN `users` ag ON ag.`id` = t.`assigned_agent_id`
             LEFT JOIN `service_catalog_items` sci ON sci.`id` = t.`catalog_item_id`
             LEFT JOIN `sla_profiles` sp ON sp.`id` = t.`sla_profile_id`
+            LEFT JOIN `service_centers` sc ON sc.`id` = t.`service_center_id`
         ";
     }
 
@@ -917,6 +975,8 @@ final readonly class TicketRepository
                 ? new DateTimeImmutable((string) $row['sla_breached_at'], $this->utc)
                 : null,
             externalMessageId:   isset($row['external_message_id']) ? (string) $row['external_message_id'] : null,
+            serviceCenterId:     isset($row['service_center_id']) ? (int) $row['service_center_id'] : 1,
+            serviceCenterName:   isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
         );
     }
 

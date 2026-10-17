@@ -145,6 +145,9 @@ try {
         ['slug' => 'template.manage',        'module' => 'admin',  'description' => 'Ticket- und Service-Katalog-Vorlagen verwalten'],
         ['slug' => 'template.use',           'module' => 'ticket', 'description' => 'Vorlagen für Incidents und Service Requests anwenden'],
         ['slug' => 'template.view',          'module' => 'audit',  'description' => 'Vorlagen-Konfiguration und Änderungen einsehen'],
+        ['slug' => 'service_center.manage',   'module' => 'admin',  'description' => 'Service-Center anlegen, bearbeiten und Agenten zuweisen'],
+        ['slug' => 'ticket.transfer_center',  'module' => 'ticket', 'description' => 'Tickets an ein anderes Service-Center verschieben/übertragen'],
+        ['slug' => 'service_center.view_all', 'module' => 'audit',  'description' => 'Systemweiter Lesezugriff auf alle Service-Center'],
     ];
 
     $stmtPerm = $pdo->prepare("
@@ -174,12 +177,14 @@ try {
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'template.use', 'template.view',
+            'ticket.transfer_center',
         ],
         'teamlead' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
             'user.view', 'template.manage', 'template.use', 'template.view',
+            'ticket.transfer_center',
         ],
         'approver' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -189,6 +194,7 @@ try {
             // Revisor erhält Lesezugriff auf alle relevanten Prüfbereiche + Export
             'ticket.view.all', 'cmdb.view', 'kb.view', 'report.view',
             'report.export', 'audit.view', 'user.view', 'template.view',
+            'service_center.view_all',
         ],
         'admin' => array_keys($permMap), // Admin erhält alle Berechtigungen
     ];
@@ -317,6 +323,75 @@ try {
         ]);
 
         echo "  [+] Benutzer '{$u['username']}' ({$u['role_slug']}) angelegt (ID: {$newUserId})." . PHP_EOL;
+    }
+
+    // ------------------------------------------------------------------------
+    // F-002: Service-Center (IT, Orga, HR) & Agent-Zuweisung
+    // ------------------------------------------------------------------------
+    $hasServiceCentersTable = (bool) $pdo->query("SHOW TABLES LIKE 'service_centers'")->fetchColumn();
+    if ($hasServiceCentersTable) {
+        $serviceCenters = [
+            [
+                'id'              => 1,
+                'slug'            => 'it',
+                'code_prefix'     => 'IT',
+                'name'            => 'IT-Service',
+                'description'     => 'IT Support, Infrastruktur und Plattformbetrieb',
+                'contact_email'   => 'it-service@serviceanker.local',
+                'is_confidential' => 0,
+                'is_active'       => 1,
+            ],
+            [
+                'id'              => 2,
+                'slug'            => 'orga',
+                'code_prefix'     => 'ORGA',
+                'name'            => 'Organisation',
+                'description'     => 'Interne Organisation, Liegenschaften und Beschaffung',
+                'contact_email'   => 'orga@serviceanker.local',
+                'is_confidential' => 0,
+                'is_active'       => 1,
+            ],
+            [
+                'id'              => 3,
+                'slug'            => 'hr',
+                'code_prefix'     => 'HR',
+                'name'            => 'Personal (HR)',
+                'description'     => 'Personalwesen, Arbeitsverträge und vertrauliche Mitarbeiteranfragen',
+                'contact_email'   => 'hr@serviceanker.local',
+                'is_confidential' => 1,
+                'is_active'       => 1,
+            ],
+        ];
+
+        $stmtSc = $pdo->prepare("
+            INSERT INTO `service_centers` (`id`, `slug`, `code_prefix`, `name`, `description`, `contact_email`, `is_confidential`, `is_active`)
+            VALUES (:id, :slug, :code_prefix, :name, :description, :contact_email, :is_confidential, :is_active)
+            ON DUPLICATE KEY UPDATE
+                `slug` = VALUES(`slug`),
+                `code_prefix` = VALUES(`code_prefix`),
+                `name` = VALUES(`name`),
+                `description` = VALUES(`description`),
+                `contact_email` = VALUES(`contact_email`),
+                `is_confidential` = VALUES(`is_confidential`),
+                `is_active` = VALUES(`is_active`)
+        ");
+
+        foreach ($serviceCenters as $sc) {
+            $stmtSc->execute($sc);
+        }
+        echo "[OK] " . count($serviceCenters) . " Standard-Service-Center synchronisiert." . PHP_EOL;
+
+        // Agents & Teamleads zu IT zuweisen
+        $hasScUsersTable = (bool) $pdo->query("SHOW TABLES LIKE 'service_center_users'")->fetchColumn();
+        if ($hasScUsersTable) {
+            $pdo->exec("
+                INSERT IGNORE INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
+                SELECT 1, u.`id`, 1
+                FROM `users` u
+                JOIN `roles` r ON r.`id` = u.`role_id`
+                WHERE r.`slug` IN ('agent', 'teamlead', 'admin')
+            ");
+        }
     }
 
     // ------------------------------------------------------------------------

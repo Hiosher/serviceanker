@@ -4,10 +4,15 @@
  * @var array{total: int, open_incidents: int, open_requests: int, pending: int} $stats
  * @var \App\DTOs\TicketFilterDto $filter
  * @var bool $canViewAll
+ * @var list<\App\Models\ServiceCenter> $userCenters
+ * @var int|null $selectedCenterId
  */
 use App\Enums\Priority;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
+
+$userCenters = $userCenters ?? [];
+$selectedCenterId = $selectedCenterId ?? null;
 ?>
 <div class="grid-stats">
     <div class="card stat-card">
@@ -36,7 +41,7 @@ use App\Enums\TicketType;
     <div class="card-header flex-between">
         <div>
             <h2>Filter &amp; Volltextsuche</h2>
-            <p class="text-muted">Strikte Prozesstrennung nach ITIL v4: Incidents vs. Service Requests</p>
+            <p class="text-muted">Strikte Prozesstrennung nach ITIL v4: Incidents vs. Service Requests &amp; Enterprise Service Management</p>
         </div>
         <?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
             <div class="filter-actions">
@@ -47,6 +52,20 @@ use App\Enums\TicketType;
     </div>
 
     <form method="get" action="/tickets" class="filter-bar">
+        <?php if (!empty($userCenters) && count($userCenters) > 1): ?>
+            <div class="form-group">
+                <label for="filter-center">Service-Center</label>
+                <select id="filter-center" name="center_id" class="form-control">
+                    <option value="">Alle meine Center</option>
+                    <?php foreach ($userCenters as $uc): ?>
+                        <option value="<?= e($uc->id) ?>" <?= ($selectedCenterId === $uc->id) ? 'selected' : '' ?>>
+                            <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? ' 🔒' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        <?php endif; ?>
+
         <div class="form-group">
             <label for="filter-type">Prozesstyp</label>
             <select id="filter-type" name="type" class="form-control">
@@ -107,6 +126,7 @@ use App\Enums\TicketType;
             <thead>
                 <tr>
                     <th>Ticket-Nr.</th>
+                    <th>Center</th>
                     <th>Typ</th>
                     <th>Betreff &amp; Kategorie</th>
                     <th>Priorität</th>
@@ -121,7 +141,7 @@ use App\Enums\TicketType;
             <tbody>
                 <?php if ($tickets === []): ?>
                     <tr>
-                        <td colspan="10" class="text-center text-muted" style="padding:2rem;">
+                        <td colspan="11" class="text-center text-muted" style="padding:2rem;">
                             Keine Tickets für die gewählten Filterkriterien gefunden.
                         </td>
                     </tr>
@@ -132,6 +152,11 @@ use App\Enums\TicketType;
                                 <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
                                     <strong><?= e($ticket->ticketNumber) ?></strong>
                                 </a>
+                            </td>
+                            <td>
+                                <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;" title="Zuständiges Service-Center">
+                                    <?= e($ticket->serviceCenterName ?? 'IT') ?>
+                                </span>
                             </td>
                             <td>
                                 <span class="badge <?= e($ticket->type->badgeClass()) ?>">

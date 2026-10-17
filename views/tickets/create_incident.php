@@ -4,11 +4,13 @@
  * @var list<\App\Enums\Urgency> $urgencies
  * @var list<string> $categories
  * @var list<\App\Models\ServiceCatalogItem> $templates
+ * @var list<\App\Models\ServiceCenter> $serviceCenters
  */
 use App\Enums\Impact;
 use App\Enums\Urgency;
 
 $templates = $templates ?? [];
+$serviceCenters = $serviceCenters ?? [];
 ?>
 <div class="card" style="max-width:860px;">
     <div class="card-header flex-between">
@@ -45,6 +47,20 @@ $templates = $templates ?? [];
                    placeholder="z.B. VPN-Verbindung bricht mit Fehlercode 809 ab" autocomplete="off">
             <div id="deflection-suggestions" class="mt-2" style="display:none;"></div>
         </div>
+
+        <?php if (!empty($serviceCenters)): ?>
+            <div class="form-group">
+                <label for="service_center_id">🏢 Zuständiges Service-Center</label>
+                <select id="service_center_id" name="service_center_id" class="form-control">
+                    <?php foreach ($serviceCenters as $sc): ?>
+                        <option value="<?= e($sc->id) ?>" <?= $sc->slug === 'it' ? 'selected' : '' ?>>
+                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' 🔒 Vertraulich' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="text-muted">Standardmäßig der IT-Service-Desk. Bei organisationsweiten Anfragen oder HR-Systemen wählen Sie das entsprechende Fach-Center.</small>
+            </div>
+        <?php endif; ?>
 
         <div class="grid-two-col">
             <div class="form-group">
@@ -110,6 +126,7 @@ const incidentTemplates = <?= json_encode(array_map(fn($t) => [
     'default_description_template' => $t->defaultDescriptionTemplate,
     'default_impact'               => $t->defaultImpact->value,
     'default_urgency'              => $t->defaultUrgency->value,
+    'default_service_center_id'    => $t->defaultServiceCenterId,
 ], $templates), JSON_UNESCAPED_UNICODE) ?>;
 
 function onTemplateSelect(templateId) {
@@ -162,6 +179,12 @@ function applyTemplateData(data) {
     }
     if (data.default_description_template) {
         document.getElementById('description').value = data.default_description_template;
+    }
+    if (data.default_service_center_id) {
+        const scSelect = document.getElementById('service_center_id');
+        if (scSelect) {
+            scSelect.value = data.default_service_center_id;
+        }
     }
 }
 </script>

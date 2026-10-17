@@ -23,5 +23,6 @@ final readonly class CreateProblemOrChangeDto
         public int $creatorId,
         public ?array $affectedCiIds = null,
         public ?array $customFields = null,
+        public ?int $serviceCenterId = null,
     ) {}
 }

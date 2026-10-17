@@ -172,6 +172,7 @@ class ServiceCatalogRepository
                 `is_public`,
                 `is_active`,
                 `sort_order`,
+                `default_service_center_id`,
                 `created_at`,
                 `updated_at`
             ) VALUES (
@@ -190,6 +191,7 @@ class ServiceCatalogRepository
                 :is_public,
                 :is_active,
                 :sort_order,
+                :default_service_center_id,
                 :created_at,
                 :updated_at
             )
@@ -211,6 +213,7 @@ class ServiceCatalogRepository
             ':is_public'                    => $item->isPublic ? 1 : 0,
             ':is_active'                    => $item->isActive ? 1 : 0,
             ':sort_order'                   => $item->sortOrder,
+            ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
             ':created_at'                   => $item->createdAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
@@ -238,6 +241,7 @@ class ServiceCatalogRepository
                 `is_public`                    = :is_public,
                 `is_active`                    = :is_active,
                 `sort_order`                   = :sort_order,
+                `default_service_center_id`    = :default_service_center_id,
                 `updated_at`                   = :updated_at
             WHERE `id` = :id
         ");
@@ -259,6 +263,7 @@ class ServiceCatalogRepository
             ':is_public'                    => $item->isPublic ? 1 : 0,
             ':is_active'                    => $item->isActive ? 1 : 0,
             ':sort_order'                   => $item->sortOrder,
+            ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
     }

@@ -21,5 +21,7 @@ final readonly class RoutingRule
         public int $priorityOrder,
         public bool $isActive,
         public DateTimeImmutable $createdAt,
+        public ?int $targetServiceCenterId = null,
+        public ?string $targetServiceCenterName = null,
     ) {}
 }

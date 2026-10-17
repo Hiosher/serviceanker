@@ -68,11 +68,11 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             <?php endif; ?>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage')): ?>
+        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('service_center.manage')): ?>
             <div class="nav-section">Administration</div>
-            <?php if (\App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage')): ?>
-                <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">
-                    <span>📋</span> Vorlagen &amp; Katalog
+            <?php if (\App\Core\Session::hasPermission('service_center.manage')): ?>
+                <a href="/admin/service-centers" class="nav-link <?= str_starts_with($currentPath, '/admin/service-centers') ? 'active' : '' ?>">
+                    <span>🏢</span> Service-Center (ESM)
                 </a>
             <?php endif; ?>
             <?php if (\App\Core\Session::hasPermission('user.view')): ?>

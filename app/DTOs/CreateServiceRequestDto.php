@@ -20,5 +20,6 @@ final readonly class CreateServiceRequestDto
         public ?UploadedFileDto $attachment,
         public string $ipAddress,
         public string $userAgent,
+        public ?int $serviceCenterId = null,
     ) {}
 }

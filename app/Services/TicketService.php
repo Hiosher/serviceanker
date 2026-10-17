@@ -18,6 +18,7 @@ use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SlaMetricsDto;
 use App\DTOs\TicketFilterDto;
 use App\DTOs\TicketHeartbeatDto;
+use App\DTOs\TransferTicketServiceCenterDto;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\UserRole;
@@ -28,6 +29,7 @@ use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ServiceCatalogItem;
+use App\Models\ServiceCenter;
 use App\Models\SlaPause;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
@@ -35,6 +37,7 @@ use App\Models\TicketComment;
 use App\Models\TicketLock;
 use App\Models\TicketSubtask;
 use App\Models\User;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
@@ -67,6 +70,8 @@ final readonly class TicketService
         private AuditLoggerService $auditLogger,
         private EventDispatcher $eventDispatcher,
         private ClockInterface $clock,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?TicketTransferService $ticketTransferService = null,
     ) {}
 
     /**
@@ -108,16 +113,49 @@ final readonly class TicketService
         int $viewerUserId,
         bool $canViewAll,
     ): array {
+        $allowedCenterIds = null;
+
+        if ($canViewAll) {
+            // Prüfen, ob der Benutzer globale Service-Center-Sicht hat (service_center.view_all oder Admin/Revisor)
+            $user = $this->userRepository->findById($viewerUserId);
+            $hasGlobalView = false;
+            if ($user !== null) {
+                if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+                    $hasGlobalView = true;
+                } else {
+                    $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+                    $hasGlobalView = in_array('service_center.view_all', $perms, true);
+                }
+            }
+
+            if (!$hasGlobalView && $this->serviceCenterRepository !== null) {
+                // Agent/Teamlead sieht standardmäßig nur Tickets seiner zugewiesenen Center (Schutz vertraulicher Center)
+                $centers = $this->serviceCenterRepository->findCentersForUser($viewerUserId);
+                $allowedCenterIds = array_map(fn(ServiceCenter $c) => $c->id, $centers);
+            }
+        }
+
         $effectiveFilter = $canViewAll
-            ? $filter
+            ? new TicketFilterDto(
+                type:                    $filter->type,
+                status:                  $filter->status,
+                priority:                $filter->priority,
+                requesterId:             $filter->requesterId,
+                assignedAgentId:         $filter->assignedAgentId,
+                searchQuery:             $filter->searchQuery,
+                limit:                   $filter->limit,
+                serviceCenterId:         $filter->serviceCenterId,
+                allowedServiceCenterIds: $allowedCenterIds,
+            )
             : new TicketFilterDto(
-                type:            $filter->type,
-                status:          $filter->status,
-                priority:        $filter->priority,
-                requesterId:     $viewerUserId,
-                assignedAgentId: $filter->assignedAgentId,
-                searchQuery:     $filter->searchQuery,
-                limit:           $filter->limit,
+                type:                    $filter->type,
+                status:                  $filter->status,
+                priority:                $filter->priority,
+                requesterId:             $viewerUserId,
+                assignedAgentId:         $filter->assignedAgentId,
+                searchQuery:             $filter->searchQuery,
+                limit:                   $filter->limit,
+                serviceCenterId:         $filter->serviceCenterId,
             );
 
         return $this->ticketRepository->findByFilter($effectiveFilter);
@@ -151,6 +189,26 @@ final readonly class TicketService
 
         if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
             throw new AuthorizationException('Sie sind nur berechtigt, Ihre eigenen gemeldeten Tickets einzusehen.');
+        }
+
+        // Vertraulichkeitssperre für Service-Center prüfen (z.B. HR-Tickets)
+        if ($ticket->requesterId !== $viewerUserId && $this->serviceCenterRepository !== null) {
+            $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+            if ($center !== null && $center->isConfidential) {
+                $hasGlobalView = false;
+                $user = $this->userRepository->findById($viewerUserId);
+                if ($user !== null) {
+                    if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+                        $hasGlobalView = true;
+                    } else {
+                        $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+                        $hasGlobalView = in_array('service_center.view_all', $perms, true);
+                    }
+                }
+                if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $viewerUserId)) {
+                    throw new AuthorizationException('Sie besitzen keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
+                }
+            }
         }
 
         $canSeeInternal = $viewerRole->isStaff() || $viewerRole === UserRole::REVISOR;
@@ -204,6 +262,8 @@ final readonly class TicketService
         $now      = $this->clock->now();
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
 
+        $serviceCenterId = $this->resolveServiceCenterId(null, $category, $dto->serviceCenterId);
+
         $storedAttachment = null;
         $this->pdo->beginTransaction();
         try {
@@ -222,6 +282,7 @@ final readonly class TicketService
                 priority:        $priority,
                 customFields:    null,
                 nowUtc:          $now,
+                serviceCenterId: $serviceCenterId,
             );
 
             $ticketNumber = sprintf('%s-%s-%05d', TicketType::INCIDENT->prefix(), $now->format('Y'), $ticketId);
@@ -244,15 +305,16 @@ final readonly class TicketService
                 action:      'incident_created',
                 oldValues:   null,
                 newValues:   [
-                    'ticket_number' => $ticketNumber,
-                    'type'          => TicketType::INCIDENT->value,
-                    'title'         => $title,
-                    'category'      => $category,
-                    'impact'        => $dto->impact->value,
-                    'urgency'       => $dto->urgency->value,
-                    'priority'      => $priority->value,
-                    'status'        => TicketStatus::NEW->value,
-                    'attachment'    => $storedAttachment?->originalFilename,
+                    'ticket_number'     => $ticketNumber,
+                    'type'              => TicketType::INCIDENT->value,
+                    'service_center_id' => $serviceCenterId,
+                    'title'             => $title,
+                    'category'          => $category,
+                    'impact'            => $dto->impact->value,
+                    'urgency'           => $dto->urgency->value,
+                    'priority'          => $priority->value,
+                    'status'            => TicketStatus::NEW->value,
+                    'attachment'        => $storedAttachment?->originalFilename,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -317,6 +379,8 @@ final readonly class TicketService
         $now      = $this->clock->now();
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
 
+        $serviceCenterId = $this->resolveServiceCenterId($catalogItem->id, $catalogItem->category, $dto->serviceCenterId);
+
         $storedAttachment = null;
         $this->pdo->beginTransaction();
         try {
@@ -335,6 +399,7 @@ final readonly class TicketService
                 priority:        $priority,
                 customFields:    $validatedCustomFields,
                 nowUtc:          $now,
+                serviceCenterId: $serviceCenterId,
             );
 
             $ticketNumber = sprintf('%s-%s-%05d', TicketType::SERVICE_REQUEST->prefix(), $now->format('Y'), $ticketId);
@@ -357,14 +422,15 @@ final readonly class TicketService
                 action:      'service_request_created',
                 oldValues:   null,
                 newValues:   [
-                    'ticket_number'   => $ticketNumber,
-                    'type'            => TicketType::SERVICE_REQUEST->value,
-                    'catalog_item_id' => $catalogItem->id,
-                    'catalog_name'    => $catalogItem->name,
-                    'title'           => $title,
-                    'priority'        => $priority->value,
-                    'custom_fields'   => $validatedCustomFields,
-                    'attachment'      => $storedAttachment?->originalFilename,
+                    'ticket_number'     => $ticketNumber,
+                    'type'              => TicketType::SERVICE_REQUEST->value,
+                    'service_center_id' => $serviceCenterId,
+                    'catalog_item_id'   => $catalogItem->id,
+                    'catalog_name'      => $catalogItem->name,
+                    'title'             => $title,
+                    'priority'          => $priority->value,
+                    'custom_fields'     => $validatedCustomFields,
+                    'attachment'        => $storedAttachment?->originalFilename,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -974,6 +1040,7 @@ final readonly class TicketService
         $priority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
         $now      = $this->clock->now();
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
+        $serviceCenterId = $dto->serviceCenterId ?? 1;
 
         $this->pdo->beginTransaction();
         try {
@@ -992,6 +1059,7 @@ final readonly class TicketService
                 priority:        $priority,
                 customFields:    $dto->customFields,
                 nowUtc:          $now,
+                serviceCenterId: $serviceCenterId,
             );
 
             $ticketNumber = sprintf('%s-%s-%05d', $dto->type->prefix(), $now->format('Y'), $ticketId);
@@ -1004,11 +1072,12 @@ final readonly class TicketService
                 action:      $dto->type === TicketType::CHANGE ? 'change_created' : 'problem_created',
                 oldValues:   null,
                 newValues:   [
-                    'ticket_number' => $ticketNumber,
-                    'type'          => $dto->type->value,
-                    'title'         => $title,
-                    'category'      => $category,
-                    'priority'      => $priority->value,
+                    'ticket_number'     => $ticketNumber,
+                    'type'              => $dto->type->value,
+                    'service_center_id' => $serviceCenterId,
+                    'title'             => $title,
+                    'category'          => $category,
+                    'priority'          => $priority->value,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -1115,4 +1184,66 @@ final readonly class TicketService
         }
         return $ticket;
     }
+
+    /**
+     * Verschiebt ein Ticket an ein anderes Service-Center (F-002 ESM).
+     */
+    public function transferServiceCenter(TransferTicketServiceCenterDto $dto): Ticket
+    {
+        if ($this->ticketTransferService !== null) {
+            return $this->ticketTransferService->transferToServiceCenter($dto);
+        }
+
+        $transferService = new TicketTransferService(
+            $this->pdo,
+            $this->ticketRepository,
+            $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo),
+            $this->userRepository,
+            $this->auditLogger,
+            $this->eventDispatcher,
+            $this->clock,
+        );
+
+        return $transferService->transferToServiceCenter($dto);
+    }
+
+    /**
+     * Ermittelt das zuständige Service-Center beim Anlegen eines Tickets gemäß ITIL/ESM-Routingregeln (F-002):
+     * 1. Vorlagen-Vorgabe (default_service_center_id)
+     * 2. Spezifische Routing-Regel (target_service_center_id) überschreibt die Vorlage
+     * 3. Explizite Ersteller-Auswahl oder Standard (IT [ID 1])
+     */
+    public function resolveServiceCenterId(?int $catalogItemId, ?string $category, ?int $dtoServiceCenterId): int
+    {
+        $candidateId = ($dtoServiceCenterId !== null && $dtoServiceCenterId > 0) ? $dtoServiceCenterId : 1;
+
+        $catalogSlug = null;
+        if ($catalogItemId !== null && $catalogItemId > 0) {
+            $catItem = $this->ticketRepository->findCatalogItemById($catalogItemId);
+            if ($catItem !== null) {
+                if ($catItem->defaultServiceCenterId !== null && $catItem->defaultServiceCenterId > 0) {
+                    $candidateId = $catItem->defaultServiceCenterId;
+                }
+                $catalogSlug = $catItem->slug;
+                if ($category === null || $category === '') {
+                    $category = $catItem->category;
+                }
+            }
+        }
+
+        // Aktive Routing-Regeln prüfen (target_service_center_id hat Vorrang vor Vorlage)
+        $rules = $this->slaRepository->findActiveRoutingRules();
+        foreach ($rules as $rule) {
+            $matchesCatalog  = $catalogSlug !== null && $rule->matchCatalogSlug !== null && $rule->matchCatalogSlug === $catalogSlug;
+            $matchesCategory = $category !== null && $rule->matchCategory !== null && $rule->matchCatalogSlug === null && strcasecmp($rule->matchCategory, $category) === 0;
+
+            if (($matchesCatalog || $matchesCategory) && $rule->targetServiceCenterId !== null) {
+                $candidateId = $rule->targetServiceCenterId;
+                break;
+            }
+        }
+
+        return $candidateId;
+    }
 }
+
