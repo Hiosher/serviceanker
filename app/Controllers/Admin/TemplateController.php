@@ -16,6 +16,7 @@ use App\Enums\Urgency;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\ServiceCenterRepository;
 use App\Services\TemplateManagementService;
 
 /**
@@ -26,6 +27,7 @@ final readonly class TemplateController
 {
     public function __construct(
         private TemplateManagementService $templateService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -51,6 +53,8 @@ final readonly class TemplateController
             return true;
         }));
 
+        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+
         View::render('admin/templates/index', [
             'pageTitle'        => 'Vorlagen & Service-Katalog verwalten – ServiceAnker ITSM',
             'templates'        => $filtered,
@@ -58,6 +62,7 @@ final readonly class TemplateController
             'selectedType'     => $selectedType,
             'selectedStatus'   => $statusParam,
             'selectedCategory' => $categoryParam,
+            'serviceCenters'   => $serviceCenters,
         ]);
     }
 
@@ -65,6 +70,7 @@ final readonly class TemplateController
     {
         $defaultTypeRaw = (string) $request->input('type', TicketType::SERVICE_REQUEST->value);
         $defaultType = TicketType::tryFrom($defaultTypeRaw) ?? TicketType::SERVICE_REQUEST;
+        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
 
         View::render('admin/templates/form', [
             'pageTitle'        => 'Neue Ticket-Vorlage anlegen – ServiceAnker ITSM',
@@ -75,6 +81,7 @@ final readonly class TemplateController
             'urgencies'        => Urgency::cases(),
             'categories'       => $this->templateService->listCategories(),
             'customFieldTypes' => CustomFieldType::cases(),
+            'serviceCenters'   => $serviceCenters,
         ]);
     }
 
@@ -107,6 +114,7 @@ final readonly class TemplateController
         $templateId = (int) $id;
         try {
             $item = $this->templateService->getTemplateById($templateId);
+            $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
 
             View::render('admin/templates/form', [
                 'pageTitle'        => "Vorlage bearbeiten: {$item->name} – ServiceAnker ITSM",
@@ -117,6 +125,7 @@ final readonly class TemplateController
                 'urgencies'        => Urgency::cases(),
                 'categories'       => $this->templateService->listCategories(),
                 'customFieldTypes' => CustomFieldType::cases(),
+                'serviceCenters'   => $serviceCenters,
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
