@@ -84,10 +84,10 @@ ServiceAnker folgt einem erweiterten **Model-View-Controller (MVC)** Pattern, um
 * [x] IMAP-Import (inkl. **Loop-Protection** & Thread-Matching) sowie asynchrone SMTP-Versand-Queue.
 
 ### Meilenstein 4: Service-Katalog, CMDB & Problem Management
-* [ ] Mehrstufige Approval-Workflows für Service Requests und Changes.
-* [ ] CMDB-Basis (Assets, Abhängigkeiten, Ticket-Verknüpfung).
-* [ ] Problem Management: **Master/Child-Ticketbündelung** mit Status-Vererbung und *Known Error Database (KEDB)*.
-* [ ] Wissensdatenbank (Knowledge Base) inkl. Self-Service-Portal mit Live-Vorschlägen (**Ticket Deflection**).
+* [x] Mehrstufige Approval-Workflows für Service Requests und Changes.
+* [x] CMDB-Basis (Assets, Abhängigkeiten, Ticket-Verknüpfung).
+* [x] Problem Management: **Master/Child-Ticketbündelung** mit Status-Vererbung und *Known Error Database (KEDB)*.
+* [x] Wissensdatenbank (Knowledge Base) inkl. Self-Service-Portal mit Live-Vorschlägen (**Ticket Deflection**).
 
 ### Meilenstein 5: Enterprise, Reporting & Datenschutz
 * [ ] KPI-Dashboards in Echtzeit (MTTR, First Contact Resolution Rate, Netto-SLA-Erfüllungsgrad, offene Backlog-Entwicklung).
