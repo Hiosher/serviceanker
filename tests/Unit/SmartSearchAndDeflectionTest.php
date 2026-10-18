@@ -647,6 +647,12 @@ final class SmartSearchAndDeflectionTest
         $this->assertStringContains('CREATE TABLE IF NOT EXISTS `ticket_deflection_logs`', $sql, 'ticket_deflection_logs Tabelle');
         $this->assertStringContains('llm_config.manage', $sql, 'RBAC llm_config.manage');
         $this->assertStringContains('deflection.use', $sql, 'RBAC deflection.use');
+        $this->assertStringContains("WHERE p.`slug` = 'deflection.use'", $sql, 'deflection.use fuer alle Rollen');
+
+        $migrationFile018 = dirname(__DIR__, 2) . '/database/migrations/018_assign_deflection_use_to_all_roles.sql';
+        $this->assertTrue(file_exists($migrationFile018), 'Migration 018 existiert');
+        $sql018 = (string) file_get_contents($migrationFile018);
+        $this->assertStringContains("WHERE p.`slug` = 'deflection.use'", $sql018, 'Migration 018 weist allen Rollen deflection.use zu');
     }
 
     // --- Mock Factories ---

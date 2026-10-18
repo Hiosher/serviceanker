@@ -16,8 +16,10 @@ $moduleLabels = [
     'kb'       => '📚 Wissensdatenbank (Knowledge Base)',
     'sla'      => '⏱️ SLA & Prioritäts-Management',
     'report'   => '📈 Reporting, KPI-Dashboards & Exporte',
-    'audit'    => '📜 Revisionssicherer Audit-Trail',
-    'admin'    => '⚙️ System- & Benutzerverwaltung',
+    'audit'      => '📜 Revisionssicherer Audit-Trail',
+    'admin'      => '⚙️ System- & Benutzerverwaltung',
+    'deflection' => '🔍 Intelligente Suche & Ticket-Deflection',
+    'llm'        => '🤖 KI- & LLM-Konfiguration',
 ];
 ?>
 <div style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">

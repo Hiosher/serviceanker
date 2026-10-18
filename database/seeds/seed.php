@@ -154,6 +154,12 @@ try {
         ['slug' => 'mail.manage',              'module' => 'admin',  'description' => 'Allgemeine Mailing-Administration, globale Limits & Templates verwalten'],
         ['slug' => 'mail_queue.manage',        'module' => 'admin',  'description' => 'Mail-Monitor: Ausstehende Queue-Mails erneut senden (Retry) oder abbrechen'],
         ['slug' => 'mail_monitor.view',        'module' => 'admin',  'description' => 'Mail-Monitor einsehen: Queue-Status und Ingest-Logs analysieren'],
+        // Intelligente Suche & Ticket-Deflection (F-012)
+        ['slug' => 'llm_config.manage',        'module' => 'llm',        'description' => 'LLM-Konfiguration für Smart Search und Intent Detection verwalten'],
+        ['slug' => 'llm_config.view',          'module' => 'llm',        'description' => 'LLM-Konfiguration und Test-Status einsehen'],
+        ['slug' => 'deflection.use',           'module' => 'deflection', 'description' => 'Intelligente Einstiegssuche und Ticket-Deflection nutzen'],
+        ['slug' => 'deflection.view',          'module' => 'deflection', 'description' => 'Statistiken und Logs zur Ticket-Deflection einsehen'],
+        ['slug' => 'ticket.email.send',        'module' => 'ticket',     'description' => 'Erlaubt das Verfassen und Versenden von E-Mails aus Incidents und Requests an Melder und Dritte.'],
     ];
 
     $stmtPerm = $pdo->prepare("
@@ -177,30 +183,32 @@ try {
     // ------------------------------------------------------------------------
     $rolePermissionsMatrix = [
         'requester' => [
-            'ticket.create', 'ticket.view.own', 'kb.view',
+            'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
         ],
         'agent' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'template.use', 'template.view',
-            'ticket.transfer_center',
+            'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
         ],
         'teamlead' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
             'user.view', 'template.manage', 'template.use', 'template.view',
-            'ticket.transfer_center', 'mail_monitor.view',
+            'ticket.transfer_center', 'mail_monitor.view', 'ticket.email.send',
+            'llm_config.view', 'deflection.view', 'deflection.use',
         ],
         'approver' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
-            'cmdb.view', 'kb.view',
+            'cmdb.view', 'kb.view', 'deflection.use',
         ],
         'revisor' => [
             // Revisor erhält Lesezugriff auf alle relevanten Prüfbereiche + Export
             'ticket.view.all', 'cmdb.view', 'kb.view', 'report.view',
             'report.export', 'audit.view', 'user.view', 'template.view',
             'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
+            'llm_config.view', 'deflection.view', 'deflection.use',
         ],
         'admin' => array_keys($permMap), // Admin erhält alle Berechtigungen
     ];

@@ -142,11 +142,11 @@ FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'revisor' AND p.`slug` IN ('llm_config.view', 'deflection.view');
 
--- Requester, Agent und Approver erhalten Nutzungsberechtigung für Deflection
+-- Alle Rollen erhalten standardmäßig die Nutzungsberechtigung für Deflection (deflection.use)
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
 SELECT r.`id`, p.`id`
 FROM `roles` r
 CROSS JOIN `permissions` p
-WHERE r.`slug` IN ('requester', 'agent', 'approver') AND p.`slug` = 'deflection.use';
+WHERE p.`slug` = 'deflection.use';
 
 SET FOREIGN_KEY_CHECKS = 1;

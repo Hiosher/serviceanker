@@ -65,11 +65,14 @@ flowchart TD
 
 | Rolle | Berechtigung / Sichtbarkeit | Neue Permission-Slugs |
 | :--- | :--- | :--- |
-| **Admin** | Vollzugriff: Konfiguration der LLM-Anbindung (Ollama), Verwaltung von Schlagwörtern an Services & KB-Artikeln, Deflection-Statistiken. | `system_settings.manage`, `llm_config.manage`, `service_catalog.manage`, `kb.manage` |
-| **Teamlead** | Pflege von Schlagwörtern an Vorlagen und KB-Artikeln, Auswertung der Deflection-Statistiken. | `service_catalog.manage`, `kb.manage`, `reports.view` |
-| **Agent** | Einsicht in KB-Schlagwörter und Nutzung der Suche. | `kb.view`, `ticket.create` |
-| **Requester** | Nutzung des zentralen Einstiegsfelds, Live-Vorschläge für KB und Services, Feedback-Button (*„Gelöst“*). | `deflection.use` (Default für alle Melder) |
-| **Revisor** | Revisionssichere Einsicht in Audit-Logs von Konfigurations- und Schlagwortänderungen. | `audit.view` |
+| **Admin** | Vollzugriff: Konfiguration der LLM-Anbindung (Ollama), Verwaltung von Schlagwörtern an Services & KB-Artikeln, Deflection-Statistiken, Einstiegssuche nutzen. | `system_settings.manage`, `llm_config.manage`, `service_catalog.manage`, `kb.manage`, `deflection.use` |
+| **Teamlead** | Pflege von Schlagwörtern an Vorlagen und KB-Artikeln, Auswertung der Deflection-Statistiken, Einstiegssuche nutzen. | `service_catalog.manage`, `kb.manage`, `reports.view`, `deflection.use` |
+| **Agent** | Einsicht in KB-Schlagwörter und Nutzung der Suche. | `kb.view`, `ticket.create`, `deflection.use` |
+| **Requester** | Nutzung des zentralen Einstiegsfelds, Live-Vorschläge für KB und Services, Feedback-Button (*„Gelöst“*). | `deflection.use` |
+| **Approver** | Einsicht in Wissensartikel und Nutzung der Einstiegssuche. | `approval.decide`, `deflection.use` |
+| **Revisor** | Revisionssichere Einsicht in Audit-Logs und Deflection-Logs, Nutzung der Einstiegssuche. | `audit.view`, `deflection.view`, `deflection.use` |
+
+*Hinweis: Die Berechtigung `deflection.use` ist im Standard in allen Rollen aktiv.*
 
 ---
 

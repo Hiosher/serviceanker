@@ -51,6 +51,9 @@ final readonly class RoleController
                 $cleanPermissions[] = $slug;
             }
         }
+        if ($cleanPermissions === []) {
+            $cleanPermissions = ['deflection.use'];
+        }
 
         $dto = new CreateRoleDto(
             slug:            (string) $request->input('slug', ''),
