@@ -224,13 +224,52 @@ final readonly class TicketController
             ? $this->templateService->listActiveTemplates(TicketType::SERVICE_REQUEST, onlyPublic: !$isStaff)
             : $this->ticketService->listActiveCatalogItems();
 
-        $selectedCatalogId = (int) $request->input('catalog_item_id', $catalogItems[0]->id ?? 0);
+        $catalogItemIdParam = $request->input('catalog_item_id') ?? $request->input('template_id');
+        $selectedCatalogId = ($catalogItemIdParam !== null && is_numeric($catalogItemIdParam) && (int) $catalogItemIdParam > 0)
+            ? (int) $catalogItemIdParam
+            : null;
+
+        $activeItem = null;
+        if ($selectedCatalogId !== null) {
+            foreach ($catalogItems as $item) {
+                if ($item->id === $selectedCatalogId) {
+                    $activeItem = $item;
+                    break;
+                }
+            }
+            if ($activeItem === null) {
+                $selectedCatalogId = null;
+            }
+        }
+
+        $activeServiceCenters = $this->serviceCenterService !== null
+            ? $this->serviceCenterService->listActiveCenters()
+            : [];
+
+        // Eindeutige Kategorien für Filterung im Katalog
+        $categories = [];
+        foreach ($catalogItems as $item) {
+            if ($item->category !== '' && !in_array($item->category, $categories, true)) {
+                $categories[] = $item->category;
+            }
+        }
+        sort($categories);
+
+        $searchQuery = trim((string) $request->input('q', ''));
+        $selectedCategory = trim((string) $request->input('category', ''));
 
         View::render('tickets/create_request', [
-            'pageTitle'         => 'Neue Service-Anfrage (Service Request) – ServiceAnker',
-            'catalogItems'      => $catalogItems,
-            'selectedCatalogId' => $selectedCatalogId,
-            'urgencies'         => Urgency::cases(),
+            'pageTitle'            => $activeItem !== null
+                ? $activeItem->name . ' – Anfrage stellen – ServiceAnker'
+                : 'Servicekatalog – ServiceAnker',
+            'catalogItems'         => $catalogItems,
+            'selectedCatalogId'    => $selectedCatalogId,
+            'activeItem'           => $activeItem,
+            'urgencies'            => Urgency::cases(),
+            'serviceCenters'       => $activeServiceCenters,
+            'categories'           => $categories,
+            'searchQuery'          => $searchQuery,
+            'selectedCategory'     => $selectedCategory,
         ]);
     }
 
