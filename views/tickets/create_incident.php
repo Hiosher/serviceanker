@@ -60,7 +60,7 @@ $serviceCenters = $serviceCenters ?? [];
         <div class="form-group">
             <label for="title">Betreff der Störung *</label>
             <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
-                   value="<?= e($initialTitle ?? $_GET['title'] ?? '') ?>"
+                   value="<?= e($initialTitle ?? '') ?>"
                    placeholder="z.B. VPN-Verbindung bricht mit Fehlercode 809 ab" autocomplete="off">
             <div id="deflection-suggestions" class="mt-2" style="display:none;"></div>
         </div>

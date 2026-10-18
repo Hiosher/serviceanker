@@ -1,0 +1,138 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Core\Autoloader;
+use App\Core\Request;
+use RuntimeException;
+
+require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
+Autoloader::register(dirname(__DIR__, 2));
+
+final class RequestTest
+{
+    private int $assertions = 0;
+
+    public function runAll(): void
+    {
+        $this->testQueryMethod();
+        $this->testPostMethod();
+        $this->testServerPropertyAndMethod();
+        $this->testInputAndHasMethods();
+        $this->testIpAndUserAgent();
+
+        echo "[OK] RequestTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function testQueryMethod(): void
+    {
+        $_GET = ['title' => 'Server offline', 'category' => 'Hardware'];
+        $request = new Request();
+
+        $this->assertSame('Server offline', $request->query('title'), 'query(title) matches');
+        $this->assertSame('Hardware', $request->query('category'), 'query(category) matches');
+        $this->assertSame('fallback', $request->query('non_existent', 'fallback'), 'query default fallback');
+        $this->assertNull($request->query('missing'), 'query missing returns null');
+
+        $allQuery = $request->query();
+        $this->assertSame($_GET, $allQuery, 'query() returns full $_GET array');
+
+        $_GET = [];
+    }
+
+    private function testPostMethod(): void
+    {
+        $_POST = ['comment' => 'Working on it', 'status' => 'in_progress'];
+        $request = new Request();
+
+        $this->assertSame('Working on it', $request->post('comment'), 'post(comment) matches');
+        $this->assertSame('default_val', $request->post('unknown', 'default_val'), 'post default fallback');
+        $this->assertNull($request->post('missing'), 'post missing returns null');
+
+        $allPost = $request->post();
+        $this->assertSame($_POST, $allPost, 'post() returns full $_POST array');
+
+        $_POST = [];
+    }
+
+    private function testServerPropertyAndMethod(): void
+    {
+        $_SERVER['REMOTE_ADDR'] = '192.168.1.100';
+        $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 TestAgent';
+        $request = new Request();
+
+        // Property access
+        $this->assertSame('192.168.1.100', $request->server['REMOTE_ADDR'] ?? null, 'server property access');
+        // Method access
+        $this->assertSame('192.168.1.100', $request->server('REMOTE_ADDR'), 'server method access');
+        $this->assertSame('Mozilla/5.0 TestAgent', $request->server('HTTP_USER_AGENT'), 'server user agent');
+        $this->assertSame('fallback', $request->server('UNKNOWN_VAR', 'fallback'), 'server fallback');
+    }
+
+    private function testInputAndHasMethods(): void
+    {
+        $_GET = ['from_get' => 'value1'];
+        $_POST = ['from_post' => 'value2'];
+        $request = new Request();
+
+        $this->assertTrue($request->has('from_get'), 'has from_get');
+        $this->assertTrue($request->has('from_post'), 'has from_post');
+        $this->assertFalse($request->has('from_neither'), 'has from_neither is false');
+
+        $this->assertSame('value1', $request->input('from_get'), 'input from_get');
+        $this->assertSame('value2', $request->input('from_post'), 'input from_post');
+        $this->assertSame('fallback', $request->input('missing', 'fallback'), 'input missing fallback');
+
+        $_GET = [];
+        $_POST = [];
+    }
+
+    private function testIpAndUserAgent(): void
+    {
+        $_SERVER['REMOTE_ADDR'] = '10.0.0.42';
+        $_SERVER['HTTP_USER_AGENT'] = 'ServiceAnkerClient/1.0';
+        $request = new Request();
+
+        $this->assertSame('10.0.0.42', $request->ip(), 'ip() returns REMOTE_ADDR');
+        $this->assertSame('ServiceAnkerClient/1.0', $request->userAgent(), 'userAgent() returns HTTP_USER_AGENT');
+    }
+
+    private function assertSame(mixed $expected, mixed $actual, string $message): void
+    {
+        $this->assertions++;
+        if ($expected !== $actual) {
+            $expectedStr = var_export($expected, true);
+            $actualStr = var_export($actual, true);
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: {$expectedStr}, Erhalten: {$actualStr})");
+        }
+    }
+
+    private function assertTrue(bool $condition, string $message): void
+    {
+        $this->assertions++;
+        if (!$condition) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: true)");
+        }
+    }
+
+    private function assertFalse(bool $condition, string $message): void
+    {
+        $this->assertions++;
+        if ($condition) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: false)");
+        }
+    }
+
+    private function assertNull(mixed $actual, string $message): void
+    {
+        $this->assertions++;
+        if ($actual !== null) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: null)");
+        }
+    }
+}
+
+if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    (new RequestTest())->runAll();
+}

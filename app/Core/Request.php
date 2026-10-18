@@ -10,8 +10,15 @@ final class Request
     private array $jsonPayload = [];
     private array $routeParams = [];
 
+    /**
+     * @var array<string, mixed>
+     */
+    public array $server = [];
+
     public function __construct()
     {
+        $this->server = &$_SERVER;
+
         $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
         if (str_contains(strtolower($contentType), 'application/json')) {
             $raw = file_get_contents('php://input');
@@ -54,6 +61,33 @@ final class Request
         return str_contains($accept, 'application/json')
             || strtolower($xhr) === 'xmlhttprequest'
             || str_starts_with($this->path(), '/api/');
+    }
+
+    public function query(?string $key = null, mixed $default = null): mixed
+    {
+        if ($key === null) {
+            return $_GET;
+        }
+
+        return $_GET[$key] ?? $default;
+    }
+
+    public function post(?string $key = null, mixed $default = null): mixed
+    {
+        if ($key === null) {
+            return !empty($this->jsonPayload) ? $this->jsonPayload : $_POST;
+        }
+
+        return $this->jsonPayload[$key] ?? $_POST[$key] ?? $default;
+    }
+
+    public function server(?string $key = null, mixed $default = null): mixed
+    {
+        if ($key === null) {
+            return $this->server;
+        }
+
+        return $this->server[$key] ?? $_SERVER[$key] ?? $default;
     }
 
     public function input(string $key, mixed $default = null): mixed
