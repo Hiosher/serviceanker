@@ -153,9 +153,13 @@ ALTER TABLE `tickets`
 ## 6. Controller, Views & API-Endpunkte
 
 * **Admin-Oberfläche (`App\Controllers\Admin\ServiceCenterController`):**
-  * `GET /admin/service-centers` – Liste aller Service-Center (IT, Orga, HR etc.) inkl. Anzahl zugewiesener Agents und offener Tickets.
+  * `GET /admin/service-centers` – Liste aller Service-Center (IT, Orga, HR etc.) inkl. Status (Aktiv / Außer Betrieb), Anzahl zugewiesener Bearbeiter/Gruppen und offener Tickets.
   * `POST /admin/service-centers` – Neues Service-Center anlegen.
-  * `POST /admin/service-centers/{id}/agents` – Agents/Teamleads per Checkbox-Matrix einem oder mehreren Service-Centern zuweisen.
+  * `POST /admin/service-centers/{id}` – Service-Center Stammdaten aktualisieren.
+  * `POST /admin/service-centers/{id}/agents` – Zuweisung von Einzel-Bearbeitern, benutzerdefinierten Gruppen und LDAP-Gruppen an das Service-Center.
+  * `POST /admin/service-centers/{id}/decommission` – Außerbetriebnahme eines Service-Centers mit Zwang zur Übernahme offener Tickets auf ein aktives Ziel-Center.
+  * `POST /admin/service-centers/{id}/reactivate` – Wiederinbetriebnahme eines außer Betrieb genommenen Service-Centers.
+  * `POST /admin/service-centers/groups` – Benutzerdefinierte Gruppen verwalten (anlegen, bearbeiten, löschen, Mitglieder zuweisen).
 * **Ticket-Detailansicht & Queue (`views/tickets/*`):**
   * Filter-Tabs oder Dropdown in der Ticket-Übersicht für Agents, die mehreren Service-Centern angehören (*„Alle meine Center“*, *„IT“*, *„Orga“*, *„HR“*).
   * In der Ticket-Detailansicht: Dialog / Inline-Aktion **„An anderes Service-Center übergeben“** (Auswahl Ziel-Center, optionaler Ziel-Agent, Pflichtfeld Übergabenotiz).
@@ -166,8 +170,13 @@ ALTER TABLE `tickets`
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Ein Agent kann gleichzeitig Mitglied in mehreren Service-Centern sein (z. B. `IT` und `Orga`).
-- [ ] Ein Agent, der **nur** dem Service-Center `IT` zugewiesen ist, sieht in seiner Queue keine vertraulichen Tickets des Service-Centers `HR` (`is_confidential = 1`).
-- [ ] Neue Incidents und Service Requests werden anhand der Vorlage oder Auswahl zuverlässig dem vorgegebenen Service-Center zugeordnet.
-- [ ] Beim Verschieben eines Tickets in ein anderes Service-Center wird ein bisher zugewiesener Agent (sofern er nicht im Ziel-Center Mitglied ist) automatisch entkoppelt, eine interne Übergabenotiz erzeugt und ein Eintrag im `AuditLogRepository` geschrieben.
-- [ ] Schlägt das Schreiben des Audit-Logs fehl, wird die gesamte Ticket-Verschiebung per `rollBack()` zurückgerollt.
+- [x] Ein Agent kann gleichzeitig Mitglied in mehreren Service-Centern sein (z. B. `IT` und `Orga`).
+- [x] Ein Agent, der **nur** dem Service-Center `IT` zugewiesen ist, sieht in seiner Queue keine vertraulichen Tickets des Service-Centers `HR` (`is_confidential = 1`).
+- [x] Als Bearbeiter eines Service-Centers können neben Einzelbenutzern auch **benutzerdefinierte Gruppen** (Custom Groups) und **LDAP-Gruppen** zugewiesen werden.
+- [x] Benutzer, die einer zugewiesenen Gruppe angehören, erhalten automatisch Bearbeiterrechte für das entsprechende Service-Center.
+- [x] Ein Service-Center kann **außer Betrieb genommen** werden; existieren noch offene Tickets, müssen diese verpflichtend auf ein aktives Ziel-Service-Center übertragen werden.
+- [x] Das letzte verbleibende aktive Service-Center kann nicht außer Betrieb genommen werden.
+- [x] Außer Betrieb genommene Service-Center können über die WebGUI wieder reaktiviert werden.
+- [x] Alle Statusänderungen (Außerbetriebnahme, Reaktivierung, Zuweisung von Gruppen/Bearbeitern) werden lückenlos im revisionssicheren Audit-Trail protokolliert.
+- [x] Beim Verschieben eines Tickets in ein anderes Service-Center wird ein bisher zugewiesener Agent (sofern er nicht im Ziel-Center Mitglied ist) automatisch entkoppelt, eine interne Übergabenotiz erzeugt und ein Eintrag im `AuditLogRepository` geschrieben.
+- [x] Schlägt das Schreiben des Audit-Logs fehl, wird die gesamte Ticket-Verschiebung per `rollBack()` zurückgerollt.

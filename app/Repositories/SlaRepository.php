@@ -82,6 +82,48 @@ class SlaRepository
         return is_array($row) ? $this->hydrateProfile($row) : null;
     }
 
+    public function getPriorityMatrix(): ?array
+    {
+        try {
+            $stmt = $this->pdo->prepare("SELECT `setting_value` FROM `system_settings` WHERE `setting_key` = 'sla_priority_matrix' LIMIT 1");
+            $stmt->execute();
+            $val = $stmt->fetchColumn();
+            if ($val === false || $val === null || $val === '') {
+                return null;
+            }
+            $decoded = json_decode((string) $val, true);
+            return is_array($decoded) ? $decoded : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function savePriorityMatrix(array $matrix, DateTimeImmutable $nowUtc): void
+    {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`)
+            VALUES ('sla_priority_matrix', :val, :created_at, :updated_at)
+            ON DUPLICATE KEY UPDATE
+                `setting_value` = VALUES(`setting_value`),
+                `updated_at`    = VALUES(`updated_at`)
+        ");
+        $stmt->execute([
+            ':val'        => json_encode($matrix, JSON_THROW_ON_ERROR),
+            ':created_at' => $timestamp,
+            ':updated_at' => $timestamp,
+        ]);
+    }
+
+    public function resetPriorityMatrix(DateTimeImmutable $nowUtc): void
+    {
+        $stmt = $this->pdo->prepare("DELETE FROM `system_settings` WHERE `setting_key` = 'sla_priority_matrix'");
+        $stmt->execute();
+    }
+
+    /**
+     * @param list<int>|null $businessDays
+     */
     public function updateProfile(
         int $id,
         int $responseTimeMinutes,
@@ -91,20 +133,21 @@ class SlaRepository
         string $workEndTime,
         bool $is24x7,
         DateTimeImmutable $nowUtc,
+        ?string $name = null,
+        ?array $businessDays = null,
+        ?string $timezone = null,
+        ?string $calendarCode = null,
     ): bool {
-        $stmt = $this->pdo->prepare("
-            UPDATE `sla_profiles`
-            SET `response_time_minutes`     = :response_time_minutes,
-                `resolution_time_minutes`   = :resolution_time_minutes,
-                `warning_threshold_percent` = :warning_threshold_percent,
-                `work_start_time`           = :work_start_time,
-                `work_end_time`             = :work_end_time,
-                `is_24x7`                   = :is_24x7,
-                `updated_at`                = :updated_at
-            WHERE `id` = :id
-        ");
-
-        $stmt->execute([
+        $fields = [
+            '`response_time_minutes`     = :response_time_minutes',
+            '`resolution_time_minutes`   = :resolution_time_minutes',
+            '`warning_threshold_percent` = :warning_threshold_percent',
+            '`work_start_time`           = :work_start_time',
+            '`work_end_time`             = :work_end_time',
+            '`is_24x7`                   = :is_24x7',
+            '`updated_at`                = :updated_at',
+        ];
+        $params = [
             ':response_time_minutes'     => $responseTimeMinutes,
             ':resolution_time_minutes'   => $resolutionTimeMinutes,
             ':warning_threshold_percent' => $warningThresholdPercent,
@@ -113,7 +156,28 @@ class SlaRepository
             ':is_24x7'                   => $is24x7 ? 1 : 0,
             ':updated_at'                => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':id'                        => $id,
-        ]);
+        ];
+
+        if ($name !== null && trim($name) !== '') {
+            $fields[] = '`name` = :name';
+            $params[':name'] = trim($name);
+        }
+        if ($businessDays !== null) {
+            $fields[] = '`business_days` = :business_days';
+            $params[':business_days'] = json_encode(array_values($businessDays));
+        }
+        if ($timezone !== null && trim($timezone) !== '') {
+            $fields[] = '`timezone` = :timezone';
+            $params[':timezone'] = trim($timezone);
+        }
+        if ($calendarCode !== null && trim($calendarCode) !== '') {
+            $fields[] = '`calendar_code` = :calendar_code';
+            $params[':calendar_code'] = trim($calendarCode);
+        }
+
+        $sql = "UPDATE `sla_profiles` SET " . implode(', ', $fields) . " WHERE `id` = :id";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
 
         return $stmt->rowCount() >= 0;
     }
@@ -137,6 +201,55 @@ class SlaRepository
         }
 
         return $holidays;
+    }
+
+    public function findHolidayById(int $id): ?Holiday
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT *
+            FROM `holidays`
+            WHERE `id` = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $id]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrateHoliday($row) : null;
+    }
+
+    public function updateHoliday(
+        int $id,
+        string $calendarCode,
+        string $holidayDate,
+        string $name,
+        bool $isHalfDay,
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `holidays`
+            SET `calendar_code` = :calendar_code,
+                `holiday_date`  = :holiday_date,
+                `name`          = :name,
+                `is_half_day`   = :is_half_day
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':calendar_code' => $calendarCode,
+            ':holiday_date'  => $holidayDate,
+            ':name'          => $name,
+            ':is_half_day'   => $isHalfDay ? 1 : 0,
+            ':id'            => $id,
+        ]);
+
+        return $stmt->rowCount() >= 0;
+    }
+
+    public function deleteHoliday(int $id): bool
+    {
+        $stmt = $this->pdo->prepare("DELETE FROM `holidays` WHERE `id` = :id");
+        $stmt->execute([':id' => $id]);
+
+        return $stmt->rowCount() > 0;
     }
 
     public function insertHoliday(
@@ -302,6 +415,157 @@ class SlaRepository
         }
 
         return $rules;
+    }
+
+    /**
+     * @return list<RoutingRule>
+     */
+    public function findAllRoutingRules(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT
+                rr.*,
+                sc.`name` AS `target_service_center_name`,
+                CASE
+                    WHEN u.`id` IS NOT NULL THEN CONCAT(u.`first_name`, ' ', u.`last_name`)
+                    ELSE NULL
+                END AS `target_agent_name`
+            FROM `routing_rules` rr
+            LEFT JOIN `users` u ON u.`id` = rr.`target_agent_id`
+            LEFT JOIN `service_centers` sc ON sc.`id` = rr.`target_service_center_id`
+            ORDER BY rr.`priority_order` ASC, rr.`id` ASC
+        ");
+
+        $rules = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $rules[] = $this->hydrateRoutingRule($row);
+        }
+
+        return $rules;
+    }
+
+    public function findRoutingRuleById(int $id): ?RoutingRule
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                rr.*,
+                sc.`name` AS `target_service_center_name`,
+                CASE
+                    WHEN u.`id` IS NOT NULL THEN CONCAT(u.`first_name`, ' ', u.`last_name`)
+                    ELSE NULL
+                END AS `target_agent_name`
+            FROM `routing_rules` rr
+            LEFT JOIN `users` u ON u.`id` = rr.`target_agent_id`
+            LEFT JOIN `service_centers` sc ON sc.`id` = rr.`target_service_center_id`
+            WHERE rr.`id` = :id
+            LIMIT 1
+        ");
+        $stmt->execute([':id' => $id]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrateRoutingRule($row) : null;
+    }
+
+    /**
+     * @param list<array{title: string, assigned_group: string}> $subtaskTemplates
+     */
+    public function insertRoutingRule(
+        string $name,
+        ?string $matchCategory,
+        ?string $matchCatalogSlug,
+        ?int $targetServiceCenterId,
+        ?int $targetAgentId,
+        array $subtaskTemplates,
+        int $priorityOrder,
+        bool $isActive,
+        DateTimeImmutable $nowUtc,
+    ): int {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `routing_rules` (
+                `name`, `match_category`, `match_catalog_slug`,
+                `target_service_center_id`, `target_agent_id`,
+                `subtask_templates`, `priority_order`, `is_active`, `created_at`
+            ) VALUES (
+                :name, :match_category, :match_catalog_slug,
+                :target_service_center_id, :target_agent_id,
+                :subtask_templates, :priority_order, :is_active, :created_at
+            )
+        ");
+
+        $stmt->execute([
+            ':name'                     => $name,
+            ':match_category'           => $matchCategory,
+            ':match_catalog_slug'       => $matchCatalogSlug,
+            ':target_service_center_id' => $targetServiceCenterId,
+            ':target_agent_id'          => $targetAgentId,
+            ':subtask_templates'        => json_encode($subtaskTemplates, JSON_THROW_ON_ERROR),
+            ':priority_order'           => $priorityOrder,
+            ':is_active'                => $isActive ? 1 : 0,
+            ':created_at'               => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * @param list<array{title: string, assigned_group: string}> $subtaskTemplates
+     */
+    public function updateRoutingRule(
+        int $id,
+        string $name,
+        ?string $matchCategory,
+        ?string $matchCatalogSlug,
+        ?int $targetServiceCenterId,
+        ?int $targetAgentId,
+        array $subtaskTemplates,
+        int $priorityOrder,
+        bool $isActive,
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `routing_rules`
+            SET `name`                     = :name,
+                `match_category`           = :match_category,
+                `match_catalog_slug`       = :match_catalog_slug,
+                `target_service_center_id` = :target_service_center_id,
+                `target_agent_id`          = :target_agent_id,
+                `subtask_templates`        = :subtask_templates,
+                `priority_order`           = :priority_order,
+                `is_active`                = :is_active
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':name'                     => $name,
+            ':match_category'           => $matchCategory,
+            ':match_catalog_slug'       => $matchCatalogSlug,
+            ':target_service_center_id' => $targetServiceCenterId,
+            ':target_agent_id'          => $targetAgentId,
+            ':subtask_templates'        => json_encode($subtaskTemplates, JSON_THROW_ON_ERROR),
+            ':priority_order'           => $priorityOrder,
+            ':is_active'                => $isActive ? 1 : 0,
+            ':id'                       => $id,
+        ]);
+
+        return $stmt->rowCount() >= 0;
+    }
+
+    public function deleteRoutingRule(int $id): bool
+    {
+        $stmt = $this->pdo->prepare("DELETE FROM `routing_rules` WHERE `id` = :id");
+        $stmt->execute([':id' => $id]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    public function toggleRoutingRuleActive(int $id, bool $isActive): bool
+    {
+        $stmt = $this->pdo->prepare("UPDATE `routing_rules` SET `is_active` = :is_active WHERE `id` = :id");
+        $stmt->execute([
+            ':is_active' => $isActive ? 1 : 0,
+            ':id'        => $id,
+        ]);
+
+        return $stmt->rowCount() >= 0;
     }
 
     /**

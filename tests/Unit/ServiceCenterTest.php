@@ -7,7 +7,9 @@ use App\Core\Autoloader;
 use App\Core\ClockInterface;
 use App\Core\EventDispatcher;
 use App\DTOs\CreateIncidentDto;
+use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveCustomGroupDto;
 use App\DTOs\SaveServiceCenterDto;
 use App\DTOs\TicketFilterDto;
 use App\DTOs\TransferTicketServiceCenterDto;
@@ -23,12 +25,15 @@ use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\AuditLog;
+use App\Models\CustomGroup;
 use App\Models\RoutingRule;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceCenter;
+use App\Models\ServiceCenterGroup;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\CustomGroupRepository;
 use App\Repositories\ServiceCatalogRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SlaRepository;
@@ -36,6 +41,7 @@ use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\AttachmentService;
 use App\Services\AuditLoggerService;
+use App\Services\CustomGroupService;
 use App\Services\PriorityMatrixService;
 use App\Services\ServiceCatalogValidator;
 use App\Services\ServiceCenterService;
@@ -72,6 +78,16 @@ final class InMemoryServiceCenterRepository extends ServiceCenterRepository
     public array $centers = [];
     /** @var array<int, list<int>> centerId => userIds */
     public array $assignedUsers = [];
+    /** @var array<int, list<ServiceCenterGroup>> centerId => groups */
+    public array $assignedGroups = [];
+    /** @var array<int, CustomGroup> groupId => CustomGroup */
+    public array $customGroups = [];
+    /** @var array<int, list<int>> groupId => memberUserIds */
+    public array $customGroupMembers = [];
+    /** @var array<int, list<string>> userId => ldapGroupNames */
+    public array $userLdapGroups = [];
+    /** @var array<int, int> centerId => openTicketCount */
+    public array $openTicketCounts = [];
     private int $autoIncrement = 1;
 
     public function __construct() {}
@@ -101,12 +117,25 @@ final class InMemoryServiceCenterRepository extends ServiceCenterRepository
         return array_values(array_filter($this->centers, fn($c) => $c->isActive));
     }
 
+    public function countActive(): int
+    {
+        return count($this->findAllActive());
+    }
+
+    public function getOpenTicketCountForCenter(int $centerId): int
+    {
+        return $this->openTicketCounts[$centerId] ?? ($this->centers[$centerId]->openTicketCount ?? 0);
+    }
+
     public function findCentersForUser(int $userId): array
     {
         $result = [];
-        foreach ($this->assignedUsers as $cId => $userIds) {
-            if (in_array($userId, $userIds, true) && isset($this->centers[$cId])) {
-                $result[] = $this->centers[$cId];
+        foreach ($this->centers as $cId => $center) {
+            if (!$center->isActive) {
+                continue;
+            }
+            if ($this->isUserAssignedToCenter($cId, $userId)) {
+                $result[] = $center;
             }
         }
         return $result;
@@ -114,18 +143,172 @@ final class InMemoryServiceCenterRepository extends ServiceCenterRepository
 
     public function isUserAssignedToCenter(int $centerId, int $userId): bool
     {
+        // 1. Direkt
         $users = $this->assignedUsers[$centerId] ?? [];
-        return in_array($userId, $users, true);
+        if (in_array($userId, $users, true)) {
+            return true;
+        }
+
+        // 2. Benutzerdefinierte Gruppen
+        $groups = $this->assignedGroups[$centerId] ?? [];
+        foreach ($groups as $g) {
+            if ($g->groupType === 'custom' && $g->customGroupId !== null) {
+                $members = $this->customGroupMembers[$g->customGroupId] ?? [];
+                if (in_array($userId, $members, true)) {
+                    return true;
+                }
+            } elseif ($g->groupType === 'ldap' && $g->ldapGroupName !== null) {
+                $userGroups = $this->userLdapGroups[$userId] ?? [];
+                if (in_array($g->ldapGroupName, $userGroups, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public function findAssignedUserIds(int $centerId): array
     {
-        return $this->assignedUsers[$centerId] ?? [];
+        $direct = $this->assignedUsers[$centerId] ?? [];
+        $fromGroups = [];
+
+        $groups = $this->assignedGroups[$centerId] ?? [];
+        foreach ($groups as $g) {
+            if ($g->groupType === 'custom' && $g->customGroupId !== null) {
+                $members = $this->customGroupMembers[$g->customGroupId] ?? [];
+                foreach ($members as $m) {
+                    $fromGroups[] = $m;
+                }
+            } elseif ($g->groupType === 'ldap' && $g->ldapGroupName !== null) {
+                foreach ($this->userLdapGroups as $uId => $userGroups) {
+                    if (in_array($g->ldapGroupName, $userGroups, true)) {
+                        $fromGroups[] = $uId;
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique(array_merge($direct, $fromGroups)));
+    }
+
+    public function findAssignedGroups(int $centerId): array
+    {
+        return $this->assignedGroups[$centerId] ?? [];
+    }
+
+    public function findAssignedCustomGroups(int $centerId): array
+    {
+        $result = [];
+        $groups = $this->assignedGroups[$centerId] ?? [];
+        foreach ($groups as $g) {
+            if ($g->groupType === 'custom' && $g->customGroupId !== null && isset($this->customGroups[$g->customGroupId])) {
+                $result[] = $this->customGroups[$g->customGroupId];
+            }
+        }
+        return $result;
     }
 
     public function syncAgentsForCenter(int $centerId, array $userIds, ?int $primaryUserId = null): void
     {
         $this->assignedUsers[$centerId] = array_values(array_unique(array_map('intval', $userIds)));
+    }
+
+    public function syncGroupsForCenter(int $centerId, array $customGroupIds, array $ldapGroupNames): void
+    {
+        $groups = [];
+        $id = 1;
+        foreach ($customGroupIds as $cgId) {
+            $cg = $this->customGroups[$cgId] ?? null;
+            $groups[] = new ServiceCenterGroup(
+                id:              $id++,
+                serviceCenterId: $centerId,
+                groupType:       'custom',
+                customGroupId:   $cgId,
+                customGroupName: $cg?->name,
+                ldapGroupName:   null,
+                ldapGroupDn:     null,
+            );
+        }
+        foreach ($ldapGroupNames as $lgName) {
+            $groups[] = new ServiceCenterGroup(
+                id:              $id++,
+                serviceCenterId: $centerId,
+                groupType:       'ldap',
+                customGroupId:   null,
+                customGroupName: null,
+                ldapGroupName:   $lgName,
+                ldapGroupDn:     'CN=' . $lgName . ',OU=Groups,DC=corp',
+            );
+        }
+        $this->assignedGroups[$centerId] = $groups;
+    }
+
+    public function decommission(int $id, int $actorUserId, ?string $reason, DateTimeImmutable $nowUtc): void
+    {
+        if (!isset($this->centers[$id])) {
+            return;
+        }
+        $existing = $this->centers[$id];
+        $this->centers[$id] = new ServiceCenter(
+            id:                     $existing->id,
+            slug:                   $existing->slug,
+            codePrefix:             $existing->codePrefix,
+            name:                   $existing->name,
+            description:            $existing->description,
+            contactEmail:           $existing->contactEmail,
+            defaultSlaProfileId:    $existing->defaultSlaProfileId,
+            isConfidential:         $existing->isConfidential,
+            isActive:               false,
+            createdAt:              $existing->createdAt,
+            updatedAt:              $nowUtc,
+            assignedAgentCount:     $existing->assignedAgentCount,
+            openTicketCount:        0,
+            isCsatEnabled:          $existing->isCsatEnabled,
+            decommissionedAt:       $nowUtc,
+            decommissionedByUserId: $actorUserId,
+            decommissionReason:     $reason,
+        );
+    }
+
+    public function reactivate(int $id, DateTimeImmutable $nowUtc): void
+    {
+        if (!isset($this->centers[$id])) {
+            return;
+        }
+        $existing = $this->centers[$id];
+        $this->centers[$id] = new ServiceCenter(
+            id:                     $existing->id,
+            slug:                   $existing->slug,
+            codePrefix:             $existing->codePrefix,
+            name:                   $existing->name,
+            description:            $existing->description,
+            contactEmail:           $existing->contactEmail,
+            defaultSlaProfileId:    $existing->defaultSlaProfileId,
+            isConfidential:         $existing->isConfidential,
+            isActive:               true,
+            createdAt:              $existing->createdAt,
+            updatedAt:              $nowUtc,
+            assignedAgentCount:     $existing->assignedAgentCount,
+            openTicketCount:        $existing->openTicketCount,
+            isCsatEnabled:          $existing->isCsatEnabled,
+            decommissionedAt:       null,
+            decommissionedByUserId: null,
+            decommissionReason:     null,
+        );
+    }
+
+    public function reassignOpenTickets(int $sourceCenterId, int $targetCenterId): int
+    {
+        $count = $this->openTicketCounts[$sourceCenterId] ?? 0;
+        $this->openTicketCounts[$sourceCenterId] = 0;
+        $this->openTicketCounts[$targetCenterId] = ($this->openTicketCounts[$targetCenterId] ?? 0) + $count;
+        return $count;
+    }
+
+    public function reassignCatalogItems(int $sourceCenterId, int $targetCenterId): int
+    {
+        return 1;
     }
 
     public function insert(SaveServiceCenterDto $dto, DateTimeImmutable $nowUtc): int
@@ -179,6 +362,121 @@ final class InMemoryServiceCenterRepository extends ServiceCenterRepository
         if ($center->id >= $this->autoIncrement) {
             $this->autoIncrement = $center->id + 1;
         }
+    }
+}
+
+final class InMemoryCustomGroupRepository extends CustomGroupRepository
+{
+    /** @var array<int, CustomGroup> */
+    public array $groups = [];
+    /** @var array<int, list<int>> groupId => memberIds */
+    public array $members = [];
+    private int $autoIncrement = 1;
+
+    public function __construct() {}
+
+    public function findById(int $id): ?CustomGroup
+    {
+        return $this->groups[$id] ?? null;
+    }
+
+    public function findBySlug(string $slug): ?CustomGroup
+    {
+        foreach ($this->groups as $g) {
+            if ($g->slug === $slug) {
+                return $g;
+            }
+        }
+        return null;
+    }
+
+    public function findAll(bool $onlyActive = false): array
+    {
+        if (!$onlyActive) {
+            return array_values($this->groups);
+        }
+        return array_values(array_filter($this->groups, fn($g) => $g->isActive));
+    }
+
+    public function findMemberUserIds(int $groupId): array
+    {
+        return $this->members[$groupId] ?? [];
+    }
+
+    public function syncMembers(int $groupId, array $userIds): void
+    {
+        $this->members[$groupId] = array_values(array_unique(array_map('intval', $userIds)));
+        if (isset($this->groups[$groupId])) {
+            $existing = $this->groups[$groupId];
+            $this->groups[$groupId] = new CustomGroup(
+                id:            $existing->id,
+                slug:          $existing->slug,
+                name:          $existing->name,
+                description:   $existing->description,
+                isActive:      $existing->isActive,
+                createdAt:     $existing->createdAt,
+                updatedAt:     $existing->updatedAt,
+                memberCount:   count($this->members[$groupId]),
+                memberUserIds: $this->members[$groupId],
+            );
+        }
+    }
+
+    public function insert(SaveCustomGroupDto $dto, DateTimeImmutable $nowUtc): int
+    {
+        $id = $this->autoIncrement++;
+        $members = array_values(array_unique(array_map('intval', $dto->memberUserIds)));
+        $this->members[$id] = $members;
+        $saved = new CustomGroup(
+            id:            $id,
+            slug:          $dto->slug,
+            name:          $dto->name,
+            description:   $dto->description,
+            isActive:      $dto->isActive,
+            createdAt:     $nowUtc,
+            updatedAt:     $nowUtc,
+            memberCount:   count($members),
+            memberUserIds: $members,
+        );
+        $this->groups[$id] = $saved;
+        return $id;
+    }
+
+    public function update(SaveCustomGroupDto $dto, DateTimeImmutable $nowUtc): void
+    {
+        if ($dto->id === null || !isset($this->groups[$dto->id])) {
+            return;
+        }
+        $existing = $this->groups[$dto->id];
+        $members = array_values(array_unique(array_map('intval', $dto->memberUserIds)));
+        $this->members[$dto->id] = $members;
+        $this->groups[$dto->id] = new CustomGroup(
+            id:            $existing->id,
+            slug:          $dto->slug,
+            name:          $dto->name,
+            description:   $dto->description,
+            isActive:      $dto->isActive,
+            createdAt:     $existing->createdAt,
+            updatedAt:     $nowUtc,
+            memberCount:   count($members),
+            memberUserIds: $members,
+        );
+    }
+
+    public function delete(int $id): void
+    {
+        unset($this->groups[$id], $this->members[$id]);
+    }
+
+    public function findGroupsForUser(int $userId): array
+    {
+        $result = [];
+        foreach ($this->members as $gId => $mIds) {
+            if (in_array($userId, $mIds, true) && isset($this->groups[$gId])) {
+                $result[] = $this->groups[$gId];
+            }
+        }
+        return $result;
     }
 }
 
@@ -567,6 +865,8 @@ final class ServiceCenterTest
         $this->testTicketTransferOptimisticLocking();
         $this->testAtomicAuditTrailRollbackOnFailure();
         $this->testTicketCreationRoutingResolution();
+        $this->testServiceCenterDecommissioningAndReactivation();
+        $this->testServiceCenterGroupHandlersAndResolution();
 
         echo "[OK] ServiceCenterTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -1218,6 +1518,161 @@ final class ServiceCenterTest
             serviceCenterRepository: $this->centerRepo,
             ticketTransferService:   $this->transferService,
         );
+    }
+
+    private function testServiceCenterDecommissioningAndReactivation(): void
+    {
+        $this->setUp();
+
+        // 1. Erfolgreiches Decommissioning eines Service-Centers ohne offene Tickets
+        $dto = new DecommissionServiceCenterDto(
+            serviceCenterId: 2,
+            reason:          'Reorganisation der HR-Prozesse',
+            targetCenterId:  null,
+        );
+
+        $decommissioned = $this->centerService->decommissionCenter($dto, actorUserId: 4);
+        $this->assertFalse($decommissioned->isActive, 'Center 2 muss inaktiv sein');
+        $this->assertTrue($decommissioned->isDecommissioned(), 'Center 2 muss als außer Betrieb markiert sein');
+        $this->assertSame('Reorganisation der HR-Prozesse', $decommissioned->decommissionReason, 'Begründung muss hinterlegt sein');
+        $this->assertSame(4, $decommissioned->decommissionedByUserId, 'Akteur-ID muss hinterlegt sein');
+        $this->assertNotNull($decommissioned->decommissionedAt, 'Zeitstempel der Außerbetriebnahme muss gesetzt sein');
+
+        // Audit-Log prüfen
+        $audits = $this->auditLogRepo->logs;
+        $lastAudit = end($audits);
+        $this->assertSame('service_center_decommissioned', $lastAudit->action, 'Audit-Action muss service_center_decommissioned sein');
+
+        // 2. Erneuter Versuch auf bereits außer Betrieb genommenes Center -> Fehler
+        try {
+            $this->centerService->decommissionCenter($dto, actorUserId: 4);
+            throw new RuntimeException('Sollte ValidationException werfen wenn bereits außer Betrieb');
+        } catch (ValidationException $e) {
+            $this->assertTrue(str_contains($e->getMessage(), 'bereits außer Betrieb'), 'Fehlermeldung muss bereits außer Betrieb erwähnen');
+        }
+
+        // 3. Versuch das letzte verbleibende Center (1) außer Betrieb zu nehmen -> Fehler
+        try {
+            $this->centerService->decommissionCenter(new DecommissionServiceCenterDto(1, 'Alles schließen'), actorUserId: 4);
+            throw new RuntimeException('Sollte ValidationException werfen beim letzten aktiven Center');
+        } catch (ValidationException $e) {
+            $this->assertTrue(str_contains($e->getMessage(), 'letzte aktive Service-Center'), 'Letztes Center darf nicht deaktiviert werden');
+        }
+
+        // 4. Reaktivierung von Center 2
+        $reactivated = $this->centerService->reactivateCenter(2, actorUserId: 4);
+        $this->assertTrue($reactivated->isActive, 'Center 2 muss wieder aktiv sein');
+        $this->assertFalse($reactivated->isDecommissioned(), 'Center 2 darf nicht mehr als außer Betrieb markiert sein');
+        $this->assertNull($reactivated->decommissionedAt, 'decommissionedAt muss null sein');
+        $this->assertNull($reactivated->decommissionReason, 'decommissionReason muss null sein');
+
+        $audits = $this->auditLogRepo->logs;
+        $lastAudit = end($audits);
+        $this->assertSame('service_center_reactivated', $lastAudit->action, 'Audit-Action muss service_center_reactivated sein');
+
+        // 5. Außerbetriebnahme mit offenen Tickets
+        $this->centerRepo->openTicketCounts[2] = 5;
+
+        // Ohne Ziel-Center -> Fehler
+        try {
+            $this->centerService->decommissionCenter(new DecommissionServiceCenterDto(2, 'Standortschließung', targetCenterId: null), actorUserId: 4);
+            throw new RuntimeException('Sollte Fehler werfen wegen offener Tickets');
+        } catch (ValidationException $e) {
+            $this->assertTrue(str_contains($e->getMessage(), 'offene(s) Ticket(s)'), 'Muss auf offene Tickets hinweisen');
+        }
+
+        // Mit selbem Center als Ziel -> Fehler
+        try {
+            $this->centerService->decommissionCenter(new DecommissionServiceCenterDto(2, 'Standortschließung', targetCenterId: 2), actorUserId: 4);
+            throw new RuntimeException('Sollte Fehler werfen bei identischem Ziel');
+        } catch (ValidationException $e) {
+            $this->assertTrue(str_contains($e->getMessage(), 'unterscheiden'), 'Ziel muss sich von Quelle unterscheiden');
+        }
+
+        // Erfolgreich mit Ziel-Center 1
+        $decomWithTransfer = $this->centerService->decommissionCenter(
+            new DecommissionServiceCenterDto(2, 'Standortschließung', targetCenterId: 1),
+            actorUserId: 4,
+        );
+        $this->assertFalse($decomWithTransfer->isActive, 'Center 2 muss inaktiv sein');
+        $this->assertSame(0, $this->centerRepo->openTicketCounts[2], 'Quell-Center darf keine offenen Tickets mehr haben');
+        $this->assertSame(5, $this->centerRepo->openTicketCounts[1], 'Tickets müssen an Center 1 übertragen worden sein');
+    }
+
+    private function testServiceCenterGroupHandlersAndResolution(): void
+    {
+        $this->setUp();
+
+        $groupRepo = new InMemoryCustomGroupRepository();
+        $groupService = new CustomGroupService($this->pdo, $groupRepo, $this->auditLogger, $this->clock);
+
+        // 1. Benutzerdefinierte Gruppe "1st-Level Support" anlegen
+        $cgDto = new SaveCustomGroupDto(
+            id:            null,
+            name:          '1st-Level Support',
+            slug:          '1st-level-support',
+            description:   'Erstanalyse & Hotline',
+            isActive:      true,
+            memberUserIds: [1, 2],
+        );
+        $cg = $groupService->createGroup($cgDto, actorUserId: 4);
+        $this->assertSame('1st-Level Support', $cg->name, 'Gruppenname muss stimmen');
+        $this->assertSame(2, $cg->memberCount, 'Gruppe muss 2 Mitglieder haben');
+        $this->assertTrue(in_array(1, $cg->memberUserIds, true), 'User 1 muss Mitglied sein');
+        $this->assertTrue(in_array(2, $cg->memberUserIds, true), 'User 2 muss Mitglied sein');
+
+        // Gruppe im Test-Repository hinterlegen
+        $this->centerRepo->customGroups[$cg->id] = $cg;
+        $this->centerRepo->customGroupMembers[$cg->id] = [1, 2];
+
+        // LDAP-Gruppenzugehörigkeit für User 3 festlegen
+        $this->centerRepo->userLdapGroups[3] = ['SG_IT_Support'];
+
+        // 2. Handlers dem IT Service Desk (ID 1) zuweisen:
+        // - Direkter Agent: User 4 (Admin)
+        // - Benutzerdefinierte Gruppe: 1st-Level Support (mit User 1 und User 2)
+        // - LDAP-Gruppe: SG_IT_Support (mit User 3)
+        $this->centerService->syncHandlers(
+            centerId:       1,
+            agentUserIds:   [4],
+            customGroupIds: [$cg->id],
+            ldapGroupNames: ['SG_IT_Support'],
+            actorUserId:    4,
+        );
+
+        // 3. Prüfung: Wer ist Bearbeiter von Center 1?
+        // Direkter Benutzer 4
+        $this->assertTrue($this->centerService->isUserAssigned(1, 4), 'User 4 (direkt) muss autorisiert sein');
+        // User 1 via Custom Group
+        $this->assertTrue($this->centerService->isUserAssigned(1, 1), 'User 1 via benutzerdefinierte Gruppe muss autorisiert sein');
+        // User 2 via Custom Group
+        $this->assertTrue($this->centerService->isUserAssigned(1, 2), 'User 2 via benutzerdefinierte Gruppe muss autorisiert sein');
+        // User 3 via LDAP-Gruppe
+        $this->assertTrue($this->centerService->isUserAssigned(1, 3), 'User 3 via LDAP-Gruppe muss autorisiert sein');
+        // User 99 (Requester) darf NICHT autorisiert sein
+        $this->assertFalse($this->centerService->isUserAssigned(1, 99), 'User 99 darf kein Bearbeiter sein');
+
+        // 4. Effektive Benutzer-IDs auflösen
+        $effectiveUserIds = $this->centerService->getAssignedUserIds(1);
+        $this->assertTrue(in_array(1, $effectiveUserIds, true), 'User 1 muss in assignedUserIds sein');
+        $this->assertTrue(in_array(2, $effectiveUserIds, true), 'User 2 muss in assignedUserIds sein');
+        $this->assertTrue(in_array(3, $effectiveUserIds, true), 'User 3 muss in assignedUserIds sein');
+        $this->assertTrue(in_array(4, $effectiveUserIds, true), 'User 4 muss in assignedUserIds sein');
+        $this->assertFalse(in_array(99, $effectiveUserIds, true), 'User 99 darf nicht in assignedUserIds sein');
+
+        // 5. Center für Benutzer finden
+        $centersUser1 = $this->centerService->getCentersForUser(1);
+        $center1Ids = array_map(fn($c) => $c->id, $centersUser1);
+        $this->assertTrue(in_array(1, $center1Ids, true), 'Center 1 muss für User 1 aufgelöst werden');
+
+        // 6. Zugewiesene Gruppen abfragen
+        $assignedGroups = $this->centerService->getAssignedGroups(1);
+        $this->assertSame(2, count($assignedGroups), 'Es müssen 2 Gruppen zugewiesen sein (1 Custom, 1 LDAP)');
+
+        // 7. Audit-Log prüfen
+        $audits = $this->auditLogRepo->logs;
+        $lastAudit = end($audits);
+        $this->assertSame('service_center_handlers_synced', $lastAudit->action, 'Audit-Action muss service_center_handlers_synced sein');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

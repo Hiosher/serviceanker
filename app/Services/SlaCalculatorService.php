@@ -6,9 +6,12 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\EventDispatcher;
 use App\DTOs\CreateHolidayDto;
+use App\DTOs\CreateRoutingRuleDto;
 use App\DTOs\EnqueueMailDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SlaMetricsDto;
+use App\DTOs\UpdateHolidayDto;
+use App\DTOs\UpdateRoutingRuleDto;
 use App\DTOs\UpdateSlaProfileDto;
 use App\Enums\SlaStatus;
 use App\Events\SlaBreachedEvent;
@@ -83,6 +86,14 @@ final readonly class SlaCalculatorService
     }
 
     /**
+     * @return list<RoutingRule>
+     */
+    public function listAllRoutingRules(): array
+    {
+        return $this->slaRepository !== null ? $this->slaRepository->findAllRoutingRules() : [];
+    }
+
+    /**
      * @return list<MailQueueItem>
      */
     public function listRecentMailQueue(int $limit = 15): array
@@ -112,6 +123,21 @@ final readonly class SlaCalculatorService
             throw new ValidationException('Die SLA-Vorwarnstufe muss zwischen 10 % und 99 % liegen.');
         }
 
+        $startTime = trim($dto->workStartTime);
+        $endTime = trim($dto->workEndTime);
+        if (!$dto->is24x7 && $startTime >= $endTime) {
+            throw new ValidationException('Das Arbeitszeitende muss nach dem Arbeitszeitbeginn liegen.');
+        }
+
+        $businessDays = $dto->businessDays;
+        if ($businessDays !== null) {
+            foreach ($businessDays as $day) {
+                if ($day < 1 || $day > 7) {
+                    throw new ValidationException('Wochentage müssen zwischen 1 (Montag) und 7 (Sonntag) liegen.');
+                }
+            }
+        }
+
         $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
@@ -121,10 +147,14 @@ final readonly class SlaCalculatorService
                 responseTimeMinutes:     $dto->responseTimeMinutes,
                 resolutionTimeMinutes:   $dto->resolutionTimeMinutes,
                 warningThresholdPercent: $dto->warningThresholdPercent,
-                workStartTime:           $dto->workStartTime,
-                workEndTime:             $dto->workEndTime,
+                workStartTime:           $startTime,
+                workEndTime:             $endTime,
                 is24x7:                  $dto->is24x7,
                 nowUtc:                  $now,
+                name:                    $dto->name,
+                businessDays:            $businessDays,
+                timezone:                $dto->timezone,
+                calendarCode:            $dto->calendarCode,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -133,20 +163,28 @@ final readonly class SlaCalculatorService
                 entityId:    $profile->id,
                 action:      'sla_profile_updated',
                 oldValues:   [
+                    'name'                      => $profile->name,
                     'response_time_minutes'     => $profile->responseTimeMinutes,
                     'resolution_time_minutes'   => $profile->resolutionTimeMinutes,
                     'warning_threshold_percent' => $profile->warningThresholdPercent,
                     'work_start_time'           => $profile->workStartTime,
                     'work_end_time'             => $profile->workEndTime,
                     'is_24x7'                   => $profile->is24x7,
+                    'business_days'             => $profile->businessDays,
+                    'timezone'                  => $profile->timezone,
+                    'calendar_code'             => $profile->calendarCode,
                 ],
                 newValues:   [
+                    'name'                      => $dto->name ?? $profile->name,
                     'response_time_minutes'     => $dto->responseTimeMinutes,
                     'resolution_time_minutes'   => $dto->resolutionTimeMinutes,
                     'warning_threshold_percent' => $dto->warningThresholdPercent,
-                    'work_start_time'           => $dto->workStartTime,
-                    'work_end_time'             => $dto->workEndTime,
+                    'work_start_time'           => $startTime,
+                    'work_end_time'             => $endTime,
                     'is_24x7'                   => $dto->is24x7,
+                    'business_days'             => $businessDays ?? $profile->businessDays,
+                    'timezone'                  => $dto->timezone ?? $profile->timezone,
+                    'calendar_code'             => $dto->calendarCode ?? $profile->calendarCode,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -221,6 +259,358 @@ final readonly class SlaCalculatorService
             }
             throw $e;
         }
+    }
+
+    public function findHolidayById(int $id): ?Holiday
+    {
+        return $this->slaRepository !== null ? $this->slaRepository->findHolidayById($id) : null;
+    }
+
+    public function updateHoliday(UpdateHolidayDto $dto): Holiday
+    {
+        if ($this->slaRepository === null || $this->auditLogger === null || $this->pdo === null) {
+            throw new RuntimeException('Datenbank-Repositories für Feiertagskalender nicht initialisiert.');
+        }
+
+        $existing = $this->slaRepository->findHolidayById($dto->holidayId);
+        if ($existing === null) {
+            throw new NotFoundException('Der Feiertag wurde nicht gefunden.');
+        }
+
+        $name = trim($dto->name);
+        $calendarCode = strtoupper(trim($dto->calendarCode));
+        $holidayDate = trim($dto->holidayDate);
+
+        if ($name === '' || strlen($name) > 120) {
+            throw new ValidationException('Bitte eine gültige Bezeichnung für den Feiertag angeben.');
+        }
+
+        $parsedDate = DateTimeImmutable::createFromFormat('Y-m-d', $holidayDate, $this->utc);
+        if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $holidayDate) {
+            throw new ValidationException('Bitte ein gültiges Datum im Format YYYY-MM-DD angeben.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->slaRepository->updateHoliday(
+                id: $dto->holidayId,
+                calendarCode: $calendarCode !== '' ? $calendarCode : 'DE-BUND',
+                holidayDate: $holidayDate,
+                name: $name,
+                isHalfDay: $dto->isHalfDay,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType: 'holiday',
+                entityId: $dto->holidayId,
+                action: 'holiday_updated',
+                oldValues: [
+                    'calendar_code' => $existing->calendarCode,
+                    'holiday_date' => $existing->holidayDate,
+                    'name' => $existing->name,
+                    'is_half_day' => $existing->isHalfDay,
+                ],
+                newValues: [
+                    'calendar_code' => $calendarCode,
+                    'holiday_date' => $holidayDate,
+                    'name' => $name,
+                    'is_half_day' => $dto->isHalfDay,
+                ],
+                ipAddress: $dto->ipAddress,
+                userAgent: $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->slaRepository->findHolidayById($dto->holidayId) ?? $existing;
+    }
+
+    public function deleteHoliday(int $id, ?int $actorUserId = null, ?string $ipAddress = null, ?string $userAgent = null): bool
+    {
+        if ($this->slaRepository === null || $this->auditLogger === null || $this->pdo === null) {
+            throw new RuntimeException('Datenbank-Repositories für Feiertagskalender nicht initialisiert.');
+        }
+
+        $existing = $this->slaRepository->findHolidayById($id);
+        if ($existing === null) {
+            throw new NotFoundException('Der Feiertag wurde nicht gefunden.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $deleted = $this->slaRepository->deleteHoliday($id);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType: 'holiday',
+                entityId: $id,
+                action: 'holiday_deleted',
+                oldValues: [
+                    'calendar_code' => $existing->calendarCode,
+                    'holiday_date' => $existing->holidayDate,
+                    'name' => $existing->name,
+                    'is_half_day' => $existing->isHalfDay,
+                ],
+                newValues: null,
+                ipAddress: $ipAddress,
+                userAgent: $userAgent,
+            ));
+
+            $this->pdo->commit();
+            return $deleted;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function findRoutingRuleById(int $id): ?RoutingRule
+    {
+        return $this->slaRepository !== null ? $this->slaRepository->findRoutingRuleById($id) : null;
+    }
+
+    public function createRoutingRule(CreateRoutingRuleDto $dto): RoutingRule
+    {
+        if ($this->slaRepository === null || $this->auditLogger === null || $this->pdo === null) {
+            throw new RuntimeException('Datenbank-Repositories für Weiterleitungsregeln nicht initialisiert.');
+        }
+
+        $name = trim($dto->name);
+        if ($name === '') {
+            throw new ValidationException('Bitte einen Namen für die Weiterleitungsregel angeben.');
+        }
+
+        $cleanTemplates = [];
+        foreach ($dto->subtaskTemplates as $tmpl) {
+            $title = trim($tmpl['title'] ?? '');
+            $group = trim($tmpl['assigned_group'] ?? '');
+            if ($title !== '') {
+                $cleanTemplates[] = [
+                    'title' => $title,
+                    'assigned_group' => $group !== '' ? $group : '1st-Level Support',
+                ];
+            }
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $id = $this->slaRepository->insertRoutingRule(
+                name: $name,
+                matchCategory: $dto->matchCategory !== null && trim($dto->matchCategory) !== '' ? trim($dto->matchCategory) : null,
+                matchCatalogSlug: $dto->matchCatalogSlug !== null && trim($dto->matchCatalogSlug) !== '' ? trim($dto->matchCatalogSlug) : null,
+                targetServiceCenterId: $dto->targetServiceCenterId,
+                targetAgentId: $dto->targetAgentId,
+                subtaskTemplates: $cleanTemplates,
+                priorityOrder: $dto->priorityOrder,
+                isActive: $dto->isActive,
+                nowUtc: $now,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType: 'routing_rule',
+                entityId: $id,
+                action: 'routing_rule_created',
+                oldValues: null,
+                newValues: [
+                    'name' => $name,
+                    'match_category' => $dto->matchCategory,
+                    'match_catalog_slug' => $dto->matchCatalogSlug,
+                    'target_service_center_id' => $dto->targetServiceCenterId,
+                    'target_agent_id' => $dto->targetAgentId,
+                    'subtask_templates' => $cleanTemplates,
+                    'priority_order' => $dto->priorityOrder,
+                    'is_active' => $dto->isActive,
+                ],
+                ipAddress: $dto->ipAddress,
+                userAgent: $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $rule = $this->slaRepository->findRoutingRuleById($id);
+        if ($rule === null) {
+            throw new RuntimeException('Regel konnte nach dem Anlegen nicht geladen werden.');
+        }
+
+        return $rule;
+    }
+
+    public function updateRoutingRule(UpdateRoutingRuleDto $dto): RoutingRule
+    {
+        if ($this->slaRepository === null || $this->auditLogger === null || $this->pdo === null) {
+            throw new RuntimeException('Datenbank-Repositories für Weiterleitungsregeln nicht initialisiert.');
+        }
+
+        $existing = $this->slaRepository->findRoutingRuleById($dto->ruleId);
+        if ($existing === null) {
+            throw new NotFoundException('Die Weiterleitungsregel wurde nicht gefunden.');
+        }
+
+        $name = trim($dto->name);
+        if ($name === '') {
+            throw new ValidationException('Bitte einen Namen für die Weiterleitungsregel angeben.');
+        }
+
+        $cleanTemplates = [];
+        foreach ($dto->subtaskTemplates as $tmpl) {
+            $title = trim($tmpl['title'] ?? '');
+            $group = trim($tmpl['assigned_group'] ?? '');
+            if ($title !== '') {
+                $cleanTemplates[] = [
+                    'title' => $title,
+                    'assigned_group' => $group !== '' ? $group : '1st-Level Support',
+                ];
+            }
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->slaRepository->updateRoutingRule(
+                id: $dto->ruleId,
+                name: $name,
+                matchCategory: $dto->matchCategory !== null && trim($dto->matchCategory) !== '' ? trim($dto->matchCategory) : null,
+                matchCatalogSlug: $dto->matchCatalogSlug !== null && trim($dto->matchCatalogSlug) !== '' ? trim($dto->matchCatalogSlug) : null,
+                targetServiceCenterId: $dto->targetServiceCenterId,
+                targetAgentId: $dto->targetAgentId,
+                subtaskTemplates: $cleanTemplates,
+                priorityOrder: $dto->priorityOrder,
+                isActive: $dto->isActive,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType: 'routing_rule',
+                entityId: $dto->ruleId,
+                action: 'routing_rule_updated',
+                oldValues: [
+                    'name' => $existing->name,
+                    'match_category' => $existing->matchCategory,
+                    'match_catalog_slug' => $existing->matchCatalogSlug,
+                    'target_service_center_id' => $existing->targetServiceCenterId,
+                    'target_agent_id' => $existing->targetAgentId,
+                    'subtask_templates' => $existing->subtaskTemplates,
+                    'priority_order' => $existing->priorityOrder,
+                    'is_active' => $existing->isActive,
+                ],
+                newValues: [
+                    'name' => $name,
+                    'match_category' => $dto->matchCategory,
+                    'match_catalog_slug' => $dto->matchCatalogSlug,
+                    'target_service_center_id' => $dto->targetServiceCenterId,
+                    'target_agent_id' => $dto->targetAgentId,
+                    'subtask_templates' => $cleanTemplates,
+                    'priority_order' => $dto->priorityOrder,
+                    'is_active' => $dto->isActive,
+                ],
+                ipAddress: $dto->ipAddress,
+                userAgent: $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->slaRepository->findRoutingRuleById($dto->ruleId) ?? $existing;
+    }
+
+    public function deleteRoutingRule(int $id, ?int $actorUserId = null, ?string $ipAddress = null, ?string $userAgent = null): bool
+    {
+        if ($this->slaRepository === null || $this->auditLogger === null || $this->pdo === null) {
+            throw new RuntimeException('Datenbank-Repositories für Weiterleitungsregeln nicht initialisiert.');
+        }
+
+        $existing = $this->slaRepository->findRoutingRuleById($id);
+        if ($existing === null) {
+            throw new NotFoundException('Die Weiterleitungsregel wurde nicht gefunden.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $deleted = $this->slaRepository->deleteRoutingRule($id);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType: 'routing_rule',
+                entityId: $id,
+                action: 'routing_rule_deleted',
+                oldValues: [
+                    'name' => $existing->name,
+                    'match_category' => $existing->matchCategory,
+                    'match_catalog_slug' => $existing->matchCatalogSlug,
+                    'is_active' => $existing->isActive,
+                ],
+                newValues: null,
+                ipAddress: $ipAddress,
+                userAgent: $userAgent,
+            ));
+
+            $this->pdo->commit();
+            return $deleted;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function toggleRoutingRule(int $id, bool $isActive, ?int $actorUserId = null, ?string $ipAddress = null, ?string $userAgent = null): RoutingRule
+    {
+        if ($this->slaRepository === null || $this->auditLogger === null || $this->pdo === null) {
+            throw new RuntimeException('Datenbank-Repositories für Weiterleitungsregeln nicht initialisiert.');
+        }
+
+        $existing = $this->slaRepository->findRoutingRuleById($id);
+        if ($existing === null) {
+            throw new NotFoundException('Die Weiterleitungsregel wurde nicht gefunden.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->slaRepository->toggleRoutingRuleActive($id, $isActive);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType: 'routing_rule',
+                entityId: $id,
+                action: 'routing_rule_toggled',
+                oldValues: ['is_active' => $existing->isActive],
+                newValues: ['is_active' => $isActive],
+                ipAddress: $ipAddress,
+                userAgent: $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->slaRepository->findRoutingRuleById($id) ?? $existing;
     }
 
     /**

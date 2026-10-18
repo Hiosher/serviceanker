@@ -101,8 +101,16 @@ $router->get('/api/kpi', [KpiController::class, 'getMetrics'], [AuthMiddleware::
 // Governance, SLA-Konfiguration & Administration (Meilenstein 1 & 3)
 $router->get('/audit', [AuditLogController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
 $router->get('/admin/sla', [SlaProfileController::class, 'index'], [AuthMiddleware::class]);
+$router->post('/admin/sla/matrix', [SlaProfileController::class, 'updatePriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/matrix/reset', [SlaProfileController::class, 'resetPriorityMatrix'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/profiles', [SlaProfileController::class, 'updateProfile'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/holidays', [SlaProfileController::class, 'storeHoliday'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/holidays/update', [SlaProfileController::class, 'updateHoliday'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/holidays/delete', [SlaProfileController::class, 'deleteHoliday'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/routing-rules', [SlaProfileController::class, 'storeRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/routing-rules/update', [SlaProfileController::class, 'updateRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/routing-rules/delete', [SlaProfileController::class, 'deleteRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/routing-rules/toggle', [SlaProfileController::class, 'toggleRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/users', [UserController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/users', [UserController::class, 'store'], [AuthMiddleware::class, 'can:user.manage']);
 $router->get('/admin/users/{id}/edit', [UserController::class, 'edit'], [AuthMiddleware::class, 'can:user.manage']);
@@ -146,6 +154,11 @@ $router->get('/admin/service-centers', [ServiceCenterController::class, 'index']
 $router->post('/admin/service-centers', [ServiceCenterController::class, 'store'], [AuthMiddleware::class, 'can:service_center.manage']);
 $router->post('/admin/service-centers/{id}', [ServiceCenterController::class, 'update'], [AuthMiddleware::class, 'can:service_center.manage']);
 $router->post('/admin/service-centers/{id}/agents', [ServiceCenterController::class, 'assignAgents'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/{id}/decommission', [ServiceCenterController::class, 'decommission'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/{id}/reactivate', [ServiceCenterController::class, 'reactivate'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/groups', [ServiceCenterController::class, 'storeGroup'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/groups/{id}', [ServiceCenterController::class, 'updateGroup'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/groups/{id}/delete', [ServiceCenterController::class, 'deleteGroup'], [AuthMiddleware::class, 'can:service_center.manage']);
 
 // F-002 API: Asynchrone Ticket-Übergabe an anderes Service-Center (Transfer)
 $router->post('/api/tickets/{id}/transfer-center', [TicketApiController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center']);

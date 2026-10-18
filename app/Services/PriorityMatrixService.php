@@ -11,8 +11,10 @@ use App\Enums\Urgency;
 use App\Models\Holiday;
 use App\Models\SlaProfile;
 use App\Repositories\SlaRepository;
+use App\Services\AuditLoggerService;
 use DateTimeImmutable;
 use DateTimeZone;
+use InvalidArgumentException;
 
 /**
  * ITIL v4 Prioritäts-Matrix & Automatische SLA-Profil-Zuweisung (Meilenstein 3).
@@ -27,6 +29,7 @@ final readonly class PriorityMatrixService
         private SlaCalculatorService $slaCalculator,
         private ClockInterface $clock,
         private ?SlaRepository $slaRepository = null,
+        private ?AuditLoggerService $auditLogger = null,
     ) {}
 
     /**
@@ -34,7 +37,66 @@ final readonly class PriorityMatrixService
      */
     public function calculatePriority(Impact $impact, Urgency $urgency): Priority
     {
+        if (isset($this->slaRepository) && $this->slaRepository !== null) {
+            $custom = $this->slaRepository->getPriorityMatrix();
+            if ($custom !== null && isset($custom[$impact->value][$urgency->value])) {
+                $val = $custom[$impact->value][$urgency->value];
+                $priority = Priority::tryFrom((string) $val);
+                if ($priority !== null) {
+                    return $priority;
+                }
+            }
+        }
+
         return Priority::fromImpactAndUrgency($impact, $urgency);
+    }
+
+    /**
+     * @param array<string, array<string, string>> $matrix
+     */
+    public function saveCustomMatrix(array $matrix, ?int $userId = null): void
+    {
+        $sanitized = [];
+        foreach (Impact::cases() as $impact) {
+            foreach (Urgency::cases() as $urgency) {
+                $val = $matrix[$impact->value][$urgency->value] ?? null;
+                $priority = is_string($val) ? Priority::tryFrom($val) : null;
+                if ($priority === null) {
+                    throw new InvalidArgumentException("Ungültige Priorität für {$impact->value}/{$urgency->value}: {$val}");
+                }
+                $sanitized[$impact->value][$urgency->value] = $priority->value;
+            }
+        }
+
+        if (isset($this->slaRepository) && $this->slaRepository !== null) {
+            $this->slaRepository->savePriorityMatrix($sanitized, $this->clock->now());
+        }
+
+        if (isset($this->auditLogger) && $this->auditLogger !== null) {
+            $this->auditLogger->log(
+                action: 'sla.matrix.updated',
+                entityType: 'system_settings',
+                entityId: 'sla_priority_matrix',
+                userId: $userId,
+                details: ['matrix' => $sanitized],
+            );
+        }
+    }
+
+    public function resetToDefaultMatrix(?int $userId = null): void
+    {
+        if (isset($this->slaRepository) && $this->slaRepository !== null) {
+            $this->slaRepository->resetPriorityMatrix($this->clock->now());
+        }
+
+        if (isset($this->auditLogger) && $this->auditLogger !== null) {
+            $this->auditLogger->log(
+                action: 'sla.matrix.reset',
+                entityType: 'system_settings',
+                entityId: 'sla_priority_matrix',
+                userId: $userId,
+            );
+        }
     }
 
     /**

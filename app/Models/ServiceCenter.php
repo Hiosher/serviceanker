@@ -25,5 +25,13 @@ final readonly class ServiceCenter
         public int $assignedAgentCount = 0,
         public int $openTicketCount = 0,
         public bool $isCsatEnabled = false,
+        public ?DateTimeImmutable $decommissionedAt = null,
+        public ?int $decommissionedByUserId = null,
+        public ?string $decommissionReason = null,
     ) {}
+
+    public function isDecommissioned(): bool
+    {
+        return !$this->isActive || $this->decommissionedAt !== null;
+    }
 }

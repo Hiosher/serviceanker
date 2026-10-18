@@ -54,10 +54,14 @@ foreach ($files as $file) {
     }
 
     echo "⏳ Führe Migration aus: {$filename} ... ";
-    $sql = file_get_contents($file);
+    $rawSql = (string) file_get_contents($file);
+    // Entferne reine SQL-Kommentare für den Leertest
+    $cleanSql = trim(preg_replace('/--.*$/m', '', $rawSql));
 
     try {
-        $pdo->exec($sql);
+        if ($cleanSql !== '') {
+            $pdo->exec($rawSql);
+        }
         $stmt = $pdo->prepare("INSERT INTO schema_migrations (version) VALUES (:version)");
         $stmt->execute(['version' => $filename]);
         echo "✅ OK" . PHP_EOL;

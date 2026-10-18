@@ -23,6 +23,29 @@ class LdapGroupMappingRepository
     /**
      * @return LdapGroupMapping[]
      */
+    public function findAll(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT 
+                lgm.*,
+                r.`name` AS `role_name`,
+                r.`slug` AS `role_slug`
+            FROM `ldap_group_mappings` lgm
+            INNER JOIN `roles` r ON r.`id` = lgm.`target_role_id`
+            ORDER BY lgm.`priority` DESC, lgm.`group_name` ASC
+        ");
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = $this->hydrate($row);
+        }
+
+        return $results;
+    }
+
+    /**
+     * @return LdapGroupMapping[]
+     */
     public function findAllByConfigId(int $configId): array
     {
         $stmt = $this->pdo->prepare("

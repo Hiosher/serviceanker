@@ -4,12 +4,14 @@ declare(strict_types=1);
 namespace App\DTOs;
 
 /**
- * DTO für das Erstellen und Bearbeiten eines Service-Centers inkl. Agent-Zuweisung (F-002).
+ * DTO für das Erstellen und Bearbeiten eines Service-Centers inkl. Agent- & Gruppenzuweisung (F-002).
  */
 final readonly class SaveServiceCenterDto
 {
     /**
      * @param list<int> $agentUserIds
+     * @param list<int> $customGroupIds
+     * @param list<string> $ldapGroupNames
      */
     public function __construct(
         public ?int $id,
@@ -24,5 +26,7 @@ final readonly class SaveServiceCenterDto
         public bool $isCsatEnabled = false,
         public array $agentUserIds = [],
         public ?int $primaryUserId = null,
+        public array $customGroupIds = [],
+        public array $ldapGroupNames = [],
     ) {}
 }

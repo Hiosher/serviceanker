@@ -4,19 +4,21 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveServiceCenterDto;
-use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Models\CustomGroup;
 use App\Models\ServiceCenter;
+use App\Models\ServiceCenterGroup;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use PDO;
 use Throwable;
 
 /**
- * Service für die Verwaltung von Service-Centern und Agent-Zuordnungen im ESM (F-002).
+ * Service für die Verwaltung von Service-Centern, Außerbetriebnahme und Agent-/Gruppen-Zuordnungen im ESM (F-002).
  * Architekturregel 3 & 5: Geschäftslogik, Transaktionshoheit und Audit-Trail-Zwang.
  */
 final readonly class ServiceCenterService
@@ -81,6 +83,22 @@ final readonly class ServiceCenterService
         return $this->serviceCenterRepository->findAssignedUserIds($centerId);
     }
 
+    /**
+     * @return list<ServiceCenterGroup>
+     */
+    public function getAssignedGroups(int $centerId): array
+    {
+        return $this->serviceCenterRepository->findAssignedGroups($centerId);
+    }
+
+    /**
+     * @return list<CustomGroup>
+     */
+    public function getAssignedCustomGroups(int $centerId): array
+    {
+        return $this->serviceCenterRepository->findAssignedCustomGroups($centerId);
+    }
+
     public function createCenter(
         SaveServiceCenterDto $dto,
         int $actorUserId,
@@ -99,6 +117,10 @@ final readonly class ServiceCenterService
                 $this->serviceCenterRepository->syncAgentsForCenter($centerId, $dto->agentUserIds, $dto->primaryUserId);
             }
 
+            if (!empty($dto->customGroupIds) || !empty($dto->ldapGroupNames)) {
+                $this->serviceCenterRepository->syncGroupsForCenter($centerId, $dto->customGroupIds, $dto->ldapGroupNames);
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
                 entityType:  'service_center',
@@ -106,15 +128,17 @@ final readonly class ServiceCenterService
                 action:      'service_center_created',
                 oldValues:   null,
                 newValues:   [
-                    'slug'            => $dto->slug,
-                    'code_prefix'     => $dto->codePrefix,
-                    'name'            => $dto->name,
-                    'description'     => $dto->description,
-                    'contact_email'   => $dto->contactEmail,
-                    'is_confidential' => $dto->isConfidential,
-                    'is_active'       => $dto->isActive,
-                    'is_csat_enabled' => $dto->isCsatEnabled,
-                    'agent_user_ids'  => $dto->agentUserIds,
+                    'slug'             => $dto->slug,
+                    'code_prefix'      => $dto->codePrefix,
+                    'name'             => $dto->name,
+                    'description'      => $dto->description,
+                    'contact_email'    => $dto->contactEmail,
+                    'is_confidential'  => $dto->isConfidential,
+                    'is_active'        => $dto->isActive,
+                    'is_csat_enabled'  => $dto->isCsatEnabled,
+                    'agent_user_ids'   => $dto->agentUserIds,
+                    'custom_group_ids' => $dto->customGroupIds,
+                    'ldap_group_names' => $dto->ldapGroupNames,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -154,6 +178,10 @@ final readonly class ServiceCenterService
                 $this->serviceCenterRepository->syncAgentsForCenter($dto->id, $dto->agentUserIds, $dto->primaryUserId);
             }
 
+            if (!empty($dto->customGroupIds) || !empty($dto->ldapGroupNames)) {
+                $this->serviceCenterRepository->syncGroupsForCenter($dto->id, $dto->customGroupIds, $dto->ldapGroupNames);
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
                 entityType:  'service_center',
@@ -170,14 +198,16 @@ final readonly class ServiceCenterService
                     'is_csat_enabled' => $existing->isCsatEnabled,
                 ],
                 newValues:   [
-                    'slug'            => $dto->slug,
-                    'code_prefix'     => $dto->codePrefix,
-                    'name'            => $dto->name,
-                    'description'     => $dto->description,
-                    'contact_email'   => $dto->contactEmail,
-                    'is_confidential' => $dto->isConfidential,
-                    'is_active'       => $dto->isActive,
-                    'is_csat_enabled' => $dto->isCsatEnabled,
+                    'slug'             => $dto->slug,
+                    'code_prefix'      => $dto->codePrefix,
+                    'name'             => $dto->name,
+                    'description'      => $dto->description,
+                    'contact_email'    => $dto->contactEmail,
+                    'is_confidential'  => $dto->isConfidential,
+                    'is_active'        => $dto->isActive,
+                    'is_csat_enabled'  => $dto->isCsatEnabled,
+                    'custom_group_ids' => $dto->customGroupIds,
+                    'ldap_group_names' => $dto->ldapGroupNames,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -192,6 +222,60 @@ final readonly class ServiceCenterService
         }
 
         return $this->getCenterById($dto->id);
+    }
+
+    /**
+     * Synchronisiert sowohl direkte Bearbeiter als auch Gruppen (Custom & LDAP) eines Service-Centers.
+     *
+     * @param list<int> $agentUserIds
+     * @param list<int> $customGroupIds
+     * @param list<string> $ldapGroupNames
+     */
+    public function syncHandlers(
+        int $centerId,
+        array $agentUserIds,
+        array $customGroupIds,
+        array $ldapGroupNames,
+        int $actorUserId,
+        ?int $primaryUserId = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): void {
+        $center = $this->getCenterById($centerId);
+        $oldUserIds = $this->serviceCenterRepository->findAssignedUserIds($centerId);
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->serviceCenterRepository->syncAgentsForCenter($centerId, $agentUserIds, $primaryUserId);
+            $this->serviceCenterRepository->syncGroupsForCenter($centerId, $customGroupIds, $ldapGroupNames);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'service_center',
+                entityId:    $centerId,
+                action:      'service_center_handlers_synced',
+                oldValues:   [
+                    'center_name' => $center->name,
+                    'user_ids'    => $oldUserIds,
+                ],
+                newValues:   [
+                    'center_name'      => $center->name,
+                    'user_ids'         => array_values(array_unique($agentUserIds)),
+                    'custom_group_ids' => array_values(array_unique($customGroupIds)),
+                    'ldap_group_names' => array_values(array_unique($ldapGroupNames)),
+                    'primary_user_id'  => $primaryUserId,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -237,6 +321,140 @@ final readonly class ServiceCenterService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Führt die Außerbetriebnahme eines Service-Centers durch.
+     */
+    public function decommissionCenter(
+        DecommissionServiceCenterDto $dto,
+        int $actorUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): ServiceCenter {
+        $center = $this->getCenterById($dto->serviceCenterId);
+
+        if ($center->isDecommissioned()) {
+            throw new ValidationException("Das Service-Center '{$center->name}' ist bereits außer Betrieb genommen.");
+        }
+
+        // Mindestens ein aktives Service-Center muss verbleiben
+        if ($this->serviceCenterRepository->countActive() <= 1) {
+            throw new ValidationException("Das Service-Center kann nicht außer Betrieb genommen werden, da es das letzte aktive Service-Center ist.");
+        }
+
+        $openTicketCount = $this->serviceCenterRepository->getOpenTicketCountForCenter($dto->serviceCenterId);
+        $reassignedCount = 0;
+
+        if ($openTicketCount > 0) {
+            if ($dto->targetCenterId === null || $dto->targetCenterId <= 0) {
+                throw new ValidationException(
+                    "Das Service-Center '{$center->name}' besitzt noch {$openTicketCount} offene(s) Ticket(s). " .
+                    "Bitte wählen Sie ein aktives Ziel-Service-Center zur Übernahme der offenen Tickets aus."
+                );
+            }
+
+            if ($dto->targetCenterId === $dto->serviceCenterId) {
+                throw new ValidationException("Das Ziel-Service-Center muss sich vom Quell-Service-Center unterscheiden.");
+            }
+
+            $targetCenter = $this->serviceCenterRepository->findById($dto->targetCenterId);
+            if ($targetCenter === null || !$targetCenter->isActive) {
+                throw new ValidationException("Das ausgewählte Ziel-Service-Center ist ungültig oder inaktiv.");
+            }
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            if ($openTicketCount > 0 && $dto->targetCenterId !== null) {
+                $reassignedCount = $this->serviceCenterRepository->reassignOpenTickets($dto->serviceCenterId, $dto->targetCenterId);
+                $this->serviceCenterRepository->reassignCatalogItems($dto->serviceCenterId, $dto->targetCenterId);
+            }
+
+            $this->serviceCenterRepository->decommission(
+                id:          $dto->serviceCenterId,
+                actorUserId: $actorUserId,
+                reason:      $dto->reason,
+                nowUtc:      $now,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'service_center',
+                entityId:    $dto->serviceCenterId,
+                action:      'service_center_decommissioned',
+                oldValues:   [
+                    'is_active'         => true,
+                    'open_ticket_count' => $openTicketCount,
+                ],
+                newValues:   [
+                    'is_active'              => false,
+                    'decommission_reason'    => $dto->reason,
+                    'target_center_id'       => $dto->targetCenterId,
+                    'reassigned_ticket_count'=> $reassignedCount,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->getCenterById($dto->serviceCenterId);
+    }
+
+    /**
+     * Reaktiviert ein außer Betrieb genommenes Service-Center.
+     */
+    public function reactivateCenter(
+        int $centerId,
+        int $actorUserId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): ServiceCenter {
+        $center = $this->getCenterById($centerId);
+
+        if ($center->isActive) {
+            throw new ValidationException("Das Service-Center '{$center->name}' ist bereits aktiv.");
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->serviceCenterRepository->reactivate($centerId, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'service_center',
+                entityId:    $centerId,
+                action:      'service_center_reactivated',
+                oldValues:   [
+                    'is_active' => false,
+                ],
+                newValues:   [
+                    'is_active' => true,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->getCenterById($centerId);
     }
 
     private function validateSaveDto(SaveServiceCenterDto $dto, bool $isCreate): void
