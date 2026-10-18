@@ -1,4 +1,4 @@
-﻿# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
+# ServiceAnker – Zero-Touch Deployment & Setup (Windows / PowerShell)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -43,6 +43,15 @@ function Set-EnvVar($key, $val) {
         $newContent += "$key=$val"
     }
     Set-Content -Path $EnvFile -Value $newContent -Encoding UTF8
+}
+
+$CurrentAppKey = Get-EnvVar "APP_KEY" ""
+if ([string]::IsNullOrWhiteSpace($CurrentAppKey)) {
+    Write-Host "[KEY] Generiere sicheren APP_KEY für AES-256-GCM..." -ForegroundColor Cyan
+    $bytes = New-Object byte[] 32
+    (New-Object Security.Cryptography.RNGCryptoServiceProvider).GetBytes($bytes)
+    $hexKey = -join ($bytes | ForEach-Object { "{0:x2}" -f $_ })
+    Set-EnvVar "APP_KEY" $hexKey
 }
 
 function Test-PortInUse($port) {

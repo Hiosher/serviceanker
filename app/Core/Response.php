@@ -5,8 +5,18 @@ namespace App\Core;
 
 final class Response
 {
+    public static function sendSecurityHeaders(): void
+    {
+        if (!headers_sent()) {
+            header('X-Frame-Options: SAMEORIGIN');
+            header('X-Content-Type-Options: nosniff');
+            header('Referrer-Policy: strict-origin-when-cross-origin');
+        }
+    }
+
     public static function html(string $content, int $statusCode = 200): never
     {
+        self::sendSecurityHeaders();
         http_response_code($statusCode);
         header('Content-Type: text/html; charset=utf-8');
         echo $content;
@@ -15,6 +25,7 @@ final class Response
 
     public static function json(array $data, int $statusCode = 200): never
     {
+        self::sendSecurityHeaders();
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);

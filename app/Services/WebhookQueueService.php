@@ -61,9 +61,7 @@ final readonly class WebhookQueueService
             throw new ValidationException('Der Name des Webhook-Abonnements darf nicht leer sein.');
         }
 
-        if (!filter_var($url, FILTER_VALIDATE_URL)) {
-            throw new ValidationException('Die angegebene Ziel-URL ist ungültig.');
-        }
+        $this->validateTargetUrl($url);
 
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
         $now = $this->clock->now();
@@ -115,9 +113,7 @@ final readonly class WebhookQueueService
             throw new ValidationException('Der Name des Webhook-Abonnements darf nicht leer sein.');
         }
 
-        if (!filter_var($url, FILTER_VALIDATE_URL)) {
-            throw new ValidationException('Die angegebene Ziel-URL ist ungültig.');
-        }
+        $this->validateTargetUrl($url);
 
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
 
@@ -639,6 +635,10 @@ final readonly class WebhookQueueService
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+            if (defined('CURLPROTO_HTTP') && defined('CURLPROTO_HTTPS')) {
+                curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+                curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+            }
 
             $response = curl_exec($ch);
             $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -684,5 +684,23 @@ final readonly class WebhookQueueService
             'http_code' => $httpCode,
             'response'  => (string) $response,
         ];
+    }
+
+    private function validateTargetUrl(string $url): void
+    {
+        if (!filter_var($url, FILTER_VALIDATE_URL)) {
+            throw new ValidationException('Die angegebene Ziel-URL ist ungültig.');
+        }
+
+        $parsed = parse_url($url);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            throw new ValidationException('Webhook-URLs müssen das HTTP- oder HTTPS-Protokoll verwenden.');
+        }
+
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        if ($host === '169.254.169.254' || $host === 'metadata.google.internal') {
+            throw new ValidationException('Zugriff auf Cloud-Metadaten-Endpunkte ist aus Sicherheitsgründen untersagt.');
+        }
     }
 }

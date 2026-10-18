@@ -38,6 +38,16 @@ get_env_var() {
     echo "${val:-$default_val}"
 }
 
+# 2. Prüfen und Generieren des kryptografischen APP_KEY falls leer
+CURRENT_APP_KEY=$(get_env_var "APP_KEY" "")
+if [ -z "$CURRENT_APP_KEY" ]; then
+    echo "🔑 Generiere sicheren APP_KEY für AES-256-GCM Verschlüsselung..."
+    NEW_APP_KEY=$(openssl rand -hex 32 2>/dev/null || php -r 'echo bin2hex(random_bytes(32));' 2>/dev/null || head -c 32 /dev/urandom | xxd -p -c 32 2>/dev/null || true)
+    if [ -n "$NEW_APP_KEY" ]; then
+        set_env_var "APP_KEY" "$NEW_APP_KEY"
+    fi
+fi
+
 # Hilfsfunktion: Prüfen ob ein Port auf dem Host belegt ist
 is_port_in_use() {
     local port="$1"

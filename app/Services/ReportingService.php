@@ -120,9 +120,17 @@ final readonly class ReportingService
                         return '';
                     }
                     if (is_array($val) || is_object($val)) {
-                        return json_encode($val, JSON_UNESCAPED_SLASHES);
+                        $str = json_encode($val, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    } else {
+                        $str = (string) $val;
                     }
-                    return (string) $val;
+
+                    // CSV Formula Injection Schutz (OWASP): Verhindert Ausführung von Formeln/DDE in Tabellenkalkulationen
+                    if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                        $str = "'" . $str;
+                    }
+
+                    return $str;
                 }, $row);
 
                 fputcsv($fp, $cleanedRow, ';');

@@ -136,7 +136,7 @@ const incidentTemplates = <?= json_encode(array_map(fn($t) => [
     'default_impact'               => $t->defaultImpact->value,
     'default_urgency'              => $t->defaultUrgency->value,
     'default_service_center_id'    => $t->defaultServiceCenterId,
-], $templates), JSON_UNESCAPED_UNICODE) ?>;
+], $templates), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
 
 function onTemplateSelect(templateId) {
     if (!templateId) return;

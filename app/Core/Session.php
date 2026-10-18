@@ -11,7 +11,11 @@ final class Session
             return;
         }
 
-        $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        $forwardedProto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+        $appUrl = (string) Env::get('APP_URL', '');
+        $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || $forwardedProto === 'https'
+            || str_starts_with($appUrl, 'https://');
 
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');

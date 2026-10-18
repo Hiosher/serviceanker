@@ -83,7 +83,15 @@ final class Crypto
     private static function resolveKey(?string $key): string
     {
         if ($key === null || $key === '') {
-            $key = (string) Env::get('APP_KEY', 'default-insecure-serviceanker-key-change-me');
+            $key = (string) Env::get('APP_KEY', '');
+            if ($key === '') {
+                if (Env::get('APP_ENV') === 'production') {
+                    throw new \RuntimeException(
+                        'Kritischer Sicherheitsfehler: APP_KEY ist nicht in der Konfiguration definiert. Bitte einen 32-Byte-Schlüssel in der .env-Datei setzen.'
+                    );
+                }
+                $key = 'dev-fallback-key-please-set-app-key-in-env';
+            }
         }
 
         return hash('sha256', $key, true);

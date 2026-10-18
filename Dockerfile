@@ -41,6 +41,21 @@ if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
     cp /var/www/html/.env.example /var/www/html/.env
 fi
 
+# Sicherstellen, dass ein gültiger APP_KEY existiert
+if [ -f /var/www/html/.env ]; then
+    CURRENT_KEY=$(grep -E '^APP_KEY=' /var/www/html/.env | cut -d '=' -f2- | tr -d '"'\'' ' || true)
+    if [ -z "$CURRENT_KEY" ]; then
+        GEN_KEY=$(php -r 'echo bin2hex(random_bytes(32));' 2>/dev/null || true)
+        if [ -n "$GEN_KEY" ]; then
+            if grep -q '^APP_KEY=' /var/www/html/.env; then
+                sed -i "s|^APP_KEY=.*|APP_KEY=${GEN_KEY}|" /var/www/html/.env
+            else
+                echo "APP_KEY=${GEN_KEY}" >> /var/www/html/.env
+            fi
+        fi
+    fi
+fi
+
 # Dynamische PHP-Konfiguration anhand APP_ENV / DISPLAY_ERRORS
 PHP_DISP="${DISPLAY_ERRORS}"
 if [ -z "$PHP_DISP" ]; then

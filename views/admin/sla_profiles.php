@@ -308,7 +308,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                             style="padding:0.2rem 0.4rem; font-size:0.75rem;">
                                             Bearbeiten
                                         </button>
-                                        <form method="post" action="/admin/sla/holidays/delete" style="display:inline;" onsubmit="return confirm('Feiertag \'<?= e($holiday->name) ?>\' wirklich löschen?');">
+                                        <form method="post" action="/admin/sla/holidays/delete" style="display:inline;" onsubmit="return confirm('Feiertag \'<?= e(addslashes($holiday->name)) ?>\' wirklich löschen?');">
                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="holiday_id" value="<?= e($holiday->id) ?>">
                                             <button type="submit" class="btn btn-outline btn-sm" style="color:var(--color-danger, #ef4444); padding:0.2rem 0.4rem; font-size:0.75rem;">
@@ -444,7 +444,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         Bearbeiten
                                     </button>
 
-                                    <form method="post" action="/admin/sla/routing-rules/delete" onsubmit="return confirm('Weiterleitungsregel \'<?= e($rule->name) ?>\' wirklich löschen?');" style="margin:0;">
+                                    <form method="post" action="/admin/sla/routing-rules/delete" onsubmit="return confirm('Weiterleitungsregel \'<?= e(addslashes($rule->name)) ?>\' wirklich löschen?');" style="margin:0;">
                                         <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                         <input type="hidden" name="rule_id" value="<?= e($rule->id) ?>">
                                         <button type="submit" class="btn btn-outline btn-sm" style="color:var(--color-danger, #ef4444); font-size:0.75rem; padding:0.2rem 0.5rem;">
