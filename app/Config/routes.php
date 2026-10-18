@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Controllers\Admin\CmdbApiKeyController;
+use App\Controllers\Admin\CsatController;
 use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\ServiceCenterController;
@@ -18,6 +19,7 @@ use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\CmdbController;
 use App\Controllers\DashboardController;
+use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
 use App\Controllers\ReportController;
 use App\Controllers\TicketController;
@@ -221,3 +223,13 @@ $router->post('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'updat
 $router->get('/api/smart-search', [\App\Controllers\Api\SmartSearchApiController::class, 'search'], [AuthMiddleware::class]);
 $router->post('/api/deflection/track', [\App\Controllers\Api\DeflectionController::class, 'track'], [AuthMiddleware::class]);
 $router->post('/api/admin/llm/test-connection', [\App\Controllers\Api\LlmApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:system.settings']);
+
+// F-008: Customer Satisfaction (CSAT) & Service-Feedback-Loop
+$router->get('/feedback/{token}', [FeedbackController::class, 'show']);
+$router->post('/feedback/{token}', [FeedbackController::class, 'submit']);
+
+$router->get('/admin/csat', [CsatController::class, 'index'], [AuthMiddleware::class, 'can:csat.view']);
+$router->get('/admin/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);

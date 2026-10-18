@@ -56,6 +56,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                 </summary>
                 <div class="nav-group-items">
                     <a href="/reports" class="nav-link <?= str_starts_with($currentPath, '/reports') ? 'active' : '' ?>">Kennzahlen &amp; Berichte</a>
+                    <?php if (\App\Core\Session::hasPermission('csat.view')): ?>
+                        <a href="/admin/csat" class="nav-link <?= str_starts_with($currentPath, '/admin/csat') ? 'active' : '' ?>">Zufriedenheit (CSAT)</a>
+                    <?php endif; ?>
                     <a href="/revisor" class="nav-link <?= str_starts_with($currentPath, '/revisor') ? 'active' : '' ?>">Revision</a>
                     <a href="/audit" class="nav-link <?= $currentPath === '/audit' ? 'active' : '' ?>">Änderungsprotokoll</a>
                 </div>
@@ -116,6 +119,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/gdpr" class="nav-link <?= str_starts_with($currentPath, '/admin/gdpr') ? 'active' : '' ?>">Datenschutz &amp; Bereinigung</a>
+                        <a href="/admin/settings" class="nav-link <?= str_starts_with($currentPath, '/admin/settings') ? 'active' : '' ?>">Systemeinstellungen</a>
                     <?php endif; ?>
                 </div>
             </details>

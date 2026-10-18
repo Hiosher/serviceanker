@@ -256,6 +256,7 @@ final readonly class TemplateController
             sortOrder:                  (int) $request->input('sort_order', 100),
             defaultServiceCenterId:     $request->input('default_service_center_id') ? (int) $request->input('default_service_center_id') : null,
             keywords:                   is_string($request->input('keywords')) && trim((string) $request->input('keywords')) !== '' ? trim((string) $request->input('keywords')) : null,
+            isCsatEnabled:              !empty($request->input('is_csat_enabled')),
         );
     }
 }

@@ -174,6 +174,7 @@ class ServiceCatalogRepository
                 `sort_order`,
                 `default_service_center_id`,
                 `keywords`,
+                `is_csat_enabled`,
                 `created_at`,
                 `updated_at`
             ) VALUES (
@@ -194,6 +195,7 @@ class ServiceCatalogRepository
                 :sort_order,
                 :default_service_center_id,
                 :keywords,
+                :is_csat_enabled,
                 :created_at,
                 :updated_at
             )
@@ -217,6 +219,7 @@ class ServiceCatalogRepository
             ':sort_order'                   => $item->sortOrder,
             ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
+            ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
             ':created_at'                   => $item->createdAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
@@ -246,6 +249,7 @@ class ServiceCatalogRepository
                 `sort_order`                   = :sort_order,
                 `default_service_center_id`    = :default_service_center_id,
                 `keywords`                     = :keywords,
+                `is_csat_enabled`              = :is_csat_enabled,
                 `updated_at`                   = :updated_at
             WHERE `id` = :id
         ");
@@ -269,6 +273,7 @@ class ServiceCatalogRepository
             ':sort_order'                   => $item->sortOrder,
             ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
+            ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
     }
@@ -463,6 +468,7 @@ class ServiceCatalogRepository
             sortOrder:                  isset($row['sort_order']) ? (int) $row['sort_order'] : 100,
             defaultServiceCenterId:     isset($row['default_service_center_id']) ? (int) $row['default_service_center_id'] : null,
             keywords:                   isset($row['keywords']) && is_string($row['keywords']) ? $row['keywords'] : null,
+            isCsatEnabled:              (bool) ($row['is_csat_enabled'] ?? false),
         );
     }
 

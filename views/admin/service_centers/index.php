@@ -8,6 +8,15 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 ?>
 
+<?php if (isset($isGlobalCsatEnabled) && !$isGlobalCsatEnabled): ?>
+    <div class="card mb-md" style="background:#fffbeb;border:1px solid #fde68a;padding:0.75rem 1rem;">
+        <div style="display:flex;align-items:center;gap:0.5rem;font-size:0.88rem;color:#92400e;">
+            <?= svg_icon('warning', ['style' => 'width:18px;height:18px;color:#d97706;']) ?>
+            <span><strong>Hinweis:</strong> CSAT ist in den <a href="/admin/settings" style="color:#92400e;text-decoration:underline;">Systemeinstellungen</a> global deaktiviert.</span>
+        </div>
+    </div>
+<?php endif; ?>
+
 <div class="grid-admin-users">
     <!-- Linke Spalte: Bestehende Service-Center -->
     <section class="card">
@@ -72,6 +81,12 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                         <span class="badge" style="background:#ecfdf5;color:#065f46;">Aktiv</span>
                                     <?php else: ?>
                                         <span class="badge" style="background:#f3f4f6;color:#6b7280;">Inaktiv</span>
+                                    <?php endif; ?>
+
+                                    <?php if ($c->isCsatEnabled): ?>
+                                        <span class="badge" style="background:#fef3c7;color:#92400e;" title="CSAT-Feedback-Loop aktiv">
+                                            <?= svg_icon('star-filled', ['style' => 'width:12px;height:12px;']) ?> CSAT
+                                        </span>
                                     <?php endif; ?>
                                 </td>
                                 <td style="font-size:0.8rem;">
@@ -159,6 +174,18 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                     <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_active" value="1" checked>
                         <span>Aktivieren</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                        <input type="checkbox" name="is_csat_enabled" value="1">
+                        <div>
+                            <strong><?= svg_icon('star') ?> CSAT-Feedback für dieses Center aktivieren</strong>
+                            <div class="text-muted" style="font-size:0.8rem;">
+                                Sendet nach Lösung eine Zufriedenheitsumfrage an den Melder (Standard: inaktiv).
+                            </div>
+                        </div>
                     </label>
                 </div>
 
@@ -271,6 +298,18 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                     <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_active" value="1" <?= $c->isActive ? 'checked' : '' ?>>
                         <span>Aktiv</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                        <input type="checkbox" name="is_csat_enabled" value="1" <?= $c->isCsatEnabled ? 'checked' : '' ?>>
+                        <div>
+                            <strong><?= svg_icon('star') ?> CSAT-Feedback für dieses Center aktivieren</strong>
+                            <div class="text-muted" style="font-size:0.8rem;">
+                                Sendet nach Lösung eine Zufriedenheitsumfrage an den Melder.
+                            </div>
+                        </div>
                     </label>
                 </div>
 

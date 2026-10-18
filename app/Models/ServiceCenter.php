@@ -24,5 +24,6 @@ final readonly class ServiceCenter
         public ?DateTimeImmutable $updatedAt = null,
         public int $assignedAgentCount = 0,
         public int $openTicketCount = 0,
+        public bool $isCsatEnabled = false,
     ) {}
 }

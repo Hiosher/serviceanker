@@ -113,6 +113,7 @@ final readonly class ServiceCenterService
                     'contact_email'   => $dto->contactEmail,
                     'is_confidential' => $dto->isConfidential,
                     'is_active'       => $dto->isActive,
+                    'is_csat_enabled' => $dto->isCsatEnabled,
                     'agent_user_ids'  => $dto->agentUserIds,
                 ],
                 ipAddress:   $ipAddress,
@@ -166,6 +167,7 @@ final readonly class ServiceCenterService
                     'contact_email'   => $existing->contactEmail,
                     'is_confidential' => $existing->isConfidential,
                     'is_active'       => $existing->isActive,
+                    'is_csat_enabled' => $existing->isCsatEnabled,
                 ],
                 newValues:   [
                     'slug'            => $dto->slug,
@@ -175,6 +177,7 @@ final readonly class ServiceCenterService
                     'contact_email'   => $dto->contactEmail,
                     'is_confidential' => $dto->isConfidential,
                     'is_active'       => $dto->isActive,
+                    'is_csat_enabled' => $dto->isCsatEnabled,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,

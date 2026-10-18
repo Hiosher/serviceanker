@@ -240,6 +240,59 @@ class ReportingRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Lädt CSAT-Bewertungsdaten für den Export, aufgeschlüsselt nach Service-Center und Leistung.
+     *
+     * @param list<int>|null $allowedCenterIds
+     * @return list<array<string, mixed>>
+     */
+    public function findCsatFeedbackForExport(?string $startDate = null, ?string $endDate = null, ?array $allowedCenterIds = null): array
+    {
+        $sql = "
+            SELECT tf.id,
+                   t.ticket_number,
+                   t.title AS ticket_title,
+                   sc.name AS service_center_name,
+                   sci.name AS catalog_item_name,
+                   CONCAT(u.first_name, ' ', u.last_name) AS agent_name,
+                   tf.rating,
+                   tf.comment,
+                   tf.created_at AS invitation_created_at,
+                   tf.submitted_at
+            FROM `ticket_feedback` tf
+            JOIN `tickets` t ON tf.ticket_id = t.id
+            JOIN `service_centers` sc ON tf.service_center_id = sc.id
+            LEFT JOIN `service_catalog_items` sci ON tf.catalog_item_id = sci.id
+            LEFT JOIN `users` u ON tf.agent_id = u.id
+            WHERE tf.submitted_at IS NOT NULL
+        ";
+        $params = [];
+
+        if ($startDate !== null && $startDate !== '') {
+            $sql .= " AND tf.submitted_at >= :start_date";
+            $params[':start_date'] = $startDate . ' 00:00:00';
+        }
+        if ($endDate !== null && $endDate !== '') {
+            $sql .= " AND tf.submitted_at <= :end_date";
+            $params[':end_date'] = $endDate . ' 23:59:59';
+        }
+
+        if ($allowedCenterIds !== null) {
+            if (empty($allowedCenterIds)) {
+                return [];
+            }
+            $placeholders = implode(',', array_map('intval', $allowedCenterIds));
+            $sql .= " AND tf.service_center_id IN ({$placeholders})";
+        }
+
+        $sql .= " ORDER BY tf.submitted_at DESC LIMIT 5000";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     // =========================================================================
     // DSGVO-Pseudonymisierungs-Routinen (Datenbankoperationen)
     // =========================================================================
@@ -322,6 +375,14 @@ class ReportingRepository
         $this->pdo->prepare("
             UPDATE `ticket_comments`
             SET `body` = '[DSGVO-Bereinigt]'
+            WHERE `ticket_id` = :id
+        ")->execute([':id' => $ticketId]);
+
+        // Auch CSAT-Kundenfeedback des Tickets pseudonymisieren (Freitextkommentar & IP entfernen, Bewertung bleibt für Metriken erhalten)
+        $this->pdo->prepare("
+            UPDATE `ticket_feedback`
+            SET `comment` = NULL,
+                `ip_address_pseudonymized` = NULL
             WHERE `ticket_id` = :id
         ")->execute([':id' => $ticketId]);
     }

@@ -125,6 +125,7 @@ final readonly class TemplateManagementService
             sortOrder:                  $dto->sortOrder,
             defaultServiceCenterId:     $dto->defaultServiceCenterId,
             keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
+            isCsatEnabled:              $dto->isCsatEnabled,
         );
 
         $this->pdo->beginTransaction();
@@ -152,6 +153,7 @@ final readonly class TemplateManagementService
                 sortOrder:                  $itemToInsert->sortOrder,
                 defaultServiceCenterId:     $itemToInsert->defaultServiceCenterId,
                 keywords:                   $itemToInsert->keywords,
+                isCsatEnabled:              $itemToInsert->isCsatEnabled,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -226,6 +228,7 @@ final readonly class TemplateManagementService
             sortOrder:                  $dto->sortOrder,
             defaultServiceCenterId:     $dto->defaultServiceCenterId,
             keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
+            isCsatEnabled:              $dto->isCsatEnabled,
         );
 
         $this->pdo->beginTransaction();
@@ -457,6 +460,7 @@ final readonly class TemplateManagementService
             'sort_order'                   => $item->sortOrder,
             'default_service_center_id'    => $item->defaultServiceCenterId,
             'keywords'                     => $item->keywords,
+            'is_csat_enabled'              => $item->isCsatEnabled,
         ];
     }
 }

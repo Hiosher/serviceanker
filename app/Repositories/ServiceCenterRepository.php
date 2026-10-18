@@ -199,10 +199,10 @@ class ServiceCenterRepository
         $stmt = $this->pdo->prepare("
             INSERT INTO `service_centers` (
                 `slug`, `code_prefix`, `name`, `description`, `contact_email`,
-                `default_sla_profile_id`, `is_confidential`, `is_active`, `created_at`, `updated_at`
+                `default_sla_profile_id`, `is_confidential`, `is_active`, `is_csat_enabled`, `created_at`, `updated_at`
             ) VALUES (
                 :slug, :code_prefix, :name, :description, :contact_email,
-                :default_sla_profile_id, :is_confidential, :is_active, :created_at, :updated_at
+                :default_sla_profile_id, :is_confidential, :is_active, :is_csat_enabled, :created_at, :updated_at
             )
         ");
 
@@ -215,6 +215,7 @@ class ServiceCenterRepository
             ':default_sla_profile_id' => $dto->defaultSlaProfileId,
             ':is_confidential'        => $dto->isConfidential ? 1 : 0,
             ':is_active'              => $dto->isActive ? 1 : 0,
+            ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
             ':created_at'             => $nowStr,
             ':updated_at'             => $nowStr,
         ]);
@@ -240,6 +241,7 @@ class ServiceCenterRepository
                 `default_sla_profile_id` = :default_sla_profile_id,
                 `is_confidential`        = :is_confidential,
                 `is_active`              = :is_active,
+                `is_csat_enabled`        = :is_csat_enabled,
                 `updated_at`             = :updated_at
             WHERE `id` = :id
         ");
@@ -254,6 +256,7 @@ class ServiceCenterRepository
             ':default_sla_profile_id' => $dto->defaultSlaProfileId,
             ':is_confidential'        => $dto->isConfidential ? 1 : 0,
             ':is_active'              => $dto->isActive ? 1 : 0,
+            ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
             ':updated_at'             => $nowStr,
         ]);
     }
@@ -298,6 +301,7 @@ class ServiceCenterRepository
             updatedAt:           new DateTimeImmutable((string) $row['updated_at'], $this->utc),
             assignedAgentCount:  isset($row['assigned_count']) ? (int) $row['assigned_count'] : 0,
             openTicketCount:     isset($row['open_ticket_count']) ? (int) $row['open_ticket_count'] : 0,
+            isCsatEnabled:       (bool) ($row['is_csat_enabled'] ?? false),
         );
     }
 }

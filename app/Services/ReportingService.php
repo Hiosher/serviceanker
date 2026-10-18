@@ -54,6 +54,9 @@ final readonly class ReportingService
         if ($dto->reportType === ReportType::AUDIT_COMPLIANCE) {
             $rows = $this->reportingRepository->findAuditLogsForExport($dto->startDate, $dto->endDate);
             $filename = "audit_compliance_export_{$timestamp}";
+        } elseif ($dto->reportType === ReportType::CSAT_FEEDBACK) {
+            $rows = $this->reportingRepository->findCsatFeedbackForExport($dto->startDate, $dto->endDate);
+            $filename = "csat_feedback_export_{$timestamp}";
         } else {
             $rows = $this->reportingRepository->findTicketsForExport($dto->startDate, $dto->endDate);
             $filename = "itsm_report_{$dto->reportType->value}_{$timestamp}";

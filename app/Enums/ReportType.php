@@ -9,6 +9,7 @@ enum ReportType: string
     case SLA_PERFORMANCE  = 'sla_performance';
     case TICKET_VOLUME    = 'ticket_volume';
     case AUDIT_COMPLIANCE = 'audit_compliance';
+    case CSAT_FEEDBACK    = 'csat_feedback';
 
     public function label(): string
     {
@@ -17,6 +18,7 @@ enum ReportType: string
             self::SLA_PERFORMANCE  => 'SLA-Erfüllungsgrad & Reaktionszeiten',
             self::TICKET_VOLUME    => 'Ticketaufkommen & Backlog-Entwicklung',
             self::AUDIT_COMPLIANCE => 'Revisions- & Compliance-Audit-Trail',
+            self::CSAT_FEEDBACK    => 'Zufriedenheit & Service-Feedback (CSAT)',
         };
     }
 }

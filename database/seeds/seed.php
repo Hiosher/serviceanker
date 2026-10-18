@@ -160,6 +160,8 @@ try {
         ['slug' => 'deflection.use',           'module' => 'deflection', 'description' => 'Intelligente Einstiegssuche und Ticket-Deflection nutzen'],
         ['slug' => 'deflection.view',          'module' => 'deflection', 'description' => 'Statistiken und Logs zur Ticket-Deflection einsehen'],
         ['slug' => 'ticket.email.send',        'module' => 'ticket',     'description' => 'Erlaubt das Verfassen und Versenden von E-Mails aus Incidents und Requests an Melder und Dritte.'],
+        ['slug' => 'csat.manage',              'module' => 'admin',      'description' => 'CSAT-Umfragen, globale Einstellungen und Fragebögen verwalten'],
+        ['slug' => 'csat.view',                'module' => 'audit',      'description' => 'CSAT-KPIs, Feedback-Ergebnisse und Zufriedenheitsberichte einsehen'],
     ];
 
     $stmtPerm = $pdo->prepare("

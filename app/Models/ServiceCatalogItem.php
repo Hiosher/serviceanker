@@ -44,5 +44,6 @@ final readonly class ServiceCatalogItem
         public int $sortOrder = 100,
         public ?int $defaultServiceCenterId = null,
         public ?string $keywords = null,
+        public bool $isCsatEnabled = false,
     ) {}
 }

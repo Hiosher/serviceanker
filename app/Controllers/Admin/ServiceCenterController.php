@@ -22,6 +22,7 @@ final readonly class ServiceCenterController
     public function __construct(
         private ServiceCenterService $serviceCenterService,
         private UserRepository $userRepository,
+        private \App\Repositories\CsatRepository $csatRepository,
     ) {}
 
     public function index(Request $request): void
@@ -35,11 +36,14 @@ final readonly class ServiceCenterController
             $assignedMap[$center->id] = $this->serviceCenterService->getAssignedUserIds($center->id);
         }
 
+        $isGlobalCsatEnabled = $this->csatRepository->getCsatSettings()->enabled;
+
         View::render('admin/service_centers/index', [
-            'pageTitle'   => 'Service-Center verwalten (ESM) – ServiceAnker',
-            'centers'     => $centers,
-            'staffUsers'  => $staffUsers,
-            'assignedMap' => $assignedMap,
+            'pageTitle'           => 'Service-Center verwalten (ESM) – ServiceAnker',
+            'centers'             => $centers,
+            'staffUsers'          => $staffUsers,
+            'assignedMap'         => $assignedMap,
+            'isGlobalCsatEnabled' => $isGlobalCsatEnabled,
         ]);
     }
 
@@ -63,6 +67,7 @@ final readonly class ServiceCenterController
             defaultSlaProfileId: null,
             isConfidential:      (bool) $request->input('is_confidential', false),
             isActive:            (bool) $request->input('is_active', true),
+            isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
             agentUserIds:        $agentUserIds,
             primaryUserId:       $primaryUserId,
         );
@@ -100,6 +105,7 @@ final readonly class ServiceCenterController
             defaultSlaProfileId: null,
             isConfidential:      (bool) $request->input('is_confidential', false),
             isActive:            (bool) $request->input('is_active', true),
+            isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
         );
 
         try {

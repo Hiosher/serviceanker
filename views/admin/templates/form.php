@@ -124,6 +124,11 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
                         <span>Genehmigung erforderlich</span>
                     </label>
                 </div>
+
+                <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
+                    <input type="checkbox" name="is_csat_enabled" value="1" <?= ($item?->isCsatEnabled ?? false) ? 'checked' : '' ?>>
+                    <span>CSAT-Feedback für diese Leistung anfordern</span>
+                </label>
             </div>
         </fieldset>
 

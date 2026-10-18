@@ -21,6 +21,7 @@ final readonly class SaveServiceCenterDto
         public ?int $defaultSlaProfileId = null,
         public bool $isConfidential = false,
         public bool $isActive = true,
+        public bool $isCsatEnabled = false,
         public array $agentUserIds = [],
         public ?int $primaryUserId = null,
     ) {}

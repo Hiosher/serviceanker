@@ -1,6 +1,6 @@
 # [F-008] Customer Satisfaction (CSAT) & Service-Feedback-Loop
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Umgesetzt
 * **ITIL v4 Practice:** Continual Improvement, Service Desk
 * **Verwandte Features:** [`F-001 (Ticket- & Katalog-Vorlagen über WebGUI)`](001-ticket-templates-webgui.md), [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md), [`F-006 (Mail-Administration)`](006-mail-administration-and-monitor.md)
 
