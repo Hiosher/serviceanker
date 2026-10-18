@@ -28,8 +28,8 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
     && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
     && sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
 
-# 4. PHP-Konfiguration (UTC als Standard gemäß Architekturregel 6)
-RUN printf "date.timezone = UTC\ndisplay_errors = On\nerror_reporting = E_ALL\nupload_max_filesize = 20M\npost_max_size = 25M\n" \
+# 4. PHP-Konfiguration (UTC als Standard gemäß Architekturregel 6, display_errors standardmäßig Off)
+RUN printf "date.timezone = UTC\ndisplay_errors = Off\nerror_reporting = E_ALL\nupload_max_filesize = 20M\npost_max_size = 25M\n" \
     > /usr/local/etc/php/conf.d/serviceanker.ini
 
 # 5. Automatischer Entrypoint für Zero-Touch-Deployment (Migrationen, Seeds, Storage-Rechte & Worker-Modus)
@@ -40,6 +40,17 @@ set -e
 if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
     cp /var/www/html/.env.example /var/www/html/.env
 fi
+
+# Dynamische PHP-Konfiguration anhand APP_ENV / DISPLAY_ERRORS
+PHP_DISP="${DISPLAY_ERRORS}"
+if [ -z "$PHP_DISP" ]; then
+    if [ "${APP_ENV:-production}" = "production" ]; then
+        PHP_DISP="Off"
+    else
+        PHP_DISP="On"
+    fi
+fi
+sed -i "s/^display_errors = .*/display_errors = ${PHP_DISP}/" /usr/local/etc/php/conf.d/serviceanker.ini 2>/dev/null || true
 
 # Storage-Ordner sicherstellen & Schreibrechte für www-data vergeben
 mkdir -p /var/www/html/storage/attachments \

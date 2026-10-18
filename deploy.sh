@@ -61,9 +61,7 @@ find_free_port() {
     echo "$port"
 }
 
-# ---------------------------------------------------------
-# ANFORDERUNG 1: Ports prüfen, Änderung vorschlagen oder Abbruch
-# ---------------------------------------------------------
+# Port prüfen und bei Konflikt Auswahl anbieten
 check_and_configure_port() {
     local var_name="$1"
     local label="$2"
@@ -111,58 +109,136 @@ check_and_configure_port() {
     fi
 }
 
-echo "🔍 [1/3] Prüfe Host-Ports..."
-check_and_configure_port "APP_PORT" "Web-App" 8080
-check_and_configure_port "DB_EXTERNAL_PORT" "MySQL extern" 3306
-check_and_configure_port "PMA_PORT" "phpMyAdmin" 8081
-check_and_configure_port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
-check_and_configure_port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
-echo "✅ Alle benötigten Ports sind frei und vorkonfiguriert."
+prompt_new_password() {
+    while true; do
+        read -r -s -p "Neues DB-Passwort eingeben: " new_pw
+        echo ""
+        read -r -s -p "Passwort bestätigen: " new_pw_confirm
+        echo ""
+
+        if [ -z "$new_pw" ]; then
+            echo "⚠️  Passwort darf nicht leer sein. Bitte erneut versuchen."
+        elif [ "$new_pw" = "secret_password" ]; then
+            echo "⚠️  Das Standard-Passwort 'secret_password' darf im Produktivbetrieb nicht verwendet werden!"
+        elif [ "$new_pw" != "$new_pw_confirm" ]; then
+            echo "❌ Passwörter stimmen nicht überein. Bitte erneut versuchen."
+        else
+            set_env_var "DB_PASSWORD" "$new_pw"
+            set_env_var "DB_ROOT_PASSWORD" "${new_pw}_root"
+            echo "✅ Datenbank-Passwort in ${ENV_FILE} aktualisiert."
+            break
+        fi
+    done
+}
 
 # ---------------------------------------------------------
-# ANFORDERUNG 2: Abfrage Datenbank-Passwort
+# SCHRITT 1: Einsatzmodus wählen (Produktion vs. Entwicklung)
 # ---------------------------------------------------------
 echo ""
-echo "🔐 [2/3] Datenbank-Sicherheit"
-current_pw=$(get_env_var "DB_PASSWORD" "secret_password")
+echo "🎯 [1/4] Einsatzmodus wählen:"
+echo "   [1] Produktivbetrieb (Standard – gehärtet, ohne Dev-Tools)"
+echo "   [2] Entwicklungsumgebung (inkl. phpMyAdmin, Mailpit & Debugging)"
 
 if [ -t 0 ]; then
-    echo "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$current_pw')"
-    echo "   [1] Mit Vorgabe fortfahren (Standard)"
-    echo "   [2] Neues Passwort vergeben"
-    read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
-    pw_choice="${pw_choice:-1}"
-
-    if [ "$pw_choice" = "2" ]; then
-        while true; do
-            read -r -s -p "Neues DB-Passwort eingeben: " new_pw
-            echo ""
-            read -r -s -p "Passwort bestätigen: " new_pw_confirm
-            echo ""
-
-            if [ -z "$new_pw" ]; then
-                echo "⚠️  Passwort darf nicht leer sein. Bitte erneut versuchen."
-            elif [ "$new_pw" != "$new_pw_confirm" ]; then
-                echo "❌ Passwörter stimmen nicht überein. Bitte erneut versuchen."
-            else
-                set_env_var "DB_PASSWORD" "$new_pw"
-                set_env_var "DB_ROOT_PASSWORD" "${new_pw}_root"
-                echo "✅ Datenbank-Passwort in ${ENV_FILE} aktualisiert."
-                break
-            fi
-        done
-    else
-        echo "-> Vorgabe-Passwort wird beibehalten."
-    fi
+    read -r -p "Auswahl [1/2] (Standard: 1): " deploy_mode
+    deploy_mode="${deploy_mode:-1}"
 else
-    echo "-> Nicht-interaktiver Modus: Vorgabe-Passwort wird beibehalten."
+    echo "-> Nicht-interaktiver Modus: Standard [1] Produktivbetrieb gewählt."
+    deploy_mode="1"
+fi
+
+if [ "$deploy_mode" = "2" ]; then
+    echo "-> Entwicklungsmodus aktiviert."
+    set_env_var "APP_ENV" "local"
+    set_env_var "APP_DEBUG" "true"
+    set_env_var "DISPLAY_ERRORS" "On"
+    set_env_var "COMPOSE_PROFILES" "dev"
+    IS_DEV=true
+else
+    echo "-> Produktivbetrieb aktiviert (gehärtet, Dev-Tools deaktiviert)."
+    set_env_var "APP_ENV" "production"
+    set_env_var "APP_DEBUG" "false"
+    set_env_var "DISPLAY_ERRORS" "Off"
+    set_env_var "COMPOSE_PROFILES" ""
+    IS_DEV=false
 fi
 
 # ---------------------------------------------------------
-# 3. Docker Compose starten
+# SCHRITT 2: Ports prüfen
 # ---------------------------------------------------------
 echo ""
-echo "🚀 [3/3] Starte Container mit Docker Compose..."
+echo "🔍 [2/4] Prüfe Host-Ports..."
+check_and_configure_port "APP_PORT" "Web-App" 8080
+
+if [ "$IS_DEV" = "true" ]; then
+    check_and_configure_port "DB_EXTERNAL_PORT" "MySQL extern" 3306
+    check_and_configure_port "PMA_PORT" "phpMyAdmin" 8081
+    check_and_configure_port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
+    check_and_configure_port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
+else
+    # Im Produktivbetrieb: MySQL an 127.0.0.1 binden
+    set_env_var "DB_BIND_IP" "127.0.0.1"
+    check_and_configure_port "DB_EXTERNAL_PORT" "MySQL lokal (127.0.0.1)" 3306
+fi
+echo "✅ Alle benötigten Ports sind frei und konfiguriert."
+
+# ---------------------------------------------------------
+# SCHRITT 3: Datenbank-Sicherheit
+# ---------------------------------------------------------
+echo ""
+echo "🔐 [3/4] Datenbank-Sicherheit"
+current_pw=$(get_env_var "DB_PASSWORD" "secret_password")
+
+if [ "$IS_DEV" = "false" ]; then
+    # Produktivbetrieb: Standardpasswort ablehnen
+    if [ "$current_pw" = "secret_password" ] || [ -z "$current_pw" ]; then
+        echo "⚠️  Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!"
+        if [ -t 0 ]; then
+            prompt_new_password
+        else
+            echo "❌ Abbruch: Im nicht-interaktiven Produktivmodus muss DB_PASSWORD in ${ENV_FILE} vorkonfiguriert sein."
+            exit 1
+        fi
+    else
+        if [ -t 0 ]; then
+            echo "Aktuelles DB-Passwort ist bereits gesetzt."
+            echo "   [1] Bestehendes Passwort beibehalten (Standard)"
+            echo "   [2] Neues Passwort vergeben"
+            read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
+            pw_choice="${pw_choice:-1}"
+            if [ "$pw_choice" = "2" ]; then
+                prompt_new_password
+            else
+                echo "-> Bestehendes Passwort wird beibehalten."
+            fi
+        else
+            echo "-> Nicht-interaktiver Modus: Bestehendes Passwort wird beibehalten."
+        fi
+    fi
+else
+    # Entwicklungsmodus
+    if [ -t 0 ]; then
+        echo "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$current_pw')"
+        echo "   [1] Mit Vorgabe fortfahren (Standard)"
+        echo "   [2] Neues Passwort vergeben"
+        read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
+        pw_choice="${pw_choice:-1}"
+
+        if [ "$pw_choice" = "2" ]; then
+            prompt_new_password
+        else
+            echo "-> Vorgabe-Passwort wird beibehalten."
+        fi
+    else
+        echo "-> Nicht-interaktiver Modus: Vorgabe-Passwort wird beibehalten."
+    fi
+fi
+
+# ---------------------------------------------------------
+# SCHRITT 4: Docker Compose starten
+# ---------------------------------------------------------
+echo ""
+echo "🚀 [4/4] Starte Container mit Docker Compose..."
 docker compose down --remove-orphans >/dev/null 2>&1 || true
 docker compose up -d --build
 
@@ -178,7 +254,15 @@ echo "=================================================="
 echo "🎉 ServiceAnker erfolgreich gestartet!"
 echo "=================================================="
 echo "🌐 Web-App:        http://localhost:${APP_P}"
-echo "🐬 phpMyAdmin:     http://localhost:${PMA_P}"
-echo "✉️  Mailpit:        http://localhost:${MAIL_P}"
-echo "🗄️  MySQL (extern): localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})"
+
+if [ "$IS_DEV" = "true" ]; then
+    echo "🐬 phpMyAdmin:     http://localhost:${PMA_P}"
+    echo "✉️  Mailpit:        http://localhost:${MAIL_P}"
+    echo "🗄️  MySQL (extern): localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})"
+    echo "🛠️  Modus:          Entwicklung (Debug aktiv, Dev-Tools online)"
+else
+    echo "🔒 Modus:          Produktivbetrieb (gehärtet, display_errors=Off)"
+    echo "🛡️  Dev-Tools:      Deaktiviert (phpMyAdmin & Mailpit offline)"
+    echo "🗄️  MySQL:          Lokal gebunden (127.0.0.1:${DB_P})"
+fi
 echo "=================================================="

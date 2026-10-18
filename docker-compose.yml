@@ -15,6 +15,9 @@ services:
         required: false
     environment:
       CONTAINER_ROLE: app
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      DISPLAY_ERRORS: ${DISPLAY_ERRORS:-Off}
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
       AUTO_SEED: ${AUTO_SEED:-true}
       DB_HOST: db
@@ -22,8 +25,8 @@ services:
       DB_DATABASE: ${DB_DATABASE:-serviceanker}
       DB_USERNAME: ${DB_USERNAME:-serviceanker_user}
       DB_PASSWORD: ${DB_PASSWORD:-secret_password}
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
     depends_on:
       db:
         condition: service_healthy
@@ -42,14 +45,15 @@ services:
         required: false
     environment:
       CONTAINER_ROLE: worker
+      APP_ENV: ${APP_ENV:-production}
       WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-60}
       DB_HOST: db
       DB_PORT: 3306
       DB_DATABASE: ${DB_DATABASE:-serviceanker}
       DB_USERNAME: ${DB_USERNAME:-serviceanker_user}
       DB_PASSWORD: ${DB_PASSWORD:-secret_password}
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
     depends_on:
       db:
         condition: service_healthy
@@ -63,7 +67,7 @@ services:
     container_name: serviceanker_db
     restart: unless-stopped
     ports:
-      - "${DB_EXTERNAL_PORT:-3306}:3306"
+      - "${DB_BIND_IP:-127.0.0.1}:${DB_EXTERNAL_PORT:-3306}:3306"
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-serviceanker}
       MYSQL_USER: ${DB_USERNAME:-serviceanker_user}
@@ -82,7 +86,7 @@ services:
       timeout: 5s
       retries: 10
 
-  # 4. Mailpit (Lokaler SMTP-Fänger & Webmail-UI für Ticket-Benachrichtigungen)
+  # 4. Mailpit (Lokaler SMTP-Fänger & Webmail-UI für Ticket-Benachrichtigungen) – Dev-Tool
   mailpit:
     image: axllent/mailpit:latest
     container_name: serviceanker_mail
@@ -90,8 +94,10 @@ services:
     ports:
       - "${MAILPIT_UI_PORT:-8025}:8025"   # Web-Oberfläche unter http://localhost:8025
       - "${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP-Port
+    profiles:
+      - dev
 
-  # 5. phpMyAdmin (Web-basierte MySQL-Datenbankverwaltung)
+  # 5. phpMyAdmin (Web-basierte MySQL-Datenbankverwaltung) – Dev-Tool
   phpmyadmin:
     image: phpmyadmin:latest
     container_name: serviceanker_pma
@@ -105,6 +111,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    profiles:
+      - dev
 
 volumes:
   db_data:

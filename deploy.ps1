@@ -60,9 +60,6 @@ function Find-FreePort($startPort) {
     return $p
 }
 
-# ---------------------------------------------------------
-# ANFORDERUNG 1: Ports prüfen, Änderung vorschlagen oder Abbruch
-# ---------------------------------------------------------
 function Check-Port($varName, $label, $defaultPort) {
     $currPort = [int](Get-EnvVar $varName $defaultPort)
     if (Test-PortInUse $currPort) {
@@ -97,26 +94,7 @@ function Check-Port($varName, $label, $defaultPort) {
     }
 }
 
-Write-Host "🔍 [1/3] Prüfe Host-Ports..." -ForegroundColor Cyan
-Check-Port "APP_PORT" "Web-App" 8080
-Check-Port "DB_EXTERNAL_PORT" "MySQL extern" 3306
-Check-Port "PMA_PORT" "phpMyAdmin" 8081
-Check-Port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
-Check-Port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
-Write-Host "✅ Alle Ports sind frei und vorkonfiguriert." -ForegroundColor Green
-
-# ---------------------------------------------------------
-# ANFORDERUNG 2: Abfrage Datenbank-Passwort
-# ---------------------------------------------------------
-Write-Host ""
-Write-Host "🔐 [2/3] Datenbank-Sicherheit" -ForegroundColor Cyan
-$currPw = Get-EnvVar "DB_PASSWORD" "secret_password"
-Write-Host "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$currPw')"
-Write-Host "   [1] Mit Vorgabe fortfahren (Standard)"
-Write-Host "   [2] Neues Passwort vergeben"
-$pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
-
-if ($pwChoice -eq "2") {
+function Prompt-NewPassword {
     while ($true) {
         $sec1 = Read-Host "Neues DB-Passwort eingeben" -AsSecureString
         $newPw = [System.Net.NetworkCredential]::new("", $sec1).Password
@@ -125,6 +103,8 @@ if ($pwChoice -eq "2") {
 
         if ([string]::IsNullOrWhiteSpace($newPw)) {
             Write-Host "⚠️  Passwort darf nicht leer sein! Bitte erneut versuchen." -ForegroundColor Yellow
+        } elseif ($newPw -eq "secret_password") {
+            Write-Host "⚠️  Das Standard-Passwort 'secret_password' darf im Produktivbetrieb nicht verwendet werden!" -ForegroundColor Yellow
         } elseif ($newPw -ne $confirmPw) {
             Write-Host "❌ Passwörter stimmen nicht überein! Bitte erneut versuchen." -ForegroundColor Red
         } else {
@@ -134,15 +114,93 @@ if ($pwChoice -eq "2") {
             break
         }
     }
-} else {
-    Write-Host "-> Vorgabe-Passwort wird beibehalten."
 }
 
 # ---------------------------------------------------------
-# 3. Docker Compose starten
+# SCHRITT 1: Einsatzmodus wählen
 # ---------------------------------------------------------
 Write-Host ""
-Write-Host "🚀 [3/3] Starte Container mit Docker Compose..." -ForegroundColor Cyan
+Write-Host "🎯 [1/4] Einsatzmodus wählen:" -ForegroundColor Cyan
+Write-Host "   [1] Produktivbetrieb (Standard – gehärtet, ohne Dev-Tools)"
+Write-Host "   [2] Entwicklungsumgebung (inkl. phpMyAdmin, Mailpit & Debugging)"
+$modeChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
+if ([string]::IsNullOrWhiteSpace($modeChoice)) { $modeChoice = "1" }
+
+$isDev = $false
+if ($modeChoice -eq "2") {
+    Write-Host "-> Entwicklungsmodus aktiviert." -ForegroundColor Green
+    Set-EnvVar "APP_ENV" "local"
+    Set-EnvVar "APP_DEBUG" "true"
+    Set-EnvVar "DISPLAY_ERRORS" "On"
+    Set-EnvVar "COMPOSE_PROFILES" "dev"
+    $isDev = $true
+} else {
+    Write-Host "-> Produktivbetrieb aktiviert (gehärtet, Dev-Tools deaktiviert)." -ForegroundColor Green
+    Set-EnvVar "APP_ENV" "production"
+    Set-EnvVar "APP_DEBUG" "false"
+    Set-EnvVar "DISPLAY_ERRORS" "Off"
+    Set-EnvVar "COMPOSE_PROFILES" ""
+    $isDev = $false
+}
+
+# ---------------------------------------------------------
+# SCHRITT 2: Ports prüfen
+# ---------------------------------------------------------
+Write-Host ""
+Write-Host "🔍 [2/4] Prüfe Host-Ports..." -ForegroundColor Cyan
+Check-Port "APP_PORT" "Web-App" 8080
+
+if ($isDev) {
+    Check-Port "DB_EXTERNAL_PORT" "MySQL extern" 3306
+    Check-Port "PMA_PORT" "phpMyAdmin" 8081
+    Check-Port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
+    Check-Port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
+} else {
+    Set-EnvVar "DB_BIND_IP" "127.0.0.1"
+    Check-Port "DB_EXTERNAL_PORT" "MySQL lokal (127.0.0.1)" 3306
+}
+Write-Host "✅ Alle benötigten Ports sind frei und vorkonfiguriert." -ForegroundColor Green
+
+# ---------------------------------------------------------
+# SCHRITT 3: Datenbank-Sicherheit
+# ---------------------------------------------------------
+Write-Host ""
+Write-Host "🔐 [3/4] Datenbank-Sicherheit" -ForegroundColor Cyan
+$currPw = Get-EnvVar "DB_PASSWORD" "secret_password"
+
+if (-not $isDev) {
+    if ($currPw -eq "secret_password" -or [string]::IsNullOrWhiteSpace($currPw)) {
+        Write-Host "⚠️  Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!" -ForegroundColor Yellow
+        Prompt-NewPassword
+    } else {
+        Write-Host "Aktuelles DB-Passwort ist bereits gesetzt."
+        Write-Host "   [1] Bestehendes Passwort beibehalten (Standard)"
+        Write-Host "   [2] Neues Passwort vergeben"
+        $pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
+        if ($pwChoice -eq "2") {
+            Prompt-NewPassword
+        } else {
+            Write-Host "-> Bestehendes Passwort wird beibehalten."
+        }
+    }
+} else {
+    Write-Host "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$currPw')"
+    Write-Host "   [1] Mit Vorgabe fortfahren (Standard)"
+    Write-Host "   [2] Neues Passwort vergeben"
+    $pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
+
+    if ($pwChoice -eq "2") {
+        Prompt-NewPassword
+    } else {
+        Write-Host "-> Vorgabe-Passwort wird beibehalten."
+    }
+}
+
+# ---------------------------------------------------------
+# SCHRITT 4: Docker Compose starten
+# ---------------------------------------------------------
+Write-Host ""
+Write-Host "🚀 [4/4] Starte Container mit Docker Compose..." -ForegroundColor Cyan
 docker compose down --remove-orphans 2>$null
 docker compose up -d --build
 
@@ -158,7 +216,15 @@ Write-Host "==================================================" -ForegroundColor
 Write-Host "🎉 ServiceAnker erfolgreich gestartet!" -ForegroundColor Green
 Write-Host "==================================================" -ForegroundColor Green
 Write-Host "🌐 Web-App:        http://localhost:$appP"
-Write-Host "🐬 phpMyAdmin:     http://localhost:$pmaP"
-Write-Host "✉️  Mailpit:        http://localhost:$mailP"
-Write-Host "🗄️  MySQL (extern): localhost:$dbP (DB: $dbName, User: $dbUser)"
+
+if ($isDev) {
+    Write-Host "🐬 phpMyAdmin:     http://localhost:$pmaP"
+    Write-Host "✉️  Mailpit:        http://localhost:$mailP"
+    Write-Host "🗄️  MySQL (extern): localhost:$dbP (DB: $dbName, User: $dbUser)"
+    Write-Host "🛠️  Modus:          Entwicklung (Debug aktiv, Dev-Tools online)"
+} else {
+    Write-Host "🔒 Modus:          Produktivbetrieb (gehärtet, display_errors=Off)"
+    Write-Host "🛡️  Dev-Tools:      Deaktiviert (phpMyAdmin & Mailpit offline)"
+    Write-Host "🗄️  MySQL:          Lokal gebunden (127.0.0.1:$dbP)"
+}
 Write-Host "=================================================="

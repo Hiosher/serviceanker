@@ -1,0 +1,35 @@
+# Git & Version Control
+.git/
+.gitignore
+.gitattributes
+.dockerignore
+
+# Dokumentation & interne Richtlinien
+docs/
+GEMINI.md
+
+# Tests & Dev-Tooling
+tests/
+.phpunit.result.cache
+.phpunit.cache/
+
+# Lokale Konfiguration & Laufzeitdaten
+.env
+.env.*
+!.env.example
+storage/attachments/*
+!storage/attachments/.gitkeep
+storage/exports/*
+!storage/exports/.gitkeep
+storage/logs/*
+!storage/logs/.gitkeep
+storage/*.lock
+
+# Editor & OS Artefakte
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
