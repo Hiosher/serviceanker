@@ -84,6 +84,9 @@ Controller sind schlanke Vermittler: Sie prüfen Berechtigungen (RBAC & CSRF), v
 }
 ```
 
+* **Globale Sicherheits-Header & gehärtete Cookies:**
+  Jeder HTTP-Response muss über die globale Middleware-Pipeline mit zentralen Schutzheadern (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`) ausgeliefert werden. Session-Cookies (`Session::start()`) tragen ausnahmslos die Schutzattribute `HttpOnly`, `SameSite=Strict` und in Produktions- bzw. HTTPS-Umgebungen `Secure`.
+
 ---
 
 ## 5. Transaktionsgrenzen & Revisionssicherheit (Audit-Trail-Zwang)
@@ -93,6 +96,8 @@ Um die geforderte Revisionssicherheit (Append-Only Audit-Log) zu garantieren, ge
 * **Transaktionshoheit im Service-Layer:** `beginTransaction()`, `commit()` und `rollBack()` dürfen **ausschließlich im Service-Layer** aufgerufen werden – niemals innerhalb einzelner Repository-Methoden oder im Controller.
 * **Atomare Ausführung mit Audit-Log:** Jede relevante Änderung an einem Ticket, Asset oder Workflow (Statuswechsel, Prioritätsänderung, Zuweisung, SLA-Pause, Freigabe) muss **in derselben Datenbank-Transaktion** wie der zugehörige Eintrag im `AuditLogRepository` gespeichert werden. Schlägt das Schreiben des Audit-Logs fehl, muss die gesamte Transaktion per `rollBack()` verworfen werden.
 * **Append-Only für `AuditLogRepository`:** Das `AuditLogRepository` darf ausschließlich `insert()`- und Lese-Methoden implementieren. `UPDATE`- oder `DELETE`-Operationen auf der Audit-Log-Tabelle sind architektonisch (und idealerweise auch über DB-Rechte) ausgeschlossen.
+* **Geheimnisschutz im Audit-Trail (Schutz vor Credential-Leaks):** In `old_values` und `new_values` des `AuditLogRepository` dürfen **niemals** Passwörter, kryptografische Hashes, private Schlüssel oder Session-Tokens im Klartext protokolliert werden. Modifizierte Geheimnisse werden im Log maskiert (z. B. `[GEÄNDERT]`) oder rein über Metadaten/Fingerprints erfasst.
+* **Schutz vor administrativem Lockout (Self-Lockout-Prevention):** Im Service-Layer (`UserService`, `RoleService`) muss softwareseitig strikt garantiert sein, dass der letzte aktive Systemadministrator weder gelöscht, deaktiviert noch in seinen Administrationsrechten degradiert werden kann.
 
 ---
 
@@ -115,10 +120,16 @@ Der `EventDispatcher` entkoppelt Kernprozesse (z. B. `TicketStatusChangedEvent`)
 
 ---
 
-## 8. Sicherheit in Views & Dateianhängen (Security by Design)
+## 8. Sicherheit in Views, Ein-/Ausgaben & Dateianhängen (Security by Design)
 
 * **Logikfreie Views:** View-Templates dürfen weder SQL-Abfragen absetzen noch Services oder Repositories aufrufen. Sie rendern ausschließlich die vom Controller übergebenen View-Daten.
 * **Konsequentes Output-Escaping (XSS-Schutz):** Jede dynamische Ausgabe in HTML-Templates muss über einen zentralen Escaping-Helper (`e($value)` $\rightarrow$ `htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`) ausgegeben werden.
+* **Kontextsensitives Escaping im JavaScript-Kontext:**
+  `e($value)` schützt ausschließlich im regulären HTML-Body-Kontext. Bei der Ausgabe dynamischer Daten innerhalb von HTML-Event-Attributen (`onclick`, `onsubmit`) oder in `<script>`-Blöcken muss auf `data-*`-Attribute mit nativem `addEventListener` ausgewichen werden, oder es ist `e(addslashes($value))` bzw. `json_encode($val, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)` zu verwenden.
+* **Schutz vor Server-Side Request Forgery (SSRF):**
+  Alle Services mit ausgehenden HTTP-Verbindungen (z. B. `WebhookQueueService`, LLM-Clients) müssen Zieladressen validieren. Private und reservierte IP-Bereiche (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.169.254`), Docker-interne Hostnamen sowie unzulässige Protokolle (cURL strikt auf `HTTP` und `HTTPS` beschränkt) werden blockiert.
+* **Schutz vor CSV Formula Injection (CWE-1236):**
+  Beim Generieren von CSV- oder Excel-Exporten (`ReportingService`) müssen Zellinhalte, die mit `['=', '+', '-', '@', "\t", "\r"]` beginnen, durch Voranstellen eines einfachen Apostrophs (`'`) neutralisiert werden, um die Ausführung bösartiger Tabellen-Befehle beim Öffnen durch Anwender zu verhindern.
 * **Sicheres Dateianhang-Handling:**
   * Hochgeladene Dateien werden anhand ihrer tatsächlichen Magic-Bytes (`finfo_file`) auf erlaubte MIME-Types geprüft.
   * Die Speicherung erfolgt **außerhalb des `public/`-Webroots** unter einem zufällig generierten UUID-Dateinamen. Der Original-Dateiname wird nur in der Datenbank gespeichert.
@@ -143,4 +154,23 @@ Die Benutzeroberfläche folgt den in [`docs/gui_guidelines.md`](docs/gui_guideli
 * **Reduktion auf das Wesentliche:** Kurze, klare Überschriften (1–3 Wörter), keine redundanten Erklärabsätze unter Titeln, Verzicht auf offensichtliche Formular-Hilfetexte.
 * **Verbindliches Fachglossar:** Konsequente Verwendung von verständlichem Deutsch (z. B. Störung statt Incident, Anfrage statt Service Request, Frist statt SLA, Inventar statt CMDB).
 * **Einheitliche Komponenten:** Feste Standard-Klassen für Karten (`.card`), Raster (`.grid-stats`, `.grid-two-col`), Tabellen (`.table-hover`) und Status-Badges (`.badge`).
+
+---
+
+## 11. Kryptografie, Secrets-Management & Transportverschlüsselung
+
+Der vertrauliche Umgang mit Drittsystem-Zugangsdaten, kryptografischen Schlüsseln und die Sicherstellung einer lückenlosen Transportverschlüsselung sind verbindliche Kernbestandteile der ServiceAnker-Architektur:
+
+* **Verschlüsselung sensibler Secrets (AES-256-GCM):**
+  Alle sensiblen Zugangsdaten (SMTP- und IMAP-Passwörter, LDAP-Bind-Passwörter, Microsoft 365 OAuth-Client-Secrets sowie private SSL/TLS-Schlüssel) dürfen **niemals im Klartext** in der Datenbank gespeichert werden. Sie müssen vor dem Persistieren über [`App\Core\Crypto::encrypt()`](app/Core/Crypto.php#L17) mit AES-256-GCM verschlüsselt werden.
+* **Verpflichtender kryptografischer `APP_KEY`:**
+  Der für `Crypto::encrypt()` und `decrypt()` genutzte `APP_KEY` muss mindestens 32 Bytes (256 Bit Entropie) aufweisen. Ein statischer Default-Schlüssel ist in Nicht-Local-Umgebungen (`production`, `staging`) strikt verboten – [`Crypto::resolveKey()`](app/Core/Crypto.php#L83) bricht bei fehlendem Schlüssel mit einer `RuntimeException` ab.
+* **Kryptografisches Token-Hashing (Einmal-Tokens):**
+  Sicherheitsrelevante Einmal-Tokens (Passwort-Reset-Tokens, CSAT-Feedback-Links, CMDB-API-Keys, Inbound-Webhook-Monitoring-Tokens) werden niemals im Klartext in der Datenbank gespeichert. In der Datenbank liegt ausnahmslos der SHA-256-Hash (`hash('sha256', $token)`) des Tokens vor.
+* **Transportverschlüsselung & HTTPS-Erzwingung (HSTS):**
+  * Das Einbinden von SSL/TLS-Zertifikaten (PEM) erfordert zwingend einen kryptografischen Schlüsselabgleich (`openssl_x509_check_private_key()`) vor dem Speichern, um versehentliche Fehlkonfigurationen auszuschließen.
+  * Private Schlüsseldateien im Dateisystem (`storage/ssl/privkey.pem`) müssen mit den restriktiven Dateirechten `0600` geschützt werden.
+  * Bei aktiver HTTPS-Erzwingung leitet [`HttpsEnforcementMiddleware`](app/Middleware/HttpsEnforcementMiddleware.php) alle unverschlüsselten HTTP-Anfragen per HTTP 301 Permanent Redirect auf HTTPS um und sendet den HSTS-Header (`Strict-Transport-Security: max-age=...; includeSubDomains`).
+  * Die HTTPS-Erzwingung darf nur aktivierbar sein, wenn ein gültiges, nicht-abgelaufenes Zertifikat hinterlegt ist. Beim Entfernen des Zertifikats wird die Erzwingung automatisch deaktiviert, um Denial-of-Service / Lockout zu verhindern.
+
 
