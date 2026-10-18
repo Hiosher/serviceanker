@@ -62,7 +62,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                 <h2>Benutzer (<?= count($users) ?>)</h2>
             </div>
             <?php if (\App\Core\Session::hasPermission('user.view')): ?>
-                <a href="/admin/roles" class="btn btn-sm btn-outline">🛡️ Rollen &amp; Berechtigungen</a>
+                <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> Rollen &amp; Berechtigungen</a>
             <?php endif; ?>
         </div>
 
@@ -135,18 +135,18 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                             <?php if ($canManageUsers): ?>
                                 <td style="text-align: right; white-space: nowrap;">
                                     <a href="/admin/users/<?= e($u->id) ?>/edit" class="btn btn-sm btn-outline">
-                                        ✏️ Bearbeiten
+                                        <?= svg_icon('edit') ?> Bearbeiten
                                     </a>
                                     <?php if ($u->isActive): ?>
                                         <button type="button" class="btn btn-sm btn-outline text-danger" onclick="openDeactivateModal(<?= e($u->id) ?>, '<?= e(addslashes($u->fullName())) ?>')">
-                                            🚫 Deaktivieren
+                                            <?= svg_icon('ban') ?> Deaktivieren
                                         </button>
                                     <?php else: ?>
                                         <form method="post" action="/admin/users/<?= e($u->id) ?>/toggle-active" style="display: inline-block;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="deactivate" value="0">
                                             <button type="submit" class="btn btn-sm btn-outline" style="color: var(--success);" onclick="return confirm('Benutzerkonto wirklich reaktivieren?');">
-                                                ✅ Reaktivieren
+                                                <?= svg_icon('check') ?> Reaktivieren
                                             </button>
                                         </form>
                                     <?php endif; ?>

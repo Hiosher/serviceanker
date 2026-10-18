@@ -16,14 +16,14 @@ $newApiKey = Session::getFlash('new_api_key');
 
 <?php if ($newApiKey): ?>
     <div class="alert alert-warning mb-4" style="border-left: 5px solid #f59e0b; background: #fffbeb; padding: 1.25rem;">
-        <h4 style="color: #b45309; margin-top:0;">⚠️ Neuer API-Schlüssel</h4>
+        <h4 style="color: #b45309; margin-top:0; display:flex; align-items:center; gap:0.4rem;"><?= svg_icon('warning') ?> Neuer API-Schlüssel</h4>
         <p class="mb-2">
             Kopieren Sie diesen Schlüssel jetzt. Er wird danach nicht mehr angezeigt.
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_key_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newApiKey) ?>" readonly>
             <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('new_key_field').value); alert('API-Schlüssel kopiert!');">
-                📋 Kopieren
+                <?= svg_icon('copy') ?> Kopieren
             </button>
         </div>
     </div>
@@ -83,13 +83,13 @@ $newApiKey = Session::getFlash('new_api_key');
                                             <form method="post" action="/admin/cmdb/api-keys/<?= e($k->id) ?>/toggle" class="d-inline">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-outline btn-sm" title="<?= $k->isActive ? 'Deaktivieren' : 'Aktivieren' ?>">
-                                                    <?= $k->isActive ? '⏸️' : '▶️' ?>
+                                                    <?= $k->isActive ? svg_icon('pause') : svg_icon('play') ?>
                                                 </button>
                                             </form>
                                             <form method="post" action="/admin/cmdb/api-keys/<?= e($k->id) ?>/delete" class="d-inline" onsubmit="return confirm('API-Schlüssel wirklich löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-outline btn-sm text-danger" title="Löschen">
-                                                    🗑️
+                                                    <?= svg_icon('trash') ?>
                                                 </button>
                                             </form>
                                         </div>
@@ -130,7 +130,7 @@ $newApiKey = Session::getFlash('new_api_key');
                 </div>
 
                 <button type="submit" class="btn btn-primary w-100">
-                    🔑 Schlüssel erstellen
+                    <?= svg_icon('key') ?> Schlüssel erstellen
                 </button>
             </form>
 

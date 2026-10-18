@@ -34,7 +34,7 @@
                 <option value="">Alle Typen</option>
                 <?php foreach ($ciTypes as $t): ?>
                     <option value="<?= e($t->value) ?>" <?= $selectedType === $t->value ? 'selected' : '' ?>>
-                        <?= e($t->icon() . ' ' . $t->label()) ?>
+                        <?= e($t->label()) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
@@ -104,7 +104,7 @@
                             </td>
                             <td><?= e($ci->name) ?></td>
                             <td>
-                                <span><?= e($ci->type->icon()) ?></span>
+                                <span><?= $ci->type->svg() ?></span>
                                 <small class="text-muted"><?= e($ci->type->label()) ?></small>
                             </td>
                             <td>
@@ -118,7 +118,7 @@
                             <td>
                                 <div class="d-inline-flex gap-1">
                                     <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">Details</a>
-                                    <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm" title="Etikett drucken">🏷️</a>
+                                    <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm" title="Etikett drucken"><?= svg_icon('tag') ?></a>
                                 </div>
                             </td>
                         </tr>
@@ -134,7 +134,7 @@
     <div class="modal-dialog" style="max-width:600px; margin:60px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>Neues Gerät anlegen</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-create-ci').style.display='none'">✕</button>
+            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-create-ci').style.display='none'"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/cmdb" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

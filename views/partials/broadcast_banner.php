@@ -25,7 +25,7 @@ $banners = $activeBanners ?? [];
                     <div class="text-muted" style="font-size:0.78rem;margin-top:0.4rem;">
                         Gemeldet seit: <?= e(\App\Core\View::formatLocal($banner->startTime, 'd.m.Y H:i')) ?> Uhr
                         <?php if ($banner->pauseSla): ?>
-                            &bull; ⏸ <em>Fristen sind während der Wartung pausiert</em>
+                            &bull; <?= svg_icon('pause') ?> <em>Fristen sind während der Wartung pausiert</em>
                         <?php endif; ?>
                         &bull; <a href="/status" style="text-decoration:underline;">Systemstatus öffnen &rarr;</a>
                     </div>
@@ -36,7 +36,7 @@ $banners = $activeBanners ?? [];
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <input type="hidden" name="broadcast_id" value="<?= e($banner->id) ?>">
                         <button type="submit" class="btn btn-sm btn-primary" title="Als Betroffener registrieren und E-Mail-Update bei Lösung erhalten">
-                            🔔 Ich bin auch betroffen
+                            <?= svg_icon('bell') ?> Ich bin auch betroffen
                         </button>
                     </form>
                 </div>

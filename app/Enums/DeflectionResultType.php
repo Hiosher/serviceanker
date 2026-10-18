@@ -19,8 +19,13 @@ enum DeflectionResultType: string
     public function icon(): string
     {
         return match ($this) {
-            self::KB_ARTICLE   => '📖',
-            self::SERVICE_ITEM => '🛒',
+            self::KB_ARTICLE   => \App\Core\View::svgIcon('book'),
+            self::SERVICE_ITEM => \App\Core\View::svgIcon('cart'),
         };
+    }
+
+    public function svg(): string
+    {
+        return $this->icon();
     }
 }

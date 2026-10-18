@@ -36,12 +36,17 @@ enum ServiceHealthStatus: string
     public function icon(): string
     {
         return match ($this) {
-            self::OPERATIONAL    => '🟢',
-            self::DEGRADED       => '🟡',
-            self::PARTIAL_OUTAGE => '🟠',
-            self::MAJOR_OUTAGE   => '🔴',
-            self::MAINTENANCE    => '🔵',
+            self::OPERATIONAL    => \App\Core\View::svgIcon('status-dot', ['class' => 'icon text-success', 'style' => 'color:var(--success);']),
+            self::DEGRADED       => \App\Core\View::svgIcon('status-dot', ['class' => 'icon text-warning', 'style' => 'color:var(--warning);']),
+            self::PARTIAL_OUTAGE => \App\Core\View::svgIcon('status-dot', ['class' => 'icon', 'style' => 'color:#ea580c;']),
+            self::MAJOR_OUTAGE   => \App\Core\View::svgIcon('status-dot', ['class' => 'icon text-danger', 'style' => 'color:var(--danger);']),
+            self::MAINTENANCE    => \App\Core\View::svgIcon('status-dot', ['class' => 'icon text-primary', 'style' => 'color:var(--primary);']),
         };
+    }
+
+    public function svg(): string
+    {
+        return $this->icon();
     }
 
     public function isOperational(): bool

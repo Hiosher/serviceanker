@@ -11,7 +11,7 @@
             <h2>Kennzahlen &amp; Berichte</h2>
         </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-export').style.display='block'">
-            📥 Bericht exportieren
+            <?= svg_icon('download') ?> Bericht exportieren
         </button>
     </div>
 </div>
@@ -55,7 +55,7 @@
                     <tr>
                         <td><span class="badge badge-danger">P1 – Kritisch</span></td>
                         <td class="fw-bold"><?= e($kpis->backlogByPriority['p1_critical'] ?? 0) ?></td>
-                        <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? '🚨 Sofortige Eskalation aktiv' : 'Keine kritischen Störungen' ?></td>
+                        <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? svg_icon('critical', ['class' => 'icon text-danger']) . ' Sofortige Eskalation aktiv' : 'Keine kritischen Störungen' ?></td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-warning">P2 – Hoch</span></td>
@@ -119,7 +119,7 @@
     <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>Bericht exportieren</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-export').style.display='none'">✕</button>
+            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-export').style.display='none'"><?= svg_icon('x') ?></button>
         </div>
         <form method="get" action="/reports/export" class="form-stack">
             <div class="form-group">

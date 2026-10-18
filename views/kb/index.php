@@ -51,7 +51,7 @@
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="badge badge-info"><?= e($art->category) ?></span>
-                    <small class="text-muted">👁️ <?= e($art->viewCount) ?> &bull; 👍 <?= e($art->helpfulCount) ?></small>
+                    <small class="text-muted"><?= svg_icon('eye') ?> <?= e($art->viewCount) ?> &bull; <?= svg_icon('thumbs-up') ?> <?= e($art->helpfulCount) ?></small>
                 </div>
                 <div class="card-body">
                     <h3 class="h5 mb-2">
@@ -78,7 +78,7 @@
     <div class="modal-dialog" style="max-width:700px; margin:60px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>Neuer Artikel</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-create-article').style.display='none'">✕</button>
+            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-create-article').style.display='none'"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/kb" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

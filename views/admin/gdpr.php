@@ -46,19 +46,19 @@
         <div class="card-body">
             <ul class="list-unstyled">
                 <li class="mb-2">
-                    <strong>👤 Benutzer:</strong>
+                    <strong><?= svg_icon('user') ?> Benutzer:</strong>
                     Personenbezogene Daten inaktiver Benutzer werden anonymisiert.
                 </li>
                 <li class="mb-2">
-                    <strong>🎫 Tickets:</strong>
+                    <strong><?= svg_icon('ticket') ?> Tickets:</strong>
                     Texte alter geschlossener Tickets werden bereinigt.
                 </li>
                 <li class="mb-2">
-                    <strong>📎 Anhänge:</strong>
+                    <strong><?= svg_icon('paperclip') ?> Anhänge:</strong>
                     Dateianhänge alter Tickets werden gelöscht.
                 </li>
                 <li class="mb-2">
-                    <strong>📈 Statistiken:</strong>
+                    <strong><?= svg_icon('chart') ?> Statistiken:</strong>
                     Fristen, Kategorien und Kennzahlen bleiben für Auswertungen erhalten.
                 </li>
             </ul>

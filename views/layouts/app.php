@@ -21,7 +21,7 @@ $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
                 <h1><?= e($pageTitle ?? 'ServiceAnker') ?></h1>
                 <?php if ($currentRole === 'revisor'): ?>
                     <span class="badge badge-revisor" title="Nur Lesezugriff">
-                        🔒 Prüfmodus (nur Lesen)
+                        <?= svg_icon('lock') ?> Prüfmodus (nur Lesen)
                     </span>
                 <?php endif; ?>
             </div>

@@ -1,0 +1,214 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+/**
+ * Zentraler Helper für native SVG-Icons in ServiceAnker.
+ * Keine externen Icon-Fonts oder CDNs – 100% DSGVO-konform, offlinefähig und barrierefrei.
+ */
+final class IconHelper
+{
+    /**
+     * @var array<string, array{body: string, viewBox?: string, fill?: string, stroke?: string}>
+     */
+    private static array $icons = [
+        'anchor' => [
+            'body' => '<circle cx="12" cy="5" r="3"/><line x1="12" y1="22" x2="12" y2="8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/>',
+        ],
+        'search' => [
+            'body' => '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+        ],
+        'spinner' => [
+            'body' => '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+        ],
+        'hourglass' => [
+            'body' => '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+        ],
+        'check' => [
+            'body' => '<polyline points="20 6 9 17 4 12"/>',
+        ],
+        'check-circle' => [
+            'body' => '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+        ],
+        'check-square' => [
+            'body' => '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+        ],
+        'square' => [
+            'body' => '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>',
+        ],
+        'x' => [
+            'body' => '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+        ],
+        'x-circle' => [
+            'body' => '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+        ],
+        'warning' => [
+            'body' => '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+        ],
+        'critical' => [
+            'body' => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+        ],
+        'info' => [
+            'body' => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+        ],
+        'edit' => [
+            'body' => '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+        ],
+        'trash' => [
+            'body' => '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
+        ],
+        'lock' => [
+            'body' => '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+        ],
+        'unlock' => [
+            'body' => '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+        ],
+        'users' => [
+            'body' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        ],
+        'user' => [
+            'body' => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        ],
+        'ticket' => [
+            'body' => '<path d="M2 9a3 3 0 0 1 0 6v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a3 3 0 0 1 0-6V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5Z"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="11" x2="12" y2="13"/><line x1="12" y1="16" x2="12" y2="18"/>',
+        ],
+        'megaphone' => [
+            'body' => '<path d="m3 11 18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+        ],
+        'server' => [
+            'body' => '<rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+        ],
+        'workstation' => [
+            'body' => '<rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="2" y1="20" x2="22" y2="20"/>',
+        ],
+        'network' => [
+            'body' => '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+        ],
+        'package' => [
+            'body' => '<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+        ],
+        'cloud' => [
+            'body' => '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+        ],
+        'database' => [
+            'body' => '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
+        ],
+        'smartphone' => [
+            'body' => '<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+        ],
+        'eye' => [
+            'body' => '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+        ],
+        'thumbs-up' => [
+            'body' => '<path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>',
+        ],
+        'download' => [
+            'body' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+        ],
+        'printer' => [
+            'body' => '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+        ],
+        'paperclip' => [
+            'body' => '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+        ],
+        'pause' => [
+            'body' => '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+        ],
+        'play' => [
+            'body' => '<polygon points="5 3 19 12 5 21 5 3"/>',
+        ],
+        'shield' => [
+            'body' => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+        ],
+        'tag' => [
+            'body' => '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
+        ],
+        'bell' => [
+            'body' => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+        ],
+        'plug' => [
+            'body' => '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 2v6"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/>',
+        ],
+        'refresh' => [
+            'body' => '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
+        ],
+        'chart' => [
+            'body' => '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+        ],
+        'ban' => [
+            'body' => '<circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>',
+        ],
+        'key' => [
+            'body' => '<path d="m21 2-2 2m-1.5 1.5L16 7l-1.5-1.5L13 7l-1.5-1.5L10 7M7.5 8a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/>',
+        ],
+        'copy' => [
+            'body' => '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+        ],
+        'book' => [
+            'body' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+        ],
+        'cart' => [
+            'body' => '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
+        ],
+        'globe' => [
+            'body' => '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+        ],
+        'status-dot' => [
+            'body' => '<circle cx="12" cy="12" r="6" fill="currentColor"/>',
+            'stroke' => 'none',
+            'fill' => 'currentColor',
+        ],
+    ];
+
+    /**
+     * Rendert ein SVG-Icon anhand des Namens mit konfigurierbaren Attributen.
+     *
+     * @param string $name Name des Icons (z.B. 'anchor', 'edit', 'trash', 'check', 'warning')
+     * @param array<string, string|int> $attributes Optionale HTML-Attribute (z.B. class, style, width, height, title)
+     */
+    public static function render(string $name, array $attributes = []): string
+    {
+        $icon = self::$icons[$name] ?? null;
+
+        // Fallback für unbekannte Icon-Namen
+        if ($icon === null) {
+            $icon = [
+                'body' => '<circle cx="12" cy="12" r="9"/>',
+            ];
+        }
+
+        $viewBox = $icon['viewBox'] ?? '0 0 24 24';
+        $fill = $icon['fill'] ?? 'none';
+        $stroke = $icon['stroke'] ?? 'currentColor';
+
+        $class = 'icon icon-' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+        if (isset($attributes['class'])) {
+            $class .= ' ' . htmlspecialchars((string) $attributes['class'], ENT_QUOTES, 'UTF-8');
+            unset($attributes['class']);
+        }
+
+        $attrStrings = [
+            'xmlns="http://www.w3.org/2000/svg"',
+            'viewBox="' . $viewBox . '"',
+            'fill="' . $fill . '"',
+            'aria-hidden="true"',
+            'class="' . $class . '"',
+        ];
+
+        if ($stroke !== 'none') {
+            $attrStrings[] = 'stroke="' . $stroke . '"';
+            $attrStrings[] = 'stroke-width="2"';
+            $attrStrings[] = 'stroke-linecap="round"';
+            $attrStrings[] = 'stroke-linejoin="round"';
+        }
+
+        foreach ($attributes as $key => $val) {
+            $k = htmlspecialchars((string) $key, ENT_QUOTES, 'UTF-8');
+            $v = htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
+            $attrStrings[] = "{$k}=\"{$v}\"";
+        }
+
+        return '<svg ' . implode(' ', $attrStrings) . '>' . $icon['body'] . '</svg>';
+    }
+}

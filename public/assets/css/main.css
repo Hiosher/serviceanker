@@ -27,6 +27,35 @@ body {
     line-height: 1.5;
 }
 
+/* SVG Icon System */
+.icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+.icon-spin {
+    animation: icon-spin 1.2s infinite linear;
+}
+
+@keyframes icon-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.text-success { color: var(--success); }
+.text-warning { color: var(--warning); }
+.text-danger { color: var(--danger); }
+.text-primary { color: var(--primary); }
+.text-info { color: #0284c7; }
+
 /* Guest / Login Layout */
 .layout-guest {
     min-height: 100vh;
@@ -67,6 +96,15 @@ body {
 
 .brand-icon {
     font-size: 1.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #60a5fa;
+}
+
+.brand-icon .icon {
+    width: 1.65rem;
+    height: 1.65rem;
 }
 
 .brand-name {

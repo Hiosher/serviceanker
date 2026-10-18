@@ -52,6 +52,16 @@ final class View
         $tzName = (string) Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin');
         return $utcDate->setTimezone(new \DateTimeZone($tzName))->format($format);
     }
+
+    /**
+     * Rendert ein sicheres Inline-SVG-Icon (Architekturregel 10)
+     *
+     * @param array<string, string|int> $attributes
+     */
+    public static function svgIcon(string $name, array $attributes = []): string
+    {
+        return IconHelper::render($name, $attributes);
+    }
 }
 }
 
@@ -60,6 +70,26 @@ namespace {
         function e(mixed $value): string
         {
             return \App\Core\View::e($value);
+        }
+    }
+
+    if (!function_exists('svg_icon')) {
+        /**
+         * @param array<string, string|int> $attributes
+         */
+        function svg_icon(string $name, array $attributes = []): string
+        {
+            return \App\Core\View::svgIcon($name, $attributes);
+        }
+    }
+
+    if (!function_exists('icon')) {
+        /**
+         * @param array<string, string|int> $attributes
+         */
+        function icon(string $name, array $attributes = []): string
+        {
+            return \App\Core\View::svgIcon($name, $attributes);
         }
     }
 }

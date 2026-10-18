@@ -4,7 +4,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 ?>
 <aside class="app-sidebar">
     <div class="sidebar-brand">
-        <span class="brand-icon">⚓</span>
+        <span class="brand-icon"><?= svg_icon('anchor') ?></span>
         <div>
             <div class="brand-name">ServiceAnker</div>
         </div>

@@ -97,7 +97,8 @@ final class Milestone4Test
     private function testCiEnumsAndLabels(): void
     {
         $this->assertSame('server', CiType::SERVER->value, 'CiType SERVER');
-        $this->assertSame('🖥️', CiType::SERVER->icon(), 'CiType icon');
+        $this->assertStringContains('<svg', CiType::SERVER->icon(), 'CiType icon is SVG');
+        $this->assertStringContains('icon-server', CiType::SERVER->icon(), 'CiType icon has class');
         $this->assertSame('operational', CiStatus::OPERATIONAL->value, 'CiStatus OPERATIONAL');
         $this->assertSame('badge-success', CiStatus::OPERATIONAL->badgeClass(), 'CiStatus badge');
         $this->assertSame('runs_on', CiRelationType::RUNS_ON->value, 'CiRelationType RUNS_ON');

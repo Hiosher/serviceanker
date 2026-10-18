@@ -195,6 +195,16 @@ Karten strukturieren die Arbeitsfläche in logische Einheiten.
   * `.alert-warning`: Frist-Pausen, veraltete Ticketversionen (Collision Detection).
 * Permanente Erklär-Alerts („Hier können Sie Tickets bearbeiten...“) sind untersagt.
 
+### 5.7 Icons & Symbole (SVG-Pflicht statt Emojis oder Icon-CDNs)
+* **Verbot von Emojis:** In der gesamten Benutzeroberfläche (Buttons, Navigation, Badges, Tabellen, Formulare) sind Emojis (wie 🔍, ✏️, 🗑️, ⏸️, 🔒, ⚓, 👥) strikt untersagt. Emojis rendern je nach Betriebssystem und Plattform unterschiedlich und wirken unprofessionell.
+* **Keine Icon-Fonts / CDNs:** Aus Gründen des Datenschutzes (DSGVO, keine Drittanbieter-Requests) und der vollständigen Offline-Fähigkeit werden keine externen Icon-Bibliotheken (FontAwesome, Material Icons, Bootstrap Icons) geladen.
+* **Native Inline-SVGs:** Alle visuellen Symbole werden ausschließlich als skalierbare Vektorgrafiken (**SVGs**) eingebunden:
+  * In PHP-Views über den zentralen Helper `<?= svg_icon('name', ['class' => 'icon', ...]) ?>` (bzw. `\App\Core\IconHelper::render(...)`).
+  * In CSS über die Standardklasse `.icon` (`width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2;`).
+  * Bei animierten Ladeindikatoren über `.icon-spin`.
+* **HTML-Dropdowns (`<select>`):** Innerhalb von `<option>`-Tags dürfen keine SVGs gerendert werden, da Browser dort kein HTML darstellen. Dropdowns verwenden stattdessen klaren, präzisen Text (`$enum->label()`).
+* **Ausnahme:** Interne Markdown-Dokumentationen (z. B. Konzeptpapiere, Spezifikationen, Roadmaps und Readmes unter `docs/`) sind von dieser Regelung ausgenommen.
+
 ---
 
 ## 6. Sprache, Tonalität & Glossar in der GUI

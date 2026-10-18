@@ -39,9 +39,14 @@ enum BroadcastSeverity: string
     public function icon(): string
     {
         return match ($this) {
-            self::INFO     => 'ℹ️',
-            self::WARNING  => '⚠️',
-            self::CRITICAL => '🚨',
+            self::INFO     => \App\Core\View::svgIcon('info'),
+            self::WARNING  => \App\Core\View::svgIcon('warning'),
+            self::CRITICAL => \App\Core\View::svgIcon('critical'),
         };
+    }
+
+    public function svg(): string
+    {
+        return $this->icon();
     }
 }

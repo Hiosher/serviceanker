@@ -153,13 +153,13 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
                             <?php if ($canManage): ?>
                                 <td style="text-align:right;">
                                     <div style="display:inline-flex;gap:0.35rem;align-items:center;">
-                                        <a href="/admin/templates/<?= e($t->id) ?>/edit" class="btn btn-sm btn-outline" title="Bearbeiten">✏️</a>
+                                        <a href="/admin/templates/<?= e($t->id) ?>/edit" class="btn btn-sm btn-outline" title="Bearbeiten"><?= svg_icon('edit') ?></a>
                                         
                                         <!-- Quick-Toggle Aktiv/Inaktiv -->
                                         <form method="post" action="/admin/templates/<?= e($t->id) ?>/toggle" style="display:inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-ghost" title="<?= $t->isActive ? 'Vorlage deaktivieren' : 'Vorlage aktivieren' ?>">
-                                                <?= $t->isActive ? '⏸' : '▶️' ?>
+                                                <?= $t->isActive ? svg_icon('pause') : svg_icon('play') ?>
                                             </button>
                                         </form>
 
@@ -167,7 +167,7 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
                                         <form method="post" action="/admin/templates/<?= e($t->id) ?>/delete" style="display:inline;"
                                               onsubmit="return confirm('Möchten Sie die Vorlage \'<?= e(addslashes($t->name)) ?>\' wirklich löschen?');">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen">🗑️</button>
+                                            <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen"><?= svg_icon('trash') ?></button>
                                         </form>
                                     </div>
                                 </td>

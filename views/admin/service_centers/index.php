@@ -15,7 +15,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
             <div>
                 <h2>Service-Center (<?= count($centers) ?>)</h2>
             </div>
-            <a href="/tickets" class="btn btn-sm btn-outline">🎫 Tickets</a>
+            <a href="/tickets" class="btn btn-sm btn-outline"><?= svg_icon('ticket') ?> Tickets</a>
         </div>
 
         <div class="table-responsive">
@@ -60,7 +60,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                 <td>
                                     <?php if ($c->isConfidential): ?>
                                         <span class="badge" style="background:#fee2e2;color:#991b1b;">
-                                            🔒 Vertraulich
+                                            <?= svg_icon('lock') ?> Vertraulich
                                         </span>
                                     <?php else: ?>
                                         <span class="badge" style="background:#f1f5f9;color:#475569;">
@@ -80,7 +80,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                 <td>
                                     <button type="button" class="btn btn-sm btn-outline"
                                             onclick="openDialog('dialog-agents-<?= e($c->id) ?>')">
-                                        👥 <?= e($agentCount) ?> Bearbeiter
+                                        <?= svg_icon('users') ?> <?= e($agentCount) ?> Bearbeiter
                                     </button>
                                 </td>
                                 <td>
@@ -92,7 +92,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                     <?php if ($canManage): ?>
                                         <button type="button" class="btn btn-sm btn-outline"
                                                 onclick="openDialog('dialog-edit-<?= e($c->id) ?>')">
-                                            ✏️ Bearbeiten
+                                            <?= svg_icon('edit') ?> Bearbeiten
                                         </button>
                                     <?php endif; ?>
                                 </td>
@@ -147,7 +147,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                     <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_confidential" value="1" style="margin-top:0.25rem;">
                         <div>
-                            <strong>🔒 Vertraulich</strong>
+                            <strong><?= svg_icon('lock') ?> Vertraulich</strong>
                             <div class="text-muted" style="font-size:0.8rem;">
                                 Nur zugewiesene Bearbeiter haben Zugriff auf Tickets.
                             </div>
@@ -190,7 +190,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <div>
                     <h3 style="margin:0;font-size:1.15rem;">Bearbeiter: <?= e($c->name) ?></h3>
                 </div>
-                <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-agents-<?= e($c->id) ?>')">✕</button>
+                <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-agents-<?= e($c->id) ?>')"><?= svg_icon('x') ?></button>
             </div>
 
             <form method="post" action="/admin/service-centers/<?= e($c->id) ?>/agents" class="form-stack">
@@ -223,7 +223,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <div>
                     <h3 style="margin:0;font-size:1.15rem;">Service-Center bearbeiten: <?= e($c->name) ?></h3>
                 </div>
-                <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-edit-<?= e($c->id) ?>')">✕</button>
+                <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-edit-<?= e($c->id) ?>')"><?= svg_icon('x') ?></button>
             </div>
 
             <form method="post" action="/admin/service-centers/<?= e($c->id) ?>" class="form-stack">
@@ -259,7 +259,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                     <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_confidential" value="1" <?= $c->isConfidential ? 'checked' : '' ?>>
                         <div>
-                            <strong>🔒 Vertraulich</strong>
+                            <strong><?= svg_icon('lock') ?> Vertraulich</strong>
                             <div class="text-muted" style="font-size:0.8rem;">
                                 Nur zugewiesene Bearbeiter haben Zugriff auf Tickets.
                             </div>

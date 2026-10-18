@@ -20,8 +20,8 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <h2 style="margin: 0;">Verzeichnisdienst (LDAP)</h2>
         </div>
         <div style="display: flex; gap: 8px;">
-            <a href="/admin/users" class="btn btn-outline">👥 Benutzerverwaltung</a>
-            <a href="/admin/roles" class="btn btn-outline">🛡️ Rollenverwaltung</a>
+            <a href="/admin/users" class="btn btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
+            <a href="/admin/roles" class="btn btn-outline"><?= svg_icon('shield') ?> Rollenverwaltung</a>
         </div>
     </div>
 
@@ -49,7 +49,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                 <?php endif; ?>
                 <?php if ($canSyncLdap): ?>
                     <button type="button" id="btn-sync-now" class="btn btn-sm btn-primary" style="margin-left: 12px;">
-                        🔄 Jetzt abgleichen
+                        <?= svg_icon('refresh') ?> Jetzt abgleichen
                     </button>
                 <?php endif; ?>
             </div>
@@ -57,7 +57,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="sync-now-result" style="display: none; margin: 0 1rem 1rem 1rem;"></div>
         <?php if ($config?->lastSyncMessage): ?>
             <div class="card-footer text-muted" style="font-size: 0.85rem; padding: 0.5rem 1rem; background: #f1f5f9;">
-                ℹ️ <?= e($config->lastSyncMessage) ?>
+                <?= svg_icon('info') ?> <?= e($config->lastSyncMessage) ?>
             </div>
         <?php endif; ?>
     </div>
@@ -129,7 +129,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <?php if ($canManageLdap): ?>
                         <div style="margin-top: 1.5rem; display: flex; align-items: center; gap: 12px;">
                             <button type="button" id="btn-test-connection" class="btn btn-outline">
-                                🔌 Verbindung testen
+                                <?= svg_icon('plug') ?> Verbindung testen
                             </button>
                             <button type="submit" class="btn btn-primary">Konfiguration speichern</button>
                         </div>
@@ -178,7 +178,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <?php if ($canManageLdap): ?>
                         <div style="margin-top: 1.5rem; display: flex; align-items: center; gap: 12px;">
                             <button type="button" id="btn-test-bind" class="btn btn-outline">
-                                🔐 Bind testen
+                                <?= svg_icon('lock') ?> Bind testen
                             </button>
                             <button type="submit" class="btn btn-primary">Konfiguration speichern</button>
                         </div>

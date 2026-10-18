@@ -11,7 +11,7 @@
     <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück</a>
     <div class="d-flex gap-2">
         <a href="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>" class="btn btn-outline btn-sm">
-            📱 Mobile Ansicht
+            <?= svg_icon('smartphone') ?> Mobile Ansicht
         </a>
         <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-primary btn-sm">
             Etikett drucken
@@ -160,7 +160,7 @@
     <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>Abhängigkeit verknüpfen</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-add-relation').style.display='none'">✕</button>
+            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-add-relation').style.display='none'"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/cmdb/<?= e($ci->id) ?>/relationships" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

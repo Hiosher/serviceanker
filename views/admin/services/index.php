@@ -21,9 +21,9 @@ $cis = $cis ?? [];
         <section class="card">
             <div class="card-header flex-between">
                 <div>
-                    <h2>📢 Meldungen &amp; Wartungsfenster (<?= count($broadcasts) ?>)</h2>
+                    <h2><?= svg_icon('megaphone') ?> Meldungen &amp; Wartungsfenster (<?= count($broadcasts) ?>)</h2>
                 </div>
-                <a href="/status" target="_blank" class="btn btn-sm btn-outline">🌐 Zum Systemstatus</a>
+                <a href="/status" target="_blank" class="btn btn-sm btn-outline"><?= svg_icon('globe') ?> Zum Systemstatus</a>
             </div>
 
             <div class="table-responsive">
@@ -78,16 +78,16 @@ $cis = $cis ?? [];
                                     </td>
                                     <td>
                                         <?php if ($bc->pauseSla): ?>
-                                            <span class="badge badge-info" title="Fristen werden pausiert">⏸ Frist pausiert</span>
+                                            <span class="badge badge-info" title="Fristen werden pausiert"><?= svg_icon('pause') ?> Frist pausiert</span>
                                         <?php endif; ?>
                                         <?php if ($bc->showBannerInPortal): ?>
-                                            <span class="badge badge-warning" title="Wird als Hinweis im Portal angezeigt">📢 Hinweis</span>
+                                            <span class="badge badge-warning" title="Wird als Hinweis im Portal angezeigt"><?= svg_icon('megaphone') ?> Hinweis</span>
                                         <?php endif; ?>
                                     </td>
                                     <td style="font-size:0.8rem;">
-                                        🔔 <?= e($bc->subscriberCount) ?>
+                                        <?= svg_icon('bell') ?> <?= e($bc->subscriberCount) ?>
                                         <?php if ($bc->linkedTicketCount > 0): ?>
-                                            &bull; 🎫 <?= e($bc->linkedTicketCount) ?>
+                                            &bull; <?= svg_icon('ticket') ?> <?= e($bc->linkedTicketCount) ?>
                                         <?php endif; ?>
                                     </td>
                                     <td style="text-align:right;white-space:nowrap;">
@@ -96,7 +96,7 @@ $cis = $cis ?? [];
                                                 <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/resolve" style="display:inline;" onsubmit="return confirm('Meldung als behoben markieren?');">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline" style="color:#059669;border-color:#10b981;" title="Als behoben markieren">
-                                                        ✅ Beheben
+                                                        <?= svg_icon('check') ?> Beheben
                                                     </button>
                                                 </form>
                                             <?php endif; ?>
@@ -114,12 +114,12 @@ $cis = $cis ?? [];
                                                         'pauseSla' => $bc->pauseSla,
                                                         'showBannerInPortal' => $bc->showBannerInPortal,
                                                     ]), ENT_QUOTES, 'UTF-8') ?>)">
-                                                ✏️
+                                                <?= svg_icon('edit') ?>
                                             </button>
 
                                             <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Meldung löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;">🗑️</button>
+                                                <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;"><?= svg_icon('trash') ?></button>
                                             </form>
                                         <?php endif; ?>
                                     </td>
@@ -135,7 +135,7 @@ $cis = $cis ?? [];
         <section class="card">
             <div class="card-header flex-between">
                 <div>
-                    <h2>🖥️ Überwachte Dienste (<?= count($services) ?>)</h2>
+                    <h2><?= svg_icon('server') ?> Überwachte Dienste (<?= count($services) ?>)</h2>
                 </div>
             </div>
 
@@ -185,7 +185,7 @@ $cis = $cis ?? [];
                                         </span>
                                     </td>
                                     <td style="font-size:0.8rem;">
-                                        <?= $srv->isVisiblePublic ? '✅ Öffentlich' : '🔒 Intern' ?>
+                                        <?= $srv->isVisiblePublic ? svg_icon('check') . ' Öffentlich' : svg_icon('lock') . ' Intern' ?>
                                         <div class="text-muted" style="font-size:0.72rem;">Pos: <?= e($srv->displayOrder) ?></div>
                                     </td>
                                     <td style="text-align:right;white-space:nowrap;">
@@ -201,12 +201,12 @@ $cis = $cis ?? [];
                                                         'displayOrder' => $srv->displayOrder,
                                                         'isVisiblePublic' => $srv->isVisiblePublic,
                                                     ]), ENT_QUOTES, 'UTF-8') ?>)">
-                                                ✏️
+                                                <?= svg_icon('edit') ?>
                                             </button>
 
                                             <form method="post" action="/admin/services/<?= e($srv->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Dienst wirklich löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;">🗑️</button>
+                                                <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;"><?= svg_icon('trash') ?></button>
                                             </form>
                                         <?php endif; ?>
                                     </td>
@@ -225,7 +225,7 @@ $cis = $cis ?? [];
             <!-- Formular 1: Meldung schalten / Wartungsfenster -->
             <section class="card" id="card-broadcast-form">
                 <div class="card-header">
-                    <h2 id="broadcast-form-title">📢 Neue Meldung</h2>
+                    <h2 id="broadcast-form-title"><?= svg_icon('megaphone') ?> <span id="broadcast-form-title-text">Neue Meldung</span></h2>
                 </div>
 
                 <form id="broadcast-form" method="post" action="/admin/services/broadcast" class="form-stack">
@@ -234,7 +234,7 @@ $cis = $cis ?? [];
                     <div class="form-group">
                         <label for="bc_title">Titel *</label>
                         <input type="text" id="bc_title" name="title" class="form-control" required minlength="5" maxlength="200"
-                               placeholder="z.B. Wartungsfenster E-Mail oder Störung ERP">
+                                placeholder="z.B. Wartungsfenster E-Mail oder Störung ERP">
                     </div>
 
                     <div class="form-group">
@@ -253,7 +253,7 @@ $cis = $cis ?? [];
                             <select id="bc_severity" name="severity" class="form-control" required>
                                 <?php foreach (BroadcastSeverity::cases() as $sev): ?>
                                     <option value="<?= e($sev->value) ?>" <?= $sev === BroadcastSeverity::WARNING ? 'selected' : '' ?>>
-                                        <?= $sev->icon() ?> <?= e($sev->label()) ?>
+                                        <?= e($sev->label()) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -275,7 +275,7 @@ $cis = $cis ?? [];
                         <div class="form-group">
                             <label for="bc_start_time">Beginn *</label>
                             <input type="datetime-local" id="bc_start_time" name="start_time" class="form-control"
-                                   value="<?= date('Y-m-d\TH:i') ?>">
+                                    value="<?= date('Y-m-d\TH:i') ?>">
                         </div>
 
                         <div class="form-group">
@@ -293,12 +293,12 @@ $cis = $cis ?? [];
                     <div style="background:var(--bg-subtle, #f8fafc);padding:0.75rem;border-radius:6px;border:1px solid var(--border-color, #e2e8f0);" class="form-stack">
                         <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                             <input type="checkbox" id="bc_pause_sla" name="pause_sla" value="1">
-                            <span><strong>⏸ Fristen pausieren</strong> (Wartungsfenster pausiert Fristen für betroffene Tickets)</span>
+                            <span><strong><?= svg_icon('pause') ?> Fristen pausieren</strong> (Wartungsfenster pausiert Fristen für betroffene Tickets)</span>
                         </label>
 
                         <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                             <input type="checkbox" id="bc_show_banner" name="show_banner_in_portal" value="1" checked>
-                            <span><strong>📢 Hinweis im Portal anzeigen</strong></span>
+                            <span><strong><?= svg_icon('megaphone') ?> Hinweis im Portal anzeigen</strong></span>
                         </label>
                     </div>
 
@@ -312,7 +312,7 @@ $cis = $cis ?? [];
             <!-- Formular 2: Service anlegen / bearbeiten -->
             <section class="card" id="card-service-form">
                 <div class="card-header">
-                    <h2 id="service-form-title">🖥️ Dienst anlegen</h2>
+                    <h2 id="service-form-title"><?= svg_icon('server') ?> <span id="service-form-title-text">Dienst anlegen</span></h2>
                 </div>
 
                 <form id="service-form" method="post" action="/admin/services" class="form-stack">
@@ -343,7 +343,7 @@ $cis = $cis ?? [];
                             <label for="srv_current_status">Aktueller Status *</label>
                             <select id="srv_current_status" name="current_status" class="form-control" required>
                                 <?php foreach (ServiceHealthStatus::cases() as $st): ?>
-                                    <option value="<?= e($st->value) ?>"><?= $st->icon() ?> <?= e($st->label()) ?></option>
+                                    <option value="<?= e($st->value) ?>"><?= e($st->label()) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -387,7 +387,7 @@ $cis = $cis ?? [];
 function editBroadcast(data) {
     const form = document.getElementById('broadcast-form');
     form.action = '/admin/services/broadcast/' + data.id;
-    document.getElementById('broadcast-form-title').innerText = '✏️ Meldung #' + data.id + ' bearbeiten';
+    document.getElementById('broadcast-form-title-text').innerText = 'Meldung #' + data.id + ' bearbeiten';
     document.getElementById('bc_title').value = data.title;
     document.getElementById('bc_service_id').value = data.serviceId || '';
     document.getElementById('bc_severity').value = data.severity;
@@ -406,7 +406,7 @@ function resetBroadcastForm() {
     const form = document.getElementById('broadcast-form');
     form.action = '/admin/services/broadcast';
     form.reset();
-    document.getElementById('broadcast-form-title').innerText = '📢 Neue Meldung';
+    document.getElementById('broadcast-form-title-text').innerText = 'Neue Meldung';
     document.getElementById('bc_submit_btn').innerText = 'Meldung veröffentlichen';
     document.getElementById('bc_cancel_btn').style.display = 'none';
 }
@@ -414,7 +414,7 @@ function resetBroadcastForm() {
 function editService(data) {
     const form = document.getElementById('service-form');
     form.action = '/admin/services/' + data.id;
-    document.getElementById('service-form-title').innerText = '✏️ Dienst #' + data.id + ' bearbeiten';
+    document.getElementById('service-form-title-text').innerText = 'Dienst #' + data.id + ' bearbeiten';
     document.getElementById('srv_name').value = data.name;
     document.getElementById('srv_service_center_id').value = data.serviceCenterId;
     document.getElementById('srv_description').value = data.description;
@@ -431,7 +431,7 @@ function resetServiceForm() {
     const form = document.getElementById('service-form');
     form.action = '/admin/services';
     form.reset();
-    document.getElementById('service-form-title').innerText = '🖥️ Dienst anlegen';
+    document.getElementById('service-form-title-text').innerText = 'Dienst anlegen';
     document.getElementById('srv_submit_btn').innerText = 'Dienst speichern';
     document.getElementById('srv_cancel_btn').style.display = 'none';
 }

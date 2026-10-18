@@ -1,6 +1,6 @@
 <section class="auth-card card">
     <div class="auth-header">
-        <div class="auth-logo">⚓</div>
+        <div class="auth-logo"><?= svg_icon('anchor') ?></div>
         <h1>ServiceAnker</h1>
     </div>
 

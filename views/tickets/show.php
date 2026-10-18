@@ -98,7 +98,7 @@ if ($catalogItem !== null) {
 
                 <?php if ($ticket->resolutionSummary !== null && $ticket->resolutionSummary !== ''): ?>
                     <div class="resolution-box mt-lg">
-                        <strong>✅ Dokumentierte Lösung (ITIL Resolution Summary):</strong>
+                        <strong><?= svg_icon('check-circle', ['class' => 'icon text-success']) ?> Dokumentierte Lösung (ITIL Resolution Summary):</strong>
                         <p style="margin:0.35rem 0 0;"><?= nl2br(e($ticket->resolutionSummary)) ?></p>
                         <?php if ($ticket->resolvedAt !== null): ?>
                             <small class="text-muted">
@@ -444,7 +444,7 @@ if ($catalogItem !== null) {
                             <div class="custom-field-item flex-between" style="align-items:center;">
                                 <div>
                                     <div style="<?= $subtask->isCompleted ? 'text-decoration:line-through;opacity:0.75;' : 'font-weight:600;' ?>">
-                                        <?= $subtask->isCompleted ? '✅' : '⬜' ?> <?= e($subtask->title) ?>
+                                        <?= $subtask->isCompleted ? svg_icon('check-square', ['class' => 'icon text-success']) : svg_icon('square', ['class' => 'icon text-muted']) ?> <?= e($subtask->title) ?>
                                     </div>
                                     <div class="text-muted" style="font-size:0.75rem;">
                                         Team: <strong><?= e($subtask->assignedGroup) ?></strong>
@@ -723,7 +723,7 @@ if ($catalogItem !== null) {
                             <li class="attachment-item">
                                 <div>
                                     <a href="/tickets/<?= e($ticket->id) ?>/attachments/<?= e($att->id) ?>" class="attachment-link">
-                                        📎 <?= e($att->originalFilename) ?>
+                                        <?= svg_icon('paperclip') ?> <?= e($att->originalFilename) ?>
                                     </a>
                                     <?php if ($att->isInternal): ?>
                                         <span class="badge badge-internal">Intern</span>

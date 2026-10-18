@@ -173,7 +173,7 @@
 
         <div class="mb-4">
             <button type="button" class="btn btn-secondary w-100" id="btn-test-connection">
-                <span id="btn-test-spinner" style="display:none;">⏳ </span>
+                <span id="btn-test-spinner" style="display:none;"><?= svg_icon('spinner', ['class' => 'icon icon-spin', 'style' => 'width:14px;height:14px;vertical-align:-2px;margin-right:4px;']) ?> </span>
                 <span>Verbindung testen</span>
             </button>
         </div>
@@ -187,6 +187,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const badgeContainer = document.getElementById('test-status-badge');
     const messageBox = document.getElementById('test-message-box');
     const timestampBox = document.getElementById('test-timestamp');
+
+    const svgCheck = '<?= addslashes(svg_icon('check', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-2px;margin-right:4px;'])) ?>';
+    const svgWarning = '<?= addslashes(svg_icon('warning', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-2px;margin-right:4px;'])) ?>';
+    const svgX = '<?= addslashes(svg_icon('x-circle', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-2px;margin-right:4px;'])) ?>';
 
     if (!btnTest) return;
 
@@ -211,23 +215,23 @@ document.addEventListener('DOMContentLoaded', function() {
             const now = new Date().toLocaleTimeString();
 
             if (data.success && data.data) {
-                badgeContainer.innerHTML = '<span class="badge badge-success">✅ Erfolgreich erreichbar</span>';
+                badgeContainer.innerHTML = '<span class="badge badge-success">' + svgCheck + 'Erfolgreich erreichbar</span>';
                 messageBox.textContent = data.data.message || 'Verbindung erfolgreich.';
                 messageBox.style.color = '#15803d';
                 timestampBox.textContent = 'Zuletzt geprüft: ' + now;
             } else {
                 const errStatus = (data.data && data.data.status) || 'connection_failed';
                 if (errStatus === 'model_not_found') {
-                    badgeContainer.innerHTML = '<span class="badge badge-warning">⚠️ Modell nicht gefunden</span>';
+                    badgeContainer.innerHTML = '<span class="badge badge-warning">' + svgWarning + 'Modell nicht gefunden</span>';
                 } else {
-                    badgeContainer.innerHTML = '<span class="badge badge-danger">❌ Verbindung fehlgeschlagen</span>';
+                    badgeContainer.innerHTML = '<span class="badge badge-danger">' + svgX + 'Verbindung fehlgeschlagen</span>';
                 }
                 messageBox.textContent = data.error || (data.data && data.data.message) || 'Fehler beim Verbindungsaufbau.';
                 messageBox.style.color = '#b91c1c';
                 timestampBox.textContent = 'Zuletzt geprüft: ' + now;
             }
         } catch (err) {
-            badgeContainer.innerHTML = '<span class="badge badge-danger">❌ Netzwerkfehler</span>';
+            badgeContainer.innerHTML = '<span class="badge badge-danger">' + svgX + 'Netzwerkfehler</span>';
             messageBox.textContent = 'Netzwerkfehler beim Aufruf der Test-API: ' + err.message;
             messageBox.style.color = '#b91c1c';
         } finally {

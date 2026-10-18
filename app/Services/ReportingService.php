@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\IconHelper;
 use App\DTOs\ExportDocumentDto;
 use App\DTOs\KpiDashboardDto;
 use App\DTOs\RecordAuditLogDto;
@@ -158,6 +159,7 @@ final readonly class ReportingService
         }
 
         $rowsCount = count($rows);
+        $printIcon = IconHelper::render('printer', ['style' => 'width:16px;height:16px;vertical-align:-2px;margin-right:6px;']);
 
         return <<<HTML
 <!DOCTYPE html>
@@ -185,8 +187,8 @@ final readonly class ReportingService
         <div class="meta">Erstellt am: {$nowStr} &bull; Datensätze: {$rowsCount}</div>
     </div>
     <div class="no-print" style="margin-bottom: 15px;">
-        <button onclick="window.print()" style="padding: 8px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer;">
-            🖨️ Drucken / Als PDF speichern
+        <button onclick="window.print()" style="display:inline-flex;align-items:center;padding: 8px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer;">
+            {$printIcon} Drucken / Als PDF speichern
         </button>
     </div>
     <table>

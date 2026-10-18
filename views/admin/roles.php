@@ -13,7 +13,7 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
             <div>
                 <h2>Rollen &amp; Berechtigungen (<?= count($roles) ?>)</h2>
             </div>
-            <a href="/admin/users" class="btn btn-sm btn-outline">👥 Benutzerverwaltung</a>
+            <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
         </div>
 
         <div class="table-responsive">
@@ -82,12 +82,12 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                                             <form method="post" action="/admin/roles/<?= e($r->id) ?>/delete" style="display: inline-block;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline text-danger" onclick="return confirm('Möchten Sie die Rolle \'<?= e(addslashes($r->name)) ?>\' wirklich löschen?');">
-                                                    🗑️ Löschen
+                                                    <?= svg_icon('trash') ?> Löschen
                                                 </button>
                                             </form>
                                         <?php else: ?>
                                             <button type="button" class="btn btn-sm btn-outline" disabled style="opacity: 0.5; cursor: not-allowed;" title="Nicht löschbar: Es sind noch <?= e($assigned) ?> Benutzer zugewiesen">
-                                                🗑️ Sperre
+                                                <?= svg_icon('trash') ?> Sperre
                                             </button>
                                         <?php endif; ?>
                                     <?php endif; ?>

@@ -83,4 +83,6 @@ Die vollständige Projektkonzeption befindet sich in `docs/specifications_v3.md`
 * **Fokus & Entschlackung:** Kurze Überschriften (1–3 Wörter), keine redundanten Erklärabsätze unter Titeln, keine Füll- und Hilfetexte für selbsterklärende Formularfelder.
 * **Verbindliches Glossar:** Fachbegriffe auf verständliches Deutsch übersetzen (Störung statt Incident, Anfrage statt Service Request, Frist statt SLA, Inventar statt CMDB).
 * **Komponenten-Konsistenz:** Verwendung einheitlicher CSS-Klassen für Karten (`.card`), Raster (`.grid-stats`, `.grid-two-col`), Tabellen (`.table`, `.table-hover`) und Status-Badges (`.badge`).
+* **SVG-Pflicht statt Emojis / Icon-CDNs:** In der gesamten GUI sind Emojis (z. B. 🔍, ✏️, 🗑️, ⏸️, 🔒, ⚓) und externe Icon-CDNs streng verboten. Alle UI-Icons werden ausschließlich als saubere, skalierbare native Vektorgrafiken (**SVGs**) über `App\Core\IconHelper` bzw. die Hilfsfunktion `svg_icon('name')` (mit standardisierter CSS-Klasse `.icon`) eingebunden. In HTML-`<select>`-Optionen wird ausschließlich reiner Text (`$enum->label()`) verwendet. (Interne Markdown-Dateien wie Konzeptions- und Roadmappapiere sind hiervon ausgeschlossen.)
+
 

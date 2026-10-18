@@ -27,12 +27,17 @@ enum CiType: string
     public function icon(): string
     {
         return match ($this) {
-            self::SERVER        => '🖥️',
-            self::WORKSTATION   => '💻',
-            self::NETWORK       => '🌐',
-            self::SOFTWARE      => '📦',
-            self::CLOUD_SERVICE => '☁️',
-            self::DATABASE      => '🗄️',
+            self::SERVER        => \App\Core\View::svgIcon('server'),
+            self::WORKSTATION   => \App\Core\View::svgIcon('workstation'),
+            self::NETWORK       => \App\Core\View::svgIcon('network'),
+            self::SOFTWARE      => \App\Core\View::svgIcon('package'),
+            self::CLOUD_SERVICE => \App\Core\View::svgIcon('cloud'),
+            self::DATABASE      => \App\Core\View::svgIcon('database'),
         };
+    }
+
+    public function svg(): string
+    {
+        return $this->icon();
     }
 }

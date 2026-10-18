@@ -143,8 +143,8 @@ final class SmartSearchAndDeflectionTest
 
         $this->assertSame('kb_article', DeflectionResultType::KB_ARTICLE->value, 'DeflectionResultType KB');
         $this->assertSame('service_item', DeflectionResultType::SERVICE_ITEM->value, 'DeflectionResultType SERVICE');
-        $this->assertSame('📖', DeflectionResultType::KB_ARTICLE->icon(), 'KB icon');
-        $this->assertSame('🛒', DeflectionResultType::SERVICE_ITEM->icon(), 'Service icon');
+        $this->assertStringContains('<svg', DeflectionResultType::KB_ARTICLE->icon(), 'KB icon is SVG');
+        $this->assertStringContains('<svg', DeflectionResultType::SERVICE_ITEM->icon(), 'Service icon is SVG');
 
         // DTOs
         $reqDto = new SmartSearchRequestDto(query: 'Drucker', serviceCenterId: 1, limitKb: 3, limitServices: 3);
@@ -157,7 +157,7 @@ final class SmartSearchAndDeflectionTest
             title:           'Druckkopf reinigen',
             snippet:         'Anleitung zur Reinigung...',
             category:        'Hardware',
-            icon:            '📖',
+            icon:            DeflectionResultType::KB_ARTICLE->icon(),
             actionUrl:       '/kb/druckkopf-reinigen',
             score:           7.5,
             matchedKeywords: ['drucker', 'reinigen']

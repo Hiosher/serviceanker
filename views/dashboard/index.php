@@ -30,11 +30,11 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 
         <div class="smart-search-wrapper" style="position:relative;text-align:left;">
             <div style="position:relative;display:flex;align-items:center;">
-                <span style="position:absolute;left:1.1rem;font-size:1.25rem;color:#64748b;pointer-events:none;">🔍</span>
+                <span style="position:absolute;left:1.1rem;display:inline-flex;align-items:center;color:#64748b;pointer-events:none;"><?= svg_icon('search', ['style' => 'width:1.25rem;height:1.25rem;']) ?></span>
                 <input type="text" id="smart-search-input" class="form-control" autocomplete="off"
                        placeholder="z.B. Drucker druckt nicht, VPN verbindet nicht..."
                        style="width:100%;padding:1rem 1rem 1rem 3.2rem;font-size:1.05rem;border-radius:10px;border:2px solid #334155;background:#0f172a;color:#f8fafc;outline:none;box-shadow:0 4px 6px -1px rgba(0,0,0,0.2);">
-                <span id="smart-search-spinner" style="display:none;position:absolute;right:1.1rem;font-size:1.1rem;">⏳</span>
+                <span id="smart-search-spinner" style="display:none;position:absolute;right:1.1rem;align-items:center;color:#64748b;"><?= svg_icon('spinner', ['class' => 'icon icon-spin', 'style' => 'width:1.25rem;height:1.25rem;']) ?></span>
             </div>
 
             <!-- Dropdown Container für Live-Vorschläge -->
@@ -110,13 +110,13 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
         <div class="card-header">
             <h2>Systemfunktionen</h2>
         </div>
-        <ul class="check-list">
-            <li>✅ Störungen und Serviceanfragen</li>
-            <li>✅ Rollenbasierte Statuswechsel mit Pflichtfeldern</li>
-            <li>✅ Automatische Prioritäts- und Fristenberechnung</li>
-            <li>✅ Fristenüberwachung nach Arbeitszeiten und Feiertagen</li>
-            <li>✅ Automatische Zuweisung und Teilaufgaben</li>
-            <li>✅ E-Mail-Empfang und -Versand</li>
+        <ul class="check-list" style="list-style:none;padding-left:0;">
+            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Störungen und Serviceanfragen</li>
+            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Rollenbasierte Statuswechsel mit Pflichtfeldern</li>
+            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Automatische Prioritäts- und Fristenberechnung</li>
+            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Fristenüberwachung nach Arbeitszeiten und Feiertagen</li>
+            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Automatische Zuweisung und Teilaufgaben</li>
+            <li style="display:flex;align-items:center;gap:0.4rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> E-Mail-Empfang und -Versand</li>
         </ul>
     </section>
 </div>

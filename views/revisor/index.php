@@ -14,10 +14,10 @@
         </div>
         <div class="d-flex gap-2">
             <a href="/reports/export?type=audit_compliance&format=csv" class="btn btn-primary btn-sm">
-                📥 CSV exportieren
+                <?= svg_icon('download') ?> CSV exportieren
             </a>
             <a href="/reports/export?type=audit_compliance&format=pdf" target="_blank" class="btn btn-outline btn-sm">
-                🖨️ Drucken / PDF
+                <?= svg_icon('printer') ?> Drucken / PDF
             </a>
         </div>
     </div>
