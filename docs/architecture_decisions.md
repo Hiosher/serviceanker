@@ -133,3 +133,14 @@ Die Hintergrundprozesse (SLA-Überwachung, IMAP-Ingest, SMTP-Queue, DSGVO-Pseudo
 * **Keine eigene Fachlogik im CLI-Skript:** CLI-Worker sind genau wie Controller reine Einstiegspunkte. Sie instanziieren und rufen dieselben Services (`SlaCalculatorService`, `GdprAnonymizerService`, `ImapIngestService`) auf wie die Web-Anwendung.
 * **Locking gegen parallele Ausführung:** Jeder CLI-Worker muss beim Start einen exklusiven Lock (z. B. via `flock()` oder Advisory Database Lock) erwerben. Läuft bereits eine Instanz desselben Workers, beendet sich der neue Prozess sofort kontrolliert, um Race-Conditions (z. B. doppelten E-Mail-Import oder doppelten Versand) zu verhindern.
 * **Idempotenz:** Worker-Läufe müssen so gestaltet sein, dass ein erneuter Lauf nach einem Abbruch keine inkonsistenten Daten oder Duplikate erzeugt.
+
+---
+
+## 10. GUI Design- & Gestaltungsregeln
+
+Die Benutzeroberfläche folgt den in [`docs/gui_guidelines.md`](docs/gui_guidelines.md) definierten Gestaltungs- und Usability-Richtlinien:
+* **Kein CSS- oder Icon-CDN:** Ausschließlich semantisches HTML5 und native CSS Custom Properties (`--bg-surface`, `--primary`, `--radius` etc.) zur Gewährleistung von Barrierefreiheit, Offline-Fähigkeit und vollständiger DSGVO-Konformität.
+* **Reduktion auf das Wesentliche:** Kurze, klare Überschriften (1–3 Wörter), keine redundanten Erklärabsätze unter Titeln, Verzicht auf offensichtliche Formular-Hilfetexte.
+* **Verbindliches Fachglossar:** Konsequente Verwendung von verständlichem Deutsch (z. B. Störung statt Incident, Anfrage statt Service Request, Frist statt SLA, Inventar statt CMDB).
+* **Einheitliche Komponenten:** Feste Standard-Klassen für Karten (`.card`), Raster (`.grid-stats`, `.grid-two-col`), Tabellen (`.table-hover`) und Status-Badges (`.badge`).
+

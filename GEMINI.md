@@ -76,3 +76,11 @@ Die vollständige Projektkonzeption befindet sich in `docs/specifications_v3.md`
 * **Keine eigene Fachlogik im CLI-Skript:** CLI-Worker sind reine Einstiegspunkte und rufen dieselben Services (`SlaCalculatorService`, `GdprAnonymizerService`, `ImapIngestService`) auf wie die Web-Anwendung.
 * **Locking gegen parallele Ausführung:** Jeder CLI-Worker muss beim Start einen exklusiven Lock (z. B. via `flock()` oder Advisory Database Lock) erwerben, um überlappende Läufe zu verhindern.
 * **Idempotenz:** Worker-Läufe müssen so gestaltet sein, dass ein erneuter Lauf nach einem Abbruch keine inkonsistenten Daten oder Duplikate erzeugt.
+
+### 10. GUI Design- & Gestaltungsregeln
+* **Detailspezifikation in `docs/gui_guidelines.md`:** Das Dokument `docs/gui_guidelines.md` ist für alle UI-Änderungen verbindlich.
+* **Kein CSS-/Icon-CDN (Datenschutz & Offline-Fähigkeit):** Reines semantisches HTML5 mit nativen CSS Custom Properties (`--bg-surface`, `--primary`, `--radius` usw.).
+* **Fokus & Entschlackung:** Kurze Überschriften (1–3 Wörter), keine redundanten Erklärabsätze unter Titeln, keine Füll- und Hilfetexte für selbsterklärende Formularfelder.
+* **Verbindliches Glossar:** Fachbegriffe auf verständliches Deutsch übersetzen (Störung statt Incident, Anfrage statt Service Request, Frist statt SLA, Inventar statt CMDB).
+* **Komponenten-Konsistenz:** Verwendung einheitlicher CSS-Klassen für Karten (`.card`), Raster (`.grid-stats`, `.grid-two-col`), Tabellen (`.table`, `.table-hover`) und Status-Badges (`.badge`).
+

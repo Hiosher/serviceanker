@@ -14,7 +14,7 @@ enum KedbStatus: string
     {
         return match ($this) {
             self::OPEN                 => 'In Analyse',
-            self::WORKAROUND_AVAILABLE => 'Workaround verfügbar',
+            self::WORKAROUND_AVAILABLE => 'Übergangslösung verfügbar',
             self::PERMANENTLY_FIXED    => 'Dauerhaft behoben',
             self::CLOSED               => 'Geschlossen',
         };

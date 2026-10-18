@@ -13,10 +13,10 @@ enum CiStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::OPERATIONAL    => 'In Betrieb (Operational)',
-            self::DEGRADED       => 'Eingeschränkt (Degraded)',
-            self::MAINTENANCE    => 'Wartung (Maintenance)',
-            self::DECOMMISSIONED => 'Außer Betrieb (Decommissioned)',
+            self::OPERATIONAL    => 'In Betrieb',
+            self::DEGRADED       => 'Eingeschränkt',
+            self::MAINTENANCE    => 'Wartung',
+            self::DECOMMISSIONED => 'Außer Betrieb',
         };
     }
 

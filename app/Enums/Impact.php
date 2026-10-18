@@ -13,10 +13,10 @@ enum Impact: string
     public function label(): string
     {
         return match ($this) {
-            self::LOW      => 'Niedrig (Einzelplatz betroffen)',
-            self::MEDIUM   => 'Mittel (Abteilung / Gruppe eingeschränkt)',
-            self::HIGH     => 'Hoch (Standort / Kernprozess gestört)',
-            self::CRITICAL => 'Kritisch (Unternehmensweiter Totalausfall)',
+            self::LOW      => 'Niedrig',
+            self::MEDIUM   => 'Mittel',
+            self::HIGH     => 'Hoch',
+            self::CRITICAL => 'Kritisch',
         };
     }
 

@@ -101,6 +101,7 @@ serviceanker/                       # Repository-Root
 ├── docs/                           # Projektdokumentation im Repo
 │   ├── specifications_v3.md        # Detailliertes ITIL-v4-Pflichtenheft
 │   ├── architecture_decisions.md   # Verbindliche Architektur-, Coding- & Sicherheitsregeln
+│   ├── gui_guidelines.md           # GUI Design- & Gestaltungsrichtlinien
 │   ├── roadmap.md                  # Produkt-Roadmap & Übersicht geplanter Features
 │   └── features/                   # Modulare Feature-Spezifikationen
 │       ├── _template.md            # Standard-Vorlage für neue Feature-Konzepte

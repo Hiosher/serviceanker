@@ -15,12 +15,12 @@ enum CustomFieldType: string
     public function label(): string
     {
         return match ($this) {
-            self::TEXT     => 'Einzeiliger Text (Text)',
-            self::TEXTAREA => 'Mehrzeiliger Text (Textarea)',
-            self::NUMBER   => 'Zahlenwert (Number)',
-            self::SELECT   => 'Auswahlfeld (Dropdown)',
-            self::DATE     => 'Datum (Date)',
-            self::CHECKBOX => 'Kontrollkästchen (Checkbox)',
+            self::TEXT     => 'Einzeiliger Text',
+            self::TEXTAREA => 'Mehrzeiliger Text',
+            self::NUMBER   => 'Zahlenwert',
+            self::SELECT   => 'Auswahlfeld',
+            self::DATE     => 'Datum',
+            self::CHECKBOX => 'Kontrollkästchen',
         };
     }
 

@@ -1,0 +1,236 @@
+# ServiceAnker – GUI Design- & Gestaltungsrichtlinien
+
+Dieses Dokument definiert die verbindlichen Gestaltungs-, Layout- und Usability-Regeln für die Benutzeroberfläche (**WebGUI**) von **ServiceAnker**.
+Ziel ist eine ruhige, aufgeräumte, barrierefreie und intuitive Arbeitsumgebung für Melder, Bearbeiter und Administratoren – ohne visuelle Überladung, ohne Framework-Ballast und mit schnellen Ladezeiten.
+
+---
+
+## 1. Grundprinzipien & Design-Philosophie
+
+1. **Klarheit und Zweckmäßigkeit (Noise Reduction):**
+   * Die GUI ist ein Arbeitswerkzeug für den IT-Service. Jedes visuelle Element muss einen konkreten Arbeitszweck erfüllen.
+   * Keine dekorativen Füllelemente, Werbe- oder Marketingtexte.
+   * Erklärabsätze unter Titeln und überflüssige Hilfetexte unter Formularfeldern werden vermieden.
+2. **Konsistenz:**
+   * Gleiche Funktionen sehen überall gleich aus, nutzen dieselben CSS-Klassen und stehen an vorhersehbaren Stellen.
+3. **Kein externer Framework-Ballast:**
+   * Reines semantisches HTML5, modernes CSS mit Custom Properties (CSS-Variablen), Flexbox und CSS-Grid.
+   * Kein Bootstrap-, Tailwind- oder Icon-CDN. Dadurch 100% DSGVO-konform (kein Drittanbieter-Tracking), offlinefähig und minimaler Datenverkehr.
+4. **Desktop-First mit solider Mobil-Nutzbarkeit:**
+   * Optimiert für Desktop-Arbeitsplätze im Service Desk (1920×1080 / 1440×900), responsiv bedienbar auf Tablets und Smartphones (z. B. QR-Barcode-Scan im Lager).
+
+---
+
+## 2. Design-Tokens & Farbpalette (`public/assets/css/main.css`)
+
+Alle Farben und Basismaße sind zentral über CSS Custom Properties definiert. Direkte Hex-Farbwerte (`#...`) in View-Dateien oder Inline-Styles sind verboten.
+
+### 2.1 CSS-Variablen im Überblick
+
+```css
+:root {
+    /* Hintergründe & Oberflächen */
+    --bg-body:       #f1f5f9;  /* Kühles Hellgrau für den Seitenhintergrund */
+    --bg-surface:    #ffffff;  /* Reines Weiß für Karten, Tabellen und Eingabefelder */
+    --bg-sidebar:    #0f172a;  /* Dunkles Schieferblau für maximale Sidebar-Trennung */
+    --border-color:  #e2e8f0;  /* Dezent abgrenzende Linien und Rahmen */
+
+    /* Text & Typografie */
+    --text-main:     #0f172a;  /* Fast Schwarz für optimalen Kontrast */
+    --text-muted:    #64748b;  /* Sekundäre Metadaten, Beschriftungen und Hints */
+
+    /* Marken- & Primärfarben */
+    --primary:       #2563eb;  /* ServiceAnker Blau (Hauptaktionen, aktive Links) */
+    --primary-hover: #1d4ed8;  /* Interaktionszustand bei Hover/Fokus */
+
+    /* Semantische Statusfarben */
+    --success:       #16a34a;  /* Grün: Erledigt, Gelöst, Im Zeitplan, Aktiv */
+    --warning:       #d97706;  /* Bernstein: Wartend, Warnstufe, Pausiert */
+    --danger:        #dc2626;  /* Rot: Störung P1, Frist überschritten, Fehler, Löschen */
+    --revisor:       #7c3aed;  /* Violett: Revisions- & Prüfstatus */
+
+    /* Geometrie & Tiefenwirkung */
+    --radius:        8px;      /* Standard-Eckenabrundung für Cards & Panels */
+    --shadow-sm:     0 1px 3px rgba(15, 23, 42, 0.08); /* Feiner, weicher Schatten */
+}
+```
+
+### 2.2 Barrierefreiheit & Kontraste (WCAG 2.1 AA)
+* Fließtext auf Flächen muss mindestens ein Kontrastverhältnis von **4.5:1** aufweisen.
+* Status-Badges und Icons müssen mindestens **3:1** gegen ihren Hintergrund kontrastieren.
+* Text niemals ausschließlich über Farbe vermitteln: Status-Badges kombinieren immer Farbe mit klarem Text (z. B. grün + „Im Zeitplan“).
+
+---
+
+## 3. Typografie & Schriftregeln
+
+### 3.1 System-Font-Stack
+Um externe Anfragen (Google Fonts) zu vermeiden und native Rendering-Geschwindigkeit zu gewährleisten, nutzt ServiceAnker den nativen Betriebssystem-Font-Stack:
+```css
+font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+```
+Für technische Kennungen (Ticketnummern `INC-2026-0001`, Asset-Tags, GUIDs, IP-Adressen, JSON) gilt der Monospace-Stack:
+```css
+font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+```
+
+### 3.2 Typografische Hierarchie
+
+| Ebene | Element / Klasse | Schriftgröße | Schriftschnitt | Verwendung |
+|---|---|---|---|---|
+| **Titel 1** | `h1`, `.topbar-title h1` | 1.20rem – 1.35rem | Fett (700) | Einmalig pro Seite in der oberen Leiste |
+| **Titel 2** | `h2`, `.card-header h2` | 1.05rem – 1.15rem | Halbfett (600) | Abschnitts- und Kartenüberschriften |
+| **Titel 3** | `h3` | 0.95rem – 1.00rem | Halbfett (600) | Unterabschnitte in Formularen oder Modalen |
+| **Fließtext** | `p`, `td`, `input`, `select` | 0.90rem – 0.95rem | Normal (400) | Standardtext, Tabellenzeilen, Formulare |
+| **Labels** | `label`, `.stat-label`, `th` | 0.80rem – 0.85rem | Halbfett (600) | Feldbezeichner, Tabellenköpfe |
+| **Metadaten** | `.text-muted`, `.user-role` | 0.75rem – 0.80rem | Normal (400) | Datumsangaben, Zähler, Fußzeilen |
+| **Badges** | `.badge` | 0.72rem – 0.78rem | Halbfett (600) | Statuskennzeichnungen |
+
+---
+
+## 4. Layout-Architektur & Rastersystem
+
+Das Layout gliedert sich in zwei Hauptbereiche:
+```
++---------------------------------------------------------------------------------+
+| Sidebar (260px)  | Topbar (Titel, Globale Suche, Benutzerinfo, Abmelden)        |
+| - Logo & Marke   +--------------------------------------------------------------+
+| - Navigations-   | Haupt-Arbeitsbereich (.app-content, max. 1440px)             |
+|   Gruppen        | - Statistik-Karten (.grid-stats)                             |
+| - Footer         | - Arbeitsbereiche (.card, .grid-two-col, Tabellen)           |
++---------------------------------------------------------------------------------+
+```
+
+### 4.1 Spacing-Skala
+Abstände zwischen Komponenten folgen festen Werten:
+* `0.25rem` (4px): Minimaler Abstand zwischen Label und Eingabefeld.
+* `0.50rem` (8px): Abstand zwischen Buttons oder Badges.
+* `0.75rem` (12px): Innenabstand (Padding) von Tabellenzellen und Inputs.
+* `1.00rem` (16px): Standard-Lücke in Formularen (`.form-stack`).
+* `1.25rem` – `1.50rem` (20–24px): Padding von Karten (`.card`) und Raster-Abstände (`gap: 1.25rem`).
+* `1.75rem` (28px): Hauptabstand der Arbeitsfläche (`.app-content`).
+
+### 4.2 Standard-Rasterklassen
+* `.grid-stats`: Dynamisches Kachel-Raster für Kennzahlen:
+  `display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem;`
+* `.grid-two-col`: Zweispaltige Formulare und Gegenüberstellungen:
+  `display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;`
+* `.grid-admin-users`: Haupttabelle mit kompaktem Detail-/Aktions-Seitenpanel:
+  `display: grid; grid-template-columns: 1fr 380px; gap: 1.5rem;`
+
+### 4.3 Breakpoints & Responsivität
+* **`<= 1024px`:** Mehrspaltige Admin-Layouts (`.grid-admin-users`) brechen in eine einspaltige Ansicht um.
+* **`<= 768px`:** Sidebar wird eingeklappt, Tabellen erhalten horizontales Scrolling (`overflow-x: auto`), Formulare laufen einspaltig.
+
+---
+
+## 5. Komponenten-Standards
+
+### 5.1 Karten (`.card`)
+Karten strukturieren die Arbeitsfläche in logische Einheiten.
+* **Aufbau:**
+  ```html
+  <div class="card">
+      <div class="card-header flex-between">
+          <h2>Überschrift</h2>
+          <!-- Optionale Aktions-Buttons -->
+      </div>
+      <div class="card-body">
+          <!-- Inhalt -->
+      </div>
+  </div>
+  ```
+* **Regel:** Kein Fließtext-Absatz `<p class="text-muted">` unter `<h2>` in Kartenheadern, es sei denn, eine Erklärung ist unverzichtbar.
+
+### 5.2 Formulare & Eingabeelemente
+* **Vertikales Standardlayout:**
+  ```html
+  <div class="form-group">
+      <label for="title">Betreff *</label>
+      <input type="text" id="title" name="title" class="form-control" required placeholder="z. B. VPN-Verbindung bricht ab">
+  </div>
+  ```
+* **Kennzeichnung von Pflichtfeldern:** Immer ein Asterisk `*` im `<label>`.
+* **Hilfetexte (`<small class="text-muted">`):**
+  * Verboten, wenn sie nur das Offensichtliche wiederholen (z. B. „Geben Sie Ihren Namen ein“).
+  * Erlaubt nur bei echten technischen Einschränkungen: `max. 10 MB`, `Format: YYYY-MM-DD`.
+* **Fokus-Zustand:** Alle interaktiven Felder müssen beim Fokussieren einen deutlichen blauen Rahmen mit feinem Schatten erhalten (`outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15)`).
+
+### 5.3 Buttons & Interaktionen
+* **Hierarchie:**
+  * `.btn-primary`: Hauptaktion der Seite (z. B. „Speichern“, „Störung melden“). Maximal **ein** Primärbutton pro Formular oder Arbeitsbereich.
+  * `.btn-secondary`: Abbrechen, Zurück, Filter zurücksetzen.
+  * `.btn-danger`: Unumkehrbare Aktionen (z. B. „Löschen“, „Sperren“).
+* **Beschriftung:** Kurz, prägnant, Verb + Objekt (1–3 Wörter). Keine Füllwörter.
+* **Ladezustand:** Bei Klick auf asynchrone Aktionen (z. B. Verbindungstest) wird der Button sofort `disabled = true` geschaltet und erhält einen Ladehinweis („Verbindung wird geprüft...“).
+
+### 5.4 Tabellen (`.table`)
+* Tabellenzeilen nutzen `.table-hover` für optische Führung.
+* Spaltenüberschriften (`<th>`) sind dezent, kompakt und in Großbuchstaben oder klarem Text formatiert.
+* Ausrichtung:
+  * Text und Namen: **linksbündig**.
+  * IDs, Asset-Tags, Datumsangaben: **linksbündig** in Schriftart Monospace.
+  * Beträge und Kennzahlen: **rechtsbündig**.
+  * Status-Badges und Aktionen: **zentriert**.
+* **Leere Zustände:** Ist eine Liste leer, wird kein leeres Tabellengerüst angezeigt, sondern eine saubere Hinweiszelle:
+  ```html
+  <tr>
+      <td colspan="5" class="text-center text-muted" style="padding: 2rem;">Keine Tickets vorhanden.</td>
+  </tr>
+  ```
+
+### 5.5 Status-Badges (`.badge`)
+* Badges sind abgerundete Pills mit festen Klassen:
+  * `.badge-status-new`: Status Neu (Blau/Neutral)
+  * `.badge-status-progress`: In Bearbeitung (Blau)
+  * `.badge-warning`: Wartend, Frist pausiert, Vorwarnung (Gelb/Bernstein)
+  * `.badge-danger`: Kritisch, Eskaliert, Frist überschritten (Rot)
+  * `.badge-success`: Gelöst, Geschlossen, Im Zeitplan (Grün)
+  * `.badge-neutral`: Deaktiviert, Archiviert (Grau)
+
+### 5.6 Benachrichtigungen & Alerts (`.alert`)
+* Werden ausschließlich für Feedback verwendet:
+  * `.alert-success`: Erfolgreiche Aktionen („Ticket gespeichert.“).
+  * `.alert-danger`: Fehler und Validierungsprobleme.
+  * `.alert-warning`: Frist-Pausen, veraltete Ticketversionen (Collision Detection).
+* Permanente Erklär-Alerts („Hier können Sie Tickets bearbeiten...“) sind untersagt.
+
+---
+
+## 6. Sprache, Tonalität & Glossar in der GUI
+
+Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch**. Englische ITIL-Fachbegriffe sind durch verständliche Alltagsbegriffe ersetzt.
+
+### Verbindliches Glossar:
+* `Incident` $\rightarrow$ **Störung**
+* `Service Request` $\rightarrow$ **Anfrage**
+* `Change / RFC` $\rightarrow$ **Änderung / Änderungsantrag**
+* `Problem` $\rightarrow$ **Problem**
+* `SLA` $\rightarrow$ **Frist** (z. B. „Fristenprofil“, „Frist überschritten“, „Frist pausiert“)
+* `CMDB / CI / Asset` $\rightarrow$ **Inventar / Gerät**
+* `Asset-Tag` $\rightarrow$ **Inventarnummer**
+* `Knowledge Base` $\rightarrow$ **Wissensdatenbank**
+* `Workaround` $\rightarrow$ **Übergangslösung**
+* `Audit-Log / Audit-Trail` $\rightarrow$ **Änderungsprotokoll**
+* `Revisor` $\rightarrow$ **Prüfer / Revision**
+* `Service Desk Agent` $\rightarrow$ **Bearbeiter**
+* `Requester` $\rightarrow$ **Melder**
+* `Approver / CAB` $\rightarrow$ **Genehmiger**
+* `Dashboard` $\rightarrow$ **Startseite**
+* `Status Page` $\rightarrow$ **Systemstatus**
+
+**Ausnahme im Admin-Bereich:** Protokoll- und Software-Eigennamen (LDAP, OAuth, IMAP, SMTP, REST API, Webhook, Ollama, Slack, Teams) bleiben unverändert als Bezeichner stehen, jedoch ohne erklärende Absätze.
+
+---
+
+## 7. Sicherheits- & Architekturregeln für Views
+
+1. **Logikfreie View-Templates:**
+   * In Views unter `views/` befinden sich keine SQL-Queries, keine Repository-Aufrufe und keine Geschäftslogik.
+   * Views enthalten nur Kontrollstrukturen (`if`, `foreach`, `switch`) zur reinen Ausgabe.
+2. **Konsequenter XSS-Schutz durch `e(...)`:**
+   * Jede dynamische Variable **muss** mit `<?= e($wert) ?>` maskiert werden.
+   * `echo $wert;` ohne Maskierung ist im gesamten Projekt verboten.
+3. **Trennung von HTML und JavaScript:**
+   * Keine Inline-Script-Blöcke in Formularen (`onclick="..."` mit komplexer Logik ist verboten).
+   * Interaktivität wird über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute mit dem DOM verknüpft.

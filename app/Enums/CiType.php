@@ -15,12 +15,12 @@ enum CiType: string
     public function label(): string
     {
         return match ($this) {
-            self::SERVER        => 'Server (Physisch / Virtuell)',
-            self::WORKSTATION   => 'Arbeitsplatzrechner / Laptop',
-            self::NETWORK       => 'Netzwerkkomponente (Switch, Router, FW)',
-            self::SOFTWARE      => 'Software / Applikation',
-            self::CLOUD_SERVICE => 'Cloud-Dienst / SaaS',
-            self::DATABASE      => 'Datenbank-Instanz',
+            self::SERVER        => 'Server',
+            self::WORKSTATION   => 'Arbeitsplatzrechner',
+            self::NETWORK       => 'Netzwerkkomponente',
+            self::SOFTWARE      => 'Software',
+            self::CLOUD_SERVICE => 'Cloud-Dienst',
+            self::DATABASE      => 'Datenbank',
         };
     }
 
