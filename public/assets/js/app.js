@@ -1,4 +1,5 @@
 import { apiRequest } from './modules/api.js';
+import { initCatalog } from './modules/catalog.js';
 import { initCollisionDetection } from './modules/collision.js';
 import { initLdapAdmin } from './modules/ldap.js';
 import { initSidebar } from './modules/sidebar.js';
@@ -15,4 +16,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initLdapAdmin();
     initSmartSearch();
     initTicketDeflection();
+    initCatalog();
 });
