@@ -70,7 +70,8 @@ sed -i "s/^display_errors = .*/display_errors = ${PHP_DISP}/" /usr/local/etc/php
 # Storage-Ordner sicherstellen & Schreibrechte für www-data vergeben
 mkdir -p /var/www/html/storage/attachments \
          /var/www/html/storage/exports \
-         /var/www/html/storage/logs
+         /var/www/html/storage/logs \
+         /var/www/html/storage/ssl
 chown -R www-data:www-data /var/www/html/storage || true
 chmod -R 775 /var/www/html/storage || true
 

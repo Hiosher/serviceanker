@@ -10,7 +10,10 @@
 !/storage/exports/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep
+/storage/ssl/*
+!/storage/ssl/.gitkeep
 /storage/*.lock
+/storage_nobody/
 
 # PHPUnit & optionale Dev-Dependencies
 .phpunit.result.cache

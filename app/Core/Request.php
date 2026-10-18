@@ -176,4 +176,40 @@ final class Request
     {
         return substr((string)($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown'), 0, 255);
     }
+
+    public function isSecure(): bool
+    {
+        $https = $this->server('HTTPS');
+        if ($https !== null && strtolower((string)$https) !== 'off' && (string)$https !== '') {
+            return true;
+        }
+
+        $forwardedProto = $this->server('HTTP_X_FORWARDED_PROTO');
+        if ($forwardedProto !== null && strtolower((string)$forwardedProto) === 'https') {
+            return true;
+        }
+
+        $frontEndHttps = $this->server('HTTP_FRONT_END_HTTPS');
+        if ($frontEndHttps !== null && strtolower((string)$frontEndHttps) !== 'off') {
+            return true;
+        }
+
+        $serverPort = $this->server('SERVER_PORT');
+        if ($serverPort !== null && (int)$serverPort === 443) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public function host(): string
+    {
+        $host = $this->server('HTTP_HOST') ?? $this->server('SERVER_NAME') ?? 'localhost';
+        return (string) $host;
+    }
+
+    public function uri(): string
+    {
+        return (string) ($this->server('REQUEST_URI') ?? '/');
+    }
 }

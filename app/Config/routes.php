@@ -7,6 +7,7 @@ use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\ServiceCenterController;
 use App\Controllers\Admin\SlaProfileController;
+use App\Controllers\Admin\SystemSettingsController;
 use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
 use App\Controllers\Api\CmdbDiscoveryApiController;
@@ -248,7 +249,14 @@ $router->get('/feedback/{token}', [FeedbackController::class, 'show']);
 $router->post('/feedback/{token}', [FeedbackController::class, 'submit']);
 
 $router->get('/admin/csat', [CsatController::class, 'index'], [AuthMiddleware::class, 'can:csat.view']);
-$router->get('/admin/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
+
+// F-014: Systemeinstellungen, CSAT & SSL/TLS-Zertifikatsverwaltung
+$router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/csat', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCertificate'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/ssl/delete', [SystemSettingsController::class, 'deleteCertificate'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/https', [SystemSettingsController::class, 'saveHttpsEnforcement'], [AuthMiddleware::class, 'can:system.settings']);
+

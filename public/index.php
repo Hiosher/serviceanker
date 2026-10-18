@@ -13,6 +13,7 @@ use App\Core\Router;
 use App\Core\Session;
 use App\Core\SystemClock;
 use App\Middleware\CsrfMiddleware;
+use App\Middleware\HttpsEnforcementMiddleware;
 use App\Middleware\RevisorReadOnlyMiddleware;
 
 define('BASE_PATH', dirname(__DIR__));
@@ -63,6 +64,7 @@ $request = Request::capture();
 $router  = new Router();
 
 // Globale Sicherheits-Pipeline (greift bei JEDEM Request)
+$router->addGlobalMiddleware(HttpsEnforcementMiddleware::class);
 $router->addGlobalMiddleware(CsrfMiddleware::class);
 $router->addGlobalMiddleware(RevisorReadOnlyMiddleware::class);
 

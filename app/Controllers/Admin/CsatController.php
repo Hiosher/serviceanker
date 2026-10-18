@@ -101,12 +101,7 @@ final readonly class CsatController
 
     public function settings(Request $request): void
     {
-        $config = $this->csatService->getSettings();
-
-        View::render('admin/settings/index', [
-            'pageTitle' => 'Systemeinstellungen & CSAT-Steuerung – ServiceAnker',
-            'config'    => $config,
-        ]);
+        Response::redirect('/admin/settings?tab=csat');
     }
 
     public function saveSettings(Request $request): void
@@ -135,6 +130,6 @@ final readonly class CsatController
             Session::flash('error', 'Fehler beim Speichern der Einstellungen: ' . $e->getMessage());
         }
 
-        Response::redirect('/admin/settings');
+        Response::redirect('/admin/settings?tab=csat');
     }
 }

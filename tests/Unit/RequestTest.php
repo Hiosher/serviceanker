@@ -21,6 +21,8 @@ final class RequestTest
         $this->testServerPropertyAndMethod();
         $this->testInputAndHasMethods();
         $this->testIpAndUserAgent();
+        $this->testIsSecure();
+        $this->testHostAndUri();
 
         echo "[OK] RequestTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -96,6 +98,44 @@ final class RequestTest
 
         $this->assertSame('10.0.0.42', $request->ip(), 'ip() returns REMOTE_ADDR');
         $this->assertSame('ServiceAnkerClient/1.0', $request->userAgent(), 'userAgent() returns HTTP_USER_AGENT');
+    }
+
+    private function testIsSecure(): void
+    {
+        $_SERVER = [];
+        $request = new Request();
+        $this->assertFalse($request->isSecure(), 'isSecure() false by default');
+
+        $_SERVER['HTTPS'] = 'on';
+        $this->assertTrue($request->isSecure(), 'isSecure() true when HTTPS=on');
+
+        $_SERVER['HTTPS'] = 'off';
+        $this->assertFalse($request->isSecure(), 'isSecure() false when HTTPS=off');
+
+        unset($_SERVER['HTTPS']);
+        $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+        $this->assertTrue($request->isSecure(), 'isSecure() true when X-Forwarded-Proto=https');
+
+        $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';
+        $this->assertFalse($request->isSecure(), 'isSecure() false when X-Forwarded-Proto=http');
+
+        unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
+        $_SERVER['SERVER_PORT'] = '443';
+        $this->assertTrue($request->isSecure(), 'isSecure() true when SERVER_PORT=443');
+
+        $_SERVER = [];
+    }
+
+    private function testHostAndUri(): void
+    {
+        $_SERVER['HTTP_HOST'] = 'helpdesk.example.com';
+        $_SERVER['REQUEST_URI'] = '/admin/settings?tab=ssl';
+        $request = new Request();
+
+        $this->assertSame('helpdesk.example.com', $request->host(), 'host() returns HTTP_HOST');
+        $this->assertSame('/admin/settings?tab=ssl', $request->uri(), 'uri() returns REQUEST_URI');
+
+        $_SERVER = [];
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

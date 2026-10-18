@@ -152,7 +152,8 @@ final class LdapIntegrationTest
         $this->assertSame($secret, $decrypted, 'Entschlüsselter Text muss dem Original entsprechen');
 
         // Tampering test
-        $tampered = substr_replace($encrypted, 'X', 10, 1);
+        $tamperedChar = ($encrypted[10] === 'X' ? 'Y' : 'X');
+        $tampered = substr_replace($encrypted, $tamperedChar, 10, 1);
         $tamperedDecrypted = Crypto::decrypt($tampered);
         $this->assertNull($tamperedDecrypted, 'Manipulierter Payload muss null zurückgeben');
 
