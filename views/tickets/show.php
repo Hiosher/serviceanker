@@ -28,14 +28,14 @@ if ($catalogItem !== null) {
      data-ticket-version="<?= e($ticket->version) ?>">
 
     <div id="collision-banner" class="alert alert-warning mb-lg" style="display:none;" role="status" aria-live="polite">
-        <strong>⚠️ Live-Kollisionswarnung (Agent Collision Detection):</strong>
+        <strong>Hinweis:</strong>
         <span id="collision-banner-text"></span>
     </div>
 
     <div id="outdated-banner" class="alert alert-error mb-lg" style="display:none;" role="alert">
-        <strong>🔄 Versionskonflikt erkannt (Optimistic Locking):</strong>
-        Dieses Ticket wurde zwischenzeitlich im Hintergrund geändert.
-        <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm" style="margin-left:0.5rem;">Ansicht jetzt aktualisieren</a>
+        <strong>Versionskonflikt:</strong>
+        Dieses Ticket wurde zwischenzeitlich geändert.
+        <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm" style="margin-left:0.5rem;">Aktualisieren</a>
     </div>
 
     <div class="grid-ticket-detail">
@@ -49,18 +49,18 @@ if ($catalogItem !== null) {
                             <span class="badge <?= e($ticket->type->badgeClass()) ?>"><?= e($ticket->type->label()) ?></span>
                             <span class="badge <?= e($ticket->priority->badgeClass()) ?>"><?= e($ticket->priority->label()) ?></span>
                             <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
-                            <span class="badge" title="Optimistic-Locking-Versionszähler">Version v<?= e($ticket->version) ?></span>
+                            <span class="badge" title="Version">v<?= e($ticket->version) ?></span>
                         </div>
                         <h2 style="font-size:1.25rem;"><?= e($ticket->title) ?></h2>
                     </div>
-                    <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zur Übersicht</a>
+                    <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zurück</a>
                 </div>
 
                 <?php if ($ticket->isSlaPaused()): ?>
                     <div class="alert alert-info mb-lg">
-                        ⏸ <strong>SLA-Uhr pausiert (Stop-Watch-Prinzip):</strong>
-                        Das Ticket befindet sich im Status <em>„<?= e($ticket->status->label()) ?>“</em>.
-                        Die Netto-Bearbeitungszeit der IT ruht bis zur Rückmeldung.
+                        <strong>Frist pausiert:</strong>
+                        Status ist <em>„<?= e($ticket->status->label()) ?>“</em>.
+                        Die Frist ruht bis zur Rückmeldung.
                     </div>
                 <?php endif; ?>
 
@@ -113,21 +113,14 @@ if ($catalogItem !== null) {
             <section class="card">
                 <div class="card-header flex-between">
                     <div>
-                        <h2>Kommunikationsverlauf &amp; Aktivitätsprotokoll (<?= e(count($comments)) ?>)</h2>
-                        <p class="text-muted">
-                            <?php if ($currentRole->isStaff() || $currentRole === \App\Enums\UserRole::REVISOR): ?>
-                                Sie sehen sowohl öffentliche Kundennachrichten als auch geschützte interne Agenten-Notizen (🔒).
-                            <?php else: ?>
-                                Öffentliche Kommunikation mit dem IT Service Desk.
-                            <?php endif; ?>
-                        </p>
+                        <h2>Verlauf (<?= e(count($comments)) ?>)</h2>
                     </div>
                 </div>
 
                 <div class="comment-stream">
                     <?php if ($comments === []): ?>
                         <p class="text-muted text-center" style="padding:1rem 0;">
-                            Noch keine Kommentare oder Rückfragen zu diesem Ticket vorhanden.
+                            Noch keine Nachrichten vorhanden.
                         </p>
                     <?php else: ?>
                         <?php foreach ($comments as $comment): ?>
@@ -139,16 +132,16 @@ if ($catalogItem !== null) {
                                         <span class="badge"><?= e($comment->authorRole->label()) ?></span>
                                         <?php if ($comment->isEmail): ?>
                                             <?php if ($commentEmail !== null && $commentEmail->direction->isOutbound()): ?>
-                                                <span class="badge badge-primary">✉️ Ausgehende E-Mail an: <?= e($commentEmail->recipientEmail) ?></span>
+                                                <span class="badge badge-primary">Ausgehend: <?= e($commentEmail->recipientEmail) ?></span>
                                             <?php elseif ($commentEmail !== null && $commentEmail->direction->isInbound()): ?>
-                                                <span class="badge badge-success">📥 Eingehende E-Mail von: <?= e($commentEmail->senderEmail) ?></span>
+                                                <span class="badge badge-success">Eingehend: <?= e($commentEmail->senderEmail) ?></span>
                                             <?php else: ?>
-                                                <span class="badge badge-primary">✉️ E-Mail-Kommunikation</span>
+                                                <span class="badge badge-primary">E-Mail</span>
                                             <?php endif; ?>
                                         <?php elseif ($comment->isInternal): ?>
-                                            <span class="badge badge-internal">🔒 Interne Agenten-Notiz (für Melder unsichtbar)</span>
+                                            <span class="badge badge-internal">Intern</span>
                                         <?php else: ?>
-                                            <span class="badge badge-permission">🌐 Öffentliche Kundenkommunikation</span>
+                                            <span class="badge badge-permission">Öffentlich</span>
                                         <?php endif; ?>
                                     </div>
                                     <time class="text-mono text-muted">
@@ -158,7 +151,7 @@ if ($catalogItem !== null) {
                                 <div class="comment-body"><?= nl2br(e($comment->body)) ?></div>
                                 <?php if ($commentEmail !== null): ?>
                                     <details style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted, #64748b);">
-                                        <summary style="cursor:pointer;user-select:none;">E-Mail-Header &amp; Threading-Details</summary>
+                                        <summary style="cursor:pointer;user-select:none;">E-Mail-Details</summary>
                                         <div style="padding:0.4rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;margin-top:0.25rem;">
                                             <div><strong>Message-ID:</strong> <code><?= e($commentEmail->messageId) ?></code></div>
                                             <?php if ($commentEmail->inReplyTo !== null): ?>
@@ -181,8 +174,8 @@ if ($catalogItem !== null) {
 
                     <?php if ($currentRole->isStaff()): ?>
                         <div class="tabs-nav mb-md" style="display:flex;gap:0.5rem;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;">
-                            <button type="button" class="btn btn-sm btn-primary" id="tab-btn-comment" onclick="showTicketActionTab('comment')">💬 Portal-Kommentar / Notiz</button>
-                            <button type="button" class="btn btn-sm btn-outline" id="tab-btn-email" onclick="showTicketActionTab('email')">✉️ E-Mail verfassen</button>
+                            <button type="button" class="btn btn-sm btn-primary" id="tab-btn-comment" onclick="showTicketActionTab('comment')">Kommentar / Notiz</button>
+                            <button type="button" class="btn btn-sm btn-outline" id="tab-btn-email" onclick="showTicketActionTab('email')">E-Mail</button>
                         </div>
                     <?php endif; ?>
 
@@ -190,18 +183,18 @@ if ($catalogItem !== null) {
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                         <div class="form-group">
-                            <label for="comment-body">Neue Antwort oder Notiz verfassen</label>
+                            <label for="comment-body">Nachricht</label>
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
-                                      placeholder="Nachricht an den Melder oder interne technische Dokumentation eingeben..."></textarea>
+                                      placeholder="Ihre Nachricht..."></textarea>
                         </div>
 
                         <div class="grid-two-col">
                             <?php if ($currentRole->isStaff()): ?>
                                 <div class="form-group">
-                                    <label for="visibility">Sichtbarkeit der Nachricht *</label>
+                                    <label for="visibility">Sichtbarkeit *</label>
                                     <select id="visibility" name="visibility" class="form-control">
-                                        <option value="public">🌐 Öffentlich (für Kunden / Melder sichtbar)</option>
-                                        <option value="internal">🔒 Interne Agenten-Notiz (nur für IT-Staff &amp; Revision)</option>
+                                        <option value="public">Öffentlich (für Melder sichtbar)</option>
+                                        <option value="internal">Intern (nur Mitarbeiter)</option>
                                     </select>
                                 </div>
                             <?php else: ?>
@@ -209,14 +202,14 @@ if ($catalogItem !== null) {
                             <?php endif; ?>
 
                             <div class="form-group">
-                                <label for="comment-attachment">Dateianhang beifügen (max. 10 MB)</label>
+                                <label for="comment-attachment">Anhang (max. 10 MB)</label>
                                 <input type="file" id="comment-attachment" name="attachment" class="form-control"
                                        accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
                             </div>
                         </div>
 
                         <div>
-                            <button type="submit" class="btn btn-primary">Beitrag absenden</button>
+                            <button type="submit" class="btn btn-primary">Absenden</button>
                         </div>
                     </form>
 
@@ -227,24 +220,23 @@ if ($catalogItem !== null) {
                             <!-- Fester Absender-Badge (Service-Center) -->
                             <div class="alert alert-info" style="margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;">
                                 <div>
-                                    <strong>Absender (Service-Center):</strong>
+                                    <strong>Absender:</strong>
                                     <?= e($senderContext['name'] ?? 'Support') ?> &lt;<?= e($senderContext['email'] ?? 'support@serviceanker.local') ?>&gt;
-                                    <span class="badge" style="margin-left:0.5rem;">Center: <?= e($senderContext['serviceCenterName'] ?? 'Allgemein') ?></span>
+                                    <span class="badge" style="margin-left:0.5rem;"><?= e($senderContext['serviceCenterName'] ?? 'Allgemein') ?></span>
                                 </div>
-                                <span class="text-muted" style="font-size:0.8rem;">(unveränderlich)</span>
                             </div>
 
                             <!-- Empfängerauswahl -->
                             <div class="card" style="padding:0.75rem;background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-color);margin-bottom:1rem;">
-                                <label style="font-weight:600;margin-bottom:0.5rem;display:block;">Empfänger auswählen *</label>
+                                <label style="font-weight:600;margin-bottom:0.5rem;display:block;">Empfänger *</label>
                                 <div style="display:flex;gap:1.5rem;margin-bottom:0.5rem;">
                                     <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
                                         <input type="radio" name="recipient_type" value="requester" checked onchange="toggleRecipientType(this.value)">
-                                        <span><strong>Melder:</strong> <?= e($ticket->requesterName) ?> &lt;<?= e($ticket->requesterEmail) ?>&gt;</span>
+                                        <span>Melder (<?= e($ticket->requesterEmail) ?>)</span>
                                     </label>
                                     <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
                                         <input type="radio" name="recipient_type" value="third_party" onchange="toggleRecipientType(this.value)">
-                                        <span>Externer Dritter / Lieferant / Partner</span>
+                                        <span>Externer Empfänger</span>
                                     </label>
                                 </div>
 
@@ -255,18 +247,18 @@ if ($catalogItem !== null) {
 
                                 <div id="email-third-party-fields" style="display:none;" class="grid-two-col mt-sm">
                                     <div class="form-group">
-                                        <label for="recipient-email-ext">E-Mail-Adresse des Dritten *</label>
-                                        <input type="email" id="recipient-email-ext" class="form-control" placeholder="z. B. support@dell.com oder dienstleister@partner.de">
+                                        <label for="recipient-email-ext">E-Mail-Adresse *</label>
+                                        <input type="email" id="recipient-email-ext" class="form-control" placeholder="z.B. partner@firma.de">
                                     </div>
                                     <div class="form-group">
-                                        <label for="recipient-name-ext">Name / Firmenname (optional)</label>
-                                        <input type="text" id="recipient-name-ext" class="form-control" placeholder="z. B. Dell ProSupport oder Telekom Netzbetrieb">
+                                        <label for="recipient-name-ext">Name (optional)</label>
+                                        <input type="text" id="recipient-name-ext" class="form-control" placeholder="z.B. Partnerfirma">
                                     </div>
                                 </div>
 
                                 <div class="form-group mt-sm">
-                                    <label for="email-cc">CC (weitere Empfänger, kommagetrennt, optional)</label>
-                                    <input type="text" id="email-cc" name="cc_emails" class="form-control" placeholder="z. B. teamleitung@firma.de, partner@extern.de">
+                                    <label for="email-cc">CC (optional)</label>
+                                    <input type="text" id="email-cc" name="cc_emails" class="form-control" placeholder="z.B. kollege@firma.de">
                                 </div>
                             </div>
 
@@ -279,15 +271,15 @@ if ($catalogItem !== null) {
 
                             <!-- E-Mail-Body -->
                             <div class="form-group">
-                                <label for="email-body">Nachrichtentext *</label>
+                                <label for="email-body">Nachricht *</label>
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
-                                          placeholder="Nachricht an den Empfänger formulieren..." required></textarea>
+                                          placeholder="Ihre Nachricht..." required></textarea>
                             </div>
 
                             <!-- Signatur-Vorschau -->
                             <?php if (!empty($senderContext['signatureText'])): ?>
                                 <details style="margin-bottom:1rem;font-size:0.85rem;color:var(--text-muted);">
-                                    <summary style="cursor:pointer;">✍️ Center-Signatur-Vorschau anzeigen</summary>
+                                    <summary style="cursor:pointer;">Signatur anzeigen</summary>
                                     <div style="padding:0.5rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;white-space:pre-wrap;margin-top:0.25rem;border:1px solid var(--border-color);"><?= e($senderContext['signatureText']) ?></div>
                                 </details>
                             <?php endif; ?>
@@ -295,23 +287,23 @@ if ($catalogItem !== null) {
                             <!-- Statuswechsel-Option & Anhang -->
                             <div class="grid-two-col">
                                 <div class="form-group">
-                                    <label for="email-transition-status">Status nach Versand ändern (Netto-SLA)</label>
+                                    <label for="email-transition-status">Status nach Versand</label>
                                     <select id="email-transition-status" name="transition_status" class="form-control">
-                                        <option value="">Status nicht ändern (aktuell: <?= e($ticket->status->label()) ?>)</option>
-                                        <option value="pending_customer" selected>⏸ Warten auf Kunde (pending_customer – pausiert Netto-SLA)</option>
-                                        <option value="pending_vendor">⏸ Warten auf Lieferant / Dritter (pending_vendor – pausiert Netto-SLA)</option>
+                                        <option value="">Nicht ändern (aktuell: <?= e($ticket->status->label()) ?>)</option>
+                                        <option value="pending_customer" selected>Warten auf Kunde (pausiert Frist)</option>
+                                        <option value="pending_vendor">Warten auf Drittanbieter (pausiert Frist)</option>
                                     </select>
                                 </div>
 
                                 <div class="form-group">
-                                    <label for="email-attachment">Dateianhang beifügen (max. 10 MB)</label>
+                                    <label for="email-attachment">Anhang (max. 10 MB)</label>
                                     <input type="file" id="email-attachment" name="attachment" class="form-control"
                                            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
                                 </div>
                             </div>
 
                             <div>
-                                <button type="submit" class="btn btn-primary">✉️ E-Mail jetzt senden &amp; im Verlauf erfassen</button>
+                                <button type="submit" class="btn btn-primary">E-Mail senden</button>
                             </div>
                         </form>
 
@@ -384,8 +376,8 @@ if ($catalogItem !== null) {
                 <section class="card">
                     <div class="card-header flex-between">
                         <div>
-                            <h2>Netto-SLA-Monitor</h2>
-                            <p class="text-muted"><?= e($slaMetrics->profile !== null ? $slaMetrics->profile->name : ($ticket->slaProfileName ?? 'Standard-SLA')) ?></p>
+                            <h2>Fristen</h2>
+                            <p class="text-muted"><?= e($slaMetrics->profile !== null ? $slaMetrics->profile->name : ($ticket->slaProfileName ?? 'Standard')) ?></p>
                         </div>
                         <span class="badge <?= e($slaMetrics->status->badgeClass()) ?>">
                             <?= e($slaMetrics->status->label()) ?>
@@ -394,7 +386,7 @@ if ($catalogItem !== null) {
 
                     <div style="margin-bottom:0.8rem;">
                         <div class="flex-between" style="font-size:0.82rem;margin-bottom:0.25rem;">
-                            <span>Netto-Lösungszeit verbraucht</span>
+                            <span>Bearbeitungszeit verbraucht</span>
                             <strong class="text-mono"><?= e($slaMetrics->consumedPercentage) ?>%</strong>
                         </div>
                         <div style="background:var(--border-color);border-radius:999px;height:8px;overflow:hidden;">
@@ -403,30 +395,30 @@ if ($catalogItem !== null) {
                     </div>
 
                     <dl class="meta-list">
-                        <dt>Reaktionsziel (UTC/Lokal)</dt>
+                        <dt>Erste Reaktion bis</dt>
                         <dd class="text-mono">
                             <?= $slaMetrics->firstResponseDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->firstResponseDueAt, 'd.m.Y H:i')) : '–' ?>
                         </dd>
 
-                        <dt>Lösungsziel (Netto)</dt>
+                        <dt>Lösung bis</dt>
                         <dd class="text-mono">
                             <strong><?= $slaMetrics->resolutionDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->resolutionDueAt, 'd.m.Y H:i')) : '–' ?></strong>
                         </dd>
 
-                        <dt>Verstrichene Netto-Zeit</dt>
+                        <dt>Verstrichene Zeit</dt>
                         <dd class="text-mono"><?= e($slaMetrics->formattedElapsedBusinessTime()) ?></dd>
 
-                        <dt>Restzeit (Netto)</dt>
+                        <dt>Verbleibende Zeit</dt>
                         <dd class="text-mono"><?= e($slaMetrics->formattedRemainingBusinessTime()) ?></dd>
 
-                        <dt>Pausierte Zeit (Pending)</dt>
-                        <dd class="text-mono"><?= e($slaMetrics->formattedTotalPausedTime()) ?> <?= $slaMetrics->isPaused ? '(⏸ aktiv)' : '' ?></dd>
+                        <dt>Pausierte Zeit</dt>
+                        <dd class="text-mono"><?= e($slaMetrics->formattedTotalPausedTime()) ?> <?= $slaMetrics->isPaused ? '(aktiv)' : '' ?></dd>
                     </dl>
 
                     <?php if (!empty($slaPauses)): ?>
                         <hr style="border:0;border-top:1px solid var(--border-color);margin:0.8rem 0;">
                         <div style="font-size:0.8rem;">
-                            <strong>SLA-Pausen-Historie (Stop-Watch):</strong>
+                            <strong>Pausenzeiten:</strong>
                             <ul style="margin:0.35rem 0 0 1rem;padding:0;">
                                 <?php foreach ($slaPauses as $pause): ?>
                                     <li>
@@ -445,8 +437,7 @@ if ($catalogItem !== null) {
             <?php if (!empty($subtasks)): ?>
                 <section class="card">
                     <div class="card-header">
-                        <h2>Parallele Workflow-Subtasks (<?= e(count($subtasks)) ?>)</h2>
-                        <p class="text-muted">Automatisch erzeugt durch Event-Dispatcher</p>
+                        <h2>Teilaufgaben (<?= e(count($subtasks)) ?>)</h2>
                     </div>
                     <div class="form-stack" style="gap:0.5rem;">
                         <?php foreach ($subtasks as $subtask): ?>
@@ -478,36 +469,36 @@ if ($catalogItem !== null) {
 
             <section class="card">
                 <div class="card-header">
-                    <h2>Prozess- &amp; Klassifizierungsdaten</h2>
+                    <h2>Klassifizierung</h2>
                 </div>
                 <dl class="meta-list">
-                    <dt>Ticket-Nummer</dt>
+                    <dt>Nummer</dt>
                     <dd class="text-mono"><?= e($ticket->ticketNumber) ?></dd>
 
-                    <dt>ITIL-Prozesstyp</dt>
+                    <dt>Typ</dt>
                     <dd><?= e($ticket->type->label()) ?></dd>
 
                     <dt>Service-Center</dt>
                     <dd>
                         <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;">
-                            🏢 <?= e($ticket->serviceCenterName ?? 'IT') ?>
+                            <?= e($ticket->serviceCenterName ?? 'IT') ?>
                         </span>
                     </dd>
 
                     <dt>Kategorie</dt>
                     <dd><?= e($ticket->category) ?></dd>
 
-                    <dt>Auswirkung (Impact)</dt>
+                    <dt>Auswirkung</dt>
                     <dd><?= e($ticket->impact->label()) ?></dd>
 
-                    <dt>Dringlichkeit (Urgency)</dt>
+                    <dt>Dringlichkeit</dt>
                     <dd><?= e($ticket->urgency->label()) ?></dd>
 
-                    <dt>Berechnete Priorität</dt>
+                    <dt>Priorität</dt>
                     <dd><span class="badge <?= e($ticket->priority->badgeClass()) ?>"><?= e($ticket->priority->label()) ?></span></dd>
 
-                    <dt>Zugewiesener Agent</dt>
-                    <dd><strong><?= e($ticket->assignedAgentName ?? '– Noch nicht zugewiesen –') ?></strong></dd>
+                    <dt>Bearbeiter</dt>
+                    <dd><strong><?= e($ticket->assignedAgentName ?? '– Nicht zugewiesen –') ?></strong></dd>
 
                     <dt>Letzte Aktualisierung</dt>
                     <dd class="text-mono"><?= e(\App\Core\View::formatLocal($ticket->updatedAt, 'd.m.Y H:i:s')) ?></dd>
@@ -518,10 +509,10 @@ if ($catalogItem !== null) {
                     <form method="post" action="/tickets/<?= e($ticket->id) ?>/priority" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
-                        <h3 style="font-size:0.9rem;margin:0;">Prioritätsmatrix &amp; SLA neu berechnen</h3>
+                        <h3 style="font-size:0.9rem;margin:0;">Priorität anpassen</h3>
 
                         <div class="form-group">
-                            <label for="override-impact">Auswirkung (Impact)</label>
+                            <label for="override-impact">Auswirkung</label>
                             <select id="override-impact" name="impact" class="form-control">
                                 <?php foreach ($impacts as $imp): ?>
                                     <option value="<?= e($imp->value) ?>" <?= $ticket->impact === $imp ? 'selected' : '' ?>>
@@ -532,7 +523,7 @@ if ($catalogItem !== null) {
                         </div>
 
                         <div class="form-group">
-                            <label for="override-urgency">Dringlichkeit (Urgency)</label>
+                            <label for="override-urgency">Dringlichkeit</label>
                             <select id="override-urgency" name="urgency" class="form-control">
                                 <?php foreach ($urgencies as $urg): ?>
                                     <option value="<?= e($urg->value) ?>" <?= $ticket->urgency === $urg ? 'selected' : '' ?>>
@@ -543,12 +534,12 @@ if ($catalogItem !== null) {
                         </div>
 
                         <div class="form-group">
-                            <label for="override-reason">Revisionssichere Begründung (Pflicht) *</label>
+                            <label for="override-reason">Begründung *</label>
                             <input type="text" id="override-reason" name="reason" class="form-control"
-                                   placeholder="z.B. Ganze Abteilung betroffen..." required minlength="5">
+                                   placeholder="Grund der Änderung..." required minlength="5">
                         </div>
 
-                        <button type="submit" class="btn btn-outline btn-sm btn-block">Matrix &amp; SLA-Ziele aktualisieren</button>
+                        <button type="submit" class="btn btn-outline btn-sm btn-block">Speichern</button>
                     </form>
                 <?php endif; ?>
             </section>
@@ -556,8 +547,7 @@ if ($catalogItem !== null) {
             <?php if (!$currentRole->isReadOnly() && $allowedNextStatuses !== []): ?>
                 <section class="card">
                     <div class="card-header">
-                        <h2>Statuswechsel (ITIL State Machine)</h2>
-                        <p class="text-muted">Erlaubte Übergänge für Ihre Rolle (<?= e($currentRole->label()) ?>)</p>
+                        <h2>Statuswechsel</h2>
                     </div>
 
                     <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" class="form-stack" data-collision-watch="true">
@@ -565,41 +555,41 @@ if ($catalogItem !== null) {
                         <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
 
                         <div class="form-group">
-                            <label for="next-status">Neuer Ziel-Status *</label>
+                            <label for="next-status">Neuer Status *</label>
                             <select id="next-status" name="status" class="form-control" required>
                                 <?php foreach ($allowedNextStatuses as $nextStatus): ?>
                                     <option value="<?= e($nextStatus->value) ?>"
                                             data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
                                             data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
                                         &rarr; <?= e($nextStatus->label()) ?>
-                                        <?= $nextStatus->pausesSla() ? ' (⏸ pausiert SLA)' : '' ?>
+                                        <?= $nextStatus->pausesSla() ? ' (pausiert Frist)' : '' ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
 
                         <div class="form-group" id="resolution-summary-group">
-                            <label for="resolution_summary">Lösungstext (Pflicht bei Gelöst / Geschlossen, min. 10 Zeichen)</label>
+                            <label for="resolution_summary">Lösungstext *</label>
                             <textarea id="resolution_summary" name="resolution_summary" rows="3" class="form-control"
-                                      placeholder="Dokumentieren Sie die technische Lösung oder den Workaround..."><?= e($ticket->resolutionSummary ?? '') ?></textarea>
+                                      placeholder="Beschreibung der Lösung..."><?= e($ticket->resolutionSummary ?? '') ?></textarea>
                         </div>
 
                         <div class="form-group">
-                            <label for="status_comment">Kommentar / Rückfrage zum Statuswechsel (Pflicht bei Pending / Wiedereröffnung)</label>
+                            <label for="status_comment">Kommentar</label>
                             <textarea id="status_comment" name="comment" rows="2" class="form-control"
-                                      placeholder="Begründung oder Rückfrage an den Kunden / Lieferanten..."></textarea>
+                                      placeholder="Begründung oder Rückfrage..."></textarea>
                         </div>
 
                         <?php if ($currentRole->isStaff()): ?>
                             <div class="form-group">
                                 <label style="font-weight:normal;display:flex;align-items:center;gap:0.4rem;">
                                     <input type="checkbox" name="is_internal_comment" value="1">
-                                    Begleitkommentar nur als interne Agenten-Notiz speichern
+                                    Kommentar als interne Notiz speichern
                                 </label>
                             </div>
                         <?php endif; ?>
 
-                        <button type="submit" class="btn btn-primary btn-block">Statusübergang ausführen</button>
+                        <button type="submit" class="btn btn-primary btn-block">Status ändern</button>
                     </form>
                 </section>
             <?php endif; ?>
@@ -607,25 +597,25 @@ if ($catalogItem !== null) {
             <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.assign')): ?>
                 <section class="card">
                     <div class="card-header">
-                        <h2>Ticket-Zuweisung (Dispatching)</h2>
+                        <h2>Zuweisung</h2>
                     </div>
                     <form method="post" action="/tickets/<?= e($ticket->id) ?>/assign" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
 
                         <div class="form-group">
-                            <label for="assigned_agent_id">Bearbeiter (IT-Staff)</label>
+                            <label for="assigned_agent_id">Bearbeiter</label>
                             <select id="assigned_agent_id" name="assigned_agent_id" class="form-control">
-                                <option value="">– Nicht zugewiesen (Queue) –</option>
+                                <option value="">– Nicht zugewiesen –</option>
                                 <?php foreach ($assignableStaff as $staffUser): ?>
                                     <option value="<?= e($staffUser->id) ?>" <?= $ticket->assignedAgentId === $staffUser->id ? 'selected' : '' ?>>
-                                        <?= e($staffUser->fullName()) ?> (<?= e($staffUser->role->value) ?>)
+                                        <?= e($staffUser->fullName()) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
 
-                        <button type="submit" class="btn btn-outline btn-block">Zuweisung speichern</button>
+                        <button type="submit" class="btn btn-outline btn-block">Zuweisen</button>
                     </form>
                 </section>
             <?php endif; ?>
@@ -633,21 +623,20 @@ if ($catalogItem !== null) {
             <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters)): ?>
                 <section class="card">
                     <div class="card-header">
-                        <h2>Center-Transfer (ESM)</h2>
-                        <p class="text-muted">An anderes Fach-Service-Center übergeben</p>
+                        <h2>Service-Center wechseln</h2>
                     </div>
                     <form method="post" action="/tickets/<?= e($ticket->id) ?>/transfer-center" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
 
                         <div class="form-group">
-                            <label for="target_service_center_id">Ziel-Service-Center *</label>
+                            <label for="target_service_center_id">Neues Service-Center *</label>
                             <select id="target_service_center_id" name="target_service_center_id" class="form-control" required>
-                                <option value="">– Ziel-Center wählen –</option>
+                                <option value="">– Bitte wählen –</option>
                                 <?php foreach ($serviceCenters as $sc): ?>
                                     <?php if ($sc->id !== $ticket->serviceCenterId): ?>
                                         <option value="<?= e($sc->id) ?>">
-                                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' 🔒 Vertraulich' : '' ?>
+                                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
                                         </option>
                                     <?php endif; ?>
                                 <?php endforeach; ?>
@@ -655,14 +644,13 @@ if ($catalogItem !== null) {
                         </div>
 
                         <div class="form-group">
-                            <label for="transfer_reason">Übergabe-Begründung (Pflicht, min. 5 Zeichen) *</label>
+                            <label for="transfer_reason">Begründung *</label>
                             <textarea id="transfer_reason" name="transfer_reason" rows="3" class="form-control" required minlength="5"
-                                      placeholder="Warum wird das Ticket übergeben? Was wurde bereits unternommen?"></textarea>
-                            <small class="text-muted">Wird als interne Übergabenotiz dokumentiert. Bearbeiter wird ggf. entkoppelt und Status auf NEU gesetzt.</small>
+                                      placeholder="Grund für den Wechsel..."></textarea>
                         </div>
 
                         <button type="submit" class="btn btn-warning btn-block" onclick="return confirm('Ticket wirklich an das gewählte Service-Center übergeben?');">
-                            🔄 An Service-Center übergeben
+                            Übergeben
                         </button>
                     </form>
                 </section>
@@ -675,8 +663,7 @@ if ($catalogItem !== null) {
             ?>
             <section class="card">
                 <div class="card-header">
-                    <h2>📢 Großstörungen &amp; Wartung (F-009)</h2>
-                    <p class="text-muted">Broadcast-Zuordnung &amp; Ticket-Verknüpfung</p>
+                    <h2>Großstörungen &amp; Wartung</h2>
                 </div>
 
                 <?php if ($linkedBroadcasts !== []): ?>
@@ -687,7 +674,7 @@ if ($catalogItem !== null) {
                                     <span class="badge <?= e($lbc->severity->badgeClass()) ?>"><?= e($lbc->severity->label()) ?></span>
                                     <span class="badge <?= e($lbc->status->badgeClass()) ?>"><?= e($lbc->status->label()) ?></span>
                                     <?php if ($lbc->pauseSla): ?>
-                                        <span class="badge badge-info" title="SLA-Frist ist pausiert">⏸ SLA pausiert</span>
+                                        <span class="badge badge-info" title="Frist pausiert">Frist pausiert</span>
                                     <?php endif; ?>
                                 </div>
                                 <strong><?= e($lbc->title) ?></strong>
@@ -698,7 +685,7 @@ if ($catalogItem !== null) {
                         <?php endforeach; ?>
                     </div>
                 <?php else: ?>
-                    <p class="text-muted" style="font-size:0.85rem;margin:0 0 0.75rem;">Keine aktiven Großstörungen mit diesem Ticket verknüpft.</p>
+                    <p class="text-muted" style="font-size:0.85rem;margin:0 0 0.75rem;">Keine aktiven Großstörungen verknüpft.</p>
                 <?php endif; ?>
 
                 <?php if ($currentRole->isStaff() && $activeBroadcasts !== []): ?>
@@ -709,15 +696,15 @@ if ($catalogItem !== null) {
                         <input type="hidden" name="redirect_to" value="/tickets/<?= e($ticket->id) ?>">
 
                         <div class="form-group" style="margin-bottom:0.5rem;">
-                            <label for="broadcast_select" style="font-size:0.82rem;font-weight:600;">Mit aktiver Störung verknüpfen:</label>
+                            <label for="broadcast_select" style="font-size:0.82rem;font-weight:600;">Störung verknüpfen:</label>
                             <select id="broadcast_select" name="broadcast_select" class="form-control form-control-sm" required>
-                                <option value="">– Großstörung / Wartung wählen –</option>
+                                <option value="">– Bitte wählen –</option>
                                 <?php foreach ($activeBroadcasts as $abc): ?>
                                     <option value="<?= e($abc->id) ?>"><?= e($abc->title) ?> (<?= e($abc->severity->label()) ?>)</option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <button type="submit" class="btn btn-outline btn-sm btn-block">🔗 An Großstörung anhängen</button>
+                        <button type="submit" class="btn btn-outline btn-sm btn-block">Verknüpfen</button>
                     </form>
                 <?php endif; ?>
             </section>
@@ -726,7 +713,6 @@ if ($catalogItem !== null) {
             <section class="card">
                 <div class="card-header">
                     <h2>Dateianhänge (<?= e(count($attachments)) ?>)</h2>
-                    <p class="text-muted">Geprüft via <code>finfo_file</code> &amp; SHA-256</p>
                 </div>
 
                 <?php if ($attachments === []): ?>
@@ -740,12 +726,11 @@ if ($catalogItem !== null) {
                                         📎 <?= e($att->originalFilename) ?>
                                     </a>
                                     <?php if ($att->isInternal): ?>
-                                        <span class="badge badge-internal">🔒 Intern</span>
+                                        <span class="badge badge-internal">Intern</span>
                                     <?php endif; ?>
                                 </div>
                                 <div class="text-muted" style="font-size:0.75rem;">
-                                    <?= e($att->formattedSize()) ?> &bull; <code><?= e($att->mimeType) ?></code>
-                                    &bull; SHA-256: <code><?= e(substr($att->sha256Hash, 0, 12)) ?>…</code>
+                                    <?= e($att->formattedSize()) ?>
                                 </div>
                             </li>
                         <?php endforeach; ?>

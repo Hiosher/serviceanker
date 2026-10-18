@@ -17,10 +17,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 <div class="container-fluid" style="padding: 1.5rem 0;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
         <div>
-            <h2 style="margin: 0;">Verzeichnisdienst (LDAP / Active Directory)</h2>
-            <p class="text-muted" style="margin: 4px 0 0 0;">
-                Zentrale Benutzer-Authentifizierung, Attribut-Synchronisation und Gruppen-zu-Rollen-Mapping (F-003).
-            </p>
+            <h2 style="margin: 0;">Verzeichnisdienst (LDAP)</h2>
         </div>
         <div style="display: flex; gap: 8px;">
             <a href="/admin/users" class="btn btn-outline">👥 Benutzerverwaltung</a>
@@ -43,7 +40,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                 <span><?= $config ? e($config->serverName) . ' (' . e($config->host) . ':' . e($config->port) . ')' : 'Noch nicht konfiguriert' ?></span>
             </div>
             <div>
-                <strong>Letzter Sync: </strong>
+                <strong>Letzter Abgleich: </strong>
                 <span id="sync-last-time"><?= $config?->lastSyncAt ? e($config->lastSyncAt->format('d.m.Y H:i:s')) . ' UTC' : 'Nie' ?></span>
                 <?php if ($config?->lastSyncStatus): ?>
                     <span id="sync-status-badge" class="badge <?= e($config->lastSyncStatus->badgeClass()) ?>">
@@ -52,7 +49,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                 <?php endif; ?>
                 <?php if ($canSyncLdap): ?>
                     <button type="button" id="btn-sync-now" class="btn btn-sm btn-primary" style="margin-left: 12px;">
-                        🔄 Jetzt synchronisieren
+                        🔄 Jetzt abgleichen
                     </button>
                 <?php endif; ?>
             </div>
@@ -67,11 +64,11 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 
     <!-- Navigation Tabs -->
     <div class="tabs-nav" style="display: flex; gap: 4px; border-bottom: 2px solid #e2e8f0; margin-bottom: 1.5rem;">
-        <button type="button" class="btn tab-btn active" data-tab="tab-connection">🔌 1. Verbindung &amp; Sicherheit</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-service-account">👤 2. Service-Account &amp; Pfade</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-filters">🔍 3. Filter &amp; Attribute</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-mappings">👥 4. Gruppen-Mappings (<?= count($mappings) ?>)</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-sync">⚙️ 5. Sync &amp; Verhalten</button>
+        <button type="button" class="btn tab-btn active" data-tab="tab-connection">1. Verbindung</button>
+        <button type="button" class="btn tab-btn" data-tab="tab-service-account">2. Zugangsdaten</button>
+        <button type="button" class="btn tab-btn" data-tab="tab-filters">3. Filter &amp; Felder</button>
+        <button type="button" class="btn tab-btn" data-tab="tab-mappings">4. Gruppen (<?= count($mappings) ?>)</button>
+        <button type="button" class="btn tab-btn" data-tab="tab-sync">5. Verhalten</button>
     </div>
 
     <form id="ldap-config-form" method="POST" action="/admin/ldap">
@@ -82,14 +79,12 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <div class="card">
                 <div class="card-header">
                     <h3>Server-Verbindung &amp; Verschlüsselung</h3>
-                    <p class="text-muted">Geben Sie die Verbindungsdaten zu Ihrem Active Directory oder OpenLDAP Domain Controller an.</p>
                 </div>
                 <div class="card-body">
                     <div class="form-group" style="margin-bottom: 1rem;">
                         <label for="ldap-server-name"><strong>Server-Bezeichnung:</strong></label>
                         <input type="text" id="ldap-server-name" name="server_name" class="form-control"
                                value="<?= e($config?->serverName ?? 'Primary Domain Controller') ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Interne Bezeichnung des Verzeichnisdienstes zur Orientierung.</small>
                     </div>
 
                     <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
@@ -120,17 +115,15 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                             <input type="checkbox" id="ldap-verify-cert" name="verify_cert" value="1"
                                    <?= ($config === null || $config->verifyCert) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>TLS/SSL-Zertifikatskette validieren (Empfohlen)</strong>
+                            <strong>Zertifikat validieren (empfohlen)</strong>
                         </label>
-                        <small class="text-muted">Deaktivieren Sie diese Option nur für Testzwecke bei selbstsignierten Zertifikaten.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-ca-cert"><strong>Pfad zu Unternehmens-Root-CA (Optional):</strong></label>
+                        <label for="ldap-ca-cert"><strong>Pfad zur Root-CA (optional):</strong></label>
                         <input type="text" id="ldap-ca-cert" name="ca_cert_path" class="form-control"
                                placeholder="/etc/ssl/certs/corp-ca.pem"
                                value="<?= e($config?->caCertPath ?? '') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Absoluter Dateipfad auf dem Server zu einer benutzerdefinierten Stammzertifizierungsstelle.</small>
                     </div>
 
                     <?php if ($canManageLdap): ?>
@@ -150,8 +143,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="tab-service-account" class="tab-content" style="display: none;">
             <div class="card">
                 <div class="card-header">
-                    <h3>Service-Account &amp; Suchbasis</h3>
-                    <p class="text-muted">Zugangsdaten zum Durchsuchen des Verzeichnisses sowie Basis-DNs (Distinguished Names).</p>
+                    <h3>Zugangsdaten &amp; Basis-DN</h3>
                 </div>
                 <div class="card-body">
                     <div class="form-group" style="margin-bottom: 1rem;">
@@ -159,7 +151,6 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                         <input type="text" id="ldap-bind-dn" name="bind_dn" class="form-control"
                                placeholder="CN=svc_serviceanker,OU=ServiceAccounts,DC=corp,DC=lan"
                                value="<?= e($config?->bindDn ?? '') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Distinguished Name des Kontos mit Leseberechtigung im Verzeichnisdienst.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1rem;">
@@ -168,7 +159,6 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                autocomplete="new-password"
                                placeholder="<?= $config?->hasBindCredentials() ? '•••••••••••••••• (Unverändert)' : 'Kennwort eingeben' ?>"
                                <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Wird mit AES-256-GCM verschlüsselt gespeichert. Leer lassen, um das bestehende Kennwort beizubehalten.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1rem;">
@@ -176,15 +166,13 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                         <input type="text" id="ldap-base-dn" name="base_dn" class="form-control"
                                placeholder="OU=Users,DC=corp,DC=lan"
                                value="<?= e($config?->baseDn ?? '') ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Ausgangspunkt für die Suche nach Benutzerkonten.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-group-base-dn"><strong>Gruppen Basis-DN (Optional):</strong></label>
+                        <label for="ldap-group-base-dn"><strong>Gruppen Basis-DN (optional):</strong></label>
                         <input type="text" id="ldap-group-base-dn" name="group_base_dn" class="form-control"
                                placeholder="OU=Groups,DC=corp,DC=lan"
                                value="<?= e($config?->groupBaseDn ?? '') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Falls Gruppen in einer separaten Organisationseinheit abgelegt sind. Wenn leer, wird der Benutzer-Basis-DN verwendet.</small>
                     </div>
 
                     <?php if ($canManageLdap): ?>
@@ -204,27 +192,25 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="tab-filters" class="tab-content" style="display: none;">
             <div class="card">
                 <div class="card-header">
-                    <h3>LDAP-Filter &amp; Attribut-Mapping</h3>
-                    <p class="text-muted">Konfiguration der Suchfilter und Feldzuordnungen vom LDAP-Verzeichnis zu ServiceAnker.</p>
+                    <h3>Filter &amp; Felder</h3>
                 </div>
                 <div class="card-body">
                     <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="user-search-filter"><strong>Suchfilter Authentifizierung (Login):</strong></label>
+                        <label for="user-search-filter"><strong>Suchfilter Anmeldung:</strong></label>
                         <input type="text" id="user-search-filter" name="user_search_filter" class="form-control text-mono"
                                value="<?= e($config?->userSearchFilter ?? '(&(objectClass=user)(sAMAccountName={username}))') ?>"
                                required <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Filter zum Auffinden des Benutzers beim Login. Platzhalter: <code>{username}</code></small>
+                        <small class="text-muted">Platzhalter: <code>{username}</code></small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1.5rem;">
-                        <label for="user-sync-filter"><strong>Suchfilter Hintergrund-Synchronisation:</strong></label>
+                        <label for="user-sync-filter"><strong>Suchfilter Hintergrund-Abgleich:</strong></label>
                         <input type="text" id="user-sync-filter" name="user_sync_filter" class="form-control text-mono"
                                value="<?= e($config?->userSyncFilter ?? '(&(objectClass=user)(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))') ?>"
                                required <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Filter zum zyklischen Importieren aller aktiven Konten.</small>
                     </div>
 
-                    <h4>Attribut-Zuordnung (Feld-Mapping)</h4>
+                    <h4>Felder</h4>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
                         <div class="form-group">
                             <label><strong>Benutzername:</strong></label>
@@ -257,19 +243,15 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                    value="<?= e($config ? $config->attribute('phone', 'telephoneNumber') : 'telephoneNumber') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
                         <div class="form-group" style="grid-column: 1 / -1;">
-                            <label><strong>Eindeutige GUID (ObjectGUID / entryUUID):</strong></label>
+                            <label><strong>Eindeutige ID (ObjectGUID / entryUUID):</strong></label>
                             <input type="text" name="attr_guid" class="form-control"
                                    value="<?= e($config ? $config->attribute('guid', 'objectGUID') : 'objectGUID') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <small class="text-muted">Unveränderliche Kennung zur stabilen Zuordnung auch bei Namensänderungen (Heirat/UPN-Änderung).</small>
                         </div>
                     </div>
 
                     <!-- Test-Abfrage Werkzeug -->
                     <div class="card p-3" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
-                        <h4 style="margin-top: 0;">Attribut-Mapping Testabfrage</h4>
-                        <p class="text-muted" style="margin-bottom: 0.75rem;">
-                            Testen Sie die Attribut-Auflösung mit einem realen Test-Benutzernamen aus Ihrem Verzeichnisdienst.
-                        </p>
+                        <h4 style="margin-top: 0;">Testabfrage</h4>
                         <div style="display: flex; gap: 8px;">
                             <input type="text" id="test-query-username" class="form-control" placeholder="z.B. max.mustermann" style="max-width: 320px;">
                             <button type="button" id="btn-test-query" class="btn btn-outline">Abfrage testen</button>
@@ -292,8 +274,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <div class="card" style="margin-bottom: 1.5rem;">
                 <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
-                        <h3>Gruppen-zu-Rollen-Mapping</h3>
-                        <p class="text-muted">Ordnet Verzeichnis-Sicherheitsgruppen automatisch ServiceAnker ITIL-Rollen zu.</p>
+                        <h3>Gruppen-Zuordnung</h3>
                     </div>
                 </div>
                 <div class="card-body">
@@ -307,7 +288,6 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             <label for="group-member-attr"><strong>Gruppen-Mitgliedsattribut:</strong></label>
                             <input type="text" id="group-member-attr" name="group_member_attribute" class="form-control"
                                    value="<?= e($config?->groupMemberAttribute ?? 'member') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <small class="text-muted"><code>member</code> für Active Directory, <code>memberUid</code> für OpenLDAP/RFC2307.</small>
                         </div>
                     </div>
 
@@ -327,7 +307,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                 <?php if (empty($mappings)): ?>
                                     <tr>
                                         <td colspan="<?= $canManageLdap ? 4 : 3 ?>" class="text-muted text-center" style="padding: 1.5rem;">
-                                            Noch keine Gruppen-Mappings hinterlegt. Benutzer erhalten die Standardrolle.
+                                            Noch keine Gruppen-Zuordnungen hinterlegt.
                                         </td>
                                     </tr>
                                 <?php else: ?>
@@ -372,17 +352,17 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <?php if ($canManageLdap): ?>
                 <div class="card">
                     <div class="card-header">
-                        <h4>Neues Gruppen-Mapping hinzufügen</h4>
+                        <h4>Neue Gruppen-Zuordnung</h4>
                     </div>
                     <div class="card-body">
                         <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 100px; gap: 1rem; align-items: flex-end;">
                             <div class="form-group">
-                                <label><strong>Gruppen-DN oder Name im AD:</strong></label>
+                                <label><strong>Gruppen-DN oder Name:</strong></label>
                                 <input type="text" name="group_dn" class="form-control" form="form-new-mapping"
                                        placeholder="CN=SG_IT_Support,OU=Groups,DC=corp,DC=lan" required>
                             </div>
                             <div class="form-group">
-                                <label><strong>Lesbare Bezeichnung:</strong></label>
+                                <label><strong>Bezeichnung:</strong></label>
                                 <input type="text" name="group_name" class="form-control" form="form-new-mapping"
                                        placeholder="IT-Support Gruppe" required>
                             </div>
@@ -400,7 +380,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             </div>
                         </div>
                         <div style="margin-top: 1rem;">
-                            <button type="submit" form="form-new-mapping" class="btn btn-success">Mapping hinzufügen</button>
+                            <button type="submit" form="form-new-mapping" class="btn btn-success">Zuordnung speichern</button>
                         </div>
                     </div>
                 </div>
@@ -411,17 +391,15 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
         <div id="tab-sync" class="tab-content" style="display: none;">
             <div class="card">
                 <div class="card-header">
-                    <h3>Synchronisationsverhalten &amp; Berechtigungen</h3>
-                    <p class="text-muted">Steuerung des automatischen Benutzer-Imports, Deaktivierungs-Regeln und Standardrolle.</p>
+                    <h3>Verhalten</h3>
                 </div>
                 <div class="card-body">
                     <div class="form-group" style="margin-bottom: 1.5rem;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                             <input type="checkbox" name="is_enabled" value="1"
                                    <?= ($config && $config->isEnabled) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong style="font-size: 1.05rem;">LDAP-Authentifizierung global aktivieren</strong>
+                            <strong style="font-size: 1.05rem;">LDAP-Anmeldung aktivieren</strong>
                         </label>
-                        <small class="text-muted">Wenn aktiv, können sich Benutzer mit ihren Domänen-Zugangsdaten am System anmelden.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1.5rem;">
@@ -429,48 +407,38 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                         <select id="default-role-id" name="default_role_id" class="form-control" style="max-width: 400px;" <?= $canManageLdap ? '' : 'disabled' ?>>
                             <?php foreach ($roles as $role): ?>
                                 <option value="<?= e($role->id) ?>" <?= ($config?->defaultRoleId === $role->id) ? 'selected' : '' ?>>
-                                    <?= e($role->name) ?> (<?= e($role->slug) ?>)
+                                    <?= e($role->name) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <small class="text-muted">Wird zugewiesen, wenn für den Benutzer kein spezifisches Gruppen-Mapping greift.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1rem;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                             <input type="checkbox" name="jit_provisioning" value="1"
                                    <?= ($config === null || $config->jitProvisioning) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>Just-in-Time (JIT) Provisioning: Benutzerkonto bei Erst-Login automatisch anlegen</strong>
+                            <strong>Benutzerkonto bei erster Anmeldung automatisch anlegen</strong>
                         </label>
-                        <small class="text-muted">Unbekannte Domänen-Benutzer werden beim ersten erfolgreichen Login automatisch im System angelegt.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1rem;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                             <input type="checkbox" name="sync_on_login" value="1"
                                    <?= ($config === null || $config->syncOnLogin) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>Attribute &amp; Rollen bei jedem Benutzer-Login aktualisieren</strong>
+                            <strong>Daten bei jeder Anmeldung aktualisieren</strong>
                         </label>
-                        <small class="text-muted">Stellt sicher, dass Namensänderungen oder neue Gruppenmitgliedschaften sofort beim Login wirksam werden.</small>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 1.5rem;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                             <input type="checkbox" name="deactivate_missing_users" value="1"
                                    <?= ($config === null || $config->deactivateMissingUsers) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>Entfallene LDAP-Benutzer automatisch deaktivieren (DSGVO- &amp; Audit-konform)</strong>
+                            <strong>Gelöschte LDAP-Benutzer automatisch deaktivieren</strong>
                         </label>
-                        <small class="text-muted">
-                            Benutzer, die im LDAP gelöscht oder deaktiviert wurden, werden lokal auf <code>is_active = 0</code> gesetzt.
-                            <strong>Kein Hard-Delete</strong> – Ticket-Historien bleiben revisionssicher erhalten.
-                        </small>
                     </div>
 
                     <div class="card p-3 mb-3 bg-light" style="border-left: 4px solid #3b82f6;">
-                        <h5 style="margin-top: 0;">Automatischer Hintergrundabgleich (Cronjob)</h5>
-                        <p style="margin-bottom: 0.5rem; font-size: 0.9rem;">
-                            Richten Sie den CLI-Worker auf Ihrem Server ein, um Benutzer periodisch im Hintergrund abzugleichen:
-                        </p>
+                        <h5 style="margin-top: 0;">Automatischer Hintergrundabgleich</h5>
                         <code style="background: #1e293b; color: #f8fafc; padding: 6px 12px; border-radius: 4px; display: block; overflow-x: auto;">
                             0 * * * * php <?= e(defined('BASE_PATH') ? BASE_PATH : '/var/www/serviceanker') ?>/cli/ldap_sync.php &gt;&gt; /var/log/serviceanker/ldap_sync.log 2&gt;&amp;1
                         </code>

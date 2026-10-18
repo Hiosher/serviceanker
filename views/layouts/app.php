@@ -8,7 +8,7 @@ $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-    <title><?= e($pageTitle ?? 'ServiceAnker ITSM') ?></title>
+    <title><?= e($pageTitle ?? 'ServiceAnker') ?></title>
     <link rel="stylesheet" href="/assets/css/main.css">
     <link rel="stylesheet" href="/assets/css/components.css">
 </head>
@@ -18,10 +18,10 @@ $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
     <div class="app-main">
         <header class="app-topbar">
             <div class="topbar-title">
-                <h1><?= e($pageTitle ?? 'ServiceAnker ITSM') ?></h1>
+                <h1><?= e($pageTitle ?? 'ServiceAnker') ?></h1>
                 <?php if ($currentRole === 'revisor'): ?>
-                    <span class="badge badge-revisor" title="Alle schreibenden Aktionen sind durch die RevisorReadOnlyMiddleware gesperrt.">
-                        🔒 Revisor-Prüfmodus (Read-Only)
+                    <span class="badge badge-revisor" title="Nur Lesezugriff">
+                        🔒 Prüfmodus (nur Lesen)
                     </span>
                 <?php endif; ?>
             </div>

@@ -11,7 +11,6 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
 <div class="card" style="margin-bottom: 1.5rem;">
     <div class="card-header">
         <h2>Filter &amp; Suche</h2>
-        <p class="text-muted">Benutzerliste nach Status, Rolle, Authentifizierungsquelle oder Name/E-Mail filtern.</p>
     </div>
     <form method="get" action="/admin/users" class="filter-bar">
         <div class="form-group" style="flex: 1; min-width: 180px;">
@@ -34,7 +33,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                 <option value="">Alle Rollen</option>
                 <?php foreach ($roles as $r): ?>
                     <option value="<?= e($r->id) ?>" <?= $filters['role_id'] === (string) $r->id ? 'selected' : '' ?>>
-                        <?= e($r->name) ?> <?= $r->isSystem ? '(System)' : '(Custom)' ?>
+                        <?= e($r->name) ?> <?= $r->isSystem ? '(System)' : '(Eigene)' ?>
                     </option>
                 <?php endforeach; ?>
             </select>
@@ -45,7 +44,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
             <select id="filter-auth" name="auth_source" class="form-control">
                 <option value="">Alle Quellen</option>
                 <option value="local" <?= $filters['auth_source'] === 'local' ? 'selected' : '' ?>>Lokal</option>
-                <option value="ldap" <?= $filters['auth_source'] === 'ldap' ? 'selected' : '' ?>>LDAP / AD</option>
+                <option value="ldap" <?= $filters['auth_source'] === 'ldap' ? 'selected' : '' ?>>LDAP</option>
             </select>
         </div>
 
@@ -60,8 +59,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
     <section class="card">
         <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
             <div>
-                <h2>Benutzerverzeichnis (<?= count($users) ?>)</h2>
-                <p class="text-muted">Übersicht aller Konten mit Authentifizierungsquelle, Rollen und Status.</p>
+                <h2>Benutzer (<?= count($users) ?>)</h2>
             </div>
             <?php if (\App\Core\Session::hasPermission('user.view')): ?>
                 <a href="/admin/roles" class="btn btn-sm btn-outline">🛡️ Rollen &amp; Berechtigungen</a>
@@ -78,7 +76,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                         <th>Rolle</th>
                         <th>Quelle</th>
                         <th>Status</th>
-                        <th>Letzter Login</th>
+                        <th>Zuletzt angemeldet</th>
                         <?php if ($canManageUsers): ?>
                             <th style="text-align: right;">Aktionen</th>
                         <?php endif; ?>
@@ -88,7 +86,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                     <?php if ($users === []): ?>
                         <tr>
                             <td colspan="<?= $canManageUsers ? '8' : '7' ?>" class="text-center text-muted" style="padding: 2rem;">
-                                Keine Benutzer gefunden, die den Filterkriterien entsprechen.
+                                Keine Benutzer gefunden.
                             </td>
                         </tr>
                     <?php endif; ?>
@@ -110,9 +108,9 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                             </td>
                             <td>
                                 <?php if ($u->isManagedExternally()): ?>
-                                    <span class="badge" style="background: #e0e7ff; color: #3730a3;" title="Über LDAP/Active Directory synchronisiert">LDAP</span>
+                                    <span class="badge" style="background: #e0e7ff; color: #3730a3;">LDAP</span>
                                 <?php else: ?>
-                                    <span class="badge" style="background: #f1f5f9; color: #475569;" title="Lokales Konto">Lokal</span>
+                                    <span class="badge" style="background: #f1f5f9; color: #475569;">Lokal</span>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -132,15 +130,15 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                             <td class="text-mono">
                                 <?= $u->lastLoginAt !== null
                                     ? e(\App\Core\View::formatLocal($u->lastLoginAt, 'd.m.Y H:i'))
-                                    : '<span class="text-muted">Noch nie</span>' ?>
+                                    : '<span class="text-muted">Nie</span>' ?>
                             </td>
                             <?php if ($canManageUsers): ?>
                                 <td style="text-align: right; white-space: nowrap;">
-                                    <a href="/admin/users/<?= e($u->id) ?>/edit" class="btn btn-sm btn-outline" title="Stammdaten &amp; Rolle bearbeiten">
+                                    <a href="/admin/users/<?= e($u->id) ?>/edit" class="btn btn-sm btn-outline">
                                         ✏️ Bearbeiten
                                     </a>
                                     <?php if ($u->isActive): ?>
-                                        <button type="button" class="btn btn-sm btn-outline text-danger" onclick="openDeactivateModal(<?= e($u->id) ?>, '<?= e(addslashes($u->fullName())) ?>')" title="Konto deaktivieren &amp; Tickets übergeben">
+                                        <button type="button" class="btn btn-sm btn-outline text-danger" onclick="openDeactivateModal(<?= e($u->id) ?>, '<?= e(addslashes($u->fullName())) ?>')">
                                             🚫 Deaktivieren
                                         </button>
                                     <?php else: ?>
@@ -165,7 +163,6 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
     <section class="card">
         <div class="card-header">
             <h2>Neuen Benutzer anlegen</h2>
-            <p class="text-muted">Wird atomar inkl. Audit-Log-Eintrag gespeichert.</p>
         </div>
 
         <form method="post" action="/admin/users" class="form-stack">
@@ -193,11 +190,11 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
             </div>
 
             <div class="form-group">
-                <label for="role_id">Rolle (RBAC) *</label>
+                <label for="role_id">Rolle *</label>
                 <select id="role_id" name="role_id" class="form-control" required>
                     <?php foreach ($roles as $r): ?>
                         <option value="<?= e($r->id) ?>">
-                            <?= e($r->name) ?> (<?= $r->isSystem ? 'Systemrolle' : 'Custom' ?>, Basistyp: <?= e($r->baseRole->value) ?>)
+                            <?= e($r->name) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -214,11 +211,11 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
             </div>
 
             <div class="form-group">
-                <label for="password">Initiales Passwort (mind. 8 Zeichen) *</label>
+                <label for="password">Passwort (mind. 8 Zeichen) *</label>
                 <input type="password" id="password" name="password" class="form-control" required minlength="8">
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block">Benutzer revisionssicher anlegen</button>
+            <button type="submit" class="btn btn-primary btn-block">Benutzer anlegen</button>
         </form>
     </section>
     <?php endif; ?>
@@ -236,27 +233,24 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
         </div>
 
         <p style="font-size: 0.9rem;">
-            Der Benutzer kann sich nach der Deaktivierung nicht mehr anmelden. Bestehende Sitzungen werden beendet.
+            Der Benutzer kann sich nach der Deaktivierung nicht mehr anmelden.
         </p>
 
         <div class="form-group" style="background: #f8fafc; padding: 0.85rem; border-radius: 6px; border: 1px solid #e2e8f0;">
-            <label for="reassign_tickets_to" style="font-weight: 600;">Offene, zugewiesene Tickets übertragen:</label>
+            <label for="reassign_tickets_to" style="font-weight: 600;">Offene Tickets übertragen:</label>
             <select id="reassign_tickets_to" name="reassign_tickets_to" class="form-control" style="margin-top: 0.35rem;">
-                <option value="">– Zuweisung aufheben (Tickets in Gruppen-Pool legen) –</option>
+                <option value="">– Zuweisung aufheben –</option>
                 <?php foreach ($assignableStaff as $staff): ?>
                     <option value="<?= e($staff->id) ?>">
-                        Übertragen an: <?= e($staff->fullName()) ?> (<?= e($staff->roleName) ?>)
+                        <?= e($staff->fullName()) ?> (<?= e($staff->roleName) ?>)
                     </option>
                 <?php endforeach; ?>
             </select>
-            <small class="text-muted" style="display: block; margin-top: 0.3rem;">
-                Wird kein Agent gewählt, wird die Bearbeiterzuweisung aller offenen Tickets gelöst, sodass das Team sie übernehmen kann.
-            </small>
         </div>
 
         <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 0.5rem;">
             <button type="button" class="btn btn-outline" onclick="closeDeactivateModal()">Abbrechen</button>
-            <button type="submit" class="btn btn-primary" style="background-color: #b91c1c; border-color: #991b1b;">Konto jetzt deaktivieren</button>
+            <button type="submit" class="btn btn-primary" style="background-color: #b91c1c; border-color: #991b1b;">Konto deaktivieren</button>
         </div>
     </form>
 </dialog>

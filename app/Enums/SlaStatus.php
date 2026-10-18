@@ -14,11 +14,11 @@ enum SlaStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::ON_TRACK => 'Im SLA-Zielkorridor',
-            self::PAUSED   => 'SLA-Uhr pausiert (Stop-Watch)',
-            self::WARNING  => 'SLA-Vorwarnstufe erreicht',
-            self::BREACHED => 'SLA-Bruch (Eskalation)',
-            self::MET      => 'SLA erfolgreich eingehalten',
+            self::ON_TRACK => 'Im Zeitplan',
+            self::PAUSED   => 'Pausiert',
+            self::WARNING  => 'Warnstufe',
+            self::BREACHED => 'Frist überschritten',
+            self::MET      => 'Eingehalten',
         };
     }
 

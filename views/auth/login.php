@@ -2,7 +2,6 @@
     <div class="auth-header">
         <div class="auth-logo">⚓</div>
         <h1>ServiceAnker</h1>
-        <p class="text-muted">ITIL v4 Service Management &amp; Governance</p>
     </div>
 
     <form method="post" action="/login" class="form-stack">

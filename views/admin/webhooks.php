@@ -15,30 +15,27 @@ $csrfToken = (string) Session::get('csrf_token', '');
 
 <div class="mb-4 flex-between">
     <div>
-        <h2>Webhook- &amp; Event-Automation</h2>
-        <p class="text-muted">
-            Asynchrone Benachrichtigungen an ChatOps (Microsoft Teams, Slack) und REST-Endpunkte bei Vorfällen sowie Inbound-Monitoring-Trigger (F-011).
-        </p>
+        <h2>Webhooks</h2>
     </div>
     <div class="d-flex gap-2">
-        <a href="/admin/webhooks" class="btn btn-outline btn-sm">🔄 Aktualisieren</a>
+        <a href="/admin/webhooks" class="btn btn-outline btn-sm">Aktualisieren</a>
     </div>
 </div>
 
 <?php if ($newMonitoringToken): ?>
     <div class="alert alert-warning mb-4" style="border-left: 5px solid #f59e0b; background: #fffbeb; padding: 1.25rem;">
-        <h4 style="color: #b45309; margin-top:0;">⚠️ Neuer Monitoring-API-Token generiert!</h4>
+        <h4 style="color: #b45309; margin-top:0;">Neuer Monitoring-API-Token</h4>
         <p class="mb-2">
-            Kopieren Sie diesen Token <strong>jetzt</strong>. Er wird aus Sicherheitsgründen im Klartext niemals wieder angezeigt!
+            Kopieren Sie diesen Token jetzt. Er wird danach nicht mehr angezeigt.
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_token_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newMonitoringToken) ?>" readonly>
-            <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('new_token_field').value); alert('Monitoring-Token in die Zwischenablage kopiert!');">
-                📋 Kopieren
+            <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('new_token_field').value); alert('Token in die Zwischenablage kopiert.');">
+                Kopieren
             </button>
         </div>
         <small class="text-muted mt-2 d-block">
-            Header für Zabbix, Checkmk oder Prometheus: <code>X-API-Key: <?= e($newMonitoringToken) ?></code> oder <code>Authorization: Bearer <?= e($newMonitoringToken) ?></code>
+            Header: <code>X-API-Key: <?= e($newMonitoringToken) ?></code> oder <code>Authorization: Bearer <?= e($newMonitoringToken) ?></code>
         </small>
     </div>
 <?php endif; ?>
@@ -46,13 +43,13 @@ $csrfToken = (string) Session::get('csrf_token', '');
 <!-- Tabs Navigation -->
 <div class="tabs-nav mb-4" style="display: flex; gap: 0.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.5rem;">
     <button type="button" class="btn btn-sm btn-primary tab-btn" onclick="switchTab('sub-tab', this)">
-        📢 Outbound Webhooks (<?= count($subscriptions) ?>)
+        Ausgehend (<?= count($subscriptions) ?>)
     </button>
     <button type="button" class="btn btn-sm btn-outline tab-btn" onclick="switchTab('token-tab', this)">
-        🛡️ Inbound Monitoring Trigger (<?= count($tokens) ?>)
+        Eingehend / Monitoring (<?= count($tokens) ?>)
     </button>
     <button type="button" class="btn btn-sm btn-outline tab-btn" onclick="switchTab('queue-tab', this)">
-        ⏳ Webhook-Queue &amp; Logs (<?= count($queueItems) ?>)
+        Warteschlange (<?= count($queueItems) ?>)
     </button>
 </div>
 
@@ -64,13 +61,13 @@ $csrfToken = (string) Session::get('csrf_token', '');
         <!-- Liste der Abonnements -->
         <div class="card">
             <div class="card-header flex-between">
-                <h3>Konfigurierte Webhook-Abonnements</h3>
-                <span class="badge bg-secondary"><?= count($subscriptions) ?> aktiv/inaktiv</span>
+                <h3>Abonnements</h3>
+                <span class="badge bg-secondary"><?= count($subscriptions) ?></span>
             </div>
             <div class="card-body p-0">
                 <?php if (empty($subscriptions)): ?>
                     <div class="p-4 text-center text-muted">
-                        Noch keine Webhook-Abonnements angelegt. Richten Sie ein neues Abonnement für Teams, Slack oder HTTP-Webhooks ein.
+                        Keine Webhooks konfiguriert.
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
@@ -79,7 +76,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                 <tr>
                                     <th>Name</th>
                                     <th>Format</th>
-                                    <th>Events</th>
+                                    <th>Ereignisse</th>
                                     <th>Service-Center</th>
                                     <th>Status</th>
                                     <th class="text-end">Aktionen</th>
@@ -94,7 +91,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                                 <?= e($sub->httpMethod) ?> <?= e($sub->targetUrl) ?>
                                             </div>
                                             <?php if ($sub->secretToken): ?>
-                                                <small class="text-success" title="HMAC-SHA256 Signatur aktiv">🔒 HMAC aktiv</small>
+                                                <small class="text-success" title="Signatur aktiv">Signiert</small>
                                             <?php endif; ?>
                                         </td>
                                         <td>
@@ -119,8 +116,8 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                             <?php if ($canManage): ?>
                                                 <form method="post" action="/admin/webhooks/<?= e($sub->id) ?>/test" class="d-inline">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline" title="Testaufruf sofort absenden">
-                                                        ⚡ Test
+                                                    <button type="submit" class="btn btn-sm btn-outline" title="Testaufruf absenden">
+                                                        Test
                                                     </button>
                                                 </form>
                                                 <form method="post" action="/admin/webhooks/<?= e($sub->id) ?>/toggle" class="d-inline">
@@ -150,38 +147,38 @@ $csrfToken = (string) Session::get('csrf_token', '');
         <?php if ($canManage): ?>
             <div class="card">
                 <div class="card-header">
-                    <h3>Neuen Webhook registrieren</h3>
+                    <h3>Neuer Webhook</h3>
                 </div>
                 <div class="card-body">
                     <form method="post" action="/admin/webhooks" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                         <div class="form-group mb-3">
-                            <label for="sub_name">Abonnement-Name *</label>
+                            <label for="sub_name">Name *</label>
                             <input type="text" id="sub_name" name="name" class="form-control" placeholder="z. B. Teams IT-Notfallrunde P1" required>
                         </div>
 
                         <div class="form-group mb-3">
-                            <label for="sub_url">Ziel-URL (Webhook-Endpunkt) *</label>
+                            <label for="sub_url">Ziel-URL *</label>
                             <input type="url" id="sub_url" name="target_url" class="form-control font-monospace" placeholder="https://outlook.office.com/webhook/..." required>
                         </div>
 
                         <div class="form-group mb-3">
-                            <label for="payload_format">Payload-Format *</label>
+                            <label for="payload_format">Format *</label>
                             <select id="payload_format" name="payload_format" class="form-control">
-                                <option value="ms_teams">Microsoft Teams (MessageCard / Adaptive Card)</option>
-                                <option value="slack">Slack / Mattermost (Incoming Webhook)</option>
-                                <option value="generic_json" selected>Generic JSON (Custom REST-API)</option>
+                                <option value="ms_teams">Microsoft Teams</option>
+                                <option value="slack">Slack / Mattermost</option>
+                                <option value="generic_json" selected>JSON</option>
                             </select>
                         </div>
 
                         <div class="form-group mb-3">
-                            <label for="secret_token">Geheimes Token (HMAC-SHA256 Signatur) <small class="text-muted">(Optional)</small></label>
+                            <label for="secret_token">Geheimer Schlüssel (HMAC) <small class="text-muted">(Optional)</small></label>
                             <input type="text" id="secret_token" name="secret_token" class="form-control font-monospace" placeholder="Optionales Secret für X-ServiceAnker-Signature">
                         </div>
 
                         <div class="form-group mb-3">
-                            <label for="filter_center">Service-Center Filter <small class="text-muted">(Optional)</small></label>
+                            <label for="filter_center">Service-Center <small class="text-muted">(Optional)</small></label>
                             <select id="filter_center" name="filter_service_center_id" class="form-control">
                                 <option value="">Alle Service-Center</option>
                                 <?php foreach ($serviceCenters as $sc): ?>
@@ -191,18 +188,18 @@ $csrfToken = (string) Session::get('csrf_token', '');
                         </div>
 
                         <div class="form-group mb-3">
-                            <label>Abonnierte Domain-Events</label>
+                            <label>Ereignisse</label>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.25rem;">
                                 <label><input type="checkbox" name="subscribed_events[]" value="ticket.created" checked> ticket.created</label>
                                 <label><input type="checkbox" name="subscribed_events[]" value="ticket.status_changed" checked> ticket.status_changed</label>
                                 <label><input type="checkbox" name="subscribed_events[]" value="ticket.transferred"> ticket.transferred</label>
                                 <label><input type="checkbox" name="subscribed_events[]" value="sla.breached" checked> sla.breached</label>
                                 <label><input type="checkbox" name="subscribed_events[]" value="approval.requested"> approval.requested</label>
-                                <label><input type="checkbox" name="subscribed_events[]" value="*"> Alle Events (*)</label>
+                                <label><input type="checkbox" name="subscribed_events[]" value="*"> Alle Ereignisse (*)</label>
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-primary w-100">Webhook-Abonnement speichern</button>
+                        <button type="submit" class="btn btn-primary w-100">Webhook speichern</button>
                     </form>
                 </div>
             </div>
@@ -218,23 +215,23 @@ $csrfToken = (string) Session::get('csrf_token', '');
         <!-- Token Liste -->
         <div class="card">
             <div class="card-header flex-between">
-                <h3>Monitoring-API-Tokens</h3>
-                <span class="badge bg-secondary"><?= count($tokens) ?> Tokens</span>
+                <h3>Monitoring-Tokens</h3>
+                <span class="badge bg-secondary"><?= count($tokens) ?></span>
             </div>
             <div class="card-body p-0">
                 <?php if (empty($tokens)): ?>
                     <div class="p-4 text-center text-muted">
-                        Noch keine Inbound-API-Tokens für Monitoring-Systeme eingerichtet.
+                        Keine Tokens vorhanden.
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
                         <table class="table mb-0">
                             <thead>
                                 <tr>
-                                    <th>System / Name</th>
-                                    <th>Token Hash</th>
-                                    <th>Standard-Center</th>
-                                    <th>Letzte Nutzung</th>
+                                    <th>System</th>
+                                    <th>Token-Hash</th>
+                                    <th>Service-Center</th>
+                                    <th>Zuletzt genutzt</th>
                                     <th>Status</th>
                                     <th class="text-end">Aktionen</th>
                                 </tr>
@@ -265,7 +262,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                                         <?= $tok->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
                                                     </button>
                                                 </form>
-                                                <form method="post" action="/admin/webhooks/tokens/<?= e($tok->id) ?>/delete" class="d-inline" onsubmit="return confirm('Monitoring-Token wirklich widerrufen?');">
+                                                <form method="post" action="/admin/webhooks/tokens/<?= e($tok->id) ?>/delete" class="d-inline" onsubmit="return confirm('Monitoring-Token wirklich löschen?');">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <button type="submit" class="btn btn-sm btn-danger">Löschen</button>
                                                 </form>
@@ -287,19 +284,19 @@ $csrfToken = (string) Session::get('csrf_token', '');
             <?php if ($canManage): ?>
                 <div class="card mb-4">
                     <div class="card-header">
-                        <h3>Neuen Monitoring-Token erzeugen</h3>
+                        <h3>Neuer Monitoring-Token</h3>
                     </div>
                     <div class="card-body">
                         <form method="post" action="/admin/webhooks/tokens" class="form-stack">
                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                             <div class="form-group mb-3">
-                                <label for="tok_name">System-Name *</label>
+                                <label for="tok_name">System *</label>
                                 <input type="text" id="tok_name" name="name" class="form-control" placeholder="z. B. Zabbix Prod, Checkmk Cluster" required>
                             </div>
 
                             <div class="form-group mb-3">
-                                <label for="tok_center">Standard-Service-Center</label>
+                                <label for="tok_center">Service-Center</label>
                                 <select id="tok_center" name="default_service_center_id" class="form-control">
                                     <option value="">Standard (Center 1)</option>
                                     <?php foreach ($serviceCenters as $sc): ?>
@@ -308,7 +305,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                 </select>
                             </div>
 
-                            <button type="submit" class="btn btn-primary w-100">Token generieren</button>
+                            <button type="submit" class="btn btn-primary w-100">Token erstellen</button>
                         </form>
                     </div>
                 </div>
@@ -317,17 +314,17 @@ $csrfToken = (string) Session::get('csrf_token', '');
             <!-- Integrationsanleitung -->
             <div class="card">
                 <div class="card-header">
-                    <h3>Inbound REST-Trigger Schnittstelle</h3>
+                    <h3>Schnittstelle</h3>
                 </div>
                 <div class="card-body" style="font-size: 0.85rem;">
                     <p>
-                        Senden Sie HTTP-POST-Aufrufe an den Monitoring-Endpunkt, um Incidents automatisch zu eröffnen, CIs zuzuordnen und wiederholte Alarme zu deduplizieren:
+                        HTTP-POST an den Monitoring-Endpunkt zur automatischen Ticketerstellung:
                     </p>
                     <div class="bg-light p-2 font-monospace mb-2" style="border-radius: 4px; overflow-x: auto;">
                         POST /api/v1/inbound/monitoring-alert<br>
                         Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json
                     </div>
-                    <strong>Beispiel-Payload (JSON):</strong>
+                    <strong>Beispiel (JSON):</strong>
                     <pre class="bg-light p-2 font-monospace mt-1" style="border-radius: 4px; overflow-x: auto;">{
   "alert_id": "ZBX-102934",
   "title": "CPU Auslastung &gt; 95%",
@@ -349,8 +346,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
     <div class="card">
         <div class="card-header flex-between">
             <div>
-                <h3>Ausgehende Webhook-Warteschlange &amp; Protokoll</h3>
-                <small class="text-muted">Abarbeitung erfolgt vollautomatisch im Hintergrund über <code>cli/cron_webhook_queue.php</code>.</small>
+                <h3>Warteschlange</h3>
             </div>
             <div class="d-flex gap-2">
                 <a href="/admin/webhooks?queue_status=" class="btn btn-sm <?= $queueFilter === '' ? 'btn-primary' : 'btn-outline' ?>">Alle</a>
@@ -362,7 +358,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
         <div class="card-body p-0">
             <?php if (empty($queueItems)): ?>
                 <div class="p-4 text-center text-muted">
-                    Keine Einträge in der Webhook-Warteschlange gefunden.
+                    Warteschlange ist leer.
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
@@ -370,12 +366,12 @@ $csrfToken = (string) Session::get('csrf_token', '');
                         <thead>
                             <tr>
                                 <th>ID</th>
-                                <th>Event &amp; Ziel</th>
+                                <th>Ereignis &amp; Ziel</th>
                                 <th>Status</th>
                                 <th>Versuche</th>
                                 <th>HTTP-Code</th>
-                                <th>Geplant / Zugestellt</th>
-                                <th>Fehler / Antwort</th>
+                                <th>Zeitpunkt</th>
+                                <th>Meldung</th>
                                 <th class="text-end">Aktion</th>
                             </tr>
                         </thead>
@@ -421,7 +417,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                         <?php if ($canManage && $q->status->value === 'failed'): ?>
                                             <form method="post" action="/admin/webhooks/queue/<?= e($q->id) ?>/retry" class="d-inline">
                                                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-sm btn-warning">🔄 Wiederholen</button>
+                                                <button type="submit" class="btn btn-sm btn-warning">Wiederholen</button>
                                             </form>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>

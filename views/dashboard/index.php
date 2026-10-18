@@ -25,14 +25,14 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
             Wie können wir Ihnen heute helfen?
         </h1>
         <p style="color:#94a3b8;font-size:1rem;margin-bottom:1.5rem;">
-            Geben Sie Ihr Anliegen in natürlicher Sprache ein. Wir schlagen Ihnen sofort passende Lösungsanleitungen oder Antragsformulare vor.
+            Geben Sie Ihr Anliegen ein, um passende Lösungen oder Anträge zu finden.
         </p>
 
         <div class="smart-search-wrapper" style="position:relative;text-align:left;">
             <div style="position:relative;display:flex;align-items:center;">
                 <span style="position:absolute;left:1.1rem;font-size:1.25rem;color:#64748b;pointer-events:none;">🔍</span>
                 <input type="text" id="smart-search-input" class="form-control" autocomplete="off"
-                       placeholder="z.B. Drucker druckt Streifen, VPN verbindet nicht, Headset bestellen..."
+                       placeholder="z.B. Drucker druckt nicht, VPN verbindet nicht..."
                        style="width:100%;padding:1rem 1rem 1rem 3.2rem;font-size:1.05rem;border-radius:10px;border:2px solid #334155;background:#0f172a;color:#f8fafc;outline:none;box-shadow:0 4px 6px -1px rgba(0,0,0,0.2);">
                 <span id="smart-search-spinner" style="display:none;position:absolute;right:1.1rem;font-size:1.1rem;">⏳</span>
             </div>
@@ -45,10 +45,10 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
         <!-- Schnelleinstiegs-Kategorien -->
         <div style="margin-top:1.25rem;display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;font-size:0.88rem;">
             <span style="color:#94a3b8;align-self:center;">Häufige Themen:</span>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Passwort zurücksetzen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🔑 Passwort-Reset</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="VPN Verbindung" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🌐 VPN-Zugang</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Hardware bestellen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🛒 Hardware-Bestellung</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Drucker einrichten" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">🖨️ Drucker</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Passwort zurücksetzen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">Passwort zurücksetzen</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="VPN Verbindung" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">VPN-Zugang</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Hardware bestellen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">Hardware anfordern</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Drucker einrichten" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">Drucker</button>
         </div>
     </div>
 </section>
@@ -56,27 +56,27 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 
 <div class="grid-stats">
     <div class="card stat-card">
-        <div class="stat-label">Offene Incidents (Störungen)</div>
+        <div class="stat-label">Offene Störungen</div>
         <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
-        <div class="stat-meta"><a href="/tickets?type=incident">Zur Incident-Queue &rarr;</a></div>
+        <div class="stat-meta"><a href="/tickets?type=incident">Störungen anzeigen &rarr;</a></div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">Offene Service Requests</div>
+        <div class="stat-label">Offene Anfragen</div>
         <div class="stat-value"><?= e($stats['open_requests']) ?></div>
-        <div class="stat-meta"><a href="/tickets?type=service_request">Zu den Service-Anfragen &rarr;</a></div>
+        <div class="stat-meta"><a href="/tickets?type=service_request">Anfragen anzeigen &rarr;</a></div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">SLA-Pausiert (Pending States)</div>
+        <div class="stat-label">Frist pausiert</div>
         <div class="stat-value"><?= e($stats['pending']) ?></div>
-        <div class="stat-meta">Warten auf Kunde / Drittanbieter</div>
+        <div class="stat-meta">Warten auf Rückmeldung</div>
     </div>
 
     <div class="card stat-card">
-        <div class="stat-label">Revisionssichere Audit-Einträge</div>
+        <div class="stat-label">Protokolleinträge</div>
         <div class="stat-value"><?= e($auditLogCount) ?></div>
-        <div class="stat-meta">Append-Only Historie (UTC) &bull; <?= e($activeUserCount) ?> Benutzer</div>
+        <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
     </div>
 </div>
 
@@ -84,14 +84,11 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <section class="card mb-lg">
     <div class="flex-between">
         <div>
-            <h2 style="margin:0;font-size:1.05rem;">Schnellaktionen: ITIL-Prozesstrennung</h2>
-            <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.88rem;">
-                Wählen Sie den passenden ITIL-v4-Prozess für Ihr Anliegen:
-            </p>
+            <h2 style="margin:0;font-size:1.05rem;">Schnellaktionen</h2>
         </div>
         <div class="filter-actions">
-            <a href="/tickets/create-incident" class="btn btn-primary">🚨 Störung melden (Incident)</a>
-            <a href="/tickets/create-request" class="btn btn-outline">🛒 Service Request aus Katalog bestellen</a>
+            <a href="/tickets/create-incident" class="btn btn-primary">Störung melden</a>
+            <a href="/tickets/create-request" class="btn btn-outline">Anfrage stellen</a>
         </div>
     </div>
 </section>
@@ -100,7 +97,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <div class="grid-two-col">
     <section class="card">
         <div class="card-header">
-            <h2>Aktive Berechtigungen Ihrer Rolle (<?= e($user['role_label'] ?? 'Unbekannt') ?>)</h2>
+            <h2>Ihre Berechtigungen</h2>
         </div>
         <div class="badge-list">
             <?php foreach ($permissions as $perm): ?>
@@ -111,15 +108,15 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 
     <section class="card">
         <div class="card-header">
-            <h2>Systemstatus (Meilenstein 1 bis 3)</h2>
+            <h2>Systemfunktionen</h2>
         </div>
         <ul class="check-list">
-            <li>✅ Strikte Trennung Incident vs. Service Request inkl. JSON-Schema-Validierung</li>
-            <li>✅ Rollenbasierte ITIL State Machine mit Pflichtfeldprüfung (Lösungstext)</li>
-            <li>✅ Prioritätsmatrix (Impact &times; Urgency) &amp; automatische SLA-Profil-Zuweisung</li>
-            <li>✅ Netto-SLA-Engine mit Geschäftszeiten, Feiertagskalender &amp; Stop-Watch-Pausen</li>
-            <li>✅ Event-Dispatcher für Auto-Routing, parallele Sub-Tasks &amp; Child-Ticket-Vererbung</li>
-            <li>✅ IMAP-E-Mail-Ingest (mit Loop-Protection) &amp; asynchrone SMTP-Versand-Queue</li>
+            <li>✅ Störungen und Serviceanfragen</li>
+            <li>✅ Rollenbasierte Statuswechsel mit Pflichtfeldern</li>
+            <li>✅ Automatische Prioritäts- und Fristenberechnung</li>
+            <li>✅ Fristenüberwachung nach Arbeitszeiten und Feiertagen</li>
+            <li>✅ Automatische Zuweisung und Teilaufgaben</li>
+            <li>✅ E-Mail-Empfang und -Versand</li>
         </ul>
     </section>
 </div>
@@ -127,16 +124,16 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <?php if ($recentAuditLogs !== []): ?>
 <section class="card mt-lg">
     <div class="card-header flex-between">
-        <h2>Letzte Sicherheits- &amp; Systemereignisse (Audit-Trail)</h2>
-        <a href="/audit" class="btn btn-outline btn-sm">Vollständigen Audit-Trail öffnen &rarr;</a>
+        <h2>Letzte Protokolleinträge</h2>
+        <a href="/audit" class="btn btn-outline btn-sm">Alle anzeigen &rarr;</a>
     </div>
     <div class="table-responsive">
         <table class="table">
             <thead>
                 <tr>
-                    <th>Zeitpunkt (Lokal)</th>
+                    <th>Zeitpunkt</th>
                     <th>Akteur</th>
-                    <th>Entität</th>
+                    <th>Objekt</th>
                     <th>Aktion</th>
                     <th>IP-Adresse</th>
                 </tr>

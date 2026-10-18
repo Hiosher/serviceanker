@@ -19,22 +19,17 @@ $activeItem ??= ($catalogItems[0] ?? null);
     <section class="card">
         <div class="card-header flex-between">
             <div>
-                <h2>Service Request aus Service-Katalog bestellen</h2>
-                <p class="text-muted">
-                    Standardisierte Bereitstellung von Hardware, Software und Zugriffsrechten (ITIL Service Request Fulfillment).
-                    Die typenspezifischen Zusatzfelder werden anhand des hinterlegten JSON-Schemas validiert.
-                </p>
+                <h2>Anfrage stellen</h2>
             </div>
             <a href="/tickets" class="btn btn-outline btn-sm">&larr; Zurück</a>
         </div>
 
         <?php if ($catalogItems === []): ?>
-            <div class="alert alert-error">Es sind aktuell keine Einträge im Service-Katalog hinterlegt.</div>
+            <div class="alert alert-error">Es sind aktuell keine Leistungen hinterlegt.</div>
         <?php else: ?>
-            <!-- Katalog-Vorlagen-Wähler (lädt Schema für das gewählte Katalog-Element) -->
             <form method="get" action="/tickets/create-request" class="mb-lg" id="catalog-switch-form">
                 <div class="form-group">
-                    <label for="catalog_selector">1. Gewünschte Leistung aus dem Service-Katalog wählen *</label>
+                    <label for="catalog_selector">Leistung wählen *</label>
                     <div class="filter-actions">
                         <select id="catalog_selector" name="catalog_item_id" class="form-control" style="flex:1;"
                                 onchange="this.form.submit()">
@@ -44,7 +39,7 @@ $activeItem ??= ($catalogItems[0] ?? null);
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <noscript><button type="submit" class="btn btn-outline">Schema laden</button></noscript>
+                        <noscript><button type="submit" class="btn btn-outline">Laden</button></noscript>
                     </div>
                 </div>
             </form>
@@ -54,7 +49,7 @@ $activeItem ??= ($catalogItems[0] ?? null);
                     <strong><?= e($activeItem->name) ?></strong>
                     <span class="badge"><?= e($activeItem->category) ?></span>
                     <?php if ($activeItem->requiresApproval): ?>
-                        <span class="badge badge-warning">Genehmigungspflichtig (Approval)</span>
+                        <span class="badge badge-warning">Genehmigung erforderlich</span>
                     <?php endif; ?>
                     <p style="margin:0.4rem 0 0;font-size:0.88rem;color:var(--text-muted);">
                         <?= e($activeItem->description) ?>
@@ -67,14 +62,14 @@ $activeItem ??= ($catalogItems[0] ?? null);
 
                     <div class="grid-two-col">
                         <div class="form-group">
-                            <label for="title">2. Betreff der Anfrage *</label>
+                            <label for="title">Betreff *</label>
                             <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
                                    value="<?= e($activeItem->defaultTitlePrefix ?? ($activeItem->name . ': ')) ?>"
-                                   placeholder="Kurzer Titel der Anforderung">
+                                   placeholder="Kurzer Titel">
                         </div>
 
                         <div class="form-group">
-                            <label for="urgency">Gewünschte Dringlichkeit *</label>
+                            <label for="urgency">Dringlichkeit *</label>
                             <select id="urgency" name="urgency" class="form-control" required>
                                 <?php foreach ($urgencies as $urgency): ?>
                                     <option value="<?= e($urgency->value) ?>" <?= $urgency === $activeItem->defaultUrgency ? 'selected' : '' ?>>
@@ -87,7 +82,7 @@ $activeItem ??= ($catalogItems[0] ?? null);
 
                     <?php if ($activeItem->formSchema !== []): ?>
                         <fieldset class="schema-fieldset">
-                            <legend>3. Typenspezifische Katalog-Zusatzfelder (JSON-Schema)</legend>
+                            <legend>Zusatzangaben</legend>
                             <div class="grid-two-col">
                                 <?php foreach ($activeItem->formSchema as $field):
                                     $fName        = (string) ($field['name'] ?? '');
@@ -150,19 +145,19 @@ $activeItem ??= ($catalogItems[0] ?? null);
                     <?php endif; ?>
 
                     <div class="form-group">
-                        <label for="description">4. Geschäftliche Begründung &amp; ergänzende Hinweise *</label>
+                        <label for="description">Begründung *</label>
                         <textarea id="description" name="description" rows="4" class="form-control" required minlength="10"
-                                  placeholder="Bitte begründen Sie die Anforderung kurz (z.B. Projektbezug, neuer Mitarbeiter, Standort)..."><?= e($activeItem->defaultDescriptionTemplate ?? '') ?></textarea>
+                                  placeholder="Begründung der Anfrage"><?= e($activeItem->defaultDescriptionTemplate ?? '') ?></textarea>
                     </div>
 
                     <div class="form-group">
-                        <label for="attachment">Optionaler Nachweis / Formular-Anhang (max. 10 MB)</label>
+                        <label for="attachment">Anhang (max. 10 MB)</label>
                         <input type="file" id="attachment" name="attachment" class="form-control"
                                accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
                     </div>
 
                     <div class="filter-actions">
-                        <button type="submit" class="btn btn-primary">Service Request verbindlich einreichen</button>
+                        <button type="submit" class="btn btn-primary">Anfrage einreichen</button>
                         <a href="/tickets" class="btn btn-outline">Abbrechen</a>
                     </div>
                 </form>
@@ -172,14 +167,14 @@ $activeItem ??= ($catalogItems[0] ?? null);
 
     <aside class="card">
         <div class="card-header">
-            <h2>Verfügbare Katalog-Leistungen</h2>
+            <h2>Leistungen</h2>
         </div>
         <div class="form-stack">
             <?php foreach ($catalogItems as $item): ?>
                 <a href="/tickets/create-request?catalog_item_id=<?= e($item->id) ?>"
                    class="catalog-side-link <?= ($activeItem !== null && $item->id === $activeItem->id) ? 'active' : '' ?>">
                     <div><strong><?= e($item->name) ?></strong></div>
-                    <small class="text-muted"><?= e($item->category) ?> &bull; <?= e(count($item->formSchema)) ?> Zusatzfelder</small>
+                    <small class="text-muted"><?= e($item->category) ?></small>
                 </a>
             <?php endforeach; ?>
         </div>

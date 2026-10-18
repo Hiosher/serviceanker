@@ -23,21 +23,18 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
         <div>
             <div style="display: flex; align-items: center; gap: 8px;">
-                <a href="/admin/mail" class="text-muted" style="text-decoration: none;">&larr; Zurück zur Übersicht</a>
+                <a href="/admin/mail" class="text-muted" style="text-decoration: none;">&larr; Zurück</a>
             </div>
-            <h2 style="margin: 4px 0 0 0;">Mail-Monitor &amp; Queue-Manager</h2>
-            <p class="text-muted" style="margin: 4px 0 0 0;">
-                Live-Überwachung des asynchronen E-Mail-Verkehrs, Störungsdiagnose und manuelle Aktionen (F-006).
-            </p>
+            <h2 style="margin: 4px 0 0 0;">E-Mail-Überwachung</h2>
         </div>
         <div style="display: flex; gap: 8px;">
             <?php if ($canManageQueue && $stats->failedCount > 0): ?>
                 <button type="button" class="btn btn-warning" id="btn-batch-retry">
-                    🔄 Alle <?= e($stats->failedCount) ?> Fehlerhaften wiederholen
+                    Alle <?= e($stats->failedCount) ?> Fehlerhaften wiederholen
                 </button>
             <?php endif; ?>
             <a href="?tab=<?= e($tab) ?><?= $serviceCenterId ? '&service_center_id=' . e($serviceCenterId) : '' ?>" class="btn btn-secondary">
-                🔄 Aktualisieren
+                Aktualisieren
             </a>
         </div>
     </div>
@@ -52,7 +49,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <div style="font-size: 1.75rem; font-weight: 700; color: #1e293b; margin: 2px 0;">
                 <?= e($stats->queuedCount) ?>
             </div>
-            <small class="text-muted"><?= e($stats->sendingCount) ?> aktiv im Versand</small>
+            <small class="text-muted"><?= e($stats->sendingCount) ?> im Versand</small>
         </div>
 
         <div class="card" style="padding: 1rem; border-left: 4px solid #ef4444;">
@@ -60,7 +57,6 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <div style="font-size: 1.75rem; font-weight: 700; color: #ef4444; margin: 2px 0;">
                 <?= e($stats->failedCount) ?>
             </div>
-            <small class="text-muted">Retry möglich</small>
         </div>
 
         <div class="card" style="padding: 1rem; border-left: 4px solid #6b7280;">
@@ -68,7 +64,6 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <div style="font-size: 1.75rem; font-weight: 700; color: #6b7280; margin: 2px 0;">
                 <?= e($stats->cancelledCount) ?>
             </div>
-            <small class="text-muted">Manuell gestoppt</small>
         </div>
 
         <div class="card" style="padding: 1rem; border-left: 4px solid #10b981;">
@@ -76,11 +71,10 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <div style="font-size: 1.75rem; font-weight: 700; color: #10b981; margin: 2px 0;">
                 <?= e($stats->sentCount24h) ?>
             </div>
-            <small class="text-muted">Erfolgreich zugestellt</small>
         </div>
 
         <div class="card" style="padding: 1rem; border-left: 4px solid #8b5cf6;">
-            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600;">INGEST IMPORTE (24H)</div>
+            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600;">EMPFANGEN (24H)</div>
             <div style="font-size: 1.75rem; font-weight: 700; color: #8b5cf6; margin: 2px 0;">
                 <?= e($stats->ingestTotal24h) ?>
             </div>
@@ -95,7 +89,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
             <div style="flex: 1; min-width: 220px;">
                 <label for="search" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 4px;">
-                    Suche (Empfänger, Absender, Betreff, Message-ID)
+                    Suche (Empfänger, Absender, Betreff)
                 </label>
                 <input type="text" name="search" id="search" class="form-control" placeholder="Suchbegriff eingeben..."
                        value="<?= e($search ?? '') ?>" style="width: 100%;">
@@ -120,7 +114,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <?php if ($tab === 'queue'): ?>
                 <div style="min-width: 160px;">
                     <label for="status" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 4px;">
-                        Queue-Status
+                        Status
                     </label>
                     <select name="status" id="status" class="form-control" style="width: 100%;">
                         <option value="">-- Alle Status --</option>
@@ -134,13 +128,13 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <?php else: ?>
                 <div style="min-width: 180px;">
                     <label for="action" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 4px;">
-                        Ingest-Aktion
+                        Aktion
                     </label>
                     <select name="action" id="action" class="form-control" style="width: 100%;">
                         <option value="">-- Alle Aktionen --</option>
                         <option value="suppressed" <?= ($actionTaken === 'suppressed') ? 'selected' : '' ?>>Alle Unterdrückten</option>
-                        <option value="suppressed_loop_header" <?= ($actionTaken === 'suppressed_loop_header') ? 'selected' : '' ?>>Loop-Header</option>
-                        <option value="suppressed_rate_limit" <?= ($actionTaken === 'suppressed_rate_limit') ? 'selected' : '' ?>>Rate-Limit</option>
+                        <option value="suppressed_loop_header" <?= ($actionTaken === 'suppressed_loop_header') ? 'selected' : '' ?>>Schleifenschutz</option>
+                        <option value="suppressed_rate_limit" <?= ($actionTaken === 'suppressed_rate_limit') ? 'selected' : '' ?>>Limit erreicht</option>
                         <option value="ticket_created" <?= ($actionTaken === 'ticket_created') ? 'selected' : '' ?>>Ticket erstellt</option>
                         <option value="comment_added" <?= ($actionTaken === 'comment_added') ? 'selected' : '' ?>>Kommentar hinzugefügt</option>
                         <option value="reprocessed" <?= ($actionTaken === 'reprocessed') ? 'selected' : '' ?>>Reprozessiert</option>
@@ -150,7 +144,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <?php endif; ?>
 
             <div>
-                <button type="submit" class="btn btn-primary">🔍 Filtern</button>
+                <button type="submit" class="btn btn-primary">Filtern</button>
                 <a href="/admin/mail/monitor?tab=<?= e($tab) ?>" class="btn btn-secondary">Zurücksetzen</a>
             </div>
         </form>
@@ -160,14 +154,14 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
     <div style="display: flex; gap: 4px; border-bottom: 2px solid var(--border-color, #e2e8f0); margin-bottom: 1.5rem;">
         <a href="?tab=queue<?= $serviceCenterId ? '&service_center_id=' . e($serviceCenterId) : '' ?>"
            style="padding: 10px 20px; font-weight: 600; text-decoration: none; border-bottom: 3px solid <?= $tab === 'queue' ? '#3b82f6' : 'transparent' ?>; color: <?= $tab === 'queue' ? '#3b82f6' : 'var(--text-color, #475569)' ?>;">
-            📤 Ausgehende Warteschlange (`mail_queue`)
+            Ausgehend
             <?php if ($tab === 'queue'): ?>
                 <span class="badge badge-secondary" style="margin-left: 6px;"><?= e($totalItems) ?></span>
             <?php endif; ?>
         </a>
         <a href="?tab=ingest<?= $serviceCenterId ? '&service_center_id=' . e($serviceCenterId) : '' ?>"
            style="padding: 10px 20px; font-weight: 600; text-decoration: none; border-bottom: 3px solid <?= $tab === 'ingest' ? '#3b82f6' : 'transparent' ?>; color: <?= $tab === 'ingest' ? '#3b82f6' : 'var(--text-color, #475569)' ?>;">
-            📥 Eingehender Ingest (`mail_ingest_logs`)
+            Eingehend
             <?php if ($tab === 'ingest'): ?>
                 <span class="badge badge-secondary" style="margin-left: 6px;"><?= e($totalItems) ?></span>
             <?php endif; ?>
@@ -183,10 +177,10 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                         <tr>
                             <th>ID &amp; Center</th>
                             <th>Empfänger</th>
-                            <th>Betreff &amp; Event</th>
+                            <th>Betreff</th>
                             <th>Status</th>
                             <th>Versuche</th>
-                            <th>Geplant / Fehler / Storniert</th>
+                            <th>Zeitpunkt / Fehler</th>
                             <th style="text-align: right;">Aktionen</th>
                         </tr>
                     </thead>
@@ -194,7 +188,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                         <?php if (empty($queueItems)): ?>
                             <tr>
                                 <td colspan="7" class="text-center text-muted" style="padding: 3rem;">
-                                    Keine E-Mails in der Warteschlange gefunden, die den Kriterien entsprechen.
+                                    Keine E-Mails in der Warteschlange.
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -203,7 +197,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                     <td>
                                         <strong>#<?= e($item->id) ?></strong>
                                         <div class="text-muted" style="font-size: 0.8rem;">
-                                            <?= e($item->serviceCenterName ?? 'Default') ?>
+                                            <?= e($item->serviceCenterName ?? 'Standard') ?>
                                         </div>
                                     </td>
                                     <td>
@@ -215,9 +209,8 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                     <td>
                                         <strong><?= e($item->subject) ?></strong>
                                         <div class="text-muted" style="font-size: 0.8rem;">
-                                            Event: <code><?= e($item->eventName) ?></code>
                                             <?php if ($item->ticketId): ?>
-                                                &bull; Ticket: <a href="/tickets/<?= e($item->ticketId) ?>">#<?= e($item->ticketNumber ?? $item->ticketId) ?></a>
+                                                Ticket: <a href="/tickets/<?= e($item->ticketId) ?>">#<?= e($item->ticketNumber ?? $item->ticketId) ?></a>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -255,12 +248,12 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                         <?php if ($canManageQueue): ?>
                                             <?php if ($item->status === \App\Enums\MailQueueStatus::FAILED || $item->status === \App\Enums\MailQueueStatus::CANCELLED): ?>
                                                 <button type="button" class="btn btn-sm btn-primary action-retry-queue" data-id="<?= e($item->id) ?>">
-                                                    🔄 Retry
+                                                    Wiederholen
                                                 </button>
                                             <?php endif; ?>
                                             <?php if ($item->status !== \App\Enums\MailQueueStatus::SENT && $item->status !== \App\Enums\MailQueueStatus::CANCELLED): ?>
                                                 <button type="button" class="btn btn-sm btn-danger action-cancel-queue" data-id="<?= e($item->id) ?>">
-                                                    ❌ Abbrechen
+                                                    Abbrechen
                                                 </button>
                                             <?php endif; ?>
                                         <?php endif; ?>
@@ -270,7 +263,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                                 data-error="<?= e($item->lastError ?? '') ?>"
                                                 data-header="<?= e($item->messageIdHeader) ?>"
                                                 data-body="<?= e($item->bodyText) ?>">
-                                            ℹ️
+                                            Details
                                         </button>
                                     </td>
                                 </tr>
@@ -290,10 +283,10 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                             <th>ID &amp; Center</th>
                             <th>Absender</th>
                             <th>Betreff</th>
-                            <th>Aktion / Status</th>
-                            <th>Unterdrückungsgrund</th>
+                            <th>Status</th>
+                            <th>Grund</th>
                             <th>Ticket</th>
-                            <th>Empfangen / Reprozessiert</th>
+                            <th>Zeitpunkt</th>
                             <th style="text-align: right;">Aktionen</th>
                         </tr>
                     </thead>
@@ -301,7 +294,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                         <?php if (empty($ingestLogs)): ?>
                             <tr>
                                 <td colspan="8" class="text-center text-muted" style="padding: 3rem;">
-                                    Keine Ingest-Logs vorhanden, die den Filterkriterien entsprechen.
+                                    Keine Einträge vorhanden.
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -310,7 +303,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                     <td>
                                         <strong>#<?= e($log->id) ?></strong>
                                         <div class="text-muted" style="font-size: 0.8rem;">
-                                            <?= e($log->serviceCenterName ?? 'Default') ?>
+                                            <?= e($log->serviceCenterName ?? 'Standard') ?>
                                         </div>
                                     </td>
                                     <td>
@@ -365,7 +358,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                                     data-sender="<?= e($log->senderEmail) ?>"
                                                     data-subject="<?= e($log->subject) ?>"
                                                     data-sc="<?= e($log->serviceCenterId ?? '') ?>">
-                                                ✅ Als Ticket freigeben
+                                                Als Ticket freigeben
                                             </button>
                                         <?php endif; ?>
                                         <button type="button" class="btn btn-sm btn-secondary action-details-ingest"
@@ -373,7 +366,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                                 data-sender="<?= e($log->senderEmail) ?>"
                                                 data-subject="<?= e($log->subject) ?>"
                                                 data-headers="<?= e($log->rawHeaders ?? 'Keine Roh-Header aufgezeichnet.') ?>">
-                                            Headers
+                                            Kopfzeilen
                                         </button>
                                     </td>
                                 </tr>
@@ -389,7 +382,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
     <?php if ($totalPages > 1): ?>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; flex-wrap: wrap; gap: 1rem;">
             <div class="text-muted" style="font-size: 0.85rem;">
-                Zeige Seite <?= e($page) ?> von <?= e($totalPages) ?> (Gesamt: <?= e($totalItems) ?> Einträge)
+                Seite <?= e($page) ?> von <?= e($totalPages) ?> (Gesamt: <?= e($totalItems) ?>)
             </div>
             <div style="display: flex; gap: 4px;">
                 <?php if ($page > 1): ?>
@@ -429,12 +422,9 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 <div id="modal-reprocess" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
     <div class="card" style="width: 90%; max-width: 550px; padding: 1.5rem; background: var(--bg-card, #ffffff);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-            <h3 style="margin: 0; font-size: 1.2rem;">E-Mail manuell als Ticket freigeben</h3>
+            <h3 style="margin: 0; font-size: 1.2rem;">E-Mail als Ticket freigeben</h3>
             <button type="button" id="modal-reprocess-close" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
         </div>
-        <p class="text-muted" style="font-size: 0.9rem;">
-            Die unterdrückte E-Mail wird nachträglich verarbeitet und in ein neues Incident-Ticket (oder Kommentar) überführt.
-        </p>
         <form id="form-reprocess">
             <input type="hidden" id="reprocess-log-id" value="">
             <div class="form-group" style="margin-bottom: 1rem;">
@@ -442,7 +432,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                 <div id="reprocess-info" style="font-size: 0.9rem; padding: 8px; background: #f1f5f9; border-radius: 4px;"></div>
             </div>
             <div class="form-group" style="margin-bottom: 1rem;">
-                <label for="reprocess-center-id" style="font-weight: 600; display: block; margin-bottom: 4px;">Ziel-Service-Center</label>
+                <label for="reprocess-center-id" style="font-weight: 600; display: block; margin-bottom: 4px;">Service-Center</label>
                 <select id="reprocess-center-id" class="form-control" style="width: 100%;">
                     <?php foreach ($allowedCenters as $c): ?>
                         <option value="<?= e($c->id) ?>"><?= e($c->name) ?></option>
@@ -450,12 +440,12 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                 </select>
             </div>
             <div class="form-group" style="margin-bottom: 1rem;">
-                <label for="reprocess-comment" style="font-weight: 600; display: block; margin-bottom: 4px;">Admin-Notiz / Begründung</label>
-                <textarea id="reprocess-comment" class="form-control" rows="3" style="width: 100%;" placeholder="Optionale interne Notiz zur Freigabe..."></textarea>
+                <label for="reprocess-comment" style="font-weight: 600; display: block; margin-bottom: 4px;">Notiz (optional)</label>
+                <textarea id="reprocess-comment" class="form-control" rows="3" style="width: 100%;" placeholder="Optionale interne Notiz..."></textarea>
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 1.5rem;">
                 <button type="button" class="btn btn-secondary" id="modal-reprocess-cancel">Abbrechen</button>
-                <button type="submit" class="btn btn-success" id="btn-reprocess-submit">✅ Jetzt freigeben</button>
+                <button type="submit" class="btn btn-success" id="btn-reprocess-submit">Freigeben</button>
             </div>
         </form>
     </div>

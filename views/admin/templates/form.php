@@ -21,12 +21,9 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
 <div class="card" style="max-width:960px;margin:0 auto;">
     <div class="card-header flex-between">
         <div>
-            <h2><?= $isEdit ? 'Vorlage bearbeiten' : 'Neue Ticket-Vorlage erstellen' ?></h2>
-            <p class="text-muted">
-                Konfigurieren Sie Standard-Werte, Kategorien, Prioritäten und dynamische Formularfelder für Incidents oder Service Requests.
-            </p>
+            <h2><?= $isEdit ? 'Vorlage bearbeiten' : 'Neue Vorlage' ?></h2>
         </div>
-        <a href="/admin/templates" class="btn btn-outline btn-sm">&larr; Zurück zur Übersicht</a>
+        <a href="/admin/templates" class="btn btn-outline btn-sm">&larr; Zurück</a>
     </div>
 
     <form method="post" action="<?= e($actionUrl) ?>" id="template-form" class="form-stack">
@@ -35,49 +32,48 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
 
         <!-- 1. Vorlagentyp-Auswahl -->
         <fieldset class="schema-fieldset">
-            <legend>1. ITIL-Vorlagentyp *</legend>
+            <legend>Typ *</legend>
             <div style="display:flex;gap:2rem;align-items:center;">
                 <label style="display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;font-weight:600;">
                     <input type="radio" name="template_type" value="service_request" id="type_request"
                            <?= $currentType === TicketType::SERVICE_REQUEST ? 'checked' : '' ?>
                            onchange="onTemplateTypeChanged()">
-                    <span>🛒 Service Request (Katalog-Bestellung / Anfrage)</span>
+                    <span>Anfrage</span>
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;font-weight:600;">
                     <input type="radio" name="template_type" value="incident" id="type_incident"
                            <?= $currentType === TicketType::INCIDENT ? 'checked' : '' ?>
                            onchange="onTemplateTypeChanged()">
-                    <span>🚨 Incident (Standardisierte Störungsmeldung)</span>
+                    <span>Störung</span>
                 </label>
             </div>
         </fieldset>
 
         <!-- 2. Stammdaten -->
         <fieldset class="schema-fieldset">
-            <legend>2. Allgemeine Vorlagendaten</legend>
+            <legend>Stammdaten</legend>
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="name">Vorlagen-Name / Bezeichnung *</label>
+                    <label for="name">Name *</label>
                     <input type="text" id="name" name="name" class="form-control" required minlength="3" maxlength="150"
                            value="<?= e($item?->name ?? '') ?>"
-                           placeholder="z.B. VPN-Verbindungsabbruch oder Hardware-Bestellung"
+                           placeholder="z. B. VPN-Zugang oder Hardware-Bestellung"
                            oninput="onNameInput(this.value)">
                 </div>
 
                 <div class="form-group">
-                    <label for="slug">Technischer Slug (Eindeutiger Bezeichner) *</label>
+                    <label for="slug">Kürzel (Slug) *</label>
                     <input type="text" id="slug" name="slug" class="form-control" required maxlength="100"
                            value="<?= e($item?->slug ?? '') ?>"
                            placeholder="z.B. vpn-verbindungsabbruch"
                            pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
                            title="Nur Kleinbuchstaben, Zahlen und Bindestriche erlaubt.">
-                    <small class="text-muted">Wird z.B. für API- und System-Mappings verwendet.</small>
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="category">ITIL-Kategorie *</label>
+                    <label for="category">Kategorie *</label>
                     <input type="text" id="category" name="category" class="form-control" required maxlength="100"
                            value="<?= e($item?->category ?? '') ?>"
                            list="category-suggestions"
@@ -97,67 +93,63 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
                 </div>
 
                 <div class="form-group">
-                    <label for="sort_order">Sortier-Reihenfolge</label>
+                    <label for="sort_order">Reihenfolge</label>
                     <input type="number" id="sort_order" name="sort_order" class="form-control" min="0" max="99999"
                            value="<?= e($item?->sortOrder ?? 100) ?>">
-                    <small class="text-muted">Niedrigere Zahlen werden im Katalog weiter oben angezeigt.</small>
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="description">Kurzbeschreibung der Vorlage *</label>
+                <label for="description">Beschreibung *</label>
                 <textarea id="description" name="description" rows="2" class="form-control" required
-                          placeholder="Kurze Erläuterung für Melder und Bearbeiter..."><?= e($item?->description ?? '') ?></textarea>
+                          placeholder="Kurze Erläuterung..."><?= e($item?->description ?? '') ?></textarea>
             </div>
 
             <div class="form-group">
-                <label for="keywords">Such-Schlagwörter / Tags (kommagetrennt)</label>
+                <label for="keywords">Suchbegriffe</label>
                 <input type="text" id="keywords" name="keywords" class="form-control" maxlength="500"
                        value="<?= e($item?->keywords ?? '') ?>"
                        placeholder="z. B. maus, tastatur, peripherie, display, vpn, homeoffice">
-                <small class="text-muted">Synonyme und typische Fehlermeldungen für die intelligente Einstiegssuche &amp; Ticket-Deflection.</small>
             </div>
 
             <div style="display:flex;gap:2rem;margin-top:0.5rem;flex-wrap:wrap;">
                 <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
                     <input type="checkbox" name="is_public" value="1" <?= ($item?->isPublic ?? true) ? 'checked' : '' ?>>
-                    <span>🌐 Im Self-Service-Portal für Melder sichtbar (Öffentlich)</span>
+                    <span>Für Melder sichtbar</span>
                 </label>
 
                 <div id="section-approval" style="<?= $currentType === TicketType::INCIDENT ? 'display:none;' : '' ?>">
                     <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
                         <input type="checkbox" name="requires_approval" value="1" <?= ($item?->requiresApproval ?? false) ? 'checked' : '' ?>>
-                        <span>⚠️ Erfordert Genehmigung vor Ausführung (Approval-Workflow)</span>
+                        <span>Genehmigung erforderlich</span>
                     </label>
                 </div>
             </div>
         </fieldset>
 
-        <!-- 3. Standard-Texte (Spezifisch für Incidents & Textvorlagen) -->
+        <!-- 3. Standard-Texte -->
         <fieldset class="schema-fieldset" id="section-incident-texts">
-            <legend>3. Textbausteine &amp; Checklisten (Vorausfüllung bei Neuerstellung)</legend>
+            <legend>Standardtexte</legend>
             <div class="form-group">
-                <label for="default_title_prefix">Standard-Betreff / Präfix</label>
+                <label for="default_title_prefix">Standard-Betreff</label>
                 <input type="text" id="default_title_prefix" name="default_title_prefix" class="form-control" maxlength="150"
                        value="<?= e($item?->defaultTitlePrefix ?? '') ?>"
                        placeholder="z.B. [Störung] VPN-Verbindungsabbruch: ">
-                <small class="text-muted">Wird beim Auswählen der Vorlage automatisch in das Betrefffeld des Tickets eingefügt.</small>
             </div>
 
             <div class="form-group">
-                <label for="default_description_template">Vorausgefüllte Checkliste / Fragen im Beschreibungstext</label>
+                <label for="default_description_template">Standard-Beschreibung / Checkliste</label>
                 <textarea id="default_description_template" name="default_description_template" rows="5" class="form-control"
                           placeholder="Checkliste zur Fehleranalyse:&#10;- Welche Fehlermeldung erscheint?&#10;- Welches Gerät ist betroffen?&#10;- Wurde das System neugestartet?"><?= e($item?->defaultDescriptionTemplate ?? '') ?></textarea>
-                <small class="text-muted">Unterstützt den Melder bei der Erfassung vollständiger Informationen zur Fehleranalyse.</small>
             </div>
         </fieldset>
 
-        <!-- 4. ITIL Prioritäts-Vorschlag (Impact & Urgency Matrix) -->
+        <!-- 4. Priorität -->
         <fieldset class="schema-fieldset">
-            <legend>4. Standard-Einstufung (ITIL Prioritäts-Matrix)</legend>
+            <legend>Priorität</legend>
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="default_impact">Auswirkung (Impact) *</label>
+                    <label for="default_impact">Auswirkung *</label>
                     <select id="default_impact" name="default_impact" class="form-control" required onchange="updateCalculatedPriority()">
                         <?php foreach ($impacts as $impact): ?>
                             <option value="<?= e($impact->value) ?>" <?= $impact === $currentImpact ? 'selected' : '' ?>>
@@ -168,7 +160,7 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
                 </div>
 
                 <div class="form-group">
-                    <label for="default_urgency">Dringlichkeit (Urgency) *</label>
+                    <label for="default_urgency">Dringlichkeit *</label>
                     <select id="default_urgency" name="default_urgency" class="form-control" required onchange="updateCalculatedPriority()">
                         <?php foreach ($urgencies as $urgency): ?>
                             <option value="<?= e($urgency->value) ?>" <?= $urgency === $currentUrgency ? 'selected' : '' ?>>
@@ -180,36 +172,33 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
             </div>
 
             <div style="background:var(--bg-subtle,#f8fafc);padding:0.75rem 1rem;border-radius:4px;border:1px solid var(--border-color,#e2e8f0);display:flex;align-items:center;gap:1rem;">
-                <span style="font-size:0.9rem;font-weight:600;">Berechnete ITIL-Standard-Priorität:</span>
+                <span style="font-size:0.9rem;font-weight:600;">Priorität:</span>
                 <span id="priority-preview-badge" class="badge">Wird berechnet...</span>
             </div>
         </fieldset>
 
-        <!-- 5. Visueller Formular-Builder für dynamische Zusatzfelder (form_schema) -->
+        <!-- 5. Zusatzfelder -->
         <fieldset class="schema-fieldset" id="section-form-builder">
             <div class="flex-between mb-sm">
-                <legend style="margin-bottom:0;">5. Dynamische Zusatzfelder (Formular-Builder für Service Requests)</legend>
+                <legend style="margin-bottom:0;">Zusatzfelder</legend>
                 <button type="button" class="btn btn-sm btn-outline" onclick="addFieldRow()">
-                    ➕ Zusatzfeld hinzufügen
+                    Zusatzfeld hinzufügen
                 </button>
             </div>
-            <p class="text-muted" style="font-size:0.85rem;margin-bottom:1rem;">
-                Definieren Sie typenspezifische Zusatzfelder, die vom Melder beim Bestellen im Service-Katalog abgefragt und serverseitig validiert werden.
-            </p>
 
             <div id="fields-container" style="display:flex;flex-direction:column;gap:0.75rem;">
                 <!-- Dynamische Feldzeilen werden per JS injiziert -->
             </div>
 
             <div id="no-fields-notice" style="text-align:center;padding:1.5rem;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;display:none;">
-                <span class="text-muted">Keine dynamischen Zusatzfelder definiert. Klicken Sie oben auf „➕ Zusatzfeld hinzufügen“.</span>
+                <span class="text-muted">Keine Zusatzfelder vorhanden.</span>
             </div>
         </fieldset>
 
         <!-- Speichern & Abbrechen -->
         <div class="filter-actions mt-lg" style="display:flex;gap:1rem;align-items:center;">
             <button type="submit" class="btn btn-primary">
-                <?= $isEdit ? '💾 Änderungen an der Vorlage speichern' : '✅ Vorlage verbindlich anlegen' ?>
+                <?= $isEdit ? 'Speichern' : 'Vorlage anlegen' ?>
             </button>
             <a href="/admin/templates" class="btn btn-outline">Abbrechen</a>
         </div>
@@ -224,20 +213,20 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
                 Feld #1
             </span>
             <button type="button" class="btn btn-sm btn-ghost text-danger delete-field-btn" title="Feld entfernen" style="padding:2px 6px;">
-                ❌ Entfernen
+                Entfernen
             </button>
         </div>
 
         <div class="grid-two-col">
             <div class="form-group mb-sm">
-                <label>Feld-Schlüssel (technisch: nur a-z, 0-9, _) *</label>
+                <label>Schlüssel (nur a-z, 0-9, _) *</label>
                 <input type="text" class="form-control form-control-sm field-key" required
                        placeholder="z.B. cost_center oder laptop_model"
                        pattern="^[a-z0-9_]{2,50}$">
             </div>
 
             <div class="form-group mb-sm">
-                <label>Feld-Bezeichnung (Anzeige für Benutzer) *</label>
+                <label>Bezeichnung *</label>
                 <input type="text" class="form-control form-control-sm field-label" required
                        placeholder="z.B. Kostenstelle oder Modell-Auswahl">
             </div>
@@ -245,7 +234,7 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
 
         <div class="grid-two-col">
             <div class="form-group mb-sm">
-                <label>Feld-Typ *</label>
+                <label>Typ *</label>
                 <select class="form-control form-control-sm field-type" onchange="onFieldTypeChange(this)">
                     <?php foreach ($customFieldTypes as $cft): ?>
                         <option value="<?= e($cft->value) ?>"><?= e($cft->label()) ?></option>
@@ -254,23 +243,23 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
             </div>
 
             <div class="form-group mb-sm">
-                <label>Platzhalter / Hilfetext</label>
+                <label>Platzhalter</label>
                 <input type="text" class="form-control form-control-sm field-placeholder"
                        placeholder="z.B. KST-1234">
             </div>
         </div>
 
         <div class="form-group mb-sm field-options-group" style="display:none;">
-            <label>Auswahl-Optionen (kommagetrennt oder eine Option pro Zeile) *</label>
+            <label>Optionen (kommagetrennt) *</label>
             <textarea class="form-control form-control-sm field-options" rows="2"
                       placeholder="Option 1, Option 2, Option 3"></textarea>
-            <small class="text-muted">Geben Sie mindestens zwei Auswahloptionen an.</small>
+            <small class="text-muted">Mindestens zwei Optionen angeben.</small>
         </div>
 
         <div style="margin-top:0.25rem;">
             <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
                 <input type="checkbox" class="field-required" value="1">
-                <span>Pflichtfeld (Muss vom Melder ausgefüllt werden)</span>
+                <span>Pflichtfeld</span>
             </label>
         </div>
     </div>

@@ -118,7 +118,7 @@ final readonly class RoleController
 
         try {
             $this->roleService->updatePermissions($dto);
-            Session::flash('success', 'Berechtigungen wurden erfolgreich aktualisiert und im Audit-Log dokumentiert.');
+            Session::flash('success', 'Berechtigungen erfolgreich aktualisiert.');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -137,7 +137,7 @@ final readonly class RoleController
                 ipAddress:   $request->ip(),
                 userAgent:   $request->userAgent(),
             );
-            Session::flash('success', 'Custom-Rolle wurde erfolgreich gelöscht und im Audit-Log vermerkt.');
+            Session::flash('success', 'Rolle erfolgreich gelöscht.');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

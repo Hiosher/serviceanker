@@ -11,18 +11,17 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Configuration Management Database (CMDB)</h2>
-            <p class="text-muted">Erfassung und Steuerung aller Configuration Items (CIs), Hardware-, Software- und Cloud-Assets nach ITIL v4.</p>
+            <h2>Inventar</h2>
         </div>
         <div class="d-flex gap-2">
             <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                 <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm">
-                    🔑 Discovery API-Keys
+                    API-Schlüssel
                 </a>
             <?php endif; ?>
             <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('ticket.work') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
                 <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-create-ci').style.display='block'">
-                    + Neues CI anlegen
+                    + Neues Gerät anlegen
                 </button>
             <?php endif; ?>
         </div>
@@ -30,7 +29,7 @@
 
     <form method="get" action="/cmdb" class="filter-bar">
         <div class="form-group">
-            <label for="filter-type">CI-Typ</label>
+            <label for="filter-type">Gerätetyp</label>
             <select id="filter-type" name="type" class="form-control">
                 <option value="">Alle Typen</option>
                 <?php foreach ($ciTypes as $t): ?>
@@ -42,7 +41,7 @@
         </div>
 
         <div class="form-group">
-            <label for="filter-status">Betriebsstatus</label>
+            <label for="filter-status">Status</label>
             <select id="filter-status" name="status" class="form-control">
                 <option value="">Alle Status</option>
                 <?php foreach ($ciStatuses as $s): ?>
@@ -54,8 +53,8 @@
         </div>
 
         <div class="form-group" style="flex:2;">
-            <label for="filter-q">Suche (Name, CI-Nummer, IP, Standort)</label>
-            <input type="text" id="filter-q" name="q" value="<?= e($search) ?>" class="form-control" placeholder="z.B. SRV-DB-01 oder 192.168.10...">
+            <label for="filter-q">Suche</label>
+            <input type="text" id="filter-q" name="q" value="<?= e($search) ?>" class="form-control" placeholder="Name, Nummer, IP oder Standort...">
         </div>
 
         <div class="form-group align-self-end">
@@ -70,22 +69,22 @@
         <table class="table">
             <thead>
                 <tr>
-                    <th>CI-Nummer</th>
-                    <th>Asset-Tag</th>
-                    <th>Name / Hostname</th>
+                    <th>Nummer</th>
+                    <th>Inventarnummer</th>
+                    <th>Name</th>
                     <th>Typ</th>
                     <th>Status</th>
                     <th>Verantwortlicher</th>
                     <th>IP-Adresse</th>
                     <th>Standort</th>
-                    <th>Aktionen</th>
+                    <th>Aktion</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($cis)): ?>
                     <tr>
                         <td colspan="9" class="text-center text-muted py-4">
-                            Keine Configuration Items für die gewählten Filterkriterien gefunden.
+                            Keine Geräte gefunden.
                         </td>
                     </tr>
                 <?php else: ?>
@@ -118,8 +117,8 @@
                             <td><?= e($ci->location ?? '—') ?></td>
                             <td>
                                 <div class="d-inline-flex gap-1">
-                                    <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">Details &rarr;</a>
-                                    <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm" title="Asset-Label">🏷️</a>
+                                    <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">Details</a>
+                                    <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm" title="Etikett drucken">🏷️</a>
                                 </div>
                             </td>
                         </tr>
@@ -134,7 +133,7 @@
 <div id="modal-create-ci" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
     <div class="modal-dialog" style="max-width:600px; margin:60px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3>Neues Configuration Item erfassen</h3>
+            <h3>Neues Gerät anlegen</h3>
             <button type="button" class="btn btn-link" onclick="document.getElementById('modal-create-ci').style.display='none'">✕</button>
         </div>
         <form method="post" action="/cmdb" class="form-stack">
@@ -142,29 +141,29 @@
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="ci_number">CI-Nummer *</label>
+                    <label for="ci_number">Nummer *</label>
                     <input type="text" id="ci_number" name="ci_number" class="form-control" required placeholder="z.B. CI-SRV-001">
                 </div>
                 <div class="form-group">
-                    <label for="name">Name / Hostname *</label>
+                    <label for="name">Name *</label>
                     <input type="text" id="name" name="name" class="form-control" required placeholder="z.B. prod-db-primary">
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="asset_tag">Asset-Tag / Inventarnummer</label>
+                    <label for="asset_tag">Inventarnummer</label>
                     <input type="text" id="asset_tag" name="asset_tag" class="form-control" placeholder="z.B. TAG-2026-00042">
                 </div>
                 <div class="form-group">
-                    <label for="barcode_data">Barcode-Wert (optional)</label>
+                    <label for="barcode_data">Barcode</label>
                     <input type="text" id="barcode_data" name="barcode_data" class="form-control" placeholder="z.B. 100042">
                 </div>
             </div>
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="type">CI-Typ *</label>
+                    <label for="type">Gerätetyp *</label>
                     <select id="type" name="type" class="form-control" required>
                         <?php foreach ($ciTypes as $t): ?>
                             <option value="<?= e($t->value) ?>"><?= e($t->label()) ?></option>
@@ -187,19 +186,19 @@
                     <input type="text" id="ip_address" name="ip_address" class="form-control" placeholder="z.B. 10.0.1.50">
                 </div>
                 <div class="form-group">
-                    <label for="location">Standort / RZ</label>
+                    <label for="location">Standort</label>
                     <input type="text" id="location" name="location" class="form-control" placeholder="z.B. RZ Frankfurt Rack 12">
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="attributes">Technische Attribute (JSON)</label>
+                <label for="attributes">Zusatzangaben (JSON)</label>
                 <textarea id="attributes" name="attributes" class="form-control" rows="3" placeholder='{"os": "Ubuntu 24.04", "ram_gb": 64, "cpu_cores": 16}'></textarea>
             </div>
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-create-ci').style.display='none'">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">CI speichern</button>
+                <button type="submit" class="btn btn-primary">Speichern</button>
             </div>
         </form>
     </div>

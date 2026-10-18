@@ -10,18 +10,14 @@
 <div class="card mb-lg border-primary">
     <div class="card-header flex-between bg-light-info">
         <div>
-            <h2>Revisor-Prüfcockpit (Revisionssicherer Read-Only-Prüfmodus)</h2>
-            <p class="text-muted">
-                Vollzugriff auf den unveränderlichen <strong>Append-Only Audit-Trail</strong> nach ITIL v4 und ISO/IEC 20000.
-                Gemäß Sicherheitsrichtlinie besitzt die Revisor-Rolle strikten Lesezugriff ohne operative Schreibrechte.
-            </p>
+            <h2>Revision</h2>
         </div>
         <div class="d-flex gap-2">
             <a href="/reports/export?type=audit_compliance&format=csv" class="btn btn-primary btn-sm">
-                📥 Compliance-CSV herunterladen
+                📥 CSV exportieren
             </a>
             <a href="/reports/export?type=audit_compliance&format=pdf" target="_blank" class="btn btn-outline btn-sm">
-                🖨️ Prüfbericht drucken / PDF
+                🖨️ Drucken / PDF
             </a>
         </div>
     </div>
@@ -29,29 +25,29 @@
 
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
-        <div class="stat-label">Gesamte Audit-Ereignisse</div>
+        <div class="stat-label">Einträge gesamt</div>
         <div class="stat-value"><?= e($totalCount) ?></div>
-        <div class="stat-meta">Unveränderliche Log-Einträge in 3NF</div>
+        <div class="stat-meta">Protokollierte Aktionen</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Integritätsstatus</div>
-        <div class="stat-value text-success">Verifiziert (Append-Only)</div>
-        <div class="stat-meta">Keine UPDATEs oder DELETEs erlaubt</div>
+        <div class="stat-label">Status</div>
+        <div class="stat-value text-success">Verifiziert</div>
+        <div class="stat-meta">Unveränderlich</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Revisionszeitraum</div>
-        <div class="stat-value fs-5">Lückenlos seit Systemstart</div>
-        <div class="stat-meta">Millisekunden-genaue UTC-Zeitstempel</div>
+        <div class="stat-label">Zeitraum</div>
+        <div class="stat-value fs-5">Lückenlos</div>
+        <div class="stat-meta">Seit Systemstart</div>
     </div>
 </div>
 
 <section class="card mb-lg">
     <div class="card-header">
-        <h3>Prüffilter &amp; Abgrenzung</h3>
+        <h3>Filter</h3>
     </div>
     <form method="get" action="/revisor" class="filter-bar">
         <div class="form-group">
-            <label for="entity_type">Entitätstyp</label>
+            <label for="entity_type">Entität</label>
             <select name="entity_type" id="entity_type" class="form-control">
                 <option value="">Alle Entitäten</option>
                 <?php foreach ($entityTypes as $type): ?>
@@ -75,7 +71,7 @@
         </div>
 
         <div class="form-group">
-            <label for="limit">Anzahl Einträge</label>
+            <label for="limit">Anzahl</label>
             <select name="limit" id="limit" class="form-control">
                 <?php foreach ([50, 100, 250, 500] as $lim): ?>
                     <option value="<?= e($lim) ?>" <?= $filter->limit === $lim ? 'selected' : '' ?>>
@@ -97,7 +93,7 @@
         <table class="table">
             <thead>
                 <tr>
-                    <th>Zeitstempel (UTC)</th>
+                    <th>Zeitpunkt</th>
                     <th>Benutzer</th>
                     <th>Aktion</th>
                     <th>Entität</th>
@@ -111,7 +107,7 @@
                 <?php if (empty($logs)): ?>
                     <tr>
                         <td colspan="8" class="text-center text-muted py-4">
-                            Keine Audit-Einträge für die gewählten Kriterien gefunden.
+                            Keine Einträge für die gewählten Kriterien gefunden.
                         </td>
                     </tr>
                 <?php else: ?>

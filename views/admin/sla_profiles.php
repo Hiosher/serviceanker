@@ -11,14 +11,11 @@
 $canEditSettings = \App\Core\Session::hasPermission('system.settings');
 ?>
 
-<!-- 1. ITIL v4 Prioritätsmatrix (Impact × Urgency) -->
+<!-- 1. Prioritätsmatrix (Impact × Urgency) -->
 <section class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>ITIL v4 Prioritätsmatrix (Impact &times; Urgency)</h2>
-            <p class="text-muted">
-                Automatische Ableitung der Ticket-Priorität (<code>P1</code>–<code>P4</code>) und Zuweisung des korrespondierenden Netto-SLA-Profils.
-            </p>
+            <h2>Prioritätsmatrix</h2>
         </div>
     </div>
 
@@ -26,9 +23,9 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
         <table class="table">
             <thead>
                 <tr>
-                    <th>Auswirkung (Impact) \ Dringlichkeit (Urgency)</th>
+                    <th>Auswirkung \ Dringlichkeit</th>
                     <?php foreach ($urgencies as $urgency): ?>
-                        <th><?= e($urgency->label()) ?> (<code><?= e($urgency->value) ?></code>)</th>
+                        <th><?= e($urgency->label()) ?></th>
                     <?php endforeach; ?>
                 </tr>
             </thead>
@@ -37,7 +34,6 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                     <tr>
                         <td>
                             <strong><?= e($impact->label()) ?></strong>
-                            <div class="text-muted text-mono" style="font-size:0.75rem;"><?= e($impact->value) ?></div>
                         </td>
                         <?php foreach ($urgencies as $urgency): ?>
                             <?php $calcPrio = $priorityMatrix[$impact->value][$urgency->value] ?? \App\Enums\Priority::P3_MEDIUM; ?>
@@ -54,13 +50,10 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
     </div>
 </section>
 
-<!-- 2. Netto-SLA-Profile & Service-Zeitzonen -->
+<!-- 2. Fristenprofile & Geschäftszeiten -->
 <section class="card mb-lg">
     <div class="card-header">
-        <h2>Netto-SLA-Profile &amp; Geschäftszeiten</h2>
-        <p class="text-muted">
-            SLA-Fristen zählen ausschließlich innerhalb der konfigurierten Servicezeiten abzüglich regionaler Feiertage und Pending-Pausen (Stop-Watch-Prinzip).
-        </p>
+        <h2>Fristenprofile &amp; Geschäftszeiten</h2>
     </div>
 
     <div class="table-responsive">
@@ -70,11 +63,11 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                     <th>Priorität</th>
                     <th>Profilname</th>
                     <th>Reaktionszeit</th>
-                    <th>Lösungszeit (Netto)</th>
+                    <th>Lösungszeit</th>
                     <th>Servicefenster</th>
-                    <th>Zeitzone &amp; Kalender</th>
+                    <th>Zeitzone</th>
                     <?php if ($canEditSettings): ?>
-                        <th>Konfiguration anpassen</th>
+                        <th>Anpassen</th>
                     <?php endif; ?>
                 </tr>
             </thead>
@@ -87,8 +80,8 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                             </span>
                         </td>
                         <td><strong><?= e($profile->name) ?></strong></td>
-                        <td class="text-mono"><?= e($profile->formattedResponseTarget()) ?> (<?= e($profile->responseTimeMinutes) ?> Min.)</td>
-                        <td class="text-mono"><?= e($profile->formattedResolutionTarget()) ?> (<?= e($profile->resolutionTimeMinutes) ?> Min.)</td>
+                        <td class="text-mono"><?= e($profile->formattedResponseTarget()) ?></td>
+                        <td class="text-mono"><?= e($profile->formattedResolutionTarget()) ?></td>
                         <td>
                             <?php if ($profile->is24x7): ?>
                                 <span class="badge badge-danger">24/7 Rund um die Uhr</span>
@@ -97,8 +90,7 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                             <?php endif; ?>
                         </td>
                         <td class="text-mono" style="font-size:0.82rem;">
-                            <?= e($profile->timezone) ?><br>
-                            <span class="text-muted">Kalender: <?= e($profile->calendarCode) ?></span>
+                            <?= e($profile->timezone) ?>
                         </td>
                         <?php if ($canEditSettings): ?>
                             <td>
@@ -135,8 +127,7 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
     <!-- 3. Regionaler Feiertagskalender (DE-BUND) -->
     <section class="card">
         <div class="card-header">
-            <h2>Feiertagskalender (<code>DE-BUND</code>)</h2>
-            <p class="text-muted">Gesetzliche Feiertage und Halbtage (24.12. / 31.12.) für die Netto-SLA-Berechnung</p>
+            <h2>Feiertage (<code>DE-BUND</code>)</h2>
         </div>
 
         <div class="table-responsive" style="max-height:320px;overflow-y:auto;">
@@ -155,9 +146,9 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                             <td><?= e($holiday->name) ?></td>
                             <td>
                                 <?php if ($holiday->isHalfDay): ?>
-                                    <span class="badge badge-warning">Halbtag (50% SLA-Zeit)</span>
+                                    <span class="badge badge-warning">Halber Tag</span>
                                 <?php else: ?>
-                                    <span class="badge">Ganztägig frei</span>
+                                    <span class="badge">Ganzer Tag</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -171,10 +162,10 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
             <form method="post" action="/admin/sla/holidays" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <input type="hidden" name="calendar_code" value="DE-BUND">
-                <h3 style="font-size:0.95rem;margin:0;">Neuen Feiertag eintragen</h3>
+                <h3 style="font-size:0.95rem;margin:0;">Neuer Feiertag</h3>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="holiday_date">Datum (YYYY-MM-DD) *</label>
+                        <label for="holiday_date">Datum *</label>
                         <input type="date" id="holiday_date" name="holiday_date" class="form-control" required>
                     </div>
                     <div class="form-group">
@@ -185,7 +176,7 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                 <div class="flex-between">
                     <label style="font-size:0.85rem;display:flex;align-items:center;gap:0.4rem;">
                         <input type="checkbox" name="is_half_day" value="1">
-                        Als Halbtags-Feiertag werten (z.B. Heiligabend)
+                        Als halben Feiertag werten (z.B. Heiligabend)
                     </label>
                     <button type="submit" class="btn btn-primary btn-sm">Feiertag speichern</button>
                 </div>
@@ -193,11 +184,10 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
         <?php endif; ?>
     </section>
 
-    <!-- 4. Regelbasiertes Routing & Parallele Sub-Tasks (Event-Dispatcher) -->
+    <!-- 4. Regelbasiertes Routing & Parallele Sub-Tasks -->
     <section class="card">
         <div class="card-header">
-            <h2>Workflow-Routing &amp; Sub-Task-Templates</h2>
-            <p class="text-muted">Automatische Ausführung via <code>TicketCreatedEvent</code> im Event-Dispatcher</p>
+            <h2>Weiterleitung &amp; Teilaufgaben</h2>
         </div>
 
         <div class="form-stack">
@@ -212,10 +202,10 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                             Kategorie: <code><?= e($rule->matchCategory) ?></code>
                         <?php endif; ?>
                         <?php if ($rule->matchCatalogSlug !== null): ?>
-                            &bull; Katalog-Slug: <code><?= e($rule->matchCatalogSlug) ?></code>
+                            &bull; Katalog: <code><?= e($rule->matchCatalogSlug) ?></code>
                         <?php endif; ?>
                         <?php if ($rule->targetAgentName !== null): ?>
-                            &bull; Auto-Assign: <strong><?= e($rule->targetAgentName) ?></strong>
+                            &bull; Zuweisung: <strong><?= e($rule->targetAgentName) ?></strong>
                         <?php endif; ?>
                     </div>
                     <?php if ($rule->subtaskTemplates !== []): ?>
@@ -236,14 +226,11 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
     </section>
 </div>
 
-<!-- 5. Asynchrone E-Mail-Warteschlange (mail_queue) -->
+<!-- 5. E-Mail-Warteschlange -->
 <section class="card">
     <div class="card-header flex-between">
         <div>
-            <h2>Asynchrone SMTP-Versand-Queue (<code>mail_queue</code>)</h2>
-            <p class="text-muted">
-                Entkoppelte Benachrichtigungen inkl. RFC-3834 Loop-Protection-Headern (<code>Auto-Submitted: auto-generated</code>).
-            </p>
+            <h2>E-Mail-Warteschlange</h2>
         </div>
         <span class="badge"><?= e(count($mailQueueItems)) ?> Einträge</span>
     </div>
@@ -258,7 +245,7 @@ $canEditSettings = \App\Core\Session::hasPermission('system.settings');
                     <th>Betreff</th>
                     <th>Status</th>
                     <th>Versuche</th>
-                    <th>Erstellt (Lokal)</th>
+                    <th>Erstellt</th>
                 </tr>
             </thead>
             <tbody>

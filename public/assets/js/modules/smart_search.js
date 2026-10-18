@@ -121,10 +121,10 @@ export function initSmartSearch(
             dropdown.innerHTML = `
                 <div style="padding:1.5rem;text-align:center;color:#64748b;">
                     <p style="margin:0 0 1rem;font-size:0.95rem;">
-                        Keine direkten Wissensartikel oder Katalog-Leistungen für <em>„${escapeHtml(query)}“</em> gefunden.
+                        Keine passenden Einträge für <em>„${escapeHtml(query)}“</em> gefunden.
                     </p>
                     <a href="${escapeHtml(fallbackUrl)}" class="btn btn-primary btn-sm search-result-item" style="text-decoration:none;">
-                        🚨 Neue Störung melden (Incident erstellen) &rarr;
+                        Störung melden &rarr;
                     </a>
                 </div>
             `;
@@ -137,11 +137,11 @@ export function initSmartSearch(
 
         // KI Intent-Hinweis falls erkannt
         if (data.llm_enhanced && (data.detected_intent || (data.extracted_keywords && data.extracted_keywords.length > 0))) {
-            const intentLabel = data.detected_intent === 'incident' ? 'Störungsmeldung vermutet' : (data.detected_intent === 'service_request' ? 'Service-Bestellung vermutet' : 'Semantisch analysiert');
+            const intentLabel = data.detected_intent === 'incident' ? 'Störung vermutet' : (data.detected_intent === 'service_request' ? 'Anfrage vermutet' : 'Analysiert');
             const kwList = data.extracted_keywords && data.extracted_keywords.length > 0 ? data.extracted_keywords.join(', ') : '';
             html += `
                 <div style="background:#f1f5f9;padding:0.45rem 1rem;border-bottom:1px solid #e2e8f0;font-size:0.78rem;color:#475569;display:flex;justify-content:space-between;align-items:center;">
-                    <span>✨ <strong>KI-Intent:</strong> ${escapeHtml(intentLabel)}</span>
+                    <span><strong>Erkannt:</strong> ${escapeHtml(intentLabel)}</span>
                     ${kwList ? `<span>Tags: <em>${escapeHtml(kwList)}</em></span>` : ''}
                 </div>
             `;
@@ -154,7 +154,7 @@ export function initSmartSearch(
             html += `
                 <div style="padding:1rem;border-right:${hasKb && hasServices ? '1px solid #e2e8f0' : 'none'};">
                     <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
-                        <span>📖</span> Wissensdatenbank (Soforthilfe)
+                        Wissensdatenbank
                     </div>
                     <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
             `;
@@ -167,7 +167,7 @@ export function initSmartSearch(
                             <div style="font-weight:600;font-size:0.95rem;color:#0284c7;">
                                 ${escapeHtml(art.title)} ↗
                             </div>
-                            <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(art.category || 'KB')}</span>
+                            <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(art.category || 'Wissen')}</span>
                         </div>
                         <div style="font-size:0.82rem;color:#64748b;margin-top:0.25rem;line-height:1.4;">
                             ${escapeHtml(art.snippet)}
@@ -176,7 +176,7 @@ export function initSmartSearch(
                             <button type="button" class="btn btn-sm btn-outline btn-deflection-resolve" data-kb-id="${art.id}" data-query="${escapeHtml(query)}"
                                     style="font-size:0.75rem;padding:0.2rem 0.5rem;color:#16a34a;border-color:#bbf7d0;background:#f0fdf4;"
                                     onclick="event.stopPropagation(); window.ServiceAnkerResolveKb(this, ${art.id}, '${escapeHtml(query)}')">
-                                👍 Das hat mein Problem gelöst!
+                                Problem gelöst
                             </button>
                         </div>
                     </div>
@@ -191,7 +191,7 @@ export function initSmartSearch(
             html += `
                 <div style="padding:1rem;">
                     <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
-                        <span>🛒</span> Service-Katalog (Formulare &amp; Bestellungen)
+                        Servicekatalog
                     </div>
                     <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
             `;
@@ -202,7 +202,7 @@ export function initSmartSearch(
                          onclick="window.ServiceAnkerSelectService(${srv.id}, '${escapeHtml(srv.action_url)}', '${escapeHtml(query)}')">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
                             <div style="font-weight:600;font-size:0.95rem;color:#334155;">
-                                🛒 ${escapeHtml(srv.title)}
+                                ${escapeHtml(srv.title)}
                             </div>
                             <span class="badge badge-secondary" style="font-size:0.7rem;">${escapeHtml(srv.category || 'Katalog')}</span>
                         </div>
@@ -210,7 +210,7 @@ export function initSmartSearch(
                             ${escapeHtml(srv.snippet)}
                         </div>
                         <div style="margin-top:0.4rem;font-size:0.78rem;color:#0284c7;font-weight:500;">
-                            Antragsformular ausfüllen &rarr;
+                            Auswählen &rarr;
                         </div>
                     </div>
                 `;
@@ -223,11 +223,11 @@ export function initSmartSearch(
 
         // Footer: 1-Klick-Incident-Fallback
         html += `
-            <div style="background:#f8fafc;padding:0.85rem 1.25rem;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
+            <div style="background:#f8fafc;padding:0.85rem 125rem;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
                 <span style="color:#64748b;">Nichts Passendes dabei?</span>
                 <a href="${escapeHtml(fallbackUrl)}" class="btn btn-outline btn-sm search-result-item" style="border-color:#cbd5e1;font-weight:600;"
                    onclick="window.ServiceAnkerTrackIncidentFallback('${escapeHtml(query)}')">
-                    🚨 Weiter zur Störungsmeldung (Incident erstellen) &rarr;
+                    Störung melden &rarr;
                 </a>
             </div>
         `;

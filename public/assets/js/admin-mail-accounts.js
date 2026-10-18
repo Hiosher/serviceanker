@@ -73,14 +73,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (data.success) {
                         testAlert.innerHTML = `
                             <div style="background: #f0fdf4; border: 1px solid #86efac; color: #166534; padding: 0.85rem 1rem; border-radius: 6px;">
-                                <strong>✅ Verbindung erfolgreich:</strong> ${escapeHtml(data.data?.message || 'OAuth2-Token und Postfach-Zugriff bestätigt.')}
+                                <strong>Verbindung erfolgreich:</strong> ${escapeHtml(data.data?.message || 'Zugriff bestätigt.')}
                             </div>
                         `;
                     } else {
                         const errMsg = data.error?.message || 'Verbindungstest fehlgeschlagen.';
                         testAlert.innerHTML = `
                             <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.85rem 1rem; border-radius: 6px;">
-                                <strong>❌ Verbindungsfehler:</strong> ${escapeHtml(errMsg)}
+                                <strong>Verbindungsfehler:</strong> ${escapeHtml(errMsg)}
                             </div>
                         `;
                     }
@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     testAlert.style.display = 'block';
                     testAlert.innerHTML = `
                         <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.85rem 1rem; border-radius: 6px;">
-                            <strong>❌ Netzwerkfehler:</strong> ${escapeHtml(err.message)}
+                            <strong>Netzwerkfehler:</strong> ${escapeHtml(err.message)}
                         </div>
                     `;
                 }
@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const originalText = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '⏳ Abrufen...';
+            btn.innerHTML = 'Abrufen...';
 
             try {
                 const response = await fetch(`/api/admin/mail-accounts/${accountId}/poll-now`, {
@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (data.success) {
                         mainAlert.innerHTML = `
                             <div style="background: #f0fdf4; border: 1px solid #86efac; color: #166534; padding: 0.85rem 1rem; border-radius: 6px;">
-                                <strong>✅ Abruf erfolgreich:</strong> ${escapeHtml(data.data?.message || 'Ingest abgeschlossen.')}
+                                <strong>Abruf erfolgreich:</strong> ${escapeHtml(data.data?.message || 'Abgeschlossen.')}
                             </div>
                         `;
                         // Nach 2 Sekunden neu laden für aktualisierte Zeitstempel
@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else {
                         mainAlert.innerHTML = `
                             <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.85rem 1rem; border-radius: 6px;">
-                                <strong>❌ Ingest-Fehler:</strong> ${escapeHtml(data.error?.message || 'Abruf fehlgeschlagen.')}
+                                <strong>Fehler beim Abruf:</strong> ${escapeHtml(data.error?.message || 'Abruf fehlgeschlagen.')}
                             </div>
                         `;
                     }
@@ -149,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     mainAlert.style.display = 'block';
                     mainAlert.innerHTML = `
                         <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.85rem 1rem; border-radius: 6px;">
-                            <strong>❌ Fehler:</strong> ${escapeHtml(err.message)}
+                            <strong>Fehler:</strong> ${escapeHtml(err.message)}
                         </div>
                     `;
                 }
@@ -173,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const openTestModal = (accId, accName) => {
         if (!modalTestMail) return;
         if (modalAccountId) modalAccountId.value = accId;
-        if (modalTitle) modalTitle.textContent = `✉️ Test-E-Mail senden (${accName})`;
+        if (modalTitle) modalTitle.textContent = `Test-E-Mail senden (${accName})`;
         if (modalFeedback) {
             modalFeedback.style.display = 'none';
             modalFeedback.innerHTML = '';
@@ -211,7 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             btnSubmitTestMail.disabled = true;
-            btnSubmitTestMail.innerHTML = '⏳ Sende...';
+            btnSubmitTestMail.innerHTML = 'Sende...';
 
             try {
                 const response = await fetch(`/api/admin/mail-accounts/${accId}/send-test`, {
@@ -233,14 +233,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (data.success) {
                         modalFeedback.innerHTML = `
                             <div style="background: #f0fdf4; border: 1px solid #86efac; color: #166534; padding: 0.6rem 0.8rem; border-radius: 4px; font-size: 0.88rem;">
-                                <strong>✅ Erfolgreich:</strong> ${escapeHtml(data.data?.message || 'Test-E-Mail wurde versendet.')}
+                                <strong>Erfolgreich:</strong> ${escapeHtml(data.data?.message || 'Test-E-Mail wurde versendet.')}
                             </div>
                         `;
                         setTimeout(closeTestModal, 2500);
                     } else {
                         modalFeedback.innerHTML = `
                             <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.6rem 0.8rem; border-radius: 4px; font-size: 0.88rem;">
-                                <strong>❌ Versandfehler:</strong> ${escapeHtml(data.error?.message || 'E-Mail konnte nicht gesendet werden.')}
+                                <strong>Versandfehler:</strong> ${escapeHtml(data.error?.message || 'E-Mail konnte nicht gesendet werden.')}
                             </div>
                         `;
                     }
@@ -250,13 +250,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     modalFeedback.style.display = 'block';
                     modalFeedback.innerHTML = `
                         <div style="background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; padding: 0.6rem 0.8rem; border-radius: 4px; font-size: 0.88rem;">
-                            <strong>❌ Fehler:</strong> ${escapeHtml(err.message)}
+                            <strong>Fehler:</strong> ${escapeHtml(err.message)}
                         </div>
                     `;
                 }
             } finally {
                 btnSubmitTestMail.disabled = false;
-                btnSubmitTestMail.innerHTML = '📤 Jetzt senden';
+                btnSubmitTestMail.innerHTML = 'Senden';
             }
         });
     }

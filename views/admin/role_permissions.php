@@ -10,25 +10,25 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
 $coreAdminPermissions = ['user.manage', 'role.manage', 'system.settings'];
 
 $moduleLabels = [
-    'ticket'   => '🎫 ITIL Ticketing (Incidents, Requests, RFC)',
-    'approval' => '✅ Genehmigungen & Freigaben (CAB)',
-    'cmdb'     => '🗄️ CMDB & Configuration Items',
-    'kb'       => '📚 Wissensdatenbank (Knowledge Base)',
-    'sla'      => '⏱️ SLA & Prioritäts-Management',
-    'report'   => '📈 Reporting, KPI-Dashboards & Exporte',
-    'audit'      => '📜 Revisionssicherer Audit-Trail',
-    'admin'      => '⚙️ System- & Benutzerverwaltung',
-    'deflection' => '🔍 Intelligente Suche & Ticket-Deflection',
-    'llm'        => '🤖 KI- & LLM-Konfiguration',
+    'ticket'     => 'Tickets (Störungen, Anfragen, Änderungen)',
+    'approval'   => 'Genehmigungen',
+    'cmdb'       => 'Inventar',
+    'kb'         => 'Wissensdatenbank',
+    'sla'        => 'Fristen &amp; Prioritäten',
+    'report'     => 'Kennzahlen &amp; Berichte',
+    'audit'      => 'Änderungsprotokoll',
+    'admin'      => 'System &amp; Benutzer',
+    'deflection' => 'Suche &amp; Lösungsvorschläge',
+    'llm'        => 'KI',
 ];
 ?>
 <div style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
-    <a href="/admin/roles" class="btn btn-sm btn-outline">&larr; Zurück zur Rollenübersicht</a>
+    <a href="/admin/roles" class="btn btn-sm btn-outline">&larr; Zurück</a>
     <div class="badge-list">
         <?php if ($role->isSystem): ?>
             <span class="badge" style="background: #e2e8f0; color: #1e293b;">Systemrolle</span>
         <?php else: ?>
-            <span class="badge" style="background: #fef3c7; color: #92400e;">Custom-Rolle</span>
+            <span class="badge" style="background: #fef3c7; color: #92400e;">Eigene Rolle</span>
         <?php endif; ?>
         <span class="badge badge-permission">Basistyp: <?= e($role->baseRole->label()) ?></span>
     </div>
@@ -36,21 +36,18 @@ $moduleLabels = [
 
 <div class="card">
     <div class="card-header">
-        <h2>Berechtigungs-Matrix: <?= e($role->name) ?> <code style="font-size: 0.85rem; font-weight: normal;">(<?= e($role->slug) ?>)</code></h2>
-        <p class="text-muted">
-            Definieren Sie feingranular, welche Systemfunktionen und ITIL-Aktionen für Benutzer dieser Rolle freigeschaltet sind.
-        </p>
+        <h2>Berechtigungen: <?= e($role->name) ?> <code style="font-size: 0.85rem; font-weight: normal;">(<?= e($role->slug) ?>)</code></h2>
     </div>
 
     <?php if ($role->slug === 'admin'): ?>
         <div class="alert alert-info" style="margin-bottom: 1.25rem;">
-            <strong>⚠️ Geschützte Kernberechtigungen:</strong> Für die Administrator-Rolle sind die Berechtigungen <code>user.manage</code>, <code>role.manage</code> und <code>system.settings</code> dauerhaft fixiert, um einen administrativen Systemausschluss (Lockout) zu verhindern.
+            Geschützte Berechtigungen für Administratoren (<code>user.manage</code>, <code>role.manage</code>, <code>system.settings</code>) können nicht entfernt werden.
         </div>
     <?php endif; ?>
 
     <?php if (!$canManageRoles): ?>
         <div class="alert alert-info" style="margin-bottom: 1.25rem;">
-            <strong>Leseansicht:</strong> Sie haben prüfenden Zugriff auf die Berechtigungs-Matrix (Revisor/Auditor). Änderungen können nicht vorgenommen werden.
+            Leseansicht: Keine Bearbeitungsrechte.
         </div>
     <?php endif; ?>
 
@@ -105,7 +102,7 @@ $moduleLabels = [
         <?php if ($canManageRoles): ?>
             <div style="display: flex; justify-content: flex-end; gap: 1rem; align-items: center; margin-top: 1rem;">
                 <a href="/admin/roles" class="btn btn-outline">Abbrechen</a>
-                <button type="submit" class="btn btn-primary">Berechtigungs-Matrix speichern</button>
+                <button type="submit" class="btn btn-primary">Berechtigungen speichern</button>
             </div>
         <?php endif; ?>
     </form>

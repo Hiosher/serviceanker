@@ -16,13 +16,13 @@ enum UserRole: string
     public function label(): string
     {
         return match ($this) {
-            self::REQUESTER     => 'Melder / Endanwender (Requester)',
-            self::AGENT         => 'Service Desk Agent',
-            self::TEAMLEAD      => 'Teamleiter / Service Owner',
-            self::APPROVER      => 'Genehmiger / CAB-Mitglied (Approver)',
-            self::REVISOR       => 'IT-Revisor / Auditor (Read-Only)',
-            self::ASSET_MANAGER => 'Asset Manager / CMDB-Verwalter',
-            self::ADMIN         => 'Systemadministrator',
+            self::REQUESTER     => 'Melder',
+            self::AGENT         => 'Bearbeiter',
+            self::TEAMLEAD      => 'Teamleitung',
+            self::APPROVER      => 'Genehmiger',
+            self::REVISOR       => 'Prüfer',
+            self::ASSET_MANAGER => 'Inventarverwaltung',
+            self::ADMIN         => 'Administrator',
         };
     }
 

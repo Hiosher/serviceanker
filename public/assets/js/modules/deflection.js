@@ -47,7 +47,7 @@ function renderSuggestions(container, suggestions) {
     let html = `
         <div class="deflection-box card mb-4 border-info">
             <div class="card-header bg-light-info d-flex justify-content-between align-items-center py-2">
-                <span>💡 <strong>Passende Lösungen aus der Wissensdatenbank:</strong> Konnte einer dieser Artikel Ihr Problem bereits lösen?</span>
+                <span><strong>Vorschläge aus der Wissensdatenbank</strong></span>
                 <button type="button" class="btn btn-sm btn-link text-muted" onclick="this.closest('.deflection-box').style.display='none'">✕</button>
             </div>
             <div class="card-body p-2">

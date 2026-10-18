@@ -13,10 +13,9 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
     <section class="card">
         <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
             <div>
-                <h2>Multi-Service-Center (ESM) (<?= count($centers) ?>)</h2>
-                <p class="text-muted">Enterprise Service Management: IT, Organisation, Personalwesen (HR) &amp; Fachabteilungen.</p>
+                <h2>Service-Center (<?= count($centers) ?>)</h2>
             </div>
-            <a href="/tickets" class="btn btn-sm btn-outline">🎫 Zur Ticket-Queue</a>
+            <a href="/tickets" class="btn btn-sm btn-outline">🎫 Tickets</a>
         </div>
 
         <div class="table-responsive">
@@ -24,10 +23,10 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <thead>
                     <tr>
                         <th>Center</th>
-                        <th>Prefix</th>
+                        <th>Kürzel</th>
                         <th>Typ &amp; Status</th>
                         <th>Kontakt</th>
-                        <th>Agents</th>
+                        <th>Bearbeiter</th>
                         <th>Tickets</th>
                         <th style="text-align:right;">Aktionen</th>
                     </tr>
@@ -60,7 +59,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                 </td>
                                 <td>
                                     <?php if ($c->isConfidential): ?>
-                                        <span class="badge" style="background:#fee2e2;color:#991b1b;" title="HR/Disziplinarisch: Nur zugewiesene Agents und Revisoren haben Lesezugriff">
+                                        <span class="badge" style="background:#fee2e2;color:#991b1b;">
                                             🔒 Vertraulich
                                         </span>
                                     <?php else: ?>
@@ -80,9 +79,8 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                 </td>
                                 <td>
                                     <button type="button" class="btn btn-sm btn-outline"
-                                            onclick="openDialog('dialog-agents-<?= e($c->id) ?>')"
-                                            title="Zugewiesene Agents anzeigen und bearbeiten">
-                                        👥 <?= e($agentCount) ?> Agents
+                                            onclick="openDialog('dialog-agents-<?= e($c->id) ?>')">
+                                        👥 <?= e($agentCount) ?> Bearbeiter
                                     </button>
                                 </td>
                                 <td>
@@ -110,53 +108,48 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
     <?php if ($canManage): ?>
         <section class="card">
             <div class="card-header">
-                <h2>Neues Service-Center anlegen</h2>
-                <p class="text-muted">Neuen Fachbereich im Enterprise Service Management registrieren.</p>
+                <h2>Neues Service-Center</h2>
             </div>
 
             <form method="post" action="/admin/service-centers" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                 <div class="form-group">
-                    <label for="slug">Technischer Slug (eindeutig) *</label>
+                    <label for="slug">Kennung *</label>
                     <input type="text" id="slug" name="slug" class="form-control" required minlength="2" maxlength="50"
                            pattern="^[a-z0-9_-]+$" placeholder="z.B. hr, facility, finance">
-                    <small class="text-muted">Nur Kleinbuchstaben, Ziffern und Bindestriche.</small>
                 </div>
 
                 <div class="form-group">
-                    <label for="code_prefix">Code-Präfix (Ticket-Nummern) *</label>
+                    <label for="code_prefix">Kürzel (Ticket-Nummern) *</label>
                     <input type="text" id="code_prefix" name="code_prefix" class="form-control" required minlength="2" maxlength="10"
                            placeholder="z.B. HR, FAC, ORGA, IT" style="text-transform:uppercase;">
-                    <small class="text-muted">Präfix für Ticket-IDs (z.B. HR-2026-0001).</small>
                 </div>
 
                 <div class="form-group">
-                    <label for="name">Anzeigename des Service-Centers *</label>
+                    <label for="name">Name *</label>
                     <input type="text" id="name" name="name" class="form-control" required minlength="2" maxlength="100"
                            placeholder="z.B. Personalwesen &amp; HR">
                 </div>
 
                 <div class="form-group">
-                    <label for="description">Beschreibung &amp; Zuständigkeiten</label>
-                    <textarea id="description" name="description" rows="2" class="form-control"
-                              placeholder="Welche Aufgaben und Dienstleistungen erbringt dieser Fachbereich?"></textarea>
+                    <label for="description">Beschreibung</label>
+                    <textarea id="description" name="description" rows="2" class="form-control"></textarea>
                 </div>
 
                 <div class="form-group">
-                    <label for="contact_email">Fachbereichs-Kontakt-E-Mail</label>
+                    <label for="contact_email">Kontakt-E-Mail</label>
                     <input type="email" id="contact_email" name="contact_email" class="form-control"
                            placeholder="z.B. hr-service@unternehmen.local">
-                    <small class="text-muted">Wird bei Ticket-Übertragungen via Mail-Queue benachrichtigt.</small>
                 </div>
 
                 <div class="form-group">
                     <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_confidential" value="1" style="margin-top:0.25rem;">
                         <div>
-                            <strong>🔒 Vertrauliches Service-Center</strong>
+                            <strong>🔒 Vertraulich</strong>
                             <div class="text-muted" style="font-size:0.8rem;">
-                                Tickets dieses Centers können nur von zugewiesenen Agents eingesehen werden (z.B. für HR, Gehalt oder Disziplinarisches).
+                                Nur zugewiesene Bearbeiter haben Zugriff auf Tickets.
                             </div>
                         </div>
                     </label>
@@ -165,12 +158,12 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <div class="form-group">
                     <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_active" value="1" checked>
-                        <span>Service-Center sofort aktivieren</span>
+                        <span>Aktivieren</span>
                     </label>
                 </div>
 
                 <div class="form-group">
-                    <label>Initial zugewiesene Agents (IT/Fachbereich)</label>
+                    <label>Bearbeiter zuweisen</label>
                     <div style="max-height:160px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;">
                         <?php foreach ($staffUsers as $staff): ?>
                             <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;margin-bottom:0.3rem;cursor:pointer;">
@@ -195,8 +188,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
         <dialog id="dialog-agents-<?= e($c->id) ?>" class="card" style="max-width:560px;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
             <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color);">
                 <div>
-                    <h3 style="margin:0;font-size:1.15rem;">Agent-Zuweisungen: <?= e($c->name) ?></h3>
-                    <p class="text-muted" style="margin:0;font-size:0.82rem;">Wählen Sie die Mitarbeiter aus, die Tickets in diesem Center bearbeiten dürfen.</p>
+                    <h3 style="margin:0;font-size:1.15rem;">Bearbeiter: <?= e($c->name) ?></h3>
                 </div>
                 <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-agents-<?= e($c->id) ?>')">✕</button>
             </div>
@@ -205,7 +197,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                 <div class="form-group">
-                    <label style="font-weight:600;">Zugeordnete Agents &amp; Teamleiter</label>
+                    <label style="font-weight:600;">Zugeordnete Bearbeiter</label>
                     <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;">
                         <?php foreach ($staffUsers as $staff): ?>
                             <?php $isAssigned = in_array($staff->id, $assignedIds, true); ?>
@@ -238,17 +230,17 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                 <div class="form-group">
-                    <label for="edit_name_<?= e($c->id) ?>">Anzeigename *</label>
+                    <label for="edit_name_<?= e($c->id) ?>">Name *</label>
                     <input type="text" id="edit_name_<?= e($c->id) ?>" name="name" class="form-control" required value="<?= e($c->name) ?>">
                 </div>
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="edit_slug_<?= e($c->id) ?>">Slug *</label>
+                        <label for="edit_slug_<?= e($c->id) ?>">Kennung *</label>
                         <input type="text" id="edit_slug_<?= e($c->id) ?>" name="slug" class="form-control" required value="<?= e($c->slug) ?>">
                     </div>
                     <div class="form-group">
-                        <label for="edit_code_prefix_<?= e($c->id) ?>">Code-Präfix *</label>
+                        <label for="edit_code_prefix_<?= e($c->id) ?>">Kürzel *</label>
                         <input type="text" id="edit_code_prefix_<?= e($c->id) ?>" name="code_prefix" class="form-control" required value="<?= e($c->codePrefix) ?>" style="text-transform:uppercase;">
                     </div>
                 </div>
@@ -267,9 +259,9 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                     <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_confidential" value="1" <?= $c->isConfidential ? 'checked' : '' ?>>
                         <div>
-                            <strong>🔒 Vertrauliches Service-Center</strong>
+                            <strong>🔒 Vertraulich</strong>
                             <div class="text-muted" style="font-size:0.8rem;">
-                                Nicht-Mitglieder können keine Tickets einsehen (z.B. für HR).
+                                Nur zugewiesene Bearbeiter haben Zugriff auf Tickets.
                             </div>
                         </div>
                     </label>
@@ -278,7 +270,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <div class="form-group">
                     <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                         <input type="checkbox" name="is_active" value="1" <?= $c->isActive ? 'checked' : '' ?>>
-                        <span>Service-Center aktiv</span>
+                        <span>Aktiv</span>
                     </label>
                 </div>
 

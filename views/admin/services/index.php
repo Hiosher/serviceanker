@@ -17,14 +17,13 @@ $cis = $cis ?? [];
 <div class="grid-admin-users">
     <!-- Linke Spalte: Services & Broadcasts Übersicht -->
     <div class="form-stack">
-        <!-- 1. Broadcast-Meldungen & Wartungsfenster -->
+        <!-- 1. Meldungen & Wartungsfenster -->
         <section class="card">
             <div class="card-header flex-between">
                 <div>
-                    <h2>📢 Broadcast-Meldungen &amp; Wartungsfenster (<?= count($broadcasts) ?>)</h2>
-                    <p class="text-muted">Aktive und vergangene Störungsmeldungen, Wartungen (mit SLA-Pausierung) und Portal-Banner.</p>
+                    <h2>📢 Meldungen &amp; Wartungsfenster (<?= count($broadcasts) ?>)</h2>
                 </div>
-                <a href="/status" target="_blank" class="btn btn-sm btn-outline">🌐 Zur Status-Page</a>
+                <a href="/status" target="_blank" class="btn btn-sm btn-outline">🌐 Zum Systemstatus</a>
             </div>
 
             <div class="table-responsive">
@@ -34,7 +33,7 @@ $cis = $cis ?? [];
                             <th>Meldung</th>
                             <th>Schweregrad</th>
                             <th>Status</th>
-                            <th>Zeitraum (UTC)</th>
+                            <th>Zeitraum</th>
                             <th>Optionen</th>
                             <th>Abonnenten</th>
                             <th style="text-align:right;">Aktionen</th>
@@ -44,7 +43,7 @@ $cis = $cis ?? [];
                         <?php if ($broadcasts === []): ?>
                             <tr>
                                 <td colspan="7" class="text-center text-muted" style="padding:2rem;">
-                                    Keine Broadcast-Meldungen oder Wartungsfenster vorhanden.
+                                    Keine Meldungen vorhanden.
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -53,7 +52,7 @@ $cis = $cis ?? [];
                                     <td>
                                         <strong><?= e($bc->title) ?></strong>
                                         <?php if ($bc->serviceName !== null): ?>
-                                            <div class="text-muted" style="font-size:0.78rem;">Service: <?= e($bc->serviceName) ?></div>
+                                            <div class="text-muted" style="font-size:0.78rem;">Dienst: <?= e($bc->serviceName) ?></div>
                                         <?php endif; ?>
                                         <div class="text-muted" style="font-size:0.75rem;margin-top:2px;">
                                             <?= e(strlen($bc->message) > 70 ? substr($bc->message, 0, 67) . '...' : $bc->message) ?>
@@ -79,10 +78,10 @@ $cis = $cis ?? [];
                                     </td>
                                     <td>
                                         <?php if ($bc->pauseSla): ?>
-                                            <span class="badge badge-info" title="SLA-Fristen für Tickets werden pausiert">⏸ SLA-Pause</span>
+                                            <span class="badge badge-info" title="Fristen werden pausiert">⏸ Frist pausiert</span>
                                         <?php endif; ?>
                                         <?php if ($bc->showBannerInPortal): ?>
-                                            <span class="badge badge-warning" title="Wird als Warnbanner im Portal angezeigt">📢 Banner</span>
+                                            <span class="badge badge-warning" title="Wird als Hinweis im Portal angezeigt">📢 Hinweis</span>
                                         <?php endif; ?>
                                     </td>
                                     <td style="font-size:0.8rem;">
@@ -94,7 +93,7 @@ $cis = $cis ?? [];
                                     <td style="text-align:right;white-space:nowrap;">
                                         <?php if ($canManage): ?>
                                             <?php if ($bc->isActive()): ?>
-                                                <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/resolve" style="display:inline;" onsubmit="return confirm('Meldung als behoben markieren und Abonnenten benachrichtigen?');">
+                                                <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/resolve" style="display:inline;" onsubmit="return confirm('Meldung als behoben markieren?');">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline" style="color:#059669;border-color:#10b981;" title="Als behoben markieren">
                                                         ✅ Beheben
@@ -118,7 +117,7 @@ $cis = $cis ?? [];
                                                 ✏️
                                             </button>
 
-                                            <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Meldung unwiderruflich löschen?');">
+                                            <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Meldung löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;">🗑️</button>
                                             </form>
@@ -136,8 +135,7 @@ $cis = $cis ?? [];
         <section class="card">
             <div class="card-header flex-between">
                 <div>
-                    <h2>🖥️ Überwachte Services &amp; Geschäftsanwendungen (<?= count($services) ?>)</h2>
-                    <p class="text-muted">Konfiguration der auf der Status-Page angezeigten Dienste und deren Verknüpfung zur CMDB.</p>
+                    <h2>🖥️ Überwachte Dienste (<?= count($services) ?>)</h2>
                 </div>
             </div>
 
@@ -145,9 +143,9 @@ $cis = $cis ?? [];
                 <table class="table">
                     <thead>
                         <tr>
-                            <th>Service</th>
+                            <th>Dienst</th>
                             <th>Center</th>
-                            <th>CMDB-Asset (CI)</th>
+                            <th>Gerät</th>
                             <th>Status</th>
                             <th>Sichtbarkeit</th>
                             <th style="text-align:right;">Aktionen</th>
@@ -157,7 +155,7 @@ $cis = $cis ?? [];
                         <?php if ($services === []): ?>
                             <tr>
                                 <td colspan="6" class="text-center text-muted" style="padding:2rem;">
-                                    Keine überwachten Services vorhanden.
+                                    Keine überwachten Dienste vorhanden.
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -178,7 +176,7 @@ $cis = $cis ?? [];
                                                 <?= e($srv->ciNumber ?? '') ?> <?= e($srv->ciName) ?>
                                             </a>
                                         <?php else: ?>
-                                            <span class="text-muted">– Kein CI –</span>
+                                            <span class="text-muted">– Kein Gerät –</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>
@@ -206,7 +204,7 @@ $cis = $cis ?? [];
                                                 ✏️
                                             </button>
 
-                                            <form method="post" action="/admin/services/<?= e($srv->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Service wirklich löschen?');">
+                                            <form method="post" action="/admin/services/<?= e($srv->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Dienst wirklich löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;">🗑️</button>
                                             </form>
@@ -224,26 +222,25 @@ $cis = $cis ?? [];
     <!-- Rechte Spalte: Formulare zum Anlegen / Bearbeiten -->
     <?php if ($canManage): ?>
         <div class="form-stack">
-            <!-- Formular 1: Broadcast schalten / Wartungsfenster -->
+            <!-- Formular 1: Meldung schalten / Wartungsfenster -->
             <section class="card" id="card-broadcast-form">
                 <div class="card-header">
-                    <h2 id="broadcast-form-title">📢 Neue Meldung / Wartungsfenster</h2>
-                    <p class="text-muted">Störungsmeldung oder Wartung mit Banner schalten.</p>
+                    <h2 id="broadcast-form-title">📢 Neue Meldung</h2>
                 </div>
 
                 <form id="broadcast-form" method="post" action="/admin/services/broadcast" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                     <div class="form-group">
-                        <label for="bc_title">Titel der Meldung *</label>
+                        <label for="bc_title">Titel *</label>
                         <input type="text" id="bc_title" name="title" class="form-control" required minlength="5" maxlength="200"
-                               placeholder="z.B. Wartungsfenster Exchange E-Mail oder Großstörung ERP">
+                               placeholder="z.B. Wartungsfenster E-Mail oder Störung ERP">
                     </div>
 
                     <div class="form-group">
-                        <label for="bc_service_id">Betroffener Service</label>
+                        <label for="bc_service_id">Betroffener Dienst</label>
                         <select id="bc_service_id" name="service_id" class="form-control">
-                            <option value="">– Allgemein / Kein spezifischer Service –</option>
+                            <option value="">– Allgemein –</option>
                             <?php foreach ($services as $srv): ?>
                                 <option value="<?= e($srv->id) ?>"><?= e($srv->name) ?> (<?= e($srv->serviceCenterName ?? 'Center') ?>)</option>
                             <?php endforeach; ?>
@@ -276,32 +273,32 @@ $cis = $cis ?? [];
 
                     <div class="grid-two-col" style="gap:0.75rem;">
                         <div class="form-group">
-                            <label for="bc_start_time">Beginn (UTC) *</label>
+                            <label for="bc_start_time">Beginn *</label>
                             <input type="datetime-local" id="bc_start_time" name="start_time" class="form-control"
                                    value="<?= date('Y-m-d\TH:i') ?>">
                         </div>
 
                         <div class="form-group">
-                            <label for="bc_end_time">Geplantes Ende (UTC)</label>
+                            <label for="bc_end_time">Geplantes Ende</label>
                             <input type="datetime-local" id="bc_end_time" name="end_time" class="form-control">
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label for="bc_message">Beschreibung / Text *</label>
+                        <label for="bc_message">Beschreibung *</label>
                         <textarea id="bc_message" name="message" rows="3" class="form-control" required minlength="5"
-                                  placeholder="Informationen für Anwender über Ursache, Auswirkungen und voraussichtliche Behebung..."></textarea>
+                                  placeholder="Informationen über Ursache, Auswirkungen und Behebung..."></textarea>
                     </div>
 
                     <div style="background:var(--bg-subtle, #f8fafc);padding:0.75rem;border-radius:6px;border:1px solid var(--border-color, #e2e8f0);" class="form-stack">
                         <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                             <input type="checkbox" id="bc_pause_sla" name="pause_sla" value="1">
-                            <span><strong>⏸ Netto-SLA pausieren</strong> (Wartungsfenster friert Fristen für betroffene Tickets ein)</span>
+                            <span><strong>⏸ Fristen pausieren</strong> (Wartungsfenster pausiert Fristen für betroffene Tickets)</span>
                         </label>
 
                         <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
                             <input type="checkbox" id="bc_show_banner" name="show_banner_in_portal" value="1" checked>
-                            <span><strong>📢 Banner im Portal anzeigen</strong> (Deflection-Warnung für alle Mitarbeiter)</span>
+                            <span><strong>📢 Hinweis im Portal anzeigen</strong></span>
                         </label>
                     </div>
 
@@ -315,21 +312,20 @@ $cis = $cis ?? [];
             <!-- Formular 2: Service anlegen / bearbeiten -->
             <section class="card" id="card-service-form">
                 <div class="card-header">
-                    <h2 id="service-form-title">🖥️ Überwachten Service anlegen</h2>
-                    <p class="text-muted">Neuen Dienst zur Status-Page hinzufügen.</p>
+                    <h2 id="service-form-title">🖥️ Dienst anlegen</h2>
                 </div>
 
                 <form id="service-form" method="post" action="/admin/services" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                     <div class="form-group">
-                        <label for="srv_name">Name des Services *</label>
+                        <label for="srv_name">Name des Dienstes *</label>
                         <input type="text" id="srv_name" name="name" class="form-control" required minlength="2" maxlength="120"
-                               placeholder="z.B. ERP-System SAP, E-Mail Exchange, VPN Gateway">
+                               placeholder="z.B. ERP-System, E-Mail, VPN Gateway">
                     </div>
 
                     <div class="form-group">
-                        <label for="srv_service_center_id">Zugehöriges Service-Center *</label>
+                        <label for="srv_service_center_id">Service-Center *</label>
                         <select id="srv_service_center_id" name="service_center_id" class="form-control" required>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= e($sc->id) ?>"><?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)</option>
@@ -339,8 +335,7 @@ $cis = $cis ?? [];
 
                     <div class="form-group">
                         <label for="srv_description">Kurzbeschreibung</label>
-                        <input type="text" id="srv_description" name="description" class="form-control" maxlength="255"
-                               placeholder="z.B. Zentrales Warenwirtschafts- und Finanzportal">
+                        <input type="text" id="srv_description" name="description" class="form-control" maxlength="255">
                     </div>
 
                     <div class="grid-two-col" style="gap:0.75rem;">
@@ -354,9 +349,9 @@ $cis = $cis ?? [];
                         </div>
 
                         <div class="form-group">
-                            <label for="srv_ci_id">CMDB-Asset (CI)</label>
+                            <label for="srv_ci_id">Gerät (Inventar)</label>
                             <select id="srv_ci_id" name="ci_id" class="form-control">
-                                <option value="">– Kein CI verknüpft –</option>
+                                <option value="">– Kein Gerät –</option>
                                 <?php foreach ($cis as $ci): ?>
                                     <option value="<?= e($ci->id) ?>"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></option>
                                 <?php endforeach; ?>
@@ -379,7 +374,7 @@ $cis = $cis ?? [];
                     </div>
 
                     <div class="filter-actions mt-md">
-                        <button type="submit" id="srv_submit_btn" class="btn btn-primary btn-block">Service speichern</button>
+                        <button type="submit" id="srv_submit_btn" class="btn btn-primary btn-block">Dienst speichern</button>
                         <button type="button" id="srv_cancel_btn" class="btn btn-outline btn-block" style="display:none;" onclick="resetServiceForm()">Abbrechen</button>
                     </div>
                 </form>
@@ -411,7 +406,7 @@ function resetBroadcastForm() {
     const form = document.getElementById('broadcast-form');
     form.action = '/admin/services/broadcast';
     form.reset();
-    document.getElementById('broadcast-form-title').innerText = '📢 Neue Meldung / Wartungsfenster';
+    document.getElementById('broadcast-form-title').innerText = '📢 Neue Meldung';
     document.getElementById('bc_submit_btn').innerText = 'Meldung veröffentlichen';
     document.getElementById('bc_cancel_btn').style.display = 'none';
 }
@@ -419,7 +414,7 @@ function resetBroadcastForm() {
 function editService(data) {
     const form = document.getElementById('service-form');
     form.action = '/admin/services/' + data.id;
-    document.getElementById('service-form-title').innerText = '✏️ Service #' + data.id + ' bearbeiten';
+    document.getElementById('service-form-title').innerText = '✏️ Dienst #' + data.id + ' bearbeiten';
     document.getElementById('srv_name').value = data.name;
     document.getElementById('srv_service_center_id').value = data.serviceCenterId;
     document.getElementById('srv_description').value = data.description;
@@ -436,8 +431,8 @@ function resetServiceForm() {
     const form = document.getElementById('service-form');
     form.action = '/admin/services';
     form.reset();
-    document.getElementById('service-form-title').innerText = '🖥️ Überwachten Service anlegen';
-    document.getElementById('srv_submit_btn').innerText = 'Service speichern';
+    document.getElementById('service-form-title').innerText = '🖥️ Dienst anlegen';
+    document.getElementById('srv_submit_btn').innerText = 'Dienst speichern';
     document.getElementById('srv_cancel_btn').style.display = 'none';
 }
 </script>

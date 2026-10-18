@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-    <title><?= e($pageTitle ?? 'ServiceAnker ITSM') ?></title>
+    <title><?= e($pageTitle ?? 'ServiceAnker') ?></title>
     <link rel="stylesheet" href="/assets/css/main.css">
     <link rel="stylesheet" href="/assets/css/components.css">
 </head>

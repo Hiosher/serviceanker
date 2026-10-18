@@ -260,8 +260,8 @@ final class TemplateManagementTest
         $this->assertSame('date', CustomFieldType::DATE->value, 'DATE value');
         $this->assertSame('checkbox', CustomFieldType::CHECKBOX->value, 'CHECKBOX value');
 
-        $this->assertSame('Einzeiliger Text (Text)', CustomFieldType::TEXT->label(), 'TEXT label');
-        $this->assertSame('Kontrollkästchen (Checkbox)', CustomFieldType::CHECKBOX->label(), 'CHECKBOX label');
+        $this->assertSame('Einzeiliger Text', CustomFieldType::TEXT->label(), 'TEXT label');
+        $this->assertSame('Kontrollkästchen', CustomFieldType::CHECKBOX->label(), 'CHECKBOX label');
         $this->assertSame('checkbox', CustomFieldType::CHECKBOX->inputType(), 'CHECKBOX input type');
         $this->assertSame('number', CustomFieldType::NUMBER->inputType(), 'NUMBER input type');
     }

@@ -8,11 +8,10 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Enterprise Reporting &amp; ITIL KPI-Dashboard</h2>
-            <p class="text-muted">Echtzeit-Kennzahlen zu Lösungszeiten (MTTR), First Contact Resolution Rate, Netto-SLA-Erfüllungsgrad und Backlog-Entwicklung.</p>
+            <h2>Kennzahlen &amp; Berichte</h2>
         </div>
         <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-export').style.display='block'">
-            📥 Bericht exportieren (CSV / Druck-PDF)
+            📥 Bericht exportieren
         </button>
     </div>
 </div>
@@ -20,58 +19,58 @@
 <!-- KPI-Karten -->
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
-        <div class="stat-label">Netto-SLA-Erfüllungsgrad</div>
+        <div class="stat-label">Fristen-Erfüllung</div>
         <div class="stat-value text-success"><?= e($kpis->slaComplianceRatePercent) ?>%</div>
-        <div class="stat-meta">Eingehaltene Service Level Agreements</div>
+        <div class="stat-meta">Eingehaltene Fristen</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Mittlere Lösungszeit (MTTR)</div>
+        <div class="stat-label">Mittlere Lösungszeit</div>
         <div class="stat-value"><?= e($kpis->mttrHours) ?> Std.</div>
-        <div class="stat-meta"><?= e($kpis->mttrMinutes) ?> Netto-Geschäftsminuten (exkl. SLA-Pausen)</div>
+        <div class="stat-meta"><?= e($kpis->mttrMinutes) ?> Arbeitsminuten</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">First Contact Resolution (FCR)</div>
+        <div class="stat-label">Sofortlösungsquote</div>
         <div class="stat-value text-info"><?= e($kpis->firstContactResolutionRatePercent) ?>%</div>
-        <div class="stat-meta">Sofortlösung beim Erstkontakt (&le; 1 Antwort)</div>
+        <div class="stat-meta">Sofort gelöst (&le; 1 Antwort)</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Offener Backlog</div>
+        <div class="stat-label">Offene Tickets</div>
         <div class="stat-value text-warning"><?= e($kpis->totalOpenBacklog) ?></div>
-        <div class="stat-meta">Tickets in Bearbeitung / Warten</div>
+        <div class="stat-meta">In Bearbeitung oder wartend</div>
     </div>
 </div>
 
 <div class="grid-two-col mb-4">
-    <!-- Backlog nach Priorität -->
+    <!-- Tickets nach Priorität -->
     <div class="card">
         <div class="card-header">
-            <h3>Offener Backlog nach Priorität</h3>
+            <h3>Offene Tickets nach Priorität</h3>
         </div>
         <div class="card-body">
             <table class="table">
                 <thead>
-                    <tr><th>Prioritätsstufe</th><th>Anzahl offener Tickets</th><th>Status</th></tr>
+                    <tr><th>Priorität</th><th>Offene Tickets</th><th>Status</th></tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td><span class="badge badge-danger">P1 – Kritisch</span></td>
                         <td class="fw-bold"><?= e($kpis->backlogByPriority['p1_critical'] ?? 0) ?></td>
-                        <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? '🚨 Sofortige Eskalation aktiv' : 'Keine kritischen Incidents' ?></td>
+                        <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? '🚨 Sofortige Eskalation aktiv' : 'Keine kritischen Störungen' ?></td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-warning">P2 – Hoch</span></td>
                         <td class="fw-bold"><?= e($kpis->backlogByPriority['p2_high'] ?? 0) ?></td>
-                        <td>Gefährdete SLA-Ziele überwachen</td>
+                        <td>Gefährdete Fristen überwachen</td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-info">P3 – Mittel</span></td>
                         <td class="fw-bold"><?= e($kpis->backlogByPriority['p3_medium'] ?? 0) ?></td>
-                        <td>Standard-Queue</td>
+                        <td>Standard</td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-neutral">P4 – Niedrig</span></td>
                         <td class="fw-bold"><?= e($kpis->backlogByPriority['p4_low'] ?? 0) ?></td>
-                        <td>Geringe Dringlichkeit</td>
+                        <td>Gering</td>
                     </tr>
                 </tbody>
             </table>
@@ -81,12 +80,12 @@
     <!-- Ticket-Volumen nach Typ -->
     <div class="card">
         <div class="card-header">
-            <h3>Historisches Gesamtvolumen nach ITIL-Prozess</h3>
+            <h3>Gesamtvolumen nach Ticket-Art</h3>
         </div>
         <div class="card-body">
             <table class="table">
                 <thead>
-                    <tr><th>Prozesstyp</th><th>Gesamt erfasst</th><th>Anteil</th></tr>
+                    <tr><th>Art</th><th>Gesamt</th><th>Anteil</th></tr>
                 </thead>
                 <tbody>
                     <?php
@@ -94,7 +93,17 @@
                     ?>
                     <?php foreach ($kpis->volumeByType as $type => $count): ?>
                         <tr>
-                            <td class="fw-bold"><?= e(strtoupper(str_replace('_', ' ', $type))) ?></td>
+                            <td class="fw-bold">
+                                <?php
+                                    $typeLabel = match($type) {
+                                        'incident' => 'Störung',
+                                        'service_request' => 'Anfrage',
+                                        'change' => 'Änderung',
+                                        default => ucfirst(str_replace('_', ' ', (string) $type)),
+                                    };
+                                    echo e($typeLabel);
+                                ?>
+                            </td>
                             <td><?= e($count) ?></td>
                             <td><?= $sum > 0 ? round(($count / $sum) * 100, 1) : 0 ?>%</td>
                         </tr>
@@ -109,7 +118,7 @@
 <div id="modal-export" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
     <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3>Bericht / Nachweis exportieren</h3>
+            <h3>Bericht exportieren</h3>
             <button type="button" class="btn btn-link" onclick="document.getElementById('modal-export').style.display='none'">✕</button>
         </div>
         <form method="get" action="/reports/export" class="form-stack">
@@ -125,8 +134,8 @@
             <div class="form-group">
                 <label for="format">Ausgabeformat *</label>
                 <select id="format" name="format" class="form-control" required>
-                    <option value="csv">CSV (Excel-kompatibel mit UTF-8 BOM)</option>
-                    <option value="pdf">Druckfähiges HTML / Revisions-PDF</option>
+                    <option value="csv">CSV</option>
+                    <option value="pdf">Druckansicht / PDF</option>
                 </select>
             </div>
 
@@ -143,7 +152,7 @@
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-export').style.display='none'">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">Export generieren &amp; herunterladen</button>
+                <button type="submit" class="btn btn-primary">Exportieren</button>
             </div>
         </form>
     </div>

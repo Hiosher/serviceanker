@@ -10,16 +10,15 @@
 ?>
 <div class="no-print mb-4 flex-between">
     <div>
-        <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">&larr; Zurück zum CI (<?= e($ci->ciNumber) ?>)</a>
-        <h2 class="mt-2">Asset-Label Druckansicht</h2>
-        <p class="text-muted">Standardisiertes Etikett für physische Inventarisierung und mobile Schnellerfassung.</p>
+        <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">&larr; Zurück (<?= e($ci->ciNumber) ?>)</a>
+        <h2 class="mt-2">Etikett</h2>
     </div>
     <div class="d-flex gap-2 align-items-center">
         <a href="/cmdb/<?= e($ci->id) ?>/label?format=svg" class="btn btn-outline btn-sm" download="asset-label-<?= e($ci->ciNumber) ?>.svg">
-            ⬇️ SVG herunterladen
+            Herunterladen (SVG)
         </a>
         <button onclick="window.print()" class="btn btn-primary">
-            🖨️ Jetzt drucken
+            Drucken
         </button>
     </div>
 </div>
@@ -78,22 +77,22 @@
 
 <div class="card no-print mt-4">
     <div class="card-header">
-        <h3>Etiketten-Details & Scan-Ziel</h3>
+        <h3>Details</h3>
     </div>
     <div class="card-body">
         <div class="row">
             <div class="col-md-6">
                 <dl class="row mb-0">
-                    <dt class="col-sm-4 text-muted">CI-Nummer:</dt>
+                    <dt class="col-sm-4 text-muted">Nummer:</dt>
                     <dd class="col-sm-8 font-monospace font-weight-bold"><code><?= e($ci->ciNumber) ?></code></dd>
 
-                    <dt class="col-sm-4 text-muted">Asset-Tag:</dt>
+                    <dt class="col-sm-4 text-muted">Inventarnummer:</dt>
                     <dd class="col-sm-8 font-monospace font-weight-bold"><?= e($ci->assetTag ?? '—') ?></dd>
 
-                    <dt class="col-sm-4 text-muted">Barcode-Inhalt:</dt>
+                    <dt class="col-sm-4 text-muted">Barcode:</dt>
                     <dd class="col-sm-8 font-monospace"><?= e($barcodeVal) ?></dd>
 
-                    <dt class="col-sm-4 text-muted">Ziel-URL:</dt>
+                    <dt class="col-sm-4 text-muted">Adresse (URL):</dt>
                     <dd class="col-sm-8 text-break">
                         <a href="<?= e($scanUrl) ?>" target="_blank" class="small"><?= e($scanUrl) ?></a>
                     </dd>
@@ -103,7 +102,7 @@
                 <div style="width:120px;height:120px;" class="mb-2">
                     <?= $qrSvg ?>
                 </div>
-                <small class="text-muted">QR-Code leitet direkt zur mobilen Schnellerfassung</small>
+                <small class="text-muted">QR-Code für Mobilgeräte</small>
             </div>
         </div>
     </div>

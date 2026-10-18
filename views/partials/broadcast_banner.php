@@ -25,9 +25,9 @@ $banners = $activeBanners ?? [];
                     <div class="text-muted" style="font-size:0.78rem;margin-top:0.4rem;">
                         Gemeldet seit: <?= e(\App\Core\View::formatLocal($banner->startTime, 'd.m.Y H:i')) ?> Uhr
                         <?php if ($banner->pauseSla): ?>
-                            &bull; ⏸ <em>Netto-SLA-Fristen sind während der Wartung ausgesetzt</em>
+                            &bull; ⏸ <em>Fristen sind während der Wartung pausiert</em>
                         <?php endif; ?>
-                        &bull; <a href="/status" style="text-decoration:underline;">Service-Status-Page öffnen &rarr;</a>
+                        &bull; <a href="/status" style="text-decoration:underline;">Systemstatus öffnen &rarr;</a>
                     </div>
                 </div>
 

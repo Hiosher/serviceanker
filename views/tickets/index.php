@@ -18,35 +18,34 @@ $selectedCenterId = $selectedCenterId ?? null;
     <div class="card stat-card">
         <div class="stat-label">Tickets gesamt</div>
         <div class="stat-value"><?= e($stats['total']) ?></div>
-        <div class="stat-meta"><?= $canViewAll ? 'Systemweite Queue' : 'Ihre gemeldeten Vorgänge' ?></div>
+        <div class="stat-meta"><?= $canViewAll ? 'Alle Tickets' : 'Ihre Tickets' ?></div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Offene Incidents</div>
+        <div class="stat-label">Offene Störungen</div>
         <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
-        <div class="stat-meta">Störungsbehebung (ITIL Incident Mgmt)</div>
+        <div class="stat-meta">In Bearbeitung</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">Offene Service Requests</div>
+        <div class="stat-label">Offene Anfragen</div>
         <div class="stat-value"><?= e($stats['open_requests']) ?></div>
-        <div class="stat-meta">Standard-Bestellungen aus Katalog</div>
+        <div class="stat-meta">Serviceanfragen</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">SLA-Uhr pausiert</div>
+        <div class="stat-label">Frist pausiert</div>
         <div class="stat-value"><?= e($stats['pending']) ?></div>
-        <div class="stat-meta">Warten auf Kunde / Drittanbieter</div>
+        <div class="stat-meta">Warten auf Rückmeldung</div>
     </div>
 </div>
 
 <section class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Filter &amp; Volltextsuche</h2>
-            <p class="text-muted">Strikte Prozesstrennung nach ITIL v4: Incidents vs. Service Requests &amp; Enterprise Service Management</p>
+            <h2>Filter &amp; Suche</h2>
         </div>
         <?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
             <div class="filter-actions">
-                <a href="/tickets/create-incident" class="btn btn-primary btn-sm">🚨 Neue Störung (Incident)</a>
-                <a href="/tickets/create-request" class="btn btn-outline btn-sm">🛒 Neuer Service Request</a>
+                <a href="/tickets/create-incident" class="btn btn-primary btn-sm">Störung melden</a>
+                <a href="/tickets/create-request" class="btn btn-outline btn-sm">Anfrage stellen</a>
             </div>
         <?php endif; ?>
     </div>
@@ -59,7 +58,7 @@ $selectedCenterId = $selectedCenterId ?? null;
                     <option value="">Alle meine Center</option>
                     <?php foreach ($userCenters as $uc): ?>
                         <option value="<?= e($uc->id) ?>" <?= ($selectedCenterId === $uc->id) ? 'selected' : '' ?>>
-                            <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? ' 🔒' : '' ?>
+                            <?= e($uc->name) ?> (<?= e($uc->codePrefix) ?>)<?= $uc->isConfidential ? ' (Vertraulich)' : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -67,7 +66,7 @@ $selectedCenterId = $selectedCenterId ?? null;
         <?php endif; ?>
 
         <div class="form-group">
-            <label for="filter-type">Prozesstyp</label>
+            <label for="filter-type">Typ</label>
             <select id="filter-type" name="type" class="form-control">
                 <option value="">Alle Typen</option>
                 <?php foreach ([TicketType::INCIDENT, TicketType::SERVICE_REQUEST] as $t): ?>
@@ -103,10 +102,10 @@ $selectedCenterId = $selectedCenterId ?? null;
         </div>
 
         <div class="form-group" style="flex:1;min-width:220px;">
-            <label for="filter-q">Suchbegriff (Ticket-Nr., Betreff, Beschreibung)</label>
+            <label for="filter-q">Suche</label>
             <input type="text" id="filter-q" name="q" class="form-control"
                    value="<?= e($filter->searchQuery ?? '') ?>"
-                   placeholder="z.B. INC-2026, VPN, Laptop...">
+                   placeholder="Suchbegriff oder Nummer...">
         </div>
 
         <div class="filter-actions">
@@ -118,23 +117,23 @@ $selectedCenterId = $selectedCenterId ?? null;
 
 <section class="card">
     <div class="card-header flex-between">
-        <h2>Ergebnisliste (<?= e(count($tickets)) ?> Vorgänge)</h2>
+        <h2>Tickets (<?= e(count($tickets)) ?>)</h2>
     </div>
 
     <div class="table-responsive">
         <table class="table">
             <thead>
                 <tr>
-                    <th>Ticket-Nr.</th>
+                    <th>Nummer</th>
                     <th>Center</th>
                     <th>Typ</th>
                     <th>Betreff &amp; Kategorie</th>
                     <th>Priorität</th>
                     <th>Status</th>
-                    <th>Netto-SLA-Ziel</th>
+                    <th>Frist</th>
                     <th>Melder</th>
                     <th>Bearbeiter</th>
-                    <th>Erstellt (Lokal)</th>
+                    <th>Erstellt</th>
                     <th>Aktion</th>
                 </tr>
             </thead>
@@ -142,7 +141,7 @@ $selectedCenterId = $selectedCenterId ?? null;
                 <?php if ($tickets === []): ?>
                     <tr>
                         <td colspan="11" class="text-center text-muted" style="padding:2rem;">
-                            Keine Tickets für die gewählten Filterkriterien gefunden.
+                            Keine Tickets gefunden.
                         </td>
                     </tr>
                 <?php else: ?>
@@ -184,11 +183,11 @@ $selectedCenterId = $selectedCenterId ?? null;
                             </td>
                             <td class="text-mono" style="font-size:0.78rem;">
                                 <?php if ($ticket->slaBreachedAt !== null): ?>
-                                    <span class="badge badge-danger">🚨 SLA Verletzt</span>
+                                    <span class="badge badge-danger">Frist überschritten</span>
                                 <?php elseif ($ticket->isSlaPaused()): ?>
-                                    <span class="badge badge-warning">⏸ SLA Pausiert</span>
+                                    <span class="badge badge-warning">Pausiert</span>
                                 <?php elseif ($ticket->slaWarningSentAt !== null): ?>
-                                    <span class="badge badge-warning">⚠️ &ge;80% Vorwarnung</span>
+                                    <span class="badge badge-warning">Bald fällig</span>
                                 <?php elseif ($ticket->resolutionDueAt !== null): ?>
                                     <?= e(\App\Core\View::formatLocal($ticket->resolutionDueAt, 'd.m.Y H:i')) ?>
                                 <?php else: ?>
@@ -204,7 +203,7 @@ $selectedCenterId = $selectedCenterId ?? null;
                             <td><?= e($ticket->assignedAgentName ?? '– Offen –') ?></td>
                             <td class="text-mono"><?= e(\App\Core\View::formatLocal($ticket->createdAt, 'd.m.Y H:i')) ?></td>
                             <td>
-                                <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm">Öffnen &rarr;</a>
+                                <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm">Öffnen</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

@@ -5,18 +5,18 @@
  */
 ?>
 <div style="margin-bottom: 1rem;">
-    <a href="/admin/users" class="btn btn-sm btn-outline">&larr; Zurück zur Benutzerübersicht</a>
+    <a href="/admin/users" class="btn btn-sm btn-outline">&larr; Zurück</a>
 </div>
 
 <div class="card" style="max-width: 800px; margin: 0 auto;">
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem;">
         <div>
-            <h2>Benutzerkonto bearbeiten: <?= e($user->fullName()) ?></h2>
-            <p class="text-muted">Benutzerkennung: <span class="text-mono">@<?= e($user->username) ?></span> (ID #<?= e($user->id) ?>)</p>
+            <h2>Benutzer bearbeiten: <?= e($user->fullName()) ?></h2>
+            <p class="text-muted"><span class="text-mono">@<?= e($user->username) ?></span> (ID #<?= e($user->id) ?>)</p>
         </div>
         <div class="badge-list">
             <?php if ($user->isManagedExternally()): ?>
-                <span class="badge" style="background: #e0e7ff; color: #3730a3;" title="Über LDAP/Active Directory verwaltet">LDAP-Konto</span>
+                <span class="badge" style="background: #e0e7ff; color: #3730a3;" title="Über LDAP verwaltet">LDAP-Konto</span>
             <?php else: ?>
                 <span class="badge" style="background: #f1f5f9; color: #475569;">Lokales Konto</span>
             <?php endif; ?>
@@ -33,7 +33,7 @@
 
     <?php if ($user->isManagedExternally()): ?>
         <div class="alert alert-info" style="margin-bottom: 1.25rem;">
-            <strong>ℹ️ Extern synchronisiertes Konto:</strong> Dieses Benutzerkonto wird über einen externen Verzeichnisdienst (LDAP / Active Directory) verwaltet. Das Kennwort sowie zentrale Anmeldeinformationen werden autoritativ im Verzeichnisdienst gepflegt und können hier nicht lokal überschrieben werden.
+            Dieses Konto wird extern über LDAP verwaltet. Kennwörter können hier nicht geändert werden.
         </div>
     <?php endif; ?>
 
@@ -41,7 +41,7 @@
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">1. Stammdaten &amp; Kontakt</legend>
+            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Stammdaten</legend>
 
             <div class="grid-two-col">
                 <div class="form-group">
@@ -78,42 +78,38 @@
         </fieldset>
 
         <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">2. ITIL-Rollenzuweisung (RBAC)</legend>
+            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Rolle</legend>
 
             <div class="form-group">
                 <label for="role_id">Zugewiesene Rolle *</label>
                 <select id="role_id" name="role_id" class="form-control" required>
                     <?php foreach ($roles as $r): ?>
                         <option value="<?= e($r->id) ?>" <?= $user->roleId === $r->id ? 'selected' : '' ?>>
-                            <?= e($r->name) ?> (<?= $r->isSystem ? 'Systemrolle' : 'Custom-Rolle' ?>, Basistyp: <?= e($r->baseRole->value) ?>)
+                            <?= e($r->name) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <small class="text-muted" style="margin-top: 0.35rem;">
-                    Hinweis: Benutzerdefinierte Custom-Rollen erben die Grundfunktionen ihres ITIL-Basistyps (z.B. Zuweisbarkeit für Tickets bei Agenten).
-                </small>
             </div>
         </fieldset>
 
         <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">3. Sicherheit &amp; Kennwort</legend>
+            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Kennwort</legend>
 
             <?php if ($user->isManagedExternally()): ?>
                 <div class="form-group">
                     <label for="password_ldap">Neues Passwort</label>
-                    <input type="text" id="password_ldap" class="form-control" disabled value="Passwort wird extern im Active Directory verwaltet" style="background: #f1f5f9; cursor: not-allowed;">
+                    <input type="text" id="password_ldap" class="form-control" disabled value="Wird über LDAP verwaltet" style="background: #f1f5f9; cursor: not-allowed;">
                 </div>
             <?php else: ?>
                 <div class="form-group">
                     <label for="password">Neues Kennwort vergeben</label>
-                    <input type="password" id="password" name="password" class="form-control" minlength="8" placeholder="Leer lassen, um bestehendes Passwort beizubehalten">
-                    <small class="text-muted">Mindestens 8 Zeichen. Wenn leer, bleibt das bisherige Kennwort unverändert.</small>
+                    <input type="password" id="password" name="password" class="form-control" minlength="8" placeholder="Leer lassen für keine Änderung">
                 </div>
 
                 <div class="form-group" style="margin-top: 0.75rem;">
                     <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: normal;">
                         <input type="checkbox" name="must_change_password" value="1" <?= $user->mustChangePassword ? 'checked' : '' ?>>
-                        <span><strong>Passwortänderung erzwingen:</strong> Der Benutzer muss das Kennwort beim nächsten Login ändern.</span>
+                        <span>Passwortänderung beim nächsten Anmelden erzwingen</span>
                     </label>
                 </div>
             <?php endif; ?>
@@ -121,7 +117,7 @@
 
         <div style="display: flex; gap: 1rem; justify-content: flex-end; align-items: center; margin-top: 1rem;">
             <a href="/admin/users" class="btn btn-outline">Abbrechen</a>
-            <button type="submit" class="btn btn-primary">Änderungen revisionssicher speichern</button>
+            <button type="submit" class="btn btn-primary">Änderungen speichern</button>
         </div>
     </form>
 </div>

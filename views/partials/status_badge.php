@@ -8,6 +8,6 @@
 <span class="badge <?= e($status->badgeClass()) ?>">
     <?= e($status->label()) ?>
     <?php if ($status->pausesSla()): ?>
-        <span title="SLA-Uhr pausiert (Pending State)">⏸</span>
+        <span title="Frist pausiert">⏸</span>
     <?php endif; ?>
 </span>

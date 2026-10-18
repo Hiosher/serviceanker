@@ -85,7 +85,7 @@ export function initLdapAdmin() {
                     body: data,
                 });
 
-                setFeedback('test-connection-result', true, res.message || 'Verbindung erfolgreich!');
+                setFeedback('test-connection-result', true, res.message || 'Verbindung erfolgreich');
             } catch (err) {
                 setFeedback('test-connection-result', false, err.message || 'Verbindung fehlgeschlagen.');
             } finally {
@@ -100,7 +100,7 @@ export function initLdapAdmin() {
     if (btnTestBind) {
         btnTestBind.addEventListener('click', async () => {
             btnTestBind.disabled = true;
-            btnTestBind.textContent = 'Bind wird geprüft...';
+            btnTestBind.textContent = 'Anmeldung wird geprüft...';
             try {
                 const data = {
                     host: document.getElementById('ldap-host')?.value || '',
@@ -117,12 +117,12 @@ export function initLdapAdmin() {
                     body: data,
                 });
 
-                setFeedback('test-bind-result', true, res.message || 'Bind erfolgreich!');
+                setFeedback('test-bind-result', true, res.message || 'Anmeldung erfolgreich');
             } catch (err) {
-                setFeedback('test-bind-result', false, err.message || 'Bind fehlgeschlagen.');
+                setFeedback('test-bind-result', false, err.message || 'Anmeldung fehlgeschlagen.');
             } finally {
                 btnTestBind.disabled = false;
-                btnTestBind.textContent = 'Bind testen';
+                btnTestBind.textContent = 'Anmeldung testen';
             }
         });
     }
@@ -152,7 +152,7 @@ export function initLdapAdmin() {
                 if (resultContainer) {
                     resultContainer.innerHTML = `
                         <div class="card p-3 mt-3 bg-light">
-                            <h6>Gefundener LDAP-Datensatz:</h6>
+                            <h6>Gefundener Datensatz:</h6>
                             <table class="table table-sm table-bordered mt-2">
                                 <tr><th>Benutzername</th><td><code>${escapeHtml(u.username)}</code></td></tr>
                                 <tr><th>Vollständiger Name</th><td>${escapeHtml(u.full_name)}</td></tr>
@@ -181,7 +181,7 @@ export function initLdapAdmin() {
     const btnSyncNow = document.getElementById('btn-sync-now');
     if (btnSyncNow) {
         btnSyncNow.addEventListener('click', async () => {
-            if (!confirm('Möchten Sie den LDAP-Synchronisationslauf jetzt starten?')) {
+            if (!confirm('Synchronisation jetzt starten?')) {
                 return;
             }
 

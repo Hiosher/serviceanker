@@ -9,20 +9,19 @@
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Wissensdatenbank (Knowledge Base &amp; Self-Service)</h2>
-            <p class="text-muted">Lösungsartikel zur schnellen Selbsthilfe und Senkung des Ticketaufkommens im First-Level-Support (Ticket Deflection).</p>
+            <h2>Wissensdatenbank</h2>
         </div>
         <?php if ($canManageKb): ?>
             <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-create-article').style.display='block'">
-                + Neuen Lösungsartikel verfassen
+                + Neuer Artikel
             </button>
         <?php endif; ?>
     </div>
 
     <form method="get" action="/kb" class="filter-bar">
         <div class="form-group" style="flex:2;">
-            <label for="q">Volltextsuche in Artikeln &amp; Lösungen</label>
-            <input type="text" id="q" name="q" value="<?= e($search) ?>" class="form-control" placeholder="z.B. Outlook Passwort oder VPN Verbindung...">
+            <label for="q">Suche</label>
+            <input type="text" id="q" name="q" value="<?= e($search) ?>" class="form-control" placeholder="Suchbegriff...">
         </div>
 
         <div class="form-group">
@@ -45,7 +44,7 @@
 <div class="grid-cards">
     <?php if (empty($articles)): ?>
         <div class="card p-4 text-center text-muted" style="grid-column: 1 / -1;">
-            Keine Wissensdatenbank-Artikel für Ihre Suchanfrage gefunden.
+            Keine Artikel gefunden.
         </div>
     <?php else: ?>
         <?php foreach ($articles as $art): ?>
@@ -65,8 +64,8 @@
                     </p>
                 </div>
                 <div class="card-footer d-flex justify-content-between align-items-center bg-transparent border-top">
-                    <small class="text-muted">Von <?= e($art->authorName ?? 'IT Support') ?></small>
-                    <a href="/kb/<?= e($art->slug) ?>" class="btn btn-outline btn-sm">Lösung ansehen &rarr;</a>
+                    <small class="text-muted"><?= e($art->authorName ?? 'Support') ?></small>
+                    <a href="/kb/<?= e($art->slug) ?>" class="btn btn-outline btn-sm">Ansehen</a>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -78,15 +77,15 @@
 <div id="modal-create-article" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
     <div class="modal-dialog" style="max-width:700px; margin:60px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3>Neuen Wissensdatenbank-Artikel erfassen</h3>
+            <h3>Neuer Artikel</h3>
             <button type="button" class="btn btn-link" onclick="document.getElementById('modal-create-article').style.display='none'">✕</button>
         </div>
         <form method="post" action="/kb" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="form-group">
-                <label for="title">Titel des Artikels *</label>
-                <input type="text" id="title" name="title" class="form-control" required placeholder="z.B. VPN-Zertifikat erneuern bei Fehler 809">
+                <label for="title">Titel *</label>
+                <input type="text" id="title" name="title" class="form-control" required placeholder="z.B. VPN-Verbindung einrichten">
             </div>
 
             <div class="grid-two-col">
@@ -103,31 +102,30 @@
                 <div class="form-group">
                     <label for="is_public">Sichtbarkeit *</label>
                     <select id="is_public" name="is_public" class="form-control" required>
-                        <option value="1">Öffentlich (Self-Service für alle Anwender)</option>
-                        <option value="0">Intern (Nur für IT-Support-Agenten)</option>
+                        <option value="1">Öffentlich (alle Benutzer)</option>
+                        <option value="0">Intern (nur Mitarbeiter)</option>
                     </select>
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="content">Problembeschreibung / Symptome *</label>
-                <textarea id="content" name="content" class="form-control" rows="4" required placeholder="Wann tritt das Problem auf und wie äußert es sich?"></textarea>
+                <label for="content">Beschreibung *</label>
+                <textarea id="content" name="content" class="form-control" rows="4" required placeholder="Problembeschreibung und Anzeichen..."></textarea>
             </div>
 
             <div class="form-group">
-                <label for="solution">Schritt-für-Schritt-Lösung *</label>
-                <textarea id="solution" name="solution" class="form-control" rows="5" required placeholder="1. VPN-Client öffnen... 2. Auf Zertifikate klicken..."></textarea>
+                <label for="solution">Lösung *</label>
+                <textarea id="solution" name="solution" class="form-control" rows="5" required placeholder="Schritte zur Lösung..."></textarea>
             </div>
 
             <div class="form-group">
-                <label for="keywords">Such-Schlagwörter / Synonyme (kommagetrennt)</label>
-                <input type="text" id="keywords" name="keywords" class="form-control" placeholder="z.B. passwort, reset, gesperrt, mfa, token, vpn, zertifikat">
-                <small class="text-muted">Erhöht die Treffergenauigkeit bei der automatischen Ticket-Deflection &amp; Melder-Suche.</small>
+                <label for="keywords">Schlagwörter (kommagetrennt)</label>
+                <input type="text" id="keywords" name="keywords" class="form-control" placeholder="z.B. passwort, reset, vpn">
             </div>
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-create-article').style.display='none'">Abbrechen</button>
-                <button type="submit" class="btn btn-primary">Artikel veröffentlichen</button>
+                <button type="submit" class="btn btn-primary">Veröffentlichen</button>
             </div>
         </form>
     </div>

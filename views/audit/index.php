@@ -10,15 +10,13 @@
 <section class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Revisionssicherer Audit-Trail (Append-Only)</h2>
-            <p class="text-muted">Gesamtbestand: <?= e($totalCount) ?> unveränderliche Ereignisse (Millisekunden-Präzision)</p>
+            <h2>Änderungsprotokoll</h2>
         </div>
-        <span class="badge badge-revisor">🛡️ Compliance-Nachweis</span>
     </div>
 
     <form method="get" action="/audit" class="filter-bar">
         <div class="form-group">
-            <label for="entity_type">Entitätstyp</label>
+            <label for="entity_type">Entität</label>
             <select name="entity_type" id="entity_type" class="form-control">
                 <option value="">Alle Entitäten</option>
                 <?php foreach ($entityTypes as $type): ?>
@@ -42,7 +40,7 @@
         </div>
 
         <div class="form-group">
-            <label for="limit">Max. Einträge</label>
+            <label for="limit">Anzahl</label>
             <select name="limit" id="limit" class="form-control">
                 <?php foreach ([50, 100, 250, 500] as $lim): ?>
                     <option value="<?= e($lim) ?>" <?= $filter->limit === $lim ? 'selected' : '' ?>>
@@ -65,27 +63,26 @@
             <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Zeitstempel (Lokal / UTC)</th>
+                    <th>Zeitpunkt</th>
                     <th>Akteur</th>
                     <th>Entität</th>
                     <th>Aktion</th>
-                    <th>Alter Wert (JSON)</th>
-                    <th>Neuer Wert (JSON)</th>
+                    <th>Alter Wert</th>
+                    <th>Neuer Wert</th>
                     <th>IP / Client</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($logs === []): ?>
                     <tr>
-                        <td colspan="8" class="text-center text-muted">Keine Audit-Log-Einträge für diesen Filter gefunden.</td>
+                        <td colspan="8" class="text-center text-muted">Keine Einträge für diesen Filter gefunden.</td>
                     </tr>
                 <?php endif; ?>
                 <?php foreach ($logs as $log): ?>
                     <tr>
                         <td class="text-mono">#<?= e($log->id) ?></td>
                         <td class="text-mono">
-                            <div><?= e(\App\Core\View::formatLocal($log->createdAt, 'd.m.Y H:i:s.v')) ?></div>
-                            <small class="text-muted">UTC: <?= e($log->createdAt->format('Y-m-d H:i:s.v')) ?></small>
+                            <div><?= e(\App\Core\View::formatLocal($log->createdAt, 'd.m.Y H:i:s')) ?></div>
                         </td>
                         <td>
                             <?php if ($log->actorUsername !== null): ?>

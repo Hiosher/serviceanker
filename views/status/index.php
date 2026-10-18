@@ -27,12 +27,12 @@
             <?php endif; ?>
         </h1>
         <p class="text-muted" style="margin:0;font-size:0.95rem;">
-            Zentraler ITIL-Betriebszustand der IT- &amp; Unternehmensservices &bull; Stand: <?= e(\App\Core\View::formatLocal($lastUpdated, 'd.m.Y H:i:s')) ?> Uhr
+            Stand: <?= e(\App\Core\View::formatLocal($lastUpdated, 'd.m.Y H:i:s')) ?> Uhr
         </p>
 
         <?php if (!$isLoggedIn): ?>
             <div style="margin-top:1rem;">
-                <a href="/login" class="btn btn-outline btn-sm">🔐 Zum ServiceAnker Login</a>
+                <a href="/login" class="btn btn-outline btn-sm">Anmelden</a>
             </div>
         <?php endif; ?>
     </header>
@@ -42,7 +42,7 @@
         <section class="card mb-lg" style="border-left: 4px solid var(--color-warning, #f59e0b);">
             <div class="card-header">
                 <h2 style="font-size:1.2rem;display:flex;align-items:center;gap:0.5rem;">
-                    📢 Aktuelle Meldungen &amp; Wartungsarbeiten (<?= count($activeBroadcasts) ?>)
+                    Aktuelle Meldungen &amp; Wartungsarbeiten (<?= count($activeBroadcasts) ?>)
                 </h2>
             </div>
             <div class="form-stack">
@@ -60,8 +60,8 @@
                                     <span class="badge badge-neutral">Betrifft: <?= e($broadcast->serviceName) ?></span>
                                 <?php endif; ?>
                                 <?php if ($broadcast->pauseSla): ?>
-                                    <span class="badge badge-info" title="SLA-Fristen für Tickets sind während dieser Wartung eingefroren">
-                                        ⏸ SLA pausiert
+                                    <span class="badge badge-info" title="Frist pausiert">
+                                        Frist pausiert
                                     </span>
                                 <?php endif; ?>
                                 <h3 style="margin:0.5rem 0 0.25rem;font-size:1.15rem;"><?= e($broadcast->title) ?></h3>
@@ -91,7 +91,7 @@
                                     <input type="email" name="email" class="form-control form-control-sm" placeholder="Ihre E-Mail-Adresse..." required style="max-width:220px;">
                                 <?php endif; ?>
                                 <button type="submit" class="btn btn-primary btn-sm">
-                                    🔔 <?= $isLoggedIn ? 'Ich bin auch betroffen' : 'Mich benachrichtigen' ?>
+                                    <?= $isLoggedIn ? 'Ich bin auch betroffen' : 'Benachrichtigen' ?>
                                 </button>
                             </form>
                         </div>
@@ -105,10 +105,7 @@
     <section class="card mb-lg">
         <div class="card-header flex-between">
             <div>
-                <h2 style="font-size:1.2rem;margin:0;">Betriebszustand der Services (<?= count($services) ?>)</h2>
-                <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.88rem;">
-                    Status aller zentralen IT- &amp; Unternehmensanwendungen.
-                </p>
+                <h2 style="font-size:1.2rem;margin:0;">Systeme &amp; Dienste (<?= count($services) ?>)</h2>
             </div>
         </div>
 
@@ -116,9 +113,9 @@
             <table class="table">
                 <thead>
                     <tr>
-                        <th>Service</th>
+                        <th>Dienst</th>
                         <th>Zuständigkeit</th>
-                        <th>Verknüpftes CI</th>
+                        <th>Gerät / System</th>
                         <th style="text-align:right;">Status</th>
                     </tr>
                 </thead>

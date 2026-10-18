@@ -13,10 +13,10 @@ enum Urgency: string
     public function label(): string
     {
         return match ($this) {
-            self::LOW      => 'Niedrig (Kein Zeitdruck / Workaround vorhanden)',
-            self::MEDIUM   => 'Mittel (Normale Arbeit zeitnah beeinträchtigt)',
-            self::HIGH     => 'Hoch (Zeitkritischer Prozess blockiert)',
-            self::CRITICAL => 'Kritisch (Sofortige Wiederherstellung zwingend)',
+            self::LOW      => 'Niedrig',
+            self::MEDIUM   => 'Mittel',
+            self::HIGH     => 'Hoch',
+            self::CRITICAL => 'Kritisch',
         };
     }
 

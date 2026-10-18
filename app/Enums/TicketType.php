@@ -23,19 +23,19 @@ enum TicketType: string
     public function label(): string
     {
         return match ($this) {
-            self::INCIDENT        => 'Incident (Störung)',
-            self::SERVICE_REQUEST => 'Service Request (Anfrage)',
-            self::CHANGE          => 'Change (Infrastruktur-Änderung)',
-            self::PROBLEM         => 'Problem (Ursachenanalyse)',
+            self::INCIDENT        => 'Störung',
+            self::SERVICE_REQUEST => 'Anfrage',
+            self::CHANGE          => 'Änderung',
+            self::PROBLEM         => 'Problem',
         };
     }
 
     public function shortLabel(): string
     {
         return match ($this) {
-            self::INCIDENT        => 'Incident',
-            self::SERVICE_REQUEST => 'Service Request',
-            self::CHANGE          => 'Change',
+            self::INCIDENT        => 'Störung',
+            self::SERVICE_REQUEST => 'Anfrage',
+            self::CHANGE          => 'Änderung',
             self::PROBLEM         => 'Problem',
         };
     }
