@@ -22,7 +22,10 @@
         </div>
 
         <div class="form-group">
-            <label for="password">Passwort</label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+                <label for="password" style="margin-bottom: 0;">Passwort</label>
+                <a href="/password-reset" style="font-size: 0.82rem; color: var(--color-primary, #0284c7); text-decoration: none;">Passwort vergessen?</a>
+            </div>
             <input
                 type="password"
                 id="password"

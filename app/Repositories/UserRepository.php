@@ -367,6 +367,30 @@ class UserRepository
         }
     }
 
+    public function updatePassword(
+        int $userId,
+        string $passwordHash,
+        DateTimeImmutable $nowUtc,
+        bool $mustChangePassword = false
+    ): void {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `password_hash` = :password_hash,
+                `must_change_password` = :must_change_password,
+                `failed_login_attempts` = 0,
+                `locked_until` = NULL,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':password_hash'        => $passwordHash,
+            ':must_change_password' => $mustChangePassword ? 1 : 0,
+            ':updated_at'           => $timestamp,
+            ':id'                   => $userId,
+        ]);
+    }
+
     public function setUserActiveStatus(
         int $userId,
         bool $isActive,

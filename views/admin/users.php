@@ -137,6 +137,14 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                     <a href="/admin/users/<?= e($u->id) ?>/edit" class="btn btn-sm btn-outline">
                                         <?= svg_icon('edit') ?> Bearbeiten
                                     </a>
+                                    <?php if ($u->isActive && !$u->isManagedExternally()): ?>
+                                        <form method="post" action="/admin/users/<?= e($u->id) ?>/send-password-reset" style="display: inline-block;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline" title="Kennwortreset per Mail anstoßen" onclick="return confirm('Möchten Sie wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($u->email)) ?> senden?');">
+                                                <?= svg_icon('key') ?> Reset-Mail
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                     <?php if ($u->isActive): ?>
                                         <button type="button" class="btn btn-sm btn-outline text-danger" onclick="openDeactivateModal(<?= e($u->id) ?>, '<?= e(addslashes($u->fullName())) ?>')">
                                             <?= svg_icon('ban') ?> Deaktivieren

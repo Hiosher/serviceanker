@@ -1,0 +1,283 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\Env;
+use App\DTOs\EnqueueMailDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Exceptions\ValidationException;
+use App\Models\PasswordReset;
+use App\Models\User;
+use App\Repositories\PasswordResetRepository;
+use App\Repositories\SlaRepository;
+use App\Repositories\UserRepository;
+use PDO;
+use Throwable;
+
+class PasswordResetService
+{
+    private const TOKEN_VALIDITY_HOURS = 24;
+
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly UserRepository $userRepository,
+        private readonly PasswordResetRepository $passwordResetRepository,
+        private readonly SlaRepository $slaRepository,
+        private readonly AuditLoggerService $auditLogger,
+        private readonly ClockInterface $clock,
+    ) {}
+
+    /**
+     * Stößt einen Kennwort-Reset per E-Mail für einen Benutzer an.
+     * Kann durch einen Administrator oder im Self-Service initiiert werden.
+     *
+     * @return string Das rohe Einmal-Token (für Mail-Versand und Tests)
+     */
+    public function sendResetMail(
+        int $userId,
+        ?int $actorUserId = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): string {
+        $user = $this->userRepository->findById($userId);
+        if ($user === null) {
+            throw new ValidationException('Der angeforderte Benutzer wurde nicht gefunden.');
+        }
+
+        if (!$user->isActive) {
+            throw new ValidationException(
+                'Das Benutzerkonto ist deaktiviert. Es kann kein Kennwort-Reset durchgeführt werden.'
+            );
+        }
+
+        if ($user->isManagedExternally()) {
+            throw new ValidationException(
+                'Das Kennwort eines über ein externes Verzeichnis (LDAP) verwalteten Benutzers kann nicht per E-Mail zurückgesetzt werden.'
+            );
+        }
+
+        $email = trim($user->email);
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new ValidationException(
+                'Der Benutzer besitzt keine gültige E-Mail-Adresse für den Kennwort-Reset.'
+            );
+        }
+
+        $now = $this->clock->now();
+        $rawToken = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $rawToken);
+        $expiresAt = $now->modify('+' . self::TOKEN_VALIDITY_HOURS . ' hours');
+
+        $this->pdo->beginTransaction();
+        try {
+            // 1. Vorherige ungenutzte Tokens für diesen Benutzer ungültig machen
+            $this->passwordResetRepository->invalidatePendingForUser($user->id, $now);
+
+            // 2. Neues Token speichern
+            $this->passwordResetRepository->create(
+                userId:          $user->id,
+                tokenHash:       $tokenHash,
+                expiresAt:       $expiresAt,
+                createdByUserId: $actorUserId,
+                ipAddress:       $ipAddress,
+                userAgent:       $userAgent,
+                createdAt:       $now,
+            );
+
+            // 3. E-Mail asynchron in die Queue einreihen (Architekturregel 7)
+            $baseUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
+            $resetUrl = "{$baseUrl}/password-reset/{$rawToken}";
+
+            $subject = '[ServiceAnker] Zurücksetzen Ihres Kennworts';
+            $body = implode("\n", [
+                "Hallo {$user->fullName()},",
+                "",
+                "für Ihr Benutzerkonto bei ServiceAnker ({$user->username}) wurde das Zurücksetzen Ihres Kennworts angefordert.",
+                "",
+                "Bitte klicken Sie auf den folgenden Link, um ein neues Kennwort festzulegen:",
+                $resetUrl,
+                "",
+                "Hinweis: Dieser Link ist aus Sicherheitsgründen " . self::TOKEN_VALIDITY_HOURS . " Stunden gültig.",
+                "Falls Sie diese Anfrage nicht ausgelöst oder veranlasst haben, wenden Sie sich bitte an Ihren Administrator oder ignorieren Sie diese E-Mail. Ihr Kennwort bleibt unverändert.",
+                "",
+                "-- ",
+                "ServiceAnker IT Service Desk",
+            ]);
+
+            $messageId = sprintf('<password-reset-%d-%s@serviceanker.local>', $user->id, $now->format('U'));
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        null,
+                recipientEmail:  $user->email,
+                recipientName:   $user->fullName(),
+                subject:         $subject,
+                bodyText:        $body,
+                eventName:       'auth.password_reset',
+                messageIdHeader: $messageId,
+            ), $now);
+
+            // 4. Revisionssicheres Audit-Log (Architekturregel 5)
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'user',
+                entityId:    $user->id,
+                action:      'password_reset_mail_sent',
+                oldValues:   null,
+                newValues:   [
+                    'username'           => $user->username,
+                    'email'              => $user->email,
+                    'triggered_by_admin' => $actorUserId !== null,
+                    'expires_at'         => $expiresAt->format('Y-m-d H:i:s'),
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $rawToken;
+    }
+
+    /**
+     * Self-Service: Fordert einen Kennwort-Reset per Benutzername oder E-Mail an.
+     * Aus Sicherheitsgründen (User-Enumeration-Schutz) wird niemals preisgegeben,
+     * ob das Konto existiert.
+     */
+    public function requestSelfServiceReset(
+        string $identifier,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): void {
+        $identifier = trim($identifier);
+        if ($identifier === '') {
+            return;
+        }
+
+        $user = $this->userRepository->findByIdentifier($identifier);
+        if ($user === null || !$user->isActive || $user->isManagedExternally()) {
+            return;
+        }
+
+        $this->sendResetMail(
+            userId:      $user->id,
+            actorUserId: null,
+            ipAddress:   $ipAddress,
+            userAgent:   $userAgent
+        );
+    }
+
+    /**
+     * Verifiziert ein rohes Einmal-Token und gibt Token-Daten und Benutzer zurück.
+     *
+     * @return array{reset: PasswordReset, user: User}
+     */
+    public function verifyToken(string $rawToken): array
+    {
+        $rawToken = trim($rawToken);
+        if ($rawToken === '' || !preg_match('/^[a-f0-9]{64}$/', $rawToken)) {
+            throw new ValidationException('Der Link zum Zurücksetzen des Kennworts ist ungültig.');
+        }
+
+        $tokenHash = hash('sha256', $rawToken);
+        $now = $this->clock->now();
+
+        $reset = $this->passwordResetRepository->findValidByTokenHash($tokenHash, $now);
+        if ($reset === null) {
+            throw new ValidationException(
+                'Dieser Link zum Zurücksetzen des Kennworts ist ungültig oder bereits abgelaufen.'
+            );
+        }
+
+        $user = $this->userRepository->findById($reset->userId);
+        if ($user === null || !$user->isActive) {
+            throw new ValidationException(
+                'Das zugehörige Benutzerkonto ist nicht aktiv oder existiert nicht mehr.'
+            );
+        }
+
+        return [
+            'reset' => $reset,
+            'user'  => $user,
+        ];
+    }
+
+    /**
+     * Führt das eigentliche Zurücksetzen des Kennworts aus.
+     */
+    public function resetPassword(
+        string $rawToken,
+        string $newPassword,
+        string $passwordConfirmation,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): User {
+        if (strlen($newPassword) < 8) {
+            throw new ValidationException('Das neue Kennwort muss mindestens 8 Zeichen lang sein.', [
+                'password' => 'Mindestens 8 Zeichen erforderlich',
+            ]);
+        }
+
+        if ($newPassword !== $passwordConfirmation) {
+            throw new ValidationException('Die eingegebenen Kennwörter stimmen nicht überein.', [
+                'password_confirmation' => 'Kennwörter stimmen nicht überein',
+            ]);
+        }
+
+        $verified = $this->verifyToken($rawToken);
+        $reset = $verified['reset'];
+        $user = $verified['user'];
+        $now = $this->clock->now();
+
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+        $passwordHash = password_hash($newPassword, $algo);
+
+        $this->pdo->beginTransaction();
+        try {
+            // 1. Benutzer-Kennwort aktualisieren, Sperren aufheben und must_change_password zurücksetzen
+            $this->userRepository->updatePassword(
+                userId:             $user->id,
+                passwordHash:       $passwordHash,
+                nowUtc:             $now,
+                mustChangePassword: false
+            );
+
+            // 2. Token als verwendet markieren
+            $this->passwordResetRepository->markAsUsed($reset->id, $now);
+
+            // 3. Alle weiteren offenen Reset-Tokens des Benutzers invalidieren
+            $this->passwordResetRepository->invalidatePendingForUser($user->id, $now);
+
+            // 4. Revisionssicheres Audit-Log erfassen
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $user->id,
+                entityType:  'user',
+                entityId:    $user->id,
+                action:      'password_reset_completed',
+                oldValues:   null,
+                newValues:   [
+                    'username' => $user->username,
+                    'method'   => 'mail_token_reset',
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->userRepository->findById($user->id) ?? $user;
+    }
+}

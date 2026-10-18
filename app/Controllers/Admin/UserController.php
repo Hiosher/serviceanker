@@ -15,6 +15,7 @@ use App\Exceptions\ValidationException;
 use App\Repositories\RoleRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
+use App\Services\PasswordResetService;
 use App\Services\UserService;
 
 final readonly class UserController
@@ -24,6 +25,7 @@ final readonly class UserController
         private UserService $userService,
         private UserRepository $userRepository,
         private RoleRepository $roleRepository,
+        private ?PasswordResetService $passwordResetService = null,
     ) {}
 
     public function index(Request $request): void
@@ -179,6 +181,38 @@ final readonly class UserController
             Session::flash('success', $msg);
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/users');
+    }
+
+    public function sendPasswordResetMail(Request $request, string $id): void
+    {
+        $userId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        try {
+            $resetService = $this->passwordResetService ?? \App\Core\Container::getInstance()->get(PasswordResetService::class);
+            $resetService->sendResetMail(
+                userId:      $userId,
+                actorUserId: $actorUserId > 0 ? $actorUserId : null,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+
+            $targetUser = $this->userRepository->findById($userId);
+            $email = $targetUser ? $targetUser->email : 'den Benutzer';
+            Session::flash(
+                'success',
+                "Kennwort-Reset-E-Mail wurde erfolgreich an '{$email}' in die Versand-Warteschlange eingereiht."
+            );
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        $referer = (string) $request->server('HTTP_REFERER', '');
+        if ($referer !== '' && str_contains($referer, "/admin/users/{$userId}/edit")) {
+            Response::redirect("/admin/users/{$userId}/edit");
         }
 
         Response::redirect('/admin/users');

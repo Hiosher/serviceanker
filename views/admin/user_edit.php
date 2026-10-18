@@ -112,6 +112,18 @@
                         <span>Passwortänderung beim nächsten Anmelden erzwingen</span>
                     </label>
                 </div>
+
+                <?php if ($user->isActive): ?>
+                    <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px dashed var(--border-color); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                        <div>
+                            <strong style="display: block; font-size: 0.9rem;">Kennwortreset per E-Mail</strong>
+                            <span class="text-muted" style="font-size: 0.82rem;">Sendet dem Benutzer einen sicheren Einmal-Link an <strong><?= e($user->email) ?></strong> zur Kennwortvergabe (Gültigkeit: 24 Std.).</span>
+                        </div>
+                        <button type="submit" form="form-reset-password-mail" class="btn btn-outline btn-sm" onclick="return confirm('Möchten Sie wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($user->email)) ?> senden?');">
+                            <?= svg_icon('key') ?> Kennwortreset per Mail anstoßen
+                        </button>
+                    </div>
+                <?php endif; ?>
             <?php endif; ?>
         </fieldset>
 
@@ -120,4 +132,10 @@
             <button type="submit" class="btn btn-primary">Änderungen speichern</button>
         </div>
     </form>
+
+    <?php if (!$user->isManagedExternally() && $user->isActive): ?>
+        <form id="form-reset-password-mail" method="post" action="/admin/users/<?= e($user->id) ?>/send-password-reset" style="display: none;">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+        </form>
+    <?php endif; ?>
 </div>

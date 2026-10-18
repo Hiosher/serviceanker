@@ -21,16 +21,21 @@ use App\Controllers\CmdbController;
 use App\Controllers\DashboardController;
 use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
+use App\Controllers\PasswordResetController;
 use App\Controllers\ReportController;
 use App\Controllers\TicketController;
 use App\Middleware\AuthMiddleware;
 
 /** @var \App\Core\Router $router */
 
-// Öffentliche Routen (Login)
+// Öffentliche Routen (Login & Kennwortreset)
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
+$router->get('/password-reset', [PasswordResetController::class, 'showForgotPassword']);
+$router->post('/password-reset', [PasswordResetController::class, 'sendForgotPassword']);
+$router->get('/password-reset/{token}', [PasswordResetController::class, 'showResetPassword']);
+$router->post('/password-reset/{token}', [PasswordResetController::class, 'submitResetPassword']);
 
 // Geschützte Startseite (Dashboard)
 $router->get('/', [DashboardController::class, 'index'], [AuthMiddleware::class]);
@@ -116,6 +121,7 @@ $router->post('/admin/users', [UserController::class, 'store'], [AuthMiddleware:
 $router->get('/admin/users/{id}/edit', [UserController::class, 'edit'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/users/{id}/edit', [UserController::class, 'update'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/users/{id}/toggle-active', [UserController::class, 'toggleActive'], [AuthMiddleware::class, 'can:user.manage']);
+$router->post('/admin/users/{id}/send-password-reset', [UserController::class, 'sendPasswordResetMail'], [AuthMiddleware::class, 'can:user.manage']);
 
 // F-004: Rollen- & Berechtigungsverwaltung
 $router->get('/admin/roles', [RoleController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
