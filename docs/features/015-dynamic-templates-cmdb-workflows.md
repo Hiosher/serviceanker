@@ -1,6 +1,6 @@
 # [F-015] Dynamische Ticket-Vorlagen: Feldabhängigkeiten, CMDB-Integration & Bedingte Workflows
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management, Service Desk, Change Enablement, Service Configuration Management (CMDB)
 * **Verwandte Features:** F-001 (Ticket-Vorlagen), F-004 (Rollen & Genehmigungen), F-010 (Asset Tracking & CMDB)
 
@@ -159,10 +159,10 @@ DEALLOCATE PREPARE stmt;
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Bedingte Sichtbarkeit:** Feld B wird im Frontend nur angezeigt, wenn Feld A den definierten Wert hat.
-- [ ] **Pflichtfeldprüfung bei Abhängigkeit:** Wenn Feld B ausgeblendet ist, blockiert ein `required` nicht das Absenden; ist es eingeblendet, schlägt die Validierung bei leerem Wert an.
-- [ ] **CMDB-Lookup:** CIs vom Typ `software` werden im Dropdown zur Auswahl angeboten; der hinterlegte Dataowner wird sofort in das entsprechende Zusatzfeld übernommen.
-- [ ] **Asset-Verknüpfung:** Das ausgewählte CI ist nach dem Absenden automatisch in `ticket_asset_links` mit dem Ticket verknüpft.
-- [ ] **Transparenter Auto-Approval:** Erstellt der Dataowner selbst das Ticket, wird der Genehmigungsschritt als `approved` mit erklärendem Kommentar in `ticket_approvals` angelegt.
-- [ ] **Manuelle Freigabe:** Erstellt ein anderer Benutzer das Ticket, steht der Schritt auf `pending` und ist dem Dataowner zugewiesen.
-- [ ] **Audit-Sicherheit:** Alle Aktionen (Ticket-Erstellung, Auto-Approval, Asset-Link) erfolgen in einer atomaren DB-Transaktion und erzeugen lückenlose Audit-Logs.
+- [x] **Bedingte Sichtbarkeit:** Feld B wird im Frontend nur angezeigt, wenn Feld A den definierten Wert hat.
+- [x] **Pflichtfeldprüfung bei Abhängigkeit:** Wenn Feld B ausgeblendet ist, blockiert ein `required` nicht das Absenden; ist es eingeblendet, schlägt die Validierung bei leerem Wert an.
+- [x] **CMDB-Lookup:** CIs vom Typ `software` werden im Dropdown zur Auswahl angeboten; der hinterlegte Dataowner wird sofort in das entsprechende Zusatzfeld übernommen.
+- [x] **Asset-Verknüpfung:** Das ausgewählte CI ist nach dem Absenden automatisch in `ticket_asset_links` mit dem Ticket verknüpft.
+- [x] **Transparenter Auto-Approval:** Erstellt der Dataowner selbst das Ticket, wird der Genehmigungsschritt als `approved` mit erklärendem Kommentar in `ticket_approvals` angelegt.
+- [x] **Manuelle Freigabe:** Erstellt ein anderer Benutzer das Ticket, steht der Schritt auf `pending` und ist dem Dataowner zugewiesen.
+- [x] **Audit-Sicherheit:** Alle Aktionen (Ticket-Erstellung, Auto-Approval, Asset-Link) erfolgen in einer atomaren DB-Transaktion und erzeugen lückenlose Audit-Logs.

@@ -85,6 +85,10 @@ $router->post('/admin/cmdb/api-keys/{id}/delete', [CmdbApiKeyController::class, 
 // F-010 API: Authentifizierte REST-Schnittstelle für externe Scanner (Lansweeper, Intune, OCS)
 $router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest']);
 
+// F-015: CMDB Options & Attributes API für dynamische Formulare
+$router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class]);
+$router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class]);
+
 // Meilenstein 4: Wissensdatenbank (Knowledge Base)
 $router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class]);
 $router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work']);

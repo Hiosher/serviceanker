@@ -19,6 +19,7 @@ use App\DTOs\SlaMetricsDto;
 use App\DTOs\TicketFilterDto;
 use App\DTOs\TicketHeartbeatDto;
 use App\DTOs\TransferTicketServiceCenterDto;
+use App\Enums\CustomFieldType;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\UserRole;
@@ -37,6 +38,7 @@ use App\Models\TicketComment;
 use App\Models\TicketLock;
 use App\Models\TicketSubtask;
 use App\Models\User;
+use App\Repositories\CmdbRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\TicketRepository;
@@ -72,6 +74,8 @@ final readonly class TicketService
         private ClockInterface $clock,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
         private ?TicketTransferService $ticketTransferService = null,
+        private ?CmdbRepository $cmdbRepository = null,
+        private ?ApprovalWorkflowService $approvalWorkflowService = null,
     ) {}
 
     /**
@@ -412,6 +416,31 @@ final readonly class TicketService
                     uploadedByUserId: $dto->requesterId,
                     file:             $dto->attachment,
                     isInternal:       false,
+                );
+            }
+
+            // CMDB-Assets automatisch verknüpfen (F-015)
+            if ($this->cmdbRepository !== null) {
+                foreach ($catalogItem->formSchema as $field) {
+                    $fieldName = (string) ($field['name'] ?? $field['key'] ?? '');
+                    $fieldType = (string) ($field['type'] ?? '');
+                    if ($fieldType === CustomFieldType::CMDB_CI->value && !empty($validatedCustomFields[$fieldName])) {
+                        $ciId = (int) $validatedCustomFields[$fieldName];
+                        if ($ciId > 0) {
+                            $this->cmdbRepository->linkTicketToAsset($ticketId, $ciId, 'affected');
+                        }
+                    }
+                }
+            }
+
+            // Mehrstufige Genehmigungsworkflows initialisieren (F-015)
+            if ($this->approvalWorkflowService !== null) {
+                $this->approvalWorkflowService->initializeApprovalsForTicket(
+                    ticketId:         $ticketId,
+                    type:             TicketType::SERVICE_REQUEST,
+                    requiresApproval: $catalogItem->requiresApproval,
+                    catalogItem:      $catalogItem,
+                    customFields:     $validatedCustomFields,
                 );
             }
 

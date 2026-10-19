@@ -175,6 +175,7 @@ class ServiceCatalogRepository
                 `default_service_center_id`,
                 `keywords`,
                 `is_csat_enabled`,
+                `workflow_definition`,
                 `created_at`,
                 `updated_at`
             ) VALUES (
@@ -196,6 +197,7 @@ class ServiceCatalogRepository
                 :default_service_center_id,
                 :keywords,
                 :is_csat_enabled,
+                :workflow_definition,
                 :created_at,
                 :updated_at
             )
@@ -220,6 +222,7 @@ class ServiceCatalogRepository
             ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
+            ':workflow_definition'          => $item->workflowDefinition !== null ? json_encode($item->workflowDefinition, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
             ':created_at'                   => $item->createdAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
@@ -250,6 +253,7 @@ class ServiceCatalogRepository
                 `default_service_center_id`    = :default_service_center_id,
                 `keywords`                     = :keywords,
                 `is_csat_enabled`              = :is_csat_enabled,
+                `workflow_definition`          = :workflow_definition,
                 `updated_at`                   = :updated_at
             WHERE `id` = :id
         ");
@@ -274,6 +278,7 @@ class ServiceCatalogRepository
             ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
+            ':workflow_definition'          => $item->workflowDefinition !== null ? json_encode($item->workflowDefinition, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
     }
@@ -447,6 +452,10 @@ class ServiceCatalogRepository
             ? TicketType::tryFrom($row['template_type']) ?? TicketType::SERVICE_REQUEST
             : TicketType::SERVICE_REQUEST;
 
+        $workflowDefinition = isset($row['workflow_definition']) && is_string($row['workflow_definition']) && trim($row['workflow_definition']) !== ''
+            ? json_decode($row['workflow_definition'], true)
+            : (isset($row['workflow_definition']) && is_array($row['workflow_definition']) ? $row['workflow_definition'] : null);
+
         return new ServiceCatalogItem(
             id:                         (int) $row['id'],
             slug:                       (string) $row['slug'],
@@ -469,6 +478,7 @@ class ServiceCatalogRepository
             defaultServiceCenterId:     isset($row['default_service_center_id']) ? (int) $row['default_service_center_id'] : null,
             keywords:                   isset($row['keywords']) && is_string($row['keywords']) ? $row['keywords'] : null,
             isCsatEnabled:              (bool) ($row['is_csat_enabled'] ?? false),
+            workflowDefinition:         is_array($workflowDefinition) ? $workflowDefinition : null,
         );
     }
 

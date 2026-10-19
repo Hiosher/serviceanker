@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\DTOs\WorkflowStepDefinitionDto;
 use App\Enums\Impact;
 use App\Enums\Priority;
 use App\Enums\TicketType;
@@ -22,6 +23,7 @@ final readonly class ServiceCatalogItem
      *     placeholder?: string,
      *     maxLength?: int
      * }> $formSchema
+     * @param array<string, mixed>|null $workflowDefinition
      */
     public function __construct(
         public int $id,
@@ -45,5 +47,32 @@ final readonly class ServiceCatalogItem
         public ?int $defaultServiceCenterId = null,
         public ?string $keywords = null,
         public bool $isCsatEnabled = false,
+        public ?array $workflowDefinition = null,
     ) {}
+
+    /**
+     * @return list<WorkflowStepDefinitionDto>
+     */
+    public function getWorkflowSteps(): array
+    {
+        if ($this->workflowDefinition === null) {
+            return [];
+        }
+
+        $rawSteps = $this->workflowDefinition['steps'] ?? $this->workflowDefinition;
+        if (!is_array($rawSteps)) {
+            return [];
+        }
+
+        $steps = [];
+        foreach ($rawSteps as $step) {
+            if (is_array($step)) {
+                $steps[] = WorkflowStepDefinitionDto::fromArray($step);
+            }
+        }
+
+        usort($steps, fn(WorkflowStepDefinitionDto $a, WorkflowStepDefinitionDto $b): int => $a->stepNumber <=> $b->stepNumber);
+
+        return $steps;
+    }
 }

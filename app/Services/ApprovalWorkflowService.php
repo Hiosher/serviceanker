@@ -9,10 +9,13 @@ use App\DTOs\DecideApprovalDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\TicketType;
+use App\Enums\WorkflowApproverSource;
+use App\Enums\WorkflowConditionOperator;
 use App\Events\ApprovalRequestedEvent;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Models\ServiceCatalogItem;
 use App\Models\TicketApproval;
 use App\Repositories\CmdbRepository;
 use App\Repositories\TicketRepository;
@@ -32,9 +35,20 @@ final readonly class ApprovalWorkflowService
 
     /**
      * Erstellt die erforderlichen Genehmigungsschritte für ein Ticket.
+     * Unterstützt mehrstufige Genehmigungsketten, Bedingungen, Dataowner-Auflösung
+     * und transparente Auto-Approvals (F-015).
+     *
+     * @param array<string, mixed> $customFields
      */
-    public function initializeApprovalsForTicket(int $ticketId, TicketType $type, bool $requiresApproval = false): void
-    {
+    public function initializeApprovalsForTicket(
+        int $ticketId,
+        TicketType $type,
+        bool $requiresApproval = false,
+        ?ServiceCatalogItem $catalogItem = null,
+        array $customFields = [],
+    ): void {
+        $now = $this->clock->now();
+
         if ($type === TicketType::CHANGE) {
             // Mehrstufiges Change Enablement:
             // Stufe 1: Fachbereich / Teamlead
@@ -53,22 +67,158 @@ final readonly class ApprovalWorkflowService
                 roleSlug: 'approver',
                 status: ApprovalStatus::PENDING,
             );
-        } elseif ($type === TicketType::SERVICE_REQUEST && $requiresApproval) {
-            // Ein- oder mehrstufiger Service-Request Approval
-            $this->cmdbRepository->insertApproval(
-                ticketId: $ticketId,
-                stepNumber: 1,
-                approverId: null,
-                roleSlug: 'approver',
-                status: ApprovalStatus::PENDING,
-            );
+        } elseif ($type === TicketType::SERVICE_REQUEST) {
+            $ticket = $this->ticketRepository->findById($ticketId);
+
+            if ($catalogItem === null && $ticket?->catalogItemId !== null) {
+                $catalogItem = $this->ticketRepository->findCatalogItemById($ticket->catalogItemId);
+            }
+
+            if ($customFields === [] && $ticket?->customFields !== null) {
+                $customFields = $ticket->customFields;
+            }
+
+            $workflowSteps = $catalogItem?->getWorkflowSteps() ?? [];
+
+            if ($workflowSteps !== []) {
+                foreach ($workflowSteps as $step) {
+                    // 1. Bedingungsprüfung
+                    if ($step->condition !== null && is_array($step->condition)) {
+                        $condField    = (string) ($step->condition['field'] ?? '');
+                        $condOpRaw    = (string) ($step->condition['operator'] ?? 'equals');
+                        $condExpected = $step->condition['value'] ?? null;
+                        $condActual   = $customFields[$condField] ?? null;
+
+                        $operator = WorkflowConditionOperator::tryFrom($condOpRaw) ?? WorkflowConditionOperator::EQUALS;
+                        if (!$operator->evaluate($condActual, $condExpected)) {
+                            // Bedingung nicht erfüllt -> Schritt überspringen
+                            continue;
+                        }
+                    }
+
+                    // 2. Genehmiger-Ermittlung
+                    $approverId = null;
+                    $roleSlug   = $step->roleSlug ?? 'approver';
+
+                    if ($step->approverSource === WorkflowApproverSource::CI_OWNER) {
+                        $ciId = null;
+                        if ($step->sourceCiField !== null && isset($customFields[$step->sourceCiField])) {
+                            $ciId = $customFields[$step->sourceCiField];
+                        } elseif ($catalogItem !== null) {
+                            // Fallback: Erstes Feld vom Typ cmdb_ci suchen
+                            foreach ($catalogItem->formSchema as $fDef) {
+                                $ft = (string) ($fDef['type'] ?? 'text');
+                                if ($ft === 'cmdb_ci') {
+                                    $k = (string) ($fDef['name'] ?? $fDef['key'] ?? '');
+                                    if (isset($customFields[$k])) {
+                                        $ciId = $customFields[$k];
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        if ($ciId !== null && is_numeric($ciId) && (int) $ciId > 0) {
+                            $ci = $this->cmdbRepository->findById((int) $ciId);
+                            if ($ci !== null && $ci->ownerId !== null) {
+                                $approverId = $ci->ownerId;
+                            }
+                        }
+
+                        $roleSlug = $step->roleSlug ?? 'dataowner';
+                    } elseif ($step->approverSource === WorkflowApproverSource::USER) {
+                        $approverId = $step->userId;
+                    }
+
+                    // 3. Auto-Approval-Prüfung
+                    $isAutoApproved = false;
+                    if ($step->autoApproveIfRequester
+                        && $approverId !== null
+                        && $ticket !== null
+                        && $ticket->requesterId === $approverId
+                    ) {
+                        $isAutoApproved = true;
+                    }
+
+                    if ($isAutoApproved) {
+                        $approvalId = $this->cmdbRepository->insertApproval(
+                            ticketId:    $ticketId,
+                            stepNumber:  $step->stepNumber,
+                            approverId:  $approverId,
+                            roleSlug:    $roleSlug,
+                            status:      ApprovalStatus::PENDING,
+                        );
+
+                        $this->cmdbRepository->updateApprovalDecision(
+                            approvalId:   $approvalId,
+                            status:       ApprovalStatus::APPROVED,
+                            comment:      'Automatisch genehmigt: Ticketersteller ist verantwortlicher Dataowner.',
+                            approverId:   $approverId,
+                            decidedAtUtc: $now,
+                        );
+
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $ticket->requesterId,
+                            entityType:  'ticket_approval',
+                            entityId:    $approvalId,
+                            action:      'ticket_approval_auto_approved',
+                            oldValues:   null,
+                            newValues:   [
+                                'step_number' => $step->stepNumber,
+                                'approver_id' => $approverId,
+                                'reason'      => 'Ticketersteller ist verantwortlicher Dataowner.',
+                            ],
+                            ipAddress:   '127.0.0.1',
+                            userAgent:   'System/Workflow',
+                        ));
+                    } else {
+                        $approvalId = $this->cmdbRepository->insertApproval(
+                            ticketId:    $ticketId,
+                            stepNumber:  $step->stepNumber,
+                            approverId:  $approverId,
+                            roleSlug:    $roleSlug,
+                            status:      ApprovalStatus::PENDING,
+                        );
+
+                        if ($this->eventDispatcher !== null && $ticket !== null) {
+                            $approval = $this->cmdbRepository->findApprovalById($approvalId);
+                            if ($approval !== null) {
+                                $this->eventDispatcher->dispatch(new ApprovalRequestedEvent(
+                                    ticket:     $ticket,
+                                    approval:   $approval,
+                                    occurredAt: $now,
+                                ));
+                            }
+                        }
+                    }
+                }
+            } elseif ($requiresApproval || ($catalogItem !== null && $catalogItem->requiresApproval)) {
+                // Ein- oder mehrstufiger Standard Service-Request Approval
+                $approvalId = $this->cmdbRepository->insertApproval(
+                    ticketId:   $ticketId,
+                    stepNumber: 1,
+                    approverId: null,
+                    roleSlug:   'approver',
+                    status:     ApprovalStatus::PENDING,
+                );
+
+                if ($this->eventDispatcher !== null && $ticket !== null) {
+                    $approval = $this->cmdbRepository->findApprovalById($approvalId);
+                    if ($approval !== null) {
+                        $this->eventDispatcher->dispatch(new ApprovalRequestedEvent(
+                            ticket:     $ticket,
+                            approval:   $approval,
+                            occurredAt: $now,
+                        ));
+                    }
+                }
+            }
         }
 
-        if ($this->eventDispatcher !== null) {
+        if ($type === TicketType::CHANGE && $this->eventDispatcher !== null) {
             $approvals = $this->cmdbRepository->findApprovalsByTicketId($ticketId);
             $ticket = $this->ticketRepository->findById($ticketId);
             if ($ticket !== null) {
-                $now = $this->clock->now();
                 foreach ($approvals as $approval) {
                     if ($approval->status === ApprovalStatus::PENDING) {
                         $this->eventDispatcher->dispatch(new ApprovalRequestedEvent(
@@ -93,8 +243,10 @@ final readonly class ApprovalWorkflowService
             throw new ValidationException('Dieser Genehmigungsschritt wurde bereits entschieden.');
         }
 
-        // Berechtigungsprüfung: Benutzer muss die geforderte Rolle besitzen oder Admin sein
-        if ($dto->userRoleSlug !== 'admin' && $dto->userRoleSlug !== $approval->roleSlug) {
+        // Berechtigungsprüfung: Benutzer muss die geforderte Rolle besitzen, Admin sein,
+        // oder der explizit zugewiesene Genehmiger (z. B. Dataowner) sein
+        $isAssignedApprover = ($approval->approverId !== null && $approval->approverId === $dto->userId);
+        if ($dto->userRoleSlug !== 'admin' && $dto->userRoleSlug !== $approval->roleSlug && !$isAssignedApprover) {
             throw new AuthorizationException(
                 "Sie besitzen nicht die erforderliche Rolle ({$approval->roleSlug}) für diese Freigabe."
             );

@@ -243,4 +243,54 @@ final readonly class CmdbController
             'ciStatuses'    => CiStatus::cases(),
         ]);
     }
+
+    /**
+     * Liefert schlanke Liste aller aktiven CIs (F-015).
+     * GET /api/cmdb/options?type={software|server|...}
+     */
+    public function options(Request $request): void
+    {
+        $typeRaw = trim((string) $request->input('type', ''));
+        $type = $typeRaw !== '' ? CiType::tryFrom($typeRaw) : null;
+
+        $cis = $this->cmdbService->getAllCis($type, CiStatus::OPERATIONAL);
+
+        $data = array_map(fn($ci): array => [
+            'id'        => $ci->id,
+            'ci_number' => $ci->ciNumber,
+            'name'      => $ci->name,
+            'asset_tag' => $ci->assetTag,
+            'type'      => $ci->type->value,
+        ], $cis);
+
+        Response::jsonSuccess($data);
+    }
+
+    /**
+     * Liefert Details für Auto-Fill eines gewählten CIs (F-015).
+     * GET /api/cmdb/{id}/attributes
+     */
+    public function attributes(Request $request, string|int $id): void
+    {
+        $ciId = (int) $id;
+        $ci = $this->cmdbService->getCiById($ciId);
+
+        if ($ci === null) {
+            Response::jsonError("Configuration Item #{$ciId} wurde nicht gefunden.", 404);
+            return;
+        }
+
+        Response::jsonSuccess([
+            'id'         => $ci->id,
+            'ci_number'  => $ci->ciNumber,
+            'name'       => $ci->name,
+            'type'       => $ci->type->value,
+            'owner_id'   => $ci->ownerId,
+            'owner_name' => $ci->ownerName,
+            'location'   => $ci->location,
+            'ip_address' => $ci->ipAddress,
+            'asset_tag'  => $ci->assetTag,
+            'attributes' => $ci->attributes,
+        ]);
+    }
 }

@@ -935,6 +935,10 @@ class TicketRepository
             ? TicketType::tryFrom($row['template_type']) ?? TicketType::SERVICE_REQUEST
             : TicketType::SERVICE_REQUEST;
 
+        $workflowDefinition = isset($row['workflow_definition']) && is_string($row['workflow_definition']) && trim($row['workflow_definition']) !== ''
+            ? json_decode($row['workflow_definition'], true)
+            : (isset($row['workflow_definition']) && is_array($row['workflow_definition']) ? $row['workflow_definition'] : null);
+
         return new ServiceCatalogItem(
             id:                         (int) $row['id'],
             slug:                       (string) $row['slug'],
@@ -955,6 +959,9 @@ class TicketRepository
             isPublic:                   isset($row['is_public']) ? (bool) $row['is_public'] : true,
             sortOrder:                  isset($row['sort_order']) ? (int) $row['sort_order'] : 100,
             defaultServiceCenterId:     isset($row['default_service_center_id']) ? (int) $row['default_service_center_id'] : null,
+            keywords:                   isset($row['keywords']) && is_string($row['keywords']) ? $row['keywords'] : null,
+            isCsatEnabled:              (bool) ($row['is_csat_enabled'] ?? false),
+            workflowDefinition:         is_array($workflowDefinition) ? $workflowDefinition : null,
         );
     }
 

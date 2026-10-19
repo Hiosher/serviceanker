@@ -47,6 +47,7 @@ final readonly class TemplateApiController
                 'is_active'                    => $template->isActive,
                 'sort_order'                   => $template->sortOrder,
                 'default_service_center_id'    => $template->defaultServiceCenterId,
+                'workflow_definition'          => $template->workflowDefinition,
             ]);
         } catch (NotFoundException $e) {
             Response::jsonError($e->getMessage(), 404);

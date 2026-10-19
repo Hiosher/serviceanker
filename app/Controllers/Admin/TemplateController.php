@@ -240,6 +240,17 @@ final readonly class TemplateController
         $defaultTitlePrefix = $request->input('default_title_prefix');
         $defaultDesc = $request->input('default_description_template');
 
+        $workflowDefinition = null;
+        $rawWorkflowJson = $request->input('workflow_definition_json');
+        if (is_string($rawWorkflowJson) && trim($rawWorkflowJson) !== '') {
+            $decodedWf = json_decode($rawWorkflowJson, true);
+            if (is_array($decodedWf)) {
+                $workflowDefinition = $decodedWf;
+            }
+        } elseif (is_array($request->input('workflow_definition'))) {
+            $workflowDefinition = $request->input('workflow_definition');
+        }
+
         return new SaveTicketTemplateDto(
             name:                       (string) $request->input('name', ''),
             slug:                       (string) $request->input('slug', ''),
@@ -257,6 +268,7 @@ final readonly class TemplateController
             defaultServiceCenterId:     $request->input('default_service_center_id') ? (int) $request->input('default_service_center_id') : null,
             keywords:                   is_string($request->input('keywords')) && trim((string) $request->input('keywords')) !== '' ? trim((string) $request->input('keywords')) : null,
             isCsatEnabled:              !empty($request->input('is_csat_enabled')),
+            workflowDefinition:         $workflowDefinition,
         );
     }
 }

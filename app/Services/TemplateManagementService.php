@@ -126,6 +126,7 @@ final readonly class TemplateManagementService
             defaultServiceCenterId:     $dto->defaultServiceCenterId,
             keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
             isCsatEnabled:              $dto->isCsatEnabled,
+            workflowDefinition:         $dto->workflowDefinition,
         );
 
         $this->pdo->beginTransaction();
@@ -154,6 +155,7 @@ final readonly class TemplateManagementService
                 defaultServiceCenterId:     $itemToInsert->defaultServiceCenterId,
                 keywords:                   $itemToInsert->keywords,
                 isCsatEnabled:              $itemToInsert->isCsatEnabled,
+                workflowDefinition:         $itemToInsert->workflowDefinition,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -229,6 +231,7 @@ final readonly class TemplateManagementService
             defaultServiceCenterId:     $dto->defaultServiceCenterId,
             keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
             isCsatEnabled:              $dto->isCsatEnabled,
+            workflowDefinition:         $dto->workflowDefinition,
         );
 
         $this->pdo->beginTransaction();
@@ -312,6 +315,9 @@ final readonly class TemplateManagementService
                 isPublic:                   $existing->isPublic,
                 sortOrder:                  $existing->sortOrder,
                 defaultServiceCenterId:     $existing->defaultServiceCenterId,
+                keywords:                   $existing->keywords,
+                isCsatEnabled:              $existing->isCsatEnabled,
+                workflowDefinition:         $existing->workflowDefinition,
             );
         } catch (Throwable $e) {
             $this->pdo->rollBack();
@@ -461,6 +467,7 @@ final readonly class TemplateManagementService
             'default_service_center_id'    => $item->defaultServiceCenterId,
             'keywords'                     => $item->keywords,
             'is_csat_enabled'              => $item->isCsatEnabled,
+            'workflow_definition'          => $item->workflowDefinition,
         ];
     }
 }

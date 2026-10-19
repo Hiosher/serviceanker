@@ -11,6 +11,7 @@ final readonly class SaveTicketTemplateDto
 {
     /**
      * @param list<CustomFieldDefinitionDto> $fields
+     * @param array<string, mixed>|null $workflowDefinition
      */
     public function __construct(
         public string $name,
@@ -29,5 +30,6 @@ final readonly class SaveTicketTemplateDto
         public ?int $defaultServiceCenterId = null,
         public ?string $keywords = null,
         public bool $isCsatEnabled = false,
+        public ?array $workflowDefinition = null,
     ) {}
 }
