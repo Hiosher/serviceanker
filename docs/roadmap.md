@@ -1,7 +1,7 @@
 # ServiceAnker – Produkt-Roadmap & Geplante Erweiterungen
 
 Dieses Dokument bildet die zentrale Übersicht über alle abgeschlossenen Meilensteine sowie geplante funktionale Erweiterungen von **ServiceAnker**.
-Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifikationsdokument unter [`docs/features/`](features/) detailliert ausgearbeitet und gegen die verbindlichen Architekturregeln aus `GEMINI.md` sowie [`docs/architecture_decisions.md`](architecture_decisions.md) geprüft.
+Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifikationsdokument unter [`docs/features/`](features/) detailliert ausgearbeitet und gegen die verbindlichen Architekturregeln [`docs/architecture_decisions.md`](architecture_decisions.md) geprüft.
 
 ---
 
