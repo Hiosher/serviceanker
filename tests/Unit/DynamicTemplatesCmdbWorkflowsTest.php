@@ -928,6 +928,8 @@ PHP;
         $sql = (string) file_get_contents($migrationFile);
         $this->assertStringContains('service_catalog_items', $sql, 'Migration targets service_catalog_items');
         $this->assertStringContains('workflow_definition', $sql, 'Migration adds workflow_definition');
+        $this->assertFalse(str_contains(strtoupper($sql), 'ADD COLUMN IF NOT EXISTS'), 'Migration does not use invalid MySQL syntax ADD COLUMN IF NOT EXISTS');
+        $this->assertStringContains('information_schema.columns', $sql, 'Migration uses idempotent information_schema check');
     }
 
     private function createTicket(
