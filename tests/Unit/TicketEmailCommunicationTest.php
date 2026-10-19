@@ -90,6 +90,7 @@ final class TicketEmailCommunicationTest
         $this->testInboundReplyMatchingThreeTierPriority();
         $this->testInboundReplyFromRequesterAutoResumesSla();
         $this->testInboundReplyFromThirdPartyAutoResumesSla();
+        $this->testTicketRequesterEmailHydrationAndModel();
 
         echo "✅ [OK] TicketEmailCommunicationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -820,6 +821,70 @@ final class TicketEmailCommunicationTest
         $this->assertTrue($comments[0]->isEmail, 'Comment flagged as isEmail');
     }
 
+    public function testTicketRequesterEmailHydrationAndModel(): void
+    {
+        // 1. Ticket model retains requesterEmail
+        $sample = $this->createSampleTicket(80, requesterEmail: 'melder80@firma.de');
+        $this->assertSame('melder80@firma.de', $sample->requesterEmail, 'Ticket exposes requesterEmail');
+
+        // 2. TicketRepository baseTicketSelectSql queries requester_email
+        $pdo = $this->createMockPdo();
+        $repo = new TicketRepository($pdo);
+        $refMethodSql = new \ReflectionMethod(TicketRepository::class, 'baseTicketSelectSql');
+        $refMethodSql->setAccessible(true);
+        $sql = (string) $refMethodSql->invoke($repo);
+        $this->assertTrue(str_contains($sql, 'requester_email'), 'baseTicketSelectSql must select requester_email');
+
+        // 3. TicketRepository hydrateTicket hydrates requester_email correctly
+        $refMethodHydrate = new \ReflectionMethod(TicketRepository::class, 'hydrateTicket');
+        $refMethodHydrate->setAccessible(true);
+        $nowStr = '2026-10-17 12:00:00';
+        $row = [
+            'id'                     => 88,
+            'ticket_number'          => 'INC-2026-00088',
+            'type'                   => 'incident',
+            'catalog_item_id'        => null,
+            'catalog_item_name'      => null,
+            'requester_id'           => 1,
+            'requester_name'         => 'Erika Mustermann',
+            'requester_department'   => 'Vertrieb',
+            'requester_email'        => 'erika.mustermann@firma.de',
+            'assigned_agent_id'      => null,
+            'assigned_agent_name'    => null,
+            'master_ticket_id'       => null,
+            'title'                  => 'Drucker offline',
+            'description'            => 'Drucker reagiert nicht',
+            'category'               => 'Hardware',
+            'status'                 => 'new',
+            'impact'                 => 'low',
+            'urgency'                => 'low',
+            'priority'               => 'p4_low',
+            'custom_fields'          => null,
+            'resolution_summary'     => null,
+            'version'                => 1,
+            'resolved_at'            => null,
+            'closed_at'              => null,
+            'created_at'             => $nowStr,
+            'updated_at'             => $nowStr,
+            'sla_profile_id'         => null,
+            'sla_profile_name'       => null,
+            'first_response_due_at'  => null,
+            'first_responded_at'     => null,
+            'resolution_due_at'      => null,
+            'sla_paused_seconds'     => 0,
+            'sla_warning_sent_at'    => null,
+            'sla_breached_at'        => null,
+            'external_message_id'    => null,
+            'service_center_id'      => 1,
+            'service_center_name'    => 'IT Operations',
+            'external_alarm_id'      => null,
+        ];
+
+        /** @var Ticket $hydrated */
+        $hydrated = $refMethodHydrate->invoke($repo, $row);
+        $this->assertSame('erika.mustermann@firma.de', $hydrated->requesterEmail, 'Hydrated Ticket must have requesterEmail');
+    }
+
     // =========================================================================
     // Hilfsmethoden & Test-Doubles
     // =========================================================================
@@ -881,6 +946,7 @@ final class TicketEmailCommunicationTest
             serviceCenterId:     $serviceCenterId,
             serviceCenterName:   $serviceCenterId === 2 ? 'Personalwesen & HR' : 'IT Operations',
             externalAlarmId:     null,
+            requesterEmail:      $requesterEmail,
         );
     }
 
@@ -977,6 +1043,7 @@ final class TicketEmailCommunicationTest
                     serviceCenterId:     $t->serviceCenterId,
                     serviceCenterName:   $t->serviceCenterName,
                     externalAlarmId:     $t->externalAlarmId,
+                    requesterEmail:      $t->requesterEmail,
                 );
                 return true;
             }

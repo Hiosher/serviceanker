@@ -908,6 +908,7 @@ class TicketRepository
                 sc.`name` AS `service_center_name`,
                 CONCAT(req.`first_name`, ' ', req.`last_name`) AS `requester_name`,
                 req.`department` AS `requester_department`,
+                req.`email` AS `requester_email`,
                 CASE
                     WHEN ag.`id` IS NOT NULL THEN CONCAT(ag.`first_name`, ' ', ag.`last_name`)
                     ELSE NULL
@@ -1018,6 +1019,7 @@ class TicketRepository
             serviceCenterId:     isset($row['service_center_id']) ? (int) $row['service_center_id'] : 1,
             serviceCenterName:   isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
             externalAlarmId:     isset($row['external_alarm_id']) ? (string) $row['external_alarm_id'] : null,
+            requesterEmail:      isset($row['requester_email']) ? (string) $row['requester_email'] : null,
         );
     }
 

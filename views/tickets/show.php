@@ -232,7 +232,7 @@ if ($catalogItem !== null) {
                                 <div style="display:flex;gap:1.5rem;margin-bottom:0.5rem;">
                                     <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
                                         <input type="radio" name="recipient_type" value="requester" checked onchange="toggleRecipientType(this.value)">
-                                        <span>Melder (<?= e($ticket->requesterEmail) ?>)</span>
+                                        <span>Melder (<?= e($ticket->requesterEmail ?? '') ?>)</span>
                                     </label>
                                     <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
                                         <input type="radio" name="recipient_type" value="third_party" onchange="toggleRecipientType(this.value)">
@@ -241,7 +241,7 @@ if ($catalogItem !== null) {
                                 </div>
 
                                 <div id="email-requester-display" style="font-size:0.85rem;color:var(--text-muted);">
-                                    <input type="hidden" id="recipient-email-requester" name="recipient_email" value="<?= e($ticket->requesterEmail) ?>">
+                                    <input type="hidden" id="recipient-email-requester" name="recipient_email" value="<?= e($ticket->requesterEmail ?? '') ?>">
                                     <input type="hidden" id="recipient-name-requester" name="recipient_name" value="<?= e($ticket->requesterName) ?>">
                                 </div>
 
