@@ -542,7 +542,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         <select id="rule-match-catalog" name="match_catalog_slug" class="form-control">
                             <option value="">-- Keine Einschränkung --</option>
                             <?php foreach ($catalogItems as $ci): ?>
-                                <option value="<?= e($ci->slug) ?>"><?= e($ci->title) ?> (<?= e($ci->slug) ?>)</option>
+                                <option value="<?= e($ci->slug) ?>"><?= e($ci->name) ?> (<?= e($ci->slug) ?>)</option>
                             <?php endforeach; ?>
                         </select>
                     </div>
