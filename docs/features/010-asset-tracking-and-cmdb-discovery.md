@@ -2,7 +2,7 @@
 
 * **Status:** ✅ Umgesetzt
 * **ITIL v4 Practice:** Service Configuration Management (CMDB), IT Asset Management (ITAM)
-* **Verwandte Features:** [`M4 (CMDB & Approvals)`](database/migrations/004_create_cmdb_and_approvals.sql), [`F-004 (Rollenverwaltung)`](004-user-role-permission-management.md)
+* **Verwandte Features:** [`M4 (CMDB & Approvals)`](../../database/migrations/004_create_cmdb_and_approvals.sql), [`F-004 (Rollenverwaltung)`](004-user-role-permission-management.md)
 
 ---
 

@@ -2,7 +2,7 @@
 
 * **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Incident Management, Continual Improvement
-* **Verwandte Features:** [`M3 (Routing & SLA)`](database/migrations/003_create_sla_and_holidays.sql), [`F-002 (Service-Center)`](002-service-centers-esm.md)
+* **Verwandte Features:** [`M3 (Routing & SLA)`](../../database/migrations/003_create_sla_and_holidays.sql), [`F-002 (Service-Center)`](002-service-centers-esm.md)
 
 ---
 

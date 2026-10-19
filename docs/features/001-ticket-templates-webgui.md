@@ -2,7 +2,7 @@
 
 * **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management & Incident Management
-* **Verwandte Features:** [`F-002 (Multi-Service-Center)`](docs/features/002-service-centers-esm.md)
+* **Verwandte Features:** [`F-002 (Multi-Service-Center)`](002-service-centers-esm.md)
 
 ---
 

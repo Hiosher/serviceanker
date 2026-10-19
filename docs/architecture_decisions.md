@@ -149,7 +149,7 @@ Die Hintergrundprozesse (SLA-Überwachung, IMAP-Ingest, SMTP-Queue, DSGVO-Pseudo
 
 ## 10. GUI Design- & Gestaltungsregeln
 
-Die Benutzeroberfläche folgt den in [`docs/gui_guidelines.md`]($(PROJECT_ROOT)/docs/gui_guidelines.md) definierten Gestaltungs- und Usability-Richtlinien:
+Die Benutzeroberfläche folgt den in [`docs/gui_guidelines.md`](gui_guidelines.md) definierten Gestaltungs- und Usability-Richtlinien:
 * **Kein CSS- oder Icon-CDN:** Ausschließlich semantisches HTML5 und native CSS Custom Properties (`--bg-surface`, `--primary`, `--radius` etc.) zur Gewährleistung von Barrierefreiheit, Offline-Fähigkeit und vollständiger DSGVO-Konformität.
 * **Reduktion auf das Wesentliche:** Kurze, klare Überschriften (1–3 Wörter), keine redundanten Erklärabsätze unter Titeln, Verzicht auf offensichtliche Formular-Hilfetexte.
 * **Verbindliches Fachglossar:** Konsequente Verwendung von verständlichem Deutsch (z. B. Störung statt Incident, Anfrage statt Service Request, Frist statt SLA, Inventar statt CMDB).
@@ -162,15 +162,15 @@ Die Benutzeroberfläche folgt den in [`docs/gui_guidelines.md`]($(PROJECT_ROOT)/
 Der vertrauliche Umgang mit Drittsystem-Zugangsdaten, kryptografischen Schlüsseln und die Sicherstellung einer lückenlosen Transportverschlüsselung sind verbindliche Kernbestandteile der ServiceAnker-Architektur:
 
 * **Verschlüsselung sensibler Secrets (AES-256-GCM):**
-  Alle sensiblen Zugangsdaten (SMTP- und IMAP-Passwörter, LDAP-Bind-Passwörter, Microsoft 365 OAuth-Client-Secrets sowie private SSL/TLS-Schlüssel) dürfen **niemals im Klartext** in der Datenbank gespeichert werden. Sie müssen vor dem Persistieren über [`App\Core\Crypto::encrypt()`]($(PROJECT_ROOT)/app/Core/Crypto.php#L17) mit AES-256-GCM verschlüsselt werden.
+  Alle sensiblen Zugangsdaten (SMTP- und IMAP-Passwörter, LDAP-Bind-Passwörter, Microsoft 365 OAuth-Client-Secrets sowie private SSL/TLS-Schlüssel) dürfen **niemals im Klartext** in der Datenbank gespeichert werden. Sie müssen vor dem Persistieren über [`App\Core\Crypto::encrypt()`](../app/Core/Crypto.php#L17) mit AES-256-GCM verschlüsselt werden.
 * **Verpflichtender kryptografischer `APP_KEY`:**
-  Der für `Crypto::encrypt()` und `decrypt()` genutzte `APP_KEY` muss mindestens 32 Bytes (256 Bit Entropie) aufweisen. Ein statischer Default-Schlüssel ist in Nicht-Local-Umgebungen (`production`, `staging`) strikt verboten – [`Crypto::resolveKey()`]($(PROJECT_ROOT)/app/Core/Crypto.php#L83) bricht bei fehlendem Schlüssel mit einer `RuntimeException` ab.
+  Der für `Crypto::encrypt()` und `decrypt()` genutzte `APP_KEY` muss mindestens 32 Bytes (256 Bit Entropie) aufweisen. Ein statischer Default-Schlüssel ist in Nicht-Local-Umgebungen (`production`, `staging`) strikt verboten – [`Crypto::resolveKey()`](../app/Core/Crypto.php#L83) bricht bei fehlendem Schlüssel mit einer `RuntimeException` ab.
 * **Kryptografisches Token-Hashing (Einmal-Tokens):**
   Sicherheitsrelevante Einmal-Tokens (Passwort-Reset-Tokens, CSAT-Feedback-Links, CMDB-API-Keys, Inbound-Webhook-Monitoring-Tokens) werden niemals im Klartext in der Datenbank gespeichert. In der Datenbank liegt ausnahmslos der SHA-256-Hash (`hash('sha256', $token)`) des Tokens vor.
 * **Transportverschlüsselung & HTTPS-Erzwingung (HSTS):**
   * Das Einbinden von SSL/TLS-Zertifikaten (PEM) erfordert zwingend einen kryptografischen Schlüsselabgleich (`openssl_x509_check_private_key()`) vor dem Speichern, um versehentliche Fehlkonfigurationen auszuschließen.
   * Private Schlüsseldateien im Dateisystem (`storage/ssl/privkey.pem`) müssen mit den restriktiven Dateirechten `0600` geschützt werden.
-  * Bei aktiver HTTPS-Erzwingung leitet [`HttpsEnforcementMiddleware`]($(PROJECT_ROOT)/app/Middleware/HttpsEnforcementMiddleware.php) alle unverschlüsselten HTTP-Anfragen per HTTP 301 Permanent Redirect auf HTTPS um und sendet den HSTS-Header (`Strict-Transport-Security: max-age=...; includeSubDomains`).
+  * Bei aktiver HTTPS-Erzwingung leitet [`HttpsEnforcementMiddleware`](../app/Middleware/HttpsEnforcementMiddleware.php) alle unverschlüsselten HTTP-Anfragen per HTTP 301 Permanent Redirect auf HTTPS um und sendet den HSTS-Header (`Strict-Transport-Security: max-age=...; includeSubDomains`).
   * Die HTTPS-Erzwingung darf nur aktivierbar sein, wenn ein gültiges, nicht-abgelaufenes Zertifikat hinterlegt ist. Beim Entfernen des Zertifikats wird die Erzwingung automatisch deaktiviert, um Denial-of-Service / Lockout zu verhindern.
 
 
