@@ -1,5 +1,10 @@
 # ServiceAnker – Schnellstart & Deployment (Docker)
 
+#### Projektübersicht  
+Dieses Projekt implementiert ein ITSM/CMDB-System mit Fokus auf **Sicherheit**, **Offenheit** und **Skalierbarkeit**. Es basiert auf einer strikten Architektur, die durch die Dokumentation in `docs/specifications_v3.md` und `docs/architecture_decisions.md` definiert ist
+
+---
+
 ## 1. Systemvoraussetzungen
 
 Bevor Sie das Deployment starten, stellen Sie sicher, dass die Voraussetzungen für Ihr Betriebssystem erfüllt sind:
@@ -27,7 +32,7 @@ Bevor Sie das Deployment starten, stellen Sie sicher, dass die Voraussetzungen f
 ```
 
 ### Windows (Eingabeaufforderung / PowerShell / Explorer):
-* **Per Doppelklick:** Einfach [`deploy.bat`](deploy.bat) im Datei-Explorer doppelklicken.
+* **Per Doppelklick:** Einfach `deploy.bat` im Datei-Explorer doppelklicken.
 * **Oder im Terminal:**
   ```powershell
   .\deploy.ps1
@@ -84,3 +89,31 @@ docker compose logs -f app worker
 docker compose exec app php cli/migrate.php
 docker compose exec app php cli/seed.php
 ```
+
+---
+
+#### Technische Architektur  
+- **Backend:** PHP 8.2+ mit strikter Typisierung, PSR-Standards und einer MVC-Architektur mit eigenständigem Service-Layer.  
+- **Datenbank:** MySQL 8.x (InnoDB-Engine, JSON-Spalten für flexible Formulare, Fulltext-Indizes).  
+- **Frontend:** HTML5, CSS (Custom Properties), Vanilla JS (ES6+) und Fetch API für Echtzeit-Interaktionen.  
+- **Infrastruktur:** CLI-basierte PHP-Worker für SLA-Überwachung, E-Mail-Ingest (IMAP) und asynchronen E-Mail-Versand über eine SMTP-Queue.  
+
+---
+
+#### Sicherheitskonzepte  
+- **Dateispeicherung:** Dateien werden außerhalb des `public/`-Webroots unter einem zufälligen UUID-Dateinamen gespeichert. Der Original-Name wird nur in der Datenbank gehalten.  
+- **Controller-basierte Abrufe:** Dateien werden über authentifizierte Controller-Endpoints mit sicheren Headern (`Content-Disposition`, `X-Content-Type-Options: nosniff`) abgerufen.  
+- **XSS-Schutz:** Dynamische Ausgaben in HTML-Templates werden zentral über `e($value)` escaped (`htmlspecialchars`). Für JavaScript-Kontext wird `json_encode` mit Flags verwendet.  
+- **DSGVO-Konformität:** Automatisierte Pseudonymisierungs-Routinen für Altdaten.  
+
+---
+
+#### Meilensteine & Features  
+- **Compliance-Basis:** Relationales MySQL-Schema (3NF), Authentifizierung, RBAC-Rollenmodell (*Requester, Agent, Admin*) und zentraler Router.  
+- **Enterprise-Funktionen:** Echtzeit-KPI-Dashboards (MTTR, SLA-Erfüllungsgrad), Revisor-Ansicht (Read-Only) und Berichte in PDF/CSV.  
+- **Architektur:** Strikte Trennung von Models, Repositories und Services.  
+
+---
+
+#### Hinweise  
+- **Zukünftige Erweiterungen:** Durch die modulare Architektur und den Einsatz von PHP-Workers ist Skalierbarkeit gewährleistet.  
