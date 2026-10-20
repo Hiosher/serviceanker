@@ -19,6 +19,10 @@
     box-sizing: border-box;
 }
 
+html {
+    height: 100%;
+}
+
 body {
     margin: 0;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -74,9 +78,12 @@ body {
 /* App Layout */
 .layout-app {
     display: grid;
-    grid-template-columns: 260px 1fr;
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     height: 100vh;
     height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
     overflow: hidden;
 }
 
@@ -87,6 +94,8 @@ body {
     flex-direction: column;
     padding: 1.25rem;
     height: 100%;
+    min-height: 0;
+    max-height: 100%;
     overflow: hidden;
 }
 
@@ -123,7 +132,7 @@ body {
 }
 
 .sidebar-nav {
-    flex: 1;
+    flex: 1 1 0%;
     min-height: 0;
     margin-top: 1rem;
     display: flex;
@@ -231,7 +240,9 @@ body {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
     height: 100%;
+    max-height: 100%;
     overflow: hidden;
 }
 
@@ -276,17 +287,21 @@ body {
 }
 
 .app-scroll-area {
-    flex: 1;
+    flex: 1 1 0%;
     min-height: 0;
+    height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     width: 100%;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
 }
 
 .app-content {
     padding: 1.75rem;
     max-width: 1440px;
     width: 100%;
+    box-sizing: border-box;
 }
 
 /* Grids & Utilities */
