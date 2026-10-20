@@ -38,10 +38,12 @@ $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
             </div>
         </header>
 
-        <main class="app-content">
-            <?php require dirname(__DIR__) . '/partials/flash_messages.php'; ?>
-            <?= $content ?>
-        </main>
+        <div class="app-scroll-area">
+            <main class="app-content">
+                <?php require dirname(__DIR__) . '/partials/flash_messages.php'; ?>
+                <?= $content ?>
+            </main>
+        </div>
     </div>
 
     <script type="module" src="/assets/js/app.js"></script>
