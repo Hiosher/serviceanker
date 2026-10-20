@@ -31,7 +31,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
             <h2>Stammdaten der Stelle</h2>
         </div>
         <form method="POST" action="/irm/positions/<?= e($position->id) ?>" style="padding: 1.25rem;">
-            <?= \App\Core\CsrfMiddleware::field() ?>
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div style="margin-bottom: 1rem;">
                 <label for="name" class="stat-label">Bezeichnung</label>
                 <input type="text" id="name" name="name" class="input" value="<?= e($position->name) ?>" required <?= !$canManage ? 'disabled' : '' ?>>
@@ -89,7 +89,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
         <?php if ($canManage): ?>
         <div style="padding: 1rem; border-bottom: 1px solid var(--border-color); background: var(--bg-body);">
             <form method="POST" action="/irm/positions/<?= e($position->id) ?>/assign" style="display: grid; grid-template-columns: 2fr 1fr 100px; gap: 0.5rem; align-items: end;">
-                <?= \App\Core\CsrfMiddleware::field() ?>
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div>
                     <label for="user_id" class="stat-label">Mitarbeiter zuweisen (Joiner)</label>
                     <select id="user_id" name="user_id" class="input" required>
@@ -165,7 +165,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
     </div>
 
     <form method="POST" action="/irm/positions/<?= e($position->id) ?>/sync-entitlements">
-        <?= \App\Core\CsrfMiddleware::field() ?>
+        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
         <div class="table-responsive">
             <table class="table table-hover">
                 <thead>

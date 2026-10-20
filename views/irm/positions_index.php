@@ -19,7 +19,7 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
     <?php if ($canManage): ?>
     <div style="padding: 1.25rem; border-bottom: 1px solid var(--border-color); background: var(--bg-body);">
         <form method="POST" action="/irm/positions" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 120px; gap: 0.75rem; align-items: end;">
-            <?= \App\Core\CsrfMiddleware::field() ?>
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div>
                 <label for="name" class="stat-label">Bezeichnung der Stelle</label>
                 <input type="text" id="name" name="name" class="input" placeholder="z. B. Senior Controller" required>

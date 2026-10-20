@@ -44,7 +44,7 @@ $canManage = \App\Core\Session::hasPermission('irm.entitlements.manage')
     <div style="padding: 1.25rem; border-bottom: 1px solid var(--border-color); background: #ffffff;">
         <h3 style="margin-top: 0; margin-bottom: 0.75rem; font-size: 0.95rem;">Neue Berechtigung erfassen</h3>
         <form method="POST" action="/irm/entitlements" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) 120px; gap: 0.75rem; align-items: end;">
-            <?= \App\Core\CsrfMiddleware::field() ?>
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div>
                 <label for="ci_id" class="stat-label">Anwendung / CI</label>
                 <select id="ci_id" name="ci_id" class="input" required>

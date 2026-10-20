@@ -65,6 +65,7 @@ use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 Autoloader::register(dirname(__DIR__, 2));
+require_once dirname(__DIR__, 2) . '/app/Core/View.php';
 
 if (!class_exists('Tests\Unit\MockIrmPdo')) {
     final class MockIrmPdo extends PDO
@@ -121,6 +122,7 @@ final class IdentityAndRightsManagementIrmTest
         $this->testCertificationCampaignCreationAndReviewDecisions();
         $this->testLifecycleWorkerDeprovisionsExpiredTemporaryEntitlements();
         $this->testMigrationFileSyntaxAndIntegrity();
+        $this->testIrmViewsRenderCleanly();
 
         echo "✅ [OK] IdentityAndRightsManagementIrmTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -812,6 +814,97 @@ final class IdentityAndRightsManagementIrmTest
 
         // Service Katalog Eintrag
         $this->assertTrue(str_contains($sql, 'irm-access-request'), 'Catalog item irm-access-request seeded');
+    }
+
+    private function testIrmViewsRenderCleanly(): void
+    {
+        $baseViewsDir = dirname(__DIR__, 2) . '/views/irm/';
+
+        // 1. request_index.php
+        $output = $this->renderTemplate($baseViewsDir . 'request_index.php', [
+            'userPositions'   => [],
+            'cis'             => [],
+            'allEntitlements' => [],
+            'allUsers'        => [],
+            'currentUserId'   => 1,
+        ]);
+        $this->assertTrue(str_contains($output, 'Berechtigung anfordern'), 'request_index renders title');
+        $this->assertTrue(str_contains($output, '_csrf_token'), 'request_index renders _csrf_token hidden input');
+
+        // 2. positions_index.php
+        $output = $this->renderTemplate($baseViewsDir . 'positions_index.php', [
+            'positions' => [],
+        ]);
+        $this->assertTrue(str_contains($output, 'Organisatorische Stellen'), 'positions_index renders');
+
+        // 3. positions_show.php
+        $pos = new OrgPosition(id: 1, name: 'IT Lead', code: 'POS-IT', description: null, department: 'IT', supervisorPositionId: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+        $output = $this->renderTemplate($baseViewsDir . 'positions_show.php', [
+            'position'         => $pos,
+            'allPositions'     => [],
+            'assignedUsers'    => [],
+            'sollEntitlements' => [],
+            'allEntitlements'  => [],
+            'allUsers'         => [],
+            'supervisor'       => null,
+        ]);
+        $this->assertTrue(str_contains($output, 'Stammdaten der Stelle'), 'positions_show renders');
+
+        // 4. entitlements_index.php
+        $output = $this->renderTemplate($baseViewsDir . 'entitlements_index.php', [
+            'entitlements'  => [],
+            'cis'           => [],
+            'selectedCiId'  => null,
+            'riskLevels'    => IrmRiskLevel::cases(),
+            'provTypes'     => IrmProvisioningType::cases(),
+        ]);
+        $this->assertTrue(str_contains($output, 'Berechtigungen an CIs'), 'entitlements_index renders');
+
+        // 5. my_access.php
+        $output = $this->renderTemplate($baseViewsDir . 'my_access.php', [
+            'userPositions'    => [],
+            'userEntitlements' => [],
+        ]);
+        $this->assertTrue(str_contains($output, 'Meine Stellen'), 'my_access renders');
+
+        // 6. team_access.php
+        $output = $this->renderTemplate($baseViewsDir . 'team_access.php', [
+            'teamMembers' => [],
+        ]);
+        $this->assertTrue(str_contains($output, 'Berechtigungs-Übersicht unterstellter Mitarbeiter'), 'team_access renders');
+
+        // 7. certification_index.php
+        $output = $this->renderTemplate($baseViewsDir . 'certification_index.php', [
+            'campaigns' => [],
+            'cis'       => [],
+            'users'     => [],
+        ]);
+        $this->assertTrue(str_contains($output, 'Rezertifizierungskampagnen'), 'certification_index renders');
+
+        // 8. certification_show.php
+        $camp = new IrmCertificationCampaign(id: 1, name: 'Q4 Review', ciId: 1, reviewerId: 1, deadline: '2026-12-01', status: IrmCampaignStatus::ACTIVE, createdAt: $this->clock->now());
+        $output = $this->renderTemplate($baseViewsDir . 'certification_show.php', [
+            'campaign'      => $camp,
+            'items'         => [],
+            'currentUserId' => 1,
+        ]);
+        $this->assertTrue(str_contains($output, 'Access Review: Q4 Review'), 'certification_show renders');
+
+        // 9. queue_index.php
+        $output = $this->renderTemplate($baseViewsDir . 'queue_index.php', [
+            'items'          => [],
+            'selectedStatus' => null,
+            'statuses'       => IrmQueueStatus::cases(),
+        ]);
+        $this->assertTrue(str_contains($output, 'Provisionierungs-Warteschlange'), 'queue_index renders');
+    }
+
+    private function renderTemplate(string $path, array $data): string
+    {
+        extract($data, EXTR_SKIP);
+        ob_start();
+        require $path;
+        return (string) ob_get_clean();
     }
 
     // =========================================================================

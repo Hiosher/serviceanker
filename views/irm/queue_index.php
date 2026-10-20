@@ -18,7 +18,7 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
         <div style="display: flex; gap: 0.5rem;">
             <?php if ($canManage): ?>
                 <form method="POST" action="/irm/queue/run-batch" style="display: inline;">
-                    <?= \App\Core\CsrfMiddleware::field() ?>
+                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <button type="submit" class="btn btn-sm btn-primary">Queue jetzt abarbeiten (CLI-Lauf)</button>
                 </form>
             <?php endif; ?>
@@ -93,7 +93,7 @@ $canManage = \App\Core\Session::hasPermission('irm.admin')
                             <td style="text-align: right;">
                                 <?php if ($canManage && ($item->status === \App\Enums\IrmQueueStatus::FAILED || $item->status === \App\Enums\IrmQueueStatus::PENDING)): ?>
                                     <form method="POST" action="/irm/queue/<?= e($item->id) ?>/retry" style="display: inline;">
-                                        <?= \App\Core\CsrfMiddleware::field() ?>
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <button type="submit" class="btn btn-xs btn-outline">Wiederholen</button>
                                     </form>
                                 <?php endif; ?>

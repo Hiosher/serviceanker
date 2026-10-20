@@ -16,7 +16,7 @@
     </div>
 
     <form method="POST" action="/irm/request" style="padding: 1.5rem;">
-        <?= \App\Core\CsrfMiddleware::field() ?>
+        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <!-- Schritt 1: Anwendung wählen -->
         <div style="margin-bottom: 1.25rem;">

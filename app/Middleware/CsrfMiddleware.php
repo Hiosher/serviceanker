@@ -32,4 +32,9 @@ final class CsrfMiddleware implements MiddlewareInterface
 
         return $next($request);
     }
+
+    public static function field(): string
+    {
+        return '<input type="hidden" name="_csrf_token" value="' . htmlspecialchars(Session::getCsrfToken(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
+    }
 }

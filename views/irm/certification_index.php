@@ -25,7 +25,7 @@ $canReview = \App\Core\Session::hasPermission('irm.certification.review')
     <div style="padding: 1.25rem; border-bottom: 1px solid var(--border-color); background: var(--bg-body);">
         <h3 style="margin-top: 0; margin-bottom: 0.75rem; font-size: 0.95rem;">Neue Rezertifizierungskampagne starten</h3>
         <form method="POST" action="/irm/certification" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 140px; gap: 0.75rem; align-items: end;">
-            <?= \App\Core\CsrfMiddleware::field() ?>
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div>
                 <label for="name" class="stat-label">Kampagnen-Name</label>
                 <input type="text" id="name" name="name" class="input" placeholder="z. B. Q4/2026 Access Review SAP" required>

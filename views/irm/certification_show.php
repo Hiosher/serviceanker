@@ -105,13 +105,13 @@ foreach ($items as $item) {
                                 <?php if ($canReview): ?>
                                     <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                            <?= \App\Core\CsrfMiddleware::field() ?>
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="confirmed">
                                             <button type="submit" class="btn btn-xs btn-success" title="Zugriff bestätigen">&check; Bestätigen</button>
                                         </form>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                            <?= \App\Core\CsrfMiddleware::field() ?>
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="revoked">
                                             <button type="submit" class="btn btn-xs btn-danger" title="Zugriff sofort entziehen">&cross; Entziehen</button>
@@ -179,13 +179,13 @@ foreach ($items as $item) {
                                 <?php if ($canReview): ?>
                                     <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                            <?= \App\Core\CsrfMiddleware::field() ?>
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="confirmed">
                                             <button type="submit" class="btn btn-xs btn-success">&check; Bestätigen</button>
                                         </form>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                            <?= \App\Core\CsrfMiddleware::field() ?>
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="revoked">
                                             <button type="submit" class="btn btn-xs btn-danger">&cross; Entziehen</button>
