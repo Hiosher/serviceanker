@@ -1,0 +1,1138 @@
+<?php
+declare(strict_types=1);
+
+namespace Database\Seeds;
+
+use PDO;
+
+/**
+ * ServiceAnker IRM Seeder (Feature 014: Identity & Rights Management)
+ *
+ * Idempotenter Seeder für alle Bereiche des IRM:
+ * 1. Organisatorische Stellen (Hierarchie & disziplinarische Vorgesetzte)
+ * 2. Mitarbeiter-Stellenzuordnungen (Primär- & Sekundärstellen/Vertretungen)
+ * 3. CMDB CIs mit IRM-Rollen (Fachverantwortlicher / Business Owner & Berechtigungsmanager)
+ * 4. Berechtigungen / Entitlements (unterschiedliche Risikostufen, LDAP- & Ticket-Bereitstellung)
+ * 5. Sollkonzept (Stellen-Berechtigungsmatrix)
+ * 6. Ist-Berechtigungen (stellenbasiert & befristete Sonderrechte / Exceptions)
+ * 7. Dual-Mode Provisionierungs-Queue (completed, pending, processing, failed mit Error-Log)
+ * 8. Rezertifizierungs-Kampagnen & Items (Access Reviews: aktiv & abgeschlossen)
+ */
+final class IrmSeeder
+{
+    /**
+     * Führt das Seeding aller IRM-Bereiche idempotent durch.
+     *
+     * @param PDO $pdo
+     * @param (callable(string): void)|null $logger
+     * @return array<string, int>
+     */
+    public static function run(PDO $pdo, ?callable $logger = null): array
+    {
+        $log = $logger ?? static function (string $msg): void {
+            echo $msg . PHP_EOL;
+        };
+
+        $stats = [
+            'positions'             => 0,
+            'user_positions'        => 0,
+            'cis_updated'           => 0,
+            'entitlements'          => 0,
+            'position_entitlements' => 0,
+            'user_entitlements'     => 0,
+            'queue_items'           => 0,
+            'campaigns'             => 0,
+            'campaign_items'        => 0,
+        ];
+
+        // --------------------------------------------------------------------
+        // 0. Vorbedingungen: Bestehende Benutzer laden
+        // --------------------------------------------------------------------
+        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+        if (empty($userMap)) {
+            $log("  [WARNUNG] Keine Benutzer in 'users' gefunden. Breche IRM-Seeding ab.");
+            return $stats;
+        }
+
+        $adminId     = isset($userMap['admin']) ? (int) $userMap['admin'] : (int) reset($userMap);
+        $teamleadId  = isset($userMap['teamlead']) ? (int) $userMap['teamlead'] : $adminId;
+        $agentId     = isset($userMap['agent']) ? (int) $userMap['agent'] : $adminId;
+        $approverId  = isset($userMap['approver']) ? (int) $userMap['approver'] : $adminId;
+        $requesterId = isset($userMap['requester']) ? (int) $userMap['requester'] : $adminId;
+        $revisorId   = isset($userMap['revisor']) ? (int) $userMap['revisor'] : $adminId;
+
+        // --------------------------------------------------------------------
+        // 1. Organisatorische Stellen (org_positions)
+        // --------------------------------------------------------------------
+        $positionsData = [
+            [
+                'code'        => 'POS-EXEC-CIO',
+                'name'        => 'Chief Information Officer (CIO)',
+                'department'  => 'IT-Governance & Platform',
+                'description' => 'Gesamtleitung der IT-Organisation, IT-Strategie und Informationssicherheit.',
+                'supervisor'  => null,
+            ],
+            [
+                'code'        => 'POS-IT-LEAD',
+                'name'        => 'Teamleiter IT Service Desk & Support',
+                'department'  => 'IT Service Desk (1st/2nd Level)',
+                'description' => 'Fachliche und disziplinarische Leitung des IT Service Desk und Incident Management.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+            [
+                'code'        => 'POS-IT-AGENT',
+                'name'        => 'IT Service Desk Specialist (1st/2nd Level)',
+                'department'  => 'IT Service Desk (1st/2nd Level)',
+                'description' => 'Bearbeitung von Service Requests, Störungsmeldungen und Berechtigungsaufträgen.',
+                'supervisor'  => 'POS-IT-LEAD',
+            ],
+            [
+                'code'        => 'POS-IT-ADMIN',
+                'name'        => 'Senior System- & Cloud-Administrator',
+                'department'  => 'IT-Infrastruktur & Platform',
+                'description' => 'Administration von Identitätsdiensten, Verzeichnisdiensten, Virtualisierung und Server-Infrastruktur.',
+                'supervisor'  => 'POS-IT-LEAD',
+            ],
+            [
+                'code'        => 'POS-FIN-HEAD',
+                'name'        => 'Leitung Finanzbuchhaltung & Controlling',
+                'department'  => 'Finanzbuchhaltung',
+                'description' => 'Verantwortung für Hauptbuchhaltung, Zahlungsverkehr, Monatsabschlüsse und IKS-Richtlinien.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+            [
+                'code'        => 'POS-FIN-ACC',
+                'name'        => 'Senior Financial Accountant (Hauptbuchhalter)',
+                'department'  => 'Finanzbuchhaltung',
+                'description' => 'Erfassung von Buchungsbelegen, Abstimmung von Sachkonten und Debitoren/Kreditoren-Pflege.',
+                'supervisor'  => 'POS-FIN-HEAD',
+            ],
+            [
+                'code'        => 'POS-FIN-CTRL',
+                'name'        => 'Financial Controller & Business Analyst',
+                'department'  => 'Finanzbuchhaltung',
+                'description' => 'Kostenstellen-Reporting, Budgetkontrolle, Abweichungsanalysen und Forecasts.',
+                'supervisor'  => 'POS-FIN-HEAD',
+            ],
+            [
+                'code'        => 'POS-HR-HEAD',
+                'name'        => 'Head of People & Culture (HR-Leitung)',
+                'department'  => 'Human Resources',
+                'description' => 'Gesamtverantwortung für Personalmanagement, Arbeitsverträge und People Operations.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+            [
+                'code'        => 'POS-HR-BP',
+                'name'        => 'HR Business Partner & Talent Manager',
+                'department'  => 'Human Resources',
+                'description' => 'Betreuung des Mitarbeiter-Lebenszyklus (Joiner/Mover/Leaver) und Personalverwaltung.',
+                'supervisor'  => 'POS-HR-HEAD',
+            ],
+            [
+                'code'        => 'POS-REV-AUD',
+                'name'        => 'IT-Compliance & Internal Auditor',
+                'department'  => 'Internal Audit & Compliance',
+                'description' => 'Unabhängige Prüfung von Zugriffsberechtigungen, SOX/TISAX/ISO 27001-Audits und Revisionsberichten.',
+                'supervisor'  => 'POS-EXEC-CIO',
+            ],
+        ];
+
+        // 1a. Stellen anlegen / sicherstellen
+        $stmtFindPos = $pdo->prepare("SELECT `id` FROM `org_positions` WHERE `code` = :code LIMIT 1");
+        $stmtInsertPos = $pdo->prepare("
+            INSERT INTO `org_positions` (`name`, `code`, `description`, `department`, `supervisor_position_id`, `is_active`, `created_at`)
+            VALUES (:name, :code, :description, :department, NULL, 1, CURRENT_TIMESTAMP)
+        ");
+
+        $posMap = [];
+        foreach ($positionsData as $p) {
+            $stmtFindPos->execute([':code' => $p['code']]);
+            $existingId = $stmtFindPos->fetchColumn();
+
+            if ($existingId !== false && $existingId !== null) {
+                $posMap[$p['code']] = (int) $existingId;
+            } else {
+                $stmtInsertPos->execute([
+                    ':name'        => $p['name'],
+                    ':code'        => $p['code'],
+                    ':description' => $p['description'],
+                    ':department'  => $p['department'],
+                ]);
+                $posMap[$p['code']] = (int) $pdo->lastInsertId();
+                $stats['positions']++;
+            }
+        }
+
+        // 1b. Vorgesetzten-Beziehungen (supervisor_position_id) aktualisieren
+        $stmtUpdateSup = $pdo->prepare("
+            UPDATE `org_positions`
+            SET `supervisor_position_id` = :sup_id
+            WHERE `id` = :pos_id
+        ");
+        foreach ($positionsData as $p) {
+            $posId = $posMap[$p['code']] ?? null;
+            $supId = $p['supervisor'] !== null && isset($posMap[$p['supervisor']]) ? $posMap[$p['supervisor']] : null;
+            if ($posId !== null) {
+                $stmtUpdateSup->execute([
+                    ':sup_id' => $supId,
+                    ':pos_id' => $posId,
+                ]);
+            }
+        }
+        $log("  [OK] " . count($posMap) . " organisatorische Stellen synchronisiert (Hierarchie verknüpft).");
+
+        // --------------------------------------------------------------------
+        // 2. Mitarbeiter-Stellenzuordnungen (user_positions)
+        // --------------------------------------------------------------------
+        $userPosAssignments = [
+            // Admin: Leitender Systemadministrator
+            [
+                'user_id'     => $adminId,
+                'pos_code'    => 'POS-IT-ADMIN',
+                'is_primary'  => 1,
+                'valid_from'  => '2025-01-01',
+                'valid_until' => null,
+            ],
+            // Teamlead: Teamleiter IT Service Desk
+            [
+                'user_id'     => $teamleadId,
+                'pos_code'    => 'POS-IT-LEAD',
+                'is_primary'  => 1,
+                'valid_from'  => '2025-01-01',
+                'valid_until' => null,
+            ],
+            // Agent: IT Support Specialist
+            [
+                'user_id'     => $agentId,
+                'pos_code'    => 'POS-IT-AGENT',
+                'is_primary'  => 1,
+                'valid_from'  => '2025-01-01',
+                'valid_until' => null,
+            ],
+            // Approver: Leitung Finanzbuchhaltung
+            [
+                'user_id'     => $approverId,
+                'pos_code'    => 'POS-FIN-HEAD',
+                'is_primary'  => 1,
+                'valid_from'  => '2025-01-01',
+                'valid_until' => null,
+            ],
+            // Requester: Senior Accountant (Primärstelle)
+            [
+                'user_id'     => $requesterId,
+                'pos_code'    => 'POS-FIN-ACC',
+                'is_primary'  => 1,
+                'valid_from'  => '2025-01-01',
+                'valid_until' => null,
+            ],
+            // Requester: Vertretungsfunktion als Financial Controller (Sekundärstelle)
+            [
+                'user_id'     => $requesterId,
+                'pos_code'    => 'POS-FIN-CTRL',
+                'is_primary'  => 0,
+                'valid_from'  => '2026-06-01',
+                'valid_until' => '2026-12-31',
+            ],
+            // Revisor: Compliance Auditor
+            [
+                'user_id'     => $revisorId,
+                'pos_code'    => 'POS-REV-AUD',
+                'is_primary'  => 1,
+                'valid_from'  => '2025-01-01',
+                'valid_until' => null,
+            ],
+        ];
+
+        $stmtCheckUserPos = $pdo->prepare("
+            SELECT `id` FROM `user_positions`
+            WHERE `user_id` = :uid AND `position_id` = :pid AND `valid_from` = :vfrom
+            LIMIT 1
+        ");
+        $stmtInsertUserPos = $pdo->prepare("
+            INSERT INTO `user_positions` (`user_id`, `position_id`, `is_primary`, `valid_from`, `valid_until`, `created_at`)
+            VALUES (:uid, :pid, :is_prim, :vfrom, :vuntil, CURRENT_TIMESTAMP)
+        ");
+
+        foreach ($userPosAssignments as $upa) {
+            $pid = $posMap[$upa['pos_code']] ?? null;
+            if ($pid === null) {
+                continue;
+            }
+            $stmtCheckUserPos->execute([
+                ':uid'   => $upa['user_id'],
+                ':pid'   => $pid,
+                ':vfrom' => $upa['valid_from'],
+            ]);
+            if (!$stmtCheckUserPos->fetchColumn()) {
+                $stmtInsertUserPos->execute([
+                    ':uid'    => $upa['user_id'],
+                    ':pid'    => $pid,
+                    ':is_prim'=> $upa['is_primary'],
+                    ':vfrom'  => $upa['valid_from'],
+                    ':vuntil' => $upa['valid_until'],
+                ]);
+                $stats['user_positions']++;
+            }
+        }
+        $log("  [OK] " . count($userPosAssignments) . " Mitarbeiter-Stellenzuordnungen geprüft/aktualisiert.");
+
+        // --------------------------------------------------------------------
+        // 3. CMDB CIs mit IRM-Verantwortlichkeiten (Fach- & Berechtigungsmanager)
+        // --------------------------------------------------------------------
+        $ciDefinitions = [
+            [
+                'ci_number'         => 'CI-APP-SAP',
+                'name'              => 'SAP S/4HANA Enterprise ERP',
+                'type'              => 'software',
+                'status'            => 'operational',
+                'owner_id'          => $approverId,
+                'business_owner_id' => $approverId,
+                'access_manager_id' => $agentId,
+                'location'          => 'Cloud / AWS Frankfurt',
+                'ip_address'        => '10.200.10.50',
+                'attributes'        => json_encode(['version' => '2023 FPS02', 'database' => 'SAP HANA 2.0 SPS07']),
+            ],
+            [
+                'ci_number'         => 'CI-DIR-AD',
+                'name'              => 'Active Directory Enterprise Domain Controller',
+                'type'              => 'server',
+                'status'            => 'operational',
+                'owner_id'          => $adminId,
+                'business_owner_id' => $teamleadId,
+                'access_manager_id' => $adminId,
+                'location'          => 'RZ-Frankfurt-1 / Rack 02',
+                'ip_address'        => '10.100.0.5',
+                'attributes'        => json_encode(['os' => 'Windows Server 2022 Datacenter', 'domain' => 'serviceanker.local']),
+            ],
+            [
+                'ci_number'         => 'CI-APP-JIRA',
+                'name'              => 'Atlassian Jira & Confluence Suite',
+                'type'              => 'cloud_service',
+                'status'            => 'operational',
+                'owner_id'          => $teamleadId,
+                'business_owner_id' => $teamleadId,
+                'access_manager_id' => $agentId,
+                'location'          => 'Atlassian Cloud EU',
+                'ip_address'        => null,
+                'attributes'        => json_encode(['edition' => 'Enterprise Cloud', 'sso' => 'SAML 2.0 Azure AD']),
+            ],
+            [
+                'ci_number'         => 'CI-APP-HR',
+                'name'              => 'Personio HR Core & Payroll Cloud',
+                'type'              => 'cloud_service',
+                'status'            => 'operational',
+                'owner_id'          => $approverId,
+                'business_owner_id' => $approverId,
+                'access_manager_id' => $agentId,
+                'location'          => 'Personio Cloud Frankfurt',
+                'ip_address'        => null,
+                'attributes'        => json_encode(['modules' => ['Core', 'Payroll', 'Time', 'Recruiting']]),
+            ],
+        ];
+
+        $stmtFindCi = $pdo->prepare("SELECT `id` FROM `configuration_items` WHERE `ci_number` = :num LIMIT 1");
+        $stmtInsertCi = $pdo->prepare("
+            INSERT INTO `configuration_items` (
+                `ci_number`, `name`, `type`, `status`, `owner_id`, `business_owner_id`, `access_manager_id`,
+                `location`, `ip_address`, `attributes`, `created_at`
+            ) VALUES (
+                :ci_number, :name, :type, :status, :owner_id, :business_owner_id, :access_manager_id,
+                :location, :ip_address, :attributes, CURRENT_TIMESTAMP
+            )
+        ");
+        $stmtUpdateCiRoles = $pdo->prepare("
+            UPDATE `configuration_items`
+            SET `business_owner_id` = :bo, `access_manager_id` = :am
+            WHERE `id` = :id
+        ");
+
+        $ciMap = [];
+        foreach ($ciDefinitions as $ci) {
+            $stmtFindCi->execute([':num' => $ci['ci_number']]);
+            $existingCiId = $stmtFindCi->fetchColumn();
+
+            if ($existingCiId !== false && $existingCiId !== null) {
+                $ciId = (int) $existingCiId;
+                $stmtUpdateCiRoles->execute([
+                    ':bo' => $ci['business_owner_id'],
+                    ':am' => $ci['access_manager_id'],
+                    ':id' => $ciId,
+                ]);
+                $ciMap[$ci['ci_number']] = $ciId;
+                $stats['cis_updated']++;
+            } else {
+                $stmtInsertCi->execute([
+                    ':ci_number'         => $ci['ci_number'],
+                    ':name'              => $ci['name'],
+                    ':type'              => $ci['type'],
+                    ':status'            => $ci['status'],
+                    ':owner_id'          => $ci['owner_id'],
+                    ':business_owner_id' => $ci['business_owner_id'],
+                    ':access_manager_id' => $ci['access_manager_id'],
+                    ':location'          => $ci['location'],
+                    ':ip_address'        => $ci['ip_address'],
+                    ':attributes'        => $ci['attributes'],
+                ]);
+                $ciId = (int) $pdo->lastInsertId();
+                $ciMap[$ci['ci_number']] = $ciId;
+                $stats['cis_updated']++;
+            }
+        }
+
+        // Bestehende Kern-CIs (CI-SRV-001, CI-GW-001) ebenfalls mit Rollen ausstatten
+        $stmtUpdateExistingCis = $pdo->prepare("
+            UPDATE `configuration_items`
+            SET `business_owner_id` = :bo, `access_manager_id` = :am
+            WHERE `ci_number` = :num AND (`business_owner_id` IS NULL OR `access_manager_id` IS NULL)
+        ");
+        $stmtUpdateExistingCis->execute([':bo' => $approverId, ':am' => $agentId, ':num' => 'CI-SRV-001']);
+        $stmtUpdateExistingCis->execute([':bo' => $teamleadId, ':am' => $agentId, ':num' => 'CI-GW-001']);
+
+        $log("  [OK] CIs mit Fachverantwortlichen & Berechtigungsmanagern verknüpft.");
+
+        // --------------------------------------------------------------------
+        // 4. Berechtigungen / Entitlements (irm_entitlements)
+        // --------------------------------------------------------------------
+        $entitlementsData = [
+            // SAP S/4HANA Entitlements
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP Hauptbuch-Buchungsberechtigung (GL Posting)',
+                'identifier'   => 'SAP_FI_GL_POST',
+                'description'  => 'Erlaubt das Erfassen und Buchen von Journalbelegen und Hauptbuchtransaktionen im Modul FI-GL.',
+                'risk_level'   => 'high',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP Finanzdaten Lesezugriff (Display Only)',
+                'identifier'   => 'SAP_FI_DISPLAY',
+                'description'  => 'Revisionssicherer Lesezugriff auf Kontenpläne, Saldenvorträge und Bilanzberichte.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_SAP_FI_Display,OU=SAP,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP Zahlungsfreigabe (Dual-Control Vier-Augen-Prinzip)',
+                'identifier'   => 'SAP_PAYMENT_RELEASE',
+                'description'  => 'Kritische Berechtigung zur endgültigen Freigabe von SEPA-/Auslandsüberweisungen.',
+                'risk_level'   => 'critical',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+            [
+                'ci_number'    => 'CI-APP-SAP',
+                'name'         => 'SAP Kostenstellenberichte & Analytics',
+                'identifier'   => 'SAP_COST_CENTER_REP',
+                'description'  => 'Einsicht in Soll-/Ist-Vergleiche, Gemeinkosten-Verrechnungen und Profitcenter-Kennzahlen.',
+                'risk_level'   => 'medium',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_SAP_CO_Reporting,OU=SAP,DC=serviceanker,DC=local',
+            ],
+
+            // Active Directory Entitlements
+            [
+                'ci_number'    => 'CI-DIR-AD',
+                'name'         => 'Active Directory Standard Domain User',
+                'identifier'   => 'AD_STANDARD_USER',
+                'description'  => 'Standard-Domänenbenutzerkonto für Windows-Logins, Dateiablagen und E-Mail.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=Domain Users,CN=Users,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-DIR-AD',
+                'name'         => 'Cisco AnyConnect SSL-VPN Fernzugriff',
+                'identifier'   => 'AD_VPN_ACCESS',
+                'description'  => 'Berechtigung zur verschlüsselten Remote-Einwahl ins Firmennetzwerk mit MFA.',
+                'risk_level'   => 'medium',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_VPN_Users,OU=Security,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-DIR-AD',
+                'name'         => 'Tier-1 Infrastructure & Server Administrators',
+                'identifier'   => 'AD_SERVER_ADMINS',
+                'description'  => 'Privilegierte administrative Zugriffsrechte auf Core-Server und Hypervisor-Hosts.',
+                'risk_level'   => 'critical',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+
+            // Jira & Confluence Entitlements
+            [
+                'ci_number'    => 'CI-APP-JIRA',
+                'name'         => 'Jira & Confluence Standard Collaborator',
+                'identifier'   => 'JIRA_STANDARD_ACCESS',
+                'description'  => 'Standardlizenz zur Erstellung und Bearbeitung von Aufgaben, Epics und Wiki-Artikeln.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_Jira_Users,OU=Atlassian,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-APP-JIRA',
+                'name'         => 'Jira Projekt- & Workflow-Administrator',
+                'identifier'   => 'JIRA_PROJECT_ADMIN',
+                'description'  => 'Konfigurationsrechte für Board-Filter, Automation-Rules und Projektrollen.',
+                'risk_level'   => 'medium',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+
+            // Personio HR Entitlements
+            [
+                'ci_number'    => 'CI-APP-HR',
+                'name'         => 'Personio Mitarbeiter-Self-Service',
+                'identifier'   => 'HR_EMPLOYEE_SELF',
+                'description'  => 'Self-Service Portal für persönliche Zeiterfassung, Krankmeldungen und Urlaubsanträge.',
+                'risk_level'   => 'low',
+                'is_auto'      => 1,
+                'prov_type'    => 'ldap_group',
+                'prov_target'  => 'CN=GRP_HR_SelfService,OU=HR,DC=serviceanker,DC=local',
+            ],
+            [
+                'ci_number'    => 'CI-APP-HR',
+                'name'         => 'Personio Gehalts- & Personalakten-Bearbeiter',
+                'identifier'   => 'HR_PAYROLL_OFFICER',
+                'description'  => 'Zugriff auf vertrauliche Entgeltabrechnungen, Bankverbindungen und Mitarbeiterverträge.',
+                'risk_level'   => 'high',
+                'is_auto'      => 0,
+                'prov_type'    => 'manual_ticket',
+                'prov_target'  => null,
+            ],
+        ];
+
+        $stmtFindEnt = $pdo->prepare("SELECT `id` FROM `irm_entitlements` WHERE `ci_id` = :ci_id AND `identifier` = :ident LIMIT 1");
+        $stmtInsertEnt = $pdo->prepare("
+            INSERT INTO `irm_entitlements` (
+                `ci_id`, `name`, `identifier`, `description`, `risk_level`,
+                `is_auto_provisionable`, `provisioning_type`, `provisioning_target`, `is_active`, `created_at`
+            ) VALUES (
+                :ci_id, :name, :identifier, :description, :risk_level,
+                :is_auto, :prov_type, :prov_target, 1, CURRENT_TIMESTAMP
+            )
+        ");
+
+        $entMap = [];
+        foreach ($entitlementsData as $ent) {
+            $ciId = $ciMap[$ent['ci_number']] ?? null;
+            if ($ciId === null) {
+                continue;
+            }
+            $stmtFindEnt->execute([
+                ':ci_id' => $ciId,
+                ':ident' => $ent['identifier'],
+            ]);
+            $existingEntId = $stmtFindEnt->fetchColumn();
+
+            if ($existingEntId !== false && $existingEntId !== null) {
+                $entMap[$ent['identifier']] = (int) $existingEntId;
+            } else {
+                $stmtInsertEnt->execute([
+                    ':ci_id'       => $ciId,
+                    ':name'        => $ent['name'],
+                    ':identifier'  => $ent['identifier'],
+                    ':description' => $ent['description'],
+                    ':risk_level'  => $ent['risk_level'],
+                    ':is_auto'     => $ent['is_auto'],
+                    ':prov_type'   => $ent['prov_type'],
+                    ':prov_target' => $ent['prov_target'],
+                ]);
+                $entId = (int) $pdo->lastInsertId();
+                $entMap[$ent['identifier']] = $entId;
+                $stats['entitlements']++;
+            }
+        }
+        $log("  [OK] " . count($entMap) . " Berechtigungen/Entitlements an den CIs synchronisiert.");
+
+        // --------------------------------------------------------------------
+        // 5. Sollkonzept: Stellen-Berechtigungsmatrix (irm_position_entitlements)
+        // --------------------------------------------------------------------
+        $targetMatrix = [
+            'POS-FIN-ACC' => [
+                'SAP_FI_DISPLAY',
+                'SAP_FI_GL_POST',
+                'SAP_COST_CENTER_REP',
+                'AD_STANDARD_USER',
+                'AD_VPN_ACCESS',
+                'JIRA_STANDARD_ACCESS',
+                'HR_EMPLOYEE_SELF',
+            ],
+            'POS-FIN-HEAD' => [
+                'SAP_FI_DISPLAY',
+                'SAP_FI_GL_POST',
+                'SAP_PAYMENT_RELEASE',
+                'SAP_COST_CENTER_REP',
+                'AD_STANDARD_USER',
+                'AD_VPN_ACCESS',
+                'JIRA_STANDARD_ACCESS',
+                'HR_EMPLOYEE_SELF',
+            ],
+            'POS-FIN-CTRL' => [
+                'SAP_FI_DISPLAY',
+                'SAP_COST_CENTER_REP',
+                'AD_STANDARD_USER',
+                'AD_VPN_ACCESS',
+                'JIRA_STANDARD_ACCESS',
+                'HR_EMPLOYEE_SELF',
+            ],
+            'POS-IT-AGENT' => [
+                'AD_STANDARD_USER',
+                'AD_VPN_ACCESS',
+                'JIRA_STANDARD_ACCESS',
+                'JIRA_PROJECT_ADMIN',
+                'HR_EMPLOYEE_SELF',
+            ],
+            'POS-IT-ADMIN' => [
+                'AD_STANDARD_USER',
+                'AD_VPN_ACCESS',
+                'AD_SERVER_ADMINS',
+                'JIRA_STANDARD_ACCESS',
+                'JIRA_PROJECT_ADMIN',
+                'HR_EMPLOYEE_SELF',
+            ],
+            'POS-REV-AUD' => [
+                'SAP_FI_DISPLAY',
+                'AD_STANDARD_USER',
+                'AD_VPN_ACCESS',
+                'HR_EMPLOYEE_SELF',
+            ],
+            'POS-HR-BP' => [
+                'HR_EMPLOYEE_SELF',
+                'HR_PAYROLL_OFFICER',
+                'AD_STANDARD_USER',
+                'AD_VPN_ACCESS',
+                'JIRA_STANDARD_ACCESS',
+            ],
+        ];
+
+        $stmtCheckPosEnt = $pdo->prepare("
+            SELECT `id` FROM `irm_position_entitlements`
+            WHERE `position_id` = :pid AND `entitlement_id` = :eid
+            LIMIT 1
+        ");
+        $stmtInsertPosEnt = $pdo->prepare("
+            INSERT INTO `irm_position_entitlements` (`position_id`, `entitlement_id`, `created_at`)
+            VALUES (:pid, :eid, CURRENT_TIMESTAMP)
+        ");
+
+        $matrixCount = 0;
+        foreach ($targetMatrix as $posCode => $entIdents) {
+            $posId = $posMap[$posCode] ?? null;
+            if ($posId === null) {
+                continue;
+            }
+            foreach ($entIdents as $ident) {
+                $entId = $entMap[$ident] ?? null;
+                if ($entId === null) {
+                    continue;
+                }
+                $stmtCheckPosEnt->execute([':pid' => $posId, ':eid' => $entId]);
+                if (!$stmtCheckPosEnt->fetchColumn()) {
+                    $stmtInsertPosEnt->execute([':pid' => $posId, ':eid' => $entId]);
+                    $stats['position_entitlements']++;
+                }
+                $matrixCount++;
+            }
+        }
+        $log("  [OK] Sollkonzept synchronisiert ({$matrixCount} Standard-Berechtigungszuordnungen in der Soll-Matrix).");
+
+        // --------------------------------------------------------------------
+        // 6. Ist-Berechtigungen (irm_user_entitlements)
+        // --------------------------------------------------------------------
+        // Referenz auf bestehendes Ticket (falls vorhanden) ermitteln
+        $sampleTicketId = $pdo->query("SELECT `id` FROM `tickets` WHERE `ticket_number` = 'SRQ-2026-00002' LIMIT 1")->fetchColumn();
+        $sampleTicketId = $sampleTicketId !== false ? (int) $sampleTicketId : null;
+
+        $userEntitlementsData = [
+            // Requester (Sabine Musterfrau) - Stellenbasierte Standardrechte aus POS-FIN-ACC
+            [
+                'user_id'            => $requesterId,
+                'ent_ident'          => 'SAP_FI_DISPLAY',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-FIN-ACC',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => date('Y-m-d H:i:s', strtotime('-15 days')),
+                'last_certified_by'  => $approverId,
+            ],
+            [
+                'user_id'            => $requesterId,
+                'ent_ident'          => 'SAP_FI_GL_POST',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-FIN-ACC',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+            [
+                'user_id'            => $requesterId,
+                'ent_ident'          => 'AD_STANDARD_USER',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-FIN-ACC',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => date('Y-m-d H:i:s', strtotime('-30 days')),
+                'last_certified_by'  => $teamleadId,
+            ],
+            [
+                'user_id'            => $requesterId,
+                'ent_ident'          => 'HR_EMPLOYEE_SELF',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-FIN-ACC',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+            [
+                'user_id'            => $requesterId,
+                'ent_ident'          => 'JIRA_STANDARD_ACCESS',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-FIN-ACC',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+
+            // Requester: Direkte Sonderberechtigung (Ausnahme: Befristeter VPN-Zugang)
+            [
+                'user_id'            => $requesterId,
+                'ent_ident'          => 'AD_VPN_ACCESS',
+                'assignment_type'    => 'direct_exception',
+                'source_pos_code'    => null,
+                'ticket_id'          => $sampleTicketId,
+                'status'             => 'active',
+                'valid_from'         => date('Y-m-d'),
+                'valid_until'        => date('Y-m-d', strtotime('+90 days')),
+                'last_certified_at'  => date('Y-m-d H:i:s', strtotime('-5 days')),
+                'last_certified_by'  => $approverId,
+            ],
+
+            // Requester: Beantragte Sonderberechtigung in Bereitstellung (SAP_PAYMENT_RELEASE)
+            [
+                'user_id'            => $requesterId,
+                'ent_ident'          => 'SAP_PAYMENT_RELEASE',
+                'assignment_type'    => 'direct_exception',
+                'source_pos_code'    => null,
+                'ticket_id'          => null,
+                'status'             => 'pending_provisioning',
+                'valid_from'         => date('Y-m-d'),
+                'valid_until'        => date('Y-m-d', strtotime('+30 days')),
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+
+            // Approver (Dr. Markus Freigabe) - Vollständige Finanzrechte
+            [
+                'user_id'            => $approverId,
+                'ent_ident'          => 'SAP_PAYMENT_RELEASE',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-FIN-HEAD',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => date('Y-m-d H:i:s', strtotime('-60 days')),
+                'last_certified_by'  => $adminId,
+            ],
+            [
+                'user_id'            => $approverId,
+                'ent_ident'          => 'AD_STANDARD_USER',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-FIN-HEAD',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+
+            // Agent (Alex Support) - Support-Rechte
+            [
+                'user_id'            => $agentId,
+                'ent_ident'          => 'AD_STANDARD_USER',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-IT-AGENT',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+            [
+                'user_id'            => $agentId,
+                'ent_ident'          => 'AD_VPN_ACCESS',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-IT-AGENT',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => date('Y-m-d H:i:s', strtotime('-20 days')),
+                'last_certified_by'  => $teamleadId,
+            ],
+            [
+                'user_id'            => $agentId,
+                'ent_ident'          => 'JIRA_PROJECT_ADMIN',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-IT-AGENT',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+
+            // Admin: Privilegierter Server Admin
+            [
+                'user_id'            => $adminId,
+                'ent_ident'          => 'AD_SERVER_ADMINS',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-IT-ADMIN',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => date('Y-m-d H:i:s', strtotime('-25 days')),
+                'last_certified_by'  => $teamleadId,
+            ],
+
+            // Revisor: Revisionsleserecht
+            [
+                'user_id'            => $revisorId,
+                'ent_ident'          => 'SAP_FI_DISPLAY',
+                'assignment_type'    => 'position_based',
+                'source_pos_code'    => 'POS-REV-AUD',
+                'ticket_id'          => null,
+                'status'             => 'active',
+                'valid_from'         => '2025-01-01',
+                'valid_until'        => null,
+                'last_certified_at'  => date('Y-m-d H:i:s', strtotime('-15 days')),
+                'last_certified_by'  => $approverId,
+            ],
+
+            // Teamlead: Veraltetes Sonderrecht (steht zum Entzug an: pending_revocation)
+            [
+                'user_id'            => $teamleadId,
+                'ent_ident'          => 'HR_PAYROLL_OFFICER',
+                'assignment_type'    => 'direct_exception',
+                'source_pos_code'    => null,
+                'ticket_id'          => null,
+                'status'             => 'pending_revocation',
+                'valid_from'         => '2025-06-01',
+                'valid_until'        => date('Y-m-d', strtotime('-5 days')),
+                'last_certified_at'  => null,
+                'last_certified_by'  => null,
+            ],
+        ];
+
+        $stmtCheckUserEnt = $pdo->prepare("
+            SELECT `id` FROM `irm_user_entitlements`
+            WHERE `user_id` = :uid AND `entitlement_id` = :eid AND `assignment_type` = :atype
+            LIMIT 1
+        ");
+        $stmtInsertUserEnt = $pdo->prepare("
+            INSERT INTO `irm_user_entitlements` (
+                `user_id`, `entitlement_id`, `assignment_type`, `source_position_id`,
+                `ticket_id`, `status`, `valid_from`, `valid_until`, `last_certified_at`, `last_certified_by`, `created_at`
+            ) VALUES (
+                :uid, :eid, :atype, :pos_id,
+                :tid, :status, :vfrom, :vuntil, :cert_at, :cert_by, CURRENT_TIMESTAMP
+            )
+        ");
+
+        $userEntMap = [];
+        foreach ($userEntitlementsData as $ue) {
+            $entId = $entMap[$ue['ent_ident']] ?? null;
+            if ($entId === null) {
+                continue;
+            }
+            $sourcePosId = $ue['source_pos_code'] !== null && isset($posMap[$ue['source_pos_code']])
+                ? $posMap[$ue['source_pos_code']]
+                : null;
+
+            $stmtCheckUserEnt->execute([
+                ':uid'   => $ue['user_id'],
+                ':eid'   => $entId,
+                ':atype' => $ue['assignment_type'],
+            ]);
+            $existingId = $stmtCheckUserEnt->fetchColumn();
+
+            if ($existingId !== false && $existingId !== null) {
+                $userEntMap[$ue['user_id'] . '_' . $ue['ent_ident']] = (int) $existingId;
+            } else {
+                $stmtInsertUserEnt->execute([
+                    ':uid'     => $ue['user_id'],
+                    ':eid'     => $entId,
+                    ':atype'   => $ue['assignment_type'],
+                    ':pos_id'  => $sourcePosId,
+                    ':tid'     => $ue['ticket_id'],
+                    ':status'  => $ue['status'],
+                    ':vfrom'   => $ue['valid_from'],
+                    ':vuntil'  => $ue['valid_until'],
+                    ':cert_at' => $ue['last_certified_at'],
+                    ':cert_by' => $ue['last_certified_by'],
+                ]);
+                $newId = (int) $pdo->lastInsertId();
+                $userEntMap[$ue['user_id'] . '_' . $ue['ent_ident']] = $newId;
+                $stats['user_entitlements']++;
+            }
+        }
+        $log("  [OK] " . count($userEntMap) . " Ist-Berechtigungen (stellenbasiert & Sonderrechte) eingepflegt.");
+
+        // --------------------------------------------------------------------
+        // 7. Provisionierungs-Queue (irm_provisioning_queue)
+        // --------------------------------------------------------------------
+        // Wir erzeugen repräsentative Queue-Einträge für unterschiedliche Status:
+        $queueData = [
+            // 1. Bereits erfolgreich verarbeitetes LDAP-Grant
+            [
+                'key'           => $requesterId . '_AD_STANDARD_USER',
+                'action'        => 'grant',
+                'status'        => 'completed',
+                'attempts'      => 1,
+                'error_message' => null,
+                'scheduled_at'  => date('Y-m-d H:i:s', strtotime('-1 hour')),
+                'processed_at'  => date('Y-m-d H:i:s', strtotime('-55 minutes')),
+            ],
+            // 2. Offenes LDAP-Grant (wartet auf Worker)
+            [
+                'key'           => $requesterId . '_AD_VPN_ACCESS',
+                'action'        => 'grant',
+                'status'        => 'pending',
+                'attempts'      => 0,
+                'error_message' => null,
+                'scheduled_at'  => date('Y-m-d H:i:s', strtotime('-5 minutes')),
+                'processed_at'  => null,
+            ],
+            // 3. Manuelle Zuweisung in Bearbeitung (Berechtigungsmanager-Ticket aktiv)
+            [
+                'key'           => $requesterId . '_SAP_PAYMENT_RELEASE',
+                'action'        => 'grant',
+                'status'        => 'processing',
+                'attempts'      => 1,
+                'error_message' => null,
+                'scheduled_at'  => date('Y-m-d H:i:s', strtotime('-15 minutes')),
+                'processed_at'  => null,
+            ],
+            // 4. Fehlgeschlagener Revoke-Job mit Fehlerprotokoll
+            [
+                'key'           => $teamleadId . '_HR_PAYROLL_OFFICER',
+                'action'        => 'revoke',
+                'status'        => 'failed',
+                'attempts'      => 3,
+                'error_message' => 'LDAP-Fehler (Code 49 - Invalid Credentials): Automatische Berechtigungsentziehung verweigert.',
+                'scheduled_at'  => date('Y-m-d H:i:s', strtotime('-3 hours')),
+                'processed_at'  => date('Y-m-d H:i:s', strtotime('-2 hours')),
+            ],
+        ];
+
+        $stmtCheckQueue = $pdo->prepare("
+            SELECT `id` FROM `irm_provisioning_queue`
+            WHERE `user_entitlement_id` = :ueid AND `action` = :act AND `status` = :st
+            LIMIT 1
+        ");
+        $stmtInsertQueue = $pdo->prepare("
+            INSERT INTO `irm_provisioning_queue` (
+                `user_entitlement_id`, `action`, `status`, `attempts`, `error_message`,
+                `scheduled_at`, `processed_at`, `created_at`
+            ) VALUES (
+                :ueid, :act, :st, :att, :err,
+                :sched, :proc, CURRENT_TIMESTAMP
+            )
+        ");
+
+        foreach ($queueData as $qd) {
+            $userEntId = $userEntMap[$qd['key']] ?? null;
+            if ($userEntId === null) {
+                continue;
+            }
+            $stmtCheckQueue->execute([
+                ':ueid' => $userEntId,
+                ':act'  => $qd['action'],
+                ':st'   => $qd['status'],
+            ]);
+            if (!$stmtCheckQueue->fetchColumn()) {
+                $stmtInsertQueue->execute([
+                    ':ueid'  => $userEntId,
+                    ':act'   => $qd['action'],
+                    ':st'    => $qd['status'],
+                    ':att'   => $qd['attempts'],
+                    ':err'   => $qd['error_message'],
+                    ':sched' => $qd['scheduled_at'],
+                    ':proc'  => $qd['processed_at'],
+                ]);
+                $stats['queue_items']++;
+            }
+        }
+        $log("  [OK] Provisionierungs-Queue mit Beispieldaten initialisiert (completed, pending, processing, failed).");
+
+        // --------------------------------------------------------------------
+        // 8. Rezertifizierungs-Kampagnen & Items (Access Reviews)
+        // --------------------------------------------------------------------
+        $campaignsData = [
+            [
+                'name'        => 'Q4/2026 Access Review – Finanzsysteme & SAP ERP',
+                'ci_number'   => 'CI-APP-SAP',
+                'reviewer_id' => $approverId,
+                'deadline'    => date('Y-m-d', strtotime('+14 days')),
+                'status'      => 'active',
+                'items'       => [
+                    [
+                        'key'        => $requesterId . '_SAP_FI_DISPLAY',
+                        'decision'   => 'confirmed',
+                        'comment'    => 'Reguläre Sollberechtigung für Hauptbuchhaltung bestätigt.',
+                        'decided_at' => date('Y-m-d H:i:s', strtotime('-2 days')),
+                        'decided_by' => $approverId,
+                    ],
+                    [
+                        'key'        => $requesterId . '_SAP_FI_GL_POST',
+                        'decision'   => 'pending',
+                        'comment'    => null,
+                        'decided_at' => null,
+                        'decided_by' => null,
+                    ],
+                    [
+                        'key'        => $requesterId . '_SAP_PAYMENT_RELEASE',
+                        'decision'   => 'pending',
+                        'comment'    => null,
+                        'decided_at' => null,
+                        'decided_by' => null,
+                    ],
+                    [
+                        'key'        => $revisorId . '_SAP_FI_DISPLAY',
+                        'decision'   => 'confirmed',
+                        'comment'    => 'Lesezugriff für interne Revision freigegeben.',
+                        'decided_at' => date('Y-m-d H:i:s', strtotime('-1 day')),
+                        'decided_by' => $approverId,
+                    ],
+                ],
+            ],
+            [
+                'name'        => 'Q3/2026 Audit Review – Privilegierte Active Directory Zugriffe',
+                'ci_number'   => 'CI-DIR-AD',
+                'reviewer_id' => $teamleadId,
+                'deadline'    => date('Y-m-d', strtotime('-20 days')),
+                'status'      => 'completed',
+                'items'       => [
+                    [
+                        'key'        => $adminId . '_AD_SERVER_ADMINS',
+                        'decision'   => 'confirmed',
+                        'comment'    => 'Systemadministrator für Betriebsführung verifiziert.',
+                        'decided_at' => date('Y-m-d H:i:s', strtotime('-25 days')),
+                        'decided_by' => $teamleadId,
+                    ],
+                    [
+                        'key'        => $agentId . '_AD_VPN_ACCESS',
+                        'decision'   => 'confirmed',
+                        'comment'    => 'Dienstlicher Fernzugriff für Bereitschaft genehmigt.',
+                        'decided_at' => date('Y-m-d H:i:s', strtotime('-22 days')),
+                        'decided_by' => $teamleadId,
+                    ],
+                    [
+                        'key'        => $teamleadId . '_HR_PAYROLL_OFFICER',
+                        'decision'   => 'revoked',
+                        'comment'    => 'Projekt abgeschlossen. Berechtigung wird entzogen.',
+                        'decided_at' => date('Y-m-d H:i:s', strtotime('-21 days')),
+                        'decided_by' => $teamleadId,
+                    ],
+                ],
+            ],
+        ];
+
+        $stmtCheckCamp = $pdo->prepare("SELECT `id` FROM `irm_certification_campaigns` WHERE `name` = :name LIMIT 1");
+        $stmtInsertCamp = $pdo->prepare("
+            INSERT INTO `irm_certification_campaigns` (`name`, `ci_id`, `reviewer_id`, `deadline`, `status`, `created_at`)
+            VALUES (:name, :ci_id, :reviewer_id, :deadline, :status, CURRENT_TIMESTAMP)
+        ");
+
+        $stmtCheckCertItem = $pdo->prepare("
+            SELECT `id` FROM `irm_certification_items`
+            WHERE `campaign_id` = :cid AND `user_entitlement_id` = :ueid
+            LIMIT 1
+        ");
+        $stmtInsertCertItem = $pdo->prepare("
+            INSERT INTO `irm_certification_items` (
+                `campaign_id`, `user_entitlement_id`, `decision`, `comment`, `decided_at`, `decided_by`
+            ) VALUES (
+                :cid, :ueid, :dec, :comm, :dec_at, :dec_by
+            )
+        ");
+
+        foreach ($campaignsData as $c) {
+            $ciId = $ciMap[$c['ci_number']] ?? null;
+            if ($ciId === null) {
+                continue;
+            }
+
+            $stmtCheckCamp->execute([':name' => $c['name']]);
+            $campId = $stmtCheckCamp->fetchColumn();
+
+            if ($campId === false || $campId === null) {
+                $stmtInsertCamp->execute([
+                    ':name'        => $c['name'],
+                    ':ci_id'       => $ciId,
+                    ':reviewer_id' => $c['reviewer_id'],
+                    ':deadline'    => $c['deadline'],
+                    ':status'      => $c['status'],
+                ]);
+                $campId = (int) $pdo->lastInsertId();
+                $stats['campaigns']++;
+            } else {
+                $campId = (int) $campId;
+            }
+
+            foreach ($c['items'] as $item) {
+                $userEntId = $userEntMap[$item['key']] ?? null;
+                if ($userEntId === null) {
+                    continue;
+                }
+                $stmtCheckCertItem->execute([
+                    ':cid'  => $campId,
+                    ':ueid' => $userEntId,
+                ]);
+                if (!$stmtCheckCertItem->fetchColumn()) {
+                    $stmtInsertCertItem->execute([
+                        ':cid'    => $campId,
+                        ':ueid'   => $userEntId,
+                        ':dec'    => $item['decision'],
+                        ':comm'   => $item['comment'],
+                        ':dec_at' => $item['decided_at'],
+                        ':dec_by' => $item['decided_by'],
+                    ]);
+                    $stats['campaign_items']++;
+                }
+            }
+        }
+        $log("  [OK] Rezertifizierungs-Kampagnen (Access Reviews) und Positionen erfolgreich synchronisiert.");
+
+        return $stats;
+    }
+}

@@ -684,9 +684,10 @@ class UserRepository
     /**
      * @param array<string, mixed> $row
      */
-    private function hydrate(array $row): User
+    public static function hydrateUser(array $row, ?DateTimeZone $utc = null): User
     {
-        $roleEnum = UserRole::tryFrom((string) $row['role_slug'])
+        $timezone = $utc ?? new DateTimeZone('UTC');
+        $roleEnum = UserRole::tryFrom((string) ($row['role_slug'] ?? ''))
             ?? (isset($row['base_role']) ? UserRole::tryFrom((string) $row['base_role']) : null)
             ?? UserRole::REQUESTER;
 
@@ -694,32 +695,32 @@ class UserRepository
             id:                  (int) $row['id'],
             roleId:              (int) $row['role_id'],
             role:                $roleEnum,
-            roleName:            (string) $row['role_name'],
+            roleName:            (string) ($row['role_name'] ?? $roleEnum->label()),
             username:            (string) $row['username'],
             email:               (string) $row['email'],
-            passwordHash:        (string) $row['password_hash'],
+            passwordHash:        (string) ($row['password_hash'] ?? ''),
             firstName:           (string) $row['first_name'],
             lastName:            (string) $row['last_name'],
             department:          isset($row['department']) && $row['department'] !== '' ? (string) $row['department'] : null,
             phone:               isset($row['phone']) && $row['phone'] !== '' ? (string) $row['phone'] : null,
             isActive:            (bool) $row['is_active'],
-            isAnonymized:        (bool) $row['is_anonymized'],
+            isAnonymized:        (bool) ($row['is_anonymized'] ?? false),
             anonymizedAt:        !empty($row['anonymized_at'])
-                ? new DateTimeImmutable((string) $row['anonymized_at'], $this->utc)
+                ? new DateTimeImmutable((string) $row['anonymized_at'], $timezone)
                 : null,
-            failedLoginAttempts: (int) $row['failed_login_attempts'],
+            failedLoginAttempts: (int) ($row['failed_login_attempts'] ?? 0),
             lockedUntil:         !empty($row['locked_until'])
-                ? new DateTimeImmutable((string) $row['locked_until'], $this->utc)
+                ? new DateTimeImmutable((string) $row['locked_until'], $timezone)
                 : null,
             lastLoginAt:         !empty($row['last_login_at'])
-                ? new DateTimeImmutable((string) $row['last_login_at'], $this->utc)
+                ? new DateTimeImmutable((string) $row['last_login_at'], $timezone)
                 : null,
-            createdAt:           new DateTimeImmutable((string) $row['created_at'], $this->utc),
-            updatedAt:           new DateTimeImmutable((string) $row['updated_at'], $this->utc),
+            createdAt:           new DateTimeImmutable((string) ($row['created_at'] ?? 'now'), $timezone),
+            updatedAt:           new DateTimeImmutable((string) ($row['updated_at'] ?? 'now'), $timezone),
             authSource:          (string) ($row['auth_source'] ?? 'local'),
             mustChangePassword:  (bool) ($row['must_change_password'] ?? 0),
             deactivatedAt:       !empty($row['deactivated_at'])
-                ? new DateTimeImmutable((string) $row['deactivated_at'], $this->utc)
+                ? new DateTimeImmutable((string) $row['deactivated_at'], $timezone)
                 : null,
             deactivatedByUserId: !empty($row['deactivated_by_user_id'])
                 ? (int) $row['deactivated_by_user_id']
@@ -727,8 +728,16 @@ class UserRepository
             ldapGuid:            isset($row['ldap_guid']) && $row['ldap_guid'] !== '' ? (string) $row['ldap_guid'] : null,
             ldapDn:              isset($row['ldap_dn']) && $row['ldap_dn'] !== '' ? (string) $row['ldap_dn'] : null,
             ldapSyncedAt:        !empty($row['ldap_synced_at'])
-                ? new DateTimeImmutable((string) $row['ldap_synced_at'], $this->utc)
+                ? new DateTimeImmutable((string) $row['ldap_synced_at'], $timezone)
                 : null,
         );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrate(array $row): User
+    {
+        return self::hydrateUser($row, $this->utc);
     }
 }

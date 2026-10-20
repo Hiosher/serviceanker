@@ -84,6 +84,233 @@ if (!class_exists('Tests\Unit\MockIrmPdo')) {
     }
 }
 
+if (!class_exists('Tests\Unit\MockIrmSeederStatement')) {
+    final class MockIrmSeederStatement extends \PDOStatement
+    {
+        private MockIrmSeederPdo $pdo;
+        private string $sql;
+        private ?array $lastResult = null;
+        private mixed $scalarResult = null;
+
+        public function __construct(MockIrmSeederPdo $pdo, string $sql)
+        {
+            $this->pdo = $pdo;
+            $this->sql = trim($sql);
+        }
+
+        public function execute(?array $params = null): bool
+        {
+            $this->lastResult = null;
+            $this->scalarResult = null;
+            $this->pdo->handleExecute($this->sql, $params, $this->scalarResult, $this->lastResult);
+            return true;
+        }
+
+        public function fetchColumn(?int $column = 0): mixed
+        {
+            return $this->scalarResult;
+        }
+
+        public function fetchAll(?int $mode = null, mixed ...$args): array
+        {
+            return $this->lastResult ?? [];
+        }
+    }
+}
+
+if (!class_exists('Tests\Unit\MockIrmSeederPdo')) {
+    final class MockIrmSeederPdo extends PDO
+    {
+        public array $users = [
+            'admin'     => 1,
+            'revisor'   => 2,
+            'teamlead'  => 3,
+            'agent'     => 4,
+            'approver'  => 5,
+            'requester' => 6,
+        ];
+        public array $positions = [];
+        public array $userPositions = [];
+        public array $cis = [
+            'CI-SRV-001' => ['id' => 10, 'bo' => null, 'am' => null],
+            'CI-GW-001'  => ['id' => 11, 'bo' => null, 'am' => null],
+        ];
+        public array $entitlements = [];
+        public array $positionEntitlements = [];
+        public array $userEntitlements = [];
+        public array $queue = [];
+        public array $campaigns = [];
+        public array $campaignItems = [];
+
+        public int $lastInsertId = 0;
+        public int $nextId = 100;
+
+        public function __construct() {}
+
+        public function query(string $query, ?int $fetchMode = null, mixed ...$fetch_mode_args): \PDOStatement
+        {
+            $stmt = new MockIrmSeederStatement($this, $query);
+            $stmt->execute();
+            return $stmt;
+        }
+
+        public function prepare(string $query, array $options = []): \PDOStatement
+        {
+            return new MockIrmSeederStatement($this, $query);
+        }
+
+        public function lastInsertId(?string $name = null): string
+        {
+            return (string) $this->lastInsertId;
+        }
+
+        public function handleExecute(string $sql, ?array $params, mixed &$scalarResult, ?array &$lastResult): void
+        {
+            if (str_contains($sql, 'SELECT `username`, `id` FROM `users`')) {
+                $lastResult = $this->users;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `tickets` WHERE `ticket_number` =')) {
+                $scalarResult = 2;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `org_positions` WHERE `code` = :code')) {
+                $code = $params[':code'] ?? '';
+                $scalarResult = $this->positions[$code] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `org_positions`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $this->positions[$params[':code']] = $this->nextId;
+                return;
+            }
+
+            if (str_contains($sql, 'UPDATE `org_positions`') && str_contains($sql, '`supervisor_position_id`')) {
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `user_positions`')) {
+                $key = ($params[':uid'] ?? '') . '_' . ($params[':pid'] ?? '') . '_' . ($params[':vfrom'] ?? '');
+                $scalarResult = $this->userPositions[$key] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `user_positions`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $key = ($params[':uid'] ?? '') . '_' . ($params[':pid'] ?? '') . '_' . ($params[':vfrom'] ?? '');
+                $this->userPositions[$key] = $this->nextId;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `configuration_items` WHERE `ci_number` = :num')) {
+                $num = $params[':num'] ?? '';
+                $scalarResult = isset($this->cis[$num]) ? $this->cis[$num]['id'] : false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `configuration_items`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $num = $params[':ci_number'] ?? '';
+                $this->cis[$num] = ['id' => $this->nextId, 'bo' => $params[':business_owner_id'] ?? null, 'am' => $params[':access_manager_id'] ?? null];
+                return;
+            }
+
+            if (str_contains($sql, 'UPDATE `configuration_items`')) {
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `irm_entitlements` WHERE `ci_id` = :ci_id AND `identifier` = :ident')) {
+                $key = ($params[':ci_id'] ?? '') . '_' . ($params[':ident'] ?? '');
+                $scalarResult = $this->entitlements[$key] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `irm_entitlements`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $key = ($params[':ci_id'] ?? '') . '_' . ($params[':identifier'] ?? '');
+                $this->entitlements[$key] = $this->nextId;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `irm_position_entitlements`')) {
+                $key = ($params[':pid'] ?? '') . '_' . ($params[':eid'] ?? '');
+                $scalarResult = $this->positionEntitlements[$key] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `irm_position_entitlements`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $key = ($params[':pid'] ?? '') . '_' . ($params[':eid'] ?? '');
+                $this->positionEntitlements[$key] = $this->nextId;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `irm_user_entitlements`')) {
+                $key = ($params[':uid'] ?? '') . '_' . ($params[':eid'] ?? '') . '_' . ($params[':atype'] ?? '');
+                $scalarResult = $this->userEntitlements[$key] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `irm_user_entitlements`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $key = ($params[':uid'] ?? '') . '_' . ($params[':eid'] ?? '') . '_' . ($params[':atype'] ?? '');
+                $this->userEntitlements[$key] = $this->nextId;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `irm_provisioning_queue`')) {
+                $key = ($params[':ueid'] ?? '') . '_' . ($params[':act'] ?? '') . '_' . ($params[':st'] ?? '');
+                $scalarResult = $this->queue[$key] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `irm_provisioning_queue`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $key = ($params[':ueid'] ?? '') . '_' . ($params[':act'] ?? '') . '_' . ($params[':st'] ?? '');
+                $this->queue[$key] = $this->nextId;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `irm_certification_campaigns` WHERE `name` = :name')) {
+                $name = $params[':name'] ?? '';
+                $scalarResult = $this->campaigns[$name] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `irm_certification_campaigns`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $this->campaigns[$params[':name']] = $this->nextId;
+                return;
+            }
+
+            if (str_contains($sql, 'SELECT `id` FROM `irm_certification_items`')) {
+                $key = ($params[':cid'] ?? '') . '_' . ($params[':ueid'] ?? '');
+                $scalarResult = $this->campaignItems[$key] ?? false;
+                return;
+            }
+
+            if (str_contains($sql, 'INSERT INTO `irm_certification_items`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $key = ($params[':cid'] ?? '') . '_' . ($params[':ueid'] ?? '');
+                $this->campaignItems[$key] = $this->nextId;
+                return;
+            }
+        }
+    }
+}
+
 /**
  * Unit-Test-Suite für Feature 014:
  * Identity & Rights Management (IRM / IGA) – Stellenbasiertes Berechtigungsmanagement,
@@ -123,6 +350,7 @@ final class IdentityAndRightsManagementIrmTest
         $this->testLifecycleWorkerDeprovisionsExpiredTemporaryEntitlements();
         $this->testMigrationFileSyntaxAndIntegrity();
         $this->testIrmViewsRenderCleanly();
+        $this->testIrmSeederRunsIdempotentlyAndInsertsAllAreas();
 
         echo "✅ [OK] IdentityAndRightsManagementIrmTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -258,6 +486,29 @@ final class IdentityAndRightsManagementIrmTest
         $resolvedUserSupervisor = $mockIrmRepo->findSupervisorUserForUser(200);
         $this->assertNotNull($resolvedUserSupervisor, 'Supervisor for user 200 found');
         $this->assertSame(100, $resolvedUserSupervisor->id, 'Supervisor for user matches head of position');
+
+        // Direkte Prüfung von UserRepository::hydrateUser()
+        $hydratedUser = UserRepository::hydrateUser([
+            'id'                    => 100,
+            'role_id'               => 3,
+            'role_slug'             => 'teamlead',
+            'role_name'             => 'Teamleiter',
+            'username'              => 'chef',
+            'email'                 => 'chef@example.com',
+            'password_hash'         => 'hash',
+            'first_name'            => 'Chef',
+            'last_name'             => 'Vorgesetzter',
+            'department'            => 'IT',
+            'phone'                 => '+49123456',
+            'is_active'             => 1,
+            'is_anonymized'         => 0,
+            'failed_login_attempts' => 0,
+            'created_at'            => '2026-01-01 00:00:00',
+            'updated_at'            => '2026-01-01 00:00:00',
+        ]);
+        $this->assertSame(100, $hydratedUser->id, 'UserRepository::hydrateUser hydrates ID correctly');
+        $this->assertSame(UserRole::TEAMLEAD, $hydratedUser->role, 'UserRepository::hydrateUser sets UserRole correctly');
+        $this->assertSame('Chef Vorgesetzter', $hydratedUser->fullName(), 'UserRepository::hydrateUser fullName matches');
     }
 
     private function testSollkonzeptEntitlementSynchronization(): void
@@ -1249,6 +1500,38 @@ final class IdentityAndRightsManagementIrmTest
                 );
             }
         };
+    }
+
+    private function testIrmSeederRunsIdempotentlyAndInsertsAllAreas(): void
+    {
+        require_once dirname(__DIR__, 2) . '/database/seeds/IrmSeeder.php';
+
+        $mockPdo = new MockIrmSeederPdo();
+
+        // 1. Erstausführung: Befüllt alle 8 Bereiche
+        $stats1 = \Database\Seeds\IrmSeeder::run($mockPdo, static function (): void {});
+
+        $this->assertSame(10, $stats1['positions'], 'Erster Seeder-Lauf: 10 Stellen angelegt');
+        $this->assertSame(7, $stats1['user_positions'], 'Erster Seeder-Lauf: 7 Mitarbeiter-Stellenzuordnungen');
+        $this->assertSame(4, $stats1['cis_updated'], 'Erster Seeder-Lauf: 4 CIs angelegt/aktualisiert');
+        $this->assertSame(11, $stats1['entitlements'], 'Erster Seeder-Lauf: 11 Berechtigungen (SAP, AD, Jira, HR)');
+        $this->assertSame(41, $stats1['position_entitlements'], 'Erster Seeder-Lauf: 41 Soll-Berechtigungen in der Matrix');
+        $this->assertSame(15, $stats1['user_entitlements'], 'Erster Seeder-Lauf: 15 Ist-Berechtigungen (inkl. Sonderrechte)');
+        $this->assertSame(4, $stats1['queue_items'], 'Erster Seeder-Lauf: 4 Queue-Jobs angelegt');
+        $this->assertSame(2, $stats1['campaigns'], 'Erster Seeder-Lauf: 2 Rezertifizierungs-Kampagnen');
+        $this->assertSame(7, $stats1['campaign_items'], 'Erster Seeder-Lauf: 7 Rezertifizierungs-Items');
+
+        // 2. Zweitausführung: Idempotenz-Prüfung (keine Dubletten)
+        $stats2 = \Database\Seeds\IrmSeeder::run($mockPdo, static function (): void {});
+
+        $this->assertSame(0, $stats2['positions'], 'Zweiter Seeder-Lauf: 0 neue Stellen (Idempotent)');
+        $this->assertSame(0, $stats2['user_positions'], 'Zweiter Seeder-Lauf: 0 neue Mitarbeiter-Stellenzuordnungen');
+        $this->assertSame(0, $stats2['entitlements'], 'Zweiter Seeder-Lauf: 0 neue Berechtigungen');
+        $this->assertSame(0, $stats2['position_entitlements'], 'Zweiter Seeder-Lauf: 0 neue Soll-Berechtigungen');
+        $this->assertSame(0, $stats2['user_entitlements'], 'Zweiter Seeder-Lauf: 0 neue Ist-Berechtigungen');
+        $this->assertSame(0, $stats2['queue_items'], 'Zweiter Seeder-Lauf: 0 neue Queue-Jobs');
+        $this->assertSame(0, $stats2['campaigns'], 'Zweiter Seeder-Lauf: 0 neue Kampagnen');
+        $this->assertSame(0, $stats2['campaign_items'], 'Zweiter Seeder-Lauf: 0 neue Items');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

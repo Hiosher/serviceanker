@@ -1160,6 +1160,15 @@ try {
         }
     }
 
+    // ------------------------------------------------------------------------
+    // Feature 014: Identity & Rights Management (IRM / IGA) Seed-Daten
+    // ------------------------------------------------------------------------
+    $hasIrm = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'org_positions'")->fetchColumn();
+    if ($hasIrm > 0) {
+        require_once __DIR__ . '/IrmSeeder.php';
+        \Database\Seeds\IrmSeeder::run($pdo);
+    }
+
     $pdo->commit();
 
     echo "-------------------------------------------------------------" . PHP_EOL;

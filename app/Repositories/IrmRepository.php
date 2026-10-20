@@ -289,7 +289,7 @@ class IrmRepository
     public function findSupervisorUserForPosition(int $positionId): ?User
     {
         $stmt = $this->pdo->prepare("
-            SELECT u.*, r.name AS role_name
+            SELECT u.*, r.name AS role_name, r.slug AS role_slug
             FROM org_positions p
             JOIN org_positions sup_pos ON p.supervisor_position_id = sup_pos.id
             JOIN user_positions up ON up.position_id = sup_pos.id
