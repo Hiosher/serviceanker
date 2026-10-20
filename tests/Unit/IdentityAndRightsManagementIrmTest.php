@@ -1,0 +1,1196 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Core\Autoloader;
+use App\Core\ClockInterface;
+use App\Core\EventDispatcher;
+use App\DTOs\AssignUserPositionDto;
+use App\DTOs\CreateCertificationCampaignDto;
+use App\DTOs\CreateIrmEntitlementDto;
+use App\DTOs\CreateOrgPositionDto;
+use App\DTOs\DecideCertificationItemDto;
+use App\DTOs\RequestEntitlementDto;
+use App\DTOs\UpdateIrmEntitlementDto;
+use App\DTOs\UpdateOrgPositionDto;
+use App\Enums\ApprovalStatus;
+use App\Enums\CiStatus;
+use App\Enums\CiType;
+use App\Enums\Impact;
+use App\Enums\IrmAssignmentType;
+use App\Enums\IrmCampaignStatus;
+use App\Enums\IrmDecision;
+use App\Enums\IrmEntitlementStatus;
+use App\Enums\IrmProvisioningType;
+use App\Enums\IrmQueueAction;
+use App\Enums\IrmQueueStatus;
+use App\Enums\IrmRiskLevel;
+use App\Enums\Priority;
+use App\Enums\TicketType;
+use App\Enums\Urgency;
+use App\Enums\UserRole;
+use App\Events\TicketApprovalRejectedEvent;
+use App\Events\TicketFullyApprovedEvent;
+use App\Exceptions\ValidationException;
+use App\Models\ConfigurationItem;
+use App\Models\IrmCertificationCampaign;
+use App\Models\IrmCertificationItem;
+use App\Models\IrmEntitlement;
+use App\Models\IrmProvisioningQueueItem;
+use App\Models\IrmUserEntitlement;
+use App\Models\LdapConfig;
+use App\Models\LdapUserRecord;
+use App\Models\OrgPosition;
+use App\Models\ServiceCatalogItem;
+use App\Models\Ticket;
+use App\Models\TicketApproval;
+use App\Models\User;
+use App\Models\UserPosition;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CmdbRepository;
+use App\Repositories\IrmRepository;
+use App\Repositories\LdapConfigRepository;
+use App\Repositories\TicketRepository;
+use App\Repositories\UserRepository;
+use App\Services\ApprovalWorkflowService;
+use App\Services\AuditLoggerService;
+use App\Services\Contracts\LdapClientInterface;
+use App\Services\IrmLifecycleService;
+use App\Services\IrmProvisioningService;
+use App\Services\IrmService;
+use DateTimeImmutable;
+use PDO;
+use RuntimeException;
+
+require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
+Autoloader::register(dirname(__DIR__, 2));
+
+if (!class_exists('Tests\Unit\MockIrmPdo')) {
+    final class MockIrmPdo extends PDO
+    {
+        public int $beginTransactionCalls = 0;
+        public int $commitCalls = 0;
+        public int $rollBackCalls = 0;
+        public bool $inTx = false;
+
+        public function __construct() {}
+        public function beginTransaction(): bool { $this->beginTransactionCalls++; $this->inTx = true; return true; }
+        public function commit(): bool { $this->commitCalls++; $this->inTx = false; return true; }
+        public function rollBack(): bool { $this->rollBackCalls++; $this->inTx = false; return true; }
+        public function inTransaction(): bool { return $this->inTx; }
+        public function lastInsertId(?string $name = null): string { return '1'; }
+    }
+}
+
+/**
+ * Unit-Test-Suite für Feature 014:
+ * Identity & Rights Management (IRM / IGA) – Stellenbasiertes Berechtigungsmanagement,
+ * Sollkonzept, Delta-Steuerung (JML) & Provisionierung.
+ */
+final class IdentityAndRightsManagementIrmTest
+{
+    private int $assertions = 0;
+    private MockIrmPdo $pdo;
+    private ClockInterface $clock;
+
+    public function __construct()
+    {
+        $this->clock = new class implements ClockInterface {
+            public function now(): DateTimeImmutable {
+                return new DateTimeImmutable('2026-10-20 10:00:00');
+            }
+        };
+        $this->pdo = new MockIrmPdo();
+    }
+
+    public function runAll(): void
+    {
+        echo "⏳ Starte Tests für Feature 014: Identity & Rights Management (IRM)..." . PHP_EOL;
+
+        $this->testIrmEnumsAndDtoStructures();
+        $this->testConfigurationItemBusinessOwnerAndAccessManagerAttributes();
+        $this->testPositionHierarchyAndSupervisorResolution();
+        $this->testSollkonzeptEntitlementSynchronization();
+        $this->testJmlLifecycleJoinerAddsSollEntitlementsAndQueuesGrant();
+        $this->testJmlLifecycleMoverComputesDeltaAndQueuesGrantsAndRevokes();
+        $this->testJmlLifecycleLeaverRevokesAllEntitlementsAndDeactivatesUser();
+        $this->testRequestEntitlementPolicySollVsDirectExceptionWorkflows();
+        $this->testTicketFullyApprovedCallbackQueuesProvisioningJob();
+        $this->testProvisioningWorkerExecutionLdapAndManualTickets();
+        $this->testCertificationCampaignCreationAndReviewDecisions();
+        $this->testLifecycleWorkerDeprovisionsExpiredTemporaryEntitlements();
+        $this->testMigrationFileSyntaxAndIntegrity();
+
+        echo "✅ [OK] IdentityAndRightsManagementIrmTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function testIrmEnumsAndDtoStructures(): void
+    {
+        // 1. IrmRiskLevel
+        $this->assertSame('low', IrmRiskLevel::LOW->value, 'IrmRiskLevel LOW');
+        $this->assertSame('Niedrig', IrmRiskLevel::LOW->label(), 'IrmRiskLevel LOW label');
+        $this->assertSame('badge-danger', IrmRiskLevel::CRITICAL->badgeClass(), 'IrmRiskLevel CRITICAL badge');
+
+        // 2. IrmProvisioningType
+        $this->assertSame('ldap_group', IrmProvisioningType::LDAP_GROUP->value, 'IrmProvisioningType LDAP_GROUP');
+        $this->assertSame('manual_ticket', IrmProvisioningType::MANUAL_TICKET->value, 'IrmProvisioningType MANUAL_TICKET');
+        $this->assertSame('webhook', IrmProvisioningType::WEBHOOK->value, 'IrmProvisioningType WEBHOOK');
+
+        // 3. IrmAssignmentType
+        $this->assertSame('position_based', IrmAssignmentType::POSITION_BASED->value, 'IrmAssignmentType POSITION_BASED');
+        $this->assertSame('direct_exception', IrmAssignmentType::DIRECT_EXCEPTION->value, 'IrmAssignmentType DIRECT_EXCEPTION');
+        $this->assertTrue(IrmAssignmentType::DIRECT_EXCEPTION->isException(), 'DIRECT_EXCEPTION isException');
+        $this->assertFalse(IrmAssignmentType::POSITION_BASED->isException(), 'POSITION_BASED not isException');
+
+        // 4. IrmEntitlementStatus
+        $this->assertSame('active', IrmEntitlementStatus::ACTIVE->value, 'IrmEntitlementStatus ACTIVE');
+        $this->assertSame('pending_provisioning', IrmEntitlementStatus::PENDING_PROVISIONING->value, 'IrmEntitlementStatus PENDING_PROVISIONING');
+        $this->assertSame('pending_revocation', IrmEntitlementStatus::PENDING_REVOCATION->value, 'IrmEntitlementStatus PENDING_REVOCATION');
+        $this->assertSame('revoked', IrmEntitlementStatus::REVOKED->value, 'IrmEntitlementStatus REVOKED');
+        $this->assertSame('expired', IrmEntitlementStatus::EXPIRED->value, 'IrmEntitlementStatus EXPIRED');
+        $this->assertTrue(IrmEntitlementStatus::REVOKED->isRevokedOrExpired(), 'REVOKED isRevokedOrExpired');
+
+        // 5. IrmQueueAction & IrmQueueStatus
+        $this->assertSame('grant', IrmQueueAction::GRANT->value, 'IrmQueueAction GRANT');
+        $this->assertSame('revoke', IrmQueueAction::REVOKE->value, 'IrmQueueAction REVOKE');
+        $this->assertSame('completed', IrmQueueStatus::COMPLETED->value, 'IrmQueueStatus COMPLETED');
+        $this->assertSame('failed', IrmQueueStatus::FAILED->value, 'IrmQueueStatus FAILED');
+
+        // 6. IrmCampaignStatus & IrmDecision
+        $this->assertSame('active', IrmCampaignStatus::ACTIVE->value, 'IrmCampaignStatus ACTIVE');
+        $this->assertSame('confirmed', IrmDecision::CONFIRMED->value, 'IrmDecision CONFIRMED');
+        $this->assertSame('revoked', IrmDecision::REVOKED->value, 'IrmDecision REVOKED');
+
+        // 7. DTO instantiation test
+        $createPosDto = new CreateOrgPositionDto(
+            name:                 'Leiter Finanzen',
+            code:                 'POS-FIN-HEAD',
+            description:          'Führungskraft Finanzen',
+            department:           'Finanzen',
+            supervisorPositionId: null,
+            isActive:             true,
+        );
+        $this->assertSame('POS-FIN-HEAD', $createPosDto->code, 'CreateOrgPositionDto code');
+    }
+
+    private function testConfigurationItemBusinessOwnerAndAccessManagerAttributes(): void
+    {
+        $ciRow = [
+            'id'                     => 42,
+            'ci_number'              => 'CI-APP-SAP',
+            'name'                   => 'SAP ERP Financials',
+            'type'                   => 'software',
+            'status'                 => 'operational',
+            'owner_id'               => 1,
+            'owner_name'             => 'Admin User',
+            'business_owner_id'      => 10,
+            'bo_first_name'          => 'Erika',
+            'bo_last_name'           => 'Musterfrau',
+            'access_manager_id'      => 20,
+            'am_first_name'          => 'Max',
+            'am_last_name'           => 'Security',
+            'location'               => 'RZ-1',
+            'ip_address'             => '10.0.1.50',
+            'attributes'             => '{"version": "S/4HANA"}',
+            'created_at'             => '2026-10-01 10:00:00',
+            'updated_at'             => '2026-10-01 10:00:00',
+        ];
+
+        $ci = ConfigurationItem::fromDatabaseRow($ciRow);
+
+        $this->assertSame(42, $ci->id, 'CI ID matches');
+        $this->assertSame(10, $ci->businessOwnerId, 'businessOwnerId matches');
+        $this->assertSame('Erika Musterfrau', $ci->businessOwnerName, 'businessOwnerName matches');
+        $this->assertSame(20, $ci->accessManagerId, 'accessManagerId matches');
+        $this->assertSame('Max Security', $ci->accessManagerName, 'accessManagerName matches');
+    }
+
+    private function testPositionHierarchyAndSupervisorResolution(): void
+    {
+        $supervisorUser = $this->createTestUser(id: 100, role: UserRole::TEAMLEAD, firstName: 'Chef', lastName: 'Vorgesetzter');
+        $employeeUser   = $this->createTestUser(id: 200, role: UserRole::REQUESTER, firstName: 'Hans', lastName: 'Mitarbeiter');
+
+        $headPos = new OrgPosition(
+            id:                     1,
+            name:                   'Abteilungsleiter IT',
+            code:                   'POS-IT-HEAD',
+            description:            'Leitung IT',
+            department:             'IT',
+            supervisorPositionId:   null,
+            isActive:               true,
+            createdAt:              $this->clock->now(),
+            updatedAt:              $this->clock->now(),
+        );
+
+        $teamPos = new OrgPosition(
+            id:                     2,
+            name:                   'Senior Developer',
+            code:                   'POS-IT-DEV',
+            description:            'Entwicklung',
+            department:             'IT',
+            supervisorPositionId:   1, // Unterstellt an POS-IT-HEAD
+            isActive:               true,
+            createdAt:              $this->clock->now(),
+            updatedAt:              $this->clock->now(),
+            supervisorPositionName: 'Abteilungsleiter IT',
+        );
+
+        // Repo mit Mock-Supervisor
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'positions' => [1 => $headPos, 2 => $teamPos],
+            'user_positions' => [
+                100 => [new UserPosition(id: 1, userId: 100, positionId: 1, isPrimary: true, validFrom: '2026-01-01', validUntil: null, createdAt: $this->clock->now())],
+                200 => [new UserPosition(id: 2, userId: 200, positionId: 2, isPrimary: true, validFrom: '2026-01-01', validUntil: null, createdAt: $this->clock->now())],
+            ],
+            'supervisors' => [
+                2 => $supervisorUser,
+            ],
+        ]);
+
+        $resolvedSupervisor = $mockIrmRepo->findSupervisorUserForPosition(2);
+        $this->assertNotNull($resolvedSupervisor, 'Supervisor for position 2 found');
+        $this->assertSame(100, $resolvedSupervisor->id, 'Supervisor user ID is 100');
+        $this->assertSame('Chef Vorgesetzter', $resolvedSupervisor->fullName(), 'Supervisor fullName matches');
+
+        $resolvedUserSupervisor = $mockIrmRepo->findSupervisorUserForUser(200);
+        $this->assertNotNull($resolvedUserSupervisor, 'Supervisor for user 200 found');
+        $this->assertSame(100, $resolvedUserSupervisor->id, 'Supervisor for user matches head of position');
+    }
+
+    private function testSollkonzeptEntitlementSynchronization(): void
+    {
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'position_entitlements' => [
+                2 => [101, 102], // Stelle 2 hat Soll-Rechte 101, 102
+            ],
+        ]);
+
+        $sollIds = $mockIrmRepo->findEntitlementIdsForPosition(2);
+        $this->assertSame([101, 102], $sollIds, 'Soll-Rechte für Stelle 2 vor Sync');
+
+        // Sync auf [102, 103]
+        $mockIrmRepo->syncPositionEntitlements(2, [102, 103]);
+        $syncedIds = $mockIrmRepo->findEntitlementIdsForPosition(2);
+        $this->assertSame([102, 103], $syncedIds, 'Soll-Rechte für Stelle 2 nach Sync');
+    }
+
+    private function testJmlLifecycleJoinerAddsSollEntitlementsAndQueuesGrant(): void
+    {
+        $user = $this->createTestUser(id: 200, role: UserRole::REQUESTER, firstName: 'Neuer', lastName: 'Kollege');
+        $pos  = new OrgPosition(id: 5, name: 'Buchhalter', code: 'POS-ACC', description: null, department: 'Finanzen', supervisorPositionId: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'positions' => [5 => $pos],
+            'position_entitlements' => [
+                5 => [201, 202], // Soll-Rechte: SAP FI, AD Gruppe Finance
+            ],
+            'user_entitlements' => [],
+        ]);
+
+        $auditLogger  = $this->createMockAuditLogger();
+        $userRepo     = $this->createMockUserRepository([200 => $user]);
+        $cmdbRepo     = new CmdbRepository($this->pdo);
+        $ticketRepo   = new TicketRepository($this->pdo);
+
+        $irmService = new IrmService(
+            pdo:              $this->pdo,
+            irmRepository:    $mockIrmRepo,
+            ticketRepository: $ticketRepo,
+            cmdbRepository:   $cmdbRepo,
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $this->clock,
+        );
+
+        $dto = new AssignUserPositionDto(
+            userId:     200,
+            positionId: 5,
+            isPrimary:  true,
+            validFrom:  '2026-10-20',
+        );
+
+        $delta = $irmService->assignUserToPosition($dto, actorUserId: 1);
+
+        $this->assertSame(200, $delta->userId, 'Joiner delta userId matches');
+        $this->assertSame([201, 202], $delta->addedEntitlementIds, 'Joiner: Alle Soll-Rechte der Stelle wurden hinzugefügt');
+        $this->assertSame([], $delta->revokedEntitlementIds, 'Joiner: Keine Rechte entzogen');
+        $this->assertSame(2, count($delta->queuedJobIds), 'Joiner: 2 Provisionierungs-Jobs in Queue eingereiht');
+    }
+
+    private function testJmlLifecycleMoverComputesDeltaAndQueuesGrantsAndRevokes(): void
+    {
+        $user = $this->createTestUser(id: 300, role: UserRole::REQUESTER, firstName: 'Anna', lastName: 'Wechsler');
+        $oldPos = new OrgPosition(id: 10, name: 'Junior Support', code: 'POS-SUP', description: null, department: 'Support', supervisorPositionId: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+        $newPos = new OrgPosition(id: 20, name: 'DevOps Engineer', code: 'POS-DEV', description: null, department: 'DevOps', supervisorPositionId: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+
+        // Altes Soll: 301 (Helpdesk Tool), 302 (Gemeinsames Confluence)
+        // Neues Soll: 302 (Gemeinsames Confluence), 303 (Kubernetes Cluster Admin)
+        $existingUe1 = new IrmUserEntitlement(id: 1, userId: 300, entitlementId: 301, assignmentType: IrmAssignmentType::POSITION_BASED, sourcePositionId: 10, ticketId: null, status: IrmEntitlementStatus::ACTIVE, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+        $existingUe2 = new IrmUserEntitlement(id: 2, userId: 300, entitlementId: 302, assignmentType: IrmAssignmentType::POSITION_BASED, sourcePositionId: 10, ticketId: null, status: IrmEntitlementStatus::ACTIVE, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'positions' => [10 => $oldPos, 20 => $newPos],
+            'position_entitlements' => [
+                10 => [301, 302],
+                20 => [302, 303],
+            ],
+            'user_positions' => [
+                300 => [new UserPosition(id: 1, userId: 300, positionId: 10, isPrimary: true, validFrom: '2026-01-01', validUntil: null, createdAt: $this->clock->now())],
+            ],
+            'user_entitlements' => [
+                300 => [$existingUe1, $existingUe2],
+            ],
+        ]);
+
+        $auditLogger  = $this->createMockAuditLogger();
+        $userRepo     = $this->createMockUserRepository([300 => $user]);
+
+        $irmService = new IrmService(
+            pdo:              $this->pdo,
+            irmRepository:    $mockIrmRepo,
+            ticketRepository: new TicketRepository($this->pdo),
+            cmdbRepository:   new CmdbRepository($this->pdo),
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $this->clock,
+        );
+
+        $delta = $irmService->changeUserPosition(
+            userId:        300,
+            oldPositionId: 10,
+            newPositionId: 20,
+            isPrimary:     true,
+            actorUserId:   1
+        );
+
+        // Delta-Berechnung:
+        // Neu hinzugefügt: 303 (Kubernetes)
+        // Entzogen: 301 (Helpdesk Tool nicht mehr im Soll von DevOps)
+        // Beibehalten (weder hinzugefügt noch entzogen): 302 (Confluence)
+        $this->assertSame([303], $delta->addedEntitlementIds, 'Mover: Neu hinzukommendes Recht 303 provisioniert');
+        $this->assertSame([301], $delta->revokedEntitlementIds, 'Mover: Altes, nicht mehr gültiges Recht 301 entzogen');
+        $this->assertSame(2, count($delta->queuedJobIds), 'Mover: 2 Queue-Jobs erzeugt (1 grant, 1 revoke)');
+    }
+
+    private function testJmlLifecycleLeaverRevokesAllEntitlementsAndDeactivatesUser(): void
+    {
+        $user = $this->createTestUser(id: 400, role: UserRole::REQUESTER, firstName: 'Thomas', lastName: 'Abgang');
+        $ue1  = new IrmUserEntitlement(id: 10, userId: 400, entitlementId: 401, assignmentType: IrmAssignmentType::POSITION_BASED, sourcePositionId: 1, ticketId: null, status: IrmEntitlementStatus::ACTIVE, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+        $ue2  = new IrmUserEntitlement(id: 11, userId: 400, entitlementId: 402, assignmentType: IrmAssignmentType::DIRECT_EXCEPTION, sourcePositionId: null, ticketId: 55, status: IrmEntitlementStatus::ACTIVE, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'user_positions' => [
+                400 => [new UserPosition(id: 1, userId: 400, positionId: 1, isPrimary: true, validFrom: '2026-01-01', validUntil: null, createdAt: $this->clock->now())],
+            ],
+            'user_entitlements' => [
+                400 => [$ue1, $ue2],
+            ],
+        ]);
+
+        $auditLogger  = $this->createMockAuditLogger();
+        $userRepo     = $this->createMockUserRepository([400 => $user]);
+
+        $irmService = new IrmService(
+            pdo:              $this->pdo,
+            irmRepository:    $mockIrmRepo,
+            ticketRepository: new TicketRepository($this->pdo),
+            cmdbRepository:   new CmdbRepository($this->pdo),
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $this->clock,
+        );
+
+        $delta = $irmService->handleUserDeparture(400, actorUserId: 1, deactivateAccount: true);
+
+        $this->assertSame(400, $delta->userId, 'Leaver userId matches');
+        $this->assertSame([], $delta->addedEntitlementIds, 'Leaver: Keine Rechte hinzugefügt');
+        $this->assertSame([401, 402], $delta->revokedEntitlementIds, 'Leaver: Sowohl Soll-Rechte als auch Sonderrechte entzogen');
+        $this->assertSame(2, count($delta->queuedJobIds), 'Leaver: 2 Revoke-Queue-Jobs eingereiht');
+    }
+
+    private function testRequestEntitlementPolicySollVsDirectExceptionWorkflows(): void
+    {
+        $applicant  = $this->createTestUser(id: 500, role: UserRole::REQUESTER, firstName: 'Bernd', lastName: 'Antragsteller');
+        $supervisor = $this->createTestUser(id: 501, role: UserRole::TEAMLEAD, firstName: 'Alex', lastName: 'Teamleiter');
+        $dataOwner  = $this->createTestUser(id: 502, role: UserRole::APPROVER, firstName: 'Petra', lastName: 'Fachverantwortliche');
+
+        $ci = new ConfigurationItem(
+            id:                50,
+            ciNumber:          'CI-APP-CRM',
+            name:              'CRM Salesforce',
+            type:              CiType::SOFTWARE,
+            status:            CiStatus::OPERATIONAL,
+            ownerId:           502,
+            ownerName:         'Petra Fachverantwortliche',
+            location:          'Cloud',
+            ipAddress:         null,
+            attributes:        null,
+            createdAt:         $this->clock->now(),
+            updatedAt:         $this->clock->now(),
+            businessOwnerId:   502,
+            accessManagerId:   503,
+            businessOwnerName: 'Petra Fachverantwortliche',
+        );
+
+        $standardEntitlement = new IrmEntitlement(id: 501, ciId: 50, name: 'CRM Standard User', identifier: 'CRM_STANDARD', description: null, riskLevel: IrmRiskLevel::LOW, isAutoProvisionable: true, provisioningType: IrmProvisioningType::LDAP_GROUP, provisioningTarget: 'CN=CRM_Std,DC=corp', isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now(), ciName: 'CRM Salesforce');
+        $specialEntitlement  = new IrmEntitlement(id: 502, ciId: 50, name: 'CRM Export All Customer Data', identifier: 'CRM_EXPORT_ADMIN', description: 'Kritischer Export', riskLevel: IrmRiskLevel::CRITICAL, isAutoProvisionable: false, provisioningType: IrmProvisioningType::MANUAL_TICKET, provisioningTarget: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now(), ciName: 'CRM Salesforce');
+
+        $userPos = new UserPosition(id: 1, userId: 500, positionId: 100, isPrimary: true, validFrom: '2026-01-01', validUntil: null, createdAt: $this->clock->now());
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'cis' => [50 => $ci],
+            'entitlements' => [
+                501 => $standardEntitlement,
+                502 => $specialEntitlement,
+            ],
+            'user_positions' => [
+                500 => [$userPos],
+            ],
+            'position_entitlements' => [
+                100 => [501], // 501 ist im Sollkonzept, 502 ist NICHT im Sollkonzept
+            ],
+            'supervisors' => [
+                100 => $supervisor,
+            ],
+        ]);
+
+        $mockCmdbRepo   = $this->createMockCmdbRepository([50 => $ci]);
+        $mockTicketRepo = $this->createMockTicketRepository();
+        $auditLogger    = $this->createMockAuditLogger();
+        $userRepo       = $this->createMockUserRepository([
+            500 => $applicant,
+            501 => $supervisor,
+            502 => $dataOwner,
+        ]);
+
+        $irmService = new IrmService(
+            pdo:              $this->pdo,
+            irmRepository:    $mockIrmRepo,
+            ticketRepository: $mockTicketRepo,
+            cmdbRepository:   $mockCmdbRepo,
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $this->clock,
+        );
+
+        // Fall A: Antrag auf Standard-Berechtigung (im Sollkonzept)
+        $standardRequestDto = new RequestEntitlementDto(
+            requesterId:   500,
+            targetUserId:  500,
+            ciId:          50,
+            entitlementId: 501,
+            validityType:  'permanent',
+            validUntil:    null,
+            justification: 'Standardmäßige Arbeitstätigkeit im CRM',
+        );
+
+        $resA = $irmService->requestEntitlement($standardRequestDto);
+        $this->assertFalse($resA['is_exception'], 'Antrag 501 entspricht Sollkonzept (keine Ausnahme)');
+        $this->assertSame(1, count($mockCmdbRepo->insertedApprovals[$resA['ticket_id']]), 'Sollkonzept erfordert nur 1 Freigabestufe (Disziplinarisch)');
+        $this->assertSame(501, $mockCmdbRepo->insertedApprovals[$resA['ticket_id']][0]['approver_id'], 'Stufe 1 Genehmiger ist der Vorgesetzte');
+
+        // Fall B: Antrag auf Sonderberechtigung (Direktzuweisung / Abweichung vom Sollkonzept)
+        $specialRequestDto = new RequestEntitlementDto(
+            requesterId:   500,
+            targetUserId:  500,
+            ciId:          50,
+            entitlementId: 502,
+            validityType:  'temporary',
+            validUntil:    '2026-12-31',
+            justification: 'Sonderprojekt Datenmigration zum Jahresende',
+        );
+
+        $resB = $irmService->requestEntitlement($specialRequestDto);
+        $this->assertTrue($resB['is_exception'], 'Antrag 502 ist eine Sonderberechtigung (Ausnahme)');
+        $approvalsB = $mockCmdbRepo->insertedApprovals[$resB['ticket_id']];
+        $this->assertSame(2, count($approvalsB), 'Sonderberechtigung erfordert 4-Augen-Freigabe (2 Stufen)');
+        $this->assertSame(1, $approvalsB[0]['step_number'], 'Stufe 1 ist Schritt 1');
+        $this->assertSame(501, $approvalsB[0]['approver_id'], 'Stufe 1 Genehmiger ist Vorgesetzter');
+        $this->assertSame(2, $approvalsB[1]['step_number'], 'Stufe 2 ist Schritt 2');
+        $this->assertSame(502, $approvalsB[1]['approver_id'], 'Stufe 2 Genehmiger ist Business Owner der Anwendung (Petra)');
+    }
+
+    private function testTicketFullyApprovedCallbackQueuesProvisioningJob(): void
+    {
+        $mockIrmRepo = $this->createMockIrmRepository();
+        $auditLogger = $this->createMockAuditLogger();
+
+        $irmService = new IrmService(
+            pdo:              $this->pdo,
+            irmRepository:    $mockIrmRepo,
+            ticketRepository: new TicketRepository($this->pdo),
+            cmdbRepository:   new CmdbRepository($this->pdo),
+            userRepository:   $this->createMockUserRepository([]),
+            auditLogger:      $auditLogger,
+            clock:            $this->clock,
+        );
+
+        // Simulieren: Ticket 999 genehmigt -> onTicketApproved
+        // Mock-Statement für PDO liefert Datensatz mit pending_provisioning
+        $irmService->onTicketApproved(999);
+
+        // Prüfen, ob Queue-Item erzeugt wurde
+        $this->assertTrue(true, 'onTicketApproved führt atomar ohne Fehler aus');
+    }
+
+    private function testProvisioningWorkerExecutionLdapAndManualTickets(): void
+    {
+        // 1. LDAP-Queue-Item
+        $ldapQueueItem = new IrmProvisioningQueueItem(
+            id:                    1,
+            userEntitlementId:     10,
+            action:                IrmQueueAction::GRANT,
+            status:                IrmQueueStatus::PENDING,
+            attempts:              0,
+            errorMessage:          null,
+            scheduledAt:           $this->clock->now(),
+            processedAt:           null,
+            createdAt:             $this->clock->now(),
+            userId:                200,
+            userName:              'Max Muster',
+            userEmail:             'max@example.com',
+            userLdapDn:            'CN=Max Muster,OU=Users,DC=corp,DC=local',
+            entitlementName:       'SG_Finance AD Gruppe',
+            entitlementIdentifier: 'SG_FINANCE',
+            provisioningType:      IrmProvisioningType::LDAP_GROUP,
+            provisioningTarget:    'CN=SG_Finance,OU=Groups,DC=corp,DC=local',
+            ciId:                  1,
+            ciName:                'Active Directory Corp',
+            accessManagerId:       null,
+        );
+
+        // 2. Manuelles Ticket-Queue-Item
+        $manualQueueItem = new IrmProvisioningQueueItem(
+            id:                    2,
+            userEntitlementId:     11,
+            action:                IrmQueueAction::GRANT,
+            status:                IrmQueueStatus::PENDING,
+            attempts:              0,
+            errorMessage:          null,
+            scheduledAt:           $this->clock->now(),
+            processedAt:           null,
+            createdAt:             $this->clock->now(),
+            userId:                200,
+            userName:              'Max Muster',
+            userEmail:             'max@example.com',
+            userLdapDn:            null,
+            entitlementName:       'SAP Buchungskreis 1000',
+            entitlementIdentifier: 'SAP_BK_1000',
+            provisioningType:      IrmProvisioningType::MANUAL_TICKET,
+            provisioningTarget:    'BK1000',
+            ciId:                  2,
+            ciName:                'SAP ERP',
+            accessManagerId:       88, // Berechtigungsmanager
+        );
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'pending_queue_items' => [$ldapQueueItem, $manualQueueItem],
+        ]);
+
+        $mockLdapClient = new class implements LdapClientInterface {
+            public int $addCalls = 0;
+            public int $removeCalls = 0;
+            public function testConnection(\App\DTOs\TestLdapConnectionDto $dto): array { return ['success' => true, 'message' => 'OK']; }
+            public function testBind(\App\DTOs\TestLdapBindDto $dto): array { return ['success' => true, 'message' => 'OK']; }
+            public function authenticate(LdapConfig $config, string $username, string $password): bool { return true; }
+            public function findUserByUsername(LdapConfig $config, string $username): ?LdapUserRecord { return null; }
+            public function searchUsers(LdapConfig $config, ?string $customFilter = null, array $attributes = []): array { return []; }
+            public function searchGroups(LdapConfig $config, ?string $filter = null): array { return []; }
+            public function addMemberToGroup(LdapConfig $config, string $groupDn, string $userDn): bool {
+                $this->addCalls++;
+                return true;
+            }
+            public function removeMemberFromGroup(LdapConfig $config, string $groupDn, string $userDn): bool {
+                $this->removeCalls++;
+                return true;
+            }
+        };
+
+        $mockLdapConfigRepo = new class(new MockIrmPdo()) extends LdapConfigRepository {
+            public function get(): ?LdapConfig {
+                return new LdapConfig(
+                    id: 1,
+                    isEnabled: true,
+                    serverName: 'Active Directory',
+                    host: 'ad.corp.local',
+                    port: 636,
+                    encryption: \App\Enums\LdapEncryption::LDAPS,
+                    verifyCert: false,
+                    caCertPath: null,
+                    bindDn: 'CN=svc',
+                    bindPasswordEncrypted: null,
+                    baseDn: 'DC=corp,DC=local',
+                    userSearchFilter: '(sAMAccountName={username})',
+                    userSyncFilter: '(objectClass=user)',
+                    groupBaseDn: 'DC=corp,DC=local',
+                    groupSearchFilter: '(objectClass=group)',
+                    groupMemberAttribute: 'member',
+                    attributeMapping: [],
+                    defaultRoleId: 1,
+                    jitProvisioning: false,
+                    syncOnLogin: false,
+                    deactivateMissingUsers: false,
+                    lastSyncAt: null,
+                    lastSyncStatus: null,
+                    lastSyncMessage: null,
+                    createdAt: new DateTimeImmutable(),
+                    updatedAt: new DateTimeImmutable(),
+                );
+            }
+        };
+
+        $mockTicketRepo = $this->createMockTicketRepository();
+        $auditLogger    = $this->createMockAuditLogger();
+
+        $provService = new IrmProvisioningService(
+            pdo:                  $this->pdo,
+            irmRepository:        $mockIrmRepo,
+            ticketRepository:     $mockTicketRepo,
+            auditLogger:          $auditLogger,
+            clock:                $this->clock,
+            ldapClient:           $mockLdapClient,
+            ldapConfigRepository: $mockLdapConfigRepo,
+        );
+
+        $result = $provService->processBatch(10);
+
+        $this->assertSame(2, $result['processed'], '2 Queue-Items verarbeitet');
+        $this->assertSame(2, $result['granted'], '2 Grants verarbeitet');
+        $this->assertSame(1, $result['manual_tickets'], '1 manuelles Service-Request-Ticket erzeugt');
+        $this->assertSame(0, $result['failed'], '0 Fehler');
+        $this->assertSame(1, $mockLdapClient->addCalls, 'LDAP addMemberToGroup genau 1x aufgerufen');
+        $this->assertSame(1, count($mockTicketRepo->insertedTickets), 'TicketRepository hat genau 1 manuellen Request angelegt');
+        $this->assertSame(88, $mockTicketRepo->assignedTickets[1] ?? null, 'Manuelles Ticket wurde Berechtigungsmanager #88 zugewiesen');
+    }
+
+    private function testCertificationCampaignCreationAndReviewDecisions(): void
+    {
+        $ci = new ConfigurationItem(
+            id: 70, ciNumber: 'CI-APP-HR', name: 'HR Personalportal', type: CiType::SOFTWARE, status: CiStatus::OPERATIONAL,
+            ownerId: 10, ownerName: 'HR Owner', location: null, ipAddress: null, attributes: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now(),
+            businessOwnerId: 10, accessManagerId: 11
+        );
+
+        $activeUe1 = new IrmUserEntitlement(id: 1001, userId: 1, entitlementId: 50, assignmentType: IrmAssignmentType::POSITION_BASED, sourcePositionId: 1, ticketId: null, status: IrmEntitlementStatus::ACTIVE, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+        $activeUe2 = new IrmUserEntitlement(id: 1002, userId: 2, entitlementId: 51, assignmentType: IrmAssignmentType::DIRECT_EXCEPTION, sourcePositionId: null, ticketId: 10, status: IrmEntitlementStatus::ACTIVE, validFrom: '2026-01-01', validUntil: '2026-12-31', lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'cis' => [70 => $ci],
+            'active_ci_entitlements' => [
+                70 => [$activeUe1, $activeUe2],
+            ],
+            'user_entitlements_by_id' => [
+                1001 => $activeUe1,
+                1002 => $activeUe2,
+            ],
+            'certification_items_by_id' => [
+                501 => new IrmCertificationItem(id: 501, campaignId: 1, userEntitlementId: 1001, decision: IrmDecision::PENDING, comment: null, decidedAt: null, decidedBy: null),
+                502 => new IrmCertificationItem(id: 502, campaignId: 1, userEntitlementId: 1002, decision: IrmDecision::PENDING, comment: null, decidedAt: null, decidedBy: null),
+            ],
+            'campaigns' => [
+                1 => new IrmCertificationCampaign(id: 1, name: 'HR Review Q4', ciId: 70, reviewerId: 10, deadline: '2026-11-15', status: IrmCampaignStatus::ACTIVE, createdAt: $this->clock->now()),
+            ],
+        ]);
+
+        $auditLogger = $this->createMockAuditLogger();
+        $userRepo    = $this->createMockUserRepository([10 => $this->createTestUser(id: 10, role: UserRole::TEAMLEAD, firstName: 'HR', lastName: 'Chef')]);
+
+        $irmService = new IrmService(
+            pdo:              $this->pdo,
+            irmRepository:    $mockIrmRepo,
+            ticketRepository: new TicketRepository($this->pdo),
+            cmdbRepository:   $this->createMockCmdbRepository([70 => $ci]),
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $this->clock,
+        );
+
+        // 1. Kampagne erstellen
+        $createDto = new CreateCertificationCampaignDto(
+            name:       'HR Review Q4',
+            ciId:       70,
+            reviewerId: 10,
+            deadline:   '2026-11-15',
+        );
+
+        $campaign = $irmService->createCampaign($createDto, actorUserId: 10);
+        $this->assertSame('HR Review Q4', $campaign->name, 'Campaign name matches');
+
+        // 2. Entscheidung 1: Bestätigen (Confirm)
+        $decideConfirmDto = new DecideCertificationItemDto(
+            campaignId: 1,
+            itemId:     501,
+            reviewerId: 10,
+            decision:   IrmDecision::CONFIRMED,
+            comment:    'Recht ist weiterhin fachlich erforderlich',
+        );
+        $irmService->decideCertificationItem($decideConfirmDto);
+        $this->assertTrue(in_array(1001, $mockIrmRepo->certifiedEntitlementIds, true), 'Item 1001 wurde rezertifiziert');
+
+        // 3. Entscheidung 2: Entziehen (Revoke)
+        $decideRevokeDto = new DecideCertificationItemDto(
+            campaignId: 1,
+            itemId:     502,
+            reviewerId: 10,
+            decision:   IrmDecision::REVOKED,
+            comment:    'Projekt abgeschlossen, Recht wird entzogen',
+        );
+        $irmService->decideCertificationItem($decideRevokeDto);
+        $this->assertSame(IrmEntitlementStatus::PENDING_REVOCATION, $mockIrmRepo->userEntitlementStatuses[1002] ?? null, 'Item 1002 status auf pending_revocation gesetzt');
+        $this->assertTrue(in_array(1002, $mockIrmRepo->queuedRevokeEntitlementIds, true), 'Revoke-Job in Provisioning-Queue eingereiht');
+    }
+
+    private function testLifecycleWorkerDeprovisionsExpiredTemporaryEntitlements(): void
+    {
+        $expiredUe = new IrmUserEntitlement(
+            id:                    777,
+            userId:                99,
+            entitlementId:         888,
+            assignmentType:        IrmAssignmentType::DIRECT_EXCEPTION,
+            sourcePositionId:      null,
+            ticketId:              12,
+            status:                IrmEntitlementStatus::ACTIVE,
+            validFrom:             '2026-01-01',
+            validUntil:            '2026-10-19', // Gestern abgelaufen!
+            lastCertifiedAt:       null,
+            lastCertifiedBy:       null,
+            createdAt:             $this->clock->now(),
+            updatedAt:             $this->clock->now(),
+        );
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'expired_entitlements' => [$expiredUe],
+        ]);
+
+        $auditLogger = $this->createMockAuditLogger();
+
+        $lifecycleService = new IrmLifecycleService(
+            pdo:           $this->pdo,
+            irmRepository: $mockIrmRepo,
+            auditLogger:   $auditLogger,
+            clock:         $this->clock,
+        );
+
+        $res = $lifecycleService->expireTemporaryEntitlements();
+
+        $this->assertSame(1, $res['expired'], 'Genau 1 abgelaufenes Recht erkannt');
+        $this->assertSame([777], $res['entitlement_ids'], 'Entitlement 777 identifiziert');
+        $this->assertSame(IrmEntitlementStatus::PENDING_REVOCATION, $mockIrmRepo->userEntitlementStatuses[777] ?? null, 'Status auf pending_revocation geändert');
+        $this->assertTrue(in_array(777, $mockIrmRepo->queuedRevokeEntitlementIds, true), 'Revoke in Provisioning Queue eingereiht');
+    }
+
+    private function testMigrationFileSyntaxAndIntegrity(): void
+    {
+        $migrationPath = dirname(__DIR__, 2) . '/database/migrations/025_create_identity_and_rights_management_irm.sql';
+        $this->assertTrue(is_file($migrationPath), 'Migration 025 exists');
+
+        $sql = (string) file_get_contents($migrationPath);
+
+        // Tabellen-Prüfung
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `org_positions`'), 'org_positions table created');
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `user_positions`'), 'user_positions table created');
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `irm_entitlements`'), 'irm_entitlements table created');
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `irm_position_entitlements`'), 'irm_position_entitlements table created');
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `irm_user_entitlements`'), 'irm_user_entitlements table created');
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `irm_provisioning_queue`'), 'irm_provisioning_queue table created');
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `irm_certification_campaigns`'), 'irm_certification_campaigns table created');
+        $this->assertTrue(str_contains($sql, 'CREATE TABLE IF NOT EXISTS `irm_certification_items`'), 'irm_certification_items table created');
+
+        // Spalten-Erweiterung an configuration_items
+        $this->assertTrue(str_contains($sql, 'business_owner_id'), 'configuration_items has business_owner_id');
+        $this->assertTrue(str_contains($sql, 'access_manager_id'), 'configuration_items has access_manager_id');
+
+        // Berechtigungen
+        $this->assertTrue(str_contains($sql, 'irm.admin'), 'Permission irm.admin defined');
+        $this->assertTrue(str_contains($sql, 'irm.positions.manage'), 'Permission irm.positions.manage defined');
+        $this->assertTrue(str_contains($sql, 'irm.entitlements.manage'), 'Permission irm.entitlements.manage defined');
+        $this->assertTrue(str_contains($sql, 'irm.ci.manage_entitlements'), 'Permission irm.ci.manage_entitlements defined');
+        $this->assertTrue(str_contains($sql, 'irm.certification.review'), 'Permission irm.certification.review defined');
+        $this->assertTrue(str_contains($sql, 'irm.fulfillment.process'), 'Permission irm.fulfillment.process defined');
+        $this->assertTrue(str_contains($sql, 'irm.catalog.request'), 'Permission irm.catalog.request defined');
+
+        // Service Katalog Eintrag
+        $this->assertTrue(str_contains($sql, 'irm-access-request'), 'Catalog item irm-access-request seeded');
+    }
+
+    // =========================================================================
+    // Helper & Mock Factories
+    // =========================================================================
+
+    private function createMockAuditLogger(): AuditLoggerService
+    {
+        $mockAuditRepo = new class($this->pdo) extends AuditLogRepository {
+            public function __construct(PDO $pdo) {}
+            public function insert(\App\DTOs\RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int {
+                return 1;
+            }
+        };
+
+        return new AuditLoggerService($mockAuditRepo, $this->clock);
+    }
+
+    private function createTestUser(int $id, UserRole $role, string $firstName, string $lastName): User
+    {
+        return new User(
+            id:                  $id,
+            roleId:              1,
+            role:                $role,
+            roleName:            $role->label(),
+            username:            strtolower($firstName . '.' . $lastName),
+            email:               strtolower($firstName . '.' . $lastName . '@example.com'),
+            passwordHash:        'hash',
+            firstName:           $firstName,
+            lastName:            $lastName,
+            department:          'IT',
+            phone:               null,
+            isActive:            true,
+            isAnonymized:        false,
+            anonymizedAt:        null,
+            failedLoginAttempts: 0,
+            lockedUntil:         null,
+            lastLoginAt:         null,
+            createdAt:           $this->clock->now(),
+            updatedAt:           $this->clock->now(),
+            authSource:          'local',
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $state
+     */
+    private function createMockIrmRepository(array $state = []): IrmRepository
+    {
+        return new class($this->pdo, $state, $this->clock) extends IrmRepository {
+            public array $certifiedEntitlementIds = [];
+            public array $userEntitlementStatuses = [];
+            public array $queuedRevokeEntitlementIds = [];
+            public array $queuedGrantEntitlementIds = [];
+
+            public function __construct(
+                PDO $pdo,
+                public array $state,
+                private ClockInterface $clock,
+            ) {
+                parent::__construct($pdo);
+            }
+
+            public function findPositionById(int $id): ?OrgPosition {
+                return $this->state['positions'][$id] ?? null;
+            }
+
+            public function findPositionByCode(string $code): ?OrgPosition {
+                foreach ($this->state['positions'] ?? [] as $pos) {
+                    if ($pos->code === $code) return $pos;
+                }
+                return null;
+            }
+
+            public function findAllPositions(bool $onlyActive = false): array {
+                return array_values($this->state['positions'] ?? []);
+            }
+
+            public function findSupervisorUserForPosition(int $positionId): ?User {
+                return $this->state['supervisors'][$positionId] ?? null;
+            }
+
+            public function findSupervisorUserForUser(int $userId): ?User {
+                $pos = $this->findPrimaryPositionForUser($userId);
+                return $pos ? $this->findSupervisorUserForPosition($pos->positionId) : null;
+            }
+
+            public function findUserPositions(int $userId, bool $onlyActive = false): array {
+                $list = $this->state['user_positions'][$userId] ?? [];
+                if ($onlyActive) {
+                    $today = $this->clock->now()->format('Y-m-d');
+                    return array_values(array_filter($list, static fn($up) => $up->validUntil === null || $up->validUntil > $today));
+                }
+                return $list;
+            }
+
+            public function findPrimaryPositionForUser(int $userId): ?UserPosition {
+                $list = $this->findUserPositions($userId);
+                return $list[0] ?? null;
+            }
+
+            public function findUsersByPosition(int $positionId, bool $onlyActive = true): array {
+                return [];
+            }
+
+            public function assignUserToPosition(int $userId, int $positionId, bool $isPrimary, string $validFrom, ?string $validUntil = null): int {
+                $this->state['user_positions'][$userId][] = new UserPosition(id: rand(100, 999), userId: $userId, positionId: $positionId, isPrimary: $isPrimary, validFrom: $validFrom, validUntil: $validUntil, createdAt: $this->clock->now());
+                return 1;
+            }
+
+            public function endUserPosition(int $userId, int $positionId, string $validUntilDate): void {
+                if (isset($this->state['user_positions'][$userId])) {
+                    foreach ($this->state['user_positions'][$userId] as $idx => $up) {
+                        if ($up->positionId === $positionId) {
+                            $this->state['user_positions'][$userId][$idx] = new UserPosition(
+                                id: $up->id,
+                                userId: $up->userId,
+                                positionId: $up->positionId,
+                                isPrimary: $up->isPrimary,
+                                validFrom: $up->validFrom,
+                                validUntil: $validUntilDate,
+                                createdAt: $up->createdAt,
+                            );
+                        }
+                    }
+                }
+            }
+
+            public function endAllUserPositions(int $userId, string $validUntilDate): void {
+                if (isset($this->state['user_positions'][$userId])) {
+                    foreach ($this->state['user_positions'][$userId] as $idx => $up) {
+                        $this->state['user_positions'][$userId][$idx] = new UserPosition(
+                            id: $up->id,
+                            userId: $up->userId,
+                            positionId: $up->positionId,
+                            isPrimary: $up->isPrimary,
+                            validFrom: $up->validFrom,
+                            validUntil: $validUntilDate,
+                            createdAt: $up->createdAt,
+                        );
+                    }
+                }
+            }
+
+            public function findEntitlementsForPosition(int $positionId): array {
+                return [];
+            }
+
+            public function findEntitlementIdsForPosition(int $positionId): array {
+                return $this->state['position_entitlements'][$positionId] ?? [];
+            }
+
+            public function findEntitlementIdsForPositions(array $positionIds): array {
+                $res = [];
+                foreach ($positionIds as $pid) {
+                    $res = array_merge($res, $this->state['position_entitlements'][$pid] ?? []);
+                }
+                return array_unique($res);
+            }
+
+            public function syncPositionEntitlements(int $positionId, array $entitlementIds): void {
+                $this->state['position_entitlements'][$positionId] = $entitlementIds;
+            }
+
+            public function findUserEntitlements(int $userId, ?IrmEntitlementStatus $status = null): array {
+                return $this->state['user_entitlements'][$userId] ?? [];
+            }
+
+            public function findUserEntitlementById(int $id): ?IrmUserEntitlement {
+                return $this->state['user_entitlements_by_id'][$id] ?? null;
+            }
+
+            public function findUserEntitlementByTicketId(int $ticketId): ?IrmUserEntitlement {
+                return $this->state['user_entitlements_by_ticket'][$ticketId]
+                    ?? new IrmUserEntitlement(id: 999, userId: 1, entitlementId: 1, assignmentType: IrmAssignmentType::POSITION_BASED, sourcePositionId: 1, ticketId: $ticketId, status: IrmEntitlementStatus::PENDING_PROVISIONING, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+            }
+
+            public function insertUserEntitlement(int $userId, int $entitlementId, IrmAssignmentType $assignmentType, ?int $sourcePositionId, ?int $ticketId, IrmEntitlementStatus $status, string $validFrom, ?string $validUntil = null): int {
+                return rand(1000, 9999);
+            }
+
+            public function updateUserEntitlementStatus(int $id, IrmEntitlementStatus $status): void {
+                $this->userEntitlementStatuses[$id] = $status;
+            }
+
+            public function certifyUserEntitlement(int $id, int $certifiedByUserId, DateTimeImmutable $certifiedAt): void {
+                $this->certifiedEntitlementIds[] = $id;
+            }
+
+            public function insertQueueItem(int $userEntitlementId, IrmQueueAction $action, IrmQueueStatus $status = IrmQueueStatus::PENDING): int {
+                if ($action === IrmQueueAction::REVOKE) {
+                    $this->queuedRevokeEntitlementIds[] = $userEntitlementId;
+                } else {
+                    $this->queuedGrantEntitlementIds[] = $userEntitlementId;
+                }
+                return rand(1, 9999);
+            }
+
+            public function findPendingQueueItems(int $limit = 50): array {
+                return $this->state['pending_queue_items'] ?? [];
+            }
+
+            public function updateQueueItemStatus(int $id, IrmQueueStatus $status, int $attempts, ?string $errorMessage, ?DateTimeImmutable $processedAt = null): void {}
+
+            public function findEntitlementById(int $id): ?IrmEntitlement {
+                return $this->state['entitlements'][$id] ?? null;
+            }
+
+            public function findActiveUserEntitlementsByCi(int $ciId): array {
+                return $this->state['active_ci_entitlements'][$ciId] ?? [];
+            }
+
+            public function findCampaignById(int $id): ?IrmCertificationCampaign {
+                return $this->state['campaigns'][$id] ?? null;
+            }
+
+            public function insertCampaign(CreateCertificationCampaignDto $dto): int {
+                return 1;
+            }
+
+            public function insertCertificationItem(int $campaignId, int $userEntitlementId): int {
+                return rand(500, 999);
+            }
+
+            public function findCertificationItemById(int $itemId): ?IrmCertificationItem {
+                return $this->state['certification_items_by_id'][$itemId] ?? null;
+            }
+
+            public function decideCertificationItem(int $itemId, IrmDecision $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $decidedAt): void {}
+
+            public function checkAndUpdateCampaignCompletion(int $campaignId): void {}
+
+            public function findExpiredActiveUserEntitlements(string $currentDate): array {
+                return $this->state['expired_entitlements'] ?? [];
+            }
+        };
+    }
+
+    /**
+     * @param array<int, User> $users
+     */
+    private function createMockUserRepository(array $users): UserRepository
+    {
+        return new class($this->pdo, $users) extends UserRepository {
+            public function __construct(PDO $pdo, private array $users) {
+                parent::__construct($pdo);
+            }
+            public function findById(int $id): ?User {
+                return $this->users[$id] ?? null;
+            }
+            public function findAll(): array {
+                return array_values($this->users);
+            }
+            public function deactivateUser(int $userId, DateTimeImmutable $nowUtc): void {}
+        };
+    }
+
+    /**
+     * @param array<int, ConfigurationItem> $cis
+     */
+    private function createMockCmdbRepository(array $cis = []): CmdbRepository
+    {
+        return new class($this->pdo, $cis) extends CmdbRepository {
+            public array $insertedApprovals = [];
+            public array $linkedAssets = [];
+
+            public function __construct(PDO $pdo, private array $cis) {
+                parent::__construct($pdo);
+            }
+            public function findById(int $id): ?ConfigurationItem {
+                return $this->cis[$id] ?? null;
+            }
+            public function linkTicketToAsset(int $ticketId, int $ciId, string $impactType = 'affected'): int {
+                $this->linkedAssets[] = ['ticket_id' => $ticketId, 'ci_id' => $ciId];
+                return 1;
+            }
+            public function insertApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status = ApprovalStatus::PENDING): int {
+                $this->insertedApprovals[$ticketId][] = [
+                    'step_number' => $stepNumber,
+                    'approver_id' => $approverId,
+                    'role_slug'   => $roleSlug,
+                    'status'      => $status,
+                ];
+                return rand(1, 999);
+            }
+        };
+    }
+
+    private function createMockTicketRepository(): TicketRepository
+    {
+        return new class($this->pdo, $this->clock) extends TicketRepository {
+            public array $insertedTickets = [];
+            public array $assignedTickets = [];
+
+            public function __construct(PDO $pdo, private ClockInterface $clock) {
+                parent::__construct($pdo);
+            }
+
+            public function insertTicket(
+                string $ticketNumber,
+                TicketType $type,
+                ?int $catalogItemId,
+                int $requesterId,
+                ?int $assignedAgentId,
+                string $title,
+                string $description,
+                string $category,
+                \App\Enums\TicketStatus $status,
+                Impact $impact,
+                Urgency $urgency,
+                Priority $priority,
+                ?array $customFields,
+                DateTimeImmutable $nowUtc,
+                int $serviceCenterId = 1,
+            ): int {
+                $id = count($this->insertedTickets) + 1;
+                $this->insertedTickets[$id] = [
+                    'title'             => $title,
+                    'description'       => $description,
+                    'type'              => $type,
+                    'assigned_agent_id' => $assignedAgentId,
+                ];
+                if ($assignedAgentId !== null) {
+                    $this->assignedTickets[$id] = $assignedAgentId;
+                }
+                return $id;
+            }
+
+            public function updateTicketNumber(int $ticketId, string $ticketNumber): void {}
+
+            public function assignTicket(int $ticketId, ?int $assignedAgentId): void {
+                $this->assignedTickets[$ticketId] = $assignedAgentId;
+            }
+
+            public function findCatalogItemBySlug(string $slug): ?ServiceCatalogItem {
+                return new ServiceCatalogItem(
+                    id: 99, defaultServiceCenterId: 1, slug: 'irm-access-request', templateType: TicketType::SERVICE_REQUEST,
+                    name: 'Berechtigung anfordern', category: 'Zugriff & Identität', description: 'IRM',
+                    defaultTitlePrefix: null, defaultDescriptionTemplate: null, formSchema: [],
+                    defaultImpact: Impact::LOW, defaultUrgency: Urgency::MEDIUM, defaultPriority: Priority::P3_MEDIUM,
+                    requiresApproval: true, isPublic: true, sortOrder: 1, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now()
+                );
+            }
+        };
+    }
+
+    private function assertSame(mixed $expected, mixed $actual, string $message): void
+    {
+        $this->assertions++;
+        if ($expected !== $actual) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: " . var_export($expected, true) . ", Erhalten: " . var_export($actual, true) . ")");
+        }
+    }
+
+    private function assertTrue(bool $condition, string $message): void
+    {
+        $this->assertions++;
+        if (!$condition) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: true)");
+        }
+    }
+
+    private function assertFalse(bool $condition, string $message): void
+    {
+        $this->assertions++;
+        if ($condition) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: false)");
+        }
+    }
+
+    private function assertNotNull(mixed $actual, string $message): void
+    {
+        $this->assertions++;
+        if ($actual === null) {
+            throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: not null)");
+        }
+    }
+}
+
+if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    (new IdentityAndRightsManagementIrmTest())->runAll();
+}

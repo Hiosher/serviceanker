@@ -1,6 +1,6 @@
 # [F-014] Identity & Rights Management (IRM / IGA) – Stellenbasiertes Berechtigungsmanagement, Sollkonzept & Provisionierung
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Implementiert & Getestet (Ready for Release)
 * **ITIL v4 Practice:** Information Security Management, Service Request Management, Service Configuration Management (CMDB), Workforce & Talent Management
 * **Verwandte Features:** [`F-003 (LDAP/LDAPS-Integration)`](003-ldap-integration-webgui.md), [`F-004 (RBAC-Administration)`](004-user-role-permission-management.md), [`M4 (CMDB & Approvals)`](../../database/migrations/004_create_cmdb_and_approvals.sql)
 

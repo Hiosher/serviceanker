@@ -29,6 +29,10 @@ final readonly class ConfigurationItem
         public ?string $barcodeData = null,
         public ?DateTimeImmutable $lastDiscoverySyncAt = null,
         public ?string $discoverySource = null,
+        public ?int $businessOwnerId = null,
+        public ?int $accessManagerId = null,
+        public ?string $businessOwnerName = null,
+        public ?string $accessManagerName = null,
     ) {}
 
     /**
@@ -48,6 +52,20 @@ final readonly class ConfigurationItem
             $ownerName = trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? ''));
         } elseif (!empty($data['owner_name'])) {
             $ownerName = (string) $data['owner_name'];
+        }
+
+        $businessOwnerName = null;
+        if (!empty($data['bo_first_name']) || !empty($data['bo_last_name'])) {
+            $businessOwnerName = trim(($data['bo_first_name'] ?? '') . ' ' . ($data['bo_last_name'] ?? ''));
+        } elseif (!empty($data['business_owner_name'])) {
+            $businessOwnerName = (string) $data['business_owner_name'];
+        }
+
+        $accessManagerName = null;
+        if (!empty($data['am_first_name']) || !empty($data['am_last_name'])) {
+            $accessManagerName = trim(($data['am_first_name'] ?? '') . ' ' . ($data['am_last_name'] ?? ''));
+        } elseif (!empty($data['access_manager_name'])) {
+            $accessManagerName = (string) $data['access_manager_name'];
         }
 
         $lastSync = null;
@@ -72,6 +90,10 @@ final readonly class ConfigurationItem
             barcodeData: isset($data['barcode_data']) && $data['barcode_data'] !== null ? (string) $data['barcode_data'] : null,
             lastDiscoverySyncAt: $lastSync,
             discoverySource: isset($data['discovery_source']) && $data['discovery_source'] !== null ? (string) $data['discovery_source'] : null,
+            businessOwnerId: isset($data['business_owner_id']) && $data['business_owner_id'] !== null ? (int) $data['business_owner_id'] : null,
+            accessManagerId: isset($data['access_manager_id']) && $data['access_manager_id'] !== null ? (int) $data['access_manager_id'] : null,
+            businessOwnerName: $businessOwnerName,
+            accessManagerName: $accessManagerName,
         );
     }
 }

@@ -45,4 +45,14 @@ interface LdapClientInterface
      * @return array<int, array{dn: string, cn: string, description: ?string}>
      */
     public function searchGroups(LdapConfig $config, ?string $filter = null): array;
+
+    /**
+     * Adds a user DN to an LDAP / Active Directory group.
+     */
+    public function addMemberToGroup(LdapConfig $config, string $groupDn, string $userDn): bool;
+
+    /**
+     * Removes a user DN from an LDAP / Active Directory group.
+     */
+    public function removeMemberFromGroup(LdapConfig $config, string $groupDn, string $userDn): bool;
 }

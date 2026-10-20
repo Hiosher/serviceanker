@@ -1,0 +1,1135 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\EventDispatcher;
+use App\DTOs\AssignUserPositionDto;
+use App\DTOs\CreateCertificationCampaignDto;
+use App\DTOs\CreateIrmEntitlementDto;
+use App\DTOs\CreateOrgPositionDto;
+use App\DTOs\DecideCertificationItemDto;
+use App\DTOs\IrmDeltaResultDto;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\RequestEntitlementDto;
+use App\DTOs\UpdateIrmEntitlementDto;
+use App\DTOs\UpdateOrgPositionDto;
+use App\Enums\ApprovalStatus;
+use App\Enums\IrmAssignmentType;
+use App\Enums\IrmDecision;
+use App\Enums\IrmEntitlementStatus;
+use App\Enums\IrmQueueAction;
+use App\Enums\IrmQueueStatus;
+use App\Enums\Priority;
+use App\Enums\TicketType;
+use App\Events\ApprovalRequestedEvent;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Models\IrmCertificationCampaign;
+use App\Models\IrmEntitlement;
+use App\Models\OrgPosition;
+use App\Repositories\CmdbRepository;
+use App\Repositories\IrmRepository;
+use App\Repositories\TicketRepository;
+use App\Repositories\UserRepository;
+use DateTimeImmutable;
+use PDO;
+use Throwable;
+
+final readonly class IrmService
+{
+    public function __construct(
+        private PDO $pdo,
+        private IrmRepository $irmRepository,
+        private TicketRepository $ticketRepository,
+        private CmdbRepository $cmdbRepository,
+        private UserRepository $userRepository,
+        private AuditLoggerService $auditLogger,
+        private ClockInterface $clock,
+        private ?EventDispatcher $eventDispatcher = null,
+    ) {}
+
+    // =========================================================================
+    // 1. Organisatorische Stellen (org_positions)
+    // =========================================================================
+
+    public function createPosition(
+        CreateOrgPositionDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): OrgPosition {
+        $name = trim($dto->name);
+        $code = trim($dto->code);
+
+        if ($name === '' || strlen($name) > 150) {
+            throw new ValidationException('Bitte einen gültigen Namen für die Stelle angeben (1-150 Zeichen).');
+        }
+        if ($code === '' || strlen($code) > 50) {
+            throw new ValidationException('Bitte ein eindeutiges Stellenkürzel (Code) angeben (1-50 Zeichen).');
+        }
+
+        $existing = $this->irmRepository->findPositionByCode($code);
+        if ($existing !== null) {
+            throw new ValidationException("Das Stellenkürzel '{$code}' ist bereits vergeben.");
+        }
+
+        if ($dto->supervisorPositionId !== null) {
+            $sup = $this->irmRepository->findPositionById($dto->supervisorPositionId);
+            if ($sup === null) {
+                throw new ValidationException('Die übergeordnete Führungskraft-Stelle existiert nicht.');
+            }
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $id = $this->irmRepository->insertPosition($dto);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'org_position',
+                entityId:    $id,
+                action:      'org_position_created',
+                oldValues:   null,
+                newValues:   [
+                    'name'                   => $name,
+                    'code'                   => $code,
+                    'department'             => $dto->department,
+                    'supervisor_position_id' => $dto->supervisorPositionId,
+                    'is_active'              => $dto->isActive,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+
+            return $this->irmRepository->findPositionById($id)
+                ?? throw new NotFoundException("Neu erstellte Stelle #{$id} konnte nicht geladen werden.");
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function updatePosition(
+        UpdateOrgPositionDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): OrgPosition {
+        $position = $this->irmRepository->findPositionById($dto->id);
+        if ($position === null) {
+            throw new NotFoundException("Stelle #{$dto->id} nicht gefunden.");
+        }
+
+        $name = trim($dto->name);
+        $code = trim($dto->code);
+
+        if ($name === '' || strlen($name) > 150) {
+            throw new ValidationException('Bitte einen gültigen Namen für die Stelle angeben (1-150 Zeichen).');
+        }
+        if ($code === '' || strlen($code) > 50) {
+            throw new ValidationException('Bitte ein eindeutiges Stellenkürzel (Code) angeben (1-50 Zeichen).');
+        }
+
+        $existing = $this->irmRepository->findPositionByCode($code);
+        if ($existing !== null && $existing->id !== $dto->id) {
+            throw new ValidationException("Das Stellenkürzel '{$code}' ist bereits durch eine andere Stelle belegt.");
+        }
+
+        if ($dto->supervisorPositionId !== null) {
+            if ($dto->supervisorPositionId === $dto->id) {
+                throw new ValidationException('Eine Stelle kann nicht ihr eigener Vorgesetzter sein (Zirkelbezug).');
+            }
+            $sup = $this->irmRepository->findPositionById($dto->supervisorPositionId);
+            if ($sup === null) {
+                throw new ValidationException('Die übergeordnete Führungskraft-Stelle existiert nicht.');
+            }
+        }
+
+        $oldValues = [
+            'name'                   => $position->name,
+            'code'                   => $position->code,
+            'department'             => $position->department,
+            'supervisor_position_id' => $position->supervisorPositionId,
+            'is_active'              => $position->isActive,
+        ];
+
+        $newValues = [
+            'name'                   => $name,
+            'code'                   => $code,
+            'department'             => $dto->department,
+            'supervisor_position_id' => $dto->supervisorPositionId,
+            'is_active'              => $dto->isActive,
+        ];
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->updatePosition($dto);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'org_position',
+                entityId:    $dto->id,
+                action:      'org_position_updated',
+                oldValues:   $oldValues,
+                newValues:   $newValues,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+
+            return $this->irmRepository->findPositionById($dto->id)
+                ?? throw new NotFoundException("Aktualisierte Stelle #{$dto->id} konnte nicht geladen werden.");
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function deletePosition(
+        int $id,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): void {
+        $position = $this->irmRepository->findPositionById($id);
+        if ($position === null) {
+            throw new NotFoundException("Stelle #{$id} nicht gefunden.");
+        }
+
+        $users = $this->irmRepository->findUsersByPosition($id, onlyActive: true);
+        if (!empty($users)) {
+            throw new ValidationException('Die Stelle kann nicht gelöscht werden, da ihr noch aktive Mitarbeiter zugeordnet sind.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->deletePosition($id);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'org_position',
+                entityId:    $id,
+                action:      'org_position_deleted',
+                oldValues:   ['name' => $position->name, 'code' => $position->code],
+                newValues:   null,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // =========================================================================
+    // 2. Berechtigungen an CIs & Sollkonzept
+    // =========================================================================
+
+    public function createEntitlement(
+        CreateIrmEntitlementDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmEntitlement {
+        $ci = $this->cmdbRepository->findById($dto->ciId);
+        if ($ci === null) {
+            throw new NotFoundException("Das Ziel-CI #{$dto->ciId} existiert nicht.");
+        }
+
+        $name = trim($dto->name);
+        $identifier = trim($dto->identifier);
+
+        if ($name === '' || strlen($name) > 150) {
+            throw new ValidationException('Bitte einen aussagekräftigen Namen für die Berechtigung eingeben.');
+        }
+        if ($identifier === '' || strlen($identifier) > 100) {
+            throw new ValidationException('Bitte eine technische Kennung (Identifier) eingeben.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $id = $this->irmRepository->insertEntitlement($dto);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_entitlement',
+                entityId:    $id,
+                action:      'irm_entitlement_created',
+                oldValues:   null,
+                newValues:   [
+                    'ci_id'                 => $dto->ciId,
+                    'name'                  => $name,
+                    'identifier'            => $identifier,
+                    'risk_level'            => $dto->riskLevel->value,
+                    'is_auto_provisionable' => $dto->isAutoProvisionable,
+                    'provisioning_type'     => $dto->provisioningType->value,
+                    'provisioning_target'   => $dto->provisioningTarget,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+
+            return $this->irmRepository->findEntitlementById($id)
+                ?? throw new NotFoundException("Berechtigung #{$id} konnte nicht geladen werden.");
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function updateEntitlement(
+        UpdateIrmEntitlementDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmEntitlement {
+        $ent = $this->irmRepository->findEntitlementById($dto->id);
+        if ($ent === null) {
+            throw new NotFoundException("Berechtigung #{$dto->id} nicht gefunden.");
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->updateEntitlement($dto);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_entitlement',
+                entityId:    $dto->id,
+                action:      'irm_entitlement_updated',
+                oldValues:   [
+                    'name'              => $ent->name,
+                    'identifier'        => $ent->identifier,
+                    'risk_level'        => $ent->riskLevel->value,
+                    'provisioning_type' => $ent->provisioningType->value,
+                ],
+                newValues:   [
+                    'name'              => $dto->name,
+                    'identifier'        => $dto->identifier,
+                    'risk_level'        => $dto->riskLevel->value,
+                    'provisioning_type' => $dto->provisioningType->value,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+
+            return $this->irmRepository->findEntitlementById($dto->id)
+                ?? throw new NotFoundException("Berechtigung #{$dto->id} konnte nicht geladen werden.");
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param list<int> $entitlementIds
+     */
+    public function syncPositionEntitlements(
+        int $positionId,
+        array $entitlementIds,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): void {
+        $position = $this->irmRepository->findPositionById($positionId);
+        if ($position === null) {
+            throw new NotFoundException("Stelle #{$positionId} nicht gefunden.");
+        }
+
+        $existing = $this->irmRepository->findEntitlementIdsForPosition($positionId);
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->syncPositionEntitlements($positionId, $entitlementIds);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_position_entitlements',
+                entityId:    $positionId,
+                action:      'irm_sollkonzept_updated',
+                oldValues:   ['entitlement_ids' => $existing],
+                newValues:   ['entitlement_ids' => $entitlementIds],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // =========================================================================
+    // 3. JML-Lebenszyklus & Delta-Steuerung (Joiner, Mover, Leaver)
+    // =========================================================================
+
+    /**
+     * Eintritt (Joiner) bzw. neue Stellenzuweisung:
+     * Weist dem Mitarbeiter eine organisatorische Stelle zu und ermittelt alle Soll-Berechtigungen,
+     * die automatisch in die Provisionierungs-Queue eingereiht werden.
+     */
+    public function assignUserToPosition(
+        AssignUserPositionDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmDeltaResultDto {
+        $user = $this->userRepository->findById($dto->userId);
+        if ($user === null) {
+            throw new NotFoundException("Benutzer #{$dto->userId} nicht gefunden.");
+        }
+
+        $pos = $this->irmRepository->findPositionById($dto->positionId);
+        if ($pos === null) {
+            throw new NotFoundException("Stelle #{$dto->positionId} nicht gefunden.");
+        }
+
+        $today = $this->clock->now()->format('Y-m-d');
+        $validFrom = $dto->validFrom !== '' ? $dto->validFrom : $today;
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->assignUserToPosition(
+                userId:     $dto->userId,
+                positionId: $dto->positionId,
+                isPrimary:  $dto->isPrimary,
+                validFrom:  $validFrom,
+                validUntil: $dto->validUntil,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'user_position',
+                entityId:    $dto->userId,
+                action:      'user_assigned_to_position',
+                oldValues:   null,
+                newValues:   [
+                    'user_id'     => $dto->userId,
+                    'position_id' => $dto->positionId,
+                    'position'    => $pos->name,
+                    'is_primary'  => $dto->isPrimary,
+                    'valid_from'  => $validFrom,
+                    'valid_until' => $dto->validUntil,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            // Sollkonzept der Zielstelle ermitteln
+            $sollEntitlementIds = $this->irmRepository->findEntitlementIdsForPosition($dto->positionId);
+
+            // Bestehende Ist-Berechtigungen des Benutzers abrufen
+            $existingEntitlements = $this->irmRepository->findUserEntitlements($dto->userId);
+            $activeOrPendingIds = [];
+            foreach ($existingEntitlements as $ue) {
+                if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
+                    $activeOrPendingIds[] = $ue->entitlementId;
+                }
+            }
+
+            $addedIds = [];
+            $queuedJobIds = [];
+
+            foreach ($sollEntitlementIds as $entId) {
+                if (!in_array($entId, $activeOrPendingIds, true)) {
+                    $ueId = $this->irmRepository->insertUserEntitlement(
+                        userId:             $dto->userId,
+                        entitlementId:      $entId,
+                        assignmentType:     IrmAssignmentType::POSITION_BASED,
+                        sourcePositionId:   $dto->positionId,
+                        ticketId:           null,
+                        status:             IrmEntitlementStatus::PENDING_PROVISIONING,
+                        validFrom:          $validFrom,
+                        validUntil:         null,
+                    );
+                    $addedIds[] = $entId;
+
+                    $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                    $queuedJobIds[] = $qId;
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'irm_user_entitlement',
+                        entityId:    $ueId,
+                        action:      'irm_entitlement_granted_by_position',
+                        oldValues:   null,
+                        newValues:   [
+                            'user_id'        => $dto->userId,
+                            'entitlement_id' => $entId,
+                            'position_id'    => $dto->positionId,
+                            'action'         => 'grant',
+                        ],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
+                    ));
+                }
+            }
+
+            $this->pdo->commit();
+
+            return new IrmDeltaResultDto(
+                userId:                $dto->userId,
+                addedEntitlementIds:   $addedIds,
+                revokedEntitlementIds: [],
+                queuedJobIds:          $queuedJobIds,
+            );
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Stellenwechsel (Mover):
+     * Beendet die alte Stelle, weist die neue Stelle zu, berechnet das Delta:
+     * Delta_Neu: wird provisioniert
+     * Delta_Alt: wird entzogen (sofern nicht durch andere aktive Stellen oder Ausnahmen abgedeckt)
+     */
+    public function changeUserPosition(
+        int $userId,
+        int $oldPositionId,
+        int $newPositionId,
+        bool $isPrimary,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmDeltaResultDto {
+        $user = $this->userRepository->findById($userId);
+        if ($user === null) {
+            throw new NotFoundException("Benutzer #{$userId} nicht gefunden.");
+        }
+
+        $oldPos = $this->irmRepository->findPositionById($oldPositionId);
+        $newPos = $this->irmRepository->findPositionById($newPositionId);
+        if ($oldPos === null || $newPos === null) {
+            throw new NotFoundException('Alte oder neue Stelle nicht gefunden.');
+        }
+
+        $today = $this->clock->now()->format('Y-m-d');
+
+        $this->pdo->beginTransaction();
+        try {
+            // 1. Alte Stelle beenden
+            $this->irmRepository->endUserPosition($userId, $oldPositionId, $today);
+
+            // 2. Neue Stelle zuweisen
+            $this->irmRepository->assignUserToPosition(
+                userId:     $userId,
+                positionId: $newPositionId,
+                isPrimary:  $isPrimary,
+                validFrom:  $today,
+                validUntil: null,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'user_position',
+                entityId:    $userId,
+                action:      'user_position_changed',
+                oldValues:   ['position_id' => $oldPositionId, 'position' => $oldPos->name],
+                newValues:   ['position_id' => $newPositionId, 'position' => $newPos->name],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            // 3. Delta ermitteln
+            // Alle aktiven Stellen des Users ermitteln
+            $activeUserPositions = $this->irmRepository->findUserPositions($userId, onlyActive: true);
+            $activePositionIds = array_map(static fn($p) => $p->positionId, $activeUserPositions);
+
+            // Ziel-Sollrechte über alle aktiven Stellen
+            $targetSollIds = $this->irmRepository->findEntitlementIdsForPositions($activePositionIds);
+
+            // Aktuelle Benutzer-Rechte
+            $currentEntitlements = $this->irmRepository->findUserEntitlements($userId);
+            $currentActiveIds = [];
+            $positionBasedMap = []; // entitlement_id => user_entitlement
+            foreach ($currentEntitlements as $ue) {
+                if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
+                    $currentActiveIds[] = $ue->entitlementId;
+                    if ($ue->assignmentType === IrmAssignmentType::POSITION_BASED) {
+                        $positionBasedMap[$ue->entitlementId] = $ue;
+                    }
+                }
+            }
+
+            $addedIds = [];
+            $revokedIds = [];
+            $queuedJobIds = [];
+
+            // 3a. Neu hinzukommende Rechte provisionieren
+            foreach ($targetSollIds as $targetId) {
+                if (!in_array($targetId, $currentActiveIds, true)) {
+                    $ueId = $this->irmRepository->insertUserEntitlement(
+                        userId:             $userId,
+                        entitlementId:      $targetId,
+                        assignmentType:     IrmAssignmentType::POSITION_BASED,
+                        sourcePositionId:   $newPositionId,
+                        ticketId:           null,
+                        status:             IrmEntitlementStatus::PENDING_PROVISIONING,
+                        validFrom:          $today,
+                        validUntil:         null,
+                    );
+                    $addedIds[] = $targetId;
+                    $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                    $queuedJobIds[] = $qId;
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'irm_user_entitlement',
+                        entityId:    $ueId,
+                        action:      'irm_entitlement_granted_by_mover',
+                        oldValues:   null,
+                        newValues:   ['entitlement_id' => $targetId, 'position_id' => $newPositionId],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
+                    ));
+                }
+            }
+
+            // 3b. Nicht mehr im Sollkonzept enthaltene Rechte entziehen
+            foreach ($positionBasedMap as $heldEntId => $ue) {
+                if (!in_array($heldEntId, $targetSollIds, true)) {
+                    $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
+                    $revokedIds[] = $heldEntId;
+                    $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                    $queuedJobIds[] = $qId;
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'irm_user_entitlement',
+                        entityId:    $ue->id,
+                        action:      'irm_entitlement_revoked_by_mover',
+                        oldValues:   ['status' => $ue->status->value, 'entitlement_id' => $heldEntId],
+                        newValues:   ['status' => IrmEntitlementStatus::PENDING_REVOCATION->value, 'action' => 'revoke'],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
+                    ));
+                }
+            }
+
+            $this->pdo->commit();
+
+            return new IrmDeltaResultDto(
+                userId:                $userId,
+                addedEntitlementIds:   $addedIds,
+                revokedEntitlementIds: $revokedIds,
+                queuedJobIds:          $queuedJobIds,
+            );
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Austritt (Leaver):
+     * Schließt alle aktiven Stellen und entzieht ausnahmslos ALLE aktiven und anstehenden Berechtigungen.
+     */
+    public function handleUserDeparture(
+        int $userId,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+        bool $deactivateAccount = true,
+    ): IrmDeltaResultDto {
+        $user = $this->userRepository->findById($userId);
+        if ($user === null) {
+            throw new NotFoundException("Benutzer #{$userId} nicht gefunden.");
+        }
+
+        $today = $this->clock->now()->format('Y-m-d');
+
+        $this->pdo->beginTransaction();
+        try {
+            // Alle Stellen beenden
+            $this->irmRepository->endAllUserPositions($userId, $today);
+
+            if ($deactivateAccount) {
+                $this->userRepository->deactivateUser($userId, $this->clock->now());
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'user',
+                entityId:    $userId,
+                action:      'user_departure_processed',
+                oldValues:   ['is_active' => $user->isActive],
+                newValues:   ['is_active' => false, 'departure_date' => $today],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $activeEntitlements = $this->irmRepository->findUserEntitlements($userId);
+            $revokedIds = [];
+            $queuedJobIds = [];
+
+            foreach ($activeEntitlements as $ue) {
+                if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
+                    $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
+                    $revokedIds[] = $ue->entitlementId;
+
+                    $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                    $queuedJobIds[] = $qId;
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $actorUserId,
+                        entityType:  'irm_user_entitlement',
+                        entityId:    $ue->id,
+                        action:      'irm_entitlement_revoked_by_leaver',
+                        oldValues:   ['status' => $ue->status->value],
+                        newValues:   ['status' => IrmEntitlementStatus::PENDING_REVOCATION->value],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
+                    ));
+                }
+            }
+
+            $this->pdo->commit();
+
+            return new IrmDeltaResultDto(
+                userId:                $userId,
+                addedEntitlementIds:   [],
+                revokedEntitlementIds: $revokedIds,
+                queuedJobIds:          $queuedJobIds,
+            );
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // =========================================================================
+    // 4. Berechtigungsantrag & Policy-Engine (Service-Katalog)
+    // =========================================================================
+
+    /**
+     * @return array{ticket_id: int, user_entitlement_id: int, is_exception: bool}
+     */
+    public function requestEntitlement(RequestEntitlementDto $dto): array
+    {
+        $targetUser = $this->userRepository->findById($dto->targetUserId);
+        if ($targetUser === null) {
+            throw new NotFoundException("Der gewählte Benutzer #{$dto->targetUserId} existiert nicht.");
+        }
+
+        $ci = $this->cmdbRepository->findById($dto->ciId);
+        if ($ci === null) {
+            throw new NotFoundException("Die gewählte Anwendung / CI #{$dto->ciId} existiert nicht.");
+        }
+
+        $entitlement = $this->irmRepository->findEntitlementById($dto->entitlementId);
+        if ($entitlement === null || $entitlement->ciId !== $dto->ciId) {
+            throw new NotFoundException("Die Berechtigung #{$dto->entitlementId} gehört nicht zur gewählten Anwendung.");
+        }
+
+        $justification = trim($dto->justification);
+        if (strlen($justification) < 5) {
+            throw new ValidationException('Bitte eine nachvollziehbare Begründung für die Berechtigung angeben (mind. 5 Zeichen).');
+        }
+
+        $validUntil = null;
+        if ($dto->validityType === 'temporary') {
+            if (empty($dto->validUntil)) {
+                throw new ValidationException('Bei befristeten Berechtigungen muss ein Ablaufdatum angegeben werden.');
+            }
+            $validUntil = $dto->validUntil;
+        }
+
+        // 1. Sollkonzept-Prüfung: Gehört die Berechtigung zum Standard der aktiven Stellen des Benutzers?
+        $activeUserPositions = $this->irmRepository->findUserPositions($dto->targetUserId, onlyActive: true);
+        $positionIds = array_map(static fn($p) => $p->positionId, $activeUserPositions);
+        $sollEntitlementIds = $this->irmRepository->findEntitlementIdsForPositions($positionIds);
+
+        $isSoll = in_array($dto->entitlementId, $sollEntitlementIds, true);
+        $assignmentType = $isSoll ? IrmAssignmentType::POSITION_BASED : IrmAssignmentType::DIRECT_EXCEPTION;
+
+        // Falls Ausnahme: Befristung & Begründung sind zwingend
+        if (!$isSoll && empty($justification)) {
+            throw new ValidationException('Sonderberechtigungen / Abweichungen vom Sollkonzept erfordern zwingend eine Begründung.');
+        }
+
+        // Primäre Stelle & Vorgesetzter des Nutzers ermitteln
+        $supervisor = $this->irmRepository->findSupervisorUserForUser($dto->targetUserId);
+        $primaryPos = $this->irmRepository->findPrimaryPositionForUser($dto->targetUserId);
+
+        $today = $this->clock->now()->format('Y-m-d');
+        $tempNum = 'TMP-' . bin2hex(random_bytes(8));
+
+        $this->pdo->beginTransaction();
+        try {
+            // Service Request Ticket anlegen
+            $title = sprintf(
+                "Berechtigungsantrag: %s (%s) für %s",
+                $entitlement->name,
+                $ci->name,
+                $targetUser->fullName()
+            );
+
+            $ticketDesc = sprintf(
+                "Antrag auf Berechtigung im IRM:\n- System/Anwendung: %s\n- Berechtigung: %s (%s)\n- Empfänger: %s (%s)\n- Typ: %s\n- Befristet bis: %s\n\nBegründung:\n%s",
+                $ci->name,
+                $entitlement->name,
+                $entitlement->identifier,
+                $targetUser->fullName(),
+                $targetUser->email,
+                $assignmentType->label(),
+                $validUntil ?? 'Dauerhaft',
+                $justification
+            );
+
+            // Katalog-Item für Berechtigungen ermitteln oder Fallback
+            $catalogItem = $this->ticketRepository->findCatalogItemBySlug('irm-access-request');
+            $catalogItemId = $catalogItem?->id;
+
+            $ticketId = $this->ticketRepository->insertTicket(
+                ticketNumber:    $tempNum,
+                type:            TicketType::SERVICE_REQUEST,
+                catalogItemId:   $catalogItemId,
+                requesterId:     $dto->requesterId,
+                assignedAgentId: null,
+                title:           $title,
+                description:     $ticketDesc,
+                category:        'Zugriff & Identität',
+                status:          \App\Enums\TicketStatus::NEW,
+                impact:          $catalogItem?->defaultImpact ?? \App\Enums\Impact::LOW,
+                urgency:         \App\Enums\Urgency::MEDIUM,
+                priority:        Priority::P3_MEDIUM,
+                customFields:    [
+                    'ci_id'          => $dto->ciId,
+                    'entitlement_id' => $dto->entitlementId,
+                    'target_user_id' => $dto->targetUserId,
+                    'validity_type'  => $dto->validityType,
+                    'valid_until'    => $validUntil,
+                    'justification'  => $justification,
+                ],
+                nowUtc:          $this->clock->now(),
+                serviceCenterId: 1,
+            );
+
+            $ticketNumber = sprintf('REQ-%s-%04d', $this->clock->now()->format('Y'), $ticketId);
+            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+
+            // Asset mit Ticket verknüpfen
+            $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
+
+            // Genehmigungskette nach IRM-Policy initialisieren:
+            // Stufe 1: Disziplinarischer Vorgesetzter
+            $step1ApproverId = $supervisor?->id;
+            $step1RoleSlug = $step1ApproverId ? 'teamlead' : 'teamlead';
+            $this->cmdbRepository->insertApproval(
+                ticketId:   $ticketId,
+                stepNumber: 1,
+                approverId: $step1ApproverId,
+                roleSlug:   $step1RoleSlug,
+                status:     ApprovalStatus::PENDING,
+            );
+
+            // Falls Sonderberechtigung (Direktzuweisung / Abweichung): 4-Augen-Prinzip
+            // Stufe 2: Fachverantwortlicher (Business Owner) des CIs
+            if (!$isSoll) {
+                $boId = $ci->businessOwnerId ?? $ci->ownerId;
+                $this->cmdbRepository->insertApproval(
+                    ticketId:   $ticketId,
+                    stepNumber: 2,
+                    approverId: $boId,
+                    roleSlug:   $boId ? 'approver' : 'admin',
+                    status:     ApprovalStatus::PENDING,
+                );
+            }
+
+            // User Entitlement in Status 'pending_provisioning' anlegen
+            $ueId = $this->irmRepository->insertUserEntitlement(
+                userId:             $dto->targetUserId,
+                entitlementId:      $dto->entitlementId,
+                assignmentType:     $assignmentType,
+                sourcePositionId:   $primaryPos?->positionId,
+                ticketId:           $ticketId,
+                status:             IrmEntitlementStatus::PENDING_PROVISIONING,
+                validFrom:          $today,
+                validUntil:         $validUntil,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->requesterId,
+                entityType:  'irm_user_entitlement',
+                entityId:    $ueId,
+                action:      'irm_access_requested',
+                oldValues:   null,
+                newValues:   [
+                    'ticket_id'       => $ticketId,
+                    'ticket_number'   => $ticketNumber,
+                    'target_user_id'  => $dto->targetUserId,
+                    'entitlement_id'  => $dto->entitlementId,
+                    'assignment_type' => $assignmentType->value,
+                    'valid_until'     => $validUntil,
+                    'justification'   => $justification,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+
+            return [
+                'ticket_id'           => $ticketId,
+                'user_entitlement_id' => $ueId,
+                'is_exception'        => !$isSoll,
+            ];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Callback wenn ein Ticket vollständig genehmigt wurde.
+     */
+    public function onTicketApproved(int $ticketId): void
+    {
+        $ue = $this->irmRepository->findUserEntitlementByTicketId($ticketId);
+        if ($ue === null) {
+            return;
+        }
+
+        if ($ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
+            $this->pdo->beginTransaction();
+            try {
+                $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::GRANT);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: null,
+                    entityType:  'irm_user_entitlement',
+                    entityId:    $ue->id,
+                    action:      'irm_ticket_approved_queued_for_provisioning',
+                    oldValues:   ['ticket_id' => $ticketId],
+                    newValues:   ['queue_action' => 'grant'],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'System/ApprovalEngine',
+                ));
+
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * Callback wenn ein Ticket-Genehmigungsschritt abgelehnt wurde.
+     */
+    public function onTicketRejected(int $ticketId, ?int $actorUserId = null): void
+    {
+        $ue = $this->irmRepository->findUserEntitlementByTicketId($ticketId);
+        if ($ue === null) {
+            return;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::REVOKED);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_user_entitlement',
+                entityId:    $ue->id,
+                action:      'irm_request_rejected',
+                oldValues:   ['status' => $ue->status->value],
+                newValues:   ['status' => IrmEntitlementStatus::REVOKED->value, 'ticket_id' => $ticketId],
+                ipAddress:   '127.0.0.1',
+                userAgent:   'System/ApprovalEngine',
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // =========================================================================
+    // 5. Rezertifizierung & Access Reviews
+    // =========================================================================
+
+    public function createCampaign(
+        CreateCertificationCampaignDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmCertificationCampaign {
+        $ci = $this->cmdbRepository->findById($dto->ciId);
+        if ($ci === null) {
+            throw new NotFoundException("Anwendung / CI #{$dto->ciId} nicht gefunden.");
+        }
+
+        $reviewer = $this->userRepository->findById($dto->reviewerId);
+        if ($reviewer === null) {
+            throw new NotFoundException("Rezertifizierer #{$dto->reviewerId} nicht gefunden.");
+        }
+
+        $name = trim($dto->name);
+        if ($name === '' || strlen($name) > 150) {
+            throw new ValidationException('Bitte einen aussagekräftigen Namen für die Kampagne angeben.');
+        }
+
+        // Aktive Berechtigungen für dieses CI ermitteln
+        $activeEntitlements = $this->irmRepository->findActiveUserEntitlementsByCi($dto->ciId);
+        if (empty($activeEntitlements)) {
+            throw new ValidationException("Für das CI '{$ci->name}' existieren aktuell keine aktiven Berechtigungen zur Rezertifizierung.");
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $campaignId = $this->irmRepository->insertCampaign($dto);
+
+            foreach ($activeEntitlements as $ue) {
+                $this->irmRepository->insertCertificationItem($campaignId, $ue->id);
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_certification_campaign',
+                entityId:    $campaignId,
+                action:      'irm_campaign_created',
+                oldValues:   null,
+                newValues:   [
+                    'name'        => $name,
+                    'ci_id'       => $dto->ciId,
+                    'reviewer_id' => $dto->reviewerId,
+                    'deadline'    => $dto->deadline,
+                    'item_count'  => count($activeEntitlements),
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+
+            return $this->irmRepository->findCampaignById($campaignId)
+                ?? throw new NotFoundException("Kampagne #{$campaignId} konnte nicht geladen werden.");
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function decideCertificationItem(DecideCertificationItemDto $dto): void
+    {
+        $campaign = $this->irmRepository->findCampaignById($dto->campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$dto->campaignId} nicht gefunden.");
+        }
+
+        $item = $this->irmRepository->findCertificationItemById($dto->itemId);
+        if ($item === null || $item->campaignId !== $dto->campaignId) {
+            throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
+        }
+
+        if ($dto->decision === IrmDecision::PENDING) {
+            throw new ValidationException('Bitte eine gültige Entscheidung (Bestätigen oder Entziehen) treffen.');
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->decideCertificationItem(
+                itemId:          $dto->itemId,
+                decision:        $dto->decision,
+                comment:         $dto->comment,
+                decidedByUserId: $dto->reviewerId,
+                decidedAt:       $now,
+            );
+
+            $ue = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
+            if ($ue !== null) {
+                if ($dto->decision === IrmDecision::CONFIRMED) {
+                    $this->irmRepository->certifyUserEntitlement($ue->id, $dto->reviewerId, $now);
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $dto->reviewerId,
+                        entityType:  'irm_user_entitlement',
+                        entityId:    $ue->id,
+                        action:      'irm_access_review_confirmed',
+                        oldValues:   ['decision' => 'pending'],
+                        newValues:   [
+                            'decision'    => 'confirmed',
+                            'campaign_id' => $dto->campaignId,
+                            'comment'     => $dto->comment,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
+                } elseif ($dto->decision === IrmDecision::REVOKED) {
+                    $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
+                    $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $dto->reviewerId,
+                        entityType:  'irm_user_entitlement',
+                        entityId:    $ue->id,
+                        action:      'irm_access_review_revoked',
+                        oldValues:   ['status' => $ue->status->value],
+                        newValues:   [
+                            'status'      => IrmEntitlementStatus::PENDING_REVOCATION->value,
+                            'campaign_id' => $dto->campaignId,
+                            'comment'     => $dto->comment,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
+                }
+            }
+
+            // Prüfen, ob alle Items entschieden sind -> Kampagne abschließen
+            $this->irmRepository->checkAndUpdateCampaignCompletion($dto->campaignId);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+}

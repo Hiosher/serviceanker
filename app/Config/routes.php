@@ -264,3 +264,33 @@ $router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCert
 $router->post('/admin/settings/ssl/delete', [SystemSettingsController::class, 'deleteCertificate'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/https', [SystemSettingsController::class, 'saveHttpsEnforcement'], [AuthMiddleware::class, 'can:system.settings']);
 
+// ============================================================================
+// Feature 014: Identity & Rights Management (IRM / IGA)
+// ============================================================================
+$router->get('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+$router->post('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'store'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+$router->get('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+$router->post('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'update'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+$router->post('/irm/positions/{id}/delete', [\App\Controllers\Irm\PositionController::class, 'delete'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+$router->post('/irm/positions/{id}/assign', [\App\Controllers\Irm\PositionController::class, 'assignUser'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+$router->post('/irm/positions/{id}/sync-entitlements', [\App\Controllers\Irm\PositionController::class, 'syncEntitlements'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+
+$router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements']);
+$router->post('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'store'], [AuthMiddleware::class, 'can:irm.entitlements.manage']);
+$router->post('/irm/entitlements/{id}', [\App\Controllers\Irm\EntitlementController::class, 'update'], [AuthMiddleware::class, 'can:irm.entitlements.manage']);
+
+$router->get('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'index'], [AuthMiddleware::class, 'can:irm.catalog.request']);
+$router->post('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'store'], [AuthMiddleware::class, 'can:irm.catalog.request']);
+$router->get('/irm/my-access', [\App\Controllers\Irm\AccessRequestController::class, 'myAccess'], [AuthMiddleware::class]);
+$router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::class, 'teamAccess'], [AuthMiddleware::class, 'can:irm.team.view_rights']);
+
+$router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'can:irm.certification.review']);
+$router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review']);
+$router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'can:irm.certification.review']);
+$router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'can:irm.certification.review']);
+
+$router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
+$router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
+$router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
+
+

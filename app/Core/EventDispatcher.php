@@ -6,13 +6,16 @@ namespace App\Core;
 use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\Listeners\CloseChildTicketsListener;
+use App\Events\Listeners\IrmTicketApprovalListener;
 use App\Events\Listeners\PauseSlaOnPendingListener;
 use App\Events\Listeners\QueueCsatFeedbackListener;
 use App\Events\Listeners\QueueNotificationMailListener;
 use App\Events\Listeners\QueueWebhookEventListener;
 use App\Events\Listeners\StartSlaTimerListener;
 use App\Events\SlaBreachedEvent;
+use App\Events\TicketApprovalRejectedEvent;
 use App\Events\TicketCreatedEvent;
+use App\Events\TicketFullyApprovedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
 
@@ -51,6 +54,9 @@ final class EventDispatcher
 
         $dispatcher->listen(SlaBreachedEvent::class, QueueWebhookEventListener::class);
         $dispatcher->listen(ApprovalRequestedEvent::class, QueueWebhookEventListener::class);
+
+        $dispatcher->listen(TicketFullyApprovedEvent::class, IrmTicketApprovalListener::class);
+        $dispatcher->listen(TicketApprovalRejectedEvent::class, IrmTicketApprovalListener::class);
 
         return $dispatcher;
     }

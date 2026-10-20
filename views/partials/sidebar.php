@@ -48,6 +48,36 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </div>
         </details>
 
+        <?php if (\App\Core\Session::hasPermission('irm.positions.manage') || \App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements') || \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.team.view_rights') || \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.catalog.request')): ?>
+            <details class="nav-group" data-nav-id="irm">
+                <summary class="nav-section">
+                    <span>Identität &amp; Rechte</span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <a href="/irm/my-access" class="nav-link <?= $currentPath === '/irm/my-access' ? 'active' : '' ?>">Meine Berechtigungen</a>
+                    <?php if (\App\Core\Session::hasPermission('irm.catalog.request')): ?>
+                        <a href="/irm/request" class="nav-link <?= $currentPath === '/irm/request' ? 'active' : '' ?>">Rechte beantragen</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('irm.team.view_rights')): ?>
+                        <a href="/irm/team-access" class="nav-link <?= $currentPath === '/irm/team-access' ? 'active' : '' ?>">Team-Berechtigungen</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('irm.positions.manage')): ?>
+                        <a href="/irm/positions" class="nav-link <?= str_starts_with($currentPath, '/irm/positions') ? 'active' : '' ?>">Stellen &amp; Organisation</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements')): ?>
+                        <a href="/irm/entitlements" class="nav-link <?= str_starts_with($currentPath, '/irm/entitlements') ? 'active' : '' ?>">Sollkonzepte (CIs)</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('irm.certification.review')): ?>
+                        <a href="/irm/certification" class="nav-link <?= str_starts_with($currentPath, '/irm/certification') ? 'active' : '' ?>">Rezertifizierung</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.admin')): ?>
+                        <a href="/irm/queue" class="nav-link <?= str_starts_with($currentPath, '/irm/queue') ? 'active' : '' ?>">Provisionierungs-Queue</a>
+                    <?php endif; ?>
+                </div>
+            </details>
+        <?php endif; ?>
+
         <?php if (\App\Core\Session::hasPermission('audit.view')): ?>
             <details class="nav-group" data-nav-id="reporting-revision">
                 <summary class="nav-section">

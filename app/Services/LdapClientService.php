@@ -308,6 +308,55 @@ class LdapClientService implements LdapClientInterface
         return $groups;
     }
 
+    public function addMemberToGroup(LdapConfig $config, string $groupDn, string $userDn): bool
+    {
+        if (!function_exists('ldap_connect') || !function_exists('ldap_mod_add')) {
+            return false;
+        }
+
+        $conn = $this->connectAndBindServiceAccount($config);
+        if ($conn === null) {
+            return false;
+        }
+
+        try {
+            $entry = ['member' => $userDn];
+            $result = @ldap_mod_add($conn, $groupDn, $entry);
+            if (!$result) {
+                // Versuche alternativer Attributname 'memberUid' für Posix-Gruppen
+                $entryPosix = ['memberUid' => $userDn];
+                $result = @ldap_mod_add($conn, $groupDn, $entryPosix);
+            }
+            return (bool) $result;
+        } finally {
+            @ldap_unbind($conn);
+        }
+    }
+
+    public function removeMemberFromGroup(LdapConfig $config, string $groupDn, string $userDn): bool
+    {
+        if (!function_exists('ldap_connect') || !function_exists('ldap_mod_del')) {
+            return false;
+        }
+
+        $conn = $this->connectAndBindServiceAccount($config);
+        if ($conn === null) {
+            return false;
+        }
+
+        try {
+            $entry = ['member' => $userDn];
+            $result = @ldap_mod_del($conn, $groupDn, $entry);
+            if (!$result) {
+                $entryPosix = ['memberUid' => $userDn];
+                $result = @ldap_mod_del($conn, $groupDn, $entryPosix);
+            }
+            return (bool) $result;
+        } finally {
+            @ldap_unbind($conn);
+        }
+    }
+
     /**
      * @return resource|\LDAP\Connection|null
      */

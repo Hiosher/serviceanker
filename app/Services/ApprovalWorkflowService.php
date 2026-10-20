@@ -280,6 +280,22 @@ final readonly class ApprovalWorkflowService
             ));
 
             $this->pdo->commit();
+
+            if ($this->eventDispatcher !== null) {
+                if ($dto->decision === ApprovalStatus::APPROVED && $this->isTicketFullyApproved($approval->ticketId)) {
+                    $this->eventDispatcher->dispatch(new \App\Events\TicketFullyApprovedEvent(
+                        ticketId:        $approval->ticketId,
+                        decidedByUserId: $dto->userId,
+                        occurredAt:      $now,
+                    ));
+                } elseif ($dto->decision === ApprovalStatus::REJECTED) {
+                    $this->eventDispatcher->dispatch(new \App\Events\TicketApprovalRejectedEvent(
+                        ticketId:        $approval->ticketId,
+                        decidedByUserId: $dto->userId,
+                        occurredAt:      $now,
+                    ));
+                }
+            }
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

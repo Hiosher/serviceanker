@@ -162,6 +162,18 @@ try {
         ['slug' => 'ticket.email.send',        'module' => 'ticket',     'description' => 'Erlaubt das Verfassen und Versenden von E-Mails aus Incidents und Requests an Melder und Dritte.'],
         ['slug' => 'csat.manage',              'module' => 'admin',      'description' => 'CSAT-Umfragen, globale Einstellungen und Fragebögen verwalten'],
         ['slug' => 'csat.view',                'module' => 'audit',      'description' => 'CSAT-KPIs, Feedback-Ergebnisse und Zufriedenheitsberichte einsehen'],
+        // Identity & Rights Management (F-014 IRM)
+        ['slug' => 'irm.admin',                'module' => 'irm',        'description' => 'Vollzugriff: Stellenverwaltung, Sollkonzepte, Connector-Konfiguration, Queue-Einsicht'],
+        ['slug' => 'irm.positions.manage',      'module' => 'irm',        'description' => 'Organisatorische Stellen anlegen, pflegen und Mitarbeiter zuordnen'],
+        ['slug' => 'irm.entitlements.manage',    'module' => 'irm',        'description' => 'Berechtigungen an CIs und Soll-Matrix verwalten'],
+        ['slug' => 'irm.ci.manage_entitlements', 'module' => 'irm',        'description' => 'Soll-Matrix eigener CIs verwalten und Ausnahmen freigeben'],
+        ['slug' => 'irm.certification.review',   'module' => 'irm',        'description' => 'Periodische Rezertifizierungen (Access Reviews) durchführen'],
+        ['slug' => 'irm.fulfillment.process',    'module' => 'irm',        'description' => 'Manuelle Zuweisungs- und Entzugs-Aufträge bearbeiten'],
+        ['slug' => 'irm.team.view_rights',       'module' => 'irm',        'description' => 'Ist-Berechtigungen unterstellter Mitarbeiter einsehen'],
+        ['slug' => 'irm.requests.approve_supervisor', 'module' => 'irm',   'description' => 'Disziplinarische Freigabe von Berechtigungsanträgen'],
+        ['slug' => 'irm.catalog.request',        'module' => 'irm',        'description' => 'Berechtigungen über den Service-Katalog anfordern'],
+        ['slug' => 'irm.audit.view',             'module' => 'irm',        'description' => 'Revisionssichere IRM-Auswertungen und Rezertifizierungs-Historie einsehen'],
+        ['slug' => 'irm.reports.export',         'module' => 'irm',        'description' => 'IRM-Berichte und Soll-Ist-Abweichungen exportieren'],
     ];
 
     $stmtPerm = $pdo->prepare("
@@ -186,12 +198,14 @@ try {
     $rolePermissionsMatrix = [
         'requester' => [
             'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
+            'irm.catalog.request',
         ],
         'agent' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
             'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
             'kb.view', 'kb.manage', 'template.use', 'template.view',
             'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
+            'irm.fulfillment.process', 'irm.catalog.request',
         ],
         'teamlead' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -200,10 +214,13 @@ try {
             'user.view', 'template.manage', 'template.use', 'template.view',
             'ticket.transfer_center', 'mail_monitor.view', 'ticket.email.send',
             'llm_config.view', 'deflection.view', 'deflection.use',
+            'irm.team.view_rights', 'irm.requests.approve_supervisor',
+            'irm.ci.manage_entitlements', 'irm.certification.review', 'irm.catalog.request',
         ],
         'approver' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
             'cmdb.view', 'kb.view', 'deflection.use',
+            'irm.requests.approve_supervisor', 'irm.certification.review', 'irm.catalog.request',
         ],
         'revisor' => [
             // Revisor erhält Lesezugriff auf alle relevanten Prüfbereiche + Export
@@ -211,6 +228,7 @@ try {
             'report.export', 'audit.view', 'user.view', 'template.view',
             'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
             'llm_config.view', 'deflection.view', 'deflection.use',
+            'irm.audit.view', 'irm.reports.export',
         ],
         'admin' => array_keys($permMap), // Admin erhält alle Berechtigungen
     ];
