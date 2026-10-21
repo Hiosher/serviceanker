@@ -147,7 +147,7 @@ prompt_new_password() {
 echo ""
 echo "🎯 [1/4] Einsatzmodus wählen:"
 echo "   [1] Produktivbetrieb (Standard – gehärtet, ohne Dev-Tools)"
-echo "   [2] Entwicklungsumgebung (inkl. phpMyAdmin, Mailpit & Debugging)"
+echo "   [2] Entwicklungsumgebung (inkl. Mailpit & Debugging)"
 
 if [ -t 0 ]; then
     read -r -p "Auswahl [1/2] (Standard: 1): " deploy_mode
@@ -182,7 +182,6 @@ check_and_configure_port "APP_PORT" "Web-App" 8080
 
 if [ "$IS_DEV" = "true" ]; then
     check_and_configure_port "DB_EXTERNAL_PORT" "MySQL extern" 3306
-    check_and_configure_port "PMA_PORT" "phpMyAdmin" 8081
     check_and_configure_port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
     check_and_configure_port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
 else
@@ -253,7 +252,6 @@ docker compose down --remove-orphans >/dev/null 2>&1 || true
 docker compose up -d --build
 
 APP_P=$(get_env_var "APP_PORT" "8080")
-PMA_P=$(get_env_var "PMA_PORT" "8081")
 MAIL_P=$(get_env_var "MAILPIT_UI_PORT" "8025")
 DB_P=$(get_env_var "DB_EXTERNAL_PORT" "3306")
 DB_USER=$(get_env_var "DB_USERNAME" "serviceanker_user")
@@ -266,13 +264,12 @@ echo "=================================================="
 echo "🌐 Web-App:        http://localhost:${APP_P}"
 
 if [ "$IS_DEV" = "true" ]; then
-    echo "🐬 phpMyAdmin:     http://localhost:${PMA_P}"
     echo "✉️  Mailpit:        http://localhost:${MAIL_P}"
     echo "🗄️  MySQL (extern): localhost:${DB_P} (DB: ${DB_NAME}, User: ${DB_USER})"
     echo "🛠️  Modus:          Entwicklung (Debug aktiv, Dev-Tools online)"
 else
     echo "🔒 Modus:          Produktivbetrieb (gehärtet, display_errors=Off)"
-    echo "🛡️  Dev-Tools:      Deaktiviert (phpMyAdmin & Mailpit offline)"
+    echo "🛡️  Dev-Tools:      Deaktiviert (Mailpit offline)"
     echo "🗄️  MySQL:          Lokal gebunden (127.0.0.1:${DB_P})"
 fi
 echo "=================================================="

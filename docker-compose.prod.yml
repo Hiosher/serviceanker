@@ -1,0 +1,41 @@
+# Produktions-Override: Code aus dem Image (kein Bind-Mount), minimale Angriffsfläche.
+# Start:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Voraussetzung: Docker Compose >= 2.24 (wegen !reset). TLS terminiert ein vorgeschalteter Reverse Proxy
+# (Traefik/Caddy/nginx), der X-Forwarded-Proto setzt; APP_URL in .env auf https://... stellen.
+
+services:
+  app:
+    # Nur lokal an Reverse Proxy binden; der Proxy macht TLS nach außen
+    ports: !override
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    volumes: !override
+      - app_storage:/var/www/html/storage
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DISPLAY_ERRORS: "Off"
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-false}
+      AUTO_SEED: ${AUTO_SEED:-false}
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/apache2
+      - /var/lock/apache2
+    mem_limit: 512m
+
+  worker:
+    volumes: !override
+      - app_storage:/var/www/html/storage
+    environment:
+      APP_ENV: production
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+
+  db:
+    # Datenbank nicht auf dem Host veröffentlichen
+    ports: !reset []
+
+volumes:
+  app_storage:

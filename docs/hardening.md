@@ -1,0 +1,150 @@
+# Härtung: PHP, Apache & Docker
+
+Dieses Dokument beschreibt die Sicherheitsmaßnahmen für den Betrieb von ServiceAnker in Docker und die zugehörigen Dateien.
+
+| Datei | Zweck |
+|---|---|
+| `Dockerfile` | Image-Aufbau, Modul-Härtung, Code-Rechte |
+| `docker/apache-security.conf` | Apache-Härtung (via `a2enconf security-hardening`) |
+| `docker/php-security.ini` | PHP-Härtung (geladen als `zz-security.ini`) |
+| `public/.htaccess` | Security-Header, Front-Controller-Routing |
+| `docker-compose.yml` | Basis-Stack (Entwicklung/Test) mit Container-Härtung |
+| `docker-compose.prod.yml` | Produktions-Override (ohne Bind-Mount, read-only) |
+
+---
+
+## 1. Apache
+
+| Maßnahme | Wirkung |
+|---|---|
+| DocumentRoot = `/var/www/html/public` | Nur `public/` ist erreichbar, nicht `app/`, `.env`, `storage/` |
+| Default-Seite (`index.html`) und `/icons` entfernt | Keine Standard-Seite, kein Fingerprinting |
+| `ServerTokens Prod`, `ServerSignature Off` | Keine Versions-/OS-Informationen |
+| `TraceEnable Off` | Kein Cross-Site-Tracing |
+| `FileETag None` | Kein Inode-Leak über ETags |
+| Module `autoindex`, `status`, `negotiation` deaktiviert | Kein Verzeichnislisting, kein `server-status` |
+| `Options -Indexes` (`.htaccess`) | Doppelte Absicherung gegen Listing |
+| Dotfiles und Endungen `.env .sql .bak .old .log .lock .md .ini .yml .sh …` gesperrt | Verhindert Auslieferung sensibler Dateien (`.well-known` ausgenommen) |
+| `.git`, `.svn`, `.hg` gesperrt | Kein Repository-Leak |
+| Nur Methoden `GET POST HEAD OPTIONS PUT PATCH DELETE` | Unbekannte Methoden werden abgewiesen |
+| `Timeout 30`, `KeepAliveTimeout 5`, Limits für Header/Zeilen | Schutz gegen Slowloris und überlange Requests |
+| `LimitRequestBody 25 MB` | Passend zu `post_max_size` |
+
+### Security-Header
+
+Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Response.php`:
+
+| Header | Wert |
+|---|---|
+| `X-Frame-Options` | `SAMEORIGIN` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Cross-Origin-Resource-Policy` | `same-origin` |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` |
+| `Strict-Transport-Security` | Setzt `HttpsEnforcementMiddleware` (nur bei HTTPS, konfigurierbar) |
+
+> [!NOTE]
+> Die CSP enthält `'unsafe-inline'`, weil die Views Inline-`onclick` und Inline-Styles verwenden. Externe Ressourcen, Framing und Plugins sind trotzdem gesperrt. Eine strikte CSP (Nonces, kein `unsafe-inline`) setzt voraus, dass die Views umgebaut werden.
+
+---
+
+## 2. PHP
+
+| Einstellung | Zweck |
+|---|---|
+| `php.ini-production` als Basis | Produktive Standardwerte |
+| `expose_php = Off` | Kein `X-Powered-By` |
+| `display_errors` (Entrypoint, abhängig von `APP_ENV`/`DISPLAY_ERRORS`) | In Produktion `Off` |
+| `log_errors = On`, `error_log` in `storage/logs/` | Fehler gehen in Logdatei statt zum Client |
+| `allow_url_include = Off`, `allow_url_fopen = Off` | Keine Remote-Includes/-Dateizugriffe, Outbound läuft über cURL |
+| `disable_functions` = `exec, passthru, shell_exec, system, proc_open, popen, pcntl_exec, show_source, highlight_file, dl` | Kein Shell-Zugriff bei Code-Injection |
+| `open_basedir = /var/www/html:/tmp:/usr/local/lib/php` | Dateizugriffe auf die Anwendung beschränkt |
+| `session.use_strict_mode`, `use_only_cookies`, `use_trans_sid=0` | Kein Session-Fixation über URL/fremde IDs |
+| `session.cookie_httponly`, `cookie_samesite=Strict`, `sid_length=48` | Cookie-Schutz, starke Session-IDs |
+| `max_execution_time=30`, `max_input_time=30`, `max_input_vars=2000`, `memory_limit=256M`, `max_file_uploads=10` | Ressourcenlimits |
+| `zend.assertions = -1` | Keine Assertions in Produktion |
+
+Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von HTTPS, `X-Forwarded-Proto` oder `APP_URL=https://…`.
+
+> [!WARNING]
+> `allow_url_fopen=Off` schaltet die `file_get_contents($url)`-Fallbacks in `OllamaClient` und `WebhookQueueService` ab. Diese greifen nur ohne cURL, und cURL ist im Image enthalten. Passt ein Feature nicht zu `open_basedir`, muss die Zeile in `docker/php-security.ini` erweitert werden.
+
+---
+
+## 3. Docker-Image
+
+- Das Image enthält kein `git` und kein `unzip` mehr, damit weniger Werkzeuge für Angreifer verfügbar sind.
+- Der Anwendungscode wird ins Image kopiert (`COPY --chown=root:www-data`). Er gehört root und ist für `www-data` nur lesbar (`u=rwX,g=rX,o=`).
+- Schreibbar ist ausschließlich `storage/` (Owner `www-data`, Modus `770`).
+- `.dockerignore` hält `.env`, `.git`, `docs/`, `tests/` und Laufzeitdaten aus dem Image.
+- Der Entrypoint warnt, wenn in Produktion die Standard-Datenbankpasswörter aktiv sind.
+- Das Basis-Image regelmäßig neu bauen (`docker compose build --pull --no-cache`) und scannen, z. B. mit Trivy.
+
+---
+
+## 4. Docker Compose
+
+### Basis (`docker-compose.yml`)
+
+| Maßnahme | Wirkung |
+|---|---|
+| `security_opt: no-new-privileges` | Kein Rechtegewinn über setuid-Binaries |
+| `cap_drop: ALL` + `CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, NET_BIND_SERVICE` | Nur die für Apache und Entrypoint nötigen Capabilities |
+| `pids_limit: 256` | Schutz gegen Fork-Bombs |
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` ohne Fallback (`:?`) | Start bricht ab, wenn kein Passwort in `.env` steht |
+| Datenbank-Port an `127.0.0.1` gebunden (`DB_BIND_IP`) | DB nicht von außen erreichbar |
+| Mailpit nur im Profil `dev` | Kein Mailpit in Produktion |
+| Healthcheck für die App | Erkennt ausgefallene Container |
+
+### Produktion (`docker-compose.prod.yml`)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+Voraussetzung ist Docker Compose ab Version 2.24 (wegen `!override` und `!reset`).
+
+| Maßnahme | Wirkung |
+|---|---|
+| Kein Bind-Mount, Code aus dem Image | Quellcode im Container nicht veränderbar |
+| `storage` als benanntes Volume | Nur Laufzeitdaten sind persistent und schreibbar |
+| `read_only: true` + `tmpfs` für `/tmp`, `/var/run/apache2`, `/var/lock/apache2` | Unveränderbares Root-Dateisystem |
+| App-Port nur an `127.0.0.1` | Zugriff nur über den Reverse Proxy |
+| DB-Port wird nicht veröffentlicht | Datenbank nur im Docker-Netz erreichbar |
+| `AUTO_MIGRATE` und `AUTO_SEED` standardmäßig `false` | Migrationen nur kontrolliert (`docker compose exec app php cli/migrate.php`) |
+| `mem_limit: 512m` | Ressourcenbegrenzung |
+
+---
+
+## 5. Betrieb & Checkliste
+
+- [ ] `.env` mit eigenen, starken Werten für `DB_PASSWORD`, `DB_ROOT_PASSWORD` und `APP_KEY` (`openssl rand -hex 32`) anlegen. Die Werte aus `.env.example` sind nur Platzhalter.
+- [ ] `APP_ENV=production`, `APP_DEBUG=false`, `DISPLAY_ERRORS=Off`, `COMPOSE_PROFILES` leer.
+- [ ] Reverse Proxy (Traefik, Caddy oder nginx) mit TLS vorschalten und `X-Forwarded-Proto` setzen. `APP_URL=https://…` setzen, damit das `secure`-Cookie-Flag greift.
+- [ ] HTTPS-Erzwingung und HSTS in den Systemeinstellungen aktivieren, sobald TLS stabil läuft.
+- [ ] API-Endpunkte (`X-API-Key`) per IP-Allowlist am Proxy einschränken.
+- [ ] Rate-Limiting für `/login` und `/forgot-password` am Proxy ergänzen.
+- [ ] Backups von `db_data` und `app_storage` einrichten.
+- [ ] Images regelmäßig aktualisieren und scannen.
+
+### Verifikation
+
+```bash
+curl -sI http://localhost:8080/ | grep -iE "server|x-powered|content-security|x-frame"
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/index.html   # erwartet 404 (Front-Controller)
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/.env         # erwartet 403
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/icons/       # erwartet 404
+docker compose exec app php -i | grep -E "expose_php|disable_functions|open_basedir"
+docker compose exec app apache2ctl -M | grep -E "autoindex|status|negotiation"   # keine Treffer
+```
+
+---
+
+## 6. Offene Punkte
+
+- Strikte CSP ohne `'unsafe-inline'` (Umbau der Views mit Inline-Handlern und Inline-Styles).
+- Container als Nicht-root betreiben (Apache auf Port 8080, `USER www-data`). Das ist derzeit nicht umgesetzt, weil der Entrypoint `chown` ausführt.
+- Optional: ModSecurity mit OWASP Core Rule Set am Proxy oder im Container.
+- Mailpit-Image auf eine feste Version pinnen.

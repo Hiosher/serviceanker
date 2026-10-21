@@ -140,7 +140,7 @@ function Prompt-NewPassword {
 Write-Host ""
 Write-Host "[1/4] Einsatzmodus wählen:" -ForegroundColor Cyan
 Write-Host "   [1] Produktivbetrieb (Standard – gehärtet, ohne Dev-Tools)"
-Write-Host "   [2] Entwicklungsumgebung (inkl. phpMyAdmin, Mailpit & Debugging)"
+Write-Host "   [2] Entwicklungsumgebung (inkl. Mailpit & Debugging)"
 $modeChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
 if ([string]::IsNullOrWhiteSpace($modeChoice)) { $modeChoice = "1" }
 
@@ -170,7 +170,6 @@ Check-Port "APP_PORT" "Web-App" 8080
 
 if ($isDev) {
     Check-Port "DB_EXTERNAL_PORT" "MySQL extern" 3306
-    Check-Port "PMA_PORT" "phpMyAdmin" 8081
     Check-Port "MAILPIT_UI_PORT" "Mailpit Web-UI" 8025
     Check-Port "MAILPIT_SMTP_PORT" "Mailpit SMTP" 1025
 } else {
@@ -270,7 +269,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $appP = Get-EnvVar "APP_PORT" "8080"
-$pmaP = Get-EnvVar "PMA_PORT" "8081"
 $mailP = Get-EnvVar "MAILPIT_UI_PORT" "8025"
 $dbP = Get-EnvVar "DB_EXTERNAL_PORT" "3306"
 $dbUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
@@ -283,13 +281,12 @@ Write-Host "==================================================" -ForegroundColor
 Write-Host "Web-App:        http://localhost:$appP"
 
 if ($isDev) {
-    Write-Host "phpMyAdmin:     http://localhost:$pmaP"
     Write-Host "Mailpit:        http://localhost:$mailP"
     Write-Host "MySQL (extern): localhost:$dbP (DB: $dbName, User: $dbUser)"
     Write-Host "Modus:          Entwicklung (Debug aktiv, Dev-Tools online)"
 } else {
     Write-Host "Modus:          Produktivbetrieb (gehärtet, display_errors=Off)"
-    Write-Host "Dev-Tools:      Deaktiviert (phpMyAdmin & Mailpit offline)"
+    Write-Host "Dev-Tools:      Deaktiviert (Mailpit offline)"
     Write-Host "MySQL:          Lokal gebunden (127.0.0.1:$dbP)"
 }
 Write-Host "=================================================="

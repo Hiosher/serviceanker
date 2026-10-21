@@ -6,8 +6,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libzip-dev \
         libc-client-dev \
         libkrb5-dev \
-        unzip \
-        git \
     && docker-php-ext-configure imap --with-kerberos --with-imap-ssl \
     && docker-php-ext-install -j"$(nproc)" \
         pdo \
@@ -32,13 +30,31 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
 RUN printf "date.timezone = UTC\ndisplay_errors = Off\nerror_reporting = E_ALL\nupload_max_filesize = 20M\npost_max_size = 25M\n" \
     > /usr/local/etc/php/conf.d/serviceanker.ini
 
+# 4a. Sicherheits-Härtung: Produktions-php.ini als Basis, zusätzliche PHP-/Apache-Hardening-Konfiguration
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY docker/php-security.ini /usr/local/etc/php/conf.d/zz-security.ini
+COPY docker/apache-security.conf /etc/apache2/conf-available/security-hardening.conf
+RUN a2enconf security-hardening \
+    && a2dismod -f autoindex status negotiation \
+    && rm -f /var/www/html/index.html \
+    && rm -rf /usr/share/apache2/icons \
+    && chmod 644 /usr/local/etc/php/conf.d/zz-security.ini /etc/apache2/conf-available/security-hardening.conf
+RUN a2disconf serve-cgi-bin || true
+
 # 5. Automatischer Entrypoint für Zero-Touch-Deployment (Migrationen, Seeds, Storage-Rechte & Worker-Modus)
 RUN cat <<'EOF' > /usr/local/bin/serviceanker-entrypoint.sh
 #!/usr/bin/env bash
 set -e
 
 if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
-    cp /var/www/html/.env.example /var/www/html/.env
+    cp /var/www/html/.env.example /var/www/html/.env 2>/dev/null || true
+fi
+
+# Warnung bei unsicheren Standard-Zugangsdaten im Produktivbetrieb
+if [ "${APP_ENV:-production}" = "production" ]; then
+    if [ "${DB_PASSWORD}" = "secret_password" ] || [ "${DB_ROOT_PASSWORD}" = "root_secret" ]; then
+        echo "⚠️  [SICHERHEIT] Standard-Datenbankpasswörter in Produktion aktiv - bitte DB_PASSWORD/DB_ROOT_PASSWORD ändern!"
+    fi
 fi
 
 # Sicherstellen, dass ein gültiger APP_KEY existiert
@@ -117,7 +133,14 @@ fi
 EOF
 RUN chmod +x /usr/local/bin/serviceanker-entrypoint.sh
 
+# 6. Anwendungscode in das Image einbetten (für Produktion ohne Bind-Mount; im Dev-Betrieb überdeckt vom Volume).
+#    Code gehört root und ist für www-data nur lesbar, schreibbar bleibt ausschließlich storage/.
 WORKDIR /var/www/html
+COPY --chown=root:www-data . /var/www/html
+RUN chmod -R u=rwX,g=rX,o= /var/www/html \
+    && mkdir -p storage/attachments storage/exports storage/logs storage/ssl \
+    && chown -R www-data:www-data storage \
+    && chmod -R 770 storage
 
 ENTRYPOINT ["/usr/local/bin/serviceanker-entrypoint.sh"]
 CMD ["apache2-foreground"]
