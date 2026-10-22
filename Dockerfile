@@ -1,19 +1,19 @@
-FROM php:8.2-apache-bookworm
+FROM php:8.4-apache-bookworm
 
-# 1. System-Pakete und PHP-Erweiterungen (inkl. PDO-MySQL, Intl, Zip, Opcache & IMAP) installieren
+# 1. System-Pakete und PHP-Erweiterungen (inkl. PDO-MySQL, Intl, Zip, Opcache & IMAP via PECL) installieren
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libicu-dev \
         libzip-dev \
         libc-client-dev \
         libkrb5-dev \
-    && docker-php-ext-configure imap --with-kerberos --with-imap-ssl \
     && docker-php-ext-install -j"$(nproc)" \
         pdo \
         pdo_mysql \
         intl \
         zip \
-        imap \
         opcache \
+    && pecl install imap \
+    && docker-php-ext-enable imap \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

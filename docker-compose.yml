@@ -1,5 +1,5 @@
 services:
-  # 1. PHP 8.2 + Apache Webserver (inkl. Auto-Migration & Seeding beim Start)
+  # 1. PHP 8.4 + Apache Webserver (inkl. Auto-Migration & Seeding beim Start)
   app:
     build:
       context: .
