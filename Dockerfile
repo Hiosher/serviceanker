@@ -20,11 +20,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # 2. Apache-Module für MVC-Routing und Security-Header aktivieren
 RUN a2enmod rewrite headers
 
-# 3. DocumentRoot strikt auf das /public Verzeichnis setzen (Security Best Practice)
+# 3. DocumentRoot strikt auf das /public Verzeichnis setzen & AllowOverride aktivieren
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
-RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
-    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
-    && sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
+RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf \
+    && sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/Options Indexes FollowSymLinks/Options -Indexes +FollowSymLinks/' /etc/apache2/apache2.conf \
+    && sed -ri -e 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \
+    && sed -ri -e 's!/var/www/!/var/www/html/public/!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
 # 4. PHP-Konfiguration (UTC als Standard gemäß Architekturregel 6, display_errors standardmäßig Off)
 RUN printf "date.timezone = UTC\ndisplay_errors = Off\nerror_reporting = E_ALL\nupload_max_filesize = 20M\npost_max_size = 25M\n" \
