@@ -40,7 +40,7 @@ Um den Anforderungen an Revision, Datenschutz und stabilen Dauerbetrieb gerecht 
 ## 3. Tech Stack & Systemumgebung
 
 * **Backend:** PHP 8.2+ (Objektorientiert, strikte Typisierung `declare(strict_types=1)`, PSR-Standards, eigenständige MVC-Architektur mit dediziertem Service-Layer).
-* **Datenbank:** MySQL 8.x (InnoDB-Engine, strikte referenzielle Integrität über Foreign Keys, JSON-Spalten für flexible Service-Katalog-Formulare, Fulltext-Indizes für Wissensdatenbank und Ticketsuche).
+* **Datenbank:** MySQL 8.4 LTS (InnoDB-Engine, strikte referenzielle Integrität über Foreign Keys, JSON-Spalten für flexible Service-Katalog-Formulare, Fulltext-Indizes für Wissensdatenbank und Ticketsuche).
 * **Frontend:** Semantisches HTML5, modernes CSS (Custom Properties, Grid/Flexbox), modulares Vanilla JS (ES6+) und Fetch API für asynchrone Echtzeit-Interaktionen (Collision Detection, Ticket Deflection, dynamische Formularfelder, Inline-Statuswechsel).
 * **Infrastruktur & Hintergrundprozesse:** CLI-basierte PHP-Worker (gesteuert über Cronjobs) für:
   1. Zyklische SLA-Überwachung (Berechnung von Vorwarnstufen und SLA-Brüchen).

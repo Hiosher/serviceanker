@@ -91,7 +91,7 @@ docker compose exec app php cli/seed.php
 
 #### Technische Architektur  
 - **Backend:** PHP 8.4 (Docker-Standard) / PHP 8.2+ mit strikter Typisierung, PSR-Standards und einer MVC-Architektur mit eigenständigem Service-Layer.  
-- **Datenbank:** MySQL 8.x (InnoDB-Engine, JSON-Spalten für flexible Formulare, Fulltext-Indizes).  
+- **Datenbank:** MySQL 8.4 LTS (InnoDB-Engine, JSON-Spalten für flexible Formulare, Fulltext-Indizes).  
 - **Frontend:** HTML5, CSS (Custom Properties), Vanilla JS (ES6+) und Fetch API für Echtzeit-Interaktionen.  
 - **Infrastruktur:** CLI-basierte PHP-Worker für SLA-Überwachung, E-Mail-Ingest (IMAP) und asynchronen E-Mail-Versand über eine SMTP-Queue.  
 
