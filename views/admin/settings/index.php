@@ -2,16 +2,18 @@
 /**
  * @var \App\DTOs\Csat\CsatConfigurationDto $config
  * @var \App\DTOs\SslSettingsDto $sslSettings
+ * @var array<string, mixed>|null $systemHealth
  * @var string $activeTab
  */
 $cert = $sslSettings->certificateDetails;
+$health = $systemHealth ?? [];
 ?>
 <div class="card mb-lg" style="max-width:960px;margin:0 auto;">
     <div class="card-header flex-between">
         <div>
             <h2>Systemeinstellungen &amp; Sicherheit</h2>
             <div class="text-muted" style="font-size:0.9rem;margin-top:0.25rem;">
-                SSL/TLS-Zertifikate, HTTPS-Erzwingung und globale Service-Parameter
+                Komponenten-Status, Lifecycle-Monitoring, SSL/TLS-Zertifikate und globale Service-Parameter
             </div>
         </div>
         <div style="display:flex;gap:0.5rem;">
@@ -22,6 +24,9 @@ $cert = $sslSettings->certificateDetails;
 
     <!-- Tab-Navigation -->
     <div class="tab-nav mb-lg" style="display:flex;border-bottom:1px solid var(--border-color,#e2e8f0);gap:0.5rem;padding:0 1rem;">
+        <button type="button" class="tab-btn <?= $activeTab === 'system' ? 'active' : '' ?>" data-tab="tab-system">
+            <?= svg_icon('server', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Komponenten &amp; Lifecycle
+        </button>
         <button type="button" class="tab-btn <?= $activeTab === 'ssl' ? 'active' : '' ?>" data-tab="tab-ssl">
             <?= svg_icon('shield', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> SSL/TLS &amp; HTTPS
         </button>
@@ -31,7 +36,375 @@ $cert = $sslSettings->certificateDetails;
     </div>
 
     <!-- ======================================================================= -->
-    <!-- TAB 1: SSL/TLS & HTTPS                                                  -->
+    <!-- TAB 1: KOMPONENTEN & LIFECYCLE-MONITORING                               -->
+    <!-- ======================================================================= -->
+    <div id="tab-system" class="tab-content <?= $activeTab === 'system' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+
+        <!-- 1. Gesamtstatus-Banner -->
+        <?php
+        $overallStatus = $health['overall_status'] ?? 'ok';
+        $bannerBg = match ($overallStatus) {
+            'danger'  => '#fef2f2',
+            'warning' => '#fffbeb',
+            default   => '#f0fdf4',
+        };
+        $bannerBorder = match ($overallStatus) {
+            'danger'  => '#fca5a5',
+            'warning' => '#fcd34d',
+            default   => '#86efac',
+        };
+        $bannerColor = match ($overallStatus) {
+            'danger'  => '#991b1b',
+            'warning' => '#92400e',
+            default   => '#166534',
+        };
+        $bannerIcon = match ($overallStatus) {
+            'danger'  => 'critical',
+            'warning' => 'warning',
+            default   => 'check-circle',
+        };
+        ?>
+        <div style="background:<?= $bannerBg ?>;border:1px solid <?= $bannerBorder ?>;color:<?= $bannerColor ?>;border-radius:6px;padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+            <div style="display:flex;align-items:center;gap:0.75rem;">
+                <?= svg_icon($bannerIcon, ['style' => 'width:24px;height:24px;flex-shrink:0;color:' . $bannerColor]) ?>
+                <div>
+                    <strong style="font-size:1.05rem;"><?= e($health['overall_label'] ?? 'Systemdiagnose') ?></strong>
+                    <div style="font-size:0.85rem;margin-top:0.15rem;opacity:0.9;">
+                        Laufzeit-Komponenten, Datenbank, Hintergrund-Worker und Dateisystem-Berechtigungen
+                    </div>
+                </div>
+            </div>
+            <div style="font-size:0.8rem;opacity:0.85;font-family:monospace;">
+                Geprüft: <?= e($health['checked_at'] ?? '–') ?>
+            </div>
+        </div>
+
+        <!-- 2. PHP Runtime & Support-Lifecycle -->
+        <?php $php = $health['php'] ?? []; ?>
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
+            <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <?= svg_icon('server', ['style' => 'width:20px;height:20px;color:var(--primary,#2563eb);']) ?>
+                    <h3 style="margin:0;font-size:1.1rem;">PHP Runtime &amp; Support-Lifecycle</h3>
+                </div>
+                <div>
+                    <?php if (($php['status'] ?? '') === 'ok'): ?>
+                        <span class="badge badge-success"><?= e($php['status_label'] ?? 'Aktiv unterstützt') ?></span>
+                    <?php elseif (($php['status'] ?? '') === 'warning'): ?>
+                        <span class="badge badge-warning"><?= e($php['status_label'] ?? 'Supportende naht') ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-danger"><?= e($php['status_label'] ?? 'End of Life (EOL)') ?></span>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div style="padding:1.25rem;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;margin-bottom:1rem;">
+                    <div>
+                        <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">PHP-Version</div>
+                        <div style="font-size:1.15rem;font-weight:700;margin-top:0.25rem;font-family:monospace;color:#0f172a;">
+                            PHP <?= e($php['version'] ?? PHP_VERSION) ?>
+                        </div>
+                        <small class="text-muted">Branch: <?= e($php['branch'] ?? '–') ?></small>
+                    </div>
+
+                    <div>
+                        <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">SAPI / Webserver</div>
+                        <div style="font-size:0.95rem;font-weight:600;margin-top:0.25rem;color:#0f172a;">
+                            <?= e($health['webserver'] ?? '–') ?>
+                        </div>
+                        <small class="text-muted">SAPI: <?= e($php['sapi'] ?? PHP_SAPI) ?></small>
+                    </div>
+
+                    <div>
+                        <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Support-Zeitraum</div>
+                        <div style="font-size:0.9rem;margin-top:0.25rem;">
+                            Aktiver Support: <strong><?= e($php['active_support_until'] ?? '–') ?></strong><br>
+                            Sicherheits-Fixes: <strong><?= e($php['security_support_until'] ?? '–') ?></strong>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Limits &amp; Zeitzone</div>
+                        <div style="font-size:0.9rem;margin-top:0.25rem;">
+                            Memory: <strong><?= e($php['memory_limit'] ?? '–') ?></strong> | Max Time: <strong><?= e($php['max_execution_time'] ?? '–') ?></strong><br>
+                            Zeitzone: <strong><?= e($php['timezone'] ?? 'UTC') ?></strong>
+                        </div>
+                    </div>
+                </div>
+
+                <?php if (!empty($php['recommendation'])): ?>
+                    <div style="background:#fff7ed;border-left:4px solid #f97316;padding:0.75rem 1rem;border-radius:4px;font-size:0.9rem;color:#9a3412;">
+                        <strong>Hinweis / Empfehlung:</strong> <?= e($php['recommendation']) ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- 3. PHP-Erweiterungen & OPcache -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(400px, 1fr));gap:1.25rem;margin-bottom:1.25rem;">
+            
+            <!-- Erweiterungen -->
+            <div class="card" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
+                <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <?= svg_icon('package', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                        <h4 style="margin:0;font-size:1rem;">Erforderliche PHP-Erweiterungen</h4>
+                    </div>
+                    <?php if ($health['extensions']['all_required_loaded'] ?? false): ?>
+                        <span class="badge badge-success">Vollständig</span>
+                    <?php else: ?>
+                        <span class="badge badge-danger">Module fehlen</span>
+                    <?php endif; ?>
+                </div>
+                <div style="padding:0.75rem 1rem;">
+                    <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
+                        <thead>
+                            <tr style="border-bottom:1px solid #e2e8f0;text-align:left;color:#64748b;">
+                                <th style="padding:0.4rem 0.5rem;">Modul</th>
+                                <th style="padding:0.4rem 0.5rem;">Zweck</th>
+                                <th style="padding:0.4rem 0.5rem;text-align:right;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($health['extensions']['items'] ?? [] as $ext): ?>
+                                <tr style="border-bottom:1px solid #f1f5f9;">
+                                    <td style="padding:0.45rem 0.5rem;font-family:monospace;font-weight:600;">
+                                        <?= e($ext['name']) ?>
+                                    </td>
+                                    <td style="padding:0.45rem 0.5rem;color:#475569;font-size:0.8rem;">
+                                        <?= e($ext['purpose']) ?>
+                                    </td>
+                                    <td style="padding:0.45rem 0.5rem;text-align:right;">
+                                        <?php if ($ext['loaded']): ?>
+                                            <span class="badge badge-success" style="font-size:0.75rem;">Aktiv</span>
+                                        <?php elseif ($ext['required']): ?>
+                                            <span class="badge badge-danger" style="font-size:0.75rem;">Fehlt</span>
+                                        <?php else: ?>
+                                            <span class="badge" style="background:#e2e8f0;color:#64748b;font-size:0.75rem;">Optional</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- OPcache & Bytecode -->
+            <?php $opcache = $health['opcache'] ?? []; ?>
+            <div class="card" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
+                <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <?= svg_icon('refresh', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                        <h4 style="margin:0;font-size:1rem;">Bytecode-Cache (Zend OPcache)</h4>
+                    </div>
+                    <?php if ($opcache['enabled'] ?? false): ?>
+                        <span class="badge badge-success">Aktiviert</span>
+                    <?php else: ?>
+                        <span class="badge badge-warning">Deaktiviert</span>
+                    <?php endif; ?>
+                </div>
+                <div style="padding:1rem;">
+                    <?php if ($opcache['enabled'] ?? false): ?>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:0.75rem;">
+                            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:0.75rem;">
+                                <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Speichernutzung</div>
+                                <div style="font-size:1.1rem;font-weight:700;margin-top:0.25rem;">
+                                    <?= $opcache['used_memory_mb'] !== null ? $opcache['used_memory_mb'] . ' MB' : '–' ?>
+                                </div>
+                                <small class="text-muted">Frei: <?= $opcache['free_memory_mb'] !== null ? $opcache['free_memory_mb'] . ' MB' : '–' ?></small>
+                            </div>
+                            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:0.75rem;">
+                                <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Hit-Rate</div>
+                                <div style="font-size:1.1rem;font-weight:700;color:#16a34a;margin-top:0.25rem;">
+                                    <?= $opcache['hit_rate'] !== null ? $opcache['hit_rate'] . ' %' : '–' ?>
+                                </div>
+                                <small class="text-muted">Gecacht: <?= $opcache['cached_scripts'] ?? 0 ?> Dateien</small>
+                            </div>
+                        </div>
+                        <small class="text-muted">OPcache beschleunigt die Skriptausführung durch Vorkompilierung von PHP-Bytecode im RAM.</small>
+                    <?php else: ?>
+                        <p style="font-size:0.9rem;color:#64748b;margin:0;">
+                            OPcache ist in dieser Umgebung derzeit nicht aktiv. Für Produktivumgebungen wird empfohlen, <code>opcache.enable = 1</code> in der <code>php.ini</code> zu aktivieren.
+                        </p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Datenbank & Migrationsstatus -->
+        <?php $db = $health['database'] ?? []; ?>
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
+            <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <?= svg_icon('database', ['style' => 'width:20px;height:20px;color:var(--primary,#2563eb);']) ?>
+                    <h3 style="margin:0;font-size:1.1rem;">Datenbank &amp; Schema-Migrationen</h3>
+                </div>
+                <div>
+                    <?php if (($db['status'] ?? '') === 'ok'): ?>
+                        <span class="badge badge-success"><?= e($db['status_label'] ?? 'Verbunden') ?></span>
+                    <?php elseif (($db['status'] ?? '') === 'warning'): ?>
+                        <span class="badge badge-warning"><?= e($db['status_label'] ?? 'Achtung') ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-danger"><?= e($db['status_label'] ?? 'Nicht verbunden') ?></span>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div style="padding:1.25rem;">
+                <?php if ($db['connected'] ?? false): ?>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;margin-bottom:1rem;">
+                        <div>
+                            <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Engine &amp; Version</div>
+                            <div style="font-size:1.05rem;font-weight:700;margin-top:0.25rem;font-family:monospace;color:#0f172a;">
+                                <?= e($db['raw_version'] ?? '–') ?>
+                            </div>
+                            <small class="text-muted"><?= $db['is_mariadb'] ? 'MariaDB-kompatibel' : 'Oracle MySQL' ?></small>
+                        </div>
+
+                        <div>
+                            <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Schema-Migrationen</div>
+                            <div style="font-size:1.05rem;font-weight:700;margin-top:0.25rem;">
+                                <?= (int) ($db['executed_migrations'] ?? 0) ?> / <?= (int) ($db['total_migrations'] ?? 0) ?> aktiv
+                            </div>
+                            <?php if (($db['pending_migrations'] ?? 0) > 0): ?>
+                                <small style="color:#b45309;font-weight:600;"><?= $db['pending_migrations'] ?> ausstehend</small>
+                            <?php else: ?>
+                                <small class="text-muted" style="color:#16a34a;font-weight:600;">Schema auf neuestem Stand</small>
+                            <?php endif; ?>
+                        </div>
+
+                        <div>
+                            <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Zeichensatz &amp; Collation</div>
+                            <div style="font-size:0.95rem;margin-top:0.25rem;font-family:monospace;">
+                                <?= e($db['charset'] ?? 'utf8mb4') ?>
+                            </div>
+                            <small class="text-muted"><?= e($db['collation'] ?? 'utf8mb4_unicode_ci') ?></small>
+                        </div>
+                    </div>
+
+                    <?php if (!empty($db['recommendation'])): ?>
+                        <div style="background:#fff7ed;border-left:4px solid #f97316;padding:0.75rem 1rem;border-radius:4px;font-size:0.9rem;color:#9a3412;">
+                            <strong>Hinweis / Empfehlung:</strong> <?= e($db['recommendation']) ?>
+                        </div>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <div style="color:#b91c1c;font-size:0.95rem;">
+                        <strong>Verbindung fehlgeschlagen:</strong> <?= e($db['error'] ?? 'Keine Verbindung möglich') ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- 5. Dateisystem-Rechte & Storage -->
+        <?php $storage = $health['storage'] ?? []; ?>
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
+            <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <?= svg_icon('tag', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                    <h3 style="margin:0;font-size:1.1rem;">Dateisystem-Berechtigungen &amp; Speicherplatz</h3>
+                </div>
+                <div>
+                    <span class="text-muted" style="font-size:0.85rem;">
+                        Frei: <strong><?= e($storage['disk_free_human'] ?? '–') ?></strong> / <?= e($storage['disk_total_human'] ?? '–') ?> (<?= $storage['disk_used_percent'] ?? 0 ?>% belegt)
+                    </span>
+                </div>
+            </div>
+
+            <div style="padding:1rem;">
+                <div style="background:#e2e8f0;border-radius:999px;height:8px;overflow:hidden;margin-bottom:1rem;">
+                    <div style="background:<?= ($storage['disk_used_percent'] ?? 0) > 85 ? '#dc2626' : '#2563eb' ?>;height:100%;width:<?= min(100, max(0, $storage['disk_used_percent'] ?? 0)) ?>%;"></div>
+                </div>
+
+                <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
+                    <thead>
+                        <tr style="border-bottom:1px solid #e2e8f0;text-align:left;color:#64748b;">
+                            <th style="padding:0.4rem 0.5rem;">Speicherpfad</th>
+                            <th style="padding:0.4rem 0.5rem;">Existiert</th>
+                            <th style="padding:0.4rem 0.5rem;text-align:right;">Schreibrechte</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($storage['paths'] ?? [] as $p): ?>
+                            <tr style="border-bottom:1px solid #f1f5f9;">
+                                <td style="padding:0.45rem 0.5rem;font-family:monospace;"><?= e($p['name']) ?>/</td>
+                                <td style="padding:0.45rem 0.5rem;">
+                                    <?= $p['exists'] ? '<span style="color:#16a34a;">Ja</span>' : '<span style="color:#dc2626;">Nein</span>' ?>
+                                </td>
+                                <td style="padding:0.45rem 0.5rem;text-align:right;">
+                                    <?php if ($p['writable']): ?>
+                                        <span class="badge badge-success" style="font-size:0.75rem;">Beschreibbar</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-danger" style="font-size:0.75rem;">Schreibgeschützt / Fehlt</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 6. Hintergrund-Worker & Queues -->
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
+            <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <?= svg_icon('hourglass', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                    <h3 style="margin:0;font-size:1.1rem;">Hintergrund-Worker &amp; Queues (Heartbeats)</h3>
+                </div>
+                <div>
+                    <span class="text-muted" style="font-size:0.85rem;">
+                        Container: <code>serviceanker_worker</code>
+                    </span>
+                </div>
+            </div>
+
+            <div style="padding:1.25rem;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:0.75rem;margin-bottom:1rem;">
+                    <?php foreach ($health['workers']['items'] ?? [] as $worker): ?>
+                        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:0.75rem 1rem;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <strong style="font-size:0.9rem;color:#0f172a;"><?= e($worker['name']) ?></strong>
+                                <?php if ($worker['status'] === 'ok'): ?>
+                                    <span class="badge badge-success" style="font-size:0.75rem;">Aktiv</span>
+                                <?php elseif ($worker['status'] === 'warning'): ?>
+                                    <span class="badge badge-warning" style="font-size:0.75rem;">Verzögert</span>
+                                <?php else: ?>
+                                    <span class="badge" style="background:#e2e8f0;color:#64748b;font-size:0.75rem;">Idle / Wartend</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="text-muted" style="font-size:0.75rem;margin-top:0.25rem;"><?= e($worker['description']) ?></div>
+                            <div style="font-size:0.8rem;margin-top:0.5rem;font-family:monospace;color:#475569;">
+                                Letzte Ausführung: <?= $worker['last_run'] ? e($worker['last_run']) : 'noch nicht ausgeführt' ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <!-- Queues -->
+                <?php $queues = $health['queues'] ?? []; ?>
+                <div style="display:flex;gap:1.5rem;flex-wrap:wrap;font-size:0.85rem;background:#fff;padding:0.75rem 1rem;border-radius:4px;border:1px solid #e2e8f0;">
+                    <div>
+                        E-Mail-Queue: <strong><?= (int) ($queues['mail_queued'] ?? 0) ?></strong> wartend
+                        <?php if (($queues['mail_failed'] ?? 0) > 0): ?>
+                            | <span style="color:#dc2626;font-weight:600;"><?= (int) $queues['mail_failed'] ?> fehlgeschlagen</span>
+                        <?php endif; ?>
+                    </div>
+                    <div>
+                        Webhook-Queue: <strong><?= (int) ($queues['webhook_queued'] ?? 0) ?></strong> wartend
+                        <?php if (($queues['webhook_failed'] ?? 0) > 0): ?>
+                            | <span style="color:#dc2626;font-weight:600;"><?= (int) $queues['webhook_failed'] ?> fehlgeschlagen</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 2: SSL/TLS & HTTPS                                                  -->
     <!-- ======================================================================= -->
     <div id="tab-ssl" class="tab-content <?= $activeTab === 'ssl' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
         

@@ -1,0 +1,667 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Database;
+use PDO;
+use Throwable;
+
+/**
+ * Service für Diagnose, Komponenten-Übersicht und Lifecycle-Monitoring.
+ * Analysiert PHP-Runtime, Datenbank, Dateisystem-Rechte, Hintergrund-Worker und EOL-Stände.
+ */
+final class SystemHealthService
+{
+    private string $basePath;
+
+    public function __construct(
+        private ?PDO $pdo = null,
+        ?string $basePath = null
+    ) {
+        $this->basePath = $basePath ?? dirname(__DIR__, 2);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getSystemHealth(): array
+    {
+        $phpInfo        = $this->getPhpRuntimeInfo();
+        $extensionsInfo = $this->getExtensionsInfo();
+        $opcacheInfo    = $this->getOpcacheInfo();
+        $databaseInfo   = $this->getDatabaseInfo();
+        $storageInfo    = $this->getStorageInfo();
+        $workersInfo    = $this->getWorkersInfo();
+        $queuesInfo     = $this->getQueuesInfo();
+
+        $warningsCount = 0;
+        $dangerCount   = 0;
+
+        $checkStatus = function (string $status) use (&$warningsCount, &$dangerCount): void {
+            if ($status === 'danger') {
+                $dangerCount++;
+            } elseif ($status === 'warning') {
+                $warningsCount++;
+            }
+        };
+
+        $checkStatus($phpInfo['status']);
+        $checkStatus($databaseInfo['status']);
+        $checkStatus($storageInfo['status']);
+        foreach ($extensionsInfo['items'] as $ext) {
+            if ($ext['required'] && !$ext['loaded']) {
+                $dangerCount++;
+            }
+        }
+
+        $overallStatus = 'ok';
+        $overallLabel  = 'Alle Komponenten aktuell & betriebsbereit';
+
+        if ($dangerCount > 0) {
+            $overallStatus = 'danger';
+            $overallLabel  = "Kritischer Handlungsbedarf ({$dangerCount} Problem" . ($dangerCount > 1 ? 'e' : '') . ' erkannt)';
+        } elseif ($warningsCount > 0) {
+            $overallStatus = 'warning';
+            $overallLabel  = "Hinweise oder Updates empfohlen ({$warningsCount} Meldung" . ($warningsCount > 1 ? 'en' : '') . ')';
+        }
+
+        return [
+            'overall_status' => $overallStatus,
+            'overall_label'  => $overallLabel,
+            'warnings_count' => $warningsCount,
+            'danger_count'   => $dangerCount,
+            'php'            => $phpInfo,
+            'extensions'     => $extensionsInfo,
+            'opcache'        => $opcacheInfo,
+            'database'       => $databaseInfo,
+            'storage'        => $storageInfo,
+            'workers'        => $workersInfo,
+            'queues'         => $queuesInfo,
+            'webserver'      => $_SERVER['SERVER_SOFTWARE'] ?? 'Apache / PHP SAPI (' . PHP_SAPI . ')',
+            'checked_at'     => gmdate('d.m.Y H:i:s') . ' UTC',
+        ];
+    }
+
+    /**
+     * @return array{
+     *     version: string,
+     *     branch: string,
+     *     sapi: string,
+     *     memory_limit: string,
+     *     max_execution_time: string,
+     *     timezone: string,
+     *     status: 'ok'|'warning'|'danger',
+     *     status_label: string,
+     *     active_support_until: ?string,
+     *     security_support_until: ?string,
+     *     recommendation: ?string
+     * }
+     */
+    public function getPhpRuntimeInfo(): array
+    {
+        $version = PHP_VERSION;
+        $lifecycle = $this->evaluatePhpLifecycle($version);
+
+        return array_merge([
+            'version'            => $version,
+            'branch'             => $lifecycle['branch'],
+            'sapi'               => PHP_SAPI,
+            'memory_limit'       => ini_get('memory_limit') ?: 'N/A',
+            'max_execution_time' => (ini_get('max_execution_time') ?: '0') . 's',
+            'timezone'           => date_default_timezone_get(),
+        ], $lifecycle);
+    }
+
+    /**
+     * @return array{
+     *     branch: string,
+     *     status: 'ok'|'warning'|'danger',
+     *     status_label: string,
+     *     active_support_until: ?string,
+     *     security_support_until: ?string,
+     *     recommendation: ?string
+     * }
+     */
+    public function evaluatePhpLifecycle(string $version): array
+    {
+        preg_match('/^(\d+\.\d+)/', $version, $matches);
+        $branch = $matches[1] ?? $version;
+
+        $matrix = [
+            '8.0' => ['active' => '26.11.2022', 'security' => '26.11.2023', 'status' => 'danger',  'label' => 'End of Life (Sicherheitsrisiko)'],
+            '8.1' => ['active' => '25.11.2023', 'security' => '31.12.2024', 'status' => 'danger',  'label' => 'End of Life (Sicherheitsrisiko)'],
+            '8.2' => ['active' => '08.12.2024', 'security' => '31.12.2025', 'status' => 'danger',  'label' => 'End of Life (Sicherheitsrisiko)'],
+            '8.3' => ['active' => '23.11.2025', 'security' => '31.12.2026', 'status' => 'warning', 'label' => 'Nur Sicherheitsupdates (Upgrade empfohlen)'],
+            '8.4' => ['active' => '31.12.2026', 'security' => '31.12.2027', 'status' => 'ok',      'label' => 'Aktiv unterstützt (Aktueller Standard)'],
+            '8.5' => ['active' => '31.12.2027', 'security' => '31.12.2028', 'status' => 'ok',      'label' => 'Aktiv unterstützt'],
+        ];
+
+        if (isset($matrix[$branch])) {
+            $info = $matrix[$branch];
+            $recommendation = null;
+            if ($info['status'] === 'danger') {
+                $recommendation = "PHP {$branch} wird vom PHP-Projekt nicht mehr mit Sicherheitsupdates versorgt. Ein Upgrade auf PHP 8.4 oder neuer ist dringend angeraten.";
+            } elseif ($info['status'] === 'warning') {
+                $recommendation = "PHP {$branch} erhält nur noch Sicherheitskorrekturen. Ein Upgrade auf PHP 8.4 wird empfohlen.";
+            }
+
+            return [
+                'branch'                 => $branch,
+                'status'                 => $info['status'],
+                'status_label'           => $info['label'],
+                'active_support_until'   => $info['active'],
+                'security_support_until' => $info['security'],
+                'recommendation'         => $recommendation,
+            ];
+        }
+
+        if (version_compare($branch, '8.4', '>=')) {
+            return [
+                'branch'                 => $branch,
+                'status'                 => 'ok',
+                'status_label'           => 'Aktuelle Version',
+                'active_support_until'   => null,
+                'security_support_until' => null,
+                'recommendation'         => null,
+            ];
+        }
+
+        return [
+            'branch'                 => $branch,
+            'status'                 => 'danger',
+            'status_label'           => 'Veraltete Version (End of Life)',
+            'active_support_until'   => null,
+            'security_support_until' => null,
+            'recommendation'         => "PHP {$branch} ist veraltet und unsicher. Ein Update auf mindestens PHP 8.4 ist dringend erforderlich.",
+        ];
+    }
+
+    /**
+     * @return array{
+     *     all_required_loaded: bool,
+     *     items: list<array{name: string, loaded: bool, required: bool, purpose: string, version: ?string}>
+     * }
+     */
+    public function getExtensionsInfo(): array
+    {
+        $definitions = [
+            'pdo_mysql' => ['required' => true,  'purpose' => 'Datenbanktreiber für MySQL & MariaDB'],
+            'intl'      => ['required' => true,  'purpose' => 'Internationalisierung & Datumsformatierung'],
+            'zip'       => ['required' => true,  'purpose' => 'Komprimierte Dateiexporte & Archivierung'],
+            'imap'      => ['required' => true,  'purpose' => 'E-Mail-Postfach-Import (Inbound Tickets & Antworten)'],
+            'opcache'   => ['required' => false, 'purpose' => 'Zend Bytecode-Cache zur Beschleunigung'],
+            'curl'      => ['required' => true,  'purpose' => 'HTTP-Client für Webhooks, LDAP & LLM-APIs'],
+            'openssl'   => ['required' => true,  'purpose' => 'Kryptografie, Secrets-Verschlüsselung & HTTPS'],
+            'mbstring'  => ['required' => true,  'purpose' => 'Multibyte-Zeichensätze (UTF-8 Parsing)'],
+            'json'      => ['required' => true,  'purpose' => 'JSON-Verarbeitung für API & DB-Felder'],
+        ];
+
+        $items = [];
+        $allRequired = true;
+
+        foreach ($definitions as $ext => $meta) {
+            $isLoaded = extension_loaded($ext);
+            if ($meta['required'] && !$isLoaded) {
+                $allRequired = false;
+            }
+
+            $ver = null;
+            if ($isLoaded) {
+                $extVer = phpversion($ext);
+                $ver = is_string($extVer) && $extVer !== '' ? $extVer : null;
+            }
+
+            $items[] = [
+                'name'     => $ext,
+                'loaded'   => $isLoaded,
+                'required' => $meta['required'],
+                'purpose'  => $meta['purpose'],
+                'version'  => $ver,
+            ];
+        }
+
+        return [
+            'all_required_loaded' => $allRequired,
+            'items'               => $items,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     enabled: bool,
+     *     used_memory_mb: ?float,
+     *     free_memory_mb: ?float,
+     *     cached_scripts: ?int,
+     *     hit_rate: ?float
+     * }
+     */
+    public function getOpcacheInfo(): array
+    {
+        if (!function_exists('opcache_get_status')) {
+            return [
+                'enabled'        => false,
+                'used_memory_mb' => null,
+                'free_memory_mb' => null,
+                'cached_scripts' => null,
+                'hit_rate'       => null,
+            ];
+        }
+
+        $status = @opcache_get_status(false);
+        if (!is_array($status) || empty($status['opcache_enabled'])) {
+            return [
+                'enabled'        => false,
+                'used_memory_mb' => null,
+                'free_memory_mb' => null,
+                'cached_scripts' => null,
+                'hit_rate'       => null,
+            ];
+        }
+
+        $mem = $status['memory_usage'] ?? [];
+        $stats = $status['opcache_statistics'] ?? [];
+
+        return [
+            'enabled'        => true,
+            'used_memory_mb' => isset($mem['used_memory']) ? round($mem['used_memory'] / 1024 / 1024, 2) : null,
+            'free_memory_mb' => isset($mem['free_memory']) ? round($mem['free_memory'] / 1024 / 1024, 2) : null,
+            'cached_scripts' => $stats['num_cached_scripts'] ?? null,
+            'hit_rate'       => isset($stats['opcache_hit_rate']) ? round($stats['opcache_hit_rate'], 1) : null,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     connected: bool,
+     *     raw_version: ?string,
+     *     version: ?string,
+     *     branch: ?string,
+     *     is_mariadb: bool,
+     *     status: 'ok'|'warning'|'danger',
+     *     status_label: string,
+     *     recommendation: ?string,
+     *     charset: ?string,
+     *     collation: ?string,
+     *     total_migrations: int,
+     *     executed_migrations: int,
+     *     pending_migrations: int,
+     *     error: ?string
+     * }
+     */
+    public function getDatabaseInfo(): array
+    {
+        try {
+            $pdo = $this->getPdo();
+            if ($pdo === null) {
+                return [
+                    'connected'           => false,
+                    'raw_version'         => null,
+                    'version'             => null,
+                    'branch'              => null,
+                    'is_mariadb'          => false,
+                    'status'              => 'danger',
+                    'status_label'        => 'Nicht verbunden',
+                    'recommendation'      => 'Keine Datenbankverbindung möglich.',
+                    'charset'             => null,
+                    'collation'           => null,
+                    'total_migrations'    => 0,
+                    'executed_migrations' => 0,
+                    'pending_migrations'  => 0,
+                    'error'               => 'PDO-Instanz nicht verfügbar',
+                ];
+            }
+
+            $rawVersion = (string) $pdo->query('SELECT VERSION()')->fetchColumn();
+            $lifecycle = $this->evaluateDatabaseLifecycle($rawVersion);
+
+            $charsetRow = $pdo->query('SELECT @@character_set_database AS cs, @@collation_database AS col')->fetch(PDO::FETCH_ASSOC) ?: [];
+            $charset   = $charsetRow['cs'] ?? 'utf8mb4';
+            $collation = $charsetRow['col'] ?? 'utf8mb4_unicode_ci';
+
+            // Migrations-Status prüfen
+            $migrationDir = $this->basePath . '/database/migrations';
+            $files = glob($migrationDir . '/*.sql') ?: [];
+            $totalMigrations = count($files);
+
+            $executedMigrations = 0;
+            $tableExists = (bool) $pdo->query("SHOW TABLES LIKE 'schema_migrations'")->fetchColumn();
+            if ($tableExists) {
+                $executedMigrations = (int) $pdo->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn();
+            }
+
+            $pendingMigrations = max(0, $totalMigrations - $executedMigrations);
+
+            $status = $lifecycle['status'];
+            $label  = $lifecycle['status_label'];
+            $rec    = $lifecycle['recommendation'];
+
+            if ($pendingMigrations > 0) {
+                if ($status === 'ok') {
+                    $status = 'warning';
+                }
+                $label .= " ({$pendingMigrations} Migration" . ($pendingMigrations > 1 ? 'en' : '') . ' ausstehend)';
+                $rec    = ($rec ? $rec . ' ' : '') . "Es stehen noch {$pendingMigrations} unmigrierte Schema-Dateien an. Bitte 'php cli/migrate.php' ausführen.";
+            }
+
+            return [
+                'connected'           => true,
+                'raw_version'         => $rawVersion,
+                'version'             => $lifecycle['version'],
+                'branch'              => $lifecycle['branch'],
+                'is_mariadb'          => $lifecycle['is_mariadb'],
+                'status'              => $status,
+                'status_label'        => $label,
+                'recommendation'      => $rec,
+                'charset'             => $charset,
+                'collation'           => $collation,
+                'total_migrations'    => $totalMigrations,
+                'executed_migrations' => $executedMigrations,
+                'pending_migrations'  => $pendingMigrations,
+                'error'               => null,
+            ];
+        } catch (Throwable $e) {
+            return [
+                'connected'           => false,
+                'raw_version'         => null,
+                'version'             => null,
+                'branch'              => null,
+                'is_mariadb'          => false,
+                'status'              => 'danger',
+                'status_label'        => 'Fehler bei Verbindungsaufbau',
+                'recommendation'      => 'Prüfen Sie DB_HOST, DB_PORT und Zugangsdaten in der .env-Datei.',
+                'charset'             => null,
+                'collation'           => null,
+                'total_migrations'    => 0,
+                'executed_migrations' => 0,
+                'pending_migrations'  => 0,
+                'error'               => $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * @return array{
+     *     is_mariadb: bool,
+     *     version: string,
+     *     branch: string,
+     *     status: 'ok'|'warning'|'danger',
+     *     status_label: string,
+     *     recommendation: ?string
+     * }
+     */
+    public function evaluateDatabaseLifecycle(string $rawVersion): array
+    {
+        $isMariaDb = stripos($rawVersion, 'mariadb') !== false;
+        preg_match('/^(\d+\.\d+(\.\d+)?)/', $rawVersion, $matches);
+        $cleanVer = $matches[1] ?? $rawVersion;
+        preg_match('/^(\d+\.\d+)/', $cleanVer, $branchMatches);
+        $branch = $branchMatches[1] ?? $cleanVer;
+
+        if ($isMariaDb) {
+            $status = 'ok';
+            $label = "MariaDB {$branch} (Aktiv)";
+            $rec = null;
+            if (version_compare($branch, '10.5', '<=')) {
+                $status = 'danger';
+                $label  = "MariaDB {$branch} (End of Life)";
+                $rec    = "MariaDB {$branch} erhält keine Sicherheitsupdates mehr. Upgrade auf MariaDB 10.11 LTS oder 11.4 LTS empfohlen.";
+            } elseif ($branch === '10.6') {
+                $status = 'warning';
+                $label  = "MariaDB {$branch} (Supportende 2026)";
+                $rec    = "MariaDB 10.6 nähert sich dem Supportende. Upgrade auf 10.11 LTS empfohlen.";
+            }
+
+            return [
+                'is_mariadb'     => true,
+                'version'        => $cleanVer,
+                'branch'         => $branch,
+                'status'         => $status,
+                'status_label'   => $label,
+                'recommendation' => $rec,
+            ];
+        }
+
+        // MySQL
+        $status = 'ok';
+        $label  = "MySQL {$branch} (Aktiv unterstützt)";
+        $rec    = null;
+
+        if (version_compare($branch, '5.7', '<=')) {
+            $status = 'danger';
+            $label  = "MySQL {$branch} (End of Life)";
+            $rec    = "MySQL {$branch} ist seit Oktober 2023 EOL. Bitte dringend auf MySQL 8.4 LTS aktualisieren.";
+        } elseif ($branch === '8.0') {
+            $status = 'warning';
+            $label  = "MySQL {$branch} (Supportende April 2026)";
+            $rec    = "MySQL 8.0 nähert sich dem Supportende (EOL April 2026). Ein Upgrade auf MySQL 8.4 LTS wird empfohlen.";
+        } elseif (version_compare($branch, '8.4', '>=')) {
+            $status = 'ok';
+            $label  = "MySQL {$branch} (LTS Langzeit-Support)";
+        }
+
+        return [
+            'is_mariadb'     => false,
+            'version'        => $cleanVer,
+            'branch'         => $branch,
+            'status'         => $status,
+            'status_label'   => $label,
+            'recommendation' => $rec,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     status: 'ok'|'warning'|'danger',
+     *     disk_free_human: string,
+     *     disk_total_human: string,
+     *     disk_used_percent: float,
+     *     paths: list<array{name: string, path: string, exists: bool, writable: bool}>
+     * }
+     */
+    public function getStorageInfo(): array
+    {
+        $directories = [
+            'storage'             => $this->basePath . '/storage',
+            'storage/attachments' => $this->basePath . '/storage/attachments',
+            'storage/logs'        => $this->basePath . '/storage/logs',
+            'storage/exports'     => $this->basePath . '/storage/exports',
+            'storage/ssl'         => $this->basePath . '/storage/ssl',
+        ];
+
+        $paths = [];
+        $allWritable = true;
+
+        foreach ($directories as $name => $fullPath) {
+            $exists   = is_dir($fullPath);
+            $writable = $exists && is_writable($fullPath);
+
+            if (!$writable) {
+                $allWritable = false;
+            }
+
+            $paths[] = [
+                'name'     => $name,
+                'path'     => $fullPath,
+                'exists'   => $exists,
+                'writable' => $writable,
+            ];
+        }
+
+        $freeBytes  = @disk_free_space($this->basePath . '/storage') ?: 0;
+        $totalBytes = @disk_total_space($this->basePath . '/storage') ?: 0;
+        $usedBytes  = max(0, $totalBytes - $freeBytes);
+
+        $usedPercent = $totalBytes > 0 ? round(($usedBytes / $totalBytes) * 100, 1) : 0.0;
+
+        $status = 'ok';
+        if (!$allWritable) {
+            $status = 'danger';
+        } elseif ($totalBytes > 0 && ($freeBytes / $totalBytes) < 0.05) {
+            $status = 'danger';
+        } elseif ($totalBytes > 0 && ($freeBytes / $totalBytes) < 0.15) {
+            $status = 'warning';
+        }
+
+        return [
+            'status'            => $status,
+            'disk_free_human'   => $this->formatBytes((float) $freeBytes),
+            'disk_total_human'  => $this->formatBytes((float) $totalBytes),
+            'disk_used_percent' => $usedPercent,
+            'paths'             => $paths,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     items: list<array{name: string, description: string, last_run: ?string, minutes_ago: ?int, status: 'ok'|'warning'|'idle'}>
+     * }
+     */
+    public function getWorkersInfo(): array
+    {
+        $workers = [
+            'cron_sla_check' => [
+                'name'        => 'SLA-Überwachung & Vorwarnung',
+                'description' => 'Prüft zyklisch Reaktions- & Lösungsfristen nach ITIL v4',
+                'file'        => $this->basePath . '/storage/logs/cron_sla_check.lock',
+            ],
+            'cron_mail_ingest' => [
+                'name'        => 'E-Mail Ingest (IMAP)',
+                'description' => 'Holt neue Tickets und Antworten aus Postfächern ab',
+                'file'        => $this->basePath . '/storage/logs/cron_mail_ingest.lock',
+            ],
+            'cron_mail_queue' => [
+                'name'        => 'E-Mail Ausgangs-Queue (SMTP)',
+                'description' => 'Versendet asynchrone System- & Ticket-Benachrichtigungen',
+                'file'        => $this->basePath . '/storage/logs/cron_mail_queue.lock',
+            ],
+            'cron_gdpr_cleanup' => [
+                'name'        => 'DSGVO-Bereinigung & Retention',
+                'description' => 'Tägliche Lösch- & Anonymisierungsroutine für Altdaten',
+                'file'        => $this->basePath . '/storage/logs/cron_gdpr_cleanup.lock',
+            ],
+        ];
+
+        $items = [];
+        $now = time();
+
+        foreach ($workers as $key => $meta) {
+            $file = $meta['file'];
+            $lastRun = null;
+            $minutesAgo = null;
+            $status = 'idle';
+
+            if (file_exists($file)) {
+                $mtime = (int) filemtime($file);
+                if ($mtime > 0) {
+                    $diffSec = max(0, $now - $mtime);
+                    $minutesAgo = (int) round($diffSec / 60);
+                    $lastRun = gmdate('d.m.Y H:i:s', $mtime) . ' UTC';
+
+                    if ($key === 'cron_gdpr_cleanup') {
+                        // Tägliche Routine
+                        $status = $diffSec <= 90000 ? 'ok' : 'warning';
+                    } else {
+                        // Reguläre 1-Minuten-Worker
+                        if ($diffSec <= 900) {
+                            $status = 'ok';
+                        } elseif ($diffSec <= 3600) {
+                            $status = 'warning';
+                        } else {
+                            $status = 'idle';
+                        }
+                    }
+                }
+            }
+
+            $items[] = [
+                'name'        => $meta['name'],
+                'description' => $meta['description'],
+                'last_run'    => $lastRun,
+                'minutes_ago' => $minutesAgo,
+                'status'      => $status,
+            ];
+        }
+
+        return ['items' => $items];
+    }
+
+    /**
+     * @return array{
+     *     mail_queued: int,
+     *     mail_failed: int,
+     *     webhook_queued: int,
+     *     webhook_failed: int
+     * }
+     */
+    public function getQueuesInfo(): array
+    {
+        $info = [
+            'mail_queued'    => 0,
+            'mail_failed'    => 0,
+            'webhook_queued' => 0,
+            'webhook_failed' => 0,
+        ];
+
+        try {
+            $pdo = $this->getPdo();
+            if ($pdo === null) {
+                return $info;
+            }
+
+            $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+            if (in_array('mail_queue', $tables, true)) {
+                $stmt = $pdo->query("SELECT status, COUNT(*) AS cnt FROM mail_queue WHERE status IN ('queued', 'failed') GROUP BY status");
+                while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                    if ($row['status'] === 'queued') {
+                        $info['mail_queued'] = (int) $row['cnt'];
+                    } elseif ($row['status'] === 'failed') {
+                        $info['mail_failed'] = (int) $row['cnt'];
+                    }
+                }
+            }
+
+            if (in_array('webhook_queue', $tables, true)) {
+                $stmt = $pdo->query("SELECT status, COUNT(*) AS cnt FROM webhook_queue WHERE status IN ('queued', 'failed') GROUP BY status");
+                while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                    if ($row['status'] === 'queued') {
+                        $info['webhook_queued'] = (int) $row['cnt'];
+                    } elseif ($row['status'] === 'failed') {
+                        $info['webhook_failed'] = (int) $row['cnt'];
+                    }
+                }
+            }
+        } catch (Throwable) {
+            // Queue-Abfrage ist optional
+        }
+
+        return $info;
+    }
+
+    private function getPdo(): ?PDO
+    {
+        if ($this->pdo !== null) {
+            return $this->pdo;
+        }
+
+        try {
+            return Database::getConnection();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function formatBytes(float $bytes, int $precision = 1): string
+    {
+        if ($bytes <= 0) {
+            return '0 B';
+        }
+
+        $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        $power = min((int) floor(log($bytes, 1024)), count($units) - 1);
+        $value = $bytes / (1024 ** $power);
+
+        return round($value, $precision) . ' ' . $units[$power];
+    }
+}

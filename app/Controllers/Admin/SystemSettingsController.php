@@ -13,27 +13,32 @@ use App\DTOs\SaveSslCertificateDto;
 use App\Exceptions\ValidationException;
 use App\Services\CsatService;
 use App\Services\SslCertificateService;
+use App\Services\SystemHealthService;
 use Throwable;
 
 final class SystemSettingsController
 {
     public function __construct(
         private CsatService $csatService,
-        private SslCertificateService $sslService
+        private SslCertificateService $sslService,
+        private ?SystemHealthService $systemHealthService = null
     ) {
+        $this->systemHealthService = $systemHealthService ?? new SystemHealthService();
     }
 
     public function index(Request $request): void
     {
-        $csatConfig = $this->csatService->getSettings();
-        $sslSettings = $this->sslService->getSettings();
-        $activeTab = (string) $request->query('tab', 'ssl');
+        $csatConfig   = $this->csatService->getSettings();
+        $sslSettings  = $this->sslService->getSettings();
+        $systemHealth = $this->systemHealthService->getSystemHealth();
+        $activeTab    = (string) $request->query('tab', 'system');
 
         View::render('admin/settings/index', [
-            'pageTitle'   => 'Systemeinstellungen & SSL/TLS-Sicherheit – ServiceAnker',
-            'config'      => $csatConfig,
-            'sslSettings' => $sslSettings,
-            'activeTab'   => in_array($activeTab, ['ssl', 'csat'], true) ? $activeTab : 'ssl',
+            'pageTitle'    => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
+            'config'       => $csatConfig,
+            'sslSettings'  => $sslSettings,
+            'systemHealth' => $systemHealth,
+            'activeTab'    => in_array($activeTab, ['system', 'ssl', 'csat'], true) ? $activeTab : 'system',
         ]);
     }
 
