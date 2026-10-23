@@ -17,10 +17,7 @@ use App\Core\EventDispatcher;
 use App\Core\SystemClock;
 use App\Services\IrmLifecycleService;
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.');
-}
+require_once __DIR__ . '/bootstrap_cli.php';
 
 $basePath = dirname(__DIR__);
 $lockDir  = $basePath . '/storage/locks';

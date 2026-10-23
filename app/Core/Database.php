@@ -16,13 +16,21 @@ final class Database
     public static function getConnection(): PDO
     {
         if (self::$instance === null) {
-            $host = (string) Env::get('DB_HOST', '127.0.0.1');
-            $port = (string) Env::get('DB_PORT', '3306');
-            $name = (string) Env::get('DB_DATABASE', 'serviceanker');
-            $user = (string) Env::get('DB_USERNAME', 'serviceanker_user');
-            $pass = (string) Env::get('DB_PASSWORD', 'secret_password');
+            $host   = (string) Env::get('DB_HOST', '127.0.0.1');
+            $port   = Env::get('DB_PORT');
+            $name   = (string) Env::get('DB_DATABASE', 'serviceanker');
+            $user   = (string) Env::get('DB_USERNAME', 'serviceanker_user');
+            $pass   = (string) Env::get('DB_PASSWORD', 'secret_password');
+            $socket = Env::get('DB_SOCKET');
 
-            $dsn = "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4";
+            if (!empty($socket)) {
+                $dsn = "mysql:unix_socket={$socket};dbname={$name};charset=utf8mb4";
+            } else {
+                $dsn = "mysql:host={$host};dbname={$name};charset=utf8mb4";
+                if (!empty($port) && (string) $port !== '0') {
+                    $dsn .= ";port={$port}";
+                }
+            }
 
             try {
                 self::$instance = new PDO($dsn, $user, $pass, [

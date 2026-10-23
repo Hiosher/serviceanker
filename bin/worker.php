@@ -14,10 +14,7 @@ declare(strict_types=1);
  *   php bin/worker.php sla:check
  */
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('Dieses Skript darf ausschließlich über die Kommandozeile ausgeführt werden.');
-}
+require_once dirname(__DIR__) . '/cli/bootstrap_cli.php';
 
 $action = $argv[1] ?? 'help';
 

@@ -18,10 +18,7 @@ use App\Core\SystemClock;
 use App\DTOs\GdprAnonymizationRequestDto;
 use App\Services\GdprAnonymizerService;
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.');
-}
+require_once __DIR__ . '/bootstrap_cli.php';
 
 $basePath = dirname(__DIR__);
 $lockDir  = $basePath . '/storage/logs';

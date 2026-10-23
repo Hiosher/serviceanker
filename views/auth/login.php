@@ -40,4 +40,15 @@
         <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
     </form>
 
+    <div class="auth-demo-hint">
+        <strong>Entwicklungs-Testkonten (Passwort: <code>Password123!</code>):</strong>
+        <div class="demo-roles">
+            <code>admin</code> &bull;
+            <code>revisor</code> &bull;
+            <code>teamlead</code> &bull;
+            <code>agent</code> &bull;
+            <code>approver</code> &bull;
+            <code>requester</code>
+        </div>
+    </div>
 </section>

@@ -8,7 +8,12 @@ final class Env
     public static function load(string $filePath): void
     {
         if (!is_file($filePath)) {
-            return;
+            $candidate = dirname($filePath) . '/.env.serviceanker';
+            if (is_file($candidate)) {
+                $filePath = $candidate;
+            } else {
+                return;
+            }
         }
 
         $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
@@ -24,7 +29,10 @@ final class Env
 
             [$key, $val] = explode('=', $line, 2);
             $key = trim($key);
-            $val = trim($val, " \t\n\r\0\x0B\"'");
+            $val = trim($val);
+            if (strlen($val) >= 2 && (($val[0] === '"' && $val[-1] === '"') || ($val[0] === "'" && $val[-1] === "'"))) {
+                $val = substr($val, 1, -1);
+            }
 
             if (getenv($key) === false) {
                 putenv("{$key}={$val}");

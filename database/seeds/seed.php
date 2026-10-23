@@ -11,14 +11,30 @@ declare(strict_types=1);
  * Aufruf lokal:        php cli/seed.php
  */
 
-if (PHP_SAPI !== 'cli') {
+// CLI-Streams sicherstellen (auch bei Ausführung via php-cgi auf Shared Webhosting wie Strato/1&1)
+if (!defined('STDERR')) {
+    define('STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
+}
+if (!defined('STDOUT')) {
+    define('STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
+}
+if (!defined('STDIN')) {
+    define('STDIN', fopen('php://stdin', 'r'));
+}
+
+if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
     http_response_code(403);
-    exit('Dieses Skript darf nur über die Kommandozeile (CLI) ausgeführt werden.');
+    exit('Dieses Skript darf nur über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
 }
 
 // 1. .env Datei laden (falls vorhanden)
 $envFile = dirname(__DIR__, 2) . '/.env';
+$envFound = false;
+if (!file_exists($envFile) && file_exists(dirname(__DIR__, 2) . '/.env.serviceanker')) {
+    $envFile = dirname(__DIR__, 2) . '/.env.serviceanker';
+}
 if (file_exists($envFile)) {
+    $envFound = true;
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     foreach ($lines as $line) {
         $line = trim($line);
@@ -27,7 +43,10 @@ if (file_exists($envFile)) {
         }
         [$key, $val] = explode('=', $line, 2);
         $key = trim($key);
-        $val = trim($val, " \t\n\r\0\x0B\"'");
+        $val = trim($val);
+        if (strlen($val) >= 2 && (($val[0] === '"' && $val[-1] === '"') || ($val[0] === "'" && $val[-1] === "'"))) {
+            $val = substr($val, 1, -1);
+        }
         if (!getenv($key)) {
             putenv("{$key}={$val}");
             $_ENV[$key] = $val;
@@ -36,12 +55,23 @@ if (file_exists($envFile)) {
 }
 
 $dbHost = getenv('DB_HOST') ?: '127.0.0.1';
-$dbPort = getenv('DB_PORT') ?: '3306';
+$dbPort = getenv('DB_PORT');
+if ($dbPort === false || trim((string) $dbPort) === '') {
+    $dbPort = null;
+}
 $dbName = getenv('DB_DATABASE') ?: 'serviceanker';
 $dbUser = getenv('DB_USERNAME') ?: 'serviceanker_user';
 $dbPass = getenv('DB_PASSWORD') ?: 'secret_password';
+$dbSocket = getenv('DB_SOCKET');
 
-$dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
+if (!empty($dbSocket)) {
+    $dsn = "mysql:unix_socket={$dbSocket};dbname={$dbName};charset=utf8mb4";
+} else {
+    $dsn = "mysql:host={$dbHost};dbname={$dbName};charset=utf8mb4";
+    if (!empty($dbPort) && (string) $dbPort !== '0') {
+        $dsn .= ";port={$dbPort}";
+    }
+}
 
 try {
     $pdo = new PDO($dsn, $dbUser, $dbPass, [
@@ -51,6 +81,15 @@ try {
     ]);
 } catch (PDOException $e) {
     fwrite(STDERR, "[FEHLER] Datenbankverbindung fehlgeschlagen: " . $e->getMessage() . PHP_EOL);
+    if (!$envFound) {
+        fwrite(STDERR, PHP_EOL . "⚠️  Hinweis: Die Konfigurationsdatei '.env' (oder '.env.serviceanker') wurde nicht gefunden ({$envFile})." . PHP_EOL);
+    } else {
+        fwrite(STDERR, PHP_EOL . "ℹ️  Verwendete Verbindungsdaten (aus " . basename($envFile) . "):" . PHP_EOL);
+        fwrite(STDERR, "   DB_HOST:     {$dbHost}" . PHP_EOL);
+        fwrite(STDERR, "   DB_PORT:     " . ($dbPort !== null ? $dbPort : '(kein Port / Standard)') . PHP_EOL);
+        fwrite(STDERR, "   DB_DATABASE: {$dbName}" . PHP_EOL);
+        fwrite(STDERR, "   DB_USERNAME: {$dbUser}" . PHP_EOL);
+    }
     exit(1);
 }
 
