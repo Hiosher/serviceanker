@@ -27,10 +27,13 @@ $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
             </div>
 
             <div class="topbar-user">
-                <div class="user-meta">
+                <a href="/profile" class="user-meta" style="text-decoration: none; color: inherit;" title="Mein Profil anzeigen">
                     <strong><?= e($currentUser['full_name'] ?? 'Unbekannt') ?></strong>
                     <span class="user-role"><?= e($currentUser['role_label'] ?? $currentRole) ?></span>
-                </div>
+                </a>
+                <a href="/profile" class="btn btn-outline btn-sm" title="Mein Profil & Kennwort">
+                    <?= svg_icon('user') ?> Profil
+                </a>
                 <form method="post" action="/logout" class="logout-form">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <button type="submit" class="btn btn-outline btn-sm">Abmelden</button>

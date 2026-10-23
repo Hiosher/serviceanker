@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\ChangePasswordDto;
+use App\Exceptions\ValidationException;
+use App\Repositories\UserRepository;
+use App\Services\UserService;
+
+final readonly class ProfileController
+{
+    public function __construct(
+        private UserRepository $userRepository,
+        private UserService $userService,
+    ) {}
+
+    public function show(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $user = $this->userRepository->findById($userId);
+
+        if ($user === null) {
+            Session::flash('error', 'Benutzerprofil konnte nicht geladen werden.');
+            Response::redirect('/');
+        }
+
+        View::render('profile/index', [
+            'pageTitle' => 'Mein Profil & Kennwort – ServiceAnker ITSM',
+            'user'      => $user,
+        ]);
+    }
+
+    public function updatePassword(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $dto = new ChangePasswordDto(
+            userId:                  $userId,
+            currentPassword:         (string) $request->input('current_password', ''),
+            newPassword:             (string) $request->input('new_password', ''),
+            newPasswordConfirmation: (string) $request->input('new_password_confirmation', ''),
+            actorUserId:             $userId,
+            ipAddress:               $request->ip(),
+            userAgent:               $request->userAgent(),
+        );
+
+        try {
+            $this->userService->changePassword($dto);
+            Session::flash('success', 'Ihr Kennwort wurde erfolgreich aktualisiert.');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/profile');
+    }
+}
