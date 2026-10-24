@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 
-# Laufzeitdaten (Anhänge, Exporte, Logs, Cron-Locks) ausschließen
+# Laufzeitdaten (Anhänge, Exporte, Logs, Cron-Locks, Wartungsflags) ausschließen
 /storage/attachments/*
 !/storage/attachments/.gitkeep
 /storage/exports/*
@@ -13,6 +13,10 @@
 /storage/ssl/*
 !/storage/ssl/.gitkeep
 /storage/*.lock
+/storage/*.flag
+/storage/maintenance.flag
+maintenance.flag
+*.flag
 /storage_nobody/
 
 # PHPUnit & optionale Dev-Dependencies
