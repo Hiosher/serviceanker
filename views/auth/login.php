@@ -41,7 +41,7 @@
     </form>
 
     <div class="auth-demo-hint">
-        <strong>Entwicklungs-Testkonten (Passwort: <code>Password123!</code>):</strong>
+        <strong>Entwicklungs-Testkonten:</strong>
         <div class="demo-roles">
             <code>admin</code> &bull;
             <code>revisor</code> &bull;
