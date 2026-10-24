@@ -6,6 +6,7 @@
  * @var int $totalCount
  * @var \App\DTOs\AuditLogFilterDto $filter
  */
+$canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 ?>
 <section class="card mb-lg">
     <div class="card-header flex-between">
@@ -112,7 +113,11 @@
                             <?php endif; ?>
                         </td>
                         <td>
-                            <div class="text-mono"><?= e($log->ipAddress ?? '–') ?></div>
+                            <?php if ($canViewIp): ?>
+                                <div class="text-mono"><?= e($log->ipAddress ?? '–') ?></div>
+                            <?php else: ?>
+                                <div class="text-muted small"><em>IP verborgen</em></div>
+                            <?php endif; ?>
                             <small class="text-muted"><?= e($log->userAgent ?? '') ?></small>
                         </td>
                     </tr>

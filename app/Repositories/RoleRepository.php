@@ -178,6 +178,30 @@ class RoleRepository
         }
     }
 
+    public function assignPermission(int $roleId, int $permissionId): void
+    {
+        $stmt = $this->pdo->prepare("
+            INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
+            VALUES (:role_id, :permission_id)
+        ");
+        $stmt->execute([
+            ':role_id'       => $roleId,
+            ':permission_id' => $permissionId,
+        ]);
+    }
+
+    public function revokePermission(int $roleId, int $permissionId): void
+    {
+        $stmt = $this->pdo->prepare("
+            DELETE FROM `role_permissions`
+            WHERE `role_id` = :role_id AND `permission_id` = :permission_id
+        ");
+        $stmt->execute([
+            ':role_id'       => $roleId,
+            ':permission_id' => $permissionId,
+        ]);
+    }
+
     /**
      * @return list<string>
      */

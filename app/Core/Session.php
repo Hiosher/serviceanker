@@ -87,6 +87,15 @@ final class Session
     }
 
     /**
+     * Sensible Berechtigungen, die auch von Administratoren nicht pauschal
+     * umgangen werden können, sondern explizit (unter Einhaltung des Vier-Augen-Prinzips)
+     * zugewiesen sein müssen.
+     */
+    public const STRICT_PERMISSIONS = [
+        'audit.view_ip',
+    ];
+
+    /**
      * Prüft, ob der eingeloggte Benutzer eine bestimmte Berechtigung (oder Admin-Rolle) besitzt.
      */
     public static function hasPermission(string $permissionSlug): bool
@@ -96,7 +105,7 @@ final class Session
         }
 
         $roleSlug = self::get('role_slug') ?? (self::get('user')['role_slug'] ?? '');
-        if ($roleSlug === 'admin') {
+        if ($roleSlug === 'admin' && !in_array($permissionSlug, self::STRICT_PERMISSIONS, true)) {
             return true;
         }
 

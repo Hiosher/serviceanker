@@ -32,6 +32,7 @@ final class DatabaseMigrationService
         'service_centers',
         'users',
         'service_center_users',
+        'permission_grant_requests',
         'audit_logs',
         'service_catalog_items',
         'sla_profiles',

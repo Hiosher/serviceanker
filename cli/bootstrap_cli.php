@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 // CLI-Streams sicherstellen (auch bei php-cgi auf Shared Webhosting wie Strato/1&1)
 if (!defined('STDERR')) {
-    define('STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
+    call_user_func('define', 'STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
 }
 if (!defined('STDOUT')) {
-    define('STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
+    call_user_func('define', 'STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
 }
 if (!defined('STDIN')) {
-    define('STDIN', fopen('php://stdin', 'r'));
+    call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
 }
 
 // Zugriff über Browser unterbinden, Terminal/SSH-Aufrufe (auch als CGI-Binary) erlauben

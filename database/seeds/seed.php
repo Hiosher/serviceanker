@@ -13,13 +13,13 @@ declare(strict_types=1);
 
 // CLI-Streams sicherstellen (auch bei Ausführung via php-cgi auf Shared Webhosting wie Strato/1&1)
 if (!defined('STDERR')) {
-    define('STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
+    call_user_func('define', 'STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
 }
 if (!defined('STDOUT')) {
-    define('STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
+    call_user_func('define', 'STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
 }
 if (!defined('STDIN')) {
-    define('STDIN', fopen('php://stdin', 'r'));
+    call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
 }
 
 if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
@@ -176,6 +176,7 @@ try {
         ['slug' => 'report.export',          'module' => 'report', 'description' => 'Berichte als CSV oder PDF exportieren'],
         // Governance, Audit & Admin
         ['slug' => 'audit.view',             'module' => 'audit',  'description' => 'Revisionssicheren Audit-Trail durchsuchen und prüfen'],
+        ['slug' => 'audit.view_ip',          'module' => 'audit',  'description' => 'Einsicht in ungekürzte IP-Adressen im Änderungsprotokoll und Revisions-Cockpit (Vier-Augen-Prinzip)'],
         ['slug' => 'user.view',              'module' => 'admin',  'description' => 'Benutzer- und Rollenverzeichnis einsehen'],
         ['slug' => 'user.manage',            'module' => 'admin',  'description' => 'Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen'],
         ['slug' => 'role.manage',            'module' => 'admin',  'description' => 'Rollen und Berechtigungs-Matrix verwalten'],

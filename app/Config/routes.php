@@ -139,6 +139,8 @@ $router->post('/admin/roles', [RoleController::class, 'store'], [AuthMiddleware:
 $router->get('/admin/roles/{id}/permissions', [RoleController::class, 'editPermissions'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/roles/{id}/permissions', [RoleController::class, 'updatePermissions'], [AuthMiddleware::class, 'can:role.manage']);
 $router->post('/admin/roles/{id}/delete', [RoleController::class, 'delete'], [AuthMiddleware::class, 'can:role.manage']);
+$router->post('/admin/roles/permission-grants/{id}/approve', [RoleController::class, 'approvePermissionGrant'], [AuthMiddleware::class, 'can:role.manage']);
+$router->post('/admin/roles/permission-grants/{id}/reject', [RoleController::class, 'rejectPermissionGrant'], [AuthMiddleware::class, 'can:role.manage']);
 
 // F-003: LDAP/LDAPS-Integration
 $router->get('/admin/ldap', [\App\Controllers\Admin\LdapController::class, 'index'], [AuthMiddleware::class, 'can:ldap.view']);

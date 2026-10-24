@@ -8,7 +8,9 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CreateRoleDto;
+use App\DTOs\DecidePermissionGrantDto;
 use App\DTOs\UpdateRolePermissionsDto;
+use App\Enums\PermissionGrantStatus;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Repositories\PermissionRepository;
@@ -32,10 +34,11 @@ final readonly class RoleController
         }
 
         View::render('admin/roles', [
-            'pageTitle'  => 'Rollen- & Berechtigungsverwaltung – ServiceAnker ITSM',
-            'roles'      => $roles,
-            'userCounts' => $userCounts,
-            'baseRoles'  => UserRole::cases(),
+            'pageTitle'     => 'Rollen- & Berechtigungsverwaltung – ServiceAnker ITSM',
+            'roles'         => $roles,
+            'userCounts'    => $userCounts,
+            'baseRoles'     => UserRole::cases(),
+            'pendingGrants' => $this->roleService->getPendingPermissionGrants(),
         ]);
     }
 
@@ -94,6 +97,7 @@ final readonly class RoleController
             'role'               => $role,
             'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
             'rolePermissions'    => $this->roleRepository->findPermissionSlugsByRoleId($roleId),
+            'rolePendingGrants'  => $this->roleService->getPermissionGrantsForRole($roleId),
         ]);
     }
 
@@ -117,13 +121,73 @@ final readonly class RoleController
         );
 
         try {
-            $this->roleService->updatePermissions($dto);
-            Session::flash('success', 'Berechtigungen erfolgreich aktualisiert.');
+            $result = $this->roleService->updatePermissions($dto);
+            if ($result['dual_control_requested']) {
+                $permList = implode(', ', $result['requested_permissions']);
+                Session::flash(
+                    'info',
+                    "Berechtigungen aktualisiert. Für die Vergabe von '{$permList}' ist ein technisches Vier-Augen-Prinzip erforderlich. Der Freigabeantrag wurde hinterlegt und muss von einer zweiten berechtigten Person genehmigt werden."
+                );
+            } else {
+                Session::flash('success', 'Berechtigungen erfolgreich aktualisiert.');
+            }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
 
         Response::redirect("/admin/roles/{$roleId}/permissions");
+    }
+
+    public function approvePermissionGrant(Request $request, string $id): void
+    {
+        $requestId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $comment = trim((string) $request->input('comment', ''));
+
+        $dto = new DecidePermissionGrantDto(
+            requestId:      $requestId,
+            reviewerUserId: $actorUserId,
+            decision:       PermissionGrantStatus::APPROVED,
+            comment:        $comment !== '' ? $comment : 'Freigabe durch Zweitprüfer',
+            ipAddress:      $request->ip(),
+            userAgent:      $request->userAgent(),
+        );
+
+        try {
+            $grant = $this->roleService->decidePermissionGrant($dto);
+            Session::flash('success', "Die Berechtigung '{$grant->permissionSlug}' wurde im Vier-Augen-Prinzip erfolgreich freigegeben.");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        $returnUrl = (string) $request->input('return_url', '/admin/roles');
+        Response::redirect($returnUrl !== '' ? $returnUrl : '/admin/roles');
+    }
+
+    public function rejectPermissionGrant(Request $request, string $id): void
+    {
+        $requestId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $comment = trim((string) $request->input('comment', ''));
+
+        $dto = new DecidePermissionGrantDto(
+            requestId:      $requestId,
+            reviewerUserId: $actorUserId,
+            decision:       PermissionGrantStatus::REJECTED,
+            comment:        $comment !== '' ? $comment : 'Abgelehnt durch Zweitprüfer',
+            ipAddress:      $request->ip(),
+            userAgent:      $request->userAgent(),
+        );
+
+        try {
+            $grant = $this->roleService->decidePermissionGrant($dto);
+            Session::flash('warning', "Der Freigabeantrag für '{$grant->permissionSlug}' wurde abgelehnt.");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        $returnUrl = (string) $request->input('return_url', '/admin/roles');
+        Response::redirect($returnUrl !== '' ? $returnUrl : '/admin/roles');
     }
 
     public function delete(Request $request, string $id): void

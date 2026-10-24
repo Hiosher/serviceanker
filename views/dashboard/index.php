@@ -157,7 +157,13 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
                         <td><?= e($log->actorUsername ?? 'System / CLI') ?></td>
                         <td><span class="badge"><?= e($log->entityType) ?> #<?= e($log->entityId) ?></span></td>
                         <td><code><?= e($log->action) ?></code></td>
-                        <td class="text-mono"><?= e($log->ipAddress ?? '–') ?></td>
+                        <td class="text-mono">
+                            <?php if (\App\Core\Session::hasPermission('audit.view_ip')): ?>
+                                <?= e($log->ipAddress ?? '–') ?>
+                            <?php else: ?>
+                                <span class="text-muted small"><em>Verborgen</em></span>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

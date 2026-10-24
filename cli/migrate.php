@@ -13,13 +13,13 @@ require_once dirname(__DIR__) . '/app/Core/Autoloader.php';
 \App\Core\Autoloader::register(dirname(__DIR__));
 
 if (!defined('STDERR')) {
-    define('STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
+    call_user_func('define', 'STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
 }
 if (!defined('STDOUT')) {
-    define('STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
+    call_user_func('define', 'STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
 }
 if (!defined('STDIN')) {
-    define('STDIN', fopen('php://stdin', 'r'));
+    call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
 }
 
 if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {

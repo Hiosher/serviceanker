@@ -6,6 +6,7 @@
  * @var int $totalCount
  * @var \App\DTOs\AuditLogFilterDto $filter
  */
+$canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 ?>
 <div class="card mb-lg border-primary">
     <div class="card-header flex-between bg-light-info">
@@ -124,7 +125,13 @@
                             <td class="small font-monospace" style="max-width:240px; overflow:hidden; text-overflow:ellipsis;">
                                 <?= e(is_array($log->newValues) ? json_encode($log->newValues) : (string) $log->newValues) ?>
                             </td>
-                            <td class="small text-muted"><code><?= e($log->ipAddress ?? '—') ?></code></td>
+                            <td class="small text-muted">
+                                <?php if ($canViewIp): ?>
+                                    <code><?= e($log->ipAddress ?? '—') ?></code>
+                                <?php else: ?>
+                                    <span class="text-muted font-monospace small" title="Recht 'audit.view_ip' (Vier-Augen-Prinzip) erforderlich">[Verborgen]</span>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>

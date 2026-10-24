@@ -3,11 +3,22 @@
  * @var \App\Models\Role $role
  * @var array<string, list<\App\Models\Permission>> $groupedPermissions
  * @var list<string> $rolePermissions
+ * @var list<\App\Models\PermissionGrantRequest>|null $rolePendingGrants
  */
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
 
 $coreAdminPermissions = ['user.manage', 'role.manage', 'system.settings'];
+$dualControlPerms = \App\Services\RoleService::DUAL_CONTROL_PERMISSIONS;
+
+$pendingByPerm = [];
+if (!empty($rolePendingGrants)) {
+    foreach ($rolePendingGrants as $g) {
+        if ($g->status === \App\Enums\PermissionGrantStatus::PENDING) {
+            $pendingByPerm[$g->permissionSlug] = $g;
+        }
+    }
+}
 
 $moduleLabels = [
     'ticket'     => 'Tickets (Störungen, Anfragen, Änderungen)',
@@ -73,25 +84,47 @@ $moduleLabels = [
                         <?php
                         $isChecked = in_array($perm->slug, $rolePermissions, true);
                         $isCoreLocked = ($role->slug === 'admin' && in_array($perm->slug, $coreAdminPermissions, true));
+                        $isDualControl = in_array($perm->slug, $dualControlPerms, true);
+                        $pendingGrant = $pendingByPerm[$perm->slug] ?? null;
                         ?>
-                        <label style="display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.65rem 0.75rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; cursor: <?= ($canManageRoles && !$isCoreLocked) ? 'pointer' : 'default' ?>;">
+                        <label style="display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.65rem 0.75rem; background: #ffffff; border: 1px solid <?= $pendingGrant !== null ? '#f59e0b' : '#e2e8f0' ?>; border-radius: 6px; cursor: <?= ($canManageRoles && !$isCoreLocked) ? 'pointer' : 'default' ?>;">
                             <?php if ($isCoreLocked): ?>
                                 <input type="hidden" name="permissions[]" value="<?= e($perm->slug) ?>">
                                 <input type="checkbox" checked disabled style="margin-top: 0.25rem;">
                             <?php else: ?>
-                                <input type="checkbox" name="permissions[]" value="<?= e($perm->slug) ?>" class="perm-check-<?= e($module) ?>" <?= $isChecked ? 'checked' : '' ?> <?= !$canManageRoles ? 'disabled' : '' ?> style="margin-top: 0.25rem;">
+                                <input type="checkbox" name="permissions[]" value="<?= e($perm->slug) ?>" class="perm-check-<?= e($module) ?>" <?= ($isChecked || $pendingGrant !== null) ? 'checked' : '' ?> <?= !$canManageRoles ? 'disabled' : '' ?> style="margin-top: 0.25rem;">
                             <?php endif; ?>
 
                             <div style="flex: 1;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
                                     <strong style="font-size: 0.88rem;"><?= e($perm->slug) ?></strong>
-                                    <?php if ($isCoreLocked): ?>
-                                        <span class="badge" style="font-size: 0.65rem; background: #fef3c7; color: #92400e;">Fixiert</span>
-                                    <?php endif; ?>
+                                    <div style="display: flex; gap: 4px; align-items: center;">
+                                        <?php if ($isCoreLocked): ?>
+                                            <span class="badge" style="font-size: 0.65rem; background: #fef3c7; color: #92400e;">Fixiert</span>
+                                        <?php endif; ?>
+                                        <?php if ($isDualControl): ?>
+                                            <span class="badge" style="font-size: 0.65rem; background: #e0e7ff; color: #3730a3;" title="Erfordert Vier-Augen-Freigabe">4-Augen</span>
+                                        <?php endif; ?>
+                                        <?php if ($isChecked && $isDualControl): ?>
+                                            <span class="badge" style="font-size: 0.65rem; background: #d1fae5; color: #065f46;">Aktiv</span>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                                 <div class="text-muted" style="font-size: 0.8rem; margin-top: 2px;">
                                     <?= e($perm->description) ?>
                                 </div>
+                                <?php if ($pendingGrant !== null): ?>
+                                    <div style="margin-top: 6px; padding: 6px 8px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 4px; font-size: 0.78rem;">
+                                        <strong>Ausstehende 4-Augen-Freigabe:</strong> Beantragt von <?= e($pendingGrant->requesterName ?? ('Benutzer #' . $pendingGrant->requestedByUserId)) ?> am <?= e(\App\Core\View::formatLocal($pendingGrant->createdAt, 'd.m.Y H:i')) ?>
+                                        <?php if ($pendingGrant->requestedByUserId === \App\Core\Session::userId()): ?>
+                                            <div class="text-muted" style="margin-top: 2px;">(Wartet auf Zweitprüfung durch einen anderen Administrator)</div>
+                                        <?php elseif ($canManageRoles): ?>
+                                            <div style="margin-top: 4px;">
+                                                <a href="/admin/roles" class="btn btn-sm btn-primary" style="font-size: 0.72rem; padding: 2px 6px;">Zur Freigabe in Rollenübersicht</a>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                         </label>
                     <?php endforeach; ?>

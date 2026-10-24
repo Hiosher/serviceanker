@@ -53,6 +53,14 @@ final readonly class ReportingService
 
         if ($dto->reportType === ReportType::AUDIT_COMPLIANCE) {
             $rows = $this->reportingRepository->findAuditLogsForExport($dto->startDate, $dto->endDate);
+            if (!\App\Core\Session::hasPermission('audit.view_ip')) {
+                foreach ($rows as &$row) {
+                    if (isset($row['ip_address'])) {
+                        $row['ip_address'] = '[Verborgen]';
+                    }
+                }
+                unset($row);
+            }
             $filename = "audit_compliance_export_{$timestamp}";
         } elseif ($dto->reportType === ReportType::CSAT_FEEDBACK) {
             $rows = $this->reportingRepository->findCsatFeedbackForExport($dto->startDate, $dto->endDate);

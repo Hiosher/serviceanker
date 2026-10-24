@@ -199,11 +199,12 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(56, count($order), 'Genau 56 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(57, count($order), 'Genau 57 Tabellen im geordneten ETL-Transfer');
 
         // Abhängigkeitsprüfungen (Foreign Key Reihenfolge)
         $idxRoles = array_search('roles', $order, true);
         $idxUsers = array_search('users', $order, true);
+        $idxPgr = array_search('permission_grant_requests', $order, true);
         $idxTickets = array_search('tickets', $order, true);
         $idxWorkflowSteps = array_search('ticket_workflow_steps', $order, true);
         $idxComments = array_search('ticket_comments', $order, true);
@@ -215,6 +216,7 @@ final class ExternalDatabaseSupportTest
         $idxIrmQueue = array_search('irm_provisioning_queue', $order, true);
 
         $this->assertTrue($idxWorkflowSteps > $idxTickets, 'ticket_workflow_steps muss nach tickets übertragen werden');
+        $this->assertTrue($idxPgr > $idxUsers, 'permission_grant_requests muss nach users übertragen werden');
 
         $this->assertTrue($idxRoles < $idxUsers, 'roles muss vor users geladen werden');
         $this->assertTrue($idxServiceCenters < $idxUsers, 'service_centers muss vor users geladen werden');
