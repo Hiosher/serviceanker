@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\DTOs\WorkflowStepDefinitionDto;
+use App\Enums\ChangeCategory;
+use App\Enums\ChangeRiskLevel;
+use App\Enums\ChangeTargetType;
 use App\Enums\Impact;
 use App\Enums\Priority;
 use App\Enums\TicketType;
@@ -48,6 +51,12 @@ final readonly class ServiceCatalogItem
         public ?string $keywords = null,
         public bool $isCsatEnabled = false,
         public ?array $workflowDefinition = null,
+        public ?ChangeCategory $defaultChangeCategory = null,
+        public ?ChangeTargetType $defaultTargetType = null,
+        public ?int $defaultDeploymentTypeId = null,
+        public ?ChangeRiskLevel $defaultRiskLevel = null,
+        public ?string $defaultRollbackTemplate = null,
+        public ?string $defaultTestPlanTemplate = null,
     ) {}
 
     /**

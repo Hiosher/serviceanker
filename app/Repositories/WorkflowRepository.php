@@ -10,11 +10,11 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
 
-final readonly class WorkflowRepository
+class WorkflowRepository
 {
     private DateTimeZone $utc;
 
-    public function __construct(private PDO $pdo)
+    public function __construct(private readonly ?PDO $pdo = null)
     {
         $this->utc = new DateTimeZone('UTC');
     }

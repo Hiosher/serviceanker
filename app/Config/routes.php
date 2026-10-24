@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Controllers\Admin\CmdbApiKeyController;
 use App\Controllers\Admin\CsatController;
+use App\Controllers\Admin\DeploymentTypeController;
 use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\ServiceCenterController;
@@ -10,6 +11,7 @@ use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\SystemSettingsController;
 use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
+use App\Controllers\Api\ChangeApiController;
 use App\Controllers\Api\CmdbDiscoveryApiController;
 use App\Controllers\Api\CollisionController;
 use App\Controllers\Api\DeflectionController;
@@ -18,6 +20,7 @@ use App\Controllers\Api\TemplateApiController;
 use App\Controllers\Api\TicketApiController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
+use App\Controllers\ChangeController;
 use App\Controllers\CmdbController;
 use App\Controllers\DashboardController;
 use App\Controllers\DataManagementController;
@@ -52,8 +55,14 @@ $router->get('/tickets/create-incident', [TicketController::class, 'createIncide
 $router->post('/tickets/incident', [TicketController::class, 'storeIncident'], [AuthMiddleware::class, 'can:ticket.create']);
 $router->get('/tickets/create-request', [TicketController::class, 'createRequest'], [AuthMiddleware::class, 'can:ticket.create']);
 $router->post('/tickets/request', [TicketController::class, 'storeRequest'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->get('/tickets/create-change', [TicketController::class, 'createChange'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->post('/tickets/change', [TicketController::class, 'storeChange'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->get('/tickets/create-change', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->post('/tickets/change', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class]);
+$router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create']);
+$router->post('/tickets/{id}/change-phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->get('/api/changes/conflicts', [ChangeApiController::class, 'conflicts'], [AuthMiddleware::class]);
 $router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class]);
 $router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign']);
@@ -166,6 +175,12 @@ $router->post('/admin/templates/{id}/delete', [TemplateController::class, 'delet
 
 // F-001 API: Asynchrones Nachladen von Vorlagendaten
 $router->get('/api/templates/{id}', [TemplateApiController::class, 'show'], [AuthMiddleware::class]);
+
+// F-018: Verwaltbare Ausbringungstypen für das Change Management
+$router->get('/admin/change-deployment-types', [DeploymentTypeController::class, 'index'], [AuthMiddleware::class, 'can:template.view']);
+$router->post('/admin/change-deployment-types', [DeploymentTypeController::class, 'store'], [AuthMiddleware::class, 'can:template.manage']);
+$router->post('/admin/change-deployment-types/{id}', [DeploymentTypeController::class, 'update'], [AuthMiddleware::class, 'can:template.manage']);
+$router->post('/admin/change-deployment-types/{id}/toggle', [DeploymentTypeController::class, 'toggle'], [AuthMiddleware::class, 'can:template.manage']);
 
 // F-002: Multi-Service-Center (ESM) Administration & Agent-Zuweisung
 $router->get('/admin/service-centers', [ServiceCenterController::class, 'index'], [AuthMiddleware::class, 'can:service_center.manage']);

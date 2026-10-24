@@ -1,6 +1,6 @@
-# [F-017] Vollwertiges Change Management (Change Enablement): Change-Arten, Ausbringungstypen, Individuelle Change-Vorlagen & Change-Kalender
+# [F-018] Vollwertiges Change Management (Change Enablement): Change-Arten, Ausbringungstypen, Individuelle Change-Vorlagen & Change-Kalender
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Change Enablement, Release Management, Deployment Management, Service Configuration Management (CMDB), Service Desk
 * **Verwandte Features:** [`F-001 (Ticket-Vorlagen WebGUI)`](001-ticket-templates-webgui.md), [`F-009 (Wartungsfenster & Status-Page)`](009-maintenance-and-status-page.md), [`F-010 (CMDB & Asset-Tracking)`](010-asset-tracking-and-cmdb-discovery.md), [`F-015 (Dynamische Vorlagen & Bedingte Workflows)`](015-dynamic-templates-cmdb-workflows.md)
 

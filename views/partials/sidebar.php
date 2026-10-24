@@ -43,8 +43,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                 <?php if (\App\Core\Session::hasPermission('ticket.create') && $roleSlug !== 'revisor'): ?>
                     <a href="/tickets/create-incident" class="nav-link <?= $currentPath === '/tickets/create-incident' ? 'active' : '' ?>">Störung melden</a>
                     <a href="/tickets/create-request" class="nav-link <?= $currentPath === '/tickets/create-request' ? 'active' : '' ?>">Servicekatalog</a>
-                    <a href="/tickets/create-change" class="nav-link <?= $currentPath === '/tickets/create-change' ? 'active' : '' ?>">Änderung beantragen</a>
+                    <a href="/changes/create" class="nav-link <?= $currentPath === '/tickets/create-change' || $currentPath === '/changes/create' ? 'active' : '' ?>">Änderung planen</a>
                 <?php endif; ?>
+                <a href="/changes" class="nav-link <?= $currentPath === '/changes' ? 'active' : '' ?>">Änderungsübersicht</a>
+                <a href="/changes/calendar" class="nav-link <?= $currentPath === '/changes/calendar' ? 'active' : '' ?>">Change-Kalender</a>
             </div>
         </details>
 
@@ -155,6 +157,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen</a>
+                        <a href="/admin/change-deployment-types" class="nav-link <?= str_starts_with($currentPath, '/admin/change-deployment-types') ? 'active' : '' ?>">Ausbringungstypen</a>
                     <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
                         <a href="/admin/webhooks" class="nav-link <?= str_starts_with($currentPath, '/admin/webhooks') ? 'active' : '' ?>">Schnittstellen &amp; Webhooks</a>

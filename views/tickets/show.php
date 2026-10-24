@@ -99,10 +99,10 @@ if ($catalogItem !== null) {
                     <div class="ticket-body-text"><?= nl2br(e($ticket->description)) ?></div>
                 </div>
 
-                <?php if ($ticket->isServiceRequest() && $ticket->customFields !== null && $ticket->customFields !== []): ?>
+                <?php if (($ticket->isServiceRequest() || $ticket->isChange()) && $ticket->customFields !== null && $ticket->customFields !== []): ?>
                     <div class="mt-lg">
                         <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">
-                            Validierte Service-Katalog-Zusatzfelder
+                            Validierte Vorlagen-Zusatzfelder
                             <?php if ($ticket->catalogItemName !== null): ?>
                                 (<?= e($ticket->catalogItemName) ?>)
                             <?php endif; ?>
@@ -117,6 +117,184 @@ if ($catalogItem !== null) {
                                 </div>
                             <?php endforeach; ?>
                         </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($ticket->isChange() && isset($changeDetail) && $changeDetail instanceof \App\Models\ChangeRequestDetail): ?>
+                    <?php
+                    $canImplementChange = (
+                        \App\Core\Session::hasPermission('change.implement')
+                        || \App\Core\Session::hasPermission('change.manage')
+                        || $currentRole->isStaff()
+                    ) && !$currentRole->isReadOnly();
+                    ?>
+                    <div class="mt-lg" style="border-top:1px solid var(--border-color,#e2e8f0);padding-top:1rem;">
+                        <div class="flex-between mb-sm" style="flex-wrap:wrap;gap:0.5rem;">
+                            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                                <span class="badge <?= e($changeDetail->changeCategory->badgeClass()) ?>">
+                                    <?= svg_icon($changeDetail->changeCategory->icon()) ?>
+                                    Change-Art: <?= e($changeDetail->changeCategory->label()) ?>
+                                </span>
+                                <span class="badge <?= e($changeDetail->riskLevel->badgeClass()) ?>">
+                                    Risiko: <?= e($changeDetail->riskLevel->label()) ?>
+                                </span>
+                                <span class="badge <?= e($changeDetail->changePhase->badgeClass()) ?>">
+                                    Phase: <?= e($changeDetail->changePhase->label()) ?>
+                                </span>
+                                <?php if ($changeDetail->isEmergencyFastTrack): ?>
+                                    <span class="badge badge-danger">
+                                        <?= svg_icon('zap') ?> Notfallpatch-Fast-Track
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                            <a href="/changes/calendar" class="btn btn-outline btn-sm">
+                                <?= svg_icon('calendar') ?> Im Change-Kalender öffnen
+                            </a>
+                        </div>
+
+                        <?php if ($changeDetail->isEmergencyFastTrack && $changeDetail->emergencyJustification): ?>
+                            <div class="alert alert-danger mb-md" style="font-size:0.85rem;">
+                                <strong>Notfallbegründung (Fast-Track):</strong>
+                                <?= nl2br(e($changeDetail->emergencyJustification)) ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="grid-two-col mb-md" style="gap:0.75rem;">
+                            <div style="background:var(--bg-subtle,#f8fafc);padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);font-size:0.85rem;">
+                                <div class="text-muted" style="font-size:0.75rem;font-weight:600;text-transform:uppercase;">Zielzuordnung</div>
+                                <div style="margin-top:0.25rem;font-weight:600;">
+                                    <?php if ($changeDetail->targetsDeploymentType()): ?>
+                                        <?= svg_icon($changeDetail->deploymentTypeIcon ?? 'layers') ?>
+                                        Ausbringungstyp: <?= e($changeDetail->deploymentTypeName ?? 'Standard') ?>
+                                    <?php else: ?>
+                                        <?= svg_icon('server') ?>
+                                        CMDB-Assets (<?= isset($linkedAssets) ? count($linkedAssets) : 0 ?> verknüpft)
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+
+                            <div style="background:var(--bg-subtle,#f8fafc);padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);font-size:0.85rem;">
+                                <div class="text-muted" style="font-size:0.75rem;font-weight:600;text-transform:uppercase;">Durchführungsfenster (UTC)</div>
+                                <div style="margin-top:0.25rem;">
+                                    <strong><?= e($changeDetail->plannedStartAt->format('d.m.Y H:i')) ?></strong>
+                                    bis
+                                    <strong><?= e($changeDetail->plannedEndAt->format('d.m.Y H:i')) ?></strong>
+                                    <?php if ($changeDetail->requiresDowntime): ?>
+                                        <span class="badge badge-warning" style="font-size:0.7rem;margin-left:4px;">
+                                            Ausfallzeit: <?= e($changeDetail->estimatedDowntimeMinutes) ?> Min.
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if ($changeDetail->actualStartAt !== null): ?>
+                                    <div class="text-muted" style="font-size:0.78rem;margin-top:2px;">
+                                        Tatsächlich: <?= e($changeDetail->actualStartAt->format('d.m.Y H:i')) ?>
+                                        <?= $changeDetail->actualEndAt !== null ? ' – ' . e($changeDetail->actualEndAt->format('d.m.Y H:i')) : ' (läuft)' ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="grid-two-col" style="gap:0.75rem;">
+                            <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                                <strong style="font-size:0.85rem;">Durchführungsplan:</strong>
+                                <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->implementationPlan)) ?></div>
+                            </div>
+                            <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                                <strong style="font-size:0.85rem;">Rückfallplan (Rollback):</strong>
+                                <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->rollbackPlan)) ?></div>
+                            </div>
+                        </div>
+
+                        <?php if ($changeDetail->testPlan || $changeDetail->communicationPlan): ?>
+                            <div class="grid-two-col mt-sm" style="gap:0.75rem;">
+                                <?php if ($changeDetail->testPlan): ?>
+                                    <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                                        <strong style="font-size:0.85rem;">Test- &amp; Validierungsplan:</strong>
+                                        <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->testPlan)) ?></div>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if ($changeDetail->communicationPlan): ?>
+                                    <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                                        <strong style="font-size:0.85rem;">Kommunikationsplan:</strong>
+                                        <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->communicationPlan)) ?></div>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($changeDetail->outcome !== null || $changeDetail->pirSummary !== null): ?>
+                            <div class="mt-md" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:0.85rem 1rem;border-radius:6px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                                    <strong>Post-Implementation Review (PIR):</strong>
+                                    <?php if ($changeDetail->outcome !== null): ?>
+                                        <span class="badge <?= e($changeDetail->outcome->badgeClass()) ?>">
+                                            <?= e($changeDetail->outcome->label()) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if ($changeDetail->pirSummary): ?>
+                                    <p style="margin:0.4rem 0 0;font-size:0.88rem;"><?= nl2br(e($changeDetail->pirSummary)) ?></p>
+                                <?php endif; ?>
+                                <?php if ($changeDetail->pirCompletedByUserName && $changeDetail->pirCompletedAt): ?>
+                                    <small class="text-muted">
+                                        Dokumentiert von <?= e($changeDetail->pirCompletedByUserName) ?> am <?= e($changeDetail->pirCompletedAt->format('d.m.Y H:i')) ?> UTC
+                                    </small>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($canImplementChange && !in_array($changeDetail->changePhase, [\App\Enums\ChangePhase::COMPLETED, \App\Enums\ChangePhase::REJECTED, \App\Enums\ChangePhase::CANCELLED], true)): ?>
+                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/change-phase" class="mt-md" style="background:var(--bg-subtle,#f8fafc);padding:0.85rem 1rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                <input type="hidden" name="expected_version" value="<?= e($ticket->version) ?>">
+
+                                <div style="font-weight:600;font-size:0.9rem;margin-bottom:0.5rem;">
+                                    Change-Phase fortschalten / Post-Implementation Review (PIR)
+                                </div>
+
+                                <div class="grid-two-col">
+                                    <div class="form-group mb-sm">
+                                        <label for="target_phase" style="font-size:0.82rem;">Nächste Phase *</label>
+                                        <select id="target_phase" name="target_phase" class="form-control form-control-sm" required>
+                                            <?php if (in_array($changeDetail->changePhase, [\App\Enums\ChangePhase::SUBMITTED, \App\Enums\ChangePhase::CAB_REVIEW], true)): ?>
+                                                <option value="scheduled">Eingeplant (Scheduled)</option>
+                                                <option value="implementing">In Durchführung (Implementing)</option>
+                                                <option value="cancelled">Abbrechen</option>
+                                            <?php elseif ($changeDetail->changePhase === \App\Enums\ChangePhase::SCHEDULED): ?>
+                                                <option value="implementing">Durchführung starten (Implementing)</option>
+                                                <option value="cancelled">Vor Durchführung abbrechen</option>
+                                            <?php elseif ($changeDetail->changePhase === \App\Enums\ChangePhase::IMPLEMENTING): ?>
+                                                <option value="pir_review">Durchführung beendet -> Nachprüfung (PIR)</option>
+                                                <option value="completed">Direkt abschließen (Completed)</option>
+                                                <option value="cancelled">Abbrechen</option>
+                                            <?php elseif ($changeDetail->changePhase === \App\Enums\ChangePhase::PIR_REVIEW): ?>
+                                                <option value="completed">Abschließen (Completed)</option>
+                                            <?php endif; ?>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group mb-sm">
+                                        <label for="outcome" style="font-size:0.82rem;">Durchführungsergebnis (bei Abschluss Pflicht)</label>
+                                        <select id="outcome" name="outcome" class="form-control form-control-sm">
+                                            <option value="">– Ergebnis wählen –</option>
+                                            <?php foreach (\App\Enums\ChangeOutcome::cases() as $co): ?>
+                                                <option value="<?= e($co->value) ?>" <?= $changeDetail->outcome === $co ? 'selected' : '' ?>>
+                                                    <?= e($co->label()) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-group mb-sm">
+                                    <label for="pir_summary" style="font-size:0.82rem;">Abschlussbericht / Post-Implementation Review (bei Abschluss Pflicht)</label>
+                                    <textarea id="pir_summary" name="pir_summary" rows="2" class="form-control form-control-sm"
+                                              placeholder="Ergebnis der Durchführung, Validierung und eventuelle Abweichungen dokumentieren..."><?= e($changeDetail->pirSummary ?? '') ?></textarea>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary btn-sm">Phase aktualisieren</button>
+                            </form>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
 

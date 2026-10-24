@@ -1,8 +1,12 @@
 <?php
+use App\Enums\ChangeCategory;
+use App\Enums\ChangeRiskLevel;
+use App\Enums\ChangeTargetType;
 use App\Enums\CustomFieldType;
 use App\Enums\Impact;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
+use App\Models\ChangeDeploymentType;
 use App\Models\ServiceCatalogItem;
 
 /**
@@ -13,7 +17,9 @@ use App\Models\ServiceCatalogItem;
  * @var list<Urgency> $urgencies
  * @var list<string> $categories
  * @var list<CustomFieldType> $customFieldTypes
+ * @var list<ChangeDeploymentType> $deploymentTypes
  */
+$deploymentTypes = $deploymentTypes ?? [];
 
 $currentType = $item?->templateType ?? $defaultType;
 $currentImpact = $item?->defaultImpact ?? Impact::LOW;
@@ -37,18 +43,24 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
         <!-- 1. Vorlagentyp-Auswahl -->
         <fieldset class="schema-fieldset">
             <legend>Typ *</legend>
-            <div style="display:flex;gap:2rem;align-items:center;">
+            <div style="display:flex;gap:2rem;align-items:center;flex-wrap:wrap;">
                 <label style="display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;font-weight:600;">
                     <input type="radio" name="template_type" value="service_request" id="type_request"
                            <?= $currentType === TicketType::SERVICE_REQUEST ? 'checked' : '' ?>
                            onchange="onTemplateTypeChanged()">
-                    <span>Anfrage</span>
+                    <span>Anfrage (Service Request)</span>
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;font-weight:600;">
                     <input type="radio" name="template_type" value="incident" id="type_incident"
                            <?= $currentType === TicketType::INCIDENT ? 'checked' : '' ?>
                            onchange="onTemplateTypeChanged()">
-                    <span>Störung</span>
+                    <span>Störung (Incident)</span>
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:0.5rem;cursor:pointer;font-weight:600;">
+                    <input type="radio" name="template_type" value="change" id="type_change"
+                           <?= $currentType === TicketType::CHANGE ? 'checked' : '' ?>
+                           onchange="onTemplateTypeChanged()">
+                    <span>Änderung (Change Request)</span>
                 </label>
             </div>
         </fieldset>
@@ -150,6 +162,74 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
                 <label for="default_description_template">Standard-Beschreibung / Checkliste</label>
                 <textarea id="default_description_template" name="default_description_template" rows="5" class="form-control"
                           placeholder="Checkliste zur Fehleranalyse:&#10;- Welche Fehlermeldung erscheint?&#10;- Welches Gerät ist betroffen?&#10;- Wurde das System neugestartet?"><?= e($item?->defaultDescriptionTemplate ?? '') ?></textarea>
+            </div>
+        </fieldset>
+
+        <!-- 3b. Change-spezifische Standardwerte (F-018) -->
+        <fieldset class="schema-fieldset" id="section-change-defaults" style="<?= $currentType === TicketType::CHANGE ? '' : 'display:none;' ?>">
+            <legend>Change-Spezifika &amp; Standard-Pläne</legend>
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="default_change_category">Standard-Change-Art</label>
+                    <select id="default_change_category" name="default_change_category" class="form-control">
+                        <option value="">– Frei wählbar –</option>
+                        <?php foreach (ChangeCategory::cases() as $cc): ?>
+                            <option value="<?= e($cc->value) ?>" <?= ($item?->defaultChangeCategory === $cc) ? 'selected' : '' ?>>
+                                <?= e($cc->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="default_risk_level">Standard-Risikostufe</label>
+                    <select id="default_risk_level" name="default_risk_level" class="form-control">
+                        <option value="">– Frei wählbar –</option>
+                        <?php foreach (ChangeRiskLevel::cases() as $rl): ?>
+                            <option value="<?= e($rl->value) ?>" <?= ($item?->defaultRiskLevel === $rl) ? 'selected' : '' ?>>
+                                <?= e($rl->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="default_target_type">Vorausgewählte Zielzuordnung (Entweder-Oder)</label>
+                    <select id="default_target_type" name="default_target_type" class="form-control">
+                        <option value="">– Standard (CMDB-Assets) –</option>
+                        <?php foreach (ChangeTargetType::cases() as $tt): ?>
+                            <option value="<?= e($tt->value) ?>" <?= ($item?->defaultTargetType === $tt) ? 'selected' : '' ?>>
+                                <?= e($tt->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="default_deployment_type_id">Standard-Ausbringungstyp (falls Ziel = Ausbringungstyp)</label>
+                    <select id="default_deployment_type_id" name="default_deployment_type_id" class="form-control">
+                        <option value="">– Keiner vorausgewählt –</option>
+                        <?php foreach ($deploymentTypes as $dt): ?>
+                            <option value="<?= e($dt->id) ?>" <?= ($item?->defaultDeploymentTypeId === $dt->id) ? 'selected' : '' ?>>
+                                <?= e($dt->name) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="default_rollback_template">Standard-Rückfallplan (Rollback-Plan Vorlage)</label>
+                <textarea id="default_rollback_template" name="default_rollback_template" rows="3" class="form-control"
+                          placeholder="Vordefinierte Schritte zur Wiederherstellung des Ausgangszustands bei Fehlschlag..."><?= e($item?->defaultRollbackTemplate ?? '') ?></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="default_test_plan_template">Standard-Test- &amp; Validierungsplan</label>
+                <textarea id="default_test_plan_template" name="default_test_plan_template" rows="3" class="form-control"
+                          placeholder="Vordefinierte Prüfschritte nach Durchführung der Änderung..."><?= e($item?->defaultTestPlanTemplate ?? '') ?></textarea>
             </div>
         </fieldset>
 
@@ -565,8 +645,15 @@ document.getElementById('slug').addEventListener('input', function() {
 // 3. Vorlagentyp-Umschaltung
 function onTemplateTypeChanged() {
     const isIncident = document.getElementById('type_incident').checked;
+    const isChange = document.getElementById('type_change') && document.getElementById('type_change').checked;
     const approvalSec = document.getElementById('section-approval');
-    const formBuilderSec = document.getElementById('section-form-builder');
+    const changeDefaultsSec = document.getElementById('section-change-defaults');
+    const workflowSec = document.getElementById('section-workflow-builder');
+    const reqAppr = document.getElementById('requires_approval');
+
+    if (changeDefaultsSec) {
+        changeDefaultsSec.style.display = isChange ? 'block' : 'none';
+    }
 
     if (isIncident) {
         approvalSec.style.display = 'none';

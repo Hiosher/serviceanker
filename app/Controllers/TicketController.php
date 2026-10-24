@@ -34,6 +34,7 @@ use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Services\ApprovalWorkflowService;
+use App\Services\ChangeManagementService;
 use App\Services\CmdbService;
 use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
@@ -60,6 +61,7 @@ final readonly class TicketController
         private ?StatusPageService $statusPageService = null,
         private ?TicketEmailService $ticketEmailService = null,
         private ?\App\Repositories\TicketRepository $ticketRepository = null,
+        private ?ChangeManagementService $changeManagementService = null,
     ) {}
 
     public function index(Request $request): void
@@ -375,10 +377,15 @@ final readonly class TicketController
             }
         }
 
+        $changeDetail = ($details['ticket']->isChange() && $this->changeManagementService !== null)
+            ? $this->changeManagementService->getChangeDetailForTicket($ticketId)
+            : null;
+
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'              => $details['ticket'],
             'catalogItem'         => $details['catalogItem'],
+            'changeDetail'        => $changeDetail,
             'comments'            => $details['comments'],
             'attachments'         => $details['attachments'],
             'allowedNextStatuses' => $details['allowedNextStatuses'],

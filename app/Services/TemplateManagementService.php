@@ -127,6 +127,12 @@ final readonly class TemplateManagementService
             keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
             isCsatEnabled:              $dto->isCsatEnabled,
             workflowDefinition:         $dto->workflowDefinition,
+            defaultChangeCategory:      $dto->defaultChangeCategory,
+            defaultTargetType:          $dto->defaultTargetType,
+            defaultDeploymentTypeId:    $dto->defaultDeploymentTypeId,
+            defaultRiskLevel:           $dto->defaultRiskLevel,
+            defaultRollbackTemplate:    $dto->defaultRollbackTemplate !== null && trim($dto->defaultRollbackTemplate) !== '' ? trim($dto->defaultRollbackTemplate) : null,
+            defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
         );
 
         $this->pdo->beginTransaction();
@@ -156,6 +162,12 @@ final readonly class TemplateManagementService
                 keywords:                   $itemToInsert->keywords,
                 isCsatEnabled:              $itemToInsert->isCsatEnabled,
                 workflowDefinition:         $itemToInsert->workflowDefinition,
+                defaultChangeCategory:      $itemToInsert->defaultChangeCategory,
+                defaultTargetType:          $itemToInsert->defaultTargetType,
+                defaultDeploymentTypeId:    $itemToInsert->defaultDeploymentTypeId,
+                defaultRiskLevel:           $itemToInsert->defaultRiskLevel,
+                defaultRollbackTemplate:    $itemToInsert->defaultRollbackTemplate,
+                defaultTestPlanTemplate:    $itemToInsert->defaultTestPlanTemplate,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -232,6 +244,12 @@ final readonly class TemplateManagementService
             keywords:                   $dto->keywords !== null && trim($dto->keywords) !== '' ? trim($dto->keywords) : null,
             isCsatEnabled:              $dto->isCsatEnabled,
             workflowDefinition:         $dto->workflowDefinition,
+            defaultChangeCategory:      $dto->defaultChangeCategory,
+            defaultTargetType:          $dto->defaultTargetType,
+            defaultDeploymentTypeId:    $dto->defaultDeploymentTypeId,
+            defaultRiskLevel:           $dto->defaultRiskLevel,
+            defaultRollbackTemplate:    $dto->defaultRollbackTemplate !== null && trim($dto->defaultRollbackTemplate) !== '' ? trim($dto->defaultRollbackTemplate) : null,
+            defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
         );
 
         $this->pdo->beginTransaction();
@@ -318,6 +336,12 @@ final readonly class TemplateManagementService
                 keywords:                   $existing->keywords,
                 isCsatEnabled:              $existing->isCsatEnabled,
                 workflowDefinition:         $existing->workflowDefinition,
+                defaultChangeCategory:      $existing->defaultChangeCategory,
+                defaultTargetType:          $existing->defaultTargetType,
+                defaultDeploymentTypeId:    $existing->defaultDeploymentTypeId,
+                defaultRiskLevel:           $existing->defaultRiskLevel,
+                defaultRollbackTemplate:    $existing->defaultRollbackTemplate,
+                defaultTestPlanTemplate:    $existing->defaultTestPlanTemplate,
             );
         } catch (Throwable $e) {
             $this->pdo->rollBack();
@@ -479,6 +503,12 @@ final readonly class TemplateManagementService
             'keywords'                     => $item->keywords,
             'is_csat_enabled'              => $item->isCsatEnabled,
             'workflow_definition'          => $item->workflowDefinition,
+            'default_change_category'      => $item->defaultChangeCategory?->value,
+            'default_target_type'          => $item->defaultTargetType?->value,
+            'default_deployment_type_id'   => $item->defaultDeploymentTypeId,
+            'default_risk_level'           => $item->defaultRiskLevel?->value,
+            'default_rollback_template'    => $item->defaultRollbackTemplate,
+            'default_test_plan_template'   => $item->defaultTestPlanTemplate,
         ];
     }
 }

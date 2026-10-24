@@ -1,12 +1,13 @@
 <?php
+use App\Enums\TicketType;
+
 /**
  * @var list<\App\Models\ServiceCatalogItem> $templates
  * @var list<string> $categories
- * @var \App\Enums\TicketType|null $selectedType
+ * @var TicketType|null $selectedType
  * @var string $selectedStatus
  * @var string $selectedCategory
  */
-use App\Enums\TicketType;
 
 $canManage = \App\Core\Session::hasPermission('template.manage')
     && \App\Core\Session::get('role_slug') !== 'revisor';
@@ -17,9 +18,10 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
             <h2>Vorlagen (<?= count($templates) ?>)</h2>
         </div>
         <?php if ($canManage): ?>
-            <div class="actions">
+            <div class="actions" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
                 <a href="/admin/templates/create?type=incident" class="btn btn-outline btn-sm">Neue Störungsvorlage</a>
-                <a href="/admin/templates/create?type=service_request" class="btn btn-primary btn-sm">Neue Anfragenvorlage</a>
+                <a href="/admin/templates/create?type=service_request" class="btn btn-outline btn-sm">Neue Anfragenvorlage</a>
+                <a href="/admin/templates/create?type=change" class="btn btn-primary btn-sm">Neue Änderungsvorlage</a>
             </div>
         <?php endif; ?>
     </div>
@@ -32,6 +34,7 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
                 <option value="">– Alle Typen –</option>
                 <option value="incident" <?= ($selectedType === TicketType::INCIDENT) ? 'selected' : '' ?>>Störungen</option>
                 <option value="service_request" <?= ($selectedType === TicketType::SERVICE_REQUEST) ? 'selected' : '' ?>>Anfragen</option>
+                <option value="change" <?= ($selectedType === TicketType::CHANGE) ? 'selected' : '' ?>>Änderungen (Changes)</option>
             </select>
         </div>
 
@@ -112,6 +115,15 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
                             <td>
                                 <?php if ($t->templateType === TicketType::INCIDENT): ?>
                                     <span class="badge badge-type-incident">Störung</span>
+                                <?php elseif ($t->templateType === TicketType::CHANGE): ?>
+                                    <span class="badge badge-primary">Änderung</span>
+                                    <?php if ($t->defaultChangeCategory !== null): ?>
+                                        <div style="margin-top:2px;">
+                                            <span class="badge <?= e($t->defaultChangeCategory->badgeClass()) ?>" style="font-size:0.7rem;">
+                                                <?= e($t->defaultChangeCategory->label()) ?>
+                                            </span>
+                                        </div>
+                                    <?php endif; ?>
                                 <?php else: ?>
                                     <span class="badge badge-type-request">Anfrage</span>
                                 <?php endif; ?>

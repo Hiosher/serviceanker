@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\ChangeCategory;
+use App\Enums\ChangeRiskLevel;
+use App\Enums\ChangeTargetType;
 use App\Enums\Impact;
 use App\Enums\Priority;
 use App\Enums\TicketType;
@@ -176,6 +179,12 @@ class ServiceCatalogRepository
                 `keywords`,
                 `is_csat_enabled`,
                 `workflow_definition`,
+                `default_change_category`,
+                `default_target_type`,
+                `default_deployment_type_id`,
+                `default_risk_level`,
+                `default_rollback_template`,
+                `default_test_plan_template`,
                 `created_at`,
                 `updated_at`
             ) VALUES (
@@ -198,6 +207,12 @@ class ServiceCatalogRepository
                 :keywords,
                 :is_csat_enabled,
                 :workflow_definition,
+                :default_change_category,
+                :default_target_type,
+                :default_deployment_type_id,
+                :default_risk_level,
+                :default_rollback_template,
+                :default_test_plan_template,
                 :created_at,
                 :updated_at
             )
@@ -223,6 +238,12 @@ class ServiceCatalogRepository
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
             ':workflow_definition'          => $item->workflowDefinition !== null ? json_encode($item->workflowDefinition, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
+            ':default_change_category'      => $item->defaultChangeCategory?->value,
+            ':default_target_type'          => $item->defaultTargetType?->value,
+            ':default_deployment_type_id'   => $item->defaultDeploymentTypeId,
+            ':default_risk_level'           => $item->defaultRiskLevel?->value,
+            ':default_rollback_template'    => $item->defaultRollbackTemplate,
+            ':default_test_plan_template'   => $item->defaultTestPlanTemplate,
             ':created_at'                   => $item->createdAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
@@ -254,6 +275,12 @@ class ServiceCatalogRepository
                 `keywords`                     = :keywords,
                 `is_csat_enabled`              = :is_csat_enabled,
                 `workflow_definition`          = :workflow_definition,
+                `default_change_category`      = :default_change_category,
+                `default_target_type`          = :default_target_type,
+                `default_deployment_type_id`   = :default_deployment_type_id,
+                `default_risk_level`           = :default_risk_level,
+                `default_rollback_template`    = :default_rollback_template,
+                `default_test_plan_template`   = :default_test_plan_template,
                 `updated_at`                   = :updated_at
             WHERE `id` = :id
         ");
@@ -279,6 +306,12 @@ class ServiceCatalogRepository
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
             ':workflow_definition'          => $item->workflowDefinition !== null ? json_encode($item->workflowDefinition, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
+            ':default_change_category'      => $item->defaultChangeCategory?->value,
+            ':default_target_type'          => $item->defaultTargetType?->value,
+            ':default_deployment_type_id'   => $item->defaultDeploymentTypeId,
+            ':default_risk_level'           => $item->defaultRiskLevel?->value,
+            ':default_rollback_template'    => $item->defaultRollbackTemplate,
+            ':default_test_plan_template'   => $item->defaultTestPlanTemplate,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
     }
@@ -479,6 +512,24 @@ class ServiceCatalogRepository
             keywords:                   isset($row['keywords']) && is_string($row['keywords']) ? $row['keywords'] : null,
             isCsatEnabled:              (bool) ($row['is_csat_enabled'] ?? false),
             workflowDefinition:         is_array($workflowDefinition) ? $workflowDefinition : null,
+            defaultChangeCategory:      isset($row['default_change_category']) && is_string($row['default_change_category'])
+                ? ChangeCategory::tryFrom($row['default_change_category'])
+                : null,
+            defaultTargetType:          isset($row['default_target_type']) && is_string($row['default_target_type'])
+                ? ChangeTargetType::tryFrom($row['default_target_type'])
+                : null,
+            defaultDeploymentTypeId:    isset($row['default_deployment_type_id']) && $row['default_deployment_type_id'] !== null
+                ? (int) $row['default_deployment_type_id']
+                : null,
+            defaultRiskLevel:           isset($row['default_risk_level']) && is_string($row['default_risk_level'])
+                ? ChangeRiskLevel::tryFrom($row['default_risk_level'])
+                : null,
+            defaultRollbackTemplate:    isset($row['default_rollback_template']) && is_string($row['default_rollback_template'])
+                ? $row['default_rollback_template']
+                : null,
+            defaultTestPlanTemplate:    isset($row['default_test_plan_template']) && is_string($row['default_test_plan_template'])
+                ? $row['default_test_plan_template']
+                : null,
         );
     }
 

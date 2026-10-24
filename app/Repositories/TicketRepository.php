@@ -977,6 +977,24 @@ class TicketRepository
             keywords:                   isset($row['keywords']) && is_string($row['keywords']) ? $row['keywords'] : null,
             isCsatEnabled:              (bool) ($row['is_csat_enabled'] ?? false),
             workflowDefinition:         is_array($workflowDefinition) ? $workflowDefinition : null,
+            defaultChangeCategory:      isset($row['default_change_category']) && is_string($row['default_change_category'])
+                ? \App\Enums\ChangeCategory::tryFrom($row['default_change_category'])
+                : null,
+            defaultTargetType:          isset($row['default_target_type']) && is_string($row['default_target_type'])
+                ? \App\Enums\ChangeTargetType::tryFrom($row['default_target_type'])
+                : null,
+            defaultDeploymentTypeId:    isset($row['default_deployment_type_id']) && $row['default_deployment_type_id'] !== null
+                ? (int) $row['default_deployment_type_id']
+                : null,
+            defaultRiskLevel:           isset($row['default_risk_level']) && is_string($row['default_risk_level'])
+                ? \App\Enums\ChangeRiskLevel::tryFrom($row['default_risk_level'])
+                : null,
+            defaultRollbackTemplate:    isset($row['default_rollback_template']) && is_string($row['default_rollback_template'])
+                ? $row['default_rollback_template']
+                : null,
+            defaultTestPlanTemplate:    isset($row['default_test_plan_template']) && is_string($row['default_test_plan_template'])
+                ? $row['default_test_plan_template']
+                : null,
         );
     }
 

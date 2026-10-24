@@ -9,6 +9,9 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CustomFieldDefinitionDto;
 use App\DTOs\SaveTicketTemplateDto;
+use App\Enums\ChangeCategory;
+use App\Enums\ChangeRiskLevel;
+use App\Enums\ChangeTargetType;
 use App\Enums\CustomFieldType;
 use App\Enums\Impact;
 use App\Enums\TicketType;
@@ -16,11 +19,12 @@ use App\Enums\Urgency;
 use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\ChangeManagementRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Services\TemplateManagementService;
 
 /**
- * Web-Controller zur Verwaltung von Incident- und Service-Request-Vorlagen (F-001).
+ * Web-Controller zur Verwaltung von Incident-, Service-Request- und Change-Vorlagen (F-001, F-018).
  * Zugriff für Admin und Teamlead (template.manage), Lesezugriff für Revisor (template.view).
  */
 final readonly class TemplateController
@@ -28,6 +32,7 @@ final readonly class TemplateController
     public function __construct(
         private TemplateManagementService $templateService,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ChangeManagementRepository $changeRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -84,6 +89,7 @@ final readonly class TemplateController
             'customFieldTypes' => CustomFieldType::cases(),
             'serviceCenters'   => $serviceCenters,
             'allTemplates'     => $allTemplates,
+            'deploymentTypes'  => $this->changeRepository?->findAllDeploymentTypes(onlyActive: true) ?? [],
         ]);
     }
 
@@ -130,6 +136,7 @@ final readonly class TemplateController
                 'customFieldTypes' => CustomFieldType::cases(),
                 'serviceCenters'   => $serviceCenters,
                 'allTemplates'     => $allTemplates,
+                'deploymentTypes'  => $this->changeRepository?->findAllDeploymentTypes(onlyActive: true) ?? [],
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
@@ -255,6 +262,13 @@ final readonly class TemplateController
             $workflowDefinition = $request->input('workflow_definition');
         }
 
+        $defaultChangeCategoryRaw = (string) $request->input('default_change_category', '');
+        $defaultTargetTypeRaw     = (string) $request->input('default_target_type', '');
+        $defaultRiskLevelRaw      = (string) $request->input('default_risk_level', '');
+        $defaultDepTypeIdRaw      = (int) $request->input('default_deployment_type_id', 0);
+        $defaultRollbackRaw       = $request->input('default_rollback_template');
+        $defaultTestPlanRaw       = $request->input('default_test_plan_template');
+
         return new SaveTicketTemplateDto(
             name:                       (string) $request->input('name', ''),
             slug:                       (string) $request->input('slug', ''),
@@ -273,6 +287,12 @@ final readonly class TemplateController
             keywords:                   is_string($request->input('keywords')) && trim((string) $request->input('keywords')) !== '' ? trim((string) $request->input('keywords')) : null,
             isCsatEnabled:              !empty($request->input('is_csat_enabled')),
             workflowDefinition:         $workflowDefinition,
+            defaultChangeCategory:      $templateType === TicketType::CHANGE ? ChangeCategory::tryFrom($defaultChangeCategoryRaw) : null,
+            defaultTargetType:          $templateType === TicketType::CHANGE ? ChangeTargetType::tryFrom($defaultTargetTypeRaw) : null,
+            defaultDeploymentTypeId:    $templateType === TicketType::CHANGE && $defaultDepTypeIdRaw > 0 ? $defaultDepTypeIdRaw : null,
+            defaultRiskLevel:           $templateType === TicketType::CHANGE ? ChangeRiskLevel::tryFrom($defaultRiskLevelRaw) : null,
+            defaultRollbackTemplate:    $templateType === TicketType::CHANGE && is_string($defaultRollbackRaw) && trim($defaultRollbackRaw) !== '' ? trim($defaultRollbackRaw) : null,
+            defaultTestPlanTemplate:    $templateType === TicketType::CHANGE && is_string($defaultTestPlanRaw) && trim($defaultTestPlanRaw) !== '' ? trim($defaultTestPlanRaw) : null,
         );
     }
 }

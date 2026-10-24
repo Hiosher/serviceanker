@@ -48,6 +48,12 @@ final readonly class TemplateApiController
                 'sort_order'                   => $template->sortOrder,
                 'default_service_center_id'    => $template->defaultServiceCenterId,
                 'workflow_definition'          => $template->workflowDefinition,
+                'default_change_category'      => $template->defaultChangeCategory?->value,
+                'default_target_type'          => $template->defaultTargetType?->value,
+                'default_deployment_type_id'   => $template->defaultDeploymentTypeId,
+                'default_risk_level'           => $template->defaultRiskLevel?->value,
+                'default_rollback_template'    => $template->defaultRollbackTemplate,
+                'default_test_plan_template'   => $template->defaultTestPlanTemplate,
             ]);
         } catch (NotFoundException $e) {
             Response::jsonError($e->getMessage(), 404);
