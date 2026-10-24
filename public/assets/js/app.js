@@ -5,6 +5,7 @@ import { initLdapAdmin } from './modules/ldap.js';
 import { initSidebar } from './modules/sidebar.js';
 import { initSmartSearch } from './modules/smart_search.js';
 import { initTicketDeflection } from './modules/deflection.js';
+import { initUserMenu } from './modules/user_menu.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -12,6 +13,7 @@ window.ServiceAnker = {
 
 document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
+    initUserMenu();
     initCollisionDetection();
     initLdapAdmin();
     initSmartSearch();

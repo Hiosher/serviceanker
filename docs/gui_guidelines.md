@@ -93,15 +93,40 @@ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 Das Layout gliedert sich in zwei Hauptbereiche:
 ```
 +---------------------------------------------------------------------------------+
-| Sidebar (260px)  | Topbar (Titel, Globale Suche, Benutzerinfo, Abmelden)        |
-| - Logo & Marke   +--------------------------------------------------------------+
-| - Navigations-   | Haupt-Arbeitsbereich (.app-content, max. 1440px)             |
-|   Gruppen        | - Statistik-Karten (.grid-stats)                             |
-| - Footer         | - Arbeitsbereiche (.card, .grid-two-col, Tabellen)           |
+| Sidebar (260px / einklappbar) | Topbar (Standortanzeige links, Hilfe & Profil rechts) |
+| - Logo & Marke                +-------------------------------------------------+
+| - Hauptkategorien mit Icons   | Haupt-Arbeitsbereich (.app-content, max. 1440px)|
+| - Einklapp-Toggle             | - Optionale Status-Banner (nur bei Störung)     |
+| - Footer                      | - Suchschlitz & Wegweiser-Kacheln / Tabellen    |
 +---------------------------------------------------------------------------------+
 ```
 
-### 4.1 Spacing-Skala
+### 4.1 Topbar (Kopfzeile) & Benutzer-Menü
+* **Linksbündige Standortanzeige (`.topbar-location`):**
+  * Zeigt dem Anwender immer unmissverständlich, in welchem Bereich er sich aktuell befindet (z. B. „Startseite“, „Support“, „Tickets > Störung melden“).
+  * Klare, schnörkellose Typografie ohne redundante Untertitel.
+* **Rechtsbündige Schnellaktionen (Icon-basiert):**
+  * **Hilfe-Icon (`?`):** SVG-Icon (`svg_icon('help-circle')`) führt direkt zur Wissensdatenbank oder öffnet ein Kontext-Hilfe-Panel.
+  * **Benutzer-Avatar & Kompaktes Dropdown:** Ein klickbarer Avatar-Button mit SVG-Icon (`svg_icon('user')`), der ein kompaktes Flyout-Dropdown öffnet.
+  * **Inhalt des Benutzer-Dropdowns:**
+    * Name und Rolle des angemeldeten Benutzers (z. B. „Max Mustermann (Melder)“).
+    * Trennlinie.
+    * Link: „Mein Profil & Kennwort“.
+    * Trennlinie.
+    * Abmelde-Formular („Abmelden“).
+  * Dadurch bleibt die Kopfzeile extrem ruhig und aufgeräumt.
+
+### 4.2 Sidebar (Navigation)
+* **Standardbreite:** ca. 260px mit dunklem Schiefer-/Mitternachtsblau (`--bg-sidebar`).
+* **Icons vor Hauptkategorien:**
+  * Jeder oberste Hauptmenüpunkt bzw. jede aufklappbare Gruppe (`.nav-section`) erhält links ein zugehöriges SVG-Icon (z. B. `grid` für Übersicht, `ticket` für Tickets, `book-open` für Wissen, `shield` für IRM, `settings` für Administration).
+  * Aktive Menüpunkte werden mit einer abgerundeten, kontraststarken Hervorhebung (Pill-Highlight in `--primary`) markiert.
+* **Einklappbarkeit (Collapsible Sidebar):**
+  * Die Sidebar ist optional über einen Toggle-Button auf eine schlanke Icon-Leiste (Icon-Rail, ca. 64px) reduzierbar.
+  * Bei reduzierter Sidebar werden Tooltips für Navigationsziele eingeblendet.
+  * Zustand wird im Browser-LocalStorage gespeichert.
+
+### 4.3 Spacing-Skala
 Abstände zwischen Komponenten folgen festen Werten:
 * `0.25rem` (4px): Minimaler Abstand zwischen Label und Eingabefeld.
 * `0.50rem` (8px): Abstand zwischen Buttons oder Badges.
@@ -110,17 +135,18 @@ Abstände zwischen Komponenten folgen festen Werten:
 * `1.25rem` – `1.50rem` (20–24px): Padding von Karten (`.card`) und Raster-Abstände (`gap: 1.25rem`).
 * `1.75rem` (28px): Hauptabstand der Arbeitsfläche (`.app-content`).
 
-### 4.2 Standard-Rasterklassen
+### 4.4 Standard-Rasterklassen
 * `.grid-stats`: Dynamisches Kachel-Raster für Kennzahlen:
   `display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem;`
 * `.grid-two-col`: Zweispaltige Formulare und Gegenüberstellungen:
   `display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;`
+* `.grid-action-tiles`: 2-spaltiges zentriertes Kachel-Raster für Wegweiser auf Portalseiten (minmax 300px bis max. 480px je Spalte).
 * `.grid-admin-users`: Haupttabelle mit kompaktem Detail-/Aktions-Seitenpanel:
   `display: grid; grid-template-columns: 1fr 380px; gap: 1.5rem;`
 
-### 4.3 Breakpoints & Responsivität
-* **`<= 1024px`:** Mehrspaltige Admin-Layouts (`.grid-admin-users`) brechen in eine einspaltige Ansicht um.
-* **`<= 768px`:** Sidebar wird eingeklappt, Tabellen erhalten horizontales Scrolling (`overflow-x: auto`), Formulare laufen einspaltig.
+### 4.5 Breakpoints & Responsivität
+* **`<= 1024px`:** Mehrspaltige Admin-Layouts (`.grid-admin-users`) und Kachel-Raster brechen in eine einspaltige Ansicht um.
+* **`<= 768px`:** Sidebar wird eingeklappt (Off-Canvas-Menü mit Hamburger-Button), Tabellen erhalten horizontales Scrolling (`overflow-x: auto`), Formulare laufen einspaltig.
 
 ---
 
@@ -188,12 +214,18 @@ Karten strukturieren die Arbeitsfläche in logische Einheiten.
   * `.badge-success`: Gelöst, Geschlossen, Im Zeitplan (Grün)
   * `.badge-neutral`: Deaktiviert, Archiviert (Grau)
 
-### 5.6 Benachrichtigungen & Alerts (`.alert`)
-* Werden ausschließlich für Feedback verwendet:
-  * `.alert-success`: Erfolgreiche Aktionen („Ticket gespeichert.“).
-  * `.alert-danger`: Fehler und Validierungsprobleme.
-  * `.alert-warning`: Frist-Pausen, veraltete Ticketversionen (Collision Detection).
-* Permanente Erklär-Alerts („Hier können Sie Tickets bearbeiten...“) sind untersagt.
+### 5.6 Benachrichtigungen, Alerts & Systemstatus-Banner (`.alert`, `.broadcast-banner`)
+* **Feedback-Alerts (`.alert`):**
+  * Werden ausschließlich für konkretes Aktions-Feedback verwendet:
+    * `.alert-success`: Erfolgreiche Aktionen („Ticket gespeichert.“).
+    * `.alert-danger`: Fehler und Validierungsprobleme.
+    * `.alert-warning`: Frist-Pausen, veraltete Ticketversionen (Collision Detection).
+  * Permanente Erklär-Alerts („Hier können Sie Tickets bearbeiten...“) sind untersagt.
+* **Systemstatus- & Broadcast-Banner (`.broadcast-banners-container`):**
+  * **Nur bei aktiven Vorfällen anzeigen:** Banner für Systemstatus oder Großstörungen werden **ausschließlich dann gerendert, wenn akute Beeinträchtigungen, Störungen oder Wartungsfenster vorliegen**.
+  * **Kein „Alles OK“-Füllbanner:** Läuft der Betrieb störungsfrei, wird der Systemstatus-Block auf der Startseite vollständig **ausgeblendet**, um den Melder nicht abzulenken und die kognitive Last minimal zu halten.
+  * **Gestapelte Darstellung:** Mehrere Meldungen werden horizontal als weiche Pastell-Karten gestapelt (Hellblau für Informationen, Pastellgelb/Bernstein für Warnungen/Wartungen).
+  * **Dismiss-Aktion (`×`):** Allgemeine Hinweise und Ankündigungen können vom Benutzer geschlossen werden.
 
 ### 5.7 Icons & Symbole (SVG-Pflicht statt Emojis oder Icon-CDNs)
 * **Verbot von Emojis:** In der gesamten Benutzeroberfläche (Buttons, Navigation, Badges, Tabellen, Formulare) sind Emojis (wie 🔍, ✏️, 🗑️, ⏸️, 🔒, ⚓, 👥) strikt untersagt. Emojis rendern je nach Betriebssystem und Plattform unterschiedlich und wirken unprofessionell.
@@ -204,6 +236,49 @@ Karten strukturieren die Arbeitsfläche in logische Einheiten.
   * Bei animierten Ladeindikatoren über `.icon-spin`.
 * **HTML-Dropdowns (`<select>`):** Innerhalb von `<option>`-Tags dürfen keine SVGs gerendert werden, da Browser dort kein HTML darstellen. Dropdowns verwenden stattdessen klaren, präzisen Text (`$enum->label()`).
 * **Ausnahme:** Interne Markdown-Dokumentationen (z. B. Konzeptpapiere, Spezifikationen, Roadmaps und Readmes unter `docs/`) sind von dieser Regelung ausgenommen.
+
+### 5.8 Melder-Portal: Startseiten-Aufbau & Wegweiser-Kacheln (`.action-tile`)
+
+Das Melder-Portal (Self-Service) fokussiert die schnellstmögliche Orientierung. Die primäre Startseite folgt einer verbindlichen, vertikalen Reihenfolge:
+
+```
++---------------------------------------------------------------------------------+
+| 1. Systemstatus-Banner (nur bei Störung / Wartung sichtbar, sonst ausgeblendet) |
++---------------------------------------------------------------------------------+
+| 2. Suchschlitz: Ticket Deflection („Wie können wir Ihnen helfen?“)              |
++---------------------------------------------------------------------------------+
+| 3. Wegweiser-Bereich („Art des Problems“)                                       |
+|    +-----------------------------+   +-----------------------------+            |
+|    |      [SVG: Zahnräder]       |   |       [SVG: Fragezeichen]   |            |
+|    |      Störung melden         |   |       Anfrage / Hilfe       |            |
+|    +-----------------------------+   +-----------------------------+            |
++---------------------------------------------------------------------------------+
+```
+
+#### 5.8.1 Die 3 Schichten der Melder-Startseite
+1. **Schicht 1 – Systemstatus (Reaktiv):**
+   * Sichtbar nur, wenn offene Vorfälle oder geplante Wartungen existieren.
+   * Schützt vor Duplikat-Tickets, bevor der Nutzer zu tippen beginnt.
+2. **Schicht 2 – Zentraler Suchschlitz (Ticket Deflection):**
+   * Prominentes Volltext-Suchfeld für natürliche Eingaben (z. B. *„Drucker druckt nicht“*, *„VPN einrichten“*).
+   * Schlägt während der Eingabe direkt relevante Wissensdatenbank-Artikel und Standard-Servicekatalog-Einträge vor.
+3. **Schicht 3 – Wegweiser-Kacheln („Art des Problems“):**
+   * Zentrierte Überschrift (z. B. `h2` mit 1.5rem–1.8rem): *„Art des Problems“*.
+   * Großzügiges, zweispaltiges Kachel-Raster (`.grid-action-tiles`).
+
+#### 5.8.2 Gestaltung der Wegweiser-Kacheln (`.action-tile`)
+* **Container:**
+  * Weißer Hintergrund (`var(--bg-surface)`), Rand `1px solid var(--border-color)`, abgerundete Ecken (`var(--radius)` oder `12px`), dezenter Schatten (`var(--shadow-sm)`).
+  * Großzügiger Innenabstand: `padding: 2.25rem 2rem;` mit zentrierter Text- und Icon-Ausrichtung (`text-align: center;`).
+  * Semantisch als Link (`<a href="..." class="action-tile">`) umgesetzt, ohne Unterstreichung (`text-decoration: none;`).
+* **Zentrales SVG-Icon:**
+  * Maße: `3rem` (48px) bis `3.5rem` (56px) Breite und Höhe.
+  * Farbe: Primärblau (`var(--primary)`).
+  * **Linke Kachel (Störung):** `svg_icon('settings')` oder `svg_icon('tool')` – Titel z. B. *„Störung melden“*, Untertitel: *„Etwas funktioniert nicht oder ist ausgefallen“*.
+  * **Rechte Kachel (Anfrage/Hilfe):** `svg_icon('help-circle')` – Titel z. B. *„Anfrage oder Frage“*, Untertitel: *„Berechtigungen, neue Hard-/Software oder Auskunft anfragen“*.
+* **Interaktives Feedback (Hover):**
+  * `transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;`
+  * Beim Hovern sanftes Anheben (`transform: translateY(-3px);`), vertiefter Schatten (`box-shadow: 0 10px 20px -5px rgba(15, 23, 42, 0.1);`) und farblicher Rahmen-Akzent (`border-color: var(--primary);`).
 
 ---
 

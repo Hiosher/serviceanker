@@ -51,8 +51,8 @@ foreach ($items as $item) {
 <!-- 1. Direkte Sonderberechtigungen (Ausnahmen) – Hohe Priorität bei der Prüfung -->
 <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--warning);">
     <div class="card-header" style="background: #fffbeb;">
-        <h2 style="color: #92400e;">
-            ⚠️ Direkte Sonderberechtigungen &amp; Ausnahmen (<?= count($exceptionItems) ?>)
+        <h2 style="color: #92400e; display: flex; align-items: center; gap: 0.5rem;">
+            <?= svg_icon('warning', ['class' => 'icon text-warning']) ?> Direkte Sonderberechtigungen &amp; Ausnahmen (<?= count($exceptionItems) ?>)
         </h2>
         <p class="text-muted" style="margin: 0; font-size: 0.85rem; color: #b45309;">
             Diese Berechtigungen weichen vom Sollkonzept der jeweiligen Stelle ab. Bitte besonders sorgfältig auf Fortbestand der Berechtigung prüfen!
@@ -108,13 +108,13 @@ foreach ($items as $item) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="confirmed">
-                                            <button type="submit" class="btn btn-xs btn-success" title="Zugriff bestätigen">&check; Bestätigen</button>
+                                            <button type="submit" class="btn btn-xs btn-success" title="Zugriff bestätigen"><?= svg_icon('check') ?> Bestätigen</button>
                                         </form>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="revoked">
-                                            <button type="submit" class="btn btn-xs btn-danger" title="Zugriff sofort entziehen">&cross; Entziehen</button>
+                                            <button type="submit" class="btn btn-xs btn-danger" title="Zugriff sofort entziehen"><?= svg_icon('x') ?> Entziehen</button>
                                         </form>
                                     </div>
                                 <?php endif; ?>
@@ -182,13 +182,13 @@ foreach ($items as $item) {
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="confirmed">
-                                            <button type="submit" class="btn btn-xs btn-success">&check; Bestätigen</button>
+                                            <button type="submit" class="btn btn-xs btn-success"><?= svg_icon('check') ?> Bestätigen</button>
                                         </form>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                             <input type="hidden" name="decision" value="revoked">
-                                            <button type="submit" class="btn btn-xs btn-danger">&cross; Entziehen</button>
+                                            <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> Entziehen</button>
                                         </form>
                                     </div>
                                 <?php endif; ?>

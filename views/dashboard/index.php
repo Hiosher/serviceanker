@@ -54,6 +54,32 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 </section>
 <?php endif; ?>
 
+<?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+<section class="portal-dispatcher mb-lg">
+    <div class="portal-section-header">
+        <h2>Art des Problems</h2>
+    </div>
+
+    <div class="grid-action-tiles">
+        <a href="/tickets/create-incident" class="action-tile">
+            <span class="action-tile-icon">
+                <?= svg_icon('settings') ?>
+            </span>
+            <h3>Störung melden</h3>
+            <p>Etwas funktioniert nicht, ist ausgefallen oder ein technischer Fehler liegt vor.</p>
+        </a>
+
+        <a href="/tickets/create-request" class="action-tile">
+            <span class="action-tile-icon">
+                <?= svg_icon('help-circle') ?>
+            </span>
+            <h3>Anfrage oder Hilfe</h3>
+            <p>Neue Hard- oder Software, Zugriffsrechte anfragen oder allgemeine Auskunft einholen.</p>
+        </a>
+    </div>
+</section>
+<?php endif; ?>
+
 <div class="grid-stats">
     <div class="card stat-card">
         <div class="stat-label">Offene Störungen</div>
@@ -79,20 +105,6 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
         <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
     </div>
 </div>
-
-<?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
-<section class="card mb-lg">
-    <div class="flex-between">
-        <div>
-            <h2 style="margin:0;font-size:1.05rem;">Schnellaktionen</h2>
-        </div>
-        <div class="filter-actions">
-            <a href="/tickets/create-incident" class="btn btn-primary">Störung melden</a>
-            <a href="/tickets/create-request" class="btn btn-outline">Anfrage stellen</a>
-        </div>
-    </div>
-</section>
-<?php endif; ?>
 
 <div class="grid-two-col">
     <section class="card">

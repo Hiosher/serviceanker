@@ -6,11 +6,11 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
     || \App\Core\Session::hasPermission('irm.admin');
 ?>
 <div class="card">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="card-header flex-between">
         <div>
             <h2>Organisatorische Stellen (<?= count($positions) ?>)</h2>
         </div>
-        <div>
+        <div class="filter-actions">
             <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte &amp; CIs</a>
             <a href="/irm/certification" class="btn btn-sm btn-outline">Rezertifizierung</a>
         </div>
@@ -18,23 +18,23 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
 
     <?php if ($canManage): ?>
     <div style="padding: 1.25rem; border-bottom: 1px solid var(--border-color); background: var(--bg-body);">
-        <form method="POST" action="/irm/positions" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 120px; gap: 0.75rem; align-items: end;">
+        <form method="POST" action="/irm/positions" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 130px; gap: 0.75rem; align-items: end;">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-            <div>
-                <label for="name" class="stat-label">Bezeichnung der Stelle</label>
-                <input type="text" id="name" name="name" class="input" placeholder="z. B. Senior Controller" required>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="name">Bezeichnung der Stelle *</label>
+                <input type="text" id="name" name="name" class="form-control" placeholder="z. B. Senior Controller" required>
             </div>
-            <div>
-                <label for="code" class="stat-label">Stellenkürzel (Code)</label>
-                <input type="text" id="code" name="code" class="input" placeholder="z. B. POS-FIN-001" required>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="code">Stellenkürzel (Code) *</label>
+                <input type="text" id="code" name="code" class="form-control" placeholder="z. B. POS-FIN-001" required>
             </div>
-            <div>
-                <label for="department" class="stat-label">Abteilung / Bereich</label>
-                <input type="text" id="department" name="department" class="input" placeholder="z. B. Finanzen &amp; Controlling">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="department">Abteilung / Bereich</label>
+                <input type="text" id="department" name="department" class="form-control" placeholder="z. B. Finanzen &amp; Controlling">
             </div>
-            <div>
-                <label for="supervisor_position_id" class="stat-label">Disziplinarisch unterstellt an</label>
-                <select id="supervisor_position_id" name="supervisor_position_id" class="input">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="supervisor_position_id">Vorgesetzten-Stelle</label>
+                <select id="supervisor_position_id" name="supervisor_position_id" class="form-control">
                     <option value="">-- Keine (oberste Führung) --</option>
                     <?php foreach ($positions as $p): ?>
                         <option value="<?= e($p->id) ?>"><?= e($p->name) ?> (<?= e($p->code) ?>)</option>

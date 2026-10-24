@@ -30,23 +30,23 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
         <div class="card-header">
             <h2>Stammdaten der Stelle</h2>
         </div>
-        <form method="POST" action="/irm/positions/<?= e($position->id) ?>" style="padding: 1.25rem;">
+        <form method="POST" action="/irm/positions/<?= e($position->id) ?>" class="form-stack" style="padding: 1.25rem;">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-            <div style="margin-bottom: 1rem;">
-                <label for="name" class="stat-label">Bezeichnung</label>
-                <input type="text" id="name" name="name" class="input" value="<?= e($position->name) ?>" required <?= !$canManage ? 'disabled' : '' ?>>
+            <div class="form-group">
+                <label for="name">Bezeichnung *</label>
+                <input type="text" id="name" name="name" class="form-control" value="<?= e($position->name) ?>" required <?= !$canManage ? 'disabled' : '' ?>>
             </div>
-            <div style="margin-bottom: 1rem;">
-                <label for="code" class="stat-label">Stellenkürzel (Code)</label>
-                <input type="text" id="code" name="code" class="input" value="<?= e($position->code) ?>" required <?= !$canManage ? 'disabled' : '' ?>>
+            <div class="form-group">
+                <label for="code">Stellenkürzel (Code) *</label>
+                <input type="text" id="code" name="code" class="form-control" value="<?= e($position->code) ?>" required <?= !$canManage ? 'disabled' : '' ?>>
             </div>
-            <div style="margin-bottom: 1rem;">
-                <label for="department" class="stat-label">Abteilung / Bereich</label>
-                <input type="text" id="department" name="department" class="input" value="<?= e($position->department ?? '') ?>" <?= !$canManage ? 'disabled' : '' ?>>
+            <div class="form-group">
+                <label for="department">Abteilung / Bereich</label>
+                <input type="text" id="department" name="department" class="form-control" value="<?= e($position->department ?? '') ?>" <?= !$canManage ? 'disabled' : '' ?>>
             </div>
-            <div style="margin-bottom: 1rem;">
-                <label for="supervisor_position_id" class="stat-label">Disziplinarischer Vorgesetzter (Übergeordnete Stelle)</label>
-                <select id="supervisor_position_id" name="supervisor_position_id" class="input" <?= !$canManage ? 'disabled' : '' ?>>
+            <div class="form-group">
+                <label for="supervisor_position_id">Disziplinarischer Vorgesetzter (Übergeordnete Stelle)</label>
+                <select id="supervisor_position_id" name="supervisor_position_id" class="form-control" <?= !$canManage ? 'disabled' : '' ?>>
                     <option value="">-- Keine (oberste Führungsebene) --</option>
                     <?php foreach ($allPositions as $p): ?>
                         <?php if ($p->id !== $position->id): ?>
@@ -62,18 +62,18 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
                     </small>
                 <?php endif; ?>
             </div>
-            <div style="margin-bottom: 1.25rem;">
-                <label for="description" class="stat-label">Beschreibung / Aufgabenprofil</label>
-                <textarea id="description" name="description" class="input" rows="3" <?= !$canManage ? 'disabled' : '' ?>><?= e($position->description ?? '') ?></textarea>
+            <div class="form-group">
+                <label for="description">Beschreibung / Aufgabenprofil</label>
+                <textarea id="description" name="description" class="form-control" rows="3" <?= !$canManage ? 'disabled' : '' ?>><?= e($position->description ?? '') ?></textarea>
             </div>
-            <div style="margin-bottom: 1.25rem;">
+            <div class="form-group">
                 <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
                     <input type="checkbox" name="is_active" value="1" <?= $position->isActive ? 'checked' : '' ?> <?= !$canManage ? 'disabled' : '' ?>>
                     <span>Stelle ist aktiv und besetzbar</span>
                 </label>
             </div>
             <?php if ($canManage): ?>
-                <div style="display: flex; justify-content: space-between;">
+                <div style="display: flex; justify-content: flex-end; padding-top: 0.5rem;">
                     <button type="submit" class="btn btn-primary">Änderungen speichern</button>
                 </div>
             <?php endif; ?>
@@ -82,26 +82,26 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 
     <!-- 2. Zugeordnete Mitarbeiter -->
     <div class="card">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="card-header flex-between">
             <h2>Aktuelle Stelleninhaber (<?= count($assignedUsers) ?>)</h2>
         </div>
         
         <?php if ($canManage): ?>
         <div style="padding: 1rem; border-bottom: 1px solid var(--border-color); background: var(--bg-body);">
-            <form method="POST" action="/irm/positions/<?= e($position->id) ?>/assign" style="display: grid; grid-template-columns: 2fr 1fr 100px; gap: 0.5rem; align-items: end;">
+            <form method="POST" action="/irm/positions/<?= e($position->id) ?>/assign" style="display: grid; grid-template-columns: 2fr 1fr 110px; gap: 0.75rem; align-items: end;">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                <div>
-                    <label for="user_id" class="stat-label">Mitarbeiter zuweisen (Joiner)</label>
-                    <select id="user_id" name="user_id" class="input" required>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="user_id">Mitarbeiter zuweisen (Joiner) *</label>
+                    <select id="user_id" name="user_id" class="form-control" required>
                         <option value="">-- Mitarbeiter wählen --</option>
                         <?php foreach ($allUsers as $u): ?>
                             <option value="<?= e($u->id) ?>"><?= e($u->fullName()) ?> (<?= e($u->username) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div>
-                    <label for="valid_from" class="stat-label">Gültig ab</label>
-                    <input type="date" id="valid_from" name="valid_from" class="input" value="<?= date('Y-m-d') ?>">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="valid_from">Gültig ab</label>
+                    <input type="date" id="valid_from" name="valid_from" class="form-control" value="<?= date('Y-m-d') ?>">
                 </div>
                 <div>
                     <button type="submit" class="btn btn-sm btn-primary" style="width: 100%;">Zuweisen</button>

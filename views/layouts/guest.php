@@ -1,3 +1,9 @@
+<?php
+/**
+ * @var string $content
+ * @var string|null $pageTitle
+ */
+?>
 <!DOCTYPE html>
 <html lang="de">
 <head>

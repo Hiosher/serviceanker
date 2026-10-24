@@ -24,24 +24,24 @@ $canReview = \App\Core\Session::hasPermission('irm.certification.review')
     <?php if ($canReview): ?>
     <div style="padding: 1.25rem; border-bottom: 1px solid var(--border-color); background: var(--bg-body);">
         <h3 style="margin-top: 0; margin-bottom: 0.75rem; font-size: 0.95rem;">Neue Rezertifizierungskampagne starten</h3>
-        <form method="POST" action="/irm/certification" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 140px; gap: 0.75rem; align-items: end;">
+        <form method="POST" action="/irm/certification" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 150px; gap: 0.75rem; align-items: end;">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-            <div>
-                <label for="name" class="stat-label">Kampagnen-Name</label>
-                <input type="text" id="name" name="name" class="input" placeholder="z. B. Q4/2026 Access Review SAP" required>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="name">Kampagnen-Name *</label>
+                <input type="text" id="name" name="name" class="form-control" placeholder="z. B. Q4/2026 Access Review SAP" required>
             </div>
-            <div>
-                <label for="ci_id" class="stat-label">Zu rezertifizierendes CI</label>
-                <select id="ci_id" name="ci_id" class="input" required>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="ci_id">Zu rezertifizierendes CI *</label>
+                <select id="ci_id" name="ci_id" class="form-control" required>
                     <option value="">-- CI auswählen --</option>
                     <?php foreach ($cis as $ci): ?>
                         <option value="<?= e($ci->id) ?>"><?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div>
-                <label for="reviewer_id" class="stat-label">Prüfer (Fachverantwortlicher)</label>
-                <select id="reviewer_id" name="reviewer_id" class="input" required>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="reviewer_id">Prüfer (Fachverantwortlicher) *</label>
+                <select id="reviewer_id" name="reviewer_id" class="form-control" required>
                     <option value="">-- Prüfer auswählen --</option>
                     <?php foreach ($users as $u): ?>
                         <option value="<?= e($u->id) ?>" <?= $u->id === (int) \App\Core\Session::get('user_id') ? 'selected' : '' ?>>
@@ -50,9 +50,9 @@ $canReview = \App\Core\Session::hasPermission('irm.certification.review')
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div>
-                <label for="deadline" class="stat-label">Frist (Deadline)</label>
-                <input type="date" id="deadline" name="deadline" class="input" value="<?= date('Y-m-d', strtotime('+14 days')) ?>" required>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="deadline">Frist (Deadline) *</label>
+                <input type="date" id="deadline" name="deadline" class="form-control" value="<?= date('Y-m-d', strtotime('+14 days')) ?>" required>
             </div>
             <div>
                 <button type="submit" class="btn btn-primary" style="width: 100%;">Kampagne starten</button>

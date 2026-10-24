@@ -2,18 +2,26 @@
 $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 ?>
-<aside class="app-sidebar">
+<aside class="app-sidebar" id="app-sidebar">
     <div class="sidebar-brand">
-        <span class="brand-icon"><?= svg_icon('anchor') ?></span>
-        <div>
-            <div class="brand-name">ServiceAnker</div>
-        </div>
+        <a href="/" class="brand-link" style="display:flex;align-items:center;gap:0.75rem;text-decoration:none;color:inherit;">
+            <span class="brand-icon"><?= svg_icon('anchor') ?></span>
+            <div class="brand-text">
+                <div class="brand-name">ServiceAnker</div>
+            </div>
+        </a>
+        <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle-btn" aria-label="Sidebar einklappen" title="Navigation verkleinern">
+            <?= svg_icon('panel-left') ?>
+        </button>
     </div>
 
     <nav class="sidebar-nav">
         <details class="nav-group" data-nav-id="overview">
             <summary class="nav-section">
-                <span>Übersicht</span>
+                <span class="nav-section-title">
+                    <span class="nav-section-icon"><?= svg_icon('grid') ?></span>
+                    <span>Übersicht</span>
+                </span>
                 <span class="nav-section-arrow" aria-hidden="true"></span>
             </summary>
             <div class="nav-group-items">
@@ -24,7 +32,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 
         <details class="nav-group" data-nav-id="ticketing">
             <summary class="nav-section">
-                <span>Tickets</span>
+                <span class="nav-section-title">
+                    <span class="nav-section-icon"><?= svg_icon('ticket') ?></span>
+                    <span>Tickets</span>
+                </span>
                 <span class="nav-section-arrow" aria-hidden="true"></span>
             </summary>
             <div class="nav-group-items">
@@ -39,7 +50,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 
         <details class="nav-group" data-nav-id="knowledge-cmdb">
             <summary class="nav-section">
-                <span>Wissen &amp; Inventar</span>
+                <span class="nav-section-title">
+                    <span class="nav-section-icon"><?= svg_icon('book-open') ?></span>
+                    <span>Wissen &amp; Inventar</span>
+                </span>
                 <span class="nav-section-arrow" aria-hidden="true"></span>
             </summary>
             <div class="nav-group-items">
@@ -51,7 +65,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
         <?php if (\App\Core\Session::hasPermission('irm.positions.manage') || \App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements') || \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.team.view_rights') || \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.catalog.request')): ?>
             <details class="nav-group" data-nav-id="irm">
                 <summary class="nav-section">
-                    <span>Identität &amp; Rechte</span>
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('shield') ?></span>
+                        <span>Identität &amp; Rechte</span>
+                    </span>
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>
                 <div class="nav-group-items">
@@ -81,7 +98,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
         <?php if (\App\Core\Session::hasPermission('audit.view')): ?>
             <details class="nav-group" data-nav-id="reporting-revision">
                 <summary class="nav-section">
-                    <span>Berichte &amp; Revision</span>
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('bar-chart') ?></span>
+                        <span>Berichte &amp; Revision</span>
+                    </span>
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>
                 <div class="nav-group-items">
@@ -98,7 +118,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
         <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
             <details class="nav-group" data-nav-id="itil-automation">
                 <summary class="nav-section">
-                    <span>Automatisierung</span>
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('tool') ?></span>
+                        <span>Automatisierung</span>
+                    </span>
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>
                 <div class="nav-group-items">
@@ -121,7 +144,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
         <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('service_center.manage') || \App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
             <details class="nav-group" data-nav-id="administration">
                 <summary class="nav-section">
-                    <span>Administration</span>
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('settings') ?></span>
+                        <span>Administration</span>
+                    </span>
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>
                 <div class="nav-group-items">

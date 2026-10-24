@@ -31,7 +31,7 @@ $banners = $activeBanners ?? [];
                     </div>
                 </div>
 
-                <div style="align-self:center;">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
                     <form method="post" action="/status/subscribe" style="display:inline;">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <input type="hidden" name="broadcast_id" value="<?= e($banner->id) ?>">
@@ -39,6 +39,9 @@ $banners = $activeBanners ?? [];
                             <?= svg_icon('bell') ?> Ich bin auch betroffen
                         </button>
                     </form>
+                    <button type="button" class="alert-dismiss-btn" title="Ausblenden" onclick="this.closest('.alert').remove();" aria-label="Hinweis schließen">
+                        <?= svg_icon('x') ?>
+                    </button>
                 </div>
             </div>
         <?php endforeach; ?>

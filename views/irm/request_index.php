@@ -7,21 +7,18 @@
  * @var int $currentUserId
  */
 ?>
-<div class="card" style="max-width: 800px; margin: 0 auto;">
+<div class="card" style="max-width: 820px; margin: 0 auto;">
     <div class="card-header">
         <h2>Berechtigung anfordern (Service-Katalog)</h2>
-        <p class="text-muted" style="margin: 0; font-size: 0.85rem;">
-            Stellenbasiertes Berechtigungsmanagement mit automatischer Sollkonzept-Prüfung.
-        </p>
     </div>
 
-    <form method="POST" action="/irm/request" style="padding: 1.5rem;">
+    <form method="POST" action="/irm/request" class="form-stack" style="padding: 1.5rem;">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <!-- Schritt 1: Anwendung wählen -->
-        <div style="margin-bottom: 1.25rem;">
-            <label for="ci_id" class="stat-label">1. Anwendung / System (CI)</label>
-            <select id="ci_id" name="ci_id" class="input" required onchange="filterEntitlements(this.value)">
+        <div class="form-group">
+            <label for="ci_id">1. Anwendung / System (CI) *</label>
+            <select id="ci_id" name="ci_id" class="form-control" required onchange="filterEntitlements(this.value)">
                 <option value="">-- Anwendung auswählen --</option>
                 <?php foreach ($cis as $ci): ?>
                     <option value="<?= e($ci->id) ?>"><?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)</option>
@@ -30,9 +27,9 @@
         </div>
 
         <!-- Schritt 2: Berechtigung wählen -->
-        <div style="margin-bottom: 1.25rem;">
-            <label for="entitlement_id" class="stat-label">2. Gewünschte Berechtigung / Rolle</label>
-            <select id="entitlement_id" name="entitlement_id" class="input" required>
+        <div class="form-group">
+            <label for="entitlement_id">2. Gewünschte Berechtigung / Rolle *</label>
+            <select id="entitlement_id" name="entitlement_id" class="form-control" required>
                 <option value="">-- Zuerst eine Anwendung auswählen --</option>
                 <?php foreach ($allEntitlements as $ent): ?>
                     <option value="<?= e($ent->id) ?>" data-ci-id="<?= e($ent->ciId) ?>">
@@ -43,9 +40,9 @@
         </div>
 
         <!-- Schritt 3: Berechtigungsempfänger -->
-        <div style="margin-bottom: 1.25rem;">
-            <label for="target_user_id" class="stat-label">3. Berechtigungsempfänger</label>
-            <select id="target_user_id" name="target_user_id" class="input" required>
+        <div class="form-group">
+            <label for="target_user_id">3. Berechtigungsempfänger *</label>
+            <select id="target_user_id" name="target_user_id" class="form-control" required>
                 <option value="<?= e($currentUserId) ?>">Für mich selbst beantragen</option>
                 <?php foreach ($allUsers as $u): ?>
                     <?php if ($u->id !== $currentUserId): ?>
@@ -56,25 +53,25 @@
         </div>
 
         <!-- Schritt 4: Gültigkeitsdauer -->
-        <div class="grid-two-col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
-            <div>
-                <label for="validity_type" class="stat-label">4. Gültigkeitsdauer</label>
-                <select id="validity_type" name="validity_type" class="input" onchange="toggleValidityDate(this.value)">
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="validity_type">4. Gültigkeitsdauer *</label>
+                <select id="validity_type" name="validity_type" class="form-control" onchange="toggleValidityDate(this.value)">
                     <option value="permanent">Dauerhaft (Unbefristet)</option>
                     <option value="temporary">Befristet bis Stichtag (Sonderprojekt)</option>
                 </select>
             </div>
-            <div id="valid_until_container" style="display: none;">
-                <label for="valid_until" class="stat-label">Ablaufdatum (Stichtag)</label>
-                <input type="date" id="valid_until" name="valid_until" class="input" min="<?= date('Y-m-d') ?>">
+            <div class="form-group" id="valid_until_container" style="display: none;">
+                <label for="valid_until">Ablaufdatum (Stichtag) *</label>
+                <input type="date" id="valid_until" name="valid_until" class="form-control" min="<?= date('Y-m-d') ?>">
             </div>
         </div>
 
         <!-- Schritt 5: Begründung -->
-        <div style="margin-bottom: 1.5rem;">
-            <label for="justification" class="stat-label">5. Fachliche Begründung (Pflichtangabe)</label>
-            <textarea id="justification" name="justification" class="input" rows="4" placeholder="Bitte begründen Sie den Bedarf für diese Berechtigung (z. B. Projektmitarbeit, Vertretung, Aufgabenübernahme)..." required></textarea>
-            <small class="text-muted" style="display: block; margin-top: 0.25rem;">
+        <div class="form-group">
+            <label for="justification">5. Fachliche Begründung *</label>
+            <textarea id="justification" name="justification" class="form-control" rows="4" placeholder="Bitte begründen Sie den Bedarf für diese Berechtigung (z. B. Projektmitarbeit, Vertretung, Aufgabenübernahme)..." required></textarea>
+            <small class="text-muted" style="display: block; margin-top: 0.35rem;">
                 Entspricht die Berechtigung nicht dem Sollkonzept Ihrer Stelle, wird automatisch eine 4-Augen-Freigabe (Vorgesetzter + Fachverantwortlicher der Anwendung) eingeleitet.
             </small>
         </div>
