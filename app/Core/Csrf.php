@@ -25,6 +25,14 @@ final class Csrf
     }
 
     /**
+     * Alias für tokenField() zur bequemen Einbindung in Formularen.
+     */
+    public static function fields(): string
+    {
+        return self::tokenField();
+    }
+
+    /**
      * Validiert ein übergebenes Token gegen das in der Session gespeicherte Token.
      */
     public static function validate(?string $submittedToken): bool

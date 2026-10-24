@@ -52,6 +52,15 @@ $container->singleton(
     \App\Services\Contracts\MsGraphClientInterface::class,
     static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
 );
+$container->singleton(
+    \App\Services\ImportExport\ImportExportRegistry::class,
+    static function (Container $c): \App\Services\ImportExport\ImportExportRegistry {
+        return new \App\Services\ImportExport\ImportExportRegistry([
+            $c->get(\App\Services\ImportExport\CmdbImportExportHandler::class),
+            $c->get(\App\Services\ImportExport\IrmImportExportHandler::class),
+        ]);
+    }
+);
 
 // 4. Gehärtete Session starten & initiales CSRF-Token sicherstellen
 Session::start();

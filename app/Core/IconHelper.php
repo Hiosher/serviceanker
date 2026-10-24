@@ -199,6 +199,9 @@ final class IconHelper
         'panel-left' => [
             'body' => '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/>',
         ],
+        'upload' => [
+            'body' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+        ],
     ];
 
     /**

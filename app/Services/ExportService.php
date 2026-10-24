@@ -1,0 +1,111 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\ExportDocumentDto;
+use App\DTOs\ExportExecutionRequestDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\ExportFormat;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\ImportExportTemplateRepository;
+use App\Services\ImportExport\ImportExportRegistry;
+use InvalidArgumentException;
+
+final class ExportService
+{
+    public function __construct(
+        private ImportExportTemplateRepository $templateRepository,
+        private ImportExportRegistry $registry,
+        private AuditLogRepository $auditLogRepository,
+        private ClockInterface $clock
+    ) {}
+
+    public function generateExport(ExportExecutionRequestDto $dto): ExportDocumentDto
+    {
+        $template = $this->templateRepository->findById($dto->templateId);
+        if ($template === null) {
+            throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
+        }
+
+        $handler = $this->registry->getHandler($template->domain);
+        $rawRows = $handler->getExportData($template->entityType, $dto->filters);
+
+        // Mapped Rows erstellen
+        $mappedRows = [];
+        $headerColumns = [];
+
+        foreach ($template->fieldMappings as $mapping) {
+            $headerColumns[$mapping->targetField] = $mapping->sourceColumn;
+        }
+
+        // Falls keine spezifischen Mappings hinterlegt wurden, alle Spalten der ersten Zeile nehmen
+        if (empty($headerColumns) && !empty($rawRows)) {
+            foreach (array_keys($rawRows[0]) as $k) {
+                $headerColumns[$k] = $k;
+            }
+        }
+
+        foreach ($rawRows as $row) {
+            $mapped = [];
+            foreach ($headerColumns as $targetField => $sourceCol) {
+                $mapped[$sourceCol] = $row[$targetField] ?? '';
+            }
+            $mappedRows[] = $mapped;
+        }
+
+        $timestamp = $this->clock->now()->format('Ymd_His');
+        $baseName = preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $template->name);
+
+        if ($template->format === ExportFormat::JSON) {
+            $content = json_encode($mappedRows, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            $filename = "{$baseName}_{$timestamp}.json";
+            $mimeType = 'application/json; charset=UTF-8';
+        } else {
+            // CSV mit Semikolon & UTF-8 BOM
+            $fp = fopen('php://memory', 'r+b');
+            fwrite($fp, pack('H*', 'EFBBBF')); // Excel-kompatibles UTF-8 BOM
+
+            // Header
+            fputcsv($fp, array_values($headerColumns), ';');
+
+            foreach ($mappedRows as $row) {
+                fputcsv($fp, array_values($row), ';');
+            }
+
+            rewind($fp);
+            $content = stream_get_contents($fp);
+            fclose($fp);
+
+            $filename = "{$baseName}_{$timestamp}.csv";
+            $mimeType = 'text/csv; charset=UTF-8';
+        }
+
+        // Audit-Log schreiben
+        $this->auditLogRepository->insert(
+            new RecordAuditLogDto(
+                actorUserId: $dto->userId,
+                entityType: 'export_job',
+                entityId: $template->id,
+                action: 'export_generated',
+                oldValues: null,
+                newValues: [
+                    'template'   => $template->name,
+                    'domain'     => $template->domain->value,
+                    'format'     => $template->format->value,
+                    'rows_count' => count($mappedRows),
+                    'filename'   => $filename,
+                ]
+            ),
+            $this->clock->now()
+        );
+
+        return new ExportDocumentDto(
+            filename: $filename,
+            mimeType: $mimeType,
+            content: (string) $content,
+            sizeBytes: strlen((string) $content)
+        );
+    }
+}

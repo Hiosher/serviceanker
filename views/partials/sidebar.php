@@ -115,7 +115,32 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </details>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
+        <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('data.templates.manage') || \App\Core\Session::hasPermission('data.history.view') || \App\Core\Session::hasPermission('data.cmdb.import') || \App\Core\Session::hasPermission('data.cmdb.export') || \App\Core\Session::hasPermission('data.irm.import') || \App\Core\Session::hasPermission('data.irm.export')): ?>
+            <details class="nav-group" data-nav-id="data-management" <?= str_starts_with($currentPath, '/data') ? 'open' : '' ?>>
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('database') ?></span>
+                        <span>Datenverwaltung</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('data.templates.manage')): ?>
+                        <a href="/data/templates/import" class="nav-link <?= $currentPath === '/data' || str_starts_with($currentPath, '/data/templates/import') ? 'active' : '' ?>">Import-Vorlagen</a>
+                    <?php endif; ?>
+                    <a href="/data/import" class="nav-link <?= str_starts_with($currentPath, '/data/import') ? 'active' : '' ?>">Import-Assistent</a>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('data.templates.manage')): ?>
+                        <a href="/data/templates/export" class="nav-link <?= str_starts_with($currentPath, '/data/templates/export') ? 'active' : '' ?>">Export-Vorlagen</a>
+                    <?php endif; ?>
+                    <a href="/data/export" class="nav-link <?= str_starts_with($currentPath, '/data/export') ? 'active' : '' ?>">Export</a>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('data.history.view')): ?>
+                        <a href="/data/history" class="nav-link <?= str_starts_with($currentPath, '/data/history') ? 'active' : '' ?>">Verlauf &amp; Historie</a>
+                    <?php endif; ?>
+                </div>
+            </details>
+        <?php endif; ?>
+
+        <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
             <details class="nav-group" data-nav-id="itil-automation">
                 <summary class="nav-section">
                     <span class="nav-section-title">
@@ -125,23 +150,23 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>
                 <div class="nav-group-items">
-                    <?php if (\App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override')): ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override')): ?>
                         <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">Fristen &amp; Regeln</a>
                     <?php endif; ?>
-                    <?php if (\App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen</a>
                     <?php endif; ?>
-                    <?php if (\App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
                         <a href="/admin/webhooks" class="nav-link <?= str_starts_with($currentPath, '/admin/webhooks') ? 'active' : '' ?>">Schnittstellen &amp; Webhooks</a>
                     <?php endif; ?>
-                    <?php if (\App\Core\Session::hasPermission('llm_config.view') || \App\Core\Session::hasPermission('llm_config.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('llm_config.view') || \App\Core\Session::hasPermission('llm_config.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/llm" class="nav-link <?= str_starts_with($currentPath, '/admin/llm') ? 'active' : '' ?>">KI &amp; Suche</a>
                     <?php endif; ?>
                 </div>
             </details>
         <?php endif; ?>
 
-        <?php if (\App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('service_center.manage') || \App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
+        <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('service_center.manage') || \App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
             <details class="nav-group" data-nav-id="administration">
                 <summary class="nav-section">
                     <span class="nav-section-title">
@@ -172,6 +197,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
                         <a href="/admin/services" class="nav-link <?= str_starts_with($currentPath, '/admin/services') ? 'active' : '' ?>">Status &amp; Wartung</a>
+                    <?php endif; ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('data.templates.manage')): ?>
+                        <a href="/data" class="nav-link <?= str_starts_with($currentPath, '/data') ? 'active' : '' ?>">Import &amp; Export (Datenverwaltung)</a>
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/gdpr" class="nav-link <?= str_starts_with($currentPath, '/admin/gdpr') ? 'active' : '' ?>">Datenschutz &amp; Bereinigung</a>

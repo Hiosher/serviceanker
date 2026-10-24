@@ -213,6 +213,13 @@ try {
         ['slug' => 'irm.catalog.request',        'module' => 'irm',        'description' => 'Berechtigungen über den Service-Katalog anfordern'],
         ['slug' => 'irm.audit.view',             'module' => 'irm',        'description' => 'Revisionssichere IRM-Auswertungen und Rezertifizierungs-Historie einsehen'],
         ['slug' => 'irm.reports.export',         'module' => 'irm',        'description' => 'IRM-Berichte und Soll-Ist-Abweichungen exportieren'],
+        // Konfigurierbares Import- & Export-Modul (F-017)
+        ['slug' => 'data.templates.manage',      'module' => 'data',       'description' => 'Import- und Export-Vorlagen für alle Bereiche verwalten'],
+        ['slug' => 'data.history.view',          'module' => 'data',       'description' => 'Verlauf und Prüfprotokolle aller Datenimporte einsehen'],
+        ['slug' => 'data.cmdb.import',           'module' => 'data',       'description' => 'Configuration Items und Inventardaten importieren'],
+        ['slug' => 'data.cmdb.export',           'module' => 'data',       'description' => 'Configuration Items und Inventardaten exportieren'],
+        ['slug' => 'data.irm.import',            'module' => 'data',       'description' => 'Stellen und Berechtigungen (IRM) importieren'],
+        ['slug' => 'data.irm.export',            'module' => 'data',       'description' => 'Stellen und Berechtigungen (IRM) exportieren'],
     ];
 
     $stmtPerm = $pdo->prepare("
@@ -255,6 +262,7 @@ try {
             'llm_config.view', 'deflection.view', 'deflection.use',
             'irm.team.view_rights', 'irm.requests.approve_supervisor',
             'irm.ci.manage_entitlements', 'irm.certification.review', 'irm.catalog.request',
+            'data.history.view', 'data.cmdb.export', 'data.irm.export',
         ],
         'approver' => [
             'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -267,7 +275,7 @@ try {
             'report.export', 'audit.view', 'user.view', 'template.view',
             'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
             'llm_config.view', 'deflection.view', 'deflection.use',
-            'irm.audit.view', 'irm.reports.export',
+            'irm.audit.view', 'irm.reports.export', 'data.history.view',
         ],
         'admin' => array_keys($permMap), // Admin erhält alle Berechtigungen
     ];

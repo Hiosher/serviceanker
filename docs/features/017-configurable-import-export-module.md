@@ -1,6 +1,6 @@
 # [F-017] Konfigurierbares Import- & Export-Modul (Mapping-Vorlagen, Validierungs-Dry-Run & Integritätsschutz)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Configuration Management (CMDB), Information Security Management (IRM), Continual Improvement, Service Desk
 * **Verwandte Features:** F-004 (Rollen & Rechte), F-010 (Asset Tracking & CMDB), F-014 (IRM / IGA)
 

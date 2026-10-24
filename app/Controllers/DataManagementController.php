@@ -1,0 +1,391 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\ExportExecutionRequestDto;
+use App\DTOs\FieldMappingItemDto;
+use App\DTOs\ImportExecutionRequestDto;
+use App\DTOs\ImportPreviewRequestDto;
+use App\DTOs\SaveImportExportTemplateDto;
+use App\Enums\ExportFormat;
+use App\Enums\ImportExportDomain;
+use App\Enums\ImportExportType;
+use App\Enums\ImportMode;
+use App\Enums\ImportTransactionMode;
+use App\Repositories\ImportJobRepository;
+use App\Services\ExportService;
+use App\Services\ImportExportTemplateService;
+use App\Services\ImportService;
+use Throwable;
+
+final readonly class DataManagementController
+{
+    public function __construct(
+        private ImportExportTemplateService $templateService,
+        private ImportService $importService,
+        private ExportService $exportService,
+        private ImportJobRepository $jobRepository
+    ) {}
+
+    public function index(Request $request): void
+    {
+        Response::redirect('/data/templates/import');
+    }
+
+    /**
+     * Tab 1: Import-Vorlagen
+     */
+    public function importTemplates(Request $request): void
+    {
+        $domainStr = trim((string) $request->input('domain', ''));
+        $domain = $domainStr !== '' ? ImportExportDomain::tryFrom($domainStr) : null;
+
+        $templates = $this->templateService->listTemplates($domain, ImportExportType::IMPORT);
+
+        View::render('data/templates_import', [
+            'templates'       => $templates,
+            'selectedDomain'  => $domain,
+            'domains'         => ImportExportDomain::cases(),
+            'activeTab'       => 'import_templates',
+        ]);
+    }
+
+    /**
+     * Tab 3: Export-Vorlagen
+     */
+    public function exportTemplates(Request $request): void
+    {
+        $domainStr = trim((string) $request->input('domain', ''));
+        $domain = $domainStr !== '' ? ImportExportDomain::tryFrom($domainStr) : null;
+
+        $templates = $this->templateService->listTemplates($domain, ImportExportType::EXPORT);
+
+        View::render('data/templates_export', [
+            'templates'       => $templates,
+            'selectedDomain'  => $domain,
+            'domains'         => ImportExportDomain::cases(),
+            'activeTab'       => 'export_templates',
+        ]);
+    }
+
+    /**
+     * Vorlage erstellen (Formular)
+     */
+    public function createTemplate(Request $request): void
+    {
+        $typeStr = trim((string) $request->input('type', 'import'));
+        $type = ImportExportType::tryFrom($typeStr) ?? ImportExportType::IMPORT;
+
+        $domainStr = trim((string) $request->input('domain', 'cmdb'));
+        $domain = ImportExportDomain::tryFrom($domainStr) ?? ImportExportDomain::CMDB;
+
+        $entities = $this->templateService->getSupportedEntities($domain);
+        $firstEntity = array_key_first($entities) ?: 'configuration_item';
+        $fields = $this->templateService->getAvailableFields($domain, $firstEntity);
+
+        View::render('data/template_form', [
+            'template'       => null,
+            'type'           => $type,
+            'domain'         => $domain,
+            'domains'        => ImportExportDomain::cases(),
+            'entities'       => $entities,
+            'selectedEntity' => $firstEntity,
+            'fields'         => $fields,
+            'formats'        => [ExportFormat::CSV, ExportFormat::JSON],
+            'activeTab'      => $type === ImportExportType::IMPORT ? 'import_templates' : 'export_templates',
+        ]);
+    }
+
+    /**
+     * Vorlage bearbeiten (Formular)
+     */
+    public function editTemplate(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $template = $this->templateService->getTemplate($id);
+        if ($template === null) {
+            Response::abort($request, 404, "Vorlage #{$id} nicht gefunden.");
+        }
+
+        $entities = $this->templateService->getSupportedEntities($template->domain);
+        $fields = $this->templateService->getAvailableFields($template->domain, $template->entityType);
+
+        View::render('data/template_form', [
+            'template'       => $template,
+            'type'           => $template->type,
+            'domain'         => $template->domain,
+            'domains'        => ImportExportDomain::cases(),
+            'entities'       => $entities,
+            'selectedEntity' => $template->entityType,
+            'fields'         => $fields,
+            'formats'        => [ExportFormat::CSV, ExportFormat::JSON],
+            'activeTab'      => $template->type === ImportExportType::IMPORT ? 'import_templates' : 'export_templates',
+        ]);
+    }
+
+    /**
+     * Vorlage speichern (POST)
+     */
+    public function saveTemplate(Request $request): void
+    {
+        $id = $request->has('id') && trim((string) $request->input('id')) !== '' ? (int) $request->input('id') : null;
+        $name = trim((string) $request->input('name', ''));
+        $typeStr = (string) $request->input('type', 'import');
+        $domainStr = (string) $request->input('domain', 'cmdb');
+        $entityType = trim((string) $request->input('entity_type', ''));
+        $formatStr = (string) $request->input('format', 'csv');
+        $matchingKey = trim((string) $request->input('matching_key', '')) ?: null;
+        $description = trim((string) $request->input('description', '')) ?: null;
+
+        $type = ImportExportType::tryFrom($typeStr) ?? ImportExportType::IMPORT;
+        $domain = ImportExportDomain::tryFrom($domainStr) ?? ImportExportDomain::CMDB;
+        $format = ExportFormat::tryFrom($formatStr) ?? ExportFormat::CSV;
+
+        // Mappings verarbeiten
+        $rawMappings = $request->input('mappings', []);
+        $mappings = [];
+        if (is_array($rawMappings)) {
+            foreach ($rawMappings as $item) {
+                if (is_array($item) && !empty($item['source_column']) && !empty($item['target_field'])) {
+                    $mappings[] = FieldMappingItemDto::fromArray($item);
+                }
+            }
+        }
+
+        $dto = new SaveImportExportTemplateDto(
+            id: $id,
+            name: $name,
+            type: $type,
+            domain: $domain,
+            entityType: $entityType,
+            format: $format,
+            matchingKey: $matchingKey,
+            fieldMappings: $mappings,
+            filterCriteria: null,
+            description: $description,
+            createdBy: (int) Session::get('user_id', 1)
+        );
+
+        try {
+            $this->templateService->saveTemplate($dto);
+            Session::flash('success', "Vorlage '{$name}' wurde erfolgreich gespeichert.");
+            Response::redirect($type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
+        } catch (Throwable $e) {
+            Session::flash('error', "Fehler beim Speichern der Vorlage: " . $e->getMessage());
+            Response::redirect($id !== null ? "/data/templates/{$id}/edit" : "/data/templates/create?type={$type->value}&domain={$domain->value}");
+        }
+    }
+
+    /**
+     * Vorlage löschen (POST)
+     */
+    public function deleteTemplate(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $template = $this->templateService->getTemplate($id);
+        if ($template !== null) {
+            $this->templateService->deleteTemplate($id);
+            Session::flash('success', "Vorlage '{$template->name}' wurde gelöscht.");
+            Response::redirect($template->type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
+        }
+
+        Response::redirect('/data/templates/import');
+    }
+
+    /**
+     * Tab 2: Import-Assistent
+     */
+    public function importWizard(Request $request): void
+    {
+        $templates = $this->templateService->listTemplates(null, ImportExportType::IMPORT);
+
+        View::render('data/import_wizard', [
+            'templates' => $templates,
+            'activeTab' => 'import_wizard',
+            'preview'   => null,
+        ]);
+    }
+
+    /**
+     * Import: Dry-Run Vorschau
+     */
+    public function previewImport(Request $request): void
+    {
+        $templateId = (int) $request->input('template_id', 0);
+        $modeStr = (string) $request->input('mode', ImportMode::UPSERT->value);
+        $txModeStr = (string) $request->input('transaction_mode', ImportTransactionMode::ROLLBACK_ON_ERROR->value);
+
+        $mode = ImportMode::tryFrom($modeStr) ?? ImportMode::UPSERT;
+        $txMode = ImportTransactionMode::tryFrom($txModeStr) ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
+
+        if (empty($_FILES['import_file']['tmp_name'])) {
+            Session::flash('error', "Bitte wählen Sie eine Import-Datei aus.");
+            Response::redirect('/data/import');
+        }
+
+        $tmpPath = (string) $_FILES['import_file']['tmp_name'];
+        $originalFilename = (string) $_FILES['import_file']['name'];
+
+        $dto = new ImportPreviewRequestDto(
+            templateId: $templateId,
+            uploadedTmpPath: $tmpPath,
+            originalFilename: $originalFilename,
+            mode: $mode,
+            transactionMode: $txMode,
+            userId: (int) Session::get('user_id', 1)
+        );
+
+        try {
+            $previewResult = $this->importService->preview($dto);
+            $templates = $this->templateService->listTemplates(null, ImportExportType::IMPORT);
+
+            View::render('data/import_wizard', [
+                'templates' => $templates,
+                'activeTab' => 'import_wizard',
+                'preview'   => $previewResult,
+            ]);
+        } catch (Throwable $e) {
+            Session::flash('error', "Validierungsfehler bei der Vorschau: " . $e->getMessage());
+            Response::redirect('/data/import');
+        }
+    }
+
+    /**
+     * Import: Ausführen
+     */
+    public function executeImport(Request $request): void
+    {
+        $stagingToken = trim((string) $request->input('staging_token', ''));
+        $templateId = (int) $request->input('template_id', 0);
+        $modeStr = (string) $request->input('mode', ImportMode::UPSERT->value);
+        $txModeStr = (string) $request->input('transaction_mode', ImportTransactionMode::ROLLBACK_ON_ERROR->value);
+
+        $mode = ImportMode::tryFrom($modeStr) ?? ImportMode::UPSERT;
+        $txMode = ImportTransactionMode::tryFrom($txModeStr) ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
+
+        $dto = new ImportExecutionRequestDto(
+            stagingToken: $stagingToken,
+            templateId: $templateId,
+            mode: $mode,
+            transactionMode: $txMode,
+            userId: (int) Session::get('user_id', 1)
+        );
+
+        try {
+            $result = $this->importService->execute($dto);
+            Session::flash('info', $result->message ?? 'Import-Auftrag verarbeitet.');
+            Response::redirect("/data/history");
+        } catch (Throwable $e) {
+            Session::flash('error', "Fehler bei der Import-Ausführung: " . $e->getMessage());
+            Response::redirect('/data/import');
+        }
+    }
+
+    /**
+     * Tab 4: Export
+     */
+    public function exportIndex(Request $request): void
+    {
+        $templates = $this->templateService->listTemplates(null, ImportExportType::EXPORT);
+
+        View::render('data/export_index', [
+            'templates' => $templates,
+            'activeTab' => 'export',
+        ]);
+    }
+
+    /**
+     * Export: Datei erzeugen & herunterladen
+     */
+    public function downloadExport(Request $request): void
+    {
+        $templateId = (int) $request->input('template_id', 0);
+        $userId = (int) Session::get('user_id', 1);
+
+        $dto = new ExportExecutionRequestDto(
+            templateId: $templateId,
+            filters: null,
+            userId: $userId
+        );
+
+        try {
+            $doc = $this->exportService->generateExport($dto);
+
+            header('Content-Type: ' . $doc->mimeType);
+            header('Content-Disposition: attachment; filename="' . $doc->filename . '"');
+            header('Content-Length: ' . $doc->sizeBytes);
+            header('Cache-Control: no-cache, no-store, must-revalidate');
+            header('Pragma: no-cache');
+            header('Expires: 0');
+
+            echo $doc->content;
+            exit;
+        } catch (Throwable $e) {
+            Session::flash('error', "Export fehlgeschlagen: " . $e->getMessage());
+            Response::redirect('/data/export');
+        }
+    }
+
+    /**
+     * Tab 5: Verlauf / Historie
+     */
+    public function history(Request $request): void
+    {
+        $domainStr = trim((string) $request->input('domain', ''));
+        $jobs = $this->jobRepository->findAll($domainStr ?: null, 100, 0);
+
+        View::render('data/history', [
+            'jobs'           => $jobs,
+            'selectedDomain' => $domainStr,
+            'domains'        => ImportExportDomain::cases(),
+            'activeTab'      => 'history',
+        ]);
+    }
+
+    /**
+     * Originale archivierte Import-Datei herunterladen
+     */
+    public function downloadSourceFile(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $job = $this->jobRepository->findById($id);
+        if ($job === null) {
+            Response::abort($request, 404, "Import-Job #{$id} nicht gefunden.");
+        }
+
+        $basePath = dirname(__DIR__, 2) . '/storage/imports/';
+        $fullPath = $basePath . $job->storedFilepath;
+
+        if (!file_exists($fullPath) || !is_readable($fullPath)) {
+            Response::abort($request, 404, "Archivierte Import-Datei existiert nicht mehr auf dem Server.");
+        }
+
+        Response::download($fullPath, $job->sourceFilename, 'application/octet-stream', filesize($fullPath));
+    }
+
+    /**
+     * Generierte Fehler-CSV herunterladen
+     */
+    public function downloadErrorFile(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $job = $this->jobRepository->findById($id);
+        if ($job === null || $job->errorFilepath === null) {
+            Response::abort($request, 404, "Keine Fehler-Datei für Import-Job #{$id} vorhanden.");
+        }
+
+        $basePath = dirname(__DIR__, 2) . '/storage/imports/';
+        $fullPath = $basePath . $job->errorFilepath;
+
+        if (!file_exists($fullPath) || !is_readable($fullPath)) {
+            Response::abort($request, 404, "Fehler-Datei existiert nicht mehr.");
+        }
+
+        Response::download($fullPath, "errors_job_{$id}.csv", 'text/csv; charset=UTF-8', filesize($fullPath));
+    }
+}

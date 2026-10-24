@@ -1,0 +1,513 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services\ImportExport;
+
+use App\Core\ClockInterface;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\ImportExportDomain;
+use App\Enums\ImportMode;
+use App\Enums\IrmProvisioningType;
+use App\Enums\IrmRiskLevel;
+use App\Repositories\AuditLogRepository;
+use PDO;
+
+final class IrmImportExportHandler implements DomainImportExportHandlerInterface
+{
+    public function __construct(
+        private PDO $pdo,
+        private AuditLogRepository $auditLogRepository,
+        private ClockInterface $clock
+    ) {}
+
+    public function getDomain(): ImportExportDomain
+    {
+        return ImportExportDomain::IRM;
+    }
+
+    public function getSupportedEntities(): array
+    {
+        return [
+            'org_position'    => 'Organisatorische Stellen',
+            'irm_entitlement' => 'Berechtigungen (Entitlements)',
+        ];
+    }
+
+    public function getAvailableFields(string $entityType): array
+    {
+        if ($entityType === 'org_position') {
+            return [
+                'code' => [
+                    'label'         => 'Stellencode / Kürzel (z. B. POS-DEV-01)',
+                    'type'          => 'string',
+                    'required'      => true,
+                    'is_identifier' => true,
+                ],
+                'name' => [
+                    'label'         => 'Bezeichnung der Stelle',
+                    'type'          => 'string',
+                    'required'      => true,
+                    'is_identifier' => false,
+                ],
+                'department' => [
+                    'label'         => 'Abteilung / Bereich',
+                    'type'          => 'string',
+                    'required'      => false,
+                    'is_identifier' => false,
+                ],
+                'description' => [
+                    'label'         => 'Stellenbeschreibung / Aufgaben',
+                    'type'          => 'string',
+                    'required'      => false,
+                    'is_identifier' => false,
+                ],
+                'supervisor_position_code' => [
+                    'label'         => 'Kürzel der Vorgesetzten-Stelle',
+                    'type'          => 'string',
+                    'required'      => false,
+                    'is_identifier' => false,
+                ],
+                'is_active' => [
+                    'label'         => 'Aktiv (1 / Ja, 0 / Nein)',
+                    'type'          => 'boolean',
+                    'required'      => false,
+                    'is_identifier' => false,
+                ],
+            ];
+        }
+
+        // irm_entitlement
+        return [
+            'identifier' => [
+                'label'         => 'Technischer Bezeichner (z. B. sap_fi_gl_read)',
+                'type'          => 'string',
+                'required'      => true,
+                'is_identifier' => true,
+            ],
+            'name' => [
+                'label'         => 'Bezeichnung der Berechtigung',
+                'type'          => 'string',
+                'required'      => true,
+                'is_identifier' => false,
+            ],
+            'ci_name' => [
+                'label'         => 'Zugehöriges CI / Anwendung (Name oder CI-Nummer)',
+                'type'          => 'string',
+                'required'      => true,
+                'is_identifier' => false,
+            ],
+            'description' => [
+                'label'         => 'Beschreibung des Berechtigungsumfangs',
+                'type'          => 'string',
+                'required'      => false,
+                'is_identifier' => false,
+            ],
+            'risk_level' => [
+                'label'         => 'Risikostufe (low, medium, high, critical)',
+                'type'          => 'enum',
+                'required'      => false,
+                'is_identifier' => false,
+                'options'       => array_map(static fn(IrmRiskLevel $r) => $r->value, IrmRiskLevel::cases()),
+            ],
+            'provisioning_type' => [
+                'label'         => 'Bereitstellungsweg (manual_ticket, ldap_group, script, webhook)',
+                'type'          => 'enum',
+                'required'      => false,
+                'is_identifier' => false,
+                'options'       => array_map(static fn(IrmProvisioningType $p) => $p->value, IrmProvisioningType::cases()),
+            ],
+            'provisioning_target' => [
+                'label'         => 'Bereitstellungsziel (z. B. CN=Finance-Read,OU=Groups)',
+                'type'          => 'string',
+                'required'      => false,
+                'is_identifier' => false,
+            ],
+            'is_active' => [
+                'label'         => 'Aktiv (1 / Ja, 0 / Nein)',
+                'type'          => 'boolean',
+                'required'      => false,
+                'is_identifier' => false,
+            ],
+        ];
+    }
+
+    public function findExistingIdentifier(string $entityType, string $matchingKey, mixed $value): ?int
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+
+        $cleanVal = trim((string) $value);
+
+        if ($entityType === 'org_position') {
+            if ($matchingKey === 'code') {
+                $stmt = $this->pdo->prepare("SELECT id FROM `org_positions` WHERE `code` = :val LIMIT 1");
+            } elseif ($matchingKey === 'name') {
+                $stmt = $this->pdo->prepare("SELECT id FROM `org_positions` WHERE `name` = :val LIMIT 1");
+            } else {
+                return null;
+            }
+        } else {
+            // irm_entitlement
+            if ($matchingKey === 'identifier') {
+                $stmt = $this->pdo->prepare("SELECT id FROM `irm_entitlements` WHERE `identifier` = :val LIMIT 1");
+            } elseif ($matchingKey === 'name') {
+                $stmt = $this->pdo->prepare("SELECT id FROM `irm_entitlements` WHERE `name` = :val LIMIT 1");
+            } else {
+                return null;
+            }
+        }
+
+        $stmt->execute([':val' => $cleanVal]);
+        $id = $stmt->fetchColumn();
+
+        return $id !== false ? (int) $id : null;
+    }
+
+    public function validateRow(string $entityType, array $data, ?string $matchingKey, ImportMode $mode): ValidationResultDto
+    {
+        if ($entityType === 'org_position') {
+            return $this->validatePositionRow($data, $matchingKey, $mode);
+        }
+
+        return $this->validateEntitlementRow($data, $matchingKey, $mode);
+    }
+
+    private function validatePositionRow(array $data, ?string $matchingKey, ImportMode $mode): ValidationResultDto
+    {
+        $errors = [];
+        $normalized = [];
+
+        $code = trim((string) ($data['code'] ?? ''));
+        $name = trim((string) ($data['name'] ?? ''));
+
+        // Identifikator prüfen
+        $existingId = null;
+        if ($matchingKey !== null && isset($data[$matchingKey]) && trim((string) $data[$matchingKey]) !== '') {
+            $existingId = $this->findExistingIdentifier('org_position', $matchingKey, trim((string) $data[$matchingKey]));
+        }
+
+        if ($mode === ImportMode::INSERT_ONLY && $existingId !== null) {
+            $errors[] = "Stelle mit Identifikator '{$code}' existiert bereits (Modus: Nur Neu).";
+            return ValidationResultDto::error($errors, $data, $existingId);
+        }
+
+        if ($mode === ImportMode::UPDATE_ONLY && $existingId === null) {
+            $errors[] = "Stelle mit Identifikator '{$code}' existiert nicht (Modus: Nur Aktualisieren).";
+            return ValidationResultDto::error($errors, $data, null);
+        }
+
+        if ($existingId === null && $code === '') {
+            $errors[] = "Pflichtfeld 'code' fehlt.";
+        }
+        if ($existingId === null && $name === '') {
+            $errors[] = "Pflichtfeld 'name' fehlt.";
+        }
+
+        $normalized['code'] = $code;
+        $normalized['name'] = $name;
+        $normalized['department'] = !empty($data['department']) ? trim((string) $data['department']) : null;
+        $normalized['description'] = !empty($data['description']) ? trim((string) $data['description']) : null;
+
+        // Vorgesetzten-Stelle auflösen
+        $supCode = trim((string) ($data['supervisor_position_code'] ?? ''));
+        if ($supCode !== '') {
+            $stmt = $this->pdo->prepare("SELECT id FROM `org_positions` WHERE `code` = :code LIMIT 1");
+            $stmt->execute([':code' => $supCode]);
+            $supId = $stmt->fetchColumn();
+            if ($supId === false) {
+                $errors[] = "Vorgesetzten-Stelle mit Kürzel '{$supCode}' wurde nicht gefunden.";
+            } else {
+                $normalized['supervisor_position_id'] = (int) $supId;
+            }
+        } else {
+            $normalized['supervisor_position_id'] = null;
+        }
+
+        $rawActive = $data['is_active'] ?? '1';
+        $normalized['is_active'] = in_array(strtolower((string) $rawActive), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
+
+        if (!empty($errors)) {
+            return ValidationResultDto::error($errors, $normalized, $existingId);
+        }
+
+        $action = $existingId !== null ? 'update' : 'insert';
+        return ValidationResultDto::success($action, $normalized, $existingId);
+    }
+
+    private function validateEntitlementRow(array $data, ?string $matchingKey, ImportMode $mode): ValidationResultDto
+    {
+        $errors = [];
+        $normalized = [];
+
+        $identifier = trim((string) ($data['identifier'] ?? ''));
+        $name = trim((string) ($data['name'] ?? ''));
+
+        $existingId = null;
+        if ($matchingKey !== null && isset($data[$matchingKey]) && trim((string) $data[$matchingKey]) !== '') {
+            $existingId = $this->findExistingIdentifier('irm_entitlement', $matchingKey, trim((string) $data[$matchingKey]));
+        }
+
+        if ($mode === ImportMode::INSERT_ONLY && $existingId !== null) {
+            $errors[] = "Berechtigung mit Identifikator '{$identifier}' existiert bereits (Modus: Nur Neu).";
+            return ValidationResultDto::error($errors, $data, $existingId);
+        }
+
+        if ($mode === ImportMode::UPDATE_ONLY && $existingId === null) {
+            $errors[] = "Berechtigung mit Identifikator '{$identifier}' existiert nicht (Modus: Nur Aktualisieren).";
+            return ValidationResultDto::error($errors, $data, null);
+        }
+
+        if ($existingId === null && $identifier === '') {
+            $errors[] = "Pflichtfeld 'identifier' fehlt.";
+        }
+        if ($existingId === null && $name === '') {
+            $errors[] = "Pflichtfeld 'name' fehlt.";
+        }
+
+        // CI auflösen
+        $ciRef = trim((string) ($data['ci_name'] ?? ''));
+        if ($ciRef !== '') {
+            $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `name` = :ci OR `ci_number` = :ci LIMIT 1");
+            $stmt->execute([':ci' => $ciRef]);
+            $ciId = $stmt->fetchColumn();
+            if ($ciId === false) {
+                $errors[] = "Zugehöriges CI/Anwendung '{$ciRef}' wurde nicht in der CMDB gefunden.";
+            } else {
+                $normalized['ci_id'] = (int) $ciId;
+            }
+        } elseif ($existingId === null) {
+            $errors[] = "Pflichtfeld 'ci_name' (Zugehörige Anwendung in CMDB) fehlt.";
+        }
+
+        $rawRisk = strtolower(trim((string) ($data['risk_level'] ?? 'low')));
+        $riskEnum = IrmRiskLevel::tryFrom($rawRisk);
+        if ($riskEnum === null) {
+            $errors[] = "Ungültige Risikostufe '{$rawRisk}'. Erlaubt: low, medium, high, critical.";
+        } else {
+            $normalized['risk_level'] = $riskEnum->value;
+        }
+
+        $rawProv = strtolower(trim((string) ($data['provisioning_type'] ?? 'manual_ticket')));
+        $provEnum = IrmProvisioningType::tryFrom($rawProv);
+        if ($provEnum === null) {
+            $errors[] = "Ungültiger Bereitstellungsweg '{$rawProv}'. Erlaubt: manual_ticket, ldap_group, script, webhook.";
+        } else {
+            $normalized['provisioning_type'] = $provEnum->value;
+        }
+
+        $normalized['identifier'] = $identifier;
+        $normalized['name'] = $name;
+        $normalized['description'] = !empty($data['description']) ? trim((string) $data['description']) : null;
+        $normalized['provisioning_target'] = !empty($data['provisioning_target']) ? trim((string) $data['provisioning_target']) : null;
+
+        $rawActive = $data['is_active'] ?? '1';
+        $normalized['is_active'] = in_array(strtolower((string) $rawActive), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
+
+        if (!empty($errors)) {
+            return ValidationResultDto::error($errors, $normalized, $existingId);
+        }
+
+        $action = $existingId !== null ? 'update' : 'insert';
+        return ValidationResultDto::success($action, $normalized, $existingId);
+    }
+
+    public function executeInsert(string $entityType, array $data, int $userId): int
+    {
+        $nowStr = $this->clock->now()->format('Y-m-d H:i:s');
+
+        if ($entityType === 'org_position') {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `org_positions` (
+                    `name`, `code`, `description`, `department`,
+                    `supervisor_position_id`, `is_active`, `created_at`, `updated_at`
+                ) VALUES (
+                    :name, :code, :description, :department,
+                    :supervisor_position_id, :is_active, :created_at, :updated_at
+                )
+            ");
+            $stmt->execute([
+                ':name'                   => $data['name'],
+                ':code'                   => $data['code'],
+                ':description'            => $data['description'] ?? null,
+                ':department'             => $data['department'] ?? null,
+                ':supervisor_position_id' => $data['supervisor_position_id'] ?? null,
+                ':is_active'              => $data['is_active'] ?? 1,
+                ':created_at'             => $nowStr,
+                ':updated_at'             => $nowStr,
+            ]);
+
+            $newId = (int) $this->pdo->lastInsertId();
+
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    actorUserId: $userId,
+                    entityType: 'org_position',
+                    entityId: $newId,
+                    action: 'imported_insert',
+                    oldValues: null,
+                    newValues: $data
+                ),
+                $this->clock->now()
+            );
+
+            return $newId;
+        }
+
+        // irm_entitlement
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `irm_entitlements` (
+                `ci_id`, `name`, `identifier`, `description`,
+                `risk_level`, `is_auto_provisionable`, `provisioning_type`,
+                `provisioning_target`, `is_active`, `created_at`, `updated_at`
+            ) VALUES (
+                :ci_id, :name, :identifier, :description,
+                :risk_level, :is_auto_provisionable, :provisioning_type,
+                :provisioning_target, :is_active, :created_at, :updated_at
+            )
+        ");
+
+        $isAuto = ($data['provisioning_type'] ?? '') !== IrmProvisioningType::MANUAL_TICKET->value ? 1 : 0;
+
+        $stmt->execute([
+            ':ci_id'                 => $data['ci_id'],
+            ':name'                  => $data['name'],
+            ':identifier'            => $data['identifier'],
+            ':description'           => $data['description'] ?? null,
+            ':risk_level'            => $data['risk_level'] ?? IrmRiskLevel::LOW->value,
+            ':is_auto_provisionable' => $isAuto,
+            ':provisioning_type'     => $data['provisioning_type'] ?? IrmProvisioningType::MANUAL_TICKET->value,
+            ':provisioning_target'   => $data['provisioning_target'] ?? null,
+            ':is_active'             => $data['is_active'] ?? 1,
+            ':created_at'            => $nowStr,
+            ':updated_at'            => $nowStr,
+        ]);
+
+        $newId = (int) $this->pdo->lastInsertId();
+
+        $this->auditLogRepository->insert(
+            new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType: 'irm_entitlement',
+                entityId: $newId,
+                action: 'imported_insert',
+                oldValues: null,
+                newValues: $data
+            ),
+            $this->clock->now()
+        );
+
+        return $newId;
+    }
+
+    public function executeUpdate(string $entityType, int $id, array $data, int $userId): void
+    {
+        $nowStr = $this->clock->now()->format('Y-m-d H:i:s');
+
+        if ($entityType === 'org_position') {
+            $stmtOld = $this->pdo->prepare("SELECT * FROM `org_positions` WHERE id = :id LIMIT 1");
+            $stmtOld->execute([':id' => $id]);
+            $oldRow = $stmtOld->fetch(PDO::FETCH_ASSOC);
+
+            $fields = [];
+            $params = [':id' => $id];
+
+            foreach (['name', 'code', 'description', 'department', 'supervisor_position_id', 'is_active'] as $col) {
+                if (array_key_exists($col, $data)) {
+                    $fields[] = "`{$col}` = :{$col}";
+                    $params[":{$col}"] = $data[$col];
+                }
+            }
+
+            $fields[] = "`updated_at` = :updated_at";
+            $params[':updated_at'] = $nowStr;
+
+            $sql = "UPDATE `org_positions` SET " . implode(', ', $fields) . " WHERE id = :id";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    actorUserId: $userId,
+                    entityType: 'org_position',
+                    entityId: $id,
+                    action: 'imported_update',
+                    oldValues: $oldRow ?: null,
+                    newValues: $data
+                ),
+                $this->clock->now()
+            );
+
+            return;
+        }
+
+        // irm_entitlement
+        $stmtOld = $this->pdo->prepare("SELECT * FROM `irm_entitlements` WHERE id = :id LIMIT 1");
+        $stmtOld->execute([':id' => $id]);
+        $oldRow = $stmtOld->fetch(PDO::FETCH_ASSOC);
+
+        $fields = [];
+        $params = [':id' => $id];
+
+        foreach (['name', 'identifier', 'description', 'risk_level', 'provisioning_type', 'provisioning_target', 'is_active', 'ci_id'] as $col) {
+            if (array_key_exists($col, $data)) {
+                $fields[] = "`{$col}` = :{$col}";
+                $params[":{$col}"] = $data[$col];
+            }
+        }
+
+        $fields[] = "`updated_at` = :updated_at";
+        $params[':updated_at'] = $nowStr;
+
+        $sql = "UPDATE `irm_entitlements` SET " . implode(', ', $fields) . " WHERE id = :id";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $this->auditLogRepository->insert(
+            new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType: 'irm_entitlement',
+                entityId: $id,
+                action: 'imported_update',
+                oldValues: $oldRow ?: null,
+                newValues: $data
+            ),
+            $this->clock->now()
+        );
+    }
+
+    public function getExportData(string $entityType, ?array $filters = null): array
+    {
+        if ($entityType === 'org_position') {
+            $stmt = $this->pdo->prepare("
+                SELECT p.code, p.name, p.department, p.description,
+                       sup.code as supervisor_position_code,
+                       p.is_active, p.created_at, p.updated_at
+                FROM `org_positions` p
+                LEFT JOIN `org_positions` sup ON p.supervisor_position_id = sup.id
+                ORDER BY p.code ASC
+            ");
+            $stmt->execute();
+            $rows = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $rows[] = $row;
+            }
+            return $rows;
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT e.identifier, e.name, ci.name as ci_name, e.description,
+                   e.risk_level, e.provisioning_type, e.provisioning_target,
+                   e.is_active, e.created_at, e.updated_at
+            FROM `irm_entitlements` e
+            LEFT JOIN `configuration_items` ci ON e.ci_id = ci.id
+            ORDER BY e.identifier ASC
+        ");
+        $stmt->execute();
+        $rows = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $rows[] = $row;
+        }
+        return $rows;
+    }
+}

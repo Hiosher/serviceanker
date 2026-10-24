@@ -20,6 +20,8 @@ use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\CmdbController;
 use App\Controllers\DashboardController;
+use App\Controllers\DataManagementController;
+use App\Controllers\Api\DataManagementApiController;
 use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
 use App\Controllers\PasswordResetController;
@@ -248,7 +250,7 @@ $router->post('/api/v1/inbound/monitoring-alert', [\App\Controllers\Api\Monitori
 $router->get('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'update'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/api/smart-search', [\App\Controllers\Api\SmartSearchApiController::class, 'search'], [AuthMiddleware::class]);
-$router->post('/api/deflection/track', [\App\Controllers\Api\DeflectionController::class, 'track'], [AuthMiddleware::class]);
+$router->post('/api/deflection/track', [DeflectionController::class, 'track'], [AuthMiddleware::class]);
 $router->post('/api/admin/llm/test-connection', [\App\Controllers\Api\LlmApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-008: Customer Satisfaction (CSAT) & Service-Feedback-Loop
@@ -304,5 +306,30 @@ $router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\Certificat
 $router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
 $router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
 $router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
+
+// F-017: Konfigurierbares Import- & Export-Modul (Datenverwaltung)
+$router->get('/data', [DataManagementController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/data/templates/import', [DataManagementController::class, 'importTemplates'], [AuthMiddleware::class, 'can:data.templates.manage']);
+$router->get('/data/templates/export', [DataManagementController::class, 'exportTemplates'], [AuthMiddleware::class, 'can:data.templates.manage']);
+$router->get('/data/templates/create', [DataManagementController::class, 'createTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
+$router->get('/data/templates/{id}/edit', [DataManagementController::class, 'editTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
+$router->post('/data/templates', [DataManagementController::class, 'saveTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
+$router->post('/data/templates/{id}/delete', [DataManagementController::class, 'deleteTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
+
+$router->get('/data/import', [DataManagementController::class, 'importWizard'], [AuthMiddleware::class]);
+$router->post('/data/import/preview', [DataManagementController::class, 'previewImport'], [AuthMiddleware::class]);
+$router->post('/data/import/execute', [DataManagementController::class, 'executeImport'], [AuthMiddleware::class]);
+
+$router->get('/data/export', [DataManagementController::class, 'exportIndex'], [AuthMiddleware::class]);
+$router->post('/data/export/download', [DataManagementController::class, 'downloadExport'], [AuthMiddleware::class]);
+
+$router->get('/data/history', [DataManagementController::class, 'history'], [AuthMiddleware::class, 'can:data.history.view']);
+$router->get('/data/history/{id}/source', [DataManagementController::class, 'downloadSourceFile'], [AuthMiddleware::class, 'can:data.history.view']);
+$router->get('/data/history/{id}/errors', [DataManagementController::class, 'downloadErrorFile'], [AuthMiddleware::class, 'can:data.history.view']);
+
+// API-Endpunkte für dynamische Schemata & Vorlagen
+$router->get('/api/data/fields', [DataManagementApiController::class, 'fields'], [AuthMiddleware::class]);
+$router->get('/api/data/entities', [DataManagementApiController::class, 'entities'], [AuthMiddleware::class]);
+
 
 
