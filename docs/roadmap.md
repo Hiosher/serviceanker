@@ -20,6 +20,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **F-007** | **OIDC / OAuth2 Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (MFA)**<br>Anmeldung über Entra ID, Keycloak, Okta via OIDC/PKCE mit JIT-Provisioning sowie RFC-6238 TOTP-MFA für lokale Benutzerkonten mit Recovery-Codes. | Information Security Management, Service Desk | [`007-oidc-sso-and-mfa.md`](features/007-oidc-sso-and-mfa.md) | 📝 Konzeption / Geplant |
+| **F-017** | **Vollwertiges Change Management (Change Enablement): Change-Arten, Ausbringungstypen, Individuelle Change-Vorlagen & Change-Kalender**<br>Unterteilung in *Release*, *Update*, *Wartung* und *Notfallpatch* (inkl. Fast-Track-Eilfreigabe), wahlweise Zuordnung zu 1..n CMDB-Assets oder frei konfigurierbaren Ausbringungstypen (z. B. Intune, GPO, Cloud, CI/CD), volle Integration in den dynamischen Vorlagen- & Workflow-Editor, dedizierter Change-Kalender mit Kollisionserkennung sowie automatische Kopplung an Status-Page-Wartungsfenster (`F-009`) und Problem/KEDB. | Change Enablement, Release & Deployment Management, Service Configuration Management (CMDB), Service Desk | [`017-enterprise-change-management.md`](features/017-enterprise-change-management.md) | 📝 Konzeption / Geplant |
 
 ---
 
