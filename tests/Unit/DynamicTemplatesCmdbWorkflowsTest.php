@@ -51,7 +51,9 @@ use App\Services\TicketService;
 use App\Services\TicketStateMachine;
 use DateTimeImmutable;
 use PDO;
+use PDOStatement;
 use ReflectionClass;
+use ReflectionNamedType;
 use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
@@ -64,12 +66,85 @@ if (!class_exists('Tests\Unit\MockDynamicWorkflowPdo')) {
         public int $commitCalls = 0;
         public int $rollBackCalls = 0;
         public bool $inTx = false;
+        public int $nextInsertId = 1;
+        public array $workflowSteps = [];
 
         public function __construct() {}
         public function beginTransaction(): bool { $this->beginTransactionCalls++; $this->inTx = true; return true; }
         public function commit(): bool { $this->commitCalls++; $this->inTx = false; return true; }
         public function rollBack(): bool { $this->rollBackCalls++; $this->inTx = false; return true; }
         public function inTransaction(): bool { return $this->inTx; }
+        public function lastInsertId(?string $name = null): string { return (string) $this->nextInsertId; }
+
+        public function prepare(string $query, array $options = []): PDOStatement|false
+        {
+            return new class($this, $query) extends PDOStatement {
+                private array $rows = [];
+                private int $cursor = 0;
+
+                public function __construct(private MockDynamicWorkflowPdo $pdo, private string $query) {}
+
+                public function execute(?array $params = null): bool
+                {
+                    $params = $params ?? [];
+                    if (str_contains($this->query, 'INSERT INTO `ticket_workflow_steps`')) {
+                        $id = $this->pdo->nextInsertId++;
+                        $this->pdo->workflowSteps[$id] = [
+                            'id'                      => $id,
+                            'ticket_id'               => (int) ($params[':ticket_id'] ?? 0),
+                            'step_key'                => (string) ($params[':step_key'] ?? ''),
+                            'name'                    => (string) ($params[':name'] ?? ''),
+                            'step_type'               => (string) ($params[':step_type'] ?? 'approval'),
+                            'status'                  => (string) ($params[':status'] ?? 'waiting'),
+                            'depends_on'              => (string) ($params[':depends_on'] ?? '[]'),
+                            'is_visible_to_requester' => (int) ($params[':is_visible_to_requester'] ?? 1),
+                            'config'                  => (string) ($params[':config'] ?? '{}'),
+                            'linked_entity_type'      => $params[':linked_entity_type'] ?? null,
+                            'linked_entity_id'        => $params[':linked_entity_id'] ?? null,
+                            'created_at'              => '2026-10-19 10:00:00',
+                            'updated_at'              => '2026-10-19 10:00:00',
+                            'completed_at'            => null,
+                            'error_message'           => null,
+                        ];
+                    } elseif (str_contains($this->query, 'UPDATE `ticket_workflow_steps`') && str_contains($this->query, 'SET `status` = :status')) {
+                        $id = (int) ($params[':id'] ?? 0);
+                        if (isset($this->pdo->workflowSteps[$id])) {
+                            $this->pdo->workflowSteps[$id]['status'] = $params[':status'] ?? $this->pdo->workflowSteps[$id]['status'];
+                            if (isset($params[':completed_at'])) {
+                                $this->pdo->workflowSteps[$id]['completed_at'] = $params[':completed_at'];
+                            }
+                            if (isset($params[':linked_entity_id'])) {
+                                $this->pdo->workflowSteps[$id]['linked_entity_id'] = $params[':linked_entity_id'];
+                            }
+                            if (isset($params[':linked_entity_type'])) {
+                                $this->pdo->workflowSteps[$id]['linked_entity_type'] = $params[':linked_entity_type'];
+                            }
+                        }
+                    } elseif (str_contains($this->query, 'SELECT') && str_contains($this->query, 'ticket_workflow_steps')) {
+                        $ticketId = (int) ($params[':ticket_id'] ?? 0);
+                        $id = (int) ($params[':id'] ?? 0);
+                        $this->rows = [];
+                        foreach ($this->pdo->workflowSteps as $step) {
+                            if ($ticketId > 0 && $step['ticket_id'] === $ticketId) {
+                                $this->rows[] = $step;
+                            } elseif ($id > 0 && $step['id'] === $id) {
+                                $this->rows[] = $step;
+                            }
+                        }
+                        $this->cursor = 0;
+                    }
+                    return true;
+                }
+
+                public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+                {
+                    if ($this->cursor < count($this->rows)) {
+                        return $this->rows[$this->cursor++];
+                    }
+                    return false;
+                }
+            };
+        }
     }
 }
 
@@ -310,10 +385,12 @@ final class DynamicTemplatesCmdbWorkflowsTest
         $this->assertTrue($cmdbRef->hasMethod('attributes'), 'CmdbController::attributes exists');
 
         $optionsParams = $cmdbRef->getMethod('options')->getParameters();
-        $this->assertSame('App\Core\Request', $optionsParams[0]->getType()?->getName(), 'CmdbController::options 1st param is Request');
+        $t1 = $optionsParams[0]->getType();
+        $this->assertSame('App\Core\Request', $t1 instanceof ReflectionNamedType ? $t1->getName() : (string) $t1, 'CmdbController::options 1st param is Request');
 
         $attrParams = $cmdbRef->getMethod('attributes')->getParameters();
-        $this->assertSame('App\Core\Request', $attrParams[0]->getType()?->getName(), 'CmdbController::attributes 1st param is Request');
+        $t2 = $attrParams[0]->getType();
+        $this->assertSame('App\Core\Request', $t2 instanceof ReflectionNamedType ? $t2->getName() : (string) $t2, 'CmdbController::attributes 1st param is Request');
 
         $rootDir = dirname(__DIR__, 2);
         // 2. Subprocess execution to verify exact JSON Envelope responses
@@ -517,7 +594,20 @@ PHP;
         $userRepo = new class($mockPdo) extends UserRepository {
             public function __construct(PDO $pdo) {}
             public function findById(int $id): ?User {
-                return new User(id: $id, username: 'user' . $id, email: 'user@example.local', passwordHash: 'hash', role: UserRole::EMPLOYEE, isActive: true);
+                return UserRepository::hydrateUser([
+                    'id'            => $id,
+                    'role_id'       => 1,
+                    'role_name'     => 'requester',
+                    'role_slug'     => 'requester',
+                    'username'      => 'user' . $id,
+                    'email'         => 'user@example.local',
+                    'password_hash' => 'hash',
+                    'first_name'    => 'Test',
+                    'last_name'     => 'User',
+                    'is_active'     => 1,
+                    'created_at'    => '2026-10-19 10:00:00',
+                    'updated_at'    => '2026-10-19 10:00:00',
+                ]);
             }
         };
 
@@ -690,8 +780,11 @@ PHP;
 
         $dispatchedEvents = [];
         $dispatcher = new EventDispatcher();
-        $dispatcher->listen(ApprovalRequestedEvent::class, function(ApprovalRequestedEvent $e) use (&$dispatchedEvents) {
-            $dispatchedEvents[] = $e;
+        $dispatcher->listen(ApprovalRequestedEvent::class, new class($dispatchedEvents) implements \App\Events\Contracts\EventListenerInterface {
+            public function __construct(private array &$events) {}
+            public function handle(object $event): void {
+                $this->events[] = $event;
+            }
         });
 
         $auditLogger = new AuditLoggerService($auditRepo, $this->clock);
@@ -787,6 +880,7 @@ PHP;
             }
         }
         $this->assertNotNull($autoApproveLog, 'Audit-Log ticket_approval_auto_approved wurde geschrieben');
+        assert($autoApproveLog instanceof RecordAuditLogDto);
         $this->assertSame(44, $autoApproveLog->actorUserId, 'Audit-Log Actor ist der Dataowner/Requester');
         $this->assertCount(0, $dispatchedEvents, 'Kein Event für ausstehende Freigabe bei Auto-Approval gesendet');
 

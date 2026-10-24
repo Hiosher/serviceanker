@@ -418,6 +418,17 @@ final readonly class TemplateManagementService
             }
         }
 
+        if ($dto->workflowDefinition !== null) {
+            $rawSteps = $dto->workflowDefinition['steps'] ?? (is_array($dto->workflowDefinition) && array_is_list($dto->workflowDefinition) ? $dto->workflowDefinition : []);
+            $wfSteps = [];
+            foreach ($rawSteps as $s) {
+                if (is_array($s)) {
+                    $wfSteps[] = \App\DTOs\WorkflowStepDefinitionDto::fromArray($s);
+                }
+            }
+            \App\DTOs\WorkflowStepDefinitionDto::validateDag($wfSteps);
+        }
+
         if ($errors !== []) {
             throw new ValidationException(reset($errors), $errors);
         }

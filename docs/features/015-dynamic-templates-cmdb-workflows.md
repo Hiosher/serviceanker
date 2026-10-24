@@ -166,3 +166,42 @@ DEALLOCATE PREPARE stmt;
 - [x] **Transparenter Auto-Approval:** Erstellt der Dataowner selbst das Ticket, wird der Genehmigungsschritt als `approved` mit erklärendem Kommentar in `ticket_approvals` angelegt.
 - [x] **Manuelle Freigabe:** Erstellt ein anderer Benutzer das Ticket, steht der Schritt auf `pending` und ist dem Dataowner zugewiesen.
 - [x] **Audit-Sicherheit:** Alle Aktionen (Ticket-Erstellung, Auto-Approval, Asset-Link) erfolgen in einer atomaren DB-Transaktion und erzeugen lückenlose Audit-Logs.
+
+---
+
+## 8. Phase 2: Komplexe parallele Workflows & DAG-Orchestrierung (Option B)
+
+### Architektur & Modellierung
+Die Workflow-Engine wurde von rein linearen Stufen zu einem **Directed Acyclic Graph (DAG)** erweitert. Jeder Schritt definiert einen eindeutigen `step_key` und eine Liste von Vorgänger-Schlüsseln in `depends_on`. Schritte ohne Abhängigkeiten starten sofort; Schritte mit mehreren Abhängigkeiten synchronisieren sich an einer **Join-Barriere** (Start erst, wenn alle Vorgänger erfolgreich beendet sind).
+
+### 4 Schritt-Typen (`WorkflowStepType`)
+1. **`approval` (Genehmigung):**
+   * Freigabe durch Rolle, festen Benutzer oder dynamischen CMDB-Dataowner.
+   * Optionale Auto-Approval-Regel.
+2. **`sub_request` (Unterauftrag / Child-Ticket):**
+   * Erzeugt automatisch ein neues Child-Ticket (`master_ticket_id = parent_ticket_id`) auf Basis einer ausgewählten Service-Katalog-Vorlage.
+   * Gilt als abgeschlossen, sobald das Child-Ticket den Status `RESOLVED` oder `CLOSED` erreicht (`WorkflowChildTicketListener`).
+3. **`subtask` (Teilaufgabe / Checkliste):**
+   * Erzeugt eine Teilaufgabe in `ticket_subtasks` für ein bestimmtes Team.
+   * Gilt als abgeschlossen, sobald die Aufgabe erledigt (`is_completed = true`) wird (`TicketService::toggleSubtask`).
+4. **`webhook` (Automatisierte Aktion):**
+   * Führt automatisierte System-Aktionen aus (z. B. User-Provisioning, API-Aufrufe) und schließt sofort oder asynchron ab.
+
+### Fehler- & Abbruchbehandlung (Rejection Handling)
+* Bei Ablehnung einer Genehmigung oder Fehlschlag eines Schritts wird der Schritt auf `FAILED` gesetzt.
+* Alle noch wartenden Folgeschritte (`WAITING`) werden auf `ABORTED` gesetzt.
+* Der Workflow wird angehalten (`isWorkflowBlockedOrAborted = true`), und auf der Ticket-Detailseite wird ein deutliches Warnbanner eingeblendet.
+* Der Bearbeiter (Staff/Agent) entscheidet manuell über das weitere Vorgehen.
+
+### Sichtbarkeitsmaskierung für Melder (Transparenz & Datenschutz)
+* Über `is_visible_to_requester: bool` (Standard: `true`) kann die Sichtbarkeit für jeden Schritt gesteuert werden.
+* Für Melder (Requester):
+  * Bei `is_visible_to_requester = false` wird der Schritt neutral als *„Ausgeblendeter interner Prozessschritt“* bzw. bei Unteraufträgen als *„Wartet auf internen Unterauftrag (Details ausgeblendet)“* dargestellt.
+* Für Bearbeiter (Staff/Agent):
+  * Volle Transparenz über alle Schritte, technische Keys, DAG-Abhängigkeiten, Child-Ticket-Links und interne Genehmigungen.
+
+### Validierung & Tests
+* `WorkflowStepDefinitionDto::validateDag($steps)`: Tiefensuche (DFS) zur Erkennung direkter und indirekter Zyklen sowie Validierung von Vorgänger-Referenzen.
+* Unit-Test-Suite: `tests/Unit/ComplexWorkflowOrchestrationTest.php` (27 Assertions) deckt DAG-Zykluserkennung, parallele Fork-Join-Synchronisation, Child-Ticket-Event-Kopplung, Rejection-Abbruch und Melder-Sichtbarkeitsmaskierung vollständig ab.
+* Datenbank-Migration: `database/migrations/mysql/028_complex_workflows_and_orchestration.sql` (sowie PostgreSQL & SQL Server).
+

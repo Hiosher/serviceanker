@@ -59,6 +59,7 @@ final readonly class TicketController
         private ?TicketTransferService $ticketTransferService = null,
         private ?StatusPageService $statusPageService = null,
         private ?TicketEmailService $ticketEmailService = null,
+        private ?\App\Repositories\TicketRepository $ticketRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -360,6 +361,20 @@ final readonly class TicketController
             }
         }
 
+        $workflowSteps = $this->approvalService->getWorkflowStepsForTicket($ticketId);
+        $isWorkflowBlocked = $this->approvalService->isWorkflowBlockedOrAborted($ticketId);
+        $childTickets = [];
+        if ($this->ticketRepository !== null) {
+            foreach ($workflowSteps as $ws) {
+                if ($ws->stepType === \App\Enums\WorkflowStepType::SUB_REQUEST && $ws->linkedEntityId !== null) {
+                    $cTick = $this->ticketRepository->findById($ws->linkedEntityId);
+                    if ($cTick !== null) {
+                        $childTickets[$ws->linkedEntityId] = $cTick;
+                    }
+                }
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'              => $details['ticket'],
@@ -372,6 +387,9 @@ final readonly class TicketController
             'subtasks'            => $details['subtasks'],
             'assignableStaff'     => $assignableStaff,
             'approvals'           => $approvals,
+            'workflowSteps'       => $workflowSteps,
+            'isWorkflowBlocked'   => $isWorkflowBlocked,
+            'childTickets'        => $childTickets,
             'linkedAssets'        => $linkedAssets,
             'currentRole'         => $role,
             'impacts'             => Impact::cases(),

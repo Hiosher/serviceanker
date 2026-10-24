@@ -1,16 +1,19 @@
 <?php
-/**
- * @var bool $isEdit
- * @var \App\Models\ServiceCatalogItem|null $item
- * @var \App\Enums\TicketType $defaultType
- * @var list<\App\Enums\Impact> $impacts
- * @var list<\App\Enums\Urgency> $urgencies
- * @var list<string> $categories
- * @var list<\App\Enums\CustomFieldType> $customFieldTypes
- */
+use App\Enums\CustomFieldType;
 use App\Enums\Impact;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
+use App\Models\ServiceCatalogItem;
+
+/**
+ * @var bool $isEdit
+ * @var ServiceCatalogItem|null $item
+ * @var TicketType $defaultType
+ * @var list<Impact> $impacts
+ * @var list<Urgency> $urgencies
+ * @var list<string> $categories
+ * @var list<CustomFieldType> $customFieldTypes
+ */
 
 $currentType = $item?->templateType ?? $defaultType;
 $currentImpact = $item?->defaultImpact ?? Impact::LOW;
@@ -356,13 +359,16 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
     </div>
 </template>
 
-<!-- Template für Genehmigungsschritte (F-015) -->
+<!-- Template für Workflow- & Genehmigungsschritte (F-015 DAG Workflow Engine) -->
 <template id="workflow-step-template">
     <div class="step-row card" style="padding:1rem;background:#fff;border:1px solid #cbd5e1;border-radius:6px;position:relative;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
-            <span class="step-index-badge text-mono" style="font-size:0.8rem;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;font-weight:600;">
-                Schritt #1
-            </span>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+                <span class="step-index-badge text-mono" style="font-size:0.8rem;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:4px;font-weight:600;">
+                    Schritt #1
+                </span>
+                <span class="step-type-badge badge badge-neutral" style="font-size:0.75rem;">Genehmigung</span>
+            </div>
             <button type="button" class="btn btn-sm btn-ghost text-danger delete-step-btn" title="Schritt entfernen" style="padding:2px 6px;">
                 Entfernen
             </button>
@@ -370,44 +376,119 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
 
         <div class="grid-two-col">
             <div class="form-group mb-sm">
-                <label>Bezeichnung des Schritts *</label>
-                <input type="text" class="form-control form-control-sm step-name" required placeholder="z.B. Fachbereichsgenehmigung oder Dataowner-Freigabe">
-            </div>
-            <div class="form-group mb-sm">
-                <label>Genehmiger-Quelle *</label>
-                <select class="form-control form-control-sm step-approver-source">
-                    <option value="role">Rolle (RBAC)</option>
-                    <option value="ci_owner">CI-Dataowner aus CMDB</option>
-                    <option value="user">Fester Benutzer (ID)</option>
+                <label>Schritt-Typ *</label>
+                <select class="form-control form-control-sm step-type">
+                    <option value="approval">Genehmigung (Approval)</option>
+                    <option value="sub_request">Unterauftrag (Child-Ticket)</option>
+                    <option value="subtask">Teilaufgabe (Checkliste)</option>
+                    <option value="webhook">Automatisierte Aktion (Webhook)</option>
                 </select>
             </div>
-        </div>
-
-        <div class="step-role-config grid-two-col">
             <div class="form-group mb-sm">
-                <label>Rollen-Kürzel (Slug) *</label>
-                <input type="text" class="form-control form-control-sm step-role-slug" placeholder="z.B. teamlead, approver, admin" value="approver">
+                <label>Technischer Key (Schritt-ID) *</label>
+                <input type="text" class="form-control form-control-sm step-key" required placeholder="z.B. manager_approval">
             </div>
         </div>
 
-        <div class="step-ci-config grid-two-col" style="display:none;">
-            <div class="form-group mb-sm">
-                <label>Quell-CI-Feldname (Formularfeld) *</label>
-                <input type="text" class="form-control form-control-sm step-source-ci-field" placeholder="z.B. target_ci">
+        <div class="form-group mb-sm">
+            <label>Bezeichnung des Schritts *</label>
+            <input type="text" class="form-control form-control-sm step-name" required placeholder="z.B. Fachbereichsgenehmigung oder Hardware-Bereitstellung">
+        </div>
+
+        <!-- 1. Konfiguration für Genehmigungen (approval) -->
+        <div class="step-type-config-approval">
+            <div class="grid-two-col">
+                <div class="form-group mb-sm">
+                    <label>Genehmiger-Quelle *</label>
+                    <select class="form-control form-control-sm step-approver-source">
+                        <option value="role">Rolle (RBAC)</option>
+                        <option value="ci_owner">CI-Dataowner aus CMDB</option>
+                        <option value="user">Fester Benutzer (ID)</option>
+                    </select>
+                </div>
+                <div class="step-role-config form-group mb-sm">
+                    <label>Rollen-Kürzel (Slug) *</label>
+                    <input type="text" class="form-control form-control-sm step-role-slug" placeholder="z.B. teamlead, approver, admin" value="approver">
+                </div>
+                <div class="step-ci-config form-group mb-sm" style="display:none;">
+                    <label>Quell-CI-Feldname (Formularfeld) *</label>
+                    <input type="text" class="form-control form-control-sm step-source-ci-field" placeholder="z.B. target_ci">
+                </div>
+                <div class="step-user-config form-group mb-sm" style="display:none;">
+                    <label>Benutzer-ID *</label>
+                    <input type="number" class="form-control form-control-sm step-user-id" placeholder="z.B. 42">
+                </div>
+            </div>
+
+            <div class="mb-sm">
+                <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
+                    <input type="checkbox" class="step-auto-approve" value="1">
+                    <span>Automatisch genehmigen, wenn Antragsteller selbst Genehmiger/Dataowner ist</span>
+                </label>
             </div>
         </div>
 
-        <div class="step-user-config grid-two-col" style="display:none;">
-            <div class="form-group mb-sm">
-                <label>Benutzer-ID *</label>
-                <input type="number" class="form-control form-control-sm step-user-id" placeholder="z.B. 42">
+        <!-- 2. Konfiguration für Unteraufträge (sub_request) -->
+        <div class="step-type-config-subrequest" style="display:none;">
+            <div class="grid-two-col">
+                <div class="form-group mb-sm">
+                    <label>Katalog-Vorlage für Unterauftrag *</label>
+                    <select class="form-control form-control-sm step-subrequest-template">
+                        <option value="">– Vorlage wählen –</option>
+                        <?php if (!empty($allTemplates)): ?>
+                            <?php foreach ($allTemplates as $tpl): ?>
+                                <option value="<?= e($tpl->id) ?>"><?= e($tpl->name) ?> (<?= e($tpl->templateType->label()) ?>)</option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-sm">
+                    <label>Titel-Muster (optional)</label>
+                    <input type="text" class="form-control form-control-sm step-subrequest-title" placeholder="z.B. Hardwarebeschaffung für neuen Mitarbeiter">
+                </div>
             </div>
         </div>
 
+        <!-- 3. Konfiguration für Checklisten-Teilaufgaben (subtask) -->
+        <div class="step-type-config-subtask" style="display:none;">
+            <div class="grid-two-col">
+                <div class="form-group mb-sm">
+                    <label>Titel der Teilaufgabe *</label>
+                    <input type="text" class="form-control form-control-sm step-subtask-title" placeholder="z.B. Gerät im Lager kommissionieren">
+                </div>
+                <div class="form-group mb-sm">
+                    <label>Zuständiges Team (Gruppe) *</label>
+                    <input type="text" class="form-control form-control-sm step-subtask-group" placeholder="z.B. Desktop Support, Netzwerk">
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Konfiguration für Webhooks (webhook) -->
+        <div class="step-type-config-webhook" style="display:none;">
+            <div class="grid-two-col">
+                <div class="form-group mb-sm">
+                    <label>Event-Name / Aktion *</label>
+                    <input type="text" class="form-control form-control-sm step-webhook-event" placeholder="z.B. workflow.provision_user">
+                </div>
+            </div>
+        </div>
+
+        <!-- Abhängigkeiten (DAG Fork-Join) -->
+        <div class="step-depends-box mb-sm" style="background:#f8fafc;padding:0.6rem 0.75rem;border-radius:4px;border:1px solid #e2e8f0;">
+            <div style="font-size:0.8rem;font-weight:600;margin-bottom:0.35rem;">
+                Voraussetzungen (Startet erst, wenn alle markierten Schritte abgeschlossen sind):
+            </div>
+            <div class="step-depends-list" style="display:flex;flex-wrap:wrap;gap:0.75rem;font-size:0.8rem;"></div>
+            <div class="step-depends-empty text-muted" style="font-size:0.75rem;">
+                Keine vorherigen Schritte vorhanden (Startschritt – startet sofort).
+            </div>
+        </div>
+
+        <!-- Sichtbarkeit für Ticket-Ersteller -->
         <div class="mb-sm">
             <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
-                <input type="checkbox" class="step-auto-approve" value="1">
-                <span>Automatisch genehmigen, wenn Antragsteller selbst Genehmiger/Dataowner ist</span>
+                <input type="checkbox" class="step-visible-requester" value="1" checked>
+                <span>Für Ticket-Ersteller (Melder) sichtbar (Transparenz)</span>
             </label>
         </div>
 
@@ -711,8 +792,39 @@ function renderWorkflowSteps() {
         const row = clone.querySelector('.step-row');
 
         step.step_number = index + 1;
+        step.step_key = step.step_key || `step_${index + 1}`;
+        step.step_type = step.step_type || 'approval';
+        if (!Array.isArray(step.depends_on)) {
+            step.depends_on = [];
+        }
+        if (step.is_visible_to_requester === undefined) {
+            step.is_visible_to_requester = true;
+        }
+
         row.querySelector('.step-index-badge').textContent = `Schritt #${index + 1}`;
+        row.querySelector('.step-key').value = step.step_key;
+        row.querySelector('.step-type').value = step.step_type;
         row.querySelector('.step-name').value = step.name || `Schritt ${index + 1}`;
+        row.querySelector('.step-visible-requester').checked = !!step.is_visible_to_requester;
+
+        // Typ-Spezifische Sichtbarkeiten
+        function updateTypeConfig(type) {
+            row.querySelector('.step-type-config-approval').style.display = type === 'approval' ? 'block' : 'none';
+            row.querySelector('.step-type-config-subrequest').style.display = type === 'sub_request' ? 'block' : 'none';
+            row.querySelector('.step-type-config-subtask').style.display = type === 'subtask' ? 'block' : 'none';
+            row.querySelector('.step-type-config-webhook').style.display = type === 'webhook' ? 'block' : 'none';
+
+            const typeBadges = {
+                'approval': 'Genehmigung',
+                'sub_request': 'Unterauftrag',
+                'subtask': 'Teilaufgabe',
+                'webhook': 'Aktion (Webhook)'
+            };
+            row.querySelector('.step-type-badge').textContent = typeBadges[type] || type;
+        }
+        updateTypeConfig(step.step_type);
+
+        // 1. Approval Config
         row.querySelector('.step-approver-source').value = step.approver_source || 'role';
         row.querySelector('.step-role-slug').value = step.role_slug || 'approver';
         row.querySelector('.step-source-ci-field').value = step.source_ci_field || '';
@@ -724,12 +836,65 @@ function renderWorkflowSteps() {
         const userConfig = row.querySelector('.step-user-config');
 
         function updateSourceConfig(source) {
-            roleConfig.style.display = source === 'role' ? 'grid' : 'none';
-            ciConfig.style.display = source === 'ci_owner' ? 'grid' : 'none';
-            userConfig.style.display = source === 'user' ? 'grid' : 'none';
+            roleConfig.style.display = source === 'role' ? 'block' : 'none';
+            ciConfig.style.display = source === 'ci_owner' ? 'block' : 'none';
+            userConfig.style.display = source === 'user' ? 'block' : 'none';
         }
         updateSourceConfig(step.approver_source || 'role');
 
+        // 2. Sub-Request Config
+        const subReqTpl = row.querySelector('.step-subrequest-template');
+        const subReqTitle = row.querySelector('.step-subrequest-title');
+        if (subReqTpl) subReqTpl.value = step.sub_request_catalog_item_id || '';
+        if (subReqTitle) subReqTitle.value = step.sub_request_title_template || '';
+
+        // 3. Subtask Config
+        const subtaskTitle = row.querySelector('.step-subtask-title');
+        const subtaskGroup = row.querySelector('.step-subtask-group');
+        if (subtaskTitle) subtaskTitle.value = step.subtask_title || '';
+        if (subtaskGroup) subtaskGroup.value = step.subtask_assigned_group || '';
+
+        // 4. Webhook Config
+        const webhookEvent = row.querySelector('.step-webhook-event');
+        if (webhookEvent) webhookEvent.value = step.webhook_event || '';
+
+        // Abhängigkeiten (DAG)
+        const dependsList = row.querySelector('.step-depends-list');
+        const dependsEmpty = row.querySelector('.step-depends-empty');
+        dependsList.innerHTML = '';
+        const otherSteps = workflowSteps.filter((s, i) => i !== index);
+        if (otherSteps.length === 0) {
+            dependsEmpty.style.display = 'block';
+        } else {
+            dependsEmpty.style.display = 'none';
+            otherSteps.forEach(other => {
+                const depKey = other.step_key || `step_${other.step_number}`;
+                const lbl = document.createElement('label');
+                lbl.style.cssText = 'display:inline-flex;align-items:center;gap:0.35rem;cursor:pointer;background:#fff;padding:2px 8px;border:1px solid #cbd5e1;border-radius:4px;';
+
+                const chk = document.createElement('input');
+                chk.type = 'checkbox';
+                chk.value = depKey;
+                chk.checked = Array.isArray(step.depends_on) && step.depends_on.includes(depKey);
+                chk.addEventListener('change', () => {
+                    if (!Array.isArray(step.depends_on)) step.depends_on = [];
+                    if (chk.checked) {
+                        if (!step.depends_on.includes(depKey)) step.depends_on.push(depKey);
+                    } else {
+                        step.depends_on = step.depends_on.filter(k => k !== depKey);
+                    }
+                });
+
+                const span = document.createElement('span');
+                span.textContent = `${other.name || depKey} [${depKey}]`;
+
+                lbl.appendChild(chk);
+                lbl.appendChild(span);
+                dependsList.appendChild(lbl);
+            });
+        }
+
+        // Bedingung
         const condEnabled = row.querySelector('.step-cond-enabled');
         const condGroup = row.querySelector('.step-cond-group');
         const condField = row.querySelector('.step-cond-field');
@@ -744,7 +909,19 @@ function renderWorkflowSteps() {
             condVal.value = step.condition.value !== undefined ? step.condition.value : '';
         }
 
+        // Event-Listeners
+        row.querySelector('.step-key').addEventListener('input', e => {
+            step.step_key = e.target.value.trim();
+        });
+        row.querySelector('.step-type').addEventListener('change', e => {
+            step.step_type = e.target.value;
+            updateTypeConfig(e.target.value);
+        });
         row.querySelector('.step-name').addEventListener('input', e => { step.name = e.target.value; });
+        row.querySelector('.step-visible-requester').addEventListener('change', e => {
+            step.is_visible_to_requester = e.target.checked;
+        });
+
         row.querySelector('.step-approver-source').addEventListener('change', e => {
             step.approver_source = e.target.value;
             updateSourceConfig(e.target.value);
@@ -753,6 +930,26 @@ function renderWorkflowSteps() {
         row.querySelector('.step-source-ci-field').addEventListener('input', e => { step.source_ci_field = e.target.value; });
         row.querySelector('.step-user-id').addEventListener('input', e => { step.user_id = e.target.value ? parseInt(e.target.value, 10) : null; });
         row.querySelector('.step-auto-approve').addEventListener('change', e => { step.auto_approve_if_requester = e.target.checked; });
+
+        if (subReqTpl) {
+            subReqTpl.addEventListener('change', e => {
+                step.sub_request_catalog_item_id = e.target.value ? parseInt(e.target.value, 10) : null;
+            });
+        }
+        if (subReqTitle) {
+            subReqTitle.addEventListener('input', e => {
+                step.sub_request_title_template = e.target.value.trim() !== '' ? e.target.value : null;
+            });
+        }
+        if (subtaskTitle) {
+            subtaskTitle.addEventListener('input', e => { step.subtask_title = e.target.value; });
+        }
+        if (subtaskGroup) {
+            subtaskGroup.addEventListener('input', e => { step.subtask_assigned_group = e.target.value; });
+        }
+        if (webhookEvent) {
+            webhookEvent.addEventListener('input', e => { step.webhook_event = e.target.value; });
+        }
 
         function updateCondition() {
             if (condEnabled.checked) {
@@ -782,15 +979,25 @@ function renderWorkflowSteps() {
 }
 
 function addWorkflowStepRow() {
+    const nextNum = workflowSteps.length + 1;
     workflowSteps.push({
-        step_number: workflowSteps.length + 1,
-        name: `Genehmigungsschritt ${workflowSteps.length + 1}`,
+        step_number: nextNum,
+        step_key: `step_${nextNum}`,
+        name: `Schritt ${nextNum}`,
+        step_type: 'approval',
+        depends_on: [],
+        is_visible_to_requester: true,
         approver_source: 'role',
         role_slug: 'approver',
         source_ci_field: null,
         auto_approve_if_requester: true,
         condition: null,
-        user_id: null
+        user_id: null,
+        sub_request_catalog_item_id: null,
+        sub_request_title_template: null,
+        subtask_assigned_group: 'Desktop Support',
+        subtask_title: `Teilaufgabe ${nextNum}`,
+        webhook_event: 'workflow.action'
     });
     renderWorkflowSteps();
 }

@@ -1,17 +1,41 @@
 <?php
-/**
- * @var \App\Models\Ticket $ticket
- * @var ?\App\Models\ServiceCatalogItem $catalogItem
- * @var list<\App\Models\TicketComment> $comments
- * @var list<\App\Models\TicketAttachment> $attachments
- * @var list<\App\Enums\TicketStatus> $allowedNextStatuses
- * @var list<\App\Models\User> $assignableStaff
- * @var \App\Enums\UserRole $currentRole
- * @var list<\App\Models\ServiceCenter> $serviceCenters
- */
+use App\DTOs\SlaMetricsDto;
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Models\ServiceCatalogItem;
+use App\Models\ServiceCenter;
+use App\Models\SlaPause;
+use App\Models\Ticket;
+use App\Models\TicketApproval;
+use App\Models\TicketAttachment;
+use App\Models\TicketComment;
+use App\Models\TicketSubtask;
+use App\Models\TicketWorkflowStep;
+use App\Models\User;
 
-$serviceCenters = $serviceCenters ?? [];
+/**
+ * @var Ticket $ticket
+ * @var ?ServiceCatalogItem $catalogItem
+ * @var list<TicketComment> $comments
+ * @var list<TicketAttachment> $attachments
+ * @var list<TicketStatus> $allowedNextStatuses
+ * @var list<User> $assignableStaff
+ * @var UserRole $currentRole
+ * @var list<ServiceCenter> $serviceCenters
+ * @var ?SlaMetricsDto $slaMetrics
+ * @var list<SlaPause> $slaPauses
+ * @var list<TicketSubtask> $subtasks
+ * @var list<TicketApproval> $approvals
+ * @var list<TicketWorkflowStep> $workflowSteps
+ * @var bool $isWorkflowBlocked
+ * @var array<int, Ticket> $childTickets
+ */
+
+$serviceCenters    = $serviceCenters ?? [];
+$workflowSteps     = $workflowSteps ?? [];
+$isWorkflowBlocked = $isWorkflowBlocked ?? false;
+$childTickets      = $childTickets ?? [];
+$approvals         = $approvals ?? [];
 
 $schemaFieldLabels = [];
 if ($catalogItem !== null) {
@@ -108,6 +132,240 @@ if ($catalogItem !== null) {
                     </div>
                 <?php endif; ?>
             </section>
+
+            <?php if (!empty($workflowSteps) || !empty($approvals)): ?>
+                <?php
+                $approvalsById = [];
+                if (!empty($approvals)) {
+                    foreach ($approvals as $appr) {
+                        $approvalsById[$appr->id] = $appr;
+                    }
+                }
+                $subtasksById = [];
+                if (!empty($subtasks)) {
+                    foreach ($subtasks as $st) {
+                        $subtasksById[$st->id] = $st;
+                    }
+                }
+                $isStaffViewer = $currentRole->isStaff();
+                $currentUserId = (int) \App\Core\Session::get('user_id', 0);
+                $currentUserRoleSlug = (string) \App\Core\Session::get('role_slug', '');
+                ?>
+                <section class="card">
+                    <div class="card-header flex-between" style="align-items:center;">
+                        <div style="display:flex;align-items:center;gap:0.5rem;">
+                            <?= svg_icon('git-branch', ['class' => 'icon text-primary', 'style' => 'width:18px;height:18px;']) ?>
+                            <h2 style="margin:0;font-size:1.1rem;">Workflow &amp; Prozessschritte</h2>
+                        </div>
+                        <?php if ($isWorkflowBlocked): ?>
+                            <span class="badge badge-danger">
+                                <?= svg_icon('warning', ['class' => 'icon']) ?> Angehalten / Blockiert
+                            </span>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ($isWorkflowBlocked): ?>
+                        <div class="alert alert-danger" style="margin:0.75rem 1rem 0;display:flex;align-items:flex-start;gap:0.75rem;">
+                            <?= svg_icon('warning', ['class' => 'icon text-danger', 'style' => 'width:20px;height:20px;margin-top:2px;flex-shrink:0;']) ?>
+                            <div>
+                                <strong>Workflow unterbrochen:</strong> Ein Prozessschritt wurde abgelehnt oder konnte nicht ausgeführt werden. Folgeprozesse sind gestoppt.
+                                <?php if ($isStaffViewer): ?>
+                                    Die manuelle Weiterbearbeitung oder Klärung durch das Support-Team ist erforderlich.
+                                <?php else: ?>
+                                    Das Support-Team wurde benachrichtigt und prüft die Anfrage.
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <div style="padding:1rem;display:flex;flex-direction:column;gap:0.85rem;">
+                        <?php if (!empty($workflowSteps)): ?>
+                            <?php foreach ($workflowSteps as $ws): ?>
+                                <?php
+                                $canViewDetails = $isStaffViewer || $ws->isVisibleToRequester;
+                                $stepType = $ws->stepType;
+                                ?>
+                                <div class="card" style="padding:0.85rem 1rem;background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-color);border-radius:6px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
+                                        <div style="flex:1;min-width:240px;">
+                                            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
+                                                <?php if ($canViewDetails): ?>
+                                                    <span class="badge <?= e($stepType->badgeClass()) ?>" style="display:inline-flex;align-items:center;gap:0.3rem;">
+                                                        <?= svg_icon($stepType->iconName(), ['class' => 'icon', 'style' => 'width:14px;height:14px;']) ?>
+                                                        <?= e($stepType->label()) ?>
+                                                    </span>
+                                                    <strong style="font-size:0.95rem;"><?= e($ws->name) ?></strong>
+                                                    <?php if ($isStaffViewer): ?>
+                                                        <code class="text-muted" style="font-size:0.75rem;">[<?= e($ws->stepKey) ?>]</code>
+                                                        <?php if (!$ws->isVisibleToRequester): ?>
+                                                            <span class="badge badge-neutral" title="Für Melder ausgeblendet" style="font-size:0.75rem;">
+                                                                <?= svg_icon('eye', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Nur intern
+                                                            </span>
+                                                        <?php endif; ?>
+                                                    <?php endif; ?>
+                                                <?php else: ?>
+                                                    <?php if ($stepType === \App\Enums\WorkflowStepType::SUB_REQUEST): ?>
+                                                        <span class="badge badge-primary">
+                                                            <?= svg_icon('ticket', ['class' => 'icon', 'style' => 'width:14px;height:14px;']) ?> Unterauftrag
+                                                        </span>
+                                                        <em>Wartet auf internen Unterauftrag (Details ausgeblendet)</em>
+                                                    <?php else: ?>
+                                                        <em>Ausgeblendeter interner Prozessschritt</em>
+                                                    <?php endif; ?>
+                                                <?php endif; ?>
+                                            </div>
+
+                                            <?php if ($canViewDetails): ?>
+                                                <!-- Typ-spezifische Details -->
+                                                <?php if ($stepType === \App\Enums\WorkflowStepType::APPROVAL): ?>
+                                                    <?php
+                                                    $appr = $ws->linkedEntityId !== null ? ($approvalsById[$ws->linkedEntityId] ?? null) : null;
+                                                    ?>
+                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                        <?php if ($appr !== null): ?>
+                                                            Genehmiger: <strong><?= e($appr->approverName ?? ($appr->roleSlug ? "Rolle {$appr->roleSlug}" : 'Dataowner')) ?></strong>
+                                                            <?php if ($appr->comment !== null && $appr->comment !== ''): ?>
+                                                                <div style="margin-top:0.25rem;font-style:italic;">
+                                                                    &bdquo;<?= e($appr->comment) ?>&ldquo;
+                                                                </div>
+                                                            <?php endif; ?>
+                                                            <?php if ($appr->decidedAt !== null): ?>
+                                                                <span style="font-size:0.75rem;"> &bull; Entschieden am <?= e(\App\Core\View::formatLocal($appr->decidedAt, 'd.m.Y H:i')) ?></span>
+                                                            <?php endif; ?>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php elseif ($stepType === \App\Enums\WorkflowStepType::SUB_REQUEST): ?>
+                                                    <?php
+                                                    $cTicket = $ws->linkedEntityId !== null ? ($childTickets[$ws->linkedEntityId] ?? null) : null;
+                                                    ?>
+                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                        <?php if ($cTicket !== null): ?>
+                                                            Verknüpftes Ticket:
+                                                            <a href="/tickets/<?= e($cTicket->id) ?>" class="text-mono" style="font-weight:600;">
+                                                                #<?= e($cTicket->ticketNumber) ?>: <?= e($cTicket->title) ?>
+                                                            </a>
+                                                            <span class="badge <?= e($cTicket->status->badgeClass()) ?>" style="margin-left:0.35rem;">
+                                                                <?= e($cTicket->status->label()) ?>
+                                                            </span>
+                                                        <?php else: ?>
+                                                            <span>Unterauftrag wird initialisiert...</span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php elseif ($stepType === \App\Enums\WorkflowStepType::SUBTASK): ?>
+                                                    <?php
+                                                    $subt = $ws->linkedEntityId !== null ? ($subtasksById[$ws->linkedEntityId] ?? null) : null;
+                                                    ?>
+                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                        <?php if ($subt !== null): ?>
+                                                            Zuständiges Team: <strong><?= e($subt->assignedGroup) ?></strong>
+                                                            <?php if ($subt->isCompleted): ?>
+                                                                &bull; <span class="text-success"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Erledigt<?= $subt->completedByUserName ? ' von ' . e($subt->completedByUserName) : '' ?></span>
+                                                            <?php endif; ?>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php elseif ($stepType === \App\Enums\WorkflowStepType::WEBHOOK): ?>
+                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                        Aktion: <code><?= e($ws->config['webhook_event'] ?? 'system_action') ?></code>
+                                                        <?php if ($ws->errorMessage !== null && $ws->errorMessage !== ''): ?>
+                                                            <div class="text-danger" style="margin-top:0.25rem;">
+                                                                <?= svg_icon('warning', ['class' => 'icon text-danger']) ?> <?= e($ws->errorMessage) ?>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php endif; ?>
+
+                                                <?php if ($isStaffViewer && !empty($ws->dependsOn)): ?>
+                                                    <div style="font-size:0.75rem;color:var(--text-muted, #94a3b8);margin-top:0.25rem;">
+                                                        Voraussetzung: Wartet auf <code><?= e(implode(', ', $ws->dependsOn)) ?></code>
+                                                    </div>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:0.35rem;">
+                                            <span class="badge <?= e($ws->status->badgeClass()) ?>" style="font-size:0.85rem;">
+                                                <?= e($ws->status->label()) ?>
+                                            </span>
+                                            <?php if ($ws->completedAt !== null): ?>
+                                                <small class="text-muted" style="font-size:0.75rem;">
+                                                    <?= e(\App\Core\View::formatLocal($ws->completedAt, 'd.m. H:i')) ?>
+                                                </small>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+
+                                    <!-- Freigabe-Aktion für berechtigte Benutzer -->
+                                    <?php if ($stepType === \App\Enums\WorkflowStepType::APPROVAL && $ws->status === \App\Enums\WorkflowStepStatus::IN_PROGRESS && $ws->linkedEntityId !== null): ?>
+                                        <?php
+                                        $linkedAppr = $approvalsById[$ws->linkedEntityId] ?? null;
+                                        $canDecide = false;
+                                        if ($linkedAppr !== null && $linkedAppr->status === \App\Enums\ApprovalStatus::PENDING) {
+                                            if ($currentRole->isAdmin()) {
+                                                $canDecide = true;
+                                            } elseif ($linkedAppr->approverId !== null && $linkedAppr->approverId === $currentUserId) {
+                                                $canDecide = true;
+                                            } elseif ($linkedAppr->roleSlug !== '' && ($currentUserRoleSlug === $linkedAppr->roleSlug || $currentRole->isStaff())) {
+                                                $canDecide = true;
+                                            }
+                                        }
+                                        ?>
+                                        <?php if ($canDecide && $linkedAppr !== null): ?>
+                                            <hr style="border:0;border-top:1px dashed var(--border-color);margin:0.75rem 0;">
+                                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.5rem;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="approval_id" value="<?= e($linkedAppr->id) ?>">
+                                                <div class="form-group mb-sm">
+                                                    <label style="font-size:0.8rem;font-weight:600;">Entscheidungskommentar / Begründung (optional bei Freigabe, empfohlen bei Ablehnung):</label>
+                                                    <textarea name="comment" rows="2" class="form-control form-control-sm" placeholder="Begründung eingeben..."></textarea>
+                                                </div>
+                                                <div style="display:flex;gap:0.5rem;">
+                                                    <button type="submit" name="decision" value="approved" class="btn btn-sm btn-success" style="background:#16a34a;color:#fff;border:none;">
+                                                        <?= svg_icon('check', ['class' => 'icon']) ?> Genehmigen
+                                                    </button>
+                                                    <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">
+                                                        <?= svg_icon('x', ['class' => 'icon']) ?> Ablehnen
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php elseif (!empty($approvals)): ?>
+                            <!-- Fallback für klassische Tickets ohne Workflow-Engine -->
+                            <?php foreach ($approvals as $appr): ?>
+                                <div class="card" style="padding:0.75rem 1rem;background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-color);border-radius:6px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                                        <div>
+                                            <strong>Schritt #<?= e($appr->stepNumber) ?>: Genehmigung</strong>
+                                            <div style="font-size:0.85rem;color:var(--text-muted);">
+                                                Genehmiger: <?= e($appr->approverName ?? ($appr->roleSlug ? "Rolle {$appr->roleSlug}" : 'Dataowner')) ?>
+                                                <?php if ($appr->comment): ?>
+                                                    &bull; <em>&bdquo;<?= e($appr->comment) ?>&ldquo;</em>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <span class="badge <?= e($appr->status->badgeClass()) ?>"><?= e($appr->status->label()) ?></span>
+                                        </div>
+                                    </div>
+                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && ($currentRole->isAdmin() || $currentRole->isStaff() || ($appr->approverId && $appr->approverId === $currentUserId))): ?>
+                                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.75rem;display:flex;gap:0.5rem;align-items:flex-end;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">
+                                            <div style="flex:1;">
+                                                <input type="text" name="comment" class="form-control form-control-sm" placeholder="Kommentar / Begründung...">
+                                            </div>
+                                            <button type="submit" name="decision" value="approved" class="btn btn-sm btn-success" style="background:#16a34a;color:#fff;border:none;">Genehmigen</button>
+                                            <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">Ablehnen</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </section>
+            <?php endif; ?>
 
             <!-- Kommunikations-Stream: Öffentliche Kundenkommunikation vs. Interne Agenten-Notizen -->
             <section class="card">

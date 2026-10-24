@@ -749,6 +749,10 @@ final readonly class TicketService
             ));
 
             $this->pdo->commit();
+
+            if ($newCompletedState && $this->approvalWorkflowService !== null) {
+                $this->approvalWorkflowService->handleStepCompletion('ticket_subtask', $subtask->id);
+            }
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

@@ -6,6 +6,7 @@ namespace App\Core;
 use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\Listeners\CloseChildTicketsListener;
+use App\Events\Listeners\WorkflowChildTicketListener;
 use App\Events\Listeners\IrmTicketApprovalListener;
 use App\Events\Listeners\PauseSlaOnPendingListener;
 use App\Events\Listeners\QueueCsatFeedbackListener;
@@ -45,6 +46,7 @@ final class EventDispatcher
 
         $dispatcher->listen(TicketStatusChangedEvent::class, PauseSlaOnPendingListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, CloseChildTicketsListener::class);
+        $dispatcher->listen(TicketStatusChangedEvent::class, WorkflowChildTicketListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, QueueCsatFeedbackListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, QueueNotificationMailListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, QueueWebhookEventListener::class);

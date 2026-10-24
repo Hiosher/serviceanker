@@ -39,7 +39,9 @@ use App\Services\CmdbService;
 use App\Services\KnowledgeBaseService;
 use DateTimeImmutable;
 use PDO;
+use PDOStatement;
 use ReflectionClass;
+use ReflectionNamedType;
 use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
@@ -53,6 +55,14 @@ if (!class_exists(MockPdo::class)) {
         public function commit(): bool { return true; }
         public function rollBack(): bool { return true; }
         public function inTransaction(): bool { return false; }
+        public function lastInsertId(?string $name = null): string { return '1'; }
+        public function prepare(string $query, array $options = []): PDOStatement|false
+        {
+            return new class extends PDOStatement {
+                public function execute(?array $params = null): bool { return true; }
+                public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed { return false; }
+            };
+        }
     }
 }
 
@@ -452,25 +462,30 @@ final class Milestone4Test
     {
         $kbRef = new ReflectionClass(\App\Controllers\KnowledgeBaseController::class);
         $showParams = $kbRef->getMethod('show')->getParameters();
-        $this->assertSame('string', $showParams[1]->getType()?->getName(), 'KnowledgeBaseController::show 2nd param must be string');
+        $t1 = $showParams[1]->getType();
+        $this->assertSame('string', $t1 instanceof ReflectionNamedType ? $t1->getName() : (string) $t1, 'KnowledgeBaseController::show 2nd param must be string');
 
         $helpfulParams = $kbRef->getMethod('helpful')->getParameters();
-        $this->assertSame('string', $helpfulParams[1]->getType()?->getName(), 'KnowledgeBaseController::helpful 2nd param must be string');
+        $t2 = $helpfulParams[1]->getType();
+        $this->assertSame('string', $t2 instanceof ReflectionNamedType ? $t2->getName() : (string) $t2, 'KnowledgeBaseController::helpful 2nd param must be string');
 
         $cmdbRef = new ReflectionClass(\App\Controllers\CmdbController::class);
         $cmdbShowParams = $cmdbRef->getMethod('show')->getParameters();
-        $this->assertSame('string', $cmdbShowParams[1]->getType()?->getName(), 'CmdbController::show 2nd param must be string');
+        $t3 = $cmdbShowParams[1]->getType();
+        $this->assertSame('string', $t3 instanceof ReflectionNamedType ? $t3->getName() : (string) $t3, 'CmdbController::show 2nd param must be string');
 
         $cmdbUpdateParams = $cmdbRef->getMethod('updateStatus')->getParameters();
-        $this->assertSame('string', $cmdbUpdateParams[1]->getType()?->getName(), 'CmdbController::updateStatus 2nd param must be string');
+        $t4 = $cmdbUpdateParams[1]->getType();
+        $this->assertSame('string', $t4 instanceof ReflectionNamedType ? $t4->getName() : (string) $t4, 'CmdbController::updateStatus 2nd param must be string');
 
         $cmdbRelParams = $cmdbRef->getMethod('addRelationship')->getParameters();
-        $this->assertSame('string', $cmdbRelParams[1]->getType()?->getName(), 'CmdbController::addRelationship 2nd param must be string');
+        $t5 = $cmdbRelParams[1]->getType();
+        $this->assertSame('string', $t5 instanceof ReflectionNamedType ? $t5->getName() : (string) $t5, 'CmdbController::addRelationship 2nd param must be string');
     }
 
     private function testCmdbRepositoryPreparedStatementIntegrity(): void
     {
-        $stmtClass = new class('dummy') extends \PDOStatement {
+        $stmtClass = new class('dummy') extends PDOStatement {
             public string $boundSql = '';
             public array $boundParams = [];
             public function __construct(string $sql = '') {
@@ -494,14 +509,14 @@ final class Milestone4Test
                 }
                 return true;
             }
-            public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed {
+            public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed {
                 return false;
             }
         };
 
-        $pdo = new class($stmtClass) extends \PDO {
+        $pdo = new class($stmtClass) extends PDO {
             public function __construct(private object $templateStmt) {}
-            public function prepare(string $query, array $options = []): \PDOStatement {
+            public function prepare(string $query, array $options = []): PDOStatement {
                 $cls = get_class($this->templateStmt);
                 return new $cls($query);
             }

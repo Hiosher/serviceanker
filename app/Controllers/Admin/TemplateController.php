@@ -71,6 +71,7 @@ final readonly class TemplateController
         $defaultTypeRaw = (string) $request->input('type', TicketType::SERVICE_REQUEST->value);
         $defaultType = TicketType::tryFrom($defaultTypeRaw) ?? TicketType::SERVICE_REQUEST;
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $allTemplates = $this->templateService->listTemplatesForAdmin();
 
         View::render('admin/templates/form', [
             'pageTitle'        => 'Neue Ticket-Vorlage anlegen – ServiceAnker ITSM',
@@ -82,6 +83,7 @@ final readonly class TemplateController
             'categories'       => $this->templateService->listCategories(),
             'customFieldTypes' => CustomFieldType::cases(),
             'serviceCenters'   => $serviceCenters,
+            'allTemplates'     => $allTemplates,
         ]);
     }
 
@@ -115,6 +117,7 @@ final readonly class TemplateController
         try {
             $item = $this->templateService->getTemplateById($templateId);
             $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+            $allTemplates = $this->templateService->listTemplatesForAdmin();
 
             View::render('admin/templates/form', [
                 'pageTitle'        => "Vorlage bearbeiten: {$item->name} – ServiceAnker ITSM",
@@ -126,6 +129,7 @@ final readonly class TemplateController
                 'categories'       => $this->templateService->listCategories(),
                 'customFieldTypes' => CustomFieldType::cases(),
                 'serviceCenters'   => $serviceCenters,
+                'allTemplates'     => $allTemplates,
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());

@@ -81,6 +81,7 @@ final class DatabaseMigrationService
         'irm_provisioning_queue',
         'irm_certification_campaigns',
         'irm_certification_items',
+        'ticket_workflow_steps',
     ];
 
     public function __construct(

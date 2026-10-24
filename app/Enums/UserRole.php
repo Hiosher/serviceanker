@@ -31,6 +31,11 @@ enum UserRole: string
         return $this === self::REVISOR;
     }
 
+    public function isAdmin(): bool
+    {
+        return $this === self::ADMIN;
+    }
+
     public function isStaff(): bool
     {
         return match ($this) {
