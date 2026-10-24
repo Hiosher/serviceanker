@@ -5,7 +5,7 @@
 * **Verwandte Features:** F-004 (Rollen & Rechte), F-010 (Asset Tracking & CMDB), F-014 (IRM / IGA)
 
 ---
-
+ 
 ## 1. Fachliche Zielsetzung & User Stories
 
 ### Problemstellung / Motivation
