@@ -19,6 +19,11 @@ final readonly class UploadedFileDto
             && $this->sizeBytes > 0;
     }
 
+    public function isValid(): bool
+    {
+        return $this->isValidUpload();
+    }
+
     public function isEmptyUpload(): bool
     {
         return $this->errorCode === UPLOAD_ERR_NO_FILE || $this->originalName === '';

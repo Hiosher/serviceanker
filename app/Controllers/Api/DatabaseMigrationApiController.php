@@ -129,8 +129,8 @@ final class DatabaseMigrationApiController
     {
         Response::jsonSuccess([
             'active_driver'    => Database::getDriver(),
-            'host'             => Env::get('DB_HOST', '127.0.0.1'),
-            'database'         => Env::get('DB_DATABASE', 'serviceanker'),
+            'host'             => DatabaseMigrationService::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
+            'database'         => DatabaseMigrationService::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
             'maintenance_mode' => $this->migrationService->isMaintenanceMode(),
             'maintenance_info' => $this->migrationService->getMaintenanceDetails(),
             'transfer_tables'  => $this->migrationService->getTableTransferOrder(),

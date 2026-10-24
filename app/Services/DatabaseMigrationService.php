@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Core\DatabaseConnection;
+use App\Core\Env;
 use App\DTOs\RecordAuditLogDto;
 use PDO;
 use RuntimeException;
@@ -99,6 +101,116 @@ final class DatabaseMigrationService
     public function testConnection(array $config): array
     {
         return Database::testConnection($config);
+    }
+
+    /**
+     * Maskiert einen Hostnamen oder eine IP-Adresse teilweise zur sicheren Darstellung.
+     *
+     * Beispiele:
+     * - database.com             -> dat***.com
+     * - database.example.com     -> dat***.com
+     * - data.com                 -> dat***.com
+     * - db.hosting.de            -> db***.de
+     * - 127.0.0.1                -> 127.***.1
+     * - 192.168.1.100            -> 192.***.100
+     * - localhost                -> loc***st
+     * - db                       -> d***b
+     */
+    public static function maskHost(string $host): string
+    {
+        $trimmed = trim($host);
+        if ($trimmed === '') {
+            return '***';
+        }
+
+        // IPv4-Adresse (z. B. 127.0.0.1 -> 127.***.1)
+        if (filter_var($trimmed, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $parts = explode('.', $trimmed);
+            return $parts[0] . '.***.' . $parts[3];
+        }
+
+        // IPv6-Adresse (z. B. 2001:db8::1 -> 2001:***:1)
+        if (filter_var($trimmed, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $parts = explode(':', $trimmed);
+            $first = $parts[0] !== '' ? $parts[0] : '::';
+            $last = end($parts) !== '' ? end($parts) : '::';
+            return $first . ':***:' . $last;
+        }
+
+        // Hostname / FQDN mit Domain-Endung (z. B. database.example.com -> dat***.com)
+        $lastDot = strrpos($trimmed, '.');
+        if ($lastDot !== false) {
+            $firstDot = strpos($trimmed, '.');
+            $prefixLen = min(3, $firstDot > 0 ? $firstDot : 3);
+            $prefix = substr($trimmed, 0, $prefixLen);
+            $suffix = substr($trimmed, $lastDot);
+            return $prefix . '***' . $suffix;
+        }
+
+        // Host ohne Punkte (z. B. localhost, db, mariadb)
+        $len = strlen($trimmed);
+        if ($len >= 5) {
+            return substr($trimmed, 0, 3) . '***' . substr($trimmed, -2);
+        }
+        if ($len >= 2) {
+            return substr($trimmed, 0, 1) . '***' . substr($trimmed, -1);
+        }
+
+        return $trimmed . '***';
+    }
+
+    /**
+     * Maskiert einen Datenbanknamen oder Benutzernamen teilweise zur sicheren Darstellung.
+     *
+     * Beispiele:
+     * - db12345612        -> db***12
+     * - db_customer_12    -> db***12
+     * - db12              -> db***12
+     * - serviceanker      -> se***er
+     * - serviceanker_user -> se***er
+     * - root              -> ro***ot
+     * - sa                -> s***
+     */
+    public static function maskIdentifier(string $value): string
+    {
+        $trimmed = trim($value);
+        $len = strlen($trimmed);
+        if ($len === 0) {
+            return '***';
+        }
+
+        if ($len >= 4) {
+            return substr($trimmed, 0, 2) . '***' . substr($trimmed, -2);
+        }
+
+        if ($len === 3) {
+            return substr($trimmed, 0, 1) . '***' . substr($trimmed, -1);
+        }
+
+        if ($len === 2) {
+            return substr($trimmed, 0, 1) . '***';
+        }
+
+        return $trimmed . '***';
+    }
+
+    /**
+     * Liefert die aktive Datenbankkonfiguration mit teilweise maskierten Verbindungsdaten
+     * für eine sichere, datenschutz- und revisionskonforme Anzeige im Administrationsbereich.
+     *
+     * @return array<string, mixed>
+     */
+    public function getMaskedActiveDatabaseInfo(): array
+    {
+        return [
+            'driver'           => Database::getDriver(),
+            'host'             => self::maskHost((string) Env::get('DB_HOST', '127.0.0.1')),
+            'port'             => (string) Env::get('DB_PORT', '3306'),
+            'database'         => self::maskIdentifier((string) Env::get('DB_DATABASE', 'serviceanker')),
+            'username'         => self::maskIdentifier((string) Env::get('DB_USERNAME', 'serviceanker_user')),
+            'maintenance_mode' => $this->isMaintenanceMode(),
+            'tables'           => $this->getTableTransferOrder(),
+        ];
     }
 
     /**
@@ -418,6 +530,15 @@ final class DatabaseMigrationService
         $target = $targetPdo ?? Database::createConnection($targetConfig);
         $targetDriver = strtolower((string) ($targetConfig['driver'] ?? 'mysql'));
 
+        $fetchCount = function (PDO $pdo, string $sql): int {
+            $stmt = $pdo->prepare($sql);
+            if ($stmt !== false && $stmt->execute()) {
+                return (int) $stmt->fetchColumn();
+            }
+            $queryStmt = $pdo->query($sql);
+            return $queryStmt !== false ? (int) $queryStmt->fetchColumn() : 0;
+        };
+
         // 1. Zähl-Validierung aller Tabellen
         $discrepancies = [];
         foreach (self::TRANSFER_ORDER as $table) {
@@ -430,8 +551,8 @@ final class DatabaseMigrationService
                 default  => "SELECT COUNT(*) FROM `{$table}`",
             };
 
-            $sourceCount = (int) $source->query($sourceQ)->fetchColumn();
-            $targetCount = (int) $target->query($targetQ)->fetchColumn();
+            $sourceCount = $fetchCount($source, $sourceQ);
+            $targetCount = $fetchCount($target, $targetQ);
 
             if ($sourceCount !== $targetCount) {
                 $discrepancies[$table] = [
@@ -465,7 +586,7 @@ final class DatabaseMigrationService
                     action:      'database.migrated',
                     oldValues:   [
                         'driver' => Database::getDriver(),
-                        'host'   => (string) \App\Core\Env::get('DB_HOST', '127.0.0.1'),
+                        'host'   => (string) Env::get('DB_HOST', '127.0.0.1'),
                     ],
                     newValues:   [
                         'driver'   => $targetDriver,
@@ -549,7 +670,7 @@ final class DatabaseMigrationService
                 $appliedKeys[] = $key;
             } elseif ($key === 'COMPOSE_PROFILES' && $isExternal) {
                 // Bei externer Datenbank lokales Profil entfernen
-                $currentProfiles = (string) \App\Core\Env::get('COMPOSE_PROFILES', '');
+                $currentProfiles = (string) Env::get('COMPOSE_PROFILES', '');
                 $cleaned = str_replace(['local-db', ',,'], '', $currentProfiles);
                 $cleaned = trim($cleaned, ',');
                 $newLines[] = "COMPOSE_PROFILES={$cleaned}";

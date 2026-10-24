@@ -61,6 +61,7 @@ final class ExternalDatabaseSupportTest
         $this->testEnvFileAtomicUpdate();
         $this->testAuditLogRegistrationOnMigration();
         $this->testRepositoryQueryAnsiPagination();
+        $this->testDatabaseConfigurationMasking();
 
         echo "✅ [OK] ExternalDatabaseSupportTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -352,20 +353,20 @@ final class ExternalDatabaseSupportTest
             'PHPUnit/Test',
             new class extends PDO {
                 public function __construct() {}
-                public function query(string $q, ?int $m = null, mixed ...$args): \PDOStatement|false {
-                    $st = new class extends \PDOStatement {
-                        public function fetchColumn(int $c = 0): mixed { return 0; }
+                public function prepare(string $query, array $options = []): \PDOStatement|false {
+                    return new class extends \PDOStatement {
+                        public function execute(?array $params = null): bool { return true; }
+                        public function fetchColumn(int $column = 0): mixed { return 0; }
                     };
-                    return $st;
                 }
             },
             new class extends PDO {
                 public function __construct() {}
-                public function query(string $q, ?int $m = null, mixed ...$args): \PDOStatement|false {
-                    $st = new class extends \PDOStatement {
-                        public function fetchColumn(int $c = 0): mixed { return 0; }
+                public function prepare(string $query, array $options = []): \PDOStatement|false {
+                    return new class extends \PDOStatement {
+                        public function execute(?array $params = null): bool { return true; }
+                        public function fetchColumn(int $column = 0): mixed { return 0; }
                     };
-                    return $st;
                 }
             }
         );
@@ -415,6 +416,41 @@ final class ExternalDatabaseSupportTest
         $pdoMockA = $refPropA->getValue($auditRepo);
 
         $this->assertStringContains('OFFSET 60 ROWS FETCH NEXT 30 ROWS ONLY', $pdoMockA->lastSql, 'AuditLogRepository nutzt ANSI Pagination');
+    }
+
+    private function testDatabaseConfigurationMasking(): void
+    {
+        // 1. Host-Maskierung
+        $this->assertSame('dat***.com', DatabaseMigrationService::maskHost('database.com'), 'Host database.com');
+        $this->assertSame('dat***.com', DatabaseMigrationService::maskHost('database.example.com'), 'Host database.example.com');
+        $this->assertSame('dat***.com', DatabaseMigrationService::maskHost('data.com'), 'Host data.com');
+        $this->assertSame('db***.de', DatabaseMigrationService::maskHost('db.hosting.de'), 'Host db.hosting.de');
+        $this->assertSame('127.***.1', DatabaseMigrationService::maskHost('127.0.0.1'), 'Host 127.0.0.1');
+        $this->assertSame('192.***.100', DatabaseMigrationService::maskHost('192.168.1.100'), 'Host 192.168.1.100');
+        $this->assertSame('loc***st', DatabaseMigrationService::maskHost('localhost'), 'Host localhost');
+        $this->assertSame('d***b', DatabaseMigrationService::maskHost('db'), 'Host db');
+
+        // 2. Datenbank- und Benutzernamen-Maskierung
+        $this->assertSame('db***12', DatabaseMigrationService::maskIdentifier('db12345612'), 'Identifier db12345612');
+        $this->assertSame('db***12', DatabaseMigrationService::maskIdentifier('db_customer_12'), 'Identifier db_customer_12');
+        $this->assertSame('db***12', DatabaseMigrationService::maskIdentifier('db12'), 'Identifier db12');
+        $this->assertSame('se***er', DatabaseMigrationService::maskIdentifier('serviceanker'), 'Identifier serviceanker');
+        $this->assertSame('se***er', DatabaseMigrationService::maskIdentifier('serviceanker_user'), 'Identifier serviceanker_user');
+        $this->assertSame('ro***ot', DatabaseMigrationService::maskIdentifier('root'), 'Identifier root');
+        $this->assertSame('s***', DatabaseMigrationService::maskIdentifier('sa'), 'Identifier sa');
+
+        // 3. Maskiertes Gesamt-Array
+        $service = new DatabaseMigrationService();
+        $masked = $service->getMaskedActiveDatabaseInfo();
+        $this->assertTrue(is_array($masked), 'getMaskedActiveDatabaseInfo liefert ein Array');
+        $this->assertTrue(isset($masked['driver']), 'driver vorhanden');
+        $this->assertTrue(isset($masked['host']), 'host vorhanden');
+        $this->assertTrue(isset($masked['port']), 'port vorhanden');
+        $this->assertTrue(isset($masked['database']), 'database vorhanden');
+        $this->assertTrue(isset($masked['username']), 'username vorhanden');
+        $this->assertStringContains('***', $masked['host'], 'host ist maskiert');
+        $this->assertStringContains('***', $masked['database'], 'database ist maskiert');
+        $this->assertStringContains('***', $masked['username'], 'username ist maskiert');
     }
 
     private function cleanupDir(string $dir): void

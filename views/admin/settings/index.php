@@ -734,14 +734,17 @@ $health = $systemHealth ?? [];
         <!-- Status-Banner aktive Verbindung -->
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1.25rem;margin-bottom:1.5rem;">
             <div class="flex-between" style="margin-bottom:0.75rem;">
-                <div style="display:flex;align-items:center;gap:0.5rem;">
+                <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                     <?= svg_icon('database', ['style' => 'width:22px;height:22px;color:var(--primary,#2563eb);']) ?>
                     <h3 style="margin:0;font-size:1.1rem;font-weight:700;">Aktive Datenbank-Konfiguration</h3>
+                    <span class="badge" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-size:0.75rem;font-weight:600;display:inline-flex;align-items:center;gap:0.3rem;">
+                        <?= svg_icon('shield', ['style' => 'width:12px;height:12px;color:#0284c7;']) ?> Teilweise anonymisiert
+                    </span>
                 </div>
                 <div>
                     <?php if (!empty($dbData['maintenance_mode'])): ?>
-                        <span class="badge badge-warning" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">
-                            ⚠️ Wartungsmodus aktiv
+                        <span class="badge badge-warning" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;display:inline-flex;align-items:center;gap:0.3rem;">
+                            <?= svg_icon('warning', ['style' => 'width:14px;height:14px;color:#92400e;']) ?> Wartungsmodus aktiv
                         </span>
                     <?php else: ?>
                         <span class="badge badge-success">Produktivbetrieb</span>
