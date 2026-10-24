@@ -1,0 +1,578 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Database;
+use App\DTOs\RecordAuditLogDto;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Service für Verbindungsdiagnose, Schema-Erstellung, ETL-Datentransfer
+ * und Umschaltung zwischen lokalen und externen Unternehmens-Datenbanken (F-016).
+ */
+final class DatabaseMigrationService
+{
+    private string $flagFile;
+    private string $basePath;
+
+    /**
+     * Topologische Reihenfolge der Tabellen zur Einhaltung aller Fremdschlüssel-Abhängigkeiten.
+     *
+     * @var list<string>
+     */
+    private const TRANSFER_ORDER = [
+        'roles',
+        'permissions',
+        'role_permissions',
+        'service_centers',
+        'users',
+        'service_center_users',
+        'audit_logs',
+        'service_catalog_items',
+        'sla_profiles',
+        'holidays',
+        'tickets',
+        'ticket_comments',
+        'ticket_attachments',
+        'ticket_locks',
+        'sla_pauses',
+        'routing_rules',
+        'ticket_subtasks',
+        'configuration_items',
+        'ci_relationships',
+        'ticket_asset_links',
+        'ticket_approvals',
+        'known_errors',
+        'kb_articles',
+        'gdpr_cleanup_logs',
+        'ldap_configs',
+        'ldap_group_mappings',
+        'mail_accounts',
+        'mail_center_profiles',
+        'system_settings',
+        'monitored_services',
+        'service_incidents_broadcasts',
+        'service_broadcast_subscribers',
+        'service_broadcast_tickets',
+        'cmdb_api_keys',
+        'webhook_subscriptions',
+        'webhook_queue',
+        'monitoring_api_tokens',
+        'llm_configurations',
+        'ticket_deflection_logs',
+        'ticket_emails',
+        'mail_queue',
+        'mail_ingest_logs',
+        'ticket_feedback',
+        'custom_groups',
+        'custom_group_members',
+        'service_center_groups',
+        'password_resets',
+        'org_positions',
+        'user_positions',
+        'irm_entitlements',
+        'irm_position_entitlements',
+        'irm_user_entitlements',
+        'irm_provisioning_queue',
+        'irm_certification_campaigns',
+        'irm_certification_items',
+    ];
+
+    public function __construct(
+        private ?AuditLoggerService $auditLogger = null,
+        ?string $basePath = null,
+        ?string $flagFile = null
+    ) {
+        $this->basePath = $basePath ?? dirname(__DIR__, 2);
+        $this->flagFile = $flagFile ?? ($this->basePath . '/storage/maintenance.flag');
+    }
+
+    /**
+     * Prüft DSN-Konnektivität, Authentifizierung und DDL-Rechte (CREATE/DROP TABLE).
+     *
+     * @param array<string, mixed> $config
+     * @return array{success: bool, message: string, server_version: ?string, driver: string}
+     */
+    public function testConnection(array $config): array
+    {
+        return Database::testConnection($config);
+    }
+
+    /**
+     * Prüft, ob der globale Wartungsmodus aktiv ist.
+     */
+    public function isMaintenanceMode(): bool
+    {
+        return file_exists($this->flagFile) || file_exists($this->basePath . '/app/storage/maintenance.flag');
+    }
+
+    /**
+     * Liest Details zum aktiven Wartungsmodus aus.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getMaintenanceDetails(): ?array
+    {
+        if (!$this->isMaintenanceMode()) {
+            return null;
+        }
+
+        $targetFile = file_exists($this->flagFile) ? $this->flagFile : ($this->basePath . '/app/storage/maintenance.flag');
+        $content = @file_get_contents($targetFile);
+        if ($content === false || trim($content) === '') {
+            return [
+                'active'    => true,
+                'reason'    => 'Datenbank-Wartung aktiv',
+                'timestamp' => date('c'),
+            ];
+        }
+
+        $data = json_decode($content, true);
+        return is_array($data) ? $data : ['active' => true, 'raw' => $content];
+    }
+
+    /**
+     * Aktiviert oder deaktiviert den Wartungsmodus.
+     */
+    public function setMaintenanceMode(bool $active, ?string $reason = null, ?int $actorUserId = null): void
+    {
+        if ($active) {
+            $storageDir = dirname($this->flagFile);
+            if (!is_dir($storageDir)) {
+                @mkdir($storageDir, 0775, true);
+            }
+            $payload = json_encode([
+                'active'        => true,
+                'reason'        => $reason ?? 'Datenbank-Migration auf externes Zielsystem',
+                'actor_user_id' => $actorUserId,
+                'created_at'    => gmdate('Y-m-d\TH:i:s\Z'),
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+            file_put_contents($this->flagFile, $payload);
+            // Auch im optionalen Pfad app/storage/ ablegen falls vorhanden
+            $altDir = $this->basePath . '/app/storage';
+            if (is_dir($altDir)) {
+                @file_put_contents($altDir . '/maintenance.flag', $payload);
+            }
+        } else {
+            if (file_exists($this->flagFile)) {
+                @unlink($this->flagFile);
+            }
+            $altFile = $this->basePath . '/app/storage/maintenance.flag';
+            if (file_exists($altFile)) {
+                @unlink($altFile);
+            }
+        }
+    }
+
+    /**
+     * Gibt die geordnete Liste aller zu migrierenden Tabellen zurück.
+     *
+     * @return list<string>
+     */
+    public function getTableTransferOrder(): array
+    {
+        return self::TRANSFER_ORDER;
+    }
+
+    /**
+     * Führt native DDL-Migrationsdateien des Ziel-Treibers auf der Zieldatenbank aus.
+     *
+     * @param array<string, mixed> $targetConfig
+     * @return array{success: bool, executed: list<string>, message: string}
+     */
+    public function migrateSchema(array $targetConfig): array
+    {
+        $driver = strtolower((string) ($targetConfig['driver'] ?? 'mysql'));
+        if ($driver === 'mariadb') {
+            $driver = 'mysql';
+        }
+
+        $targetPdo = Database::createConnection($targetConfig);
+
+        // 1. Dialektspezifische schema_migrations Tabelle anlegen
+        switch ($driver) {
+            case 'sqlsrv':
+                $targetPdo->exec("
+                    IF OBJECT_ID(N'schema_migrations', N'U') IS NULL
+                    BEGIN
+                        CREATE TABLE schema_migrations (
+                            version NVARCHAR(191) PRIMARY KEY,
+                            executed_at DATETIME2 DEFAULT CURRENT_TIMESTAMP
+                        );
+                    END
+                ");
+                break;
+
+            case 'pgsql':
+                $targetPdo->exec("
+                    CREATE TABLE IF NOT EXISTS schema_migrations (
+                        version VARCHAR(191) PRIMARY KEY,
+                        executed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                    );
+                ");
+                break;
+
+            case 'mysql':
+            default:
+                $targetPdo->exec("
+                    CREATE TABLE IF NOT EXISTS schema_migrations (
+                        version VARCHAR(191) PRIMARY KEY,
+                        executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                ");
+                break;
+        }
+
+        // 2. Bereits ausgeführte Versionen abrufen
+        $executed = $targetPdo->query("SELECT version FROM schema_migrations")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+        // 3. Native Migrations-Dateien des Zieltreibers ermitteln
+        $migrationDir = $this->basePath . '/database/migrations/' . $driver;
+        if (!is_dir($migrationDir)) {
+            $migrationDir = $this->basePath . '/database/migrations';
+        }
+
+        $files = glob($migrationDir . '/*.sql') ?: [];
+        sort($files);
+
+        $executedNow = [];
+        foreach ($files as $file) {
+            $fn = basename($file);
+            if (in_array($fn, $executed, true)) {
+                continue;
+            }
+
+            $rawSql = (string) file_get_contents($file);
+            $cleanSql = trim(preg_replace('/--.*$/m', '', $rawSql));
+
+            if ($cleanSql !== '') {
+                $targetPdo->exec($rawSql);
+            }
+
+            $stmt = $targetPdo->prepare("INSERT INTO schema_migrations (version) VALUES (:version)");
+            $stmt->execute(['version' => $fn]);
+            $executedNow[] = $fn;
+        }
+
+        return [
+            'success'  => true,
+            'executed' => $executedNow,
+            'message'  => count($executedNow) . " Schema-Migration(en) für Zieltreiber '{$driver}' erfolgreich ausgeführt.",
+        ];
+    }
+
+    /**
+     * Überträgt einen Daten-Chunk einer Tabelle von der Quelldatenbank in die Zieldatenbank.
+     *
+     * @param array<string, mixed> $targetConfig
+     * @return array{table: string, offset: int, limit: int, transferred: int, total: int, is_finished: bool}
+     */
+    public function transferChunk(
+        array $targetConfig,
+        string $table,
+        int $offset = 0,
+        int $limit = 500,
+        ?PDO $sourcePdo = null,
+        ?PDO $targetPdo = null
+    ): array {
+        if (!in_array($table, self::TRANSFER_ORDER, true)) {
+            throw new RuntimeException("Ungültige Tabelle für Datentransfer: {$table}");
+        }
+
+        $source = $sourcePdo ?? Database::getConnection();
+        $target = $targetPdo ?? Database::createConnection($targetConfig);
+        $targetDriver = strtolower((string) ($targetConfig['driver'] ?? 'mysql'));
+        if ($targetDriver === 'mariadb') {
+            $targetDriver = 'mysql';
+        }
+
+        // Gesamtzahl in Quell-Tabelle ermitteln
+        $countStmt = $source->query("SELECT COUNT(*) FROM `{$table}`");
+        $total = (int) $countStmt->fetchColumn();
+
+        if ($total === 0 || $offset >= $total) {
+            return [
+                'table'       => $table,
+                'offset'      => $offset,
+                'limit'       => $limit,
+                'transferred' => 0,
+                'total'       => $total,
+                'is_finished' => true,
+            ];
+        }
+
+        // Chunk aus Quelltabelle abrufen (geordnet)
+        $fetchStmt = $source->prepare("SELECT * FROM `{$table}` ORDER BY 1 ASC LIMIT :limit OFFSET :offset");
+        $fetchStmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $fetchStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+        $fetchStmt->execute();
+
+        $rows = $fetchStmt->fetchAll(PDO::FETCH_ASSOC);
+        if (empty($rows)) {
+            return [
+                'table'       => $table,
+                'offset'      => $offset,
+                'limit'       => $limit,
+                'transferred' => 0,
+                'total'       => $total,
+                'is_finished' => true,
+            ];
+        }
+
+        // Vorbereitung Zieldatenbank für Fremdschlüssel/Identity-Einfügungen
+        if ($targetDriver === 'sqlsrv') {
+            // Prüfen ob Tabelle eine IDENTITY-Spalte besitzt
+            try {
+                $target->exec("SET IDENTITY_INSERT [{$table}] ON;");
+            } catch (Throwable) {
+                // Keine Identity-Spalte vorhanden, ignorieren
+            }
+        } elseif ($targetDriver === 'pgsql') {
+            try {
+                $target->exec("SET session_replication_role = 'replica';");
+            } catch (Throwable) {
+                // Fallback falls keine Superuser-Rechte vorhanden
+            }
+        } elseif ($targetDriver === 'mysql') {
+            $target->exec("SET FOREIGN_KEY_CHECKS = 0;");
+        }
+
+        $firstRow = $rows[0];
+        $columns = array_keys($firstRow);
+
+        // Dialekt-spezifisches Spalten-Quoting für INSERT
+        $quotedColumns = array_map(function (string $col) use ($targetDriver): string {
+            return match ($targetDriver) {
+                'sqlsrv' => "[{$col}]",
+                'pgsql'  => "\"{$col}\"",
+                default  => "`{$col}`",
+            };
+        }, $columns);
+
+        $placeholders = array_map(fn($col) => ':' . $col, $columns);
+        $tableNameQuoted = match ($targetDriver) {
+            'sqlsrv' => "[{$table}]",
+            'pgsql'  => "\"{$table}\"",
+            default  => "`{$table}`",
+        };
+
+        $insertSql = "INSERT INTO {$tableNameQuoted} (" . implode(', ', $quotedColumns) . ") VALUES (" . implode(', ', $placeholders) . ")";
+        $insertStmt = $target->prepare($insertSql);
+
+        $transferred = 0;
+        foreach ($rows as $row) {
+            $params = [];
+            foreach ($row as $k => $v) {
+                $params[':' . $k] = $v;
+            }
+            $insertStmt->execute($params);
+            $transferred++;
+        }
+
+        // Bereinigung nach Einfügung
+        if ($targetDriver === 'sqlsrv') {
+            try {
+                $target->exec("SET IDENTITY_INSERT [{$table}] OFF;");
+            } catch (Throwable) {}
+        } elseif ($targetDriver === 'pgsql') {
+            try {
+                $target->exec("SET session_replication_role = 'origin';");
+                // Sequenz für 'id' Spalte synchronisieren falls vorhanden
+                if (in_array('id', $columns, true)) {
+                    $target->exec("SELECT setval(pg_get_serial_sequence('\"{$table}\"', 'id'), coalesce(max(\"id\"), 1)) FROM \"{$table}\";");
+                }
+            } catch (Throwable) {}
+        }
+
+        $isFinished = ($offset + $transferred) >= $total;
+
+        return [
+            'table'       => $table,
+            'offset'      => $offset,
+            'limit'       => $limit,
+            'transferred' => $transferred,
+            'total'       => $total,
+            'is_finished' => $isFinished,
+        ];
+    }
+
+    /**
+     * Schritt 5: Validiert Zeilenzahlen, schreibt .env um, beendet Wartungsmodus und loggt Audit-Trail.
+     *
+     * @param array<string, mixed> $targetConfig
+     * @return array{success: bool, discrepancies: array<string, array{source: int, target: int}>, message: string}
+     */
+    public function validateAndFinalize(
+        array $targetConfig,
+        int $actorUserId,
+        string $ip,
+        string $userAgent,
+        ?PDO $sourcePdo = null,
+        ?PDO $targetPdo = null
+    ): array {
+        $source = $sourcePdo ?? Database::getConnection();
+        $target = $targetPdo ?? Database::createConnection($targetConfig);
+        $targetDriver = strtolower((string) ($targetConfig['driver'] ?? 'mysql'));
+
+        // 1. Zähl-Validierung aller Tabellen
+        $discrepancies = [];
+        foreach (self::TRANSFER_ORDER as $table) {
+            $sourceQ = ($source instanceof DatabaseConnection && $source->getDriverName() !== 'mysql')
+                ? "SELECT COUNT(*) FROM \"{$table}\""
+                : "SELECT COUNT(*) FROM `{$table}`";
+            $targetQ = match ($targetDriver) {
+                'sqlsrv' => "SELECT COUNT(*) FROM [{$table}]",
+                'pgsql'  => "SELECT COUNT(*) FROM \"{$table}\"",
+                default  => "SELECT COUNT(*) FROM `{$table}`",
+            };
+
+            $sourceCount = (int) $source->query($sourceQ)->fetchColumn();
+            $targetCount = (int) $target->query($targetQ)->fetchColumn();
+
+            if ($sourceCount !== $targetCount) {
+                $discrepancies[$table] = [
+                    'source' => $sourceCount,
+                    'target' => $targetCount,
+                ];
+            }
+        }
+
+        if (!empty($discrepancies)) {
+            return [
+                'success'       => false,
+                'discrepancies' => $discrepancies,
+                'message'       => 'Validierungsfehler: Es wurden Abweichungen in den Zeilenzahlen zwischen Quell- und Zieldatenbank festgestellt.',
+            ];
+        }
+
+        // 2. .env Datei umschreiben
+        $this->updateEnvFile($targetConfig);
+
+        // 3. Wartungsmodus deaktivieren
+        $this->setMaintenanceMode(false);
+
+        // 4. Audit-Log dokumentieren
+        if ($this->auditLogger !== null) {
+            try {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId,
+                    entityType:  'system_database',
+                    entityId:    1,
+                    action:      'database.migrated',
+                    oldValues:   [
+                        'driver' => Database::getDriver(),
+                        'host'   => (string) \App\Core\Env::get('DB_HOST', '127.0.0.1'),
+                    ],
+                    newValues:   [
+                        'driver'   => $targetDriver,
+                        'host'     => (string) ($targetConfig['host'] ?? ''),
+                        'database' => (string) ($targetConfig['database'] ?? ''),
+                        'port'     => (string) ($targetConfig['port'] ?? ''),
+                    ],
+                    ipAddress:   $ip,
+                    userAgent:   $userAgent,
+                ));
+            } catch (Throwable $e) {
+                error_log('Audit-Log für Datenbankmigration konnte nicht geschrieben werden: ' . $e->getMessage());
+            }
+        }
+
+        return [
+            'success'       => true,
+            'discrepancies' => [],
+            'message'       => "Live-Migration erfolgreich abgeschlossen! Die Anwendung wurde auf {$targetDriver} umgestellt.",
+        ];
+    }
+
+    /**
+     * Schreibt die .env-Datei atomar mit den neuen Datenbankparametern um.
+     *
+     * @param array<string, mixed> $newConfig
+     */
+    public function updateEnvFile(array $newConfig): void
+    {
+        $envPath = $this->basePath . '/.env';
+        if (!file_exists($envPath) && file_exists($this->basePath . '/.env.serviceanker')) {
+            $envPath = $this->basePath . '/.env.serviceanker';
+        }
+
+        $driver   = strtolower((string) ($newConfig['driver'] ?? 'mysql'));
+        $host     = (string) ($newConfig['host'] ?? '127.0.0.1');
+        $port     = (string) ($newConfig['port'] ?? ($driver === 'sqlsrv' ? '1433' : ($driver === 'pgsql' ? '5432' : '3306')));
+        $database = (string) ($newConfig['database'] ?? 'serviceanker');
+        $username = (string) ($newConfig['username'] ?? '');
+        $password = (string) ($newConfig['password'] ?? '');
+
+        // Compose-Profile anpassen: Externe DB schaltet 'local-db' ab
+        $isExternal = ($driver !== 'mysql') || ($host !== 'db' && $host !== '127.0.0.1' && $host !== 'localhost');
+
+        $updates = [
+            'DB_DRIVER'   => $driver,
+            'DB_HOST'     => $host,
+            'DB_PORT'     => $port,
+            'DB_DATABASE' => $database,
+            'DB_USERNAME' => $username,
+            'DB_PASSWORD' => $password,
+        ];
+
+        if (isset($newConfig['trust_server_certificate'])) {
+            $updates['DB_TRUST_SERVER_CERTIFICATE'] = ($newConfig['trust_server_certificate'] === true || $newConfig['trust_server_certificate'] === 'true') ? 'true' : 'false';
+        }
+        if (isset($newConfig['encrypt'])) {
+            $updates['DB_ENCRYPT'] = ($newConfig['encrypt'] === true || $newConfig['encrypt'] === 'true') ? 'true' : 'false';
+        }
+        if (isset($newConfig['ssl_mode'])) {
+            $updates['DB_SSL_MODE'] = (string) $newConfig['ssl_mode'];
+        }
+
+        $lines = file_exists($envPath) ? (file($envPath, FILE_IGNORE_NEW_LINES) ?: []) : [];
+        $appliedKeys = [];
+
+        $newLines = [];
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '#') || !str_contains($trimmed, '=')) {
+                $newLines[] = $line;
+                continue;
+            }
+
+            [$key] = explode('=', $trimmed, 2);
+            $key = trim($key);
+
+            if (array_key_exists($key, $updates)) {
+                $val = $updates[$key];
+                $newLines[] = "{$key}={$val}";
+                $appliedKeys[] = $key;
+            } elseif ($key === 'COMPOSE_PROFILES' && $isExternal) {
+                // Bei externer Datenbank lokales Profil entfernen
+                $currentProfiles = (string) \App\Core\Env::get('COMPOSE_PROFILES', '');
+                $cleaned = str_replace(['local-db', ',,'], '', $currentProfiles);
+                $cleaned = trim($cleaned, ',');
+                $newLines[] = "COMPOSE_PROFILES={$cleaned}";
+            } else {
+                $newLines[] = $line;
+            }
+        }
+
+        // Fehlende Schlüssel am Ende anhängen
+        foreach ($updates as $key => $val) {
+            if (!in_array($key, $appliedKeys, true)) {
+                $newLines[] = "{$key}={$val}";
+            }
+        }
+
+        file_put_contents($envPath, implode("\n", $newLines) . "\n");
+
+        // Umgebung im aktuellen Laufzeit-Prozess aktualisieren
+        foreach ($updates as $k => $v) {
+            putenv("{$k}={$v}");
+            $_ENV[$k] = $v;
+        }
+
+        Database::resetInstance();
+    }
+}

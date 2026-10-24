@@ -111,7 +111,8 @@ class AuditLogRepository
         }
 
         $limit = max(1, min(500, $filter->limit));
-        $sql .= " ORDER BY al.`created_at` DESC, al.`id` DESC LIMIT {$limit}";
+        $offset = max(0, $filter->offset);
+        $sql .= " ORDER BY al.`created_at` DESC, al.`id` DESC OFFSET {$offset} ROWS FETCH NEXT {$limit} ROWS ONLY";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);

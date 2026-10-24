@@ -1,0 +1,91 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Middleware;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+
+final class MaintenanceModeMiddleware implements MiddlewareInterface
+{
+    private const ALLOWED_EXACT_PATHS = [
+        '/login',
+        '/logout',
+        '/status',
+    ];
+
+    private string $flagFile;
+
+    public function __construct(?string $flagFile = null)
+    {
+        $baseDir = dirname(__DIR__, 2);
+        $this->flagFile = $flagFile ?? ($baseDir . '/storage/maintenance.flag');
+    }
+
+    public function isAllowed(Request $request): bool
+    {
+        $isMaintenance = file_exists($this->flagFile);
+        if (!$isMaintenance) {
+            $alt = dirname($this->flagFile, 2) . '/app/storage/maintenance.flag';
+            if (file_exists($alt)) {
+                $isMaintenance = true;
+            }
+        }
+
+        if (!$isMaintenance) {
+            return true;
+        }
+
+        // 1. Admin darf während Wartung weiterarbeiten
+        if (Session::get('role_slug') === 'admin') {
+            return true;
+        }
+
+        $path = $request->path();
+
+        // 2. Erlaubte administrative Pfade während der Migration
+        if (in_array($path, self::ALLOWED_EXACT_PATHS, true)) {
+            return true;
+        }
+
+        if (str_starts_with($path, '/api/admin/database') || str_starts_with($path, '/admin/settings')) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public function handle(Request $request, callable $next): mixed
+    {
+        if ($this->isAllowed($request)) {
+            return $next($request);
+        }
+
+        // 3. Alle anderen Rollen (Agent, Teamlead, Requester) erhalten Wartungsbildschirm
+        if ($request->wantsJson()) {
+            Response::json([
+                'success' => false,
+                'status'  => 'maintenance',
+                'message' => 'Das System befindet sich im geplanten Wartungsmodus (Datenbankmigration). Bitte versuchen Sie es in wenigen Minuten erneut.',
+            ], 503);
+        }
+
+        // Details auslesen
+        $details = null;
+        $targetFile = file_exists($this->flagFile) ? $this->flagFile : (dirname($this->flagFile, 2) . '/app/storage/maintenance.flag');
+        if (file_exists($targetFile)) {
+            $raw = @file_get_contents($targetFile);
+            if ($raw) {
+                $details = json_decode($raw, true);
+            }
+        }
+
+        View::render('maintenance', [
+            'pageTitle' => 'Wartungsmodus – ServiceAnker',
+            'details'   => $details,
+        ], 'layouts/guest');
+        exit;
+    }
+}

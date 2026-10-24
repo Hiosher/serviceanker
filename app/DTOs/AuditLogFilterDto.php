@@ -10,5 +10,6 @@ final readonly class AuditLogFilterDto
         public ?string $action = null,
         public ?int $actorUserId = null,
         public int $limit = 100,
+        public int $offset = 0,
     ) {}
 }

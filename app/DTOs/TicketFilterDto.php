@@ -20,5 +20,6 @@ final readonly class TicketFilterDto
         public ?int $serviceCenterId = null,
         /** @var list<int>|null */
         public ?array $allowedServiceCenterIds = null,
+        public int $offset = 0,
     ) {}
 }

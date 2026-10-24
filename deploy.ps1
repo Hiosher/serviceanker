@@ -112,6 +112,11 @@ function Check-Port($varName, $label, $defaultPort) {
     }
 }
 
+$script:OldDbPassword = Get-EnvVar "DB_PASSWORD" "secret_password"
+$script:OldRootPassword = Get-EnvVar "DB_ROOT_PASSWORD" "root_secret"
+$script:PasswordChanged = $false
+$script:NewDbPassword = ""
+
 function Prompt-NewPassword {
     while ($true) {
         $sec1 = Read-Host "Neues DB-Passwort eingeben" -AsSecureString
@@ -126,6 +131,8 @@ function Prompt-NewPassword {
         } elseif ($newPw -ne $confirmPw) {
             Write-Host "[FEHLER] Passwörter stimmen nicht überein! Bitte erneut versuchen." -ForegroundColor Red
         } else {
+            $script:PasswordChanged = $true
+            $script:NewDbPassword = $newPw
             Set-EnvVar "DB_PASSWORD" $newPw
             Set-EnvVar "DB_ROOT_PASSWORD" "${newPw}_root"
             Write-Host "[OK] Datenbank-Passwort in .env aktualisiert." -ForegroundColor Green
@@ -179,37 +186,121 @@ if ($isDev) {
 Write-Host "[OK] Alle benötigten Ports sind frei und vorkonfiguriert." -ForegroundColor Green
 
 # ---------------------------------------------------------
-# SCHRITT 3: Datenbank-Sicherheit
+# SCHRITT 3: Datenbank-Konfiguration (Lokal vs. Extern)
 # ---------------------------------------------------------
 Write-Host ""
-Write-Host "[3/4] Datenbank-Sicherheit" -ForegroundColor Cyan
-$currPw = Get-EnvVar "DB_PASSWORD" "secret_password"
+Write-Host "====================================================================" -ForegroundColor Cyan
+Write-Host "               Datenbank-Konfiguration für ServiceAnker" -ForegroundColor Cyan
+Write-Host "====================================================================" -ForegroundColor Cyan
+Write-Host " [1] Integrierte Docker-Datenbank (MySQL 8.4) verwenden [Standard]"
+Write-Host " [2] Externe Unternehmens-Datenbank anbinden (MS-SQL, PostgreSQL, MySQL)"
+Write-Host "--------------------------------------------------------------------"
 
-if (-not $isDev) {
-    if ($currPw -eq "secret_password" -or [string]::IsNullOrWhiteSpace($currPw)) {
-        Write-Host "[WARN] Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!" -ForegroundColor Yellow
-        Prompt-NewPassword
+$dbChoice = Read-Host "Ihre Auswahl [1/2] (Standard: 1)"
+if ([string]::IsNullOrWhiteSpace($dbChoice)) { $dbChoice = "1" }
+
+if ($dbChoice -eq "2") {
+    Write-Host ""
+    Write-Host "Wählen Sie das Datenbanksystem:"
+    Write-Host " [1] Microsoft SQL Server (T-SQL / sqlsrv)"
+    Write-Host " [2] PostgreSQL"
+    Write-Host " [3] Externes MySQL / MariaDB"
+
+    $rdbmsChoice = Read-Host "Auswahl [1/2/3] (Standard: 1)"
+    if ([string]::IsNullOrWhiteSpace($rdbmsChoice)) { $rdbmsChoice = "1" }
+
+    switch ($rdbmsChoice) {
+        "2" {
+            $targetDriver = "pgsql"
+            $defPort = "5432"
+        }
+        "3" {
+            $targetDriver = "mysql"
+            $defPort = "3306"
+        }
+        default {
+            $targetDriver = "sqlsrv"
+            $defPort = "1433"
+        }
+    }
+
+    Set-EnvVar "DB_DRIVER" $targetDriver
+
+    $extHost = Read-Host "Host / IP-Adresse"
+    $extPort = Read-Host "Port [$defPort]"
+    if ([string]::IsNullOrWhiteSpace($extPort)) { $extPort = $defPort }
+    $extDb = Read-Host "Datenbankname [serviceanker]"
+    if ([string]::IsNullOrWhiteSpace($extDb)) { $extDb = "serviceanker" }
+    $extUser = Read-Host "Benutzername"
+    $extPass = Read-Host "Passwort" -AsSecureString
+    $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($extPass)
+    $extPassPlain = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+
+    Set-EnvVar "DB_HOST" $extHost
+    Set-EnvVar "DB_PORT" $extPort
+    Set-EnvVar "DB_DATABASE" $extDb
+    Set-EnvVar "DB_USERNAME" $extUser
+    Set-EnvVar "DB_PASSWORD" $extPassPlain
+
+    if ($targetDriver -eq "sqlsrv") {
+        $trustCert = Read-Host "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]"
+        if ([string]::IsNullOrWhiteSpace($trustCert) -or $trustCert -match "^[jJyY]") {
+            Set-EnvVar "DB_TRUST_SERVER_CERTIFICATE" "true"
+        } else {
+            Set-EnvVar "DB_TRUST_SERVER_CERTIFICATE" "false"
+        }
+        Set-EnvVar "DB_ENCRYPT" "true"
+    } elseif ($targetDriver -eq "pgsql") {
+        Set-EnvVar "DB_SSL_MODE" "prefer"
+    }
+
+    if ($isDev) {
+        Set-EnvVar "COMPOSE_PROFILES" "dev"
     } else {
-        Write-Host "Aktuelles DB-Passwort ist bereits gesetzt."
-        Write-Host "   [1] Bestehendes Passwort beibehalten (Standard)"
+        Set-EnvVar "COMPOSE_PROFILES" ""
+    }
+    Write-Host "[OK] Externe Unternehmens-Datenbank ($targetDriver) erfolgreich konfiguriert." -ForegroundColor Green
+
+} else {
+    # Integrierte Docker-Datenbank (MySQL 8.4)
+    Set-EnvVar "DB_DRIVER" "mysql"
+    Set-EnvVar "DB_HOST" "db"
+    Set-EnvVar "DB_PORT" "3306"
+
+    if ($isDev) {
+        Set-EnvVar "COMPOSE_PROFILES" "local-db,dev"
+    } else {
+        Set-EnvVar "COMPOSE_PROFILES" "local-db"
+    }
+
+    $currPw = Get-EnvVar "DB_PASSWORD" "secret_password"
+
+    if (-not $isDev) {
+        if ($currPw -eq "secret_password" -or [string]::IsNullOrWhiteSpace($currPw)) {
+            Write-Host "[WARN] Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!" -ForegroundColor Yellow
+            Prompt-NewPassword
+        } else {
+            Write-Host "Aktuelles DB-Passwort ist bereits gesetzt."
+            Write-Host "   [1] Bestehendes Passwort beibehalten (Standard)"
+            Write-Host "   [2] Neues Passwort vergeben"
+            $pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
+            if ($pwChoice -eq "2") {
+                Prompt-NewPassword
+            } else {
+                Write-Host "   Bestehendes Passwort wird beibehalten."
+            }
+        }
+    } else {
+        Write-Host "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$currPw')"
+        Write-Host "   [1] Mit Vorgabe fortfahren (Standard)"
         Write-Host "   [2] Neues Passwort vergeben"
         $pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
+
         if ($pwChoice -eq "2") {
             Prompt-NewPassword
         } else {
-            Write-Host "   Bestehendes Passwort wird beibehalten."
+            Write-Host "   Vorgabe-Passwort wird beibehalten."
         }
-    }
-} else {
-    Write-Host "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$currPw')"
-    Write-Host "   [1] Mit Vorgabe fortfahren (Standard)"
-    Write-Host "   [2] Neues Passwort vergeben"
-    $pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
-
-    if ($pwChoice -eq "2") {
-        Prompt-NewPassword
-    } else {
-        Write-Host "   Vorgabe-Passwort wird beibehalten."
     }
 }
 
@@ -266,6 +357,32 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "[FEHLER] Fehler beim Ausführen von 'docker compose up' (Exit-Code: $LASTEXITCODE)!" -ForegroundColor Red
     exit 1
+}
+
+# Passwort im bestehenden Datenvolumen synchronisieren falls geändert
+if ($script:PasswordChanged -and ($dbChoice -eq "1")) {
+    Write-Host "Warte auf Datenbank-Bereitschaft zur Passwort-Prüfung..." -ForegroundColor Cyan
+    Start-Sleep -Seconds 5
+    $checkUser = Get-EnvVar "DB_USERNAME" "serviceanker_user"
+    $testLogin = docker compose exec -T db mysql -u $checkUser "-p$($script:NewDbPassword)" -e "SELECT 1;" 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Bestehendes MySQL-Datenvolumen erkannt. Synchronisiere Benutzer-Passwort..." -ForegroundColor Yellow
+        $syncOk = $false
+        foreach ($rPw in @($script:OldRootPassword, "root_secret", "$($script:OldDbPassword)_root", "$($script:NewDbPassword)_root")) {
+            if (-not [string]::IsNullOrWhiteSpace($rPw)) {
+                $syncSql = "ALTER USER '$checkUser'@'%' IDENTIFIED BY '$($script:NewDbPassword)'; ALTER USER 'root'@'%' IDENTIFIED BY '$($script:NewDbPassword)_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '$($script:NewDbPassword)_root'; FLUSH PRIVILEGES;"
+                $res = docker compose exec -T db mysql -u root "-p$rPw" -e $syncSql 2>&1
+                if ($LASTEXITCODE -eq 0) {
+                    $syncOk = $true
+                    Write-Host "[OK] Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert." -ForegroundColor Green
+                    break
+                }
+            }
+        }
+        if ($syncOk) {
+            docker compose restart app worker | Out-Null
+        }
+    }
 }
 
 $appP = Get-EnvVar "APP_PORT" "8080"

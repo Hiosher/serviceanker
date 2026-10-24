@@ -1,19 +1,30 @@
 FROM php:8.4-apache-bookworm
 
-# 1. System-Pakete und PHP-Erweiterungen (inkl. PDO-MySQL, Intl, Zip, Opcache & IMAP via PECL) installieren
+# 1. System-Pakete und PHP-Erweiterungen (inkl. Multi-DB: MySQL, MS-SQL & PostgreSQL sowie Intl, Zip, Opcache & IMAP)
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        gnupg2 \
+        curl \
+        ca-certificates \
         libicu-dev \
         libzip-dev \
         libc-client-dev \
         libkrb5-dev \
+        libpq-dev \
+        unixodbc \
+        unixodbc-dev \
+    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
+    && curl -fsSL https://packages.microsoft.com/config/debian/12/prod.list > /etc/apt/sources.list.d/mssql-release.list \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
     && docker-php-ext-install -j"$(nproc)" \
         pdo \
         pdo_mysql \
+        pdo_pgsql \
         intl \
         zip \
         opcache \
-    && pecl install imap \
-    && docker-php-ext-enable imap \
+    && pecl install imap sqlsrv pdo_sqlsrv \
+    && docker-php-ext-enable imap sqlsrv pdo_sqlsrv \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -91,6 +102,18 @@ mkdir -p /var/www/html/storage/attachments \
          /var/www/html/storage/ssl
 chown -R www-data:www-data /var/www/html/storage || true
 chmod -R 775 /var/www/html/storage || true
+
+# Socket-Check für konfigurierte Datenbank (DB_HOST:DB_PORT)
+DB_H="${DB_HOST:-db}"
+DB_P="${DB_PORT:-3306}"
+echo "⏳ [ServiceAnker] Prüfe Erreichbarkeit der Datenbank unter ${DB_H}:${DB_P}..."
+for i in $(seq 1 30); do
+    if php -r "@fsockopen('${DB_H}', (int)'${DB_P}', \$errno, \$errstr, 1) ? exit(0) : exit(1);" 2>/dev/null; then
+        echo "✅ Datenbank erreichbar (${DB_H}:${DB_P})."
+        break
+    fi
+    sleep 1
+done
 
 ROLE="${CONTAINER_ROLE:-app}"
 

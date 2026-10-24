@@ -33,6 +33,9 @@ $health = $systemHealth ?? [];
         <button type="button" class="tab-btn <?= $activeTab === 'csat' ? 'active' : '' ?>" data-tab="tab-csat">
             <?= svg_icon('check-circle', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> CSAT &amp; Kundenbefragung
         </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'database' ? 'active' : '' ?>" data-tab="tab-database">
+            <?= svg_icon('database', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Externe DB &amp; Migration
+        </button>
     </div>
 
     <!-- ======================================================================= -->
@@ -241,7 +244,10 @@ $health = $systemHealth ?? [];
                     <?= svg_icon('database', ['style' => 'width:20px;height:20px;color:var(--primary,#2563eb);']) ?>
                     <h3 style="margin:0;font-size:1.1rem;">Datenbank &amp; Schema-Migrationen</h3>
                 </div>
-                <div>
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <button type="button" onclick="document.querySelector('[data-tab=\'tab-database\']').click();" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.8rem;padding:0.2rem 0.5rem;">
+                        <?= svg_icon('database', ['style' => 'width:13px;height:13px;']) ?> Migrations-Assistent
+                    </button>
                     <?php if (($db['status'] ?? '') === 'ok'): ?>
                         <span class="badge badge-success"><?= e($db['status_label'] ?? 'Verbunden') ?></span>
                     <?php elseif (($db['status'] ?? '') === 'warning'): ?>
@@ -718,6 +724,418 @@ $health = $systemHealth ?? [];
             </div>
         </form>
     </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 4: EXTERNE UNTERNEHMENS-DATENBANK & LIVE-MIGRATIONSASSISTENT (F-016)-->
+    <!-- ======================================================================= -->
+    <?php $dbData = $dbInfo ?? []; ?>
+    <div id="tab-database" class="tab-content <?= $activeTab === 'database' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+        
+        <!-- Status-Banner aktive Verbindung -->
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1.25rem;margin-bottom:1.5rem;">
+            <div class="flex-between" style="margin-bottom:0.75rem;">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <?= svg_icon('database', ['style' => 'width:22px;height:22px;color:var(--primary,#2563eb);']) ?>
+                    <h3 style="margin:0;font-size:1.1rem;font-weight:700;">Aktive Datenbank-Konfiguration</h3>
+                </div>
+                <div>
+                    <?php if (!empty($dbData['maintenance_mode'])): ?>
+                        <span class="badge badge-warning" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;">
+                            ⚠️ Wartungsmodus aktiv
+                        </span>
+                    <?php else: ?>
+                        <span class="badge badge-success">Produktivbetrieb</span>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:1rem;font-size:0.9rem;">
+                <div>
+                    <span class="text-muted" style="font-size:0.8rem;text-transform:uppercase;">Treiber:</span>
+                    <div style="font-weight:700;font-family:monospace;"><?= e(strtoupper($dbData['driver'] ?? 'MYSQL')) ?></div>
+                </div>
+                <div>
+                    <span class="text-muted" style="font-size:0.8rem;text-transform:uppercase;">Host / Server:</span>
+                    <div style="font-weight:700;font-family:monospace;"><?= e($dbData['host'] ?? '127.0.0.1') ?>:<?= e($dbData['port'] ?? '3306') ?></div>
+                </div>
+                <div>
+                    <span class="text-muted" style="font-size:0.8rem;text-transform:uppercase;">Datenbankname:</span>
+                    <div style="font-weight:700;font-family:monospace;"><?= e($dbData['database'] ?? 'serviceanker') ?></div>
+                </div>
+                <div>
+                    <span class="text-muted" style="font-size:0.8rem;text-transform:uppercase;">Benutzer:</span>
+                    <div style="font-weight:700;font-family:monospace;"><?= e($dbData['username'] ?? 'serviceanker_user') ?></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live-Migrationsassistent (BYODB) -->
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);">
+            <div class="card-header" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <?= svg_icon('refresh-cw', ['style' => 'width:20px;height:20px;color:var(--primary,#2563eb);']) ?>
+                    <div>
+                        <h3 style="margin:0;font-size:1.1rem;">Live-Migrationsassistent (Bring Your Own Database)</h3>
+                        <div class="text-muted" style="font-size:0.85rem;margin-top:0.15rem;">
+                            Geführter, unterbrechungsarmer Umzug der Daten von der lokalen Docker-DB auf Microsoft SQL Server, PostgreSQL oder externes MySQL/MariaDB
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="padding:1.5rem;">
+                <!-- Test-Ergebnis-Banner -->
+                <div id="migration-alert" style="display:none;padding:1rem 1.25rem;border-radius:6px;margin-bottom:1.25rem;font-size:0.9rem;"></div>
+
+                <form id="db-migration-form" onsubmit="return false;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1.25rem;margin-bottom:1.25rem;">
+                        <div>
+                            <label class="form-label" style="font-weight:600;" for="target-driver">Ziel-Datenbanksystem *</label>
+                            <select id="target-driver" class="form-control" onchange="updateDriverDefaults(this.value);" required>
+                                <option value="sqlsrv">Microsoft SQL Server (T-SQL / sqlsrv)</option>
+                                <option value="pgsql">PostgreSQL 14+ (pdo_pgsql)</option>
+                                <option value="mysql">Externes MySQL 8.x / MariaDB (pdo_mysql)</option>
+                            </select>
+                            <small class="text-muted">Wählen Sie das Ziel-RDBMS Ihres Unternehmens.</small>
+                        </div>
+
+                        <div>
+                            <label class="form-label" style="font-weight:600;" for="target-host">Host / IP-Adresse *</label>
+                            <input type="text" id="target-host" class="form-control" placeholder="z. B. sqlserver.corp.local" required>
+                            <small class="text-muted">FQDN oder Host-IP der Ziel-Instanz.</small>
+                        </div>
+
+                        <div>
+                            <label class="form-label" style="font-weight:600;" for="target-port">TCP-Port *</label>
+                            <input type="number" id="target-port" class="form-control" value="1433" required>
+                            <small class="text-muted" id="port-hint">Standard-Port für MS-SQL: 1433</small>
+                        </div>
+
+                        <div>
+                            <label class="form-label" style="font-weight:600;" for="target-database">Datenbankname *</label>
+                            <input type="text" id="target-database" class="form-control" value="serviceanker_prod" required>
+                            <small class="text-muted">Ziel-Datenbank muss bereits existieren.</small>
+                        </div>
+
+                        <div>
+                            <label class="form-label" style="font-weight:600;" for="target-username">Benutzername *</label>
+                            <input type="text" id="target-username" class="form-control" placeholder="sa_serviceanker" required>
+                            <small class="text-muted">Benötigt DDL-Rechte (CREATE, ALTER, DROP).</small>
+                        </div>
+
+                        <div>
+                            <label class="form-label" style="font-weight:600;" for="target-password">Passwort *</label>
+                            <input type="password" id="target-password" class="form-control" placeholder="••••••••••••" required>
+                            <small class="text-muted">Sicheres DB-Passwort der Zielinstanz.</small>
+                        </div>
+                    </div>
+
+                    <!-- Treiber-spezifische Optionen -->
+                    <div id="sqlsrv-options" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:1rem;margin-bottom:1.25rem;">
+                        <strong style="font-size:0.9rem;display:block;margin-bottom:0.5rem;">Spezifische Optionen für Microsoft SQL Server:</strong>
+                        <div style="display:flex;gap:1.5rem;flex-wrap:wrap;">
+                            <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.9rem;cursor:pointer;">
+                                <input type="checkbox" id="sqlsrv-trust-cert" checked>
+                                Server-Zertifikat vertrauen (Self-Signed / Internal CA)
+                            </label>
+                            <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.9rem;cursor:pointer;">
+                                <input type="checkbox" id="sqlsrv-encrypt" checked>
+                                Verbindung verschlüsseln (Encrypt=true)
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="pgsql-options" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:1rem;margin-bottom:1.25rem;">
+                        <strong style="font-size:0.9rem;display:block;margin-bottom:0.5rem;">Spezifische Optionen für PostgreSQL:</strong>
+                        <div style="max-width:300px;">
+                            <label class="form-label" style="font-size:0.85rem;" for="pgsql-ssl-mode">SSL-Modus</label>
+                            <select id="pgsql-ssl-mode" class="form-control" style="font-size:0.9rem;">
+                                <option value="prefer" selected>prefer (Fallback erlaubt)</option>
+                                <option value="require">require (SSL zwingend)</option>
+                                <option value="disable">disable (Klartext)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Aktionsleiste -->
+                    <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;border-top:1px solid #e2e8f0;padding-top:1.25rem;">
+                        <button type="button" id="btn-test-conn" class="btn btn-outline" onclick="runConnectionTest();" style="display:inline-flex;align-items:center;gap:0.4rem;">
+                            <?= svg_icon('shield', ['style' => 'width:16px;height:16px;']) ?> 1. Verbindung testen &amp; DDL prüfen
+                        </button>
+                        
+                        <button type="button" id="btn-start-mig" class="btn btn-primary" onclick="startLiveMigration();" disabled style="display:inline-flex;align-items:center;gap:0.4rem;">
+                            <?= svg_icon('refresh-cw', ['style' => 'width:16px;height:16px;']) ?> 2. Live-Migration starten
+                        </button>
+
+                        <?php if (!empty($dbData['maintenance_mode'])): ?>
+                            <button type="button" class="btn btn-outline" onclick="cancelMigration();" style="color:#b91c1c;border-color:#fca5a5;">
+                                ⚠️ Wartungsmodus aufheben
+                            </button>
+                        <?php endif; ?>
+                    </div>
+                </form>
+
+                <!-- Migrations-Fortschrittsbalken & Live-Log -->
+                <div id="migration-progress-card" style="display:none;margin-top:1.5rem;border-top:1px solid #e2e8f0;padding-top:1.25rem;">
+                    <div class="flex-between" style="margin-bottom:0.5rem;">
+                        <strong id="progress-phase-label" style="font-size:0.95rem;color:#0f172a;">Initialisiere Migration...</strong>
+                        <span id="progress-percent-label" style="font-weight:700;font-size:0.95rem;font-family:monospace;color:var(--primary,#2563eb);">0%</span>
+                    </div>
+
+                    <div style="background:#e2e8f0;border-radius:999px;height:14px;overflow:hidden;margin-bottom:1rem;">
+                        <div id="migration-progress-bar" style="background:var(--primary,#2563eb);height:100%;width:0%;transition:width 0.25s ease-in-out;"></div>
+                    </div>
+
+                    <div style="margin-bottom:0.5rem;display:flex;justify-content:space-between;align-items:center;">
+                        <span class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Echtzeit-Migrationsprotokoll:</span>
+                        <span id="progress-detail-label" style="font-size:0.85rem;color:#64748b;font-family:monospace;">Bereit</span>
+                    </div>
+
+                    <div id="migration-console-log" style="background:#0f172a;color:#f8fafc;font-family:Consolas, Monaco, monospace;font-size:0.82rem;padding:1rem;border-radius:6px;height:180px;overflow-y:auto;white-space:pre-wrap;line-height:1.5;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateDriverDefaults(driver) {
+    const portInput = document.getElementById('target-port');
+    const portHint = document.getElementById('port-hint');
+    const sqlsrvOpt = document.getElementById('sqlsrv-options');
+    const pgsqlOpt = document.getElementById('pgsql-options');
+
+    if (driver === 'sqlsrv') {
+        portInput.value = 1433;
+        portHint.textContent = 'Standard-Port für MS-SQL: 1433';
+        sqlsrvOpt.style.display = 'block';
+        pgsqlOpt.style.display = 'none';
+    } else if (driver === 'pgsql') {
+        portInput.value = 5432;
+        portHint.textContent = 'Standard-Port für PostgreSQL: 5432';
+        sqlsrvOpt.style.display = 'none';
+        pgsqlOpt.style.display = 'block';
+    } else {
+        portInput.value = 3306;
+        portHint.textContent = 'Standard-Port für MySQL / MariaDB: 3306';
+        sqlsrvOpt.style.display = 'none';
+        pgsqlOpt.style.display = 'none';
+    }
+}
+
+function getMigrationConfig() {
+    const driver = document.getElementById('target-driver').value;
+    return {
+        driver: driver,
+        host: document.getElementById('target-host').value.trim(),
+        port: document.getElementById('target-port').value.trim(),
+        database: document.getElementById('target-database').value.trim(),
+        username: document.getElementById('target-username').value.trim(),
+        password: document.getElementById('target-password').value,
+        trust_server_certificate: document.getElementById('sqlsrv-trust-cert')?.checked ?? true,
+        encrypt: document.getElementById('sqlsrv-encrypt')?.checked ?? true,
+        ssl_mode: document.getElementById('pgsql-ssl-mode')?.value ?? 'prefer'
+    };
+}
+
+function logToConsole(msg) {
+    const consoleBox = document.getElementById('migration-console-log');
+    if (!consoleBox) return;
+    const now = new Date().toISOString().substring(11, 19);
+    consoleBox.textContent += `[${now}] ${msg}\n`;
+    consoleBox.scrollTop = consoleBox.scrollHeight;
+}
+
+function showBanner(type, message) {
+    const b = document.getElementById('migration-alert');
+    if (!b) return;
+    b.style.display = 'block';
+    if (type === 'success') {
+        b.style.background = '#f0fdf4';
+        b.style.border = '1px solid #86efac';
+        b.style.color = '#166534';
+    } else if (type === 'warning') {
+        b.style.background = '#fffbeb';
+        b.style.border = '1px solid #fcd34d';
+        b.style.color = '#92400e';
+    } else {
+        b.style.background = '#fef2f2';
+        b.style.border = '1px solid #fca5a5';
+        b.style.color = '#991b1b';
+    }
+    b.textContent = message;
+}
+
+async function runConnectionTest() {
+    const cfg = getMigrationConfig();
+    const btn = document.getElementById('btn-test-conn');
+    const startBtn = document.getElementById('btn-start-mig');
+
+    if (!cfg.host || !cfg.database || !cfg.username) {
+        showBanner('error', 'Bitte Host, Datenbankname und Benutzername angeben.');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Prüfe Verbindung...';
+
+    try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const res = await fetch('/api/admin/database/test-connection', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify(cfg)
+        });
+
+        const data = await res.json();
+        if (data.success) {
+            showBanner('success', `✅ Verbindungstest erfolgreich! Zielversion: ${data.data?.server_version || 'OK'}. DDL-Rechte bestätigt.`);
+            startBtn.disabled = false;
+        } else {
+            showBanner('error', `❌ Verbindungsfehler: ${data.error?.message || 'Unbekannter Fehler'}`);
+            startBtn.disabled = true;
+        }
+    } catch (e) {
+        showBanner('error', `❌ Netzwerkfehler beim Verbindungstest: ${e.message}`);
+        startBtn.disabled = true;
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '1. Verbindung testen &amp; DDL prüfen';
+    }
+}
+
+async function startLiveMigration() {
+    if (!confirm('⚠️ ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?')) {
+        return;
+    }
+
+    const cfg = getMigrationConfig();
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    const progressCard = document.getElementById('migration-progress-card');
+    const progressBar = document.getElementById('migration-progress-bar');
+    const phaseLabel = document.getElementById('progress-phase-label');
+    const percentLabel = document.getElementById('progress-percent-label');
+    const detailLabel = document.getElementById('progress-detail-label');
+    const consoleBox = document.getElementById('migration-console-log');
+
+    progressCard.style.display = 'block';
+    consoleBox.textContent = '';
+    document.getElementById('btn-test-conn').disabled = true;
+    document.getElementById('btn-start-mig').disabled = true;
+
+    try {
+        // Schritt 1: Wartungsmodus aktivieren & Tabellen abrufen
+        phaseLabel.textContent = 'Schritt 1/5: Aktiviere Wartungsmodus...';
+        logToConsole('Aktiviere Wartungsmodus (storage/maintenance.flag)...');
+
+        const startRes = await fetch('/api/admin/database/start-migration', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ target: cfg })
+        });
+        const startData = await startRes.json();
+        if (!startData.success) throw new Error(startData.error?.message || 'Fehler beim Starten');
+
+        const tables = startData.data?.tables || [];
+        logToConsole(`Wartungsmodus aktiv. ${tables.length} Tabellen in geordneter Sequenz identifiziert.`);
+
+        // Schritt 2: Schema-Erstellung
+        phaseLabel.textContent = 'Schritt 2/5: Erstelle Zielschema (DDL)...';
+        progressBar.style.width = '10%';
+        percentLabel.textContent = '10%';
+        logToConsole(`Führe DDL-Migrationen für Treiber '${cfg.driver}' auf Zielinstanz aus...`);
+
+        const ddlRes = await fetch('/api/admin/database/migrate-schema', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ target: cfg })
+        });
+        const ddlData = await ddlRes.json();
+        if (!ddlData.success) throw new Error(ddlData.error?.message || 'Schema-Erstellung fehlgeschlagen');
+
+        logToConsole(`Schema erfolgreich erstellt: ${ddlData.data?.executed?.length || 0} DDL-Skripte angewandt.`);
+
+        // Schritt 3: Chunked Data Transfer (ETL)
+        phaseLabel.textContent = 'Schritt 3/5: Übertrage Datensätze (ETL-Chunking)...';
+        let tableIndex = 0;
+
+        for (const tbl of tables) {
+            tableIndex++;
+            let offset = 0;
+            let finished = false;
+
+            while (!finished) {
+                const chunkRes = await fetch('/api/admin/database/transfer-chunk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ target: cfg, table: tbl, offset: offset, limit: 500 })
+                });
+
+                const cData = await chunkRes.json();
+                if (!cData.success) throw new Error(cData.error?.message || `Fehler bei Tabelle ${tbl}`);
+
+                const info = cData.data;
+                offset += info.transferred;
+                finished = info.is_finished;
+
+                const overallPercent = Math.min(85, Math.round(10 + (tableIndex / tables.length) * 75));
+                progressBar.style.width = `${overallPercent}%`;
+                percentLabel.textContent = `${overallPercent}%`;
+                detailLabel.textContent = `${tbl}: ${offset}/${info.total} Zeilen`;
+                logToConsole(`-> ${tbl}: Chunk kopiert (${offset}/${info.total} Datensätze)`);
+            }
+        }
+
+        // Schritt 4: Validierung & Finalisierung
+        phaseLabel.textContent = 'Schritt 4/5: Validiere Zeilenzahlen und schalte .env um...';
+        progressBar.style.width = '95%';
+        percentLabel.textContent = '95%';
+        logToConsole('Gleiche Zeilenzahlen aller 55 Tabellen ab...');
+
+        const finalRes = await fetch('/api/admin/database/finalize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ target: cfg })
+        });
+        const fData = await finalRes.json();
+        if (!fData.success) throw new Error(fData.error?.message || 'Validierungsfehler bei Finalisierung');
+
+        progressBar.style.width = '100%';
+        percentLabel.textContent = '100%';
+        phaseLabel.textContent = 'Schritt 5/5: Live-Migration erfolgreich abgeschlossen! 🎉';
+        logToConsole('Wartungsmodus deaktiviert. .env aktualisiert. Audit-Log geschrieben.');
+        logToConsole('🚀 System erfolgreich auf die neue Unternehmensdatenbank migriert!');
+
+        showBanner('success', '🎉 Die Live-Migration wurde erfolgreich abgeschlossen! Die Seite wird in Kürze neu geladen.');
+        setTimeout(() => window.location.reload(), 3000);
+
+    } catch (err) {
+        logToConsole(`❌ ABBRUCH WEGEN FEHLER: ${err.message}`);
+        showBanner('error', `Fehler während der Live-Migration: ${err.message}`);
+        phaseLabel.textContent = 'Migration mit Fehlern abgebrochen.';
+    }
+}
+
+async function cancelMigration() {
+    if (!confirm('Möchten Sie den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?')) return;
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    try {
+        const res = await fetch('/api/admin/database/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }
+        });
+        const data = await res.json();
+        alert(data.data?.message || 'Wartungsmodus deaktiviert.');
+        window.location.reload();
+    } catch (e) {
+        alert('Fehler: ' + e.message);
+    }
+}
+</script>
 </div>
 
 <style>

@@ -142,6 +142,11 @@ class CmdbRepository
      */
     public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array
     {
+        return $this->findPaged($type, $status, $search, 500, 0);
+    }
+
+    public function findPaged(?CiType $type = null, ?CiStatus $status = null, ?string $search = null, int $limit = 500, int $offset = 0): array
+    {
         $sql = "
             SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
             FROM `configuration_items` ci
@@ -170,7 +175,9 @@ class CmdbRepository
             $params[':search5'] = $searchTerm;
         }
 
-        $sql .= " ORDER BY ci.name ASC";
+        $safeLimit  = max(1, min(1000, $limit));
+        $safeOffset = max(0, $offset);
+        $sql .= " ORDER BY ci.name ASC OFFSET {$safeOffset} ROWS FETCH NEXT {$safeLimit} ROWS ONLY";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -282,18 +289,19 @@ class CmdbRepository
     /**
      * @return list<array<string, mixed>>
      */
-    public function findRecentTicketsForCi(int $ciId, int $limit = 5): array
+    public function findRecentTicketsForCi(int $ciId, int $limit = 5, int $offset = 0): array
     {
+        $safeLimit  = max(1, $limit);
+        $safeOffset = max(0, $offset);
         $stmt = $this->pdo->prepare("
             SELECT t.id, t.ticket_number, t.title, t.type, t.status, t.priority, t.created_at, tal.impact_type
             FROM `ticket_asset_links` tal
             INNER JOIN `tickets` t ON tal.ticket_id = t.id
             WHERE tal.ci_id = :ci_id
             ORDER BY t.created_at DESC
-            LIMIT :limit
+            OFFSET {$safeOffset} ROWS FETCH NEXT {$safeLimit} ROWS ONLY
         ");
         $stmt->bindValue(':ci_id', $ciId, PDO::PARAM_INT);
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);

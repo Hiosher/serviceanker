@@ -151,7 +151,8 @@ class TicketRepository
         }
 
         $limit = max(1, min(500, $filter->limit));
-        $sql .= " ORDER BY t.`created_at` DESC, t.`id` DESC LIMIT {$limit}";
+        $offset = max(0, $filter->offset);
+        $sql .= " ORDER BY t.`created_at` DESC, t.`id` DESC OFFSET {$offset} ROWS FETCH NEXT {$limit} ROWS ONLY";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);

@@ -3,11 +3,15 @@ declare(strict_types=1);
 
 /**
  * ServiceAnker CLI Migration Runner
+ * Unterstützt MySQL, Microsoft SQL Server (sqlsrv) und PostgreSQL (pgsql).
+ *
  * Aufruf im Container: docker compose exec app php cli/migrate.php
- * Aufruf lokal/extern: php cli/migrate.php
+ * Aufruf lokal/extern: php cli/migrate.php [--status] [--driver=mysql|sqlsrv|pgsql]
  */
 
-// CLI-Streams sicherstellen (auch bei Ausführung via php-cgi auf Shared Webhosting wie Strato/1&1)
+require_once dirname(__DIR__) . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register(dirname(__DIR__));
+
 if (!defined('STDERR')) {
     define('STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
 }
@@ -18,99 +22,141 @@ if (!defined('STDIN')) {
     define('STDIN', fopen('php://stdin', 'r'));
 }
 
-// Zugriff über Webbrowser unterbinden, Ausführung über SSH-Terminal (auch bei CGI-SAPI) erlauben
 if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
     http_response_code(403);
     exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
 }
 
-$envFile = dirname(__DIR__) . '/.env';
+// 1. .env laden
+$baseDir = dirname(__DIR__);
+$envFile = $baseDir . '/.env';
 $envFound = false;
-if (!file_exists($envFile) && file_exists(dirname(__DIR__) . '/.env.serviceanker')) {
-    $envFile = dirname(__DIR__) . '/.env.serviceanker';
+if (!file_exists($envFile) && file_exists($baseDir . '/.env.serviceanker')) {
+    $envFile = $baseDir . '/.env.serviceanker';
 }
 if (file_exists($envFile)) {
     $envFound = true;
-    $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    if ($lines !== false) {
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
-                continue;
-            }
-            [$key, $val] = explode('=', $line, 2);
-            $key = trim($key);
-            $val = trim($val);
-            if (strlen($val) >= 2 && (($val[0] === '"' && $val[-1] === '"') || ($val[0] === "'" && $val[-1] === "'"))) {
-                $val = substr($val, 1, -1);
-            }
-            if (getenv($key) === false) {
-                putenv("{$key}={$val}");
-                $_ENV[$key] = $val;
-            }
-        }
-    }
+    \App\Core\Env::load($envFile);
 }
 
-$host   = getenv('DB_HOST') ?: '127.0.0.1';
-$port   = getenv('DB_PORT');
-if ($port === false || trim((string) $port) === '') {
-    $port = null;
+// CLI Argumente parsen
+$options = getopt('', ['status', 'driver:', 'help']);
+if (isset($options['help'])) {
+    echo "Verwendung: php cli/migrate.php [Optionen]\n";
+    echo "Optionen:\n";
+    echo "  --status          Zeigt den aktuellen Migrationsstatus an\n";
+    echo "  --driver=<name>   Treiber übersteuern (mysql, sqlsrv, pgsql)\n";
+    echo "  --help            Zeigt diese Hilfe an\n";
+    exit(0);
 }
-$db     = getenv('DB_DATABASE') ?: 'serviceanker';
-$user   = getenv('DB_USERNAME') ?: 'serviceanker_user';
-$pass   = getenv('DB_PASSWORD') ?: 'secret_password';
-$socket = getenv('DB_SOCKET');
 
-if (!empty($socket)) {
-    $dsn = "mysql:unix_socket={$socket};dbname={$db};charset=utf8mb4";
-} else {
-    $dsn = "mysql:host={$host};dbname={$db};charset=utf8mb4";
-    if (!empty($port) && (string) $port !== '0') {
-        $dsn .= ";port={$port}";
-    }
+$isStatusOnly = isset($options['status']);
+$driverOverride = $options['driver'] ?? null;
+
+$driver = strtolower((string) ($driverOverride ?: \App\Core\Env::get('DB_DRIVER', 'mysql')));
+if ($driver === 'mariadb') {
+    $driver = 'mysql';
 }
+
+$host       = (string) \App\Core\Env::get('DB_HOST', '127.0.0.1');
+$port       = \App\Core\Env::get('DB_PORT');
+$db         = (string) \App\Core\Env::get('DB_DATABASE', 'serviceanker');
+$user       = (string) \App\Core\Env::get('DB_USERNAME', 'serviceanker_user');
+$pass       = (string) \App\Core\Env::get('DB_PASSWORD', 'secret_password');
+$socket     = \App\Core\Env::get('DB_SOCKET');
+$trustCert  = \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true');
+$encrypt    = \App\Core\Env::get('DB_ENCRYPT', 'true');
+$sslMode    = \App\Core\Env::get('DB_SSL_MODE', 'prefer');
+
+$dbConfig = [
+    'driver'                   => $driver,
+    'host'                     => $host,
+    'port'                     => $port,
+    'database'                 => $db,
+    'username'                 => $user,
+    'password'                 => $pass,
+    'socket'                   => $socket,
+    'trust_server_certificate' => $trustCert,
+    'encrypt'                  => $encrypt,
+    'ssl_mode'                 => $sslMode,
+];
 
 try {
-    $pdo = new PDO($dsn, $user, $pass, [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES   => false,
-    ]);
-} catch (PDOException $e) {
-    fwrite(STDERR, "❌ Datenbankverbindung fehlgeschlagen: " . $e->getMessage() . PHP_EOL);
+    $pdo = \App\Core\Database::createConnection($dbConfig);
+} catch (Throwable $e) {
+    fwrite(STDERR, "❌ Datenbankverbindung fehlgeschlagen ({$driver}): " . $e->getMessage() . PHP_EOL);
     if (!$envFound) {
-        fwrite(STDERR, PHP_EOL . "⚠️  Hinweis: Die Konfigurationsdatei '.env' (oder '.env.serviceanker') wurde nicht gefunden ({$envFile})." . PHP_EOL);
-        fwrite(STDERR, "   Bitte stellen Sie sicher, dass eine Datei namens '.env' existiert." . PHP_EOL);
+        fwrite(STDERR, PHP_EOL . "⚠️  Hinweis: Die Konfigurationsdatei '.env' wurde nicht gefunden ({$envFile})." . PHP_EOL);
     } else {
-        fwrite(STDERR, PHP_EOL . "ℹ️  Verwendete Verbindungsdaten (aus " . basename($envFile) . "):" . PHP_EOL);
+        fwrite(STDERR, PHP_EOL . "ℹ️  Verwendete Verbindungsdaten:" . PHP_EOL);
+        fwrite(STDERR, "   DB_DRIVER:   {$driver}" . PHP_EOL);
         fwrite(STDERR, "   DB_HOST:     {$host}" . PHP_EOL);
-        fwrite(STDERR, "   DB_PORT:     " . ($port !== null ? $port : '(kein Port / Standard)') . PHP_EOL);
+        fwrite(STDERR, "   DB_PORT:     " . ($port !== null ? $port : '(Standard)') . PHP_EOL);
         fwrite(STDERR, "   DB_DATABASE: {$db}" . PHP_EOL);
         fwrite(STDERR, "   DB_USERNAME: {$user}" . PHP_EOL);
     }
     exit(1);
 }
 
-// 1. Migrations-Tracking-Tabelle erstellen, falls sie noch nicht existiert
-$pdo->exec("
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-        version VARCHAR(191) PRIMARY KEY,
-        executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-");
+// 2. Dialektspezifische Migrations-Tracking-Tabelle erstellen
+switch ($driver) {
+    case 'sqlsrv':
+        $pdo->exec("
+            IF OBJECT_ID(N'schema_migrations', N'U') IS NULL
+            BEGIN
+                CREATE TABLE schema_migrations (
+                    version NVARCHAR(191) PRIMARY KEY,
+                    executed_at DATETIME2 DEFAULT CURRENT_TIMESTAMP
+                );
+            END
+        ");
+        break;
 
-// 2. Bereits ausgeführte Migrationen abrufen
-$executed = $pdo->query("SELECT version FROM schema_migrations")->fetchAll(PDO::FETCH_COLUMN);
+    case 'pgsql':
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version VARCHAR(191) PRIMARY KEY,
+                executed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+            );
+        ");
+        break;
 
-// 3. Alle .sql Dateien im Ordner database/migrations/ suchen
-$migrationDir = dirname(__DIR__) . '/database/migrations';
-if (!is_dir($migrationDir)) {
-    mkdir($migrationDir, 0775, true);
+    case 'mysql':
+    default:
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version VARCHAR(191) PRIMARY KEY,
+                executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+        break;
 }
 
-$files = glob($migrationDir . '/*.sql');
+// 3. Bereits ausgeführte Migrationen abrufen
+$stmt = $pdo->query("SELECT version FROM schema_migrations");
+$executed = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+// 4. Dialektspezifisches Verzeichnis wählen
+$migrationDir = $baseDir . '/database/migrations/' . $driver;
+if (!is_dir($migrationDir)) {
+    $migrationDir = $baseDir . '/database/migrations';
+}
+
+$files = glob($migrationDir . '/*.sql') ?: [];
 sort($files);
+
+if ($isStatusOnly) {
+    echo "📊 Migrations-Status ({$driver}):\n";
+    echo str_repeat('-', 60) . "\n";
+    foreach ($files as $file) {
+        $fn = basename($file);
+        $isDone = in_array($fn, $executed, true);
+        echo ($isDone ? "  ✅ [ANGEWANDT] " : "  ⏳ [AUSSTEHEND] ") . $fn . "\n";
+    }
+    echo str_repeat('-', 60) . "\n";
+    echo "Gesamt: " . count($files) . " | Angewandt: " . count($executed) . " | Ausstehend: " . max(0, count($files) - count($executed)) . "\n";
+    exit(0);
+}
 
 $count = 0;
 foreach ($files as $file) {
@@ -120,17 +166,16 @@ foreach ($files as $file) {
         continue;
     }
 
-    echo "⏳ Führe Migration aus: {$filename} ... ";
+    echo "⏳ Führe Migration aus [{$driver}]: {$filename} ... ";
     $rawSql = (string) file_get_contents($file);
-    // Entferne reine SQL-Kommentare für den Leertest
     $cleanSql = trim(preg_replace('/--.*$/m', '', $rawSql));
 
     try {
         if ($cleanSql !== '') {
             $pdo->exec($rawSql);
         }
-        $stmt = $pdo->prepare("INSERT INTO schema_migrations (version) VALUES (:version)");
-        $stmt->execute(['version' => $filename]);
+        $insertStmt = $pdo->prepare("INSERT INTO schema_migrations (version) VALUES (:version)");
+        $insertStmt->execute(['version' => $filename]);
         echo "✅ OK" . PHP_EOL;
         $count++;
     } catch (Throwable $e) {
@@ -141,7 +186,7 @@ foreach ($files as $file) {
 }
 
 if ($count === 0) {
-    echo "✨ Datenbank ist bereits auf dem neuesten Stand." . PHP_EOL;
+    echo "✨ Datenbank ({$driver}) ist bereits auf dem neuesten Stand." . PHP_EOL;
 } else {
-    echo "🚀 {$count} Migration(en) erfolgreich ausgeführt." . PHP_EOL;
+    echo "🚀 {$count} Migration(en) erfolgreich für Treiber '{$driver}' ausgeführt." . PHP_EOL;
 }

@@ -267,6 +267,15 @@ $router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCert
 $router->post('/admin/settings/ssl/delete', [SystemSettingsController::class, 'deleteCertificate'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/https', [SystemSettingsController::class, 'saveHttpsEnforcement'], [AuthMiddleware::class, 'can:system.settings']);
 
+// F-016: Externe Unternehmens-Datenbanken & Live-Migrationsassistent
+$router->post('/api/admin/database/test-connection', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:admin.database.manage']);
+$router->post('/api/admin/database/start-migration', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'startMigration'], [AuthMiddleware::class, 'can:admin.database.manage']);
+$router->post('/api/admin/database/migrate-schema', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'migrateSchema'], [AuthMiddleware::class, 'can:admin.database.manage']);
+$router->post('/api/admin/database/transfer-chunk', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'transferChunk'], [AuthMiddleware::class, 'can:admin.database.manage']);
+$router->post('/api/admin/database/finalize', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'finalize'], [AuthMiddleware::class, 'can:admin.database.manage']);
+$router->post('/api/admin/database/cancel', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'cancel'], [AuthMiddleware::class, 'can:admin.database.manage']);
+$router->get('/api/admin/database/status', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'status'], [AuthMiddleware::class, 'can:admin.database.manage']);
+
 // ============================================================================
 // Feature 014: Identity & Rights Management (IRM / IGA)
 // ============================================================================

@@ -32,13 +32,23 @@ final class SystemSettingsController
         $sslSettings  = $this->sslService->getSettings();
         $systemHealth = $this->systemHealthService->getSystemHealth();
         $activeTab    = (string) $request->query('tab', 'system');
+        $migrationService = new \App\Services\DatabaseMigrationService();
 
         View::render('admin/settings/index', [
-            'pageTitle'    => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
-            'config'       => $csatConfig,
-            'sslSettings'  => $sslSettings,
-            'systemHealth' => $systemHealth,
-            'activeTab'    => in_array($activeTab, ['system', 'ssl', 'csat'], true) ? $activeTab : 'system',
+            'pageTitle'        => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
+            'config'           => $csatConfig,
+            'sslSettings'      => $sslSettings,
+            'systemHealth'     => $systemHealth,
+            'activeTab'        => in_array($activeTab, ['system', 'ssl', 'csat', 'database'], true) ? $activeTab : 'system',
+            'dbInfo'           => [
+                'driver'           => \App\Core\Database::getDriver(),
+                'host'             => (string) \App\Core\Env::get('DB_HOST', '127.0.0.1'),
+                'port'             => (string) \App\Core\Env::get('DB_PORT', '3306'),
+                'database'         => (string) \App\Core\Env::get('DB_DATABASE', 'serviceanker'),
+                'username'         => (string) \App\Core\Env::get('DB_USERNAME', 'serviceanker_user'),
+                'maintenance_mode' => $migrationService->isMaintenanceMode(),
+                'tables'           => $migrationService->getTableTransferOrder(),
+            ],
         ]);
     }
 

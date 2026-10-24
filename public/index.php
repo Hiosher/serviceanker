@@ -65,6 +65,7 @@ $router  = new Router();
 
 // Globale Sicherheits-Pipeline (greift bei JEDEM Request)
 $router->addGlobalMiddleware(HttpsEnforcementMiddleware::class);
+$router->addGlobalMiddleware(\App\Middleware\MaintenanceModeMiddleware::class);
 $router->addGlobalMiddleware(CsrfMiddleware::class);
 $router->addGlobalMiddleware(RevisorReadOnlyMiddleware::class);
 

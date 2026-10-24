@@ -119,6 +119,11 @@ check_and_configure_port() {
     fi
 }
 
+OLD_DB_PASSWORD=$(get_env_var "DB_PASSWORD" "secret_password")
+OLD_ROOT_PASSWORD=$(get_env_var "DB_ROOT_PASSWORD" "root_secret")
+PASSWORD_CHANGED=false
+NEW_DB_PASSWORD=""
+
 prompt_new_password() {
     while true; do
         read -r -s -p "Neues DB-Passwort eingeben: " new_pw
@@ -133,6 +138,8 @@ prompt_new_password() {
         elif [ "$new_pw" != "$new_pw_confirm" ]; then
             echo "❌ Passwörter stimmen nicht überein. Bitte erneut versuchen."
         else
+            PASSWORD_CHANGED=true
+            NEW_DB_PASSWORD="$new_pw"
             set_env_var "DB_PASSWORD" "$new_pw"
             set_env_var "DB_ROOT_PASSWORD" "${new_pw}_root"
             echo "✅ Datenbank-Passwort in ${ENV_FILE} aktualisiert."
@@ -162,14 +169,12 @@ if [ "$deploy_mode" = "2" ]; then
     set_env_var "APP_ENV" "local"
     set_env_var "APP_DEBUG" "true"
     set_env_var "DISPLAY_ERRORS" "On"
-    set_env_var "COMPOSE_PROFILES" "dev"
     IS_DEV=true
 else
     echo "-> Produktivbetrieb aktiviert (gehärtet, Dev-Tools deaktiviert)."
     set_env_var "APP_ENV" "production"
     set_env_var "APP_DEBUG" "false"
     set_env_var "DISPLAY_ERRORS" "Off"
-    set_env_var "COMPOSE_PROFILES" ""
     IS_DEV=false
 fi
 
@@ -192,54 +197,150 @@ fi
 echo "✅ Alle benötigten Ports sind frei und konfiguriert."
 
 # ---------------------------------------------------------
-# SCHRITT 3: Datenbank-Sicherheit
+# SCHRITT 3: Datenbank-Konfiguration (Lokal vs. Extern)
 # ---------------------------------------------------------
 echo ""
-echo "🔐 [3/4] Datenbank-Sicherheit"
-current_pw=$(get_env_var "DB_PASSWORD" "secret_password")
+echo "===================================================================="
+echo "               Datenbank-Konfiguration für ServiceAnker"
+echo "===================================================================="
+echo " [1] Integrierte Docker-Datenbank (MySQL 8.4) verwenden [Standard]"
+echo " [2] Externe Unternehmens-Datenbank anbinden (MS-SQL, PostgreSQL, MySQL)"
+echo "--------------------------------------------------------------------"
 
-if [ "$IS_DEV" = "false" ]; then
-    # Produktivbetrieb: Standardpasswort ablehnen
-    if [ "$current_pw" = "secret_password" ] || [ -z "$current_pw" ]; then
-        echo "⚠️  Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!"
-        if [ -t 0 ]; then
-            prompt_new_password
+if [ -t 0 ]; then
+    read -r -p "Ihre Auswahl [1/2] (Standard: 1): " db_choice
+    db_choice="${db_choice:-1}"
+else
+    echo "-> Nicht-interaktiver Modus: Integrierte Docker-Datenbank [1] gewählt."
+    db_choice="1"
+fi
+
+if [ "$db_choice" = "2" ]; then
+    echo ""
+    echo "Wählen Sie das Datenbanksystem:"
+    echo " [1] Microsoft SQL Server (T-SQL / sqlsrv)"
+    echo " [2] PostgreSQL"
+    echo " [3] Externes MySQL / MariaDB"
+
+    if [ -t 0 ]; then
+        read -r -p "Auswahl [1/2/3] (Standard: 1): " rdbms_choice
+        rdbms_choice="${rdbms_choice:-1}"
+    else
+        rdbms_choice="1"
+    fi
+
+    case "$rdbms_choice" in
+        2)
+            TARGET_DRIVER="pgsql"
+            DEF_PORT="5432"
+            ;;
+        3)
+            TARGET_DRIVER="mysql"
+            DEF_PORT="3306"
+            ;;
+        1|*)
+            TARGET_DRIVER="sqlsrv"
+            DEF_PORT="1433"
+            ;;
+    esac
+
+    set_env_var "DB_DRIVER" "$TARGET_DRIVER"
+
+    if [ -t 0 ]; then
+        read -r -p "Host / IP-Adresse: " ext_host
+        read -r -p "Port [${DEF_PORT}]: " ext_port
+        ext_port="${ext_port:-$DEF_PORT}"
+        read -r -p "Datenbankname [serviceanker]: " ext_db
+        ext_db="${ext_db:-serviceanker}"
+        read -r -p "Benutzername: " ext_user
+        read -r -s -p "Passwort: " ext_pass
+        echo ""
+
+        set_env_var "DB_HOST" "$ext_host"
+        set_env_var "DB_PORT" "$ext_port"
+        set_env_var "DB_DATABASE" "$ext_db"
+        set_env_var "DB_USERNAME" "$ext_user"
+        set_env_var "DB_PASSWORD" "$ext_pass"
+
+        if [ "$TARGET_DRIVER" = "sqlsrv" ]; then
+            read -r -p "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]: " trust_cert
+            trust_cert="${trust_cert:-J}"
+            if [[ "$trust_cert" =~ ^[jJyY] ]]; then
+                set_env_var "DB_TRUST_SERVER_CERTIFICATE" "true"
+            else
+                set_env_var "DB_TRUST_SERVER_CERTIFICATE" "false"
+            fi
+            set_env_var "DB_ENCRYPT" "true"
+        elif [ "$TARGET_DRIVER" = "pgsql" ]; then
+            set_env_var "DB_SSL_MODE" "prefer"
+        fi
+    fi
+
+    # Docker-Container für lokale DB abschalten (Profil local-db weglassen)
+    if [ "$IS_DEV" = "true" ]; then
+        set_env_var "COMPOSE_PROFILES" "dev"
+    else
+        set_env_var "COMPOSE_PROFILES" ""
+    fi
+    echo "✅ Externe Unternehmens-Datenbank (${TARGET_DRIVER}) konfiguriert."
+
+else
+    # Integrierte Docker-Datenbank (MySQL 8.4)
+    set_env_var "DB_DRIVER" "mysql"
+    set_env_var "DB_HOST" "db"
+    set_env_var "DB_PORT" "3306"
+
+    if [ "$IS_DEV" = "true" ]; then
+        set_env_var "COMPOSE_PROFILES" "local-db,dev"
+    else
+        set_env_var "COMPOSE_PROFILES" "local-db"
+    fi
+
+    current_pw=$(get_env_var "DB_PASSWORD" "secret_password")
+
+    if [ "$IS_DEV" = "false" ]; then
+        # Produktivbetrieb: Standardpasswort ablehnen
+        if [ "$current_pw" = "secret_password" ] || [ -z "$current_pw" ]; then
+            echo "⚠️  Sicherheitshinweis: Im Produktivbetrieb MUSS ein individuelles Kennwort gesetzt werden!"
+            if [ -t 0 ]; then
+                prompt_new_password
+            else
+                echo "❌ Abbruch: Im nicht-interaktiven Produktivmodus muss DB_PASSWORD in ${ENV_FILE} vorkonfiguriert sein."
+                exit 1
+            fi
         else
-            echo "❌ Abbruch: Im nicht-interaktiven Produktivmodus muss DB_PASSWORD in ${ENV_FILE} vorkonfiguriert sein."
-            exit 1
+            if [ -t 0 ]; then
+                echo "Aktuelles DB-Passwort ist bereits gesetzt."
+                echo "   [1] Bestehendes Passwort beibehalten (Standard)"
+                echo "   [2] Neues Passwort vergeben"
+                read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
+                pw_choice="${pw_choice:-1}"
+                if [ "$pw_choice" = "2" ]; then
+                    prompt_new_password
+                else
+                    echo "-> Bestehendes Passwort wird beibehalten."
+                fi
+            else
+                echo "-> Nicht-interaktiver Modus: Bestehendes Passwort wird beibehalten."
+            fi
         fi
     else
+        # Entwicklungsmodus
         if [ -t 0 ]; then
-            echo "Aktuelles DB-Passwort ist bereits gesetzt."
-            echo "   [1] Bestehendes Passwort beibehalten (Standard)"
+            echo "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$current_pw')"
+            echo "   [1] Mit Vorgabe fortfahren (Standard)"
             echo "   [2] Neues Passwort vergeben"
             read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
             pw_choice="${pw_choice:-1}"
+
             if [ "$pw_choice" = "2" ]; then
                 prompt_new_password
             else
-                echo "-> Bestehendes Passwort wird beibehalten."
+                echo "-> Vorgabe-Passwort wird beibehalten."
             fi
         else
-            echo "-> Nicht-interaktiver Modus: Bestehendes Passwort wird beibehalten."
+            echo "-> Nicht-interaktiver Modus: Vorgabe-Passwort wird beibehalten."
         fi
-    fi
-else
-    # Entwicklungsmodus
-    if [ -t 0 ]; then
-        echo "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$current_pw')"
-        echo "   [1] Mit Vorgabe fortfahren (Standard)"
-        echo "   [2] Neues Passwort vergeben"
-        read -r -p "Auswahl [1/2] (Standard: 1): " pw_choice
-        pw_choice="${pw_choice:-1}"
-
-        if [ "$pw_choice" = "2" ]; then
-            prompt_new_password
-        else
-            echo "-> Vorgabe-Passwort wird beibehalten."
-        fi
-    else
-        echo "-> Nicht-interaktiver Modus: Vorgabe-Passwort wird beibehalten."
     fi
 fi
 
@@ -250,6 +351,40 @@ echo ""
 echo "🚀 [4/4] Starte Container mit Docker Compose..."
 docker compose down --remove-orphans >/dev/null 2>&1 || true
 docker compose up -d --build
+
+# 4.1 Falls das Passwort geändert wurde, mit bestehendem MySQL-Datenvolumen synchronisieren
+if [ "$PASSWORD_CHANGED" = "true" ] && [ "${db_choice:-1}" = "1" ]; then
+    echo "⏳ Warte auf Datenbank-Bereitschaft zur Passwort-Prüfung..."
+    for i in $(seq 1 30); do
+        if docker compose exec -T db mysqladmin ping -h localhost -u root -p"${NEW_DB_PASSWORD}_root" >/dev/null 2>&1 || \
+           docker compose exec -T db mysqladmin ping -h localhost -u root -p"${OLD_ROOT_PASSWORD}" >/dev/null 2>&1 || \
+           docker compose exec -T db mysqladmin ping -h localhost -u root -proot_secret >/dev/null 2>&1; then
+            break
+        fi
+        sleep 1
+    done
+
+    # Prüfen ob MySQL das neue Passwort akzeptiert oder noch das alte hat
+    CHECK_USER=$(get_env_var "DB_USERNAME" "serviceanker_user")
+    if ! docker compose exec -T db mysql -u "$CHECK_USER" -p"$NEW_DB_PASSWORD" -e "SELECT 1;" >/dev/null 2>&1; then
+        echo "🔄 Bestehendes MySQL-Datenvolumen erkannt. Synchronisiere Benutzer-Passwort..."
+        SYNC_OK=false
+        for r_pw in "${OLD_ROOT_PASSWORD}" "root_secret" "${OLD_DB_PASSWORD}_root" "${NEW_DB_PASSWORD}_root"; do
+            if [ -n "$r_pw" ] && docker compose exec -T db mysql -u root -p"$r_pw" -e "ALTER USER '${CHECK_USER}'@'%' IDENTIFIED BY '${NEW_DB_PASSWORD}'; ALTER USER 'root'@'%' IDENTIFIED BY '${NEW_DB_PASSWORD}_root'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${NEW_DB_PASSWORD}_root'; FLUSH PRIVILEGES;" >/dev/null 2>&1; then
+                SYNC_OK=true
+                echo "✅ Datenbank-Passwörter im bestehenden MySQL-Volumen erfolgreich synchronisiert."
+                break
+            fi
+        done
+
+        if [ "$SYNC_OK" = "true" ]; then
+            echo "🔄 Starte Anwendungs-Container neu..."
+            docker compose restart app worker >/dev/null 2>&1 || true
+        else
+            echo "⚠️  Automatischer Abgleich fehlgeschlagen. Bitte altes Root-Passwort manuell prüfen."
+        fi
+    fi
+fi
 
 APP_P=$(get_env_var "APP_PORT" "8080")
 MAIL_P=$(get_env_var "MAILPIT_UI_PORT" "8025")

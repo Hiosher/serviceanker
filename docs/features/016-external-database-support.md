@@ -1,6 +1,6 @@
 # [F-016] Externe Unternehmens-Datenbanken (MS-SQL, PostgreSQL, MySQL/MariaDB) & Live-Migrationsassistent
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen / Implementiert
 * **ITIL v4 Practice:** Service Design, Information Security Management, Service Desk, Continual Improvement
 * **Verwandte Features:** F-004 (Rollen & Rechte), F-006 (Mail Administration & Monitor), F-009 (Status-Page & Wartungsfenster)
 
@@ -197,11 +197,11 @@ Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]: J
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Dockerfile:** Multi-Treiber-Build baut erfolgreich (`pdo_mysql`, `pdo_sqlsrv`, `pdo_pgsql` sind in `php -m` geladen).
-- [ ] **Verbindungs-Factory:** [`App\Core\Database::getConnection()`](app/Core/Database.php) baut erfolgreich Verbindungen zu MySQL, MS-SQL und PostgreSQL auf.
-- [ ] **Migrations-Runner:** [`cli/migrate.php`](cli/migrate.php) führt DDLs dialektabhängig fehlerfrei aus.
-- [ ] **ANSI-Pagination:** Pagination in Ticket-, Audit- und CMDB-Listen funktioniert auf allen drei Datenbanksystemen.
-- [ ] **WebGUI-Verbindungstest:** Validiert Zugangsdaten und gibt präzise Fehlermeldungen bei Verbindungsproblemen zurück.
-- [ ] **ETL-Migrationsassistent:** Überträgt einen vollen Datensatz verlustfrei von Quell-DB nach Ziel-DB inklusive Fremdschlüssel-Integrität.
-- [ ] **Deployment-Skripte:** `deploy.sh` und `deploy.ps1` unterstützen sowohl lokale als auch externe Konfigurationen fehlerfrei.
-- [ ] **Audit-Trail:** Jeder DB-Wechsel wird revisionssicher im Audit-Log erfasst.
+- [x] **Dockerfile:** Multi-Treiber-Build baut erfolgreich (`pdo_mysql`, `pdo_sqlsrv`, `pdo_pgsql` sind in `php -m` geladen).
+- [x] **Verbindungs-Factory:** [`App\Core\Database::getConnection()`](app/Core/Database.php) baut erfolgreich Verbindungen zu MySQL, MS-SQL und PostgreSQL auf.
+- [x] **Migrations-Runner:** [`cli/migrate.php`](cli/migrate.php) führt DDLs dialektabhängig fehlerfrei aus.
+- [x] **ANSI-Pagination:** Pagination in Ticket-, Audit- und CMDB-Listen funktioniert auf allen drei Datenbanksystemen.
+- [x] **WebGUI-Verbindungstest:** Validiert Zugangsdaten und gibt präzise Fehlermeldungen bei Verbindungsproblemen zurück.
+- [x] **ETL-Migrationsassistent:** Überträgt einen vollen Datensatz verlustfrei von Quell-DB nach Ziel-DB inklusive Fremdschlüssel-Integrität.
+- [x] **Deployment-Skripte:** `deploy.sh` und `deploy.ps1` unterstützen sowohl lokale als auch externe Konfigurationen fehlerfrei.
+- [x] **Audit-Trail:** Jeder DB-Wechsel wird revisionssicher im Audit-Log erfasst.

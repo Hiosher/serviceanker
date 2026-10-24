@@ -312,20 +312,47 @@ final class SystemHealthService
                 ];
             }
 
-            $rawVersion = (string) $pdo->query('SELECT VERSION()')->fetchColumn();
-            $lifecycle = $this->evaluateDatabaseLifecycle($rawVersion);
+            $driver = Database::getDriver();
 
-            $charsetRow = $pdo->query('SELECT @@character_set_database AS cs, @@collation_database AS col')->fetch(PDO::FETCH_ASSOC) ?: [];
-            $charset   = $charsetRow['cs'] ?? 'utf8mb4';
-            $collation = $charsetRow['col'] ?? 'utf8mb4_unicode_ci';
+            if ($driver === 'sqlsrv') {
+                $rawVersion = (string) $pdo->query('SELECT @@VERSION')->fetchColumn();
+                $charset = 'Unicode';
+                $collationRow = $pdo->query("SELECT CAST(SERVERPROPERTY('Collation') AS VARCHAR(100)) AS col")->fetch(PDO::FETCH_ASSOC) ?: [];
+                $collation = $collationRow['col'] ?? 'Latin1_General_CI_AS';
+            } elseif ($driver === 'pgsql') {
+                $rawVersion = (string) $pdo->query('SELECT version()')->fetchColumn();
+                $charsetRow = $pdo->query("SELECT current_setting('server_encoding') AS cs")->fetch(PDO::FETCH_ASSOC) ?: [];
+                $charset = $charsetRow['cs'] ?? 'UTF8';
+                $collation = 'default';
+            } else {
+                $rawVersion = (string) $pdo->query('SELECT VERSION()')->fetchColumn();
+                $charsetRow = $pdo->query('SELECT @@character_set_database AS cs, @@collation_database AS col')->fetch(PDO::FETCH_ASSOC) ?: [];
+                $charset   = $charsetRow['cs'] ?? 'utf8mb4';
+                $collation = $charsetRow['col'] ?? 'utf8mb4_unicode_ci';
+            }
+
+            $lifecycle = $this->evaluateDatabaseLifecycle($rawVersion, $driver);
 
             // Migrations-Status prüfen
-            $migrationDir = $this->basePath . '/database/migrations';
+            $migrationDir = $this->basePath . '/database/migrations/' . $driver;
+            if (!is_dir($migrationDir)) {
+                $migrationDir = $this->basePath . '/database/migrations';
+            }
             $files = glob($migrationDir . '/*.sql') ?: [];
             $totalMigrations = count($files);
 
             $executedMigrations = 0;
-            $tableExists = (bool) $pdo->query("SHOW TABLES LIKE 'schema_migrations'")->fetchColumn();
+            $tableExists = false;
+            try {
+                if ($driver === 'sqlsrv') {
+                    $tableExists = (bool) $pdo->query("SELECT 1 FROM sys.tables WHERE name = 'schema_migrations'")->fetchColumn();
+                } elseif ($driver === 'pgsql') {
+                    $tableExists = (bool) $pdo->query("SELECT 1 FROM information_schema.tables WHERE table_name = 'schema_migrations'")->fetchColumn();
+                } else {
+                    $tableExists = (bool) $pdo->query("SHOW TABLES LIKE 'schema_migrations'")->fetchColumn();
+                }
+            } catch (Throwable) {}
+
             if ($tableExists) {
                 $executedMigrations = (int) $pdo->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn();
             }
@@ -390,8 +417,34 @@ final class SystemHealthService
      *     recommendation: ?string
      * }
      */
-    public function evaluateDatabaseLifecycle(string $rawVersion): array
+    public function evaluateDatabaseLifecycle(string $rawVersion, ?string $driver = null): array
     {
+        $driver = strtolower($driver ?? Database::getDriver());
+
+        if ($driver === 'sqlsrv' || stripos($rawVersion, 'Microsoft SQL Server') !== false) {
+            return [
+                'is_mariadb'     => false,
+                'version'        => 'MS-SQL',
+                'branch'         => 'Microsoft SQL Server',
+                'status'         => 'ok',
+                'status_label'   => 'Microsoft SQL Server (Unternehmens-RDBMS)',
+                'recommendation' => null,
+            ];
+        }
+
+        if ($driver === 'pgsql' || stripos($rawVersion, 'PostgreSQL') !== false) {
+            preg_match('/PostgreSQL\s+(\d+(\.\d+)?)/i', $rawVersion, $pgMatches);
+            $pgVer = $pgMatches[1] ?? '16';
+            return [
+                'is_mariadb'     => false,
+                'version'        => $pgVer,
+                'branch'         => "PostgreSQL {$pgVer}",
+                'status'         => 'ok',
+                'status_label'   => "PostgreSQL {$pgVer} (Unternehmens-RDBMS)",
+                'recommendation' => null,
+            ];
+        }
+
         $isMariaDb = stripos($rawVersion, 'mariadb') !== false;
         preg_match('/^(\d+\.\d+(\.\d+)?)/', $rawVersion, $matches);
         $cleanVer = $matches[1] ?? $rawVersion;
