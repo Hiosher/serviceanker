@@ -176,7 +176,7 @@ Karten strukturieren die Arbeitsfläche in logische Einheiten.
       <input type="text" id="title" name="title" class="form-control" required placeholder="z. B. VPN-Verbindung bricht ab">
   </div>
   ```
-* **Kennzeichnung von Pflichtfeldern:** Immer ein Asterisk `*` im `<label>`.
+* **Kennzeichnung von Pflichtfeldern:** Immer ein einheitlich **rotes Asterisk `*`** im `<label>` (`<span class="text-danger">*</span>` bzw. automatische Hervorhebung von `*` in Labels).
 * **Hilfetexte (`<small class="text-muted">`):**
   * Verboten, wenn sie nur das Offensichtliche wiederholen (z. B. „Geben Sie Ihren Namen ein“).
   * Erlaubt nur bei echten technischen Einschränkungen: `max. 10 MB`, `Format: YYYY-MM-DD`.

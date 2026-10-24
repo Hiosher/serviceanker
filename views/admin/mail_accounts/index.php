@@ -102,13 +102,13 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
                                         <?php if ($acc->isIngestEnabled): ?>
                                             <span class="badge badge-success" title="Eingehende Mails werden abgerufen">Eingehend aktiv</span>
                                         <?php else: ?>
-                                            <span class="badge" style="background: #fee2e2; color: #991b1b;" title="Ingest pausiert">Eingehend inaktiv</span>
+                                            <span class="badge badge-danger" title="Ingest pausiert">Eingehend inaktiv</span>
                                         <?php endif; ?>
 
                                         <?php if ($acc->isOutboundEnabled): ?>
                                             <span class="badge badge-success" title="Für Antworten aktiv">Ausgehend aktiv</span>
                                         <?php else: ?>
-                                            <span class="badge" style="background: #fee2e2; color: #991b1b;" title="Versand pausiert">Ausgehend inaktiv</span>
+                                            <span class="badge badge-danger" title="Versand pausiert">Ausgehend inaktiv</span>
                                         <?php endif; ?>
                                     </div>
                                     <?php if ($acc->importAttachments): ?>
@@ -147,7 +147,7 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
                                         </a>
                                         <form action="/admin/mail-accounts/<?= $acc->id ?>/delete" method="POST" style="display: inline;" onsubmit="return confirm('Möchten Sie das Postfach \'<?= e(addslashes($acc->name)) ?>\' wirklich löschen?');">
                                             <?= \App\Core\Csrf::tokenField() ?>
-                                            <button type="submit" class="btn btn-sm btn-outline" style="color: #dc2626;" title="Löschen">
+                                            <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen">
                                                 <?= svg_icon('trash') ?>
                                             </button>
                                         </form>

@@ -107,6 +107,14 @@
     color: var(--text-main);
 }
 
+.form-group label .text-danger,
+label .text-danger,
+.required-star {
+    color: var(--danger);
+    font-weight: 700;
+    margin-left: 0.2rem;
+}
+
 .form-control,
 .input {
     display: block;
@@ -239,29 +247,29 @@ textarea.input {
 }
 
 .badge-permission {
-    background: #dbeafe;
-    color: #1e40af;
+    background: var(--primary-light);
+    color: var(--primary);
 }
 
 .badge-revisor {
-    background: #f3e8ff;
+    background: var(--revisor-light);
     color: var(--revisor);
     border: 1px solid #d8b4fe;
 }
 
 .badge-success {
-    background: #dcfce7;
-    color: #166534;
+    background: var(--success-light);
+    color: var(--success);
 }
 
 .badge-warning {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--warning-light);
+    color: var(--warning);
 }
 
 .badge-danger {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--danger-light);
+    color: var(--danger);
 }
 
 .flash-stack {
@@ -279,26 +287,45 @@ textarea.input {
 }
 
 .alert-success {
-    background: #dcfce7;
-    color: #14532d;
+    background: var(--success-light);
+    color: var(--success);
     border-left-color: var(--success);
 }
 
 .alert-error {
-    background: #fee2e2;
-    color: #7f1d1d;
+    background: var(--danger-light);
+    color: var(--danger);
     border-left-color: var(--danger);
 }
 
 .alert-info {
-    background: #dbeafe;
-    color: #1e3a8a;
+    background: var(--primary-light);
+    color: var(--primary);
     border-left-color: var(--primary);
 }
 
 /* Tables & Previews */
 .table-responsive {
     overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.table-responsive::-webkit-scrollbar {
+    height: 6px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 999px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.65);
 }
 
 .table {
@@ -708,6 +735,7 @@ textarea.input {
     flex: 1;
     display: -webkit-box;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }

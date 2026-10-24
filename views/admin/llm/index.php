@@ -217,7 +217,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (data.success && data.data) {
                 badgeContainer.innerHTML = '<span class="badge badge-success">' + svgCheck + 'Erfolgreich erreichbar</span>';
                 messageBox.textContent = data.data.message || 'Verbindung erfolgreich.';
-                messageBox.style.color = '#15803d';
+                messageBox.style.color = 'var(--success)';
                 timestampBox.textContent = 'Zuletzt geprüft: ' + now;
             } else {
                 const errStatus = (data.data && data.data.status) || 'connection_failed';
@@ -227,13 +227,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     badgeContainer.innerHTML = '<span class="badge badge-danger">' + svgX + 'Verbindung fehlgeschlagen</span>';
                 }
                 messageBox.textContent = data.error || (data.data && data.data.message) || 'Fehler beim Verbindungsaufbau.';
-                messageBox.style.color = '#b91c1c';
+                messageBox.style.color = 'var(--danger)';
                 timestampBox.textContent = 'Zuletzt geprüft: ' + now;
             }
         } catch (err) {
             badgeContainer.innerHTML = '<span class="badge badge-danger">' + svgX + 'Netzwerkfehler</span>';
             messageBox.textContent = 'Netzwerkfehler beim Aufruf der Test-API: ' + err.message;
-            messageBox.style.color = '#b91c1c';
+            messageBox.style.color = 'var(--danger)';
         } finally {
             btnTest.disabled = false;
             spinner.style.display = 'none';

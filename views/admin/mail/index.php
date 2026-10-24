@@ -38,15 +38,15 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
             <small class="text-muted">Noch nicht gesendet</small>
         </div>
 
-        <div class="card" style="padding: 1.25rem; border-left: 4px solid #ef4444;">
+        <div class="card" style="padding: 1.25rem; border-left: 4px solid var(--danger);">
             <div class="text-muted" style="font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Fehlgeschlagen</div>
-            <div style="font-size: 2rem; font-weight: 700; color: #ef4444; margin: 4px 0;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--danger); margin: 4px 0;">
                 <?= e($stats->failedCount) ?>
             </div>
             <small class="text-muted">Prüfung nötig</small>
         </div>
 
-        <div class="card" style="padding: 1.25rem; border-left: 4px solid #10b981;">
+        <div class="card" style="padding: 1.25rem; border-left: 4px solid var(--success);">
             <div class="text-muted" style="font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">Versendet (24h)</div>
             <div style="font-size: 2rem; font-weight: 700; color: #10b981; margin: 4px 0;">
                 <?= e($stats->sentCount24h) ?>

@@ -6,7 +6,7 @@
  */
 ?>
 <div class="card" style="max-width:520px;margin:3rem auto;padding:2.5rem;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,0.08);border-radius:12px;">
-    <div style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#fef2f2;color:#dc2626;margin-bottom:1.25rem;">
+    <div style="display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#fef2f2;color:var(--danger);margin-bottom:1.25rem;">
         <?= svg_icon('info', ['style' => 'width:36px;height:36px;']) ?>
     </div>
 

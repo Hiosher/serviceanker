@@ -88,7 +88,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                 </td>
                                 <td>
                                     <?php if ($c->isConfidential): ?>
-                                        <span class="badge" style="background:#fee2e2;color:#991b1b;">
+                                        <span class="badge badge-danger">
                                             <?= svg_icon('lock') ?> Vertraulich
                                         </span>
                                     <?php else: ?>
@@ -98,9 +98,9 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                     <?php endif; ?>
 
                                     <?php if (!$isDecom): ?>
-                                        <span class="badge" style="background:#ecfdf5;color:#065f46;">Aktiv</span>
+                                        <span class="badge badge-success">Aktiv</span>
                                     <?php else: ?>
-                                        <span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:600;"
+                                        <span class="badge badge-danger"
                                               title="<?= e($c->decommissionReason ? 'Grund: ' . $c->decommissionReason : 'Außer Betrieb genommen') ?>">
                                             <?= svg_icon('slash', ['style' => 'width:12px;height:12px;']) ?> Außer Betrieb
                                         </span>
@@ -145,7 +145,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                             </button>
 
                                             <?php if (!$isDecom): ?>
-                                                <button type="button" class="btn btn-sm btn-outline" style="color:#b91c1c;border-color:#fca5a5;"
+                                                <button type="button" class="btn btn-sm btn-outline text-danger"
                                                         onclick="openDialog('dialog-decom-<?= e($c->id) ?>')"
                                                         title="Service-Center außer Betrieb nehmen">
                                                     <?= svg_icon('power') ?> Außer Betrieb
@@ -154,7 +154,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                                 <form method="post" action="/admin/service-centers/<?= e($c->id) ?>/reactivate" style="display:inline;"
                                                       onsubmit="return confirm('Möchten Sie das Service-Center \'<?= e(addslashes($c->name)) ?>\' wirklich wieder in Betrieb nehmen?');">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline" style="color:#047857;border-color:#6ee7b7;"
+                                                    <button type="submit" class="btn btn-sm btn-outline text-success"
                                                             title="Wieder in Betrieb nehmen (Reaktivieren)">
                                                         <?= svg_icon('check-circle') ?> Reaktivieren
                                                     </button>
@@ -454,11 +454,11 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
         </dialog>
 
         <!-- Dialog 3: Service-Center außer Betrieb nehmen -->
-        <dialog id="dialog-decom-<?= e($c->id) ?>" class="card" style="max-width:540px;width:100%;padding:1.5rem;border:1px solid #f87171;border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.25);">
-            <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid #fecaca;">
+        <dialog id="dialog-decom-<?= e($c->id) ?>" class="card" style="max-width:540px;width:100%;padding:1.5rem;border:1px solid var(--danger);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.25);">
+            <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color);">
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                    <span style="color:#b91c1c;"><?= svg_icon('power', ['style' => 'width:22px;height:22px;']) ?></span>
-                    <h3 style="margin:0;font-size:1.15rem;color:#991b1b;">Außerbetriebnahme: <?= e($c->name) ?></h3>
+                    <span class="text-danger"><?= svg_icon('power', ['style' => 'width:22px;height:22px;']) ?></span>
+                    <h3 class="text-danger" style="margin:0;font-size:1.15rem;">Außerbetriebnahme: <?= e($c->name) ?></h3>
                 </div>
                 <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-decom-<?= e($c->id) ?>')"><?= svg_icon('x') ?></button>
             </div>
@@ -471,17 +471,17 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 </p>
 
                 <?php if ($c->openTicketCount > 0): ?>
-                    <div class="card mb-md" style="background:#fef2f2;border:1px solid #fca5a5;padding:0.75rem 1rem;">
-                        <div style="color:#991b1b;font-weight:600;font-size:0.9rem;margin-bottom:0.35rem;">
-                            <?= svg_icon('alert-triangle') ?> Achtung: <?= e($c->openTicketCount) ?> offene(s) Ticket(s) vorhanden!
+                    <div class="card mb-md" style="background:#fef2f2;border:1px solid var(--danger);padding:0.75rem 1rem;">
+                        <div class="text-danger" style="font-weight:600;font-size:0.9rem;margin-bottom:0.35rem;">
+                            <?= svg_icon('warning') ?> Achtung: <?= e($c->openTicketCount) ?> offene(s) Ticket(s) vorhanden!
                         </div>
-                        <div style="font-size:0.85rem;color:#7f1d1d;margin-bottom:0.75rem;">
+                        <div class="text-danger" style="font-size:0.85rem;margin-bottom:0.75rem;">
                             Bitte wählen Sie ein aktives Ziel-Service-Center aus, auf das alle noch offenen Tickets und Service-Katalog-Vorlagen automatisch übertragen werden sollen.
                         </div>
 
                         <div class="form-group" style="margin:0;">
-                            <label for="target_center_<?= e($c->id) ?>" style="font-weight:600;color:#991b1b;">Ziel-Service-Center zur Übernahme *</label>
-                            <select id="target_center_<?= e($c->id) ?>" name="target_center_id" class="form-control" required style="border-color:#f87171;">
+                            <label for="target_center_<?= e($c->id) ?>" class="text-danger" style="font-weight:600;">Ziel-Service-Center zur Übernahme *</label>
+                            <select id="target_center_<?= e($c->id) ?>" name="target_center_id" class="form-control" required style="border-color:var(--danger);">
                                 <option value="">-- Ziel-Center auswählen --</option>
                                 <?php foreach ($activeCenters as $ac): ?>
                                     <?php if ($ac->id !== $c->id): ?>
@@ -501,7 +501,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
 
                 <div class="flex-between" style="margin-top:1.25rem;">
                     <button type="button" class="btn btn-outline" onclick="closeDialog('dialog-decom-<?= e($c->id) ?>')">Abbrechen</button>
-                    <button type="submit" class="btn btn-danger" style="background:#dc2626;color:#fff;">
+                    <button type="submit" class="btn btn-danger">
                         <?= svg_icon('power') ?> Jetzt außer Betrieb nehmen
                     </button>
                 </div>
@@ -545,7 +545,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                             <form method="post" action="/admin/service-centers/groups/<?= e($cg->id) ?>/delete" style="display:inline;"
                                                   onsubmit="return confirm('Gruppe wirklich löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline" style="color:#b91c1c;">
+                                                <button type="submit" class="btn btn-sm btn-outline text-danger">
                                                     <?= svg_icon('trash') ?>
                                                 </button>
                                             </form>

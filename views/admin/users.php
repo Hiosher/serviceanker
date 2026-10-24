@@ -236,7 +236,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
         <input type="hidden" name="deactivate" value="1">
 
         <div class="card-header" style="margin-bottom: 0.5rem; padding-bottom: 0.5rem;">
-            <h2 style="color: #991b1b;">Benutzerkonto deaktivieren</h2>
+            <h2 class="text-danger">Benutzerkonto deaktivieren</h2>
             <p class="text-muted" id="deactivateUserName"></p>
         </div>
 
@@ -258,7 +258,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
 
         <div style="display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 0.5rem;">
             <button type="button" class="btn btn-outline" onclick="closeDeactivateModal()">Abbrechen</button>
-            <button type="submit" class="btn btn-primary" style="background-color: #b91c1c; border-color: #991b1b;">Konto deaktivieren</button>
+            <button type="submit" class="btn btn-danger">Konto deaktivieren</button>
         </div>
     </form>
 </dialog>

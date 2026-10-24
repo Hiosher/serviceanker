@@ -1,6 +1,7 @@
 import { apiRequest } from './modules/api.js';
 import { initCatalog } from './modules/catalog.js';
 import { initCollisionDetection } from './modules/collision.js';
+import { initRequiredLabels } from './modules/forms.js';
 import { initLdapAdmin } from './modules/ldap.js';
 import { initSidebar } from './modules/sidebar.js';
 import { initSmartSearch } from './modules/smart_search.js';
@@ -14,6 +15,7 @@ window.ServiceAnker = {
 document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
     initUserMenu();
+    initRequiredLabels();
     initCollisionDetection();
     initLdapAdmin();
     initSmartSearch();

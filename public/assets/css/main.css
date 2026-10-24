@@ -7,12 +7,23 @@
     --border-color: #e2e8f0;
     --primary: #2563eb;
     --primary-hover: #1d4ed8;
+    --primary-light: #dbeafe;
     --success: #16a34a;
+    --success-light: #dcfce7;
     --warning: #d97706;
+    --warning-light: #fef3c7;
     --danger: #dc2626;
+    --danger-light: #fee2e2;
     --revisor: #7c3aed;
+    --revisor-light: #f3e8ff;
     --radius: 8px;
     --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+
+    /* Farb-Aliase */
+    --color-primary: var(--primary);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-danger: var(--danger);
 }
 
 *, *::before, *::after {
@@ -173,10 +184,37 @@ body {
     flex: 1 1 0%;
     min-height: 0;
     margin-top: 1rem;
+    margin-right: -0.25rem;
+    padding-right: 0.25rem;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
     overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.sidebar-nav:hover {
+    scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+    width: 5px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    transition: background 0.2s ease;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.38);
 }
 
 .nav-group {
@@ -333,6 +371,11 @@ body {
     padding: 1.25rem 0.5rem;
 }
 
+.layout-app.sidebar-collapsed .sidebar-nav {
+    margin-right: 0;
+    padding-right: 0;
+}
+
 .layout-app.sidebar-collapsed .nav-group summary.nav-section {
     justify-content: center;
     padding: 0.65rem 0;
@@ -475,6 +518,30 @@ body {
     width: 100%;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.app-scroll-area:hover {
+    scrollbar-color: rgba(100, 116, 139, 0.65) transparent;
+}
+
+.app-scroll-area::-webkit-scrollbar {
+    width: 6px;
+}
+
+.app-scroll-area::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.app-scroll-area::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 999px;
+    transition: background 0.2s ease;
+}
+
+.app-scroll-area::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.65);
 }
 
 .app-content {

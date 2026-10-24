@@ -390,7 +390,7 @@ if ($catalogItem !== null) {
                             <strong class="text-mono"><?= e($slaMetrics->consumedPercentage) ?>%</strong>
                         </div>
                         <div style="background:var(--border-color);border-radius:999px;height:8px;overflow:hidden;">
-                            <div style="width:<?= e(min(100, (int) round($slaMetrics->consumedPercentage))) ?>%;height:100%;background:<?= $slaMetrics->status === \App\Enums\SlaStatus::BREACHED ? 'var(--color-danger, #dc2626)' : ($slaMetrics->status === \App\Enums\SlaStatus::WARNING ? 'var(--color-warning, #d97706)' : 'var(--color-primary, #2563eb)') ?>;"></div>
+                            <div style="width:<?= e(min(100, (int) round($slaMetrics->consumedPercentage))) ?>%;height:100%;background:<?= $slaMetrics->status === \App\Enums\SlaStatus::BREACHED ? 'var(--danger)' : ($slaMetrics->status === \App\Enums\SlaStatus::WARNING ? 'var(--warning)' : 'var(--primary)') ?>;"></div>
                         </div>
                     </div>
 

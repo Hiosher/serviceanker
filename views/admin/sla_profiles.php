@@ -311,7 +311,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         <form method="post" action="/admin/sla/holidays/delete" style="display:inline;" onsubmit="return confirm('Feiertag \'<?= e(addslashes($holiday->name)) ?>\' wirklich löschen?');">
                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="holiday_id" value="<?= e($holiday->id) ?>">
-                                            <button type="submit" class="btn btn-outline btn-sm" style="color:var(--color-danger, #ef4444); padding:0.2rem 0.4rem; font-size:0.75rem;">
+                                            <button type="submit" class="btn btn-outline btn-sm text-danger" style="padding:0.2rem 0.4rem; font-size:0.75rem;">
                                                 Löschen
                                             </button>
                                         </form>
@@ -447,7 +447,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                     <form method="post" action="/admin/sla/routing-rules/delete" onsubmit="return confirm('Weiterleitungsregel \'<?= e(addslashes($rule->name)) ?>\' wirklich löschen?');" style="margin:0;">
                                         <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                         <input type="hidden" name="rule_id" value="<?= e($rule->id) ?>">
-                                        <button type="submit" class="btn btn-outline btn-sm" style="color:var(--color-danger, #ef4444); font-size:0.75rem; padding:0.2rem 0.5rem;">
+                                        <button type="submit" class="btn btn-outline btn-sm text-danger" style="font-size:0.75rem; padding:0.2rem 0.5rem;">
                                             Löschen
                                         </button>
                                     </form>
@@ -728,7 +728,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <input type="text" name="subtask_title[]" value="${escapeHtml(title)}" class="form-control" placeholder="Aufgabentitel (z.B. Hardwaretausch vorbereiten)" required>
             <div style="display:flex; gap:0.4rem; align-items:center;">
                 <input type="text" name="subtask_group[]" value="${escapeHtml(group)}" class="form-control" placeholder="Zugewiesene Gruppe (z.B. IT-Support)" style="flex:1;">
-                <button type="button" class="btn btn-outline btn-sm btn-remove-subtask" style="color:var(--color-danger, #ef4444); padding:0.25rem 0.5rem;" title="Entfernen">&times;</button>
+                <button type="button" class="btn btn-outline btn-sm text-danger btn-remove-subtask" style="padding:0.25rem 0.5rem;" title="Entfernen">&times;</button>
             </div>
         `;
         row.querySelector('.btn-remove-subtask').addEventListener('click', () => row.remove());

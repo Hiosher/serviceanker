@@ -119,7 +119,7 @@ $cis = $cis ?? [];
 
                                             <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Meldung löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;"><?= svg_icon('trash') ?></button>
+                                                <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen"><?= svg_icon('trash') ?></button>
                                             </form>
                                         <?php endif; ?>
                                     </td>
@@ -206,7 +206,7 @@ $cis = $cis ?? [];
 
                                             <form method="post" action="/admin/services/<?= e($srv->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Dienst wirklich löschen?');">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline" style="color:#dc2626;border-color:#f87171;"><?= svg_icon('trash') ?></button>
+                                                <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen"><?= svg_icon('trash') ?></button>
                                             </form>
                                         <?php endif; ?>
                                     </td>

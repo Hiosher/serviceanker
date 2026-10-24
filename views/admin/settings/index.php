@@ -47,19 +47,19 @@ $health = $systemHealth ?? [];
         <?php
         $overallStatus = $health['overall_status'] ?? 'ok';
         $bannerBg = match ($overallStatus) {
-            'danger'  => '#fef2f2',
-            'warning' => '#fffbeb',
-            default   => '#f0fdf4',
+            'danger'  => 'var(--danger-light)',
+            'warning' => 'var(--warning-light)',
+            default   => 'var(--success-light)',
         };
         $bannerBorder = match ($overallStatus) {
-            'danger'  => '#fca5a5',
-            'warning' => '#fcd34d',
-            default   => '#86efac',
+            'danger'  => 'var(--danger)',
+            'warning' => 'var(--warning)',
+            default   => 'var(--success)',
         };
         $bannerColor = match ($overallStatus) {
-            'danger'  => '#991b1b',
-            'warning' => '#92400e',
-            default   => '#166534',
+            'danger'  => 'var(--danger)',
+            'warning' => 'var(--warning)',
+            default   => 'var(--success)',
         };
         $bannerIcon = match ($overallStatus) {
             'danger'  => 'critical',
@@ -296,7 +296,7 @@ $health = $systemHealth ?? [];
                         </div>
                     <?php endif; ?>
                 <?php else: ?>
-                    <div style="color:#b91c1c;font-size:0.95rem;">
+                    <div class="text-danger" style="font-size:0.95rem;">
                         <strong>Verbindung fehlgeschlagen:</strong> <?= e($db['error'] ?? 'Keine Verbindung möglich') ?>
                     </div>
                 <?php endif; ?>
@@ -320,7 +320,7 @@ $health = $systemHealth ?? [];
 
             <div style="padding:1rem;">
                 <div style="background:#e2e8f0;border-radius:999px;height:8px;overflow:hidden;margin-bottom:1rem;">
-                    <div style="background:<?= ($storage['disk_used_percent'] ?? 0) > 85 ? '#dc2626' : '#2563eb' ?>;height:100%;width:<?= min(100, max(0, $storage['disk_used_percent'] ?? 0)) ?>%;"></div>
+                    <div style="background:<?= ($storage['disk_used_percent'] ?? 0) > 85 ? 'var(--danger)' : 'var(--primary)' ?>;height:100%;width:<?= min(100, max(0, $storage['disk_used_percent'] ?? 0)) ?>%;"></div>
                 </div>
 
                 <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
@@ -336,7 +336,7 @@ $health = $systemHealth ?? [];
                             <tr style="border-bottom:1px solid #f1f5f9;">
                                 <td style="padding:0.45rem 0.5rem;font-family:monospace;"><?= e($p['name']) ?>/</td>
                                 <td style="padding:0.45rem 0.5rem;">
-                                    <?= $p['exists'] ? '<span style="color:#16a34a;">Ja</span>' : '<span style="color:#dc2626;">Nein</span>' ?>
+                                    <?= $p['exists'] ? '<span class="text-success">Ja</span>' : '<span class="text-danger">Nein</span>' ?>
                                 </td>
                                 <td style="padding:0.45rem 0.5rem;text-align:right;">
                                     <?php if ($p['writable']): ?>
@@ -394,13 +394,13 @@ $health = $systemHealth ?? [];
                     <div>
                         E-Mail-Queue: <strong><?= (int) ($queues['mail_queued'] ?? 0) ?></strong> wartend
                         <?php if (($queues['mail_failed'] ?? 0) > 0): ?>
-                            | <span style="color:#dc2626;font-weight:600;"><?= (int) $queues['mail_failed'] ?> fehlgeschlagen</span>
+                            | <span class="text-danger" style="font-weight:600;"><?= (int) $queues['mail_failed'] ?> fehlgeschlagen</span>
                         <?php endif; ?>
                     </div>
                     <div>
                         Webhook-Queue: <strong><?= (int) ($queues['webhook_queued'] ?? 0) ?></strong> wartend
                         <?php if (($queues['webhook_failed'] ?? 0) > 0): ?>
-                            | <span style="color:#dc2626;font-weight:600;"><?= (int) $queues['webhook_failed'] ?> fehlgeschlagen</span>
+                            | <span class="text-danger" style="font-weight:600;"><?= (int) $queues['webhook_failed'] ?> fehlgeschlagen</span>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -495,11 +495,11 @@ $health = $systemHealth ?? [];
 
                     <div class="flex-between" style="border-top:1px solid var(--border-color,#e2e8f0);padding-top:1rem;">
                         <span class="text-muted" style="font-size:0.85rem;">
-                            <?= $cert->hasChain ? '✔ Zertifikatskette (Intermediate) hinterlegt' : 'ℹ️ Keine separate Zertifikatskette hinterlegt' ?>
+                            <?= $cert->hasChain ? '✔ Zertifikatskette (Intermediate) hinterlegt' : svg_icon('info') . ' Keine separate Zertifikatskette hinterlegt' ?>
                         </span>
                         <form method="post" action="/admin/settings/ssl/delete" onsubmit="return confirm('Möchten Sie dieses SSL/TLS-Zertifikat wirklich entfernen?\n\nHinweis: Die HTTPS-Erzwingung wird dabei automatisch deaktiviert.');">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <button type="submit" class="btn btn-outline btn-sm" style="color:#b91c1c;border-color:#fca5a5;">
+                            <button type="submit" class="btn btn-outline btn-sm text-danger">
                                 <?= svg_icon('trash', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Zertifikat entfernen
                             </button>
                         </form>
@@ -538,7 +538,7 @@ $health = $systemHealth ?? [];
                             <div class="text-muted" style="font-size:0.85rem;margin-top:0.25rem;line-height:1.4;">
                                 Wenn aktiv, werden alle unverschlüsselten HTTP-Anfragen automatisch permanent (HTTP Status 301) auf HTTPS umgeleitet.
                                 <?php if ($cert === null || !$cert->installed): ?>
-                                    <br><strong style="color:#b91c1c;">Hinweis:</strong> Erfordert ein zuvor eingebundenes SSL/TLS-Zertifikat.
+                                    <br><strong class="text-danger">Hinweis:</strong> Erfordert ein zuvor eingebundenes SSL/TLS-Zertifikat.
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -871,8 +871,8 @@ $health = $systemHealth ?? [];
                         </button>
 
                         <?php if (!empty($dbData['maintenance_mode'])): ?>
-                            <button type="button" class="btn btn-outline" onclick="cancelMigration();" style="color:#b91c1c;border-color:#fca5a5;">
-                                ⚠️ Wartungsmodus aufheben
+                            <button type="button" class="btn btn-outline text-danger" onclick="cancelMigration();">
+                                <?= svg_icon('warning') ?> Wartungsmodus aufheben
                             </button>
                         <?php endif; ?>
                     </div>
@@ -954,17 +954,17 @@ function showBanner(type, message) {
     if (!b) return;
     b.style.display = 'block';
     if (type === 'success') {
-        b.style.background = '#f0fdf4';
-        b.style.border = '1px solid #86efac';
-        b.style.color = '#166534';
+        b.style.background = 'var(--success-light)';
+        b.style.border = '1px solid var(--success)';
+        b.style.color = 'var(--success)';
     } else if (type === 'warning') {
-        b.style.background = '#fffbeb';
-        b.style.border = '1px solid #fcd34d';
-        b.style.color = '#92400e';
+        b.style.background = 'var(--warning-light)';
+        b.style.border = '1px solid var(--warning)';
+        b.style.color = 'var(--warning)';
     } else {
-        b.style.background = '#fef2f2';
-        b.style.border = '1px solid #fca5a5';
-        b.style.color = '#991b1b';
+        b.style.background = 'var(--danger-light)';
+        b.style.border = '1px solid var(--danger)';
+        b.style.color = 'var(--danger)';
     }
     b.textContent = message;
 }

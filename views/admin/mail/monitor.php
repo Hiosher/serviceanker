@@ -52,9 +52,9 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
             <small class="text-muted"><?= e($stats->sendingCount) ?> im Versand</small>
         </div>
 
-        <div class="card" style="padding: 1rem; border-left: 4px solid #ef4444;">
+        <div class="card" style="padding: 1rem; border-left: 4px solid var(--danger);">
             <div class="text-muted" style="font-size: 0.8rem; font-weight: 600;">FEHLGESCHLAGEN</div>
-            <div style="font-size: 1.75rem; font-weight: 700; color: #ef4444; margin: 2px 0;">
+            <div style="font-size: 1.75rem; font-weight: 700; color: var(--danger); margin: 2px 0;">
                 <?= e($stats->failedCount) ?>
             </div>
         </div>
@@ -231,7 +231,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                                 <?php endif; ?>
                                             </div>
                                         <?php elseif ($item->status === \App\Enums\MailQueueStatus::FAILED && !empty($item->lastError)): ?>
-                                            <div style="color: #ef4444; font-size: 0.85rem; word-break: break-word;" title="<?= e($item->lastError) ?>">
+                                            <div class="text-danger" style="font-size: 0.85rem; word-break: break-word;" title="<?= e($item->lastError) ?>">
                                                 <?= e(function_exists('mb_substr') ? mb_substr($item->lastError, 0, 70) . '...' : substr($item->lastError, 0, 70) . '...') ?>
                                             </div>
                                         <?php elseif ($item->status === \App\Enums\MailQueueStatus::SENT): ?>
@@ -328,7 +328,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                             <span class="badge badge-secondary"><?= e($log->actionTaken) ?></span>
                                         <?php endif; ?>
                                     </td>
-                                    <td style="max-width: 220px; font-size: 0.85rem; color: #ef4444;">
+                                    <td class="text-danger" style="max-width: 220px; font-size: 0.85rem;">
                                         <?= e($log->suppressionReason ?? '—') ?>
                                     </td>
                                     <td>
