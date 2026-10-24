@@ -27,12 +27,14 @@ final readonly class AccessRequestController
     {
         $currentUserId = (int) Session::get('user_id', 1);
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: true);
+        $allPositions = $this->irmRepository->findAllPositions(onlyActive: true);
         $cis = $this->cmdbRepository->findAll();
         $allEntitlements = $this->irmRepository->findAllEntitlements(onlyActive: true);
         $allUsers = $this->userRepository->findAll();
 
         View::render('irm/request_index', [
             'userPositions'   => $userPositions,
+            'allPositions'    => $allPositions,
             'cis'             => $cis,
             'allEntitlements' => $allEntitlements,
             'allUsers'        => $allUsers,
@@ -44,23 +46,53 @@ final readonly class AccessRequestController
     public function store(Request $request): void
     {
         $currentUserId = (int) Session::get('user_id', 1);
-        $targetUserId = (int) $request->input('target_user_id', $currentUserId);
+        $recipientType = (string) $request->input('recipient_type', 'position');
         $ciId = (int) $request->input('ci_id', 0);
         $entitlementId = (int) $request->input('entitlement_id', 0);
         $validityType = (string) $request->input('validity_type', 'permanent');
         $validUntil = $request->input('valid_until') ? (string) $request->input('valid_until') : null;
         $justification = (string) $request->input('justification', '');
 
+        $targetPositionId = null;
+        $targetUserId = null;
+        $exceptionJustification = null;
+
+        if ($recipientType === 'user') {
+            $targetUserId = (int) $request->input('target_user_id', 0);
+            if ($targetUserId <= 0) {
+                Session::flash('error', 'Bitte wählen Sie eine Person als Berechtigungsempfänger aus.');
+                Response::redirect('/irm/request');
+                return;
+            }
+            $exceptionJustification = trim((string) $request->input('exception_justification', ''));
+            if (strlen($exceptionJustification) < 5) {
+                Session::flash('error', 'Für personengebundene Sonderrechte ist eine gesonderte Ausnahmebegründung erforderlich (mind. 5 Zeichen).');
+                Response::redirect('/irm/request');
+                return;
+            }
+        } else {
+            $recipientType = 'position';
+            $targetPositionId = (int) $request->input('target_position_id', 0);
+            if ($targetPositionId <= 0) {
+                Session::flash('error', 'Bitte wählen Sie eine organisatorische Stelle als Berechtigungsempfänger aus.');
+                Response::redirect('/irm/request');
+                return;
+            }
+        }
+
         $dto = new RequestEntitlementDto(
-            requesterId:   $currentUserId,
-            targetUserId:  $targetUserId,
-            ciId:          $ciId,
-            entitlementId: $entitlementId,
-            validityType:  $validityType,
-            validUntil:    $validUntil,
-            justification: $justification,
-            ipAddress:     $request->ip(),
-            userAgent:     $request->userAgent(),
+            requesterId:            $currentUserId,
+            targetUserId:           $targetUserId,
+            ciId:                   $ciId,
+            entitlementId:          $entitlementId,
+            validityType:           $validityType,
+            validUntil:             $validUntil,
+            justification:          $justification,
+            targetPositionId:       $targetPositionId,
+            recipientType:          $recipientType,
+            exceptionJustification: $exceptionJustification,
+            ipAddress:              $request->ip(),
+            userAgent:              $request->userAgent(),
         );
 
         try {
@@ -68,7 +100,7 @@ final readonly class AccessRequestController
 
             $msg = $result['is_exception']
                 ? 'Sonderberechtigung beantragt. 4-Augen-Freigabe (Vorgesetzter + Fachverantwortlicher) wurde gestartet.'
-                : 'Sollberechtigung beantragt. Freigabeworkflow wurde an die Führungskraft übermittelt.';
+                : 'Berechtigungsantrag für organisatorische Stelle eingereicht. Genehmigungsworkflow wurde gestartet.';
 
             Session::flash('success', $msg);
             Response::redirect('/tickets/' . $result['ticket_id']);

@@ -655,6 +655,33 @@ class IrmRepository
     /**
      * @return list<IrmUserEntitlement>
      */
+    public function findUserEntitlementsByTicketId(int $ticketId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT ue.*,
+                   u.first_name AS user_first_name, u.last_name AS user_last_name, u.email AS user_email,
+                   e.name AS entitlement_name, e.identifier AS entitlement_identifier, e.risk_level, e.provisioning_type,
+                   ci.id AS ci_id, ci.name AS ci_name,
+                   pos.name AS source_position_name,
+                   cert.first_name AS cert_first_name, cert.last_name AS cert_last_name
+            FROM irm_user_entitlements ue
+            JOIN users u ON ue.user_id = u.id
+            JOIN irm_entitlements e ON ue.entitlement_id = e.id
+            JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN org_positions pos ON ue.source_position_id = pos.id
+            LEFT JOIN users cert ON ue.last_certified_by = cert.id
+            WHERE ue.ticket_id = :ticket_id
+            ORDER BY ue.id ASC
+        ");
+        $stmt->execute([':ticket_id' => $ticketId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static fn(array $r) => IrmUserEntitlement::fromDatabaseRow($r), $rows);
+    }
+
+    /**
+     * @return list<IrmUserEntitlement>
+     */
     public function findActiveUserEntitlementsByCi(int $ciId): array
     {
         $stmt = $this->pdo->prepare("

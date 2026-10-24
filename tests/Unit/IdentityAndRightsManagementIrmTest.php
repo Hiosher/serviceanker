@@ -111,7 +111,7 @@ if (!class_exists('Tests\Unit\MockIrmSeederStatement')) {
             return $this->scalarResult;
         }
 
-        public function fetchAll(?int $mode = null, mixed ...$args): array
+        public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed $class = null, mixed $constructorArgs = null, mixed ...$args): array
         {
             return $this->lastResult ?? [];
         }
@@ -147,7 +147,7 @@ if (!class_exists('Tests\Unit\MockIrmSeederPdo')) {
 
         public function __construct() {}
 
-        public function query(string $query, ?int $fetchMode = null, mixed ...$fetch_mode_args): \PDOStatement
+        public function query(string $query, ?int $fetchMode = null, mixed $classname = null, mixed $constructorArgs = null, mixed ...$fetchModeArgs): \PDOStatement|false
         {
             $stmt = new MockIrmSeederStatement($this, $query);
             $stmt->execute();
@@ -311,6 +311,336 @@ if (!class_exists('Tests\Unit\MockIrmSeederPdo')) {
     }
 }
 
+if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
+    final class MockIrmRepositoryImplementation extends IrmRepository
+    {
+        public array $certifiedEntitlementIds = [];
+        public array $userEntitlementStatuses = [];
+        public array $queuedRevokeEntitlementIds = [];
+        public array $queuedGrantEntitlementIds = [];
+
+        public function __construct(
+            PDO $pdo,
+            public array $state,
+            private ClockInterface $clock,
+        ) {
+            parent::__construct($pdo);
+        }
+
+        public function findPositionById(int $id): ?OrgPosition {
+            return $this->state['positions'][$id] ?? null;
+        }
+
+        public function findPositionByCode(string $code): ?OrgPosition {
+            foreach ($this->state['positions'] ?? [] as $pos) {
+                if ($pos->code === $code) return $pos;
+            }
+            return null;
+        }
+
+        public function findAllPositions(bool $onlyActive = false): array {
+            return array_values($this->state['positions'] ?? []);
+        }
+
+        public function findSupervisorUserForPosition(int $positionId): ?User {
+            return $this->state['supervisors'][$positionId] ?? null;
+        }
+
+        public function findSupervisorUserForUser(int $userId): ?User {
+            $pos = $this->findPrimaryPositionForUser($userId);
+            return $pos ? $this->findSupervisorUserForPosition($pos->positionId) : null;
+        }
+
+        public function findUserPositions(int $userId, bool $onlyActive = false): array {
+            $list = $this->state['user_positions'][$userId] ?? [];
+            if ($onlyActive) {
+                $today = $this->clock->now()->format('Y-m-d');
+                return array_values(array_filter($list, static fn($up) => $up->validUntil === null || $up->validUntil > $today));
+            }
+            return $list;
+        }
+
+        public function findPrimaryPositionForUser(int $userId): ?UserPosition {
+            $list = $this->findUserPositions($userId);
+            return $list[0] ?? null;
+        }
+
+        public function findUsersByPosition(int $positionId, bool $onlyActive = true): array {
+            return [];
+        }
+
+        public function assignUserToPosition(int $userId, int $positionId, bool $isPrimary, string $validFrom, ?string $validUntil = null): int {
+            $this->state['user_positions'][$userId][] = new UserPosition(id: rand(100, 999), userId: $userId, positionId: $positionId, isPrimary: $isPrimary, validFrom: $validFrom, validUntil: $validUntil, createdAt: $this->clock->now());
+            return 1;
+        }
+
+        public function endUserPosition(int $userId, int $positionId, string $validUntilDate): void {
+            if (isset($this->state['user_positions'][$userId])) {
+                foreach ($this->state['user_positions'][$userId] as $idx => $up) {
+                    if ($up->positionId === $positionId) {
+                        $this->state['user_positions'][$userId][$idx] = new UserPosition(
+                            id: $up->id,
+                            userId: $up->userId,
+                            positionId: $up->positionId,
+                            isPrimary: $up->isPrimary,
+                            validFrom: $up->validFrom,
+                            validUntil: $validUntilDate,
+                            createdAt: $up->createdAt,
+                        );
+                    }
+                }
+            }
+        }
+
+        public function endAllUserPositions(int $userId, string $validUntilDate): void {
+            if (isset($this->state['user_positions'][$userId])) {
+                foreach ($this->state['user_positions'][$userId] as $idx => $up) {
+                    $this->state['user_positions'][$userId][$idx] = new UserPosition(
+                        id: $up->id,
+                        userId: $up->userId,
+                        positionId: $up->positionId,
+                        isPrimary: $up->isPrimary,
+                        validFrom: $up->validFrom,
+                        validUntil: $validUntilDate,
+                        createdAt: $up->createdAt,
+                    );
+                }
+            }
+        }
+
+        public function findEntitlementsForPosition(int $positionId): array {
+            return [];
+        }
+
+        public function findEntitlementIdsForPosition(int $positionId): array {
+            return $this->state['position_entitlements'][$positionId] ?? [];
+        }
+
+        public function findEntitlementIdsForPositions(array $positionIds): array {
+            $res = [];
+            foreach ($positionIds as $pid) {
+                $res = array_merge($res, $this->state['position_entitlements'][$pid] ?? []);
+            }
+            return array_unique($res);
+        }
+
+        public function syncPositionEntitlements(int $positionId, array $entitlementIds): void {
+            $this->state['position_entitlements'][$positionId] = $entitlementIds;
+        }
+
+        public function findUserEntitlements(int $userId, ?IrmEntitlementStatus $status = null): array {
+            return $this->state['user_entitlements'][$userId] ?? [];
+        }
+
+        public function findUserEntitlementById(int $id): ?IrmUserEntitlement {
+            return $this->state['user_entitlements_by_id'][$id] ?? null;
+        }
+
+        public function findUserEntitlementByTicketId(int $ticketId): ?IrmUserEntitlement {
+            return $this->state['user_entitlements_by_ticket'][$ticketId]
+                ?? new IrmUserEntitlement(id: 999, userId: 1, entitlementId: 1, assignmentType: IrmAssignmentType::POSITION_BASED, sourcePositionId: 1, ticketId: $ticketId, status: IrmEntitlementStatus::PENDING_PROVISIONING, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
+        }
+
+        public function findUserEntitlementsByTicketId(int $ticketId): array {
+            if (isset($this->state['user_entitlements_by_ticket_all'][$ticketId])) {
+                return $this->state['user_entitlements_by_ticket_all'][$ticketId];
+            }
+            $single = $this->findUserEntitlementByTicketId($ticketId);
+            return $single !== null ? [$single] : [];
+        }
+
+        public function assignEntitlementToPosition(int $positionId, int $entitlementId): void {
+            if (!isset($this->state['position_entitlements'][$positionId])) {
+                $this->state['position_entitlements'][$positionId] = [];
+            }
+            if (!in_array($entitlementId, $this->state['position_entitlements'][$positionId], true)) {
+                $this->state['position_entitlements'][$positionId][] = $entitlementId;
+            }
+        }
+
+        public function insertUserEntitlement(int $userId, int $entitlementId, IrmAssignmentType $assignmentType, ?int $sourcePositionId, ?int $ticketId, IrmEntitlementStatus $status, string $validFrom, ?string $validUntil = null): int {
+            return rand(1000, 9999);
+        }
+
+        public function updateUserEntitlementStatus(int $id, IrmEntitlementStatus $status): void {
+            $this->userEntitlementStatuses[$id] = $status;
+        }
+
+        public function certifyUserEntitlement(int $id, int $certifiedByUserId, DateTimeImmutable $certifiedAt): void {
+            $this->certifiedEntitlementIds[] = $id;
+        }
+
+        public function insertQueueItem(int $userEntitlementId, IrmQueueAction $action, IrmQueueStatus $status = IrmQueueStatus::PENDING): int {
+            if ($action === IrmQueueAction::REVOKE) {
+                $this->queuedRevokeEntitlementIds[] = $userEntitlementId;
+            } else {
+                $this->queuedGrantEntitlementIds[] = $userEntitlementId;
+            }
+            return rand(1, 9999);
+        }
+
+        public function findPendingQueueItems(int $limit = 50): array {
+            return $this->state['pending_queue_items'] ?? [];
+        }
+
+        public function updateQueueItemStatus(int $id, IrmQueueStatus $status, int $attempts, ?string $errorMessage, ?DateTimeImmutable $processedAt = null): void {}
+
+        public function findEntitlementById(int $id): ?IrmEntitlement {
+            return $this->state['entitlements'][$id] ?? null;
+        }
+
+        public function findActiveUserEntitlementsByCi(int $ciId): array {
+            return $this->state['active_ci_entitlements'][$ciId] ?? [];
+        }
+
+        public function findCampaignById(int $id): ?IrmCertificationCampaign {
+            return $this->state['campaigns'][$id] ?? null;
+        }
+
+        public function insertCampaign(CreateCertificationCampaignDto $dto): int {
+            return 1;
+        }
+
+        public function insertCertificationItem(int $campaignId, int $userEntitlementId): int {
+            return rand(500, 999);
+        }
+
+        public function findCertificationItemById(int $itemId): ?IrmCertificationItem {
+            return $this->state['certification_items_by_id'][$itemId] ?? null;
+        }
+
+        public function decideCertificationItem(int $itemId, IrmDecision $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $decidedAt): void {}
+
+        public function checkAndUpdateCampaignCompletion(int $campaignId): void {}
+
+        public function findExpiredActiveUserEntitlements(string $currentDate): array {
+            return $this->state['expired_entitlements'] ?? [];
+        }
+    }
+}
+
+if (!class_exists('Tests\Unit\MockIrmCmdbRepository')) {
+    final class MockIrmCmdbRepository extends CmdbRepository
+    {
+        public array $insertedApprovals = [];
+        public array $linkedAssets = [];
+
+        public function __construct(PDO $pdo, private array $cis) {
+            parent::__construct($pdo);
+        }
+        public function findById(int $id): ?ConfigurationItem {
+            return $this->cis[$id] ?? null;
+        }
+        public function linkTicketToAsset(int $ticketId, int $ciId, string $impactType = 'affected'): int {
+            $this->linkedAssets[] = ['ticket_id' => $ticketId, 'ci_id' => $ciId];
+            return 1;
+        }
+        public function insertApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status = ApprovalStatus::PENDING): int {
+            $this->insertedApprovals[$ticketId][] = [
+                'step_number' => $stepNumber,
+                'approver_id' => $approverId,
+                'role_slug'   => $roleSlug,
+                'status'      => $status,
+            ];
+            return rand(1, 999);
+        }
+    }
+}
+
+if (!class_exists('Tests\Unit\MockIrmTicketRepository')) {
+    final class MockIrmTicketRepository extends TicketRepository
+    {
+        public array $insertedTickets = [];
+        public array $assignedTickets = [];
+
+        public function __construct(PDO $pdo, private ClockInterface $clock) {
+            parent::__construct($pdo);
+        }
+
+        public function insertTicket(
+            string $ticketNumber,
+            TicketType $type,
+            ?int $catalogItemId,
+            int $requesterId,
+            ?int $assignedAgentId,
+            string $title,
+            string $description,
+            string $category,
+            \App\Enums\TicketStatus $status,
+            Impact $impact,
+            Urgency $urgency,
+            Priority $priority,
+            ?array $customFields,
+            DateTimeImmutable $nowUtc,
+            int $serviceCenterId = 1,
+        ): int {
+            $id = count($this->insertedTickets) + 1;
+            $this->insertedTickets[$id] = [
+                'id'                => $id,
+                'title'             => $title,
+                'description'       => $description,
+                'type'              => $type,
+                'assigned_agent_id' => $assignedAgentId,
+                'custom_fields'     => $customFields,
+            ];
+            if ($assignedAgentId !== null) {
+                $this->assignedTickets[$id] = $assignedAgentId;
+            }
+            return $id;
+        }
+
+        public function findById(int $id): ?Ticket {
+            if (!isset($this->insertedTickets[$id])) {
+                return null;
+            }
+            $t = $this->insertedTickets[$id];
+            return new Ticket(
+                id:                  $id,
+                ticketNumber:        'REQ-2026-' . sprintf('%04d', $id),
+                type:                $t['type'],
+                catalogItemId:       null,
+                catalogItemName:     null,
+                requesterId:         1,
+                requesterName:       'Requester',
+                requesterDepartment: null,
+                assignedAgentId:     $t['assigned_agent_id'] ?? null,
+                assignedAgentName:   null,
+                masterTicketId:      null,
+                title:               $t['title'],
+                description:         $t['description'],
+                category:            'Zugriff',
+                status:              \App\Enums\TicketStatus::NEW,
+                impact:              Impact::LOW,
+                urgency:             Urgency::MEDIUM,
+                priority:            Priority::P3_MEDIUM,
+                customFields:        $t['custom_fields'] ?? null,
+                resolutionSummary:   null,
+                version:             1,
+                resolvedAt:          null,
+                closedAt:            null,
+                createdAt:           $this->clock->now(),
+                updatedAt:           $this->clock->now(),
+            );
+        }
+
+        public function updateTicketNumber(int $ticketId, string $ticketNumber): void {}
+
+        public function assignTicket(int $ticketId, ?int $assignedAgentId): void {
+            $this->assignedTickets[$ticketId] = $assignedAgentId;
+        }
+
+        public function findCatalogItemBySlug(string $slug): ?ServiceCatalogItem {
+            return new ServiceCatalogItem(
+                id: 99, defaultServiceCenterId: 1, slug: 'irm-access-request', templateType: TicketType::SERVICE_REQUEST,
+                name: 'Berechtigung anfordern', category: 'Zugriff & Identität', description: 'IRM',
+                defaultTitlePrefix: null, defaultDescriptionTemplate: null, formSchema: [],
+                defaultImpact: Impact::LOW, defaultUrgency: Urgency::MEDIUM, defaultPriority: Priority::P3_MEDIUM,
+                requiresApproval: true, isPublic: true, sortOrder: 1, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now()
+            );
+        }
+    }
+}
+
 /**
  * Unit-Test-Suite für Feature 014:
  * Identity & Rights Management (IRM / IGA) – Stellenbasiertes Berechtigungsmanagement,
@@ -344,6 +674,7 @@ final class IdentityAndRightsManagementIrmTest
         $this->testJmlLifecycleMoverComputesDeltaAndQueuesGrantsAndRevokes();
         $this->testJmlLifecycleLeaverRevokesAllEntitlementsAndDeactivatesUser();
         $this->testRequestEntitlementPolicySollVsDirectExceptionWorkflows();
+        $this->testRequestEntitlementForPositionAndPersonWithExceptionJustification();
         $this->testTicketFullyApprovedCallbackQueuesProvisioningJob();
         $this->testProvisioningWorkerExecutionLdapAndManualTickets();
         $this->testCertificationCampaignCreationAndReviewDecisions();
@@ -764,6 +1095,188 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertSame(502, $approvalsB[1]['approver_id'], 'Stufe 2 Genehmiger ist Business Owner der Anwendung (Petra)');
     }
 
+    private function testRequestEntitlementForPositionAndPersonWithExceptionJustification(): void
+    {
+        $applicant  = $this->createTestUser(id: 600, role: UserRole::REQUESTER, firstName: 'Anna', lastName: 'Antragstellerin');
+        $supervisor = $this->createTestUser(id: 601, role: UserRole::TEAMLEAD, firstName: 'Stefan', lastName: 'Stellenleiter');
+        $appOwner   = $this->createTestUser(id: 602, role: UserRole::APPROVER, firstName: 'Bernd', lastName: 'BusinessOwner');
+
+        $ci = new ConfigurationItem(
+            id:                70,
+            ciNumber:          'CI-70',
+            name:              'ERP Suite',
+            type:              CiType::SOFTWARE,
+            status:            CiStatus::OPERATIONAL,
+            ownerId:           602,
+            ownerName:         'Bernd BusinessOwner',
+            location:          'Cloud',
+            ipAddress:         null,
+            attributes:        null,
+            createdAt:         $this->clock->now(),
+            updatedAt:         $this->clock->now(),
+            businessOwnerId:   602,
+            accessManagerId:   null,
+            businessOwnerName: 'Bernd BusinessOwner',
+        );
+
+        $entStandard = new IrmEntitlement(
+            id:                  701,
+            ciId:                70,
+            name:                'ERP Rechnungsprüfer',
+            identifier:          'ERP_REC_CHECK',
+            description:         null,
+            riskLevel:           IrmRiskLevel::MEDIUM,
+            isAutoProvisionable: false,
+            provisioningType:    IrmProvisioningType::MANUAL_TICKET,
+            provisioningTarget:  null,
+            isActive:            true,
+            createdAt:           $this->clock->now(),
+            updatedAt:           $this->clock->now(),
+            ciName:              'ERP Suite',
+        );
+
+        $entSpecial = new IrmEntitlement(
+            id:                  702,
+            ciId:                70,
+            name:                'ERP Buchungsfreigabe Master',
+            identifier:          'ERP_BOOK_MASTER',
+            description:         null,
+            riskLevel:           IrmRiskLevel::HIGH,
+            isAutoProvisionable: false,
+            provisioningType:    IrmProvisioningType::MANUAL_TICKET,
+            provisioningTarget:  null,
+            isActive:            true,
+            createdAt:           $this->clock->now(),
+            updatedAt:           $this->clock->now(),
+            ciName:              'ERP Suite',
+        );
+
+        $position = new OrgPosition(
+            id: 200, name: 'Debitorenbuchhalter', code: 'POS-DEB', description: null, department: 'Finanzen',
+            supervisorPositionId: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now(),
+        );
+
+        $mockIrmRepo = $this->createMockIrmRepository([
+            'positions' => [200 => $position],
+            'entitlements' => [701 => $entStandard, 702 => $entSpecial],
+            'position_entitlements' => [
+                200 => [701], // 701 ist bereits im Sollkonzept von Stelle 200
+            ],
+            'supervisors' => [
+                200 => $supervisor,
+            ],
+        ]);
+
+        $mockCmdbRepo   = $this->createMockCmdbRepository([70 => $ci]);
+        $mockTicketRepo = $this->createMockTicketRepository();
+        $auditLogger    = $this->createMockAuditLogger();
+        $userRepo       = $this->createMockUserRepository([
+            600 => $applicant,
+            601 => $supervisor,
+            602 => $appOwner,
+        ]);
+
+        $irmService = new IrmService(
+            pdo:              $this->pdo,
+            irmRepository:    $mockIrmRepo,
+            ticketRepository: $mockTicketRepo,
+            cmdbRepository:   $mockCmdbRepo,
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $this->clock,
+        );
+
+        // 1. Antrag für Organisatorische Stelle (Standard-Weg)
+        $posRequestDto = new RequestEntitlementDto(
+            requesterId:      600,
+            targetUserId:     null,
+            ciId:             70,
+            entitlementId:    702,
+            validityType:     'permanent',
+            validUntil:       null,
+            justification:    'Aufnahme der Buchungsfreigabe ins Standardprofil der Debitorenbuchhaltung',
+            targetPositionId: 200,
+            recipientType:    'position',
+        );
+
+        $resPos = $irmService->requestEntitlement($posRequestDto);
+        $this->assertFalse($resPos['is_exception'], 'Antrag für Stelle ist keine personelle Ausnahme');
+        $approvalsPos = $mockCmdbRepo->insertedApprovals[$resPos['ticket_id']];
+        $this->assertSame(2, count($approvalsPos), 'Stellenantrag erfordert Vorgesetzten der Stelle + Fachverantwortlichen des CIs');
+        $this->assertSame(601, $approvalsPos[0]['approver_id'], 'Stufe 1 ist Stellenleiter 601');
+        $this->assertSame(602, $approvalsPos[1]['approver_id'], 'Stufe 2 ist Fachverantwortlicher 602');
+
+        // Nach Genehmigung des Stellenantrags: Berechtigung wird ins Sollkonzept der Stelle aufgenommen
+        $irmService->onTicketApproved($resPos['ticket_id']);
+        $updatedSoll = $mockIrmRepo->findEntitlementIdsForPosition(200);
+        $this->assertTrue(in_array(702, $updatedSoll, true), 'Berechtigung 702 wurde bei Ticket-Approval ins Sollkonzept der Stelle 200 übernommen');
+
+        // Versuch, ein bereits im Sollkonzept enthaltenes Recht für die Stelle erneut zu beantragen -> ValidationException
+        $duplicatePosDto = new RequestEntitlementDto(
+            requesterId:      600,
+            targetUserId:     null,
+            ciId:             70,
+            entitlementId:    701, // bereits vorhanden
+            validityType:     'permanent',
+            validUntil:       null,
+            justification:    'Doppelter Antrag',
+            targetPositionId: 200,
+            recipientType:    'position',
+        );
+
+        $duplicateThrew = false;
+        try {
+            $irmService->requestEntitlement($duplicatePosDto);
+        } catch (ValidationException $e) {
+            $duplicateThrew = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'bereits im Sollkonzept'), 'Fehlermeldung bei doppeltem Sollrecht');
+        }
+        $this->assertTrue($duplicateThrew, 'Doppelter Stellenantrag wirft ValidationException');
+
+        // 2. Antrag für Einzelperson (Sonderrecht / Ausnahme) mit gesonderter Begründung
+        $personSpecialDto = new RequestEntitlementDto(
+            requesterId:            600,
+            targetUserId:           600,
+            ciId:                   70,
+            entitlementId:          702,
+            validityType:           'temporary',
+            validUntil:             '2026-11-30',
+            justification:          'Fachlicher Zugriff zur Fehleranalyse',
+            targetPositionId:       null,
+            recipientType:          'user',
+            exceptionJustification: 'Sonderberechtigung erforderlich, da vorübergehende Vertretung des Chefbuchhalters während Krankheitsphase',
+        );
+
+        $resPerson = $irmService->requestEntitlement($personSpecialDto);
+        $this->assertTrue($resPerson['is_exception'], 'Direkter Personenantrag mit gesonderter Begründung ist ein Sonderrecht');
+        $approvalsPerson = $mockCmdbRepo->insertedApprovals[$resPerson['ticket_id']];
+        $this->assertSame(2, count($approvalsPerson), 'Sonderrecht für Person erfordert 4-Augen-Freigabe');
+        $this->assertSame(602, $approvalsPerson[1]['approver_id'], 'Stufe 2 ist Business Owner des CIs');
+
+        // 3. Personenantrag mit leerer / zu kurzer Sonderrechts-Begründung -> ValidationException
+        $invalidPersonDto = new RequestEntitlementDto(
+            requesterId:            600,
+            targetUserId:           600,
+            ciId:                   70,
+            entitlementId:          702,
+            validityType:           'temporary',
+            validUntil:             '2026-11-30',
+            justification:          'Fachlicher Zugriff',
+            targetPositionId:       null,
+            recipientType:          'user',
+            exceptionJustification: 'abc', // Zu kurz (< 5 Zeichen)
+        );
+
+        $invalidThrew = false;
+        try {
+            $irmService->requestEntitlement($invalidPersonDto);
+        } catch (ValidationException $e) {
+            $invalidThrew = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'gesonderte Ausnahmebegründung'), 'Validierungsfehler bei zu kurzer Sonderrechts-Begründung');
+        }
+        $this->assertTrue($invalidThrew, 'Personenantrag ohne ausreichende Ausnahmebegründung wirft ValidationException');
+    }
+
     private function testTicketFullyApprovedCallbackQueuesProvisioningJob(): void
     {
         $mockIrmRepo = $this->createMockIrmRepository();
@@ -1074,6 +1587,9 @@ final class IdentityAndRightsManagementIrmTest
         // 1. request_index.php
         $output = $this->renderTemplate($baseViewsDir . 'request_index.php', [
             'userPositions'   => [],
+            'allPositions'    => [
+                new OrgPosition(id: 1, name: 'Entwicklung', code: 'POS-DEV', description: null, department: 'IT', supervisorPositionId: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now())
+            ],
             'cis'             => [],
             'allEntitlements' => [],
             'allUsers'        => [],
@@ -1081,6 +1597,11 @@ final class IdentityAndRightsManagementIrmTest
         ]);
         $this->assertTrue(str_contains($output, 'Berechtigung anfordern'), 'request_index renders title');
         $this->assertTrue(str_contains($output, '_csrf_token'), 'request_index renders _csrf_token hidden input');
+        $this->assertTrue(str_contains($output, 'recipient_type_position'), 'request_index renders position recipient radio');
+        $this->assertTrue(str_contains($output, 'recipient_type_user'), 'request_index renders user exception radio');
+        $this->assertTrue(str_contains($output, 'target_position_id'), 'request_index renders position dropdown');
+        $this->assertTrue(str_contains($output, 'Vermerk zu Sonderrechten'), 'request_index renders special rights notice');
+        $this->assertTrue(str_contains($output, 'exception_justification'), 'request_index renders separate exception justification');
 
         // 2. positions_index.php
         $output = $this->renderTemplate($baseViewsDir . 'positions_index.php', [
@@ -1203,195 +1724,9 @@ final class IdentityAndRightsManagementIrmTest
     /**
      * @param array<string, mixed> $state
      */
-    private function createMockIrmRepository(array $state = []): IrmRepository
+    private function createMockIrmRepository(array $state = []): MockIrmRepositoryImplementation
     {
-        return new class($this->pdo, $state, $this->clock) extends IrmRepository {
-            public array $certifiedEntitlementIds = [];
-            public array $userEntitlementStatuses = [];
-            public array $queuedRevokeEntitlementIds = [];
-            public array $queuedGrantEntitlementIds = [];
-
-            public function __construct(
-                PDO $pdo,
-                public array $state,
-                private ClockInterface $clock,
-            ) {
-                parent::__construct($pdo);
-            }
-
-            public function findPositionById(int $id): ?OrgPosition {
-                return $this->state['positions'][$id] ?? null;
-            }
-
-            public function findPositionByCode(string $code): ?OrgPosition {
-                foreach ($this->state['positions'] ?? [] as $pos) {
-                    if ($pos->code === $code) return $pos;
-                }
-                return null;
-            }
-
-            public function findAllPositions(bool $onlyActive = false): array {
-                return array_values($this->state['positions'] ?? []);
-            }
-
-            public function findSupervisorUserForPosition(int $positionId): ?User {
-                return $this->state['supervisors'][$positionId] ?? null;
-            }
-
-            public function findSupervisorUserForUser(int $userId): ?User {
-                $pos = $this->findPrimaryPositionForUser($userId);
-                return $pos ? $this->findSupervisorUserForPosition($pos->positionId) : null;
-            }
-
-            public function findUserPositions(int $userId, bool $onlyActive = false): array {
-                $list = $this->state['user_positions'][$userId] ?? [];
-                if ($onlyActive) {
-                    $today = $this->clock->now()->format('Y-m-d');
-                    return array_values(array_filter($list, static fn($up) => $up->validUntil === null || $up->validUntil > $today));
-                }
-                return $list;
-            }
-
-            public function findPrimaryPositionForUser(int $userId): ?UserPosition {
-                $list = $this->findUserPositions($userId);
-                return $list[0] ?? null;
-            }
-
-            public function findUsersByPosition(int $positionId, bool $onlyActive = true): array {
-                return [];
-            }
-
-            public function assignUserToPosition(int $userId, int $positionId, bool $isPrimary, string $validFrom, ?string $validUntil = null): int {
-                $this->state['user_positions'][$userId][] = new UserPosition(id: rand(100, 999), userId: $userId, positionId: $positionId, isPrimary: $isPrimary, validFrom: $validFrom, validUntil: $validUntil, createdAt: $this->clock->now());
-                return 1;
-            }
-
-            public function endUserPosition(int $userId, int $positionId, string $validUntilDate): void {
-                if (isset($this->state['user_positions'][$userId])) {
-                    foreach ($this->state['user_positions'][$userId] as $idx => $up) {
-                        if ($up->positionId === $positionId) {
-                            $this->state['user_positions'][$userId][$idx] = new UserPosition(
-                                id: $up->id,
-                                userId: $up->userId,
-                                positionId: $up->positionId,
-                                isPrimary: $up->isPrimary,
-                                validFrom: $up->validFrom,
-                                validUntil: $validUntilDate,
-                                createdAt: $up->createdAt,
-                            );
-                        }
-                    }
-                }
-            }
-
-            public function endAllUserPositions(int $userId, string $validUntilDate): void {
-                if (isset($this->state['user_positions'][$userId])) {
-                    foreach ($this->state['user_positions'][$userId] as $idx => $up) {
-                        $this->state['user_positions'][$userId][$idx] = new UserPosition(
-                            id: $up->id,
-                            userId: $up->userId,
-                            positionId: $up->positionId,
-                            isPrimary: $up->isPrimary,
-                            validFrom: $up->validFrom,
-                            validUntil: $validUntilDate,
-                            createdAt: $up->createdAt,
-                        );
-                    }
-                }
-            }
-
-            public function findEntitlementsForPosition(int $positionId): array {
-                return [];
-            }
-
-            public function findEntitlementIdsForPosition(int $positionId): array {
-                return $this->state['position_entitlements'][$positionId] ?? [];
-            }
-
-            public function findEntitlementIdsForPositions(array $positionIds): array {
-                $res = [];
-                foreach ($positionIds as $pid) {
-                    $res = array_merge($res, $this->state['position_entitlements'][$pid] ?? []);
-                }
-                return array_unique($res);
-            }
-
-            public function syncPositionEntitlements(int $positionId, array $entitlementIds): void {
-                $this->state['position_entitlements'][$positionId] = $entitlementIds;
-            }
-
-            public function findUserEntitlements(int $userId, ?IrmEntitlementStatus $status = null): array {
-                return $this->state['user_entitlements'][$userId] ?? [];
-            }
-
-            public function findUserEntitlementById(int $id): ?IrmUserEntitlement {
-                return $this->state['user_entitlements_by_id'][$id] ?? null;
-            }
-
-            public function findUserEntitlementByTicketId(int $ticketId): ?IrmUserEntitlement {
-                return $this->state['user_entitlements_by_ticket'][$ticketId]
-                    ?? new IrmUserEntitlement(id: 999, userId: 1, entitlementId: 1, assignmentType: IrmAssignmentType::POSITION_BASED, sourcePositionId: 1, ticketId: $ticketId, status: IrmEntitlementStatus::PENDING_PROVISIONING, validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null, createdAt: $this->clock->now(), updatedAt: $this->clock->now());
-            }
-
-            public function insertUserEntitlement(int $userId, int $entitlementId, IrmAssignmentType $assignmentType, ?int $sourcePositionId, ?int $ticketId, IrmEntitlementStatus $status, string $validFrom, ?string $validUntil = null): int {
-                return rand(1000, 9999);
-            }
-
-            public function updateUserEntitlementStatus(int $id, IrmEntitlementStatus $status): void {
-                $this->userEntitlementStatuses[$id] = $status;
-            }
-
-            public function certifyUserEntitlement(int $id, int $certifiedByUserId, DateTimeImmutable $certifiedAt): void {
-                $this->certifiedEntitlementIds[] = $id;
-            }
-
-            public function insertQueueItem(int $userEntitlementId, IrmQueueAction $action, IrmQueueStatus $status = IrmQueueStatus::PENDING): int {
-                if ($action === IrmQueueAction::REVOKE) {
-                    $this->queuedRevokeEntitlementIds[] = $userEntitlementId;
-                } else {
-                    $this->queuedGrantEntitlementIds[] = $userEntitlementId;
-                }
-                return rand(1, 9999);
-            }
-
-            public function findPendingQueueItems(int $limit = 50): array {
-                return $this->state['pending_queue_items'] ?? [];
-            }
-
-            public function updateQueueItemStatus(int $id, IrmQueueStatus $status, int $attempts, ?string $errorMessage, ?DateTimeImmutable $processedAt = null): void {}
-
-            public function findEntitlementById(int $id): ?IrmEntitlement {
-                return $this->state['entitlements'][$id] ?? null;
-            }
-
-            public function findActiveUserEntitlementsByCi(int $ciId): array {
-                return $this->state['active_ci_entitlements'][$ciId] ?? [];
-            }
-
-            public function findCampaignById(int $id): ?IrmCertificationCampaign {
-                return $this->state['campaigns'][$id] ?? null;
-            }
-
-            public function insertCampaign(CreateCertificationCampaignDto $dto): int {
-                return 1;
-            }
-
-            public function insertCertificationItem(int $campaignId, int $userEntitlementId): int {
-                return rand(500, 999);
-            }
-
-            public function findCertificationItemById(int $itemId): ?IrmCertificationItem {
-                return $this->state['certification_items_by_id'][$itemId] ?? null;
-            }
-
-            public function decideCertificationItem(int $itemId, IrmDecision $decision, ?string $comment, int $decidedByUserId, DateTimeImmutable $decidedAt): void {}
-
-            public function checkAndUpdateCampaignCompletion(int $campaignId): void {}
-
-            public function findExpiredActiveUserEntitlements(string $currentDate): array {
-                return $this->state['expired_entitlements'] ?? [];
-            }
-        };
+        return new MockIrmRepositoryImplementation($this->pdo, $state, $this->clock);
     }
 
     /**
@@ -1416,90 +1751,14 @@ final class IdentityAndRightsManagementIrmTest
     /**
      * @param array<int, ConfigurationItem> $cis
      */
-    private function createMockCmdbRepository(array $cis = []): CmdbRepository
+    private function createMockCmdbRepository(array $cis = []): MockIrmCmdbRepository
     {
-        return new class($this->pdo, $cis) extends CmdbRepository {
-            public array $insertedApprovals = [];
-            public array $linkedAssets = [];
-
-            public function __construct(PDO $pdo, private array $cis) {
-                parent::__construct($pdo);
-            }
-            public function findById(int $id): ?ConfigurationItem {
-                return $this->cis[$id] ?? null;
-            }
-            public function linkTicketToAsset(int $ticketId, int $ciId, string $impactType = 'affected'): int {
-                $this->linkedAssets[] = ['ticket_id' => $ticketId, 'ci_id' => $ciId];
-                return 1;
-            }
-            public function insertApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status = ApprovalStatus::PENDING): int {
-                $this->insertedApprovals[$ticketId][] = [
-                    'step_number' => $stepNumber,
-                    'approver_id' => $approverId,
-                    'role_slug'   => $roleSlug,
-                    'status'      => $status,
-                ];
-                return rand(1, 999);
-            }
-        };
+        return new MockIrmCmdbRepository($this->pdo, $cis);
     }
 
-    private function createMockTicketRepository(): TicketRepository
+    private function createMockTicketRepository(): MockIrmTicketRepository
     {
-        return new class($this->pdo, $this->clock) extends TicketRepository {
-            public array $insertedTickets = [];
-            public array $assignedTickets = [];
-
-            public function __construct(PDO $pdo, private ClockInterface $clock) {
-                parent::__construct($pdo);
-            }
-
-            public function insertTicket(
-                string $ticketNumber,
-                TicketType $type,
-                ?int $catalogItemId,
-                int $requesterId,
-                ?int $assignedAgentId,
-                string $title,
-                string $description,
-                string $category,
-                \App\Enums\TicketStatus $status,
-                Impact $impact,
-                Urgency $urgency,
-                Priority $priority,
-                ?array $customFields,
-                DateTimeImmutable $nowUtc,
-                int $serviceCenterId = 1,
-            ): int {
-                $id = count($this->insertedTickets) + 1;
-                $this->insertedTickets[$id] = [
-                    'title'             => $title,
-                    'description'       => $description,
-                    'type'              => $type,
-                    'assigned_agent_id' => $assignedAgentId,
-                ];
-                if ($assignedAgentId !== null) {
-                    $this->assignedTickets[$id] = $assignedAgentId;
-                }
-                return $id;
-            }
-
-            public function updateTicketNumber(int $ticketId, string $ticketNumber): void {}
-
-            public function assignTicket(int $ticketId, ?int $assignedAgentId): void {
-                $this->assignedTickets[$ticketId] = $assignedAgentId;
-            }
-
-            public function findCatalogItemBySlug(string $slug): ?ServiceCatalogItem {
-                return new ServiceCatalogItem(
-                    id: 99, defaultServiceCenterId: 1, slug: 'irm-access-request', templateType: TicketType::SERVICE_REQUEST,
-                    name: 'Berechtigung anfordern', category: 'Zugriff & Identität', description: 'IRM',
-                    defaultTitlePrefix: null, defaultDescriptionTemplate: null, formSchema: [],
-                    defaultImpact: Impact::LOW, defaultUrgency: Urgency::MEDIUM, defaultPriority: Priority::P3_MEDIUM,
-                    requiresApproval: true, isPublic: true, sortOrder: 1, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now()
-                );
-            }
-        };
+        return new MockIrmTicketRepository($this->pdo, $this->clock);
     }
 
     private function testIrmSeederRunsIdempotentlyAndInsertsAllAreas(): void

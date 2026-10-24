@@ -74,6 +74,20 @@ class TicketRepository
         return is_array($row) ? $this->hydrateCatalogItem($row) : null;
     }
 
+    public function findCatalogItemBySlug(string $slug): ?ServiceCatalogItem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT *
+            FROM `service_catalog_items`
+            WHERE `slug` = :slug
+            LIMIT 1
+        ");
+        $stmt->execute([':slug' => $slug]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrateCatalogItem($row) : null;
+    }
+
     public function findById(int $id): ?Ticket
     {
         $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . " WHERE t.`id` = :id LIMIT 1");
