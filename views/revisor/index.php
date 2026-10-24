@@ -113,7 +113,7 @@
                 <?php else: ?>
                     <?php foreach ($logs as $log): ?>
                         <tr>
-                            <td class="font-monospace small"><?= e($log->createdAt->format('Y-m-d H:i:s.u')) ?></td>
+                            <td class="font-monospace small"><?= e(\App\Core\View::formatLocal($log->createdAt, 'd.m.Y H:i:s')) ?></td>
                             <td><?= e($log->actorFullName ?? $log->actorUsername ?? ($log->actorUserId ? 'Benutzer #' . $log->actorUserId : 'System / Cron')) ?></td>
                             <td><span class="badge badge-neutral"><?= e($log->action) ?></span></td>
                             <td><code><?= e($log->entityType) ?></code></td>

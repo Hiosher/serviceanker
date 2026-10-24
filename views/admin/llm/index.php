@@ -163,7 +163,7 @@
             </div>
 
             <div class="text-muted small mb-2" id="test-timestamp">
-                Zeitpunkt: <?= $config->lastTestedAt ? e($config->lastTestedAt->format('d.m.Y H:i:s')) . ' UTC' : 'Nie' ?>
+                Zeitpunkt: <?= $config->lastTestedAt ? e(\App\Core\View::formatLocal($config->lastTestedAt, 'd.m.Y H:i:s')) : 'Nie' ?>
             </div>
 
             <div id="test-message-box" class="p-2 rounded font-monospace small" style="background:#fff;border:1px solid #cbd5e1;min-height:48px;">

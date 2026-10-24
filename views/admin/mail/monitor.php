@@ -225,7 +225,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                     <td style="max-width: 250px;">
                                         <?php if ($item->status === \App\Enums\MailQueueStatus::CANCELLED): ?>
                                             <div style="color: #6b7280; font-size: 0.85rem;">
-                                                Storniert: <?= e($item->cancelledAt?->format('d.m.Y H:i:s')) ?>
+                                                Storniert: <?= $item->cancelledAt !== null ? e(\App\Core\View::formatLocal($item->cancelledAt, 'd.m.Y H:i:s')) : '–' ?>
                                                 <?php if ($item->cancelledByUserName): ?>
                                                     (von <?= e($item->cancelledByUserName) ?>)
                                                 <?php endif; ?>
@@ -236,11 +236,11 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                             </div>
                                         <?php elseif ($item->status === \App\Enums\MailQueueStatus::SENT): ?>
                                             <div class="text-muted" style="font-size: 0.85rem;">
-                                                Gesendet: <?= e($item->sentAt?->format('d.m.Y H:i:s')) ?>
+                                                Gesendet: <?= $item->sentAt !== null ? e(\App\Core\View::formatLocal($item->sentAt, 'd.m.Y H:i:s')) : '–' ?>
                                             </div>
                                         <?php else: ?>
                                             <div class="text-muted" style="font-size: 0.85rem;">
-                                                Geplant: <?= e($item->scheduledAt->format('d.m.Y H:i:s')) ?>
+                                                Geplant: <?= e(\App\Core\View::formatLocal($item->scheduledAt, 'd.m.Y H:i:s')) ?>
                                             </div>
                                         <?php endif; ?>
                                     </td>
@@ -341,10 +341,10 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                                         <?php endif; ?>
                                     </td>
                                     <td style="font-size: 0.85rem;">
-                                        <div><?= e($log->processedAt->format('d.m.Y H:i:s')) ?></div>
+                                        <div><?= e(\App\Core\View::formatLocal($log->processedAt, 'd.m.Y H:i:s')) ?></div>
                                         <?php if ($log->isReprocessed()): ?>
                                             <small style="color: #10b981;">
-                                                Freigegeben <?= e($log->reprocessedAt?->format('d.m.Y H:i')) ?>
+                                                Freigegeben <?= $log->reprocessedAt !== null ? e(\App\Core\View::formatLocal($log->reprocessedAt, 'd.m.Y H:i')) : '' ?>
                                                 <?php if ($log->reprocessedByUserName): ?>
                                                     (von <?= e($log->reprocessedByUserName) ?>)
                                                 <?php endif; ?>

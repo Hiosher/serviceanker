@@ -69,9 +69,9 @@ $cis = $cis ?? [];
                                         </span>
                                     </td>
                                     <td style="font-size:0.78rem;">
-                                        <div><strong>Start:</strong> <?= e($bc->startTime->format('d.m.Y H:i')) ?></div>
+                                        <div><strong>Start:</strong> <?= e(\App\Core\View::formatLocal($bc->startTime, 'd.m.Y H:i')) ?></div>
                                         <?php if ($bc->endTime !== null): ?>
-                                            <div><strong>Ende:</strong> <?= e($bc->endTime->format('d.m.Y H:i')) ?></div>
+                                            <div><strong>Ende:</strong> <?= e(\App\Core\View::formatLocal($bc->endTime, 'd.m.Y H:i')) ?></div>
                                         <?php else: ?>
                                             <span class="text-muted">Offen</span>
                                         <?php endif; ?>
@@ -109,8 +109,8 @@ $cis = $cis ?? [];
                                                         'message' => $bc->message,
                                                         'severity' => $bc->severity->value,
                                                         'status' => $bc->status->value,
-                                                        'startTime' => $bc->startTime->format('Y-m-d\TH:i'),
-                                                        'endTime' => $bc->endTime?->format('Y-m-d\TH:i') ?? '',
+                                                        'startTime' => \App\Core\View::formatLocal($bc->startTime, 'Y-m-d\TH:i'),
+                                                        'endTime' => $bc->endTime !== null ? \App\Core\View::formatLocal($bc->endTime, 'Y-m-d\TH:i') : '',
                                                         'pauseSla' => $bc->pauseSla,
                                                         'showBannerInPortal' => $bc->showBannerInPortal,
                                                     ]), ENT_QUOTES, 'UTF-8') ?>)">
@@ -275,7 +275,7 @@ $cis = $cis ?? [];
                         <div class="form-group">
                             <label for="bc_start_time">Beginn *</label>
                             <input type="datetime-local" id="bc_start_time" name="start_time" class="form-control"
-                                    value="<?= date('Y-m-d\TH:i') ?>">
+                                    value="<?= e(\App\Core\View::formatLocal(new \DateTimeImmutable('now'), 'Y-m-d\TH:i')) ?>">
                         </div>
 
                         <div class="form-group">

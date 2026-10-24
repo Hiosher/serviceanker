@@ -48,7 +48,7 @@
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Zeitpunkt (UTC)</th>
+                        <th>Zeitpunkt</th>
                         <th>Benutzer</th>
                         <th>Bereich &amp; Vorlage</th>
                         <th>Quelldatei</th>
@@ -62,7 +62,7 @@
                     <?php foreach ($jobs as $job): ?>
                         <tr>
                             <td>
-                                <strong><?= e($job->createdAt->format('d.m.Y H:i:s')) ?></strong>
+                                <strong><?= e(\App\Core\View::formatLocal($job->createdAt, 'd.m.Y H:i:s')) ?></strong>
                             </td>
                             <td>
                                 <?= e($job->userName ?: "Benutzer #{$job->userId}") ?>

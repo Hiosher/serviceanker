@@ -41,7 +41,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             </div>
             <div>
                 <strong>Letzter Abgleich: </strong>
-                <span id="sync-last-time"><?= $config?->lastSyncAt ? e($config->lastSyncAt->format('d.m.Y H:i:s')) . ' UTC' : 'Nie' ?></span>
+                <span id="sync-last-time"><?= $config?->lastSyncAt ? e(\App\Core\View::formatLocal($config->lastSyncAt, 'd.m.Y H:i:s')) : 'Nie' ?></span>
                 <?php if ($config?->lastSyncStatus): ?>
                     <span id="sync-status-badge" class="badge <?= e($config->lastSyncStatus->badgeClass()) ?>">
                         <?= e($config->lastSyncStatus->label()) ?>

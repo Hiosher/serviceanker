@@ -106,7 +106,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                         </span>
                                         <?php if ($c->decommissionedAt !== null): ?>
                                             <div class="text-muted" style="font-size:0.72rem;margin-top:2px;">
-                                                seit <?= e($c->decommissionedAt->format('d.m.Y')) ?>
+                                                seit <?= e(\App\Core\View::formatLocal($c->decommissionedAt, 'd.m.Y')) ?>
                                             </div>
                                         <?php endif; ?>
                                     <?php endif; ?>

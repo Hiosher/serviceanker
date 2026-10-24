@@ -98,7 +98,7 @@
                                         <?= $ue->status->label() ?>
                                     </span>
                                     <?php if ($ue->lastCertifiedAt): ?>
-                                        <div class="text-muted" style="font-size: 0.72rem;">Rezertifiziert: <?= e($ue->lastCertifiedAt->format('d.m.Y')) ?></div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">Rezertifiziert: <?= e(\App\Core\View::formatLocal($ue->lastCertifiedAt, 'd.m.Y')) ?></div>
                                     <?php endif; ?>
                                 </td>
                             </tr>

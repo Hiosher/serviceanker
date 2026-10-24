@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -161,12 +162,15 @@ final readonly class StatusController
             $severity = BroadcastSeverity::tryFrom($severityRaw) ?? BroadcastSeverity::WARNING;
             $status = BroadcastStatus::tryFrom($statusRaw) ?? BroadcastStatus::INVESTIGATING;
 
+            $displayTz = new \DateTimeZone((string) Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin'));
+            $utcTz = new \DateTimeZone('UTC');
+
             $startTime = $startTimeRaw !== ''
-                ? new DateTimeImmutable($startTimeRaw)
-                : new DateTimeImmutable('now');
+                ? (new DateTimeImmutable($startTimeRaw, $displayTz))->setTimezone($utcTz)
+                : new DateTimeImmutable('now', $utcTz);
 
             $endTime = $endTimeRaw !== ''
-                ? new DateTimeImmutable($endTimeRaw)
+                ? (new DateTimeImmutable($endTimeRaw, $displayTz))->setTimezone($utcTz)
                 : null;
 
             $dto = new SaveBroadcastDto(
@@ -214,12 +218,15 @@ final readonly class StatusController
             $severity = BroadcastSeverity::tryFrom($severityRaw) ?? BroadcastSeverity::WARNING;
             $status = BroadcastStatus::tryFrom($statusRaw) ?? BroadcastStatus::INVESTIGATING;
 
+            $displayTz = new \DateTimeZone((string) Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin'));
+            $utcTz = new \DateTimeZone('UTC');
+
             $startTime = $startTimeRaw !== ''
-                ? new DateTimeImmutable($startTimeRaw)
-                : new DateTimeImmutable('now');
+                ? (new DateTimeImmutable($startTimeRaw, $displayTz))->setTimezone($utcTz)
+                : new DateTimeImmutable('now', $utcTz);
 
             $endTime = $endTimeRaw !== ''
-                ? new DateTimeImmutable($endTimeRaw)
+                ? (new DateTimeImmutable($endTimeRaw, $displayTz))->setTimezone($utcTz)
                 : null;
 
             $dto = new SaveBroadcastDto(

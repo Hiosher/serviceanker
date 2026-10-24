@@ -14,7 +14,7 @@
             <div>
                 <h2><?= e($article->title) ?></h2>
                 <div class="text-muted small mt-1">
-                    Von <?= e($article->authorName ?? 'Support') ?> am <?= e($article->createdAt->format('d.m.Y')) ?>
+                    Von <?= e($article->authorName ?? 'Support') ?> am <?= e(\App\Core\View::formatLocal($article->createdAt, 'd.m.Y')) ?>
                     &bull; <?= e($article->viewCount) ?> Aufrufe &bull; <?= e($article->helpfulCount) ?> positiv
                 </div>
             </div>

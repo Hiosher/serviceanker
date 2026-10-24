@@ -47,8 +47,12 @@ final class View
     /**
      * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6)
      */
-    public static function formatLocal(\DateTimeImmutable $utcDate, string $format = 'd.m.Y H:i:s'): string
+    public static function formatLocal(?\DateTimeImmutable $utcDate, string $format = 'd.m.Y H:i:s', string $default = ''): string
     {
+        if ($utcDate === null) {
+            return $default;
+        }
+
         $tzName = (string) Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin');
         return $utcDate->setTimezone(new \DateTimeZone($tzName))->format($format);
     }
@@ -70,6 +74,16 @@ namespace {
         function e(mixed $value): string
         {
             return \App\Core\View::e($value);
+        }
+    }
+
+    if (!function_exists('format_local')) {
+        /**
+         * Formatiert einen UTC-DateTimeImmutable-Zeitstempel in die lokale Anzeige-Zeitzone (Architekturregel 6)
+         */
+        function format_local(?\DateTimeImmutable $utcDate, string $format = 'd.m.Y H:i:s', string $default = ''): string
+        {
+            return \App\Core\View::formatLocal($utcDate, $format, $default);
         }
     }
 

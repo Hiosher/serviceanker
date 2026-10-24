@@ -245,7 +245,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                         </td>
                                         <td><?= e($tok->serviceCenterName ?? 'Standard (IT)') ?></td>
                                         <td>
-                                            <?= $tok->lastUsedAt ? e($tok->lastUsedAt->format('d.m.Y H:i')) : '<span class="text-muted">Nie</span>' ?>
+                                            <?= $tok->lastUsedAt ? e(\App\Core\View::formatLocal($tok->lastUsedAt, 'd.m.Y H:i')) : '<span class="text-muted">Nie</span>' ?>
                                         </td>
                                         <td>
                                             <?php if ($tok->isActive): ?>
@@ -399,9 +399,9 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <div><small class="text-muted">Geplant:</small> <?= e($q->scheduledAt->format('d.m. H:i:s')) ?></div>
+                                        <div><small class="text-muted">Geplant:</small> <?= e(\App\Core\View::formatLocal($q->scheduledAt, 'd.m. H:i:s')) ?></div>
                                         <?php if ($q->deliveredAt): ?>
-                                            <div><small class="text-success">Zugestellt:</small> <?= e($q->deliveredAt->format('d.m. H:i:s')) ?></div>
+                                            <div><small class="text-success">Zugestellt:</small> <?= e(\App\Core\View::formatLocal($q->deliveredAt, 'd.m. H:i:s')) ?></div>
                                         <?php endif; ?>
                                     </td>
                                     <td>

@@ -76,7 +76,7 @@ $newApiKey = Session::getFlash('new_api_key');
                                         <?php endif; ?>
                                     </td>
                                     <td class="small text-muted">
-                                        <?= $k->lastUsedAt ? e($k->lastUsedAt->format('d.m.Y H:i')) . ' UTC' : 'Noch nie' ?>
+                                        <?= $k->lastUsedAt ? e(\App\Core\View::formatLocal($k->lastUsedAt, 'd.m.Y H:i')) : 'Noch nie' ?>
                                     </td>
                                     <td class="text-end">
                                         <div class="d-inline-flex gap-1">

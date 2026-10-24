@@ -119,7 +119,7 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
                                 </td>
                                 <td>
                                     <?php if ($acc->lastPolledAt !== null): ?>
-                                        <div><?= e($acc->lastPolledAt->format('d.m.Y H:i:s')) ?> <small class="text-muted">UTC</small></div>
+                                        <div><?= e(\App\Core\View::formatLocal($acc->lastPolledAt, 'd.m.Y H:i:s')) ?></div>
                                         <?php if ($acc->lastPollStatus !== null): ?>
                                             <span class="badge <?= e($acc->lastPollStatus->badgeClass()) ?>" style="margin-top: 3px;">
                                                 <?= e($acc->lastPollStatus->label()) ?>

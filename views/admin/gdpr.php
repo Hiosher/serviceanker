@@ -94,7 +94,7 @@
                 <?php else: ?>
                     <?php foreach ($logs as $log): ?>
                         <tr>
-                            <td class="font-monospace small"><?= e($log->executedAt->format('d.m.Y H:i:s')) ?></td>
+                            <td class="font-monospace small"><?= e(\App\Core\View::formatLocal($log->executedAt, 'd.m.Y H:i:s')) ?></td>
                             <td><?= e($log->retentionDays) ?> Tage</td>
                             <td class="fw-bold"><?= e($log->usersAnonymized) ?></td>
                             <td class="fw-bold"><?= e($log->ticketsScrubbed) ?></td>
