@@ -48,6 +48,9 @@ final class Router
     public function dispatch(Request $request): mixed
     {
         $method = $request->method();
+        if ($method === 'HEAD') {
+            $method = 'GET';
+        }
         $path   = $request->path();
 
         foreach ($this->routes as $route) {

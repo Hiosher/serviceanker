@@ -124,6 +124,7 @@ final class Database
                 break;
 
             case 'pgsql':
+                $options[PDO::ATTR_TIMEOUT] = 5;
                 $dsn = "pgsql:host={$host};dbname={$database}";
                 if (!empty($port) && (string) $port !== '0') {
                     $dsn .= ";port={$port}";
@@ -142,6 +143,7 @@ final class Database
 
             case 'mysql':
             default:
+                $options[PDO::ATTR_TIMEOUT] = 5;
                 if (!empty($socket)) {
                     $dsn = "mysql:unix_socket={$socket};dbname={$database};charset=utf8mb4";
                 } else {

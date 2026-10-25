@@ -199,13 +199,15 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(57, count($order), 'Genau 57 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(61, count($order), 'Genau 61 Tabellen im geordneten ETL-Transfer');
 
         // Abhängigkeitsprüfungen (Foreign Key Reihenfolge)
         $idxRoles = array_search('roles', $order, true);
         $idxUsers = array_search('users', $order, true);
         $idxPgr = array_search('permission_grant_requests', $order, true);
+        $idxDeploymentTypes = array_search('change_deployment_types', $order, true);
         $idxTickets = array_search('tickets', $order, true);
+        $idxChangeDetails = array_search('change_request_details', $order, true);
         $idxWorkflowSteps = array_search('ticket_workflow_steps', $order, true);
         $idxComments = array_search('ticket_comments', $order, true);
         $idxAttachments = array_search('ticket_attachments', $order, true);
@@ -215,6 +217,8 @@ final class ExternalDatabaseSupportTest
         $idxEntitlements = array_search('irm_entitlements', $order, true);
         $idxIrmQueue = array_search('irm_provisioning_queue', $order, true);
 
+        $this->assertTrue($idxDeploymentTypes < $idxCatalog, 'change_deployment_types muss vor service_catalog_items übertragen werden');
+        $this->assertTrue($idxChangeDetails > $idxTickets, 'change_request_details muss nach tickets übertragen werden');
         $this->assertTrue($idxWorkflowSteps > $idxTickets, 'ticket_workflow_steps muss nach tickets übertragen werden');
         $this->assertTrue($idxPgr > $idxUsers, 'permission_grant_requests muss nach users übertragen werden');
 

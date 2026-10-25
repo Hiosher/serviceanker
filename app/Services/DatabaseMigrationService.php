@@ -34,10 +34,12 @@ final class DatabaseMigrationService
         'service_center_users',
         'permission_grant_requests',
         'audit_logs',
+        'change_deployment_types',
         'service_catalog_items',
         'sla_profiles',
         'holidays',
         'tickets',
+        'change_request_details',
         'ticket_comments',
         'ticket_attachments',
         'ticket_locks',
@@ -83,6 +85,8 @@ final class DatabaseMigrationService
         'irm_certification_campaigns',
         'irm_certification_items',
         'ticket_workflow_steps',
+        'data_transfer_profiles',
+        'data_transfer_logs',
     ];
 
     public function __construct(

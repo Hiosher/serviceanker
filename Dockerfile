@@ -78,7 +78,7 @@ if [ -f /var/www/html/.env ]; then
             if grep -q '^APP_KEY=' /var/www/html/.env; then
                 sed -i "s|^APP_KEY=.*|APP_KEY=${GEN_KEY}|" /var/www/html/.env
             else
-                echo "APP_KEY=${GEN_KEY}" >> /var/www/html/.env
+                printf "\nAPP_KEY=%s\n" "${GEN_KEY}" >> /var/www/html/.env
             fi
         fi
     fi

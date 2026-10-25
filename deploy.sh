@@ -26,7 +26,7 @@ set_env_var() {
     if grep -q "^${key}=" "$ENV_FILE"; then
         sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
     else
-        echo "${key}=${value}" >> "$ENV_FILE"
+        printf "\n%s=%s\n" "${key}" "${value}" >> "$ENV_FILE"
     fi
 }
 

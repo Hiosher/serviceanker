@@ -17,14 +17,24 @@ final class HttpsEnforcementMiddleware implements MiddlewareInterface
 
     public function handle(Request $request, callable $next): mixed
     {
-        $sslService = $this->sslService ?? Container::getInstance()->get(SslCertificateService::class);
-        $settings = $sslService->getSettings();
+        try {
+            $sslService = $this->sslService ?? Container::getInstance()->get(SslCertificateService::class);
+            $settings = $sslService->getSettings();
+        } catch (\Throwable) {
+            return $next($request);
+        }
 
         $isSecure = $request->isSecure();
 
         // 1. HTTP zu HTTPS Weiterleitung erzwingen, falls aktiviert
         if ($settings->forceHttps && !$isSecure) {
             $host = $request->host();
+            if (str_contains($host, ':')) {
+                [$hostOnly, $portPart] = explode(':', $host, 2);
+                if (in_array($portPart, ['80', '8080'], true)) {
+                    $host = $hostOnly;
+                }
+            }
             $uri = $request->uri();
             $targetUrl = 'https://' . $host . $uri;
 
