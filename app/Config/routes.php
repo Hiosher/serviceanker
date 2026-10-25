@@ -293,6 +293,12 @@ $router->post('/admin/settings/csat', [SystemSettingsController::class, 'saveCsa
 $router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCertificate'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/ssl/delete', [SystemSettingsController::class, 'deleteCertificate'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/https', [SystemSettingsController::class, 'saveHttpsEnforcement'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/maintenance', [SystemSettingsController::class, 'toggleMaintenance'], [AuthMiddleware::class, 'can:system.settings']);
+
+// Wartungsmodus & Ruhe-/Drain-Prüfung API
+$router->get('/api/admin/maintenance/status', [\App\Controllers\Api\MaintenanceModeApiController::class, 'status'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/api/admin/maintenance/enable', [\App\Controllers\Api\MaintenanceModeApiController::class, 'enable'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/api/admin/maintenance/disable', [\App\Controllers\Api\MaintenanceModeApiController::class, 'disable'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-016: Externe Unternehmens-Datenbanken & Live-Migrationsassistent
 $router->post('/api/admin/database/test-connection', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:admin.database.manage']);

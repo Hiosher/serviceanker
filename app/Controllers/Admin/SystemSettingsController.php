@@ -11,37 +11,79 @@ use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
 use App\Exceptions\ValidationException;
+use App\Services\AuditLoggerService;
 use App\Services\CsatService;
+use App\Services\MaintenanceModeService;
 use App\Services\SslCertificateService;
 use App\Services\SystemHealthService;
 use Throwable;
 
 final class SystemSettingsController
 {
+    private MaintenanceModeService $maintenanceService;
+
     public function __construct(
         private CsatService $csatService,
         private SslCertificateService $sslService,
-        private ?SystemHealthService $systemHealthService = null
+        private ?SystemHealthService $systemHealthService = null,
+        ?MaintenanceModeService $maintenanceService = null,
+        ?AuditLoggerService $auditLogger = null
     ) {
         $this->systemHealthService = $systemHealthService ?? new SystemHealthService();
+        $this->maintenanceService  = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
     }
 
     public function index(Request $request): void
     {
-        $csatConfig   = $this->csatService->getSettings();
-        $sslSettings  = $this->sslService->getSettings();
-        $systemHealth = $this->systemHealthService->getSystemHealth();
-        $activeTab    = (string) $request->query('tab', 'system');
-        $migrationService = new \App\Services\DatabaseMigrationService();
+        $userId            = (int) Session::get('user_id', 0);
+        $csatConfig        = $this->csatService->getSettings();
+        $sslSettings       = $this->sslService->getSettings();
+        $systemHealth      = $this->systemHealthService->getSystemHealth();
+        $maintenanceStatus = $this->maintenanceService->getReadinessStatus($userId);
+        $activeTab         = (string) $request->query('tab', 'system');
+        $migrationService  = new \App\Services\DatabaseMigrationService();
 
         View::render('admin/settings/index', [
-            'pageTitle'        => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
-            'config'           => $csatConfig,
-            'sslSettings'      => $sslSettings,
-            'systemHealth'     => $systemHealth,
-            'activeTab'        => in_array($activeTab, ['system', 'ssl', 'csat', 'database'], true) ? $activeTab : 'system',
-            'dbInfo'           => $migrationService->getMaskedActiveDatabaseInfo(),
+            'pageTitle'         => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
+            'config'            => $csatConfig,
+            'sslSettings'       => $sslSettings,
+            'systemHealth'      => $systemHealth,
+            'maintenanceStatus' => $maintenanceStatus,
+            'activeTab'         => in_array($activeTab, ['system', 'maintenance', 'ssl', 'csat', 'database'], true) ? $activeTab : 'system',
+            'dbInfo'            => $migrationService->getMaskedActiveDatabaseInfo(),
         ]);
+    }
+
+    public function toggleMaintenance(Request $request): void
+    {
+        $userId      = (int) Session::get('user_id', 0);
+        $currentUser = (array) Session::get('user', []);
+        $actorName   = (string) ($currentUser['full_name'] ?? $currentUser['username'] ?? 'Administrator');
+        $action      = (string) $request->input('action', '');
+
+        try {
+            if ($action === 'enable' || ($action === '' && !$this->maintenanceService->isActive())) {
+                $this->maintenanceService->enable(
+                    actorUserId: $userId,
+                    actorName:   $actorName,
+                    reason:      'Planmäßige Systemwartung',
+                    ipAddress:   $request->ip(),
+                    userAgent:   $request->userAgent(),
+                );
+                Session::flash('success', 'Wartungsmodus aktiviert (/storage/maintenance.flag gesetzt). Bitte warten Sie die Ruhe-Prüfung ab, bevor Sie Wartungsarbeiten starten.');
+            } else {
+                $this->maintenanceService->disable(
+                    actorUserId: $userId,
+                    ipAddress:   $request->ip(),
+                    userAgent:   $request->userAgent(),
+                );
+                Session::flash('success', 'Wartungsmodus beendet (/storage/maintenance.flag entfernt). Das System befindet sich wieder im regulären Normalbetrieb.');
+            }
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Umschalten des Wartungsmodus: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=maintenance');
     }
 
     public function saveCsat(Request $request): void

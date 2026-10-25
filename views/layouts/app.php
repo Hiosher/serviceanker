@@ -10,6 +10,9 @@ $locationTitle = trim(explode(' – ', $rawTitle)[0]);
 if ($locationTitle === 'Dashboard') {
     $locationTitle = 'Startseite';
 }
+$baseDirForFlag = dirname(__DIR__, 2);
+$isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag')
+    || file_exists($baseDirForFlag . '/app/storage/maintenance.flag');
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -71,6 +74,20 @@ if ($locationTitle === 'Dashboard') {
                 </div>
             </div>
         </header>
+
+        <?php if ($isMaintenanceActive): ?>
+            <div id="global-maintenance-banner" style="background:#fef3c7;border-bottom:2px solid #f59e0b;color:#92400e;padding:0.65rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;font-size:0.9rem;">
+                <div style="display:flex;align-items:center;gap:0.6rem;">
+                    <?= svg_icon('warning', ['style' => 'width:18px;height:18px;color:#d97706;flex-shrink:0;']) ?>
+                    <span>
+                        <strong>Wartungsmodus aktiv</strong> (<code>/storage/maintenance.flag</code> gesetzt) – Alle regulären Benutzer werden auf die Wartungsseite umgeleitet und Hintergrund-Worker sind pausiert.
+                    </span>
+                </div>
+                <a href="/admin/settings?tab=maintenance" class="btn btn-sm" style="background:#d97706;color:#ffffff;border:none;font-weight:600;padding:0.3rem 0.75rem;border-radius:4px;text-decoration:none;">
+                    Wartungsmodus verwalten &rarr;
+                </a>
+            </div>
+        <?php endif; ?>
 
         <div class="app-scroll-area">
             <main class="app-content">

@@ -10,8 +10,8 @@ header('Retry-After: 300');
     <h1 style="font-size:1.6rem;font-weight:700;margin-bottom:0.75rem;color:#0f172a;">Wartungsarbeiten im Gange</h1>
     
     <p style="color:#475569;font-size:1rem;line-height:1.6;margin-bottom:1.5rem;">
-        ServiceAnker führt aktuell eine planmäßige Datenbankmigration bzw. Systemoptimierung durch. 
-        Um Datenverluste und Inkonsistenzen zu verhindern, ist das System für kurze Zeit schreibgeschützt.
+        ServiceAnker befindet sich aktuell im geplanten Wartungsmodus.
+        Um Datenverluste und Inkonsistenzen während der laufenden Systemarbeiten zu verhindern, werden alle Zugriffe vorübergehend auf diese Hinweisseite umgeleitet.
     </p>
 
     <?php if (!empty($details['reason'])): ?>

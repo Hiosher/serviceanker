@@ -38,19 +38,23 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             return true;
         }
 
-        // 1. Admin darf während Wartung weiterarbeiten
-        if (Session::get('role_slug') === 'admin') {
+        // 1. Admin oder Benutzer mit system.settings-Berechtigung darf während Wartung weiterarbeiten
+        if (Session::get('role_slug') === 'admin' || Session::hasPermission('system.settings')) {
             return true;
         }
 
         $path = $request->path();
 
-        // 2. Erlaubte administrative Pfade während der Migration
+        // 2. Erlaubte administrative Pfade während Wartung / Migration
         if (in_array($path, self::ALLOWED_EXACT_PATHS, true)) {
             return true;
         }
 
-        if (str_starts_with($path, '/api/admin/database') || str_starts_with($path, '/admin/settings')) {
+        if (
+            str_starts_with($path, '/api/admin/database')
+            || str_starts_with($path, '/api/admin/maintenance')
+            || str_starts_with($path, '/admin/settings')
+        ) {
             return true;
         }
 
@@ -68,7 +72,7 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             Response::json([
                 'success' => false,
                 'status'  => 'maintenance',
-                'message' => 'Das System befindet sich im geplanten Wartungsmodus (Datenbankmigration). Bitte versuchen Sie es in wenigen Minuten erneut.',
+                'message' => 'Das System befindet sich aktuell im geplanten Wartungsmodus. Bitte versuchen Sie es in wenigen Minuten erneut.',
             ], 503);
         }
 

@@ -123,18 +123,25 @@ if [ "$ROLE" = "worker" ]; then
 
     LAST_GDPR_RUN=0
     while true; do
-        for script in cron_sla_check.php cron_mail_ingest.php cron_mail_queue.php; do
-            if [ -s "/var/www/html/cli/${script}" ]; then
-                php "/var/www/html/cli/${script}" || echo "⚠️  Fehler in ${script}"
-            fi
-        done
+        if [ -f "/var/www/html/storage/maintenance.flag" ]; then
+            echo "⏸️  [ServiceAnker Worker] Wartungsmodus aktiv (/storage/maintenance.flag) – überspringe Worker-Zyklus..."
+        else
+            for script in cron_sla_check.php cron_mail_ingest.php cron_mail_queue.php cron_webhook_queue.php cron_irm_provision.php cron_irm_lifecycle.php; do
+                if [ -f "/var/www/html/storage/maintenance.flag" ]; then
+                    break
+                fi
+                if [ -s "/var/www/html/cli/${script}" ]; then
+                    php "/var/www/html/cli/${script}" || echo "⚠️  Fehler in ${script}"
+                fi
+            done
 
-        NOW=$(date +%s)
-        if [ $((NOW - LAST_GDPR_RUN)) -ge 86400 ]; then
-            if [ -s "/var/www/html/cli/cron_gdpr_cleanup.php" ]; then
-                php "/var/www/html/cli/cron_gdpr_cleanup.php" || echo "⚠️  Fehler in cron_gdpr_cleanup.php"
+            NOW=$(date +%s)
+            if [ ! -f "/var/www/html/storage/maintenance.flag" ] && [ $((NOW - LAST_GDPR_RUN)) -ge 86400 ]; then
+                if [ -s "/var/www/html/cli/cron_gdpr_cleanup.php" ]; then
+                    php "/var/www/html/cli/cron_gdpr_cleanup.php" || echo "⚠️  Fehler in cron_gdpr_cleanup.php"
+                fi
+                LAST_GDPR_RUN=$NOW
             fi
-            LAST_GDPR_RUN=$NOW
         fi
 
         sleep "${WORKER_INTERVAL_SECONDS:-60}" &

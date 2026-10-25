@@ -7,6 +7,21 @@
  */
 $cert = $sslSettings->certificateDetails;
 $health = $systemHealth ?? [];
+$maint = $maintenanceStatus ?? [
+    'maintenance_active'    => false,
+    'is_quiet'              => true,
+    'ready_for_maintenance' => false,
+    'state'                 => 'inactive',
+    'state_label'           => 'Normalbetrieb – Wartungsmodus ist nicht aktiviert.',
+    'blockers_count'        => 0,
+    'blockers'              => [],
+    'workers'               => ['active_count' => 0, 'total_count' => 8, 'items' => []],
+    'queues'                => ['in_progress_count' => 0, 'items' => []],
+    'cli_processes'         => ['active_count' => 0, 'items' => []],
+    'database'              => ['active_count' => 0, 'open_transactions' => 0, 'active_queries' => 0, 'items' => []],
+    'ticket_locks'          => ['active_count' => 0, 'items' => []],
+    'checked_at'            => gmdate('d.m.Y H:i:s') . ' UTC',
+];
 ?>
 <div class="card mb-lg" style="max-width:960px;margin:0 auto;">
     <div class="card-header flex-between">
@@ -26,6 +41,10 @@ $health = $systemHealth ?? [];
     <div class="tab-nav mb-lg" style="display:flex;border-bottom:1px solid var(--border-color,#e2e8f0);gap:0.5rem;padding:0 1rem;">
         <button type="button" class="tab-btn <?= $activeTab === 'system' ? 'active' : '' ?>" data-tab="tab-system">
             <?= svg_icon('server', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Komponenten &amp; Lifecycle
+        </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'maintenance' ? 'active' : '' ?>" data-tab="tab-maintenance">
+            <?= svg_icon('hourglass', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Wartungsmodus
+            <span id="tab-maint-badge" class="badge badge-warning" style="margin-left:0.4rem;font-size:0.7rem;<?= !empty($maint['maintenance_active']) ? '' : 'display:none;' ?>">AKTIV</span>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'ssl' ? 'active' : '' ?>" data-tab="tab-ssl">
             <?= svg_icon('shield', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> SSL/TLS &amp; HTTPS
@@ -407,6 +426,236 @@ $health = $systemHealth ?? [];
             </div>
         </div>
 
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB: WARTUNGSMODUS & RUHE-/DRAIN-PRÜFUNG                                -->
+    <!-- ======================================================================= -->
+    <div id="tab-maintenance" class="tab-content <?= $activeTab === 'maintenance' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+        <?php
+        $mActive = !empty($maint['maintenance_active']);
+        $mState  = (string) ($maint['state'] ?? 'inactive');
+        $mBannerBg = match ($mState) {
+            'ready'    => 'var(--success-light, #dcfce7)',
+            'draining' => 'var(--warning-light, #fef3c7)',
+            default    => '#f1f5f9',
+        };
+        $mBannerBorder = match ($mState) {
+            'ready'    => 'var(--success, #16a34a)',
+            'draining' => 'var(--warning, #d97706)',
+            default    => '#cbd5e1',
+        };
+        $mBannerColor = match ($mState) {
+            'ready'    => '#15803d',
+            'draining' => '#92400e',
+            default    => '#334155',
+        };
+        ?>
+
+        <!-- 1. Haupt-Ampel & Freigabe-Banner -->
+        <div id="maint-status-banner" style="background:<?= $mBannerBg ?>;border:2px solid <?= $mBannerBorder ?>;color:<?= $mBannerColor ?>;border-radius:8px;padding:1.25rem 1.5rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+            <div style="display:flex;align-items:center;gap:1rem;">
+                <div id="maint-status-icon" style="font-size:2rem;line-height:1;">
+                    <?php if ($mState === 'ready'): ?>
+                        ✅
+                    <?php elseif ($mState === 'draining'): ?>
+                        ⏳
+                    <?php else: ?>
+                        🟢
+                    <?php endif; ?>
+                </div>
+                <div>
+                    <div id="maint-status-headline" style="font-size:1.15rem;font-weight:700;">
+                        <?php if ($mState === 'ready'): ?>
+                            OK – Alles ruhig! Wartungsarbeiten können jetzt sicher durchgeführt werden.
+                        <?php elseif ($mState === 'draining'): ?>
+                            Wartungsmodus aktiv – Warte auf laufende Hintergrundprozesse (Drain-Phase)...
+                        <?php else: ?>
+                            Normalbetrieb – Wartungsmodus ist deaktiviert
+                        <?php endif; ?>
+                    </div>
+                    <div id="maint-status-subline" style="font-size:0.9rem;margin-top:0.25rem;opacity:0.9;">
+                        <?php if ($mState === 'ready'): ?>
+                            Flag <code>/storage/maintenance.flag</code> ist gesetzt, Benutzer werden auf die Wartungsseite umgeleitet und es laufen keine Hintergrund-Worker oder DB-Prozesse mehr.
+                        <?php elseif ($mState === 'draining'): ?>
+                            Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warten Sie mit den Arbeiten auf das grüne OK.
+                        <?php else: ?>
+                            Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktivieren Sie den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:0.75rem;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="refreshMaintenanceStatus()" id="btn-maint-refresh" title="Ruhe-Prüfung sofort aktualisieren">
+                    🔄 Jetzt prüfen
+                </button>
+                <form method="post" action="/admin/settings/maintenance" id="maint-toggle-form" onsubmit="return handleMaintenanceFormSubmit(event);" style="margin:0;">
+                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                    <input type="hidden" name="action" id="maint-form-action" value="<?= $mActive ? 'disable' : 'enable' ?>">
+                    <button type="submit" id="btn-maint-toggle" class="btn <?= $mActive ? 'btn-primary' : 'btn-danger' ?>" style="font-weight:600;">
+                        <?= $mActive ? '🔓 Wartungsmodus beenden' : '🔒 Wartungsmodus aktivieren' ?>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. Ablauf-Erklärung (2-Phasen-Prinzip) -->
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);padding:1rem 1.25rem;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1rem;font-size:0.88rem;">
+                <div>
+                    <strong style="color:#0f172a;">1. Flag setzen &amp; Umleitung</strong>
+                    <div class="text-muted" style="margin-top:0.2rem;">
+                        Setzt <code>/storage/maintenance.flag</code>. Alle regulären Aufrufe werden sofort auf die HTTP-503-Wartungsseite umgeleitet; Hintergrund-Worker starten keine neuen Zyklen mehr.
+                    </div>
+                </div>
+                <div>
+                    <strong style="color:#0f172a;">2. Ruhe-Prüfung (Drain-Phase)</strong>
+                    <div class="text-muted" style="margin-top:0.2rem;">
+                        Prüft im 2-Sekunden-Takt Dateisperren (<code>flock</code>) aller 8 CLI-Worker, laufende Queue-Jobs, Container-Prozesse, DB-Transaktionen und Ticket-Heartbeats.
+                    </div>
+                </div>
+                <div>
+                    <strong style="color:#0f172a;">3. Grünes OK für Wartungsarbeiten</strong>
+                    <div class="text-muted" style="margin-top:0.2rem;">
+                        Erst wenn alle 4 Prüfbereiche vollständig ruhig sind, wechselt die Anzeige auf Grün und gibt das sichere Durchführen der Wartungsarbeiten frei.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Vier-Säulen Ruhe-Checkliste -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(420px, 1fr));gap:1.25rem;margin-bottom:1rem;">
+
+            <!-- Säule A: Hintergrund-Worker (8 CLI-Locks) -->
+            <div class="card" style="border:1px solid var(--border-color,#e2e8f0);">
+                <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <?= svg_icon('hourglass', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                        <h3 style="margin:0;font-size:1rem;">1. Hintergrund-Worker (Dateisperren / flock)</h3>
+                    </div>
+                    <span id="maint-workers-badge" class="badge <?= ($maint['workers']['active_count'] ?? 0) === 0 ? 'badge-success' : 'badge-warning' ?>">
+                        <?= ($maint['workers']['active_count'] ?? 0) === 0 ? 'Alle ruhig (0 aktiv)' : ((int) $maint['workers']['active_count'] . ' aktiv') ?>
+                    </span>
+                </div>
+                <div style="padding:0.75rem 1rem;">
+                    <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
+                        <thead>
+                            <tr style="border-bottom:1px solid #e2e8f0;text-align:left;color:#64748b;">
+                                <th style="padding:0.4rem;">Worker</th>
+                                <th style="padding:0.4rem;">Letzte Aktivität</th>
+                                <th style="padding:0.4rem;text-align:right;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="maint-workers-tbody">
+                            <?php foreach ($maint['workers']['items'] ?? [] as $w): ?>
+                                <tr style="border-bottom:1px solid #f1f5f9;">
+                                    <td style="padding:0.45rem 0.4rem;font-weight:500;"><?= e($w['name']) ?></td>
+                                    <td style="padding:0.45rem 0.4rem;font-family:monospace;font-size:0.78rem;color:#64748b;">
+                                        <?= e($w['last_activity'] ?? 'Noch nie') ?>
+                                    </td>
+                                    <td style="padding:0.45rem 0.4rem;text-align:right;">
+                                        <?php if (!empty($w['is_running'])): ?>
+                                            <span class="badge badge-warning" style="font-size:0.75rem;">⏳ Arbeitet...</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-success" style="font-size:0.75rem;">Ruhig</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Säule B: Queues, CLI-Prozesse, DB-Transaktionen & Ticket-Locks -->
+            <div style="display:flex;flex-direction:column;gap:1.25rem;">
+
+                <!-- Queues & CLI-Prozesse -->
+                <div class="card" style="border:1px solid var(--border-color,#e2e8f0);">
+                    <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                        <div style="display:flex;align-items:center;gap:0.5rem;">
+                            <?= svg_icon('server', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                            <h3 style="margin:0;font-size:1rem;">2. Laufende Queue-Jobs &amp; CLI-Prozesse</h3>
+                        </div>
+                        <?php
+                        $qAndProcActive = (int) ($maint['queues']['in_progress_count'] ?? 0) + (int) ($maint['cli_processes']['active_count'] ?? 0);
+                        ?>
+                        <span id="maint-queues-badge" class="badge <?= $qAndProcActive === 0 ? 'badge-success' : 'badge-warning' ?>">
+                            <?= $qAndProcActive === 0 ? 'Ruhig (0 in Arbeit)' : ($qAndProcActive . ' in Arbeit') ?>
+                        </span>
+                    </div>
+                    <div style="padding:0.75rem 1rem;font-size:0.85rem;" id="maint-queues-box">
+                        <?php foreach ($maint['queues']['items'] ?? [] as $q): ?>
+                            <div style="display:flex;justify-content:space-between;padding:0.35rem 0;border-bottom:1px solid #f1f5f9;">
+                                <span><?= e($q['name']) ?></span>
+                                <span>
+                                    <?php if (($q['in_progress'] ?? 0) > 0): ?>
+                                        <strong class="text-warning"><?= (int) $q['in_progress'] ?> wird gerade versendet</strong>
+                                    <?php else: ?>
+                                        <span class="text-success">0 in Verarbeitung</span>
+                                    <?php endif; ?>
+                                    <span class="text-muted"> (<?= (int) ($q['queued'] ?? 0) ?> wartend)</span>
+                                </span>
+                            </div>
+                        <?php endforeach; ?>
+                        <div style="display:flex;justify-content:space-between;padding:0.4rem 0 0.1rem;">
+                            <span>Aktive PHP-CLI-Worker-Prozesse im Container</span>
+                            <span id="maint-cli-proc-count">
+                                <?php if (($maint['cli_processes']['active_count'] ?? 0) > 0): ?>
+                                    <strong class="text-warning"><?= (int) $maint['cli_processes']['active_count'] ?> Prozess(e) aktiv</strong>
+                                <?php else: ?>
+                                    <span class="text-success">Keine aktiven Prozesse</span>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Datenbank-Transaktionen & Aktive Ticket-Bearbeitungen -->
+                <div class="card" style="border:1px solid var(--border-color,#e2e8f0);">
+                    <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                        <div style="display:flex;align-items:center;gap:0.5rem;">
+                            <?= svg_icon('database', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                            <h3 style="margin:0;font-size:1rem;">3. Datenbank &amp; Aktive Bearbeitungen</h3>
+                        </div>
+                        <?php
+                        $dbAndLocksActive = (int) ($maint['database']['active_count'] ?? 0) + (int) ($maint['ticket_locks']['active_count'] ?? 0);
+                        ?>
+                        <span id="maint-db-badge" class="badge <?= $dbAndLocksActive === 0 ? 'badge-success' : 'badge-warning' ?>">
+                            <?= $dbAndLocksActive === 0 ? 'Ruhig' : ($dbAndLocksActive . ' aktiv') ?>
+                        </span>
+                    </div>
+                    <div style="padding:0.75rem 1rem;font-size:0.85rem;">
+                        <div style="display:flex;justify-content:space-between;padding:0.35rem 0;border-bottom:1px solid #f1f5f9;">
+                            <span>Laufende DB-Abfragen / offene Transaktionen</span>
+                            <span id="maint-db-detail">
+                                <?php if (($maint['database']['active_count'] ?? 0) > 0): ?>
+                                    <strong class="text-warning"><?= (int) $maint['database']['active_count'] ?> aktiv</strong>
+                                <?php else: ?>
+                                    <span class="text-success">0 aktiv (ruhig)</span>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;padding:0.4rem 0 0.1rem;">
+                            <span>Aktive Ticket-Bearbeitungen (Heartbeats &lt; 60s)</span>
+                            <span id="maint-locks-detail">
+                                <?php if (($maint['ticket_locks']['active_count'] ?? 0) > 0): ?>
+                                    <strong class="text-warning"><?= (int) $maint['ticket_locks']['active_count'] ?> Benutzer aktiv</strong>
+                                <?php else: ?>
+                                    <span class="text-success">0 aktive Bearbeitungen</span>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div style="text-align:right;font-size:0.8rem;color:#64748b;font-family:monospace;">
+            Letzte Ruhe-Prüfung: <span id="maint-checked-at"><?= e($maint['checked_at'] ?? '–') ?></span> (Auto-Refresh alle 2s bei geöffnetem Tab)
+        </div>
     </div>
 
     <!-- ======================================================================= -->
@@ -1172,6 +1421,194 @@ async function cancelMigration() {
 </style>
 
 <script>
+let maintenancePollTimer = null;
+
+function escapeHtmlText(str) {
+    const div = document.createElement('div');
+    div.textContent = str ?? '';
+    return div.innerHTML;
+}
+
+function renderMaintenanceUI(data) {
+    if (!data) return;
+
+    const banner = document.getElementById('maint-status-banner');
+    const icon = document.getElementById('maint-status-icon');
+    const headline = document.getElementById('maint-status-headline');
+    const subline = document.getElementById('maint-status-subline');
+    const toggleBtn = document.getElementById('btn-maint-toggle');
+    const formAction = document.getElementById('maint-form-action');
+    const tabBadge = document.getElementById('tab-maint-badge');
+    const checkedAt = document.getElementById('maint-checked-at');
+
+    if (checkedAt && data.checked_at) {
+        checkedAt.textContent = data.checked_at;
+    }
+
+    if (tabBadge) {
+        tabBadge.style.display = data.maintenance_active ? 'inline-block' : 'none';
+    }
+
+    if (banner && icon && headline && subline) {
+        if (data.state === 'ready') {
+            banner.style.background = 'var(--success-light, #dcfce7)';
+            banner.style.borderColor = 'var(--success, #16a34a)';
+            banner.style.color = '#15803d';
+            icon.textContent = '✅';
+            headline.textContent = 'OK – Alles ruhig! Wartungsarbeiten können jetzt sicher durchgeführt werden.';
+            subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt, Benutzer werden auf die Wartungsseite umgeleitet und es laufen keine Hintergrund-Worker oder DB-Prozesse mehr.';
+        } else if (data.state === 'draining') {
+            banner.style.background = 'var(--warning-light, #fef3c7)';
+            banner.style.borderColor = 'var(--warning, #d97706)';
+            banner.style.color = '#92400e';
+            icon.textContent = '⏳';
+            headline.textContent = 'Wartungsmodus aktiv – Warte auf laufende Hintergrundprozesse (Drain-Phase)...';
+            subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warten Sie mit den Arbeiten auf das grüne OK.';
+        } else {
+            banner.style.background = '#f1f5f9';
+            banner.style.borderColor = '#cbd5e1';
+            banner.style.color = '#334155';
+            icon.textContent = '🟢';
+            headline.textContent = 'Normalbetrieb – Wartungsmodus ist deaktiviert';
+            subline.textContent = 'Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktivieren Sie den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.';
+        }
+    }
+
+    if (toggleBtn && formAction) {
+        if (data.maintenance_active) {
+            formAction.value = 'disable';
+            toggleBtn.className = 'btn btn-primary';
+            toggleBtn.textContent = '🔓 Wartungsmodus beenden';
+        } else {
+            formAction.value = 'enable';
+            toggleBtn.className = 'btn btn-danger';
+            toggleBtn.textContent = '🔒 Wartungsmodus aktivieren';
+        }
+    }
+
+    // 1. Workers
+    const workersBadge = document.getElementById('maint-workers-badge');
+    const workersTbody = document.getElementById('maint-workers-tbody');
+    if (workersBadge && data.workers) {
+        const wCount = data.workers.active_count || 0;
+        workersBadge.className = 'badge ' + (wCount === 0 ? 'badge-success' : 'badge-warning');
+        workersBadge.textContent = wCount === 0 ? 'Alle ruhig (0 aktiv)' : `${wCount} aktiv`;
+    }
+    if (workersTbody && data.workers && Array.isArray(data.workers.items)) {
+        workersTbody.innerHTML = data.workers.items.map(w => `
+            <tr style="border-bottom:1px solid #f1f5f9;">
+                <td style="padding:0.45rem 0.4rem;font-weight:500;">${escapeHtmlText(w.name)}</td>
+                <td style="padding:0.45rem 0.4rem;font-family:monospace;font-size:0.78rem;color:#64748b;">${escapeHtmlText(w.last_activity || 'Noch nie')}</td>
+                <td style="padding:0.45rem 0.4rem;text-align:right;">
+                    ${w.is_running
+                        ? '<span class="badge badge-warning" style="font-size:0.75rem;">⏳ Arbeitet...</span>'
+                        : '<span class="badge badge-success" style="font-size:0.75rem;">Ruhig</span>'}
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    // 2. Queues & CLI Processes
+    const queuesBadge = document.getElementById('maint-queues-badge');
+    const cliProcCount = document.getElementById('maint-cli-proc-count');
+    const qInProg = (data.queues?.in_progress_count || 0) + (data.cli_processes?.active_count || 0);
+    if (queuesBadge) {
+        queuesBadge.className = 'badge ' + (qInProg === 0 ? 'badge-success' : 'badge-warning');
+        queuesBadge.textContent = qInProg === 0 ? 'Ruhig (0 in Arbeit)' : `${qInProg} in Arbeit`;
+    }
+    if (cliProcCount && data.cli_processes) {
+        const cCount = data.cli_processes.active_count || 0;
+        cliProcCount.innerHTML = cCount > 0
+            ? `<strong class="text-warning">${cCount} Prozess(e) aktiv</strong>`
+            : '<span class="text-success">Keine aktiven Prozesse</span>';
+    }
+
+    // 3. DB & Locks
+    const dbBadge = document.getElementById('maint-db-badge');
+    const dbDetail = document.getElementById('maint-db-detail');
+    const locksDetail = document.getElementById('maint-locks-detail');
+    const dbCount = data.database?.active_count || 0;
+    const locksCount = data.ticket_locks?.active_count || 0;
+    if (dbBadge) {
+        dbBadge.className = 'badge ' + ((dbCount + locksCount) === 0 ? 'badge-success' : 'badge-warning');
+        dbBadge.textContent = (dbCount + locksCount) === 0 ? 'Ruhig' : `${dbCount + locksCount} aktiv`;
+    }
+    if (dbDetail) {
+        dbDetail.innerHTML = dbCount > 0
+            ? `<strong class="text-warning">${dbCount} aktiv</strong>`
+            : '<span class="text-success">0 aktiv (ruhig)</span>';
+    }
+    if (locksDetail) {
+        locksDetail.innerHTML = locksCount > 0
+            ? `<strong class="text-warning">${locksCount} Benutzer aktiv</strong>`
+            : '<span class="text-success">0 aktive Bearbeitungen</span>';
+    }
+}
+
+async function refreshMaintenanceStatus() {
+    try {
+        const res = await fetch('/api/admin/maintenance/status', {
+            headers: { 'Accept': 'application/json' }
+        });
+        const json = await res.json();
+        if (json.success && json.data) {
+            renderMaintenanceUI(json.data);
+        }
+    } catch (e) {
+        // Ignoriere transiente Polling-Fehler
+    }
+}
+
+async function handleMaintenanceFormSubmit(event) {
+    event.preventDefault();
+    const formAction = document.getElementById('maint-form-action')?.value || 'enable';
+    const toggleBtn = document.getElementById('btn-maint-toggle');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    const endpoint = formAction === 'disable'
+        ? '/api/admin/maintenance/disable'
+        : '/api/admin/maintenance/enable';
+
+    if (toggleBtn) toggleBtn.disabled = true;
+
+    try {
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({})
+        });
+        const json = await res.json();
+        if (json.success && json.data) {
+            renderMaintenanceUI(json.data);
+        } else {
+            document.getElementById('maint-toggle-form').submit();
+        }
+    } catch (e) {
+        document.getElementById('maint-toggle-form').submit();
+    } finally {
+        if (toggleBtn) toggleBtn.disabled = false;
+    }
+    return false;
+}
+
+function updateMaintenancePolling() {
+    const maintTab = document.getElementById('tab-maintenance');
+    const isVisible = maintTab && maintTab.classList.contains('active');
+    if (isVisible) {
+        if (!maintenancePollTimer) {
+            refreshMaintenanceStatus();
+            maintenancePollTimer = setInterval(refreshMaintenanceStatus, 2000);
+        }
+    } else if (maintenancePollTimer) {
+        clearInterval(maintenancePollTimer);
+        maintenancePollTimer = null;
+    }
+}
+
 document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', function() {
         const targetTab = this.getAttribute('data-tab');
@@ -1189,6 +1626,10 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
         const url = new URL(window.location.href);
         url.searchParams.set('tab', tabKey);
         window.history.replaceState({}, '', url.toString());
+
+        updateMaintenancePolling();
     });
 });
+
+updateMaintenancePolling();
 </script>
