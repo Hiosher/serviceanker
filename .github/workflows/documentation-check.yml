@@ -1,0 +1,28 @@
+name: Documentation Integrity Check
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  verify-docs:
+    name: Verify Documentation-as-Code
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, json, pdo
+
+      - name: Run Documentation Integrity Verification
+        run: php bin/verify_docs.php
+
+      - name: Run Unit Tests including DocumentationIntegrityTest
+        run: php -r "require 'tests/Unit/DocumentationIntegrityTest.php'; (new \Tests\Unit\DocumentationIntegrityTest())->runAll();"

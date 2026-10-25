@@ -1,0 +1,592 @@
+# ServiceAnker – Vollständige Technische Dokumentation
+
+> **Version:** 3.0 Enterprise Edition  
+> **Status:** Produktiv / Verbindlich  
+> **Gültigkeitsbereich:** Gesamtsystem (Web-App, API, CLI-Worker, Datenbanken, Container-Infrastruktur)
+
+---
+
+## Inhaltsverzeichnis
+
+1. [Systemübersicht & Architekturvision](#1-systemübersicht--architekturvision)
+2. [Technologie-Stack & Systemvoraussetzungen](#2-technologie-stack--systemvoraussetzungen)
+3. [Architekturmuster & Code-Konventionen](#3-architekturmuster--code-konventionen)
+4. [Core-Framework & Request-Lifecycle](#4-core-framework--request-lifecycle)
+5. [Datenbankschicht & Multi-DB-Unterstützung](#5-datenbankschicht--multi-db-unterstützung)
+6. [Domänenmodell & ITIL-Fachmodule](#6-domänenmodell--itil-fachmodule)
+   - 6.1 [Ticketing-Kern & State Machine](#61-ticketing-kern--state-machine)
+   - 6.2 [Netto-SLA & Feiertagskalender](#62-netto-sla--feiertagskalender)
+   - 6.3 [Enterprise Change Management (ECM) & CAB](#63-enterprise-change-management-ecm--cab)
+   - 6.4 [CMDB / Asset-Tracking & Auto-Discovery](#64-cmdb--asset-tracking--auto-discovery)
+   - 6.5 [Identity & Rights Management (IRM)](#65-identity--rights-management-irm)
+   - 6.6 [Enterprise Service Management (ESM) & Service Center](#66-enterprise-service-management-esm--service-center)
+   - 6.7 [Knowledge Base, Smart Search & LLM-Deflection](#67-knowledge-base-smart-search--llm-deflection)
+   - 6.8 [Customer Satisfaction (CSAT)](#68-customer-satisfaction-csat)
+   - 6.9 [Statusseite & Wartungsmodus](#69-statusseite--wartungsmodus)
+   - 6.10 [Konfigurierbares Import-/Export-Modul](#610-konfigurierbares-import--export-modul)
+7. [Schnittstellen & Externe Integrationen](#7-schnittstellen--externe-integrationen)
+   - 7.1 [E-Mail-Integration (IMAP, SMTP-Queue, MS Graph API)](#71-e-mail-integration-imap-smtp-queue-ms-graph-api)
+   - 7.2 [LDAP / Active Directory Integration](#72-ldap--active-directory-integration)
+   - 7.3 [REST- & Asynchrone Fetch-APIs](#73-rest---asynchrone-fetch-apis)
+   - 7.4 [Webhooks & Monitoring Ingest](#74-webhooks--monitoring-ingest)
+8. [Hintergrund-Worker & Scheduling](#8-hintergrund-worker--scheduling)
+9. [Sicherheits-, Compliance- & Revisions-Architektur](#9-sicherheits--compliance---revisions-architektur)
+10. [Konfigurationsreferenz (.env)](#10-konfigurationsreferenz-env)
+11. [Betrieb, Deployment & Monitoring](#11-betrieb-deployment--monitoring)
+12. [Entwickler-Leitfaden, Test-Suite & Documentation-as-Code](#12-entwickler-leitfaden-test-suite--documentation-as-code)
+
+---
+
+## 1. Systemübersicht & Architekturvision
+
+**ServiceAnker** ist ein hochsicheres, mandantenfähiges Enterprise-ITSM- und CMDB-System nach ITIL-v4-Standard. Das System wurde nach dem **Zero-Dependency-Prinzip** für den Backend-Kern entwickelt: Es verzichtet im Anwendungskern bewusst auf schwergewichtige Drittanbieter-Frameworks, um maximale Performance, vollständige Unabhängigkeit von externen Release-Zyklen und kompromisslose Audit-Sicherheit (BSI IT-Grundschutz, DSGVO) zu gewährleisten.
+
+### Kernprinzipien
+* **Zero-Dependency Core:** Eigener, leichtgewichtiger PSR-4-Autoloader, Dependency Injection Container, Router und CSRF/Session-Engine.
+* **Strict Type Safety:** Konsequente Nutzung von `declare(strict_types=1);`, typisierten Data Transfer Objects (`readonly class`) und PHP 8.2+ Backed Enums für alle festen Domänenzustände.
+* **Strikte Schichtentrennung:** Klare Abgrenzung zwischen Controllern (HTTP-Handling), Services (Fachlogik & Transaktionsgrenzen), Repositories (Persistenz via PDO) und Models (reine Domänenentitäten ohne SQL).
+* **Multi-Datenbank-Fähigkeit:** Gleichberechtigte Unterstützung von MySQL 8.4 LTS, PostgreSQL 14+ und Microsoft SQL Server (sqlsrv).
+* **Revisionssicherheit (Append-Only):** Vollständiges Audit-Logging aller zustandsverändernden Aktionen in derselben Datenbanktransaktion.
+
+### High-Level Architekturdiagramm
+
+```mermaid
+graph TD
+    Client["Browser / REST-API Client / Monitoring Webhook"] -->|HTTP / HTTPS| WebServer["Webserver / Entrypoint (public/index.php)"]
+    
+    subgraph "Core Pipeline & Middleware"
+        WebServer --> HttpsMw["HttpsEnforcementMiddleware"]
+        HttpsMw --> MaintMw["MaintenanceModeMiddleware"]
+        MaintMw --> CsrfMw["CsrfMiddleware"]
+        CsrfMw --> RevisorMw["RevisorReadOnlyMiddleware"]
+        RevisorMw --> Router["App\\Core\\Router"]
+    end
+    
+    subgraph "Controller Layer"
+        Router --> WebCtrl["Web Controllers (HTML Views)"]
+        Router --> ApiCtrl["API Controllers (JSON Envelopes)"]
+    end
+    
+    subgraph "Service Layer (Domain Logic & Transactions)"
+        WebCtrl --> DTOs["Typisierte DTOs"]
+        ApiCtrl --> DTOs
+        DTOs --> Services["App\\Services\\* (Ticket, Change, CMDB, IRM, SLA, ...)"]
+        Services --> EventDisp["App\\Core\\EventDispatcher"]
+    end
+    
+    subgraph "Persistence Layer"
+        Services --> Repos["App\\Repositories\\*"]
+        Repos --> QueryNorm["App\\Core\\QueryNormalizer"]
+        QueryNorm --> PDO["PDO (MySQL 8.4 / PostgreSQL / SQL Server)"]
+    end
+    
+    subgraph "Background & CLI Processing"
+        Cron["Cron / Supervisor (bin/worker.php)"] --> CliScripts["cli/cron_* (Flock, Drain-Guard)"]
+        CliScripts --> Services
+        Services --> MailQueue["mail_queue (Asynchroner Versand)"]
+        Services --> WebhookQueue["webhook_queue (Outbound Events)"]
+    end
+```
+
+---
+
+## 2. Technologie-Stack & Systemvoraussetzungen
+
+### Backend & Laufzeitumgebung
+* **PHP:** Version 8.2 oder höher (Produktivstandard im Container: **PHP 8.4 CLI & FPM/Apache**).
+* **Erforderliche PHP-Erweiterungen:**
+  * `pdo`, `pdo_mysql` (Standard)
+  * `pdo_pgsql` (bei PostgreSQL-Betrieb)
+  * `pdo_sqlsrv` (bei MS SQL Server-Betrieb)
+  * `openssl` (AES-256-GCM Kryptografie, Zertifikatsvalidierung)
+  * `fileinfo` (MIME-Type Magic-Byte Validierung von Uploads)
+  * `json` (Strukturierte Daten, Envelope-Serialisierung)
+  * `ldap` (Active Directory / OpenLDAP Anbindung)
+  * `curl` (MS Graph API, Outbound Webhooks, LLM-Integration)
+  * `mbstring`, `iconv` (Multibyte-Stringverarbeitung)
+
+### Unterstützte Datenbanken
+* **MySQL 8.4 LTS** / MySQL 8.0+ (Standard im mitgelieferten Docker Compose)
+* **PostgreSQL 14+** (Dialektunterstützung über `QueryNormalizer`)
+* **Microsoft SQL Server 2019+** (Azure SQL / On-Premise)
+
+### Frontend
+* **Standard:** Semantisches HTML5, native CSS Custom Properties (`--bg-surface`, `--primary`, etc.).
+* **JavaScript:** Vanilla JS (ES6+), Fetch API, keine externen CDN-Abhängigkeiten (100% DSGVO-konform und offline-fähig).
+* **Icons:** Inline-SVG-Rendering über `App\Core\IconHelper`.
+
+### Container & Infrastruktur
+* **Docker Engine:** 24+ mit Docker Compose v2.
+* **Hardware-Bedarf:** Mind. 2 GB RAM (4 GB empfohlen), 2 Cores, 2 GB Disk-Speicher für Container-Images & Volumes.
+* **Standard-Ports:**
+  * `8080`: Web-Applikation
+  * `3306`: MySQL-Datenbank
+  * `8025`: Mailpit Web-UI (Entwicklungs-/Testumgebung)
+  * `1025`: Mailpit SMTP-Server
+
+---
+
+## 3. Architekturmuster & Code-Konventionen
+
+Das System folgt strikten architektonischen Vorgaben (gemäß `docs/architecture_decisions.md`):
+
+### 3.1 Strict Types & DTO-Zwang
+* Jede PHP-Klasse deklariert in der ersten Zeile `declare(strict_types=1);`.
+* **Magic Arrays sind verboten:** Daten zwischen Controllern und Services werden ausnahmslos in typisierten, unveränderlichen Data Transfer Objects übergeben (z. B. `CreateIncidentDto`, `ChangeTicketStatusDto`, `SubmitFeedbackDto`).
+* **Kapselung von Superglobals:** Direkter Zugriff auf `$_GET`, `$_POST`, `$_FILES`, `$_SERVER` ist im Service- und Repository-Layer verboten. Eingaben werden über `App\Core\Request` abstrahiert.
+
+### 3.2 PHP 8.2+ Backed Enums
+Alle Domänen-Zustände, Klassifizierungen und Rollen sind als native Backed Enums unter `App\Enums\` definiert:
+* `TicketStatus`: `new`, `assigned`, `in_progress`, `pending_customer`, `pending_vendor`, `resolved`, `closed`
+* `Priority`: `low`, `medium`, `high`, `critical`
+* `Impact`: `low`, `medium`, `high`
+* `Urgency`: `low`, `medium`, `high`
+* `TicketType`: `incident`, `service_request`, `change`, `problem`
+* `UserRole`: `admin`, `revisor`, `teamlead`, `agent`, `approver`, `requester`
+* `ChangeType`: `standard`, `normal`, `emergency`
+* `ChangePhase`: `draft`, `assessment`, `cab_approval`, `scheduling`, `implementation`, `review`, `closed`
+
+### 3.3 Dreiteilung der Schichten (Model vs. Repository vs. Service)
+| Schicht | Namespace | Verantwortlichkeit | Erlaubt | Verboten |
+| :--- | :--- | :--- | :--- | :--- |
+| **Model** | `App\Models` | Fachliche Entität, Datenkapselung (`readonly` Properties) | Getter, Statusprüfungen | SQL-Abfragen, PDO, Business-Logik |
+| **Repository** | `App\Repositories` | Persistenz & Datenbankzugriff | Prepared Statements, Hydrierung | Transaktionssteuerung, Statusvalidierung, Events |
+| **Service** | `App\Services` | ITIL-Geschäftslogik, Orchestrierung | Transaktionshoheit (`beginTransaction`), Event-Dispatching | Direkte HTML-Ausgabe, Superglobals |
+
+---
+
+## 4. Core-Framework & Request-Lifecycle
+
+Das Core-Framework befindet sich unter `app/Core/` und stellt die fundamentale Basisinfrastruktur bereit:
+
+### 4.1 Autoloader (`App\Core\Autoloader`)
+Ein performanter PSR-4-kompatibler Autoloader. Er mappt Namespaces wie `App\` auf `app/` und `Tests\` auf `tests/`. Die Registrierung erfolgt in `public/index.php` bzw. `cli/bootstrap_cli.php`.
+
+### 4.2 Dependency Injection Container (`App\Core\Container`)
+Ein leichtgewichtiger IoC-Container mit Singleton- und Factory-Unterstützung:
+* Unterstützt automatische Konstruktor-Reflection für Services und Controller.
+* Registriert fundamentale Schnittstellen wie `PDO`, `ClockInterface`, `EventDispatcher`, `MsGraphClientInterface` und `LdapClientInterface`.
+
+### 4.3 Request & Response (`App\Core\Request`, `App\Core\Response`)
+* `Request::capture()` kapselt die HTTP-Anfrage (Methode, URI, Headers, Body, Query-Parameter, hochgeladene Dateien und IP-Adresse unter Berücksichtigung von vertrauenswürdigen Proxies).
+* `Response` erzeugt HTTP-Antworten (HTML-Views, Redirects, Binär-Downloads oder JSON-Envelopes) und sendet standardmäßig Sicherheits-Header:
+  * `X-Frame-Options: SAMEORIGIN`
+  * `X-Content-Type-Options: nosniff`
+  * `Referrer-Policy: strict-origin-when-cross-origin`
+  * `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+
+### 4.4 Router & Middleware Pipeline (`App\Core\Router`)
+Der Router registriert HTTP-Routen (`GET`, `POST`, `PUT`, `DELETE`) und verwaltet zwei Middleware-Ebenen:
+1. **Globale Middlewares (greifen bei jedem Request):**
+   * `HttpsEnforcementMiddleware`: Erzwingt HTTPS und HSTS, sofern konfiguriert.
+   * `MaintenanceModeMiddleware`: Prüft das Wartungsflag (`storage/maintenance.flag`) und leitet reguläre Benutzer auf eine Sperrseite um (Admins mit Bypass-Recht bleiben freigeschaltet).
+   * `CsrfMiddleware`: Validiert CSRF-Tokens für alle zustandsverändernden HTTP-Methoden (`POST`, `PUT`, `DELETE`).
+   * `RevisorReadOnlyMiddleware`: Unterbindet Schreibaktionen für Benutzer mit der Rolle `revisor` (HTTP 403 Read-Only Enforced).
+2. **Routenspezifische Middlewares:**
+   * `AuthMiddleware`: Authentifizierungsprüfung und Session-Validierung.
+   * `can:<permission>`: Granulare RBAC-Berechtigungsprüfung (z. B. `can:ticket.create`, `can:irm.admin`).
+
+### 4.5 Session-Management (`App\Core\Session`)
+Sichere PHP-Session-Kapselung mit gehärteten Flags:
+* `cookie_httponly = true`
+* `cookie_samesite = 'Strict'`
+* `cookie_secure = true` (in HTTPS- und Produktionsumgebungen)
+* Automatische Session-Regenerierung bei Login/Re-Authentifizierung zur Verhinderung von Session-Fixation.
+
+### 4.6 Kryptografie-Engine (`App\Core\Crypto`)
+* **Verschlüsselung (AES-256-GCM):** Alle sensiblen Zugangsdaten (SMTP/IMAP-Passwörter, LDAP-Binds, OAuth-Secrets, SSL-Privatschlüssel) werden über `Crypto::encrypt()` und `Crypto::decrypt()` verschlüsselt.
+* **APP_KEY-Schutz:** Der Schlüssel muss mindestens 32 Bytes (256 Bit Entropie) aufweisen.
+* **Kryptografisches Token-Hashing:** Sicherheitsrelevante Einmal-Tokens (Passwort-Reset, CSAT-Links, Monitoring-Tokens) werden niemals im Klartext gespeichert, sondern ausschließlich als SHA-256-Hash (`hash('sha256', $token)`).
+
+### 4.7 Event-Dispatcher (`App\Core\EventDispatcher`)
+Entkoppelt Kerndomänenprozesse von Folgeaktionen:
+* Erlaubt synchrone Listener (z. B. SLA-Neuberechnung bei Ticket-Zuweisung, Status-Änderungslog).
+* **Keine blockierenden I/O-Aufrufe:** Aktionen wie E-Mail-Versand oder externe Webhook-Aufrufe schreiben ausschließlich in die DB-Queues (`mail_queue`, `webhook_queue`) und werden asynchron von CLI-Workern verarbeitet.
+
+### 4.8 Zeitabstraktion (`App\Core\ClockInterface`, `App\Core\SystemClock`)
+* Alle Zeitangaben werden ausnahmslos als `DateTimeImmutable` und in der Zeitzone **UTC** geführt.
+* Services erhalten Zeitstempel über das injizierte `ClockInterface`, was deterministische Tests von SLA-Eskalationen und Feiertagsgrenzen ermöglicht.
+
+---
+
+## 5. Datenbankschicht & Multi-DB-Unterstützung
+
+### 5.1 Multi-DB-Architektur (`Database`, `DatabaseConnection`, `QueryNormalizer`)
+ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**.
+* Die Klasse `App\Core\Database` verwaltet PDO-Verbindungen mit aktiviertem `PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION`.
+* Der `QueryNormalizer` übersetzt datenbankspezifische SQL-Eigenheiten dynamisch zur Laufzeit:
+  * Boolean-Literale (`TRUE`/`FALSE` vs. `1`/`0`)
+  * Bezeichner-Quoting (Backticks \` \` für MySQL, doppelte Anführungszeichen `" "` für PostgreSQL/SQL Server)
+  * String-Konkatenation (`CONCAT()` vs. `||` vs. `+`)
+  * Date/Time-Funktionen (`NOW()`, `CURRENT_TIMESTAMP`, `DATEADD`, `INTERVAL`)
+  * JSON-Spaltenoperatoren
+
+### 5.2 Migrations-Engine (`cli/migrate.php`, `App\Services\DatabaseMigrationService`)
+* Das System führt SQL-Migrationen aus `database/migrations/` in strikt numerischer Reihenfolge aus.
+* Für Nicht-MySQL-Dialekte existieren spezialisierte Unterverzeichnisse (`database/migrations/pgsql/`, `database/migrations/sqlsrv/`).
+* **Migrations-Tabelle:** `schema_migrations` speichert Version, Dateiname und Ausführungszeitpunkt.
+* **Concurrency Lock:** Ein atomarer Lock verhindert gleichzeitige Migrationen bei parallelem Container-Start.
+
+### 5.3 Seeder (`cli/seed.php`, `cli/seed_irm.php`)
+* Initialisiert die 6 ITIL-Standardrollen, Standardberechtigungen, System-Admin-Konten sowie Testdaten für die verschiedenen Domänenmodule.
+* Gesteuert über die Environment-Variable `AUTO_SEED=true`.
+
+### 5.4 Übersicht aller Datenbankmigrationen
+| Migration | Zweck |
+| :--- | :--- |
+| `001_init_core_rbac_audit.sql` | Basistabellen: `users`, `roles`, `permissions`, `role_permissions`, `audit_logs` |
+| `002_create_tickets_and_comments.sql` | `tickets`, `ticket_comments`, `ticket_attachments`, `ticket_locks` |
+| `003_create_sla_and_holidays.sql` | `sla_profiles`, `sla_pauses`, `sla_holidays` |
+| `004_create_cmdb_and_approvals.sql` | `cmdb_cis`, `cmdb_ci_relations`, `ticket_asset_links`, `ticket_approvals` |
+| `005_enterprise_reporting_and_gdpr.sql` | Reporting-Strukturen, DSGVO-Anonymisierungs-Logs |
+| `006_extend_templates_and_catalog.sql` | `service_catalog_items`, Ticket-Vorlagen |
+| `007_create_service_centers.sql` | ESM-Struktur: `service_centers`, Center-Zuweisungen |
+| `008_create_ldap_configuration.sql` | `ldap_configurations`, `ldap_group_mappings` |
+| `009_extend_rbac_and_user_management.sql` | Erweiterte Benutzerattribute, Deaktivierungsfristen |
+| `010_create_mail_accounts_ms_graph.sql` | `mail_accounts` (IMAP/MS Graph), `mail_queue` |
+| `011_create_mail_administration_and_monitor.sql`| `mail_monitor_logs`, Postfach-Statistiken |
+| `012_create_status_page_and_maintenance.sql` | `status_page_services`, `status_incidents`, `maintenance_windows` |
+| `013_create_cmdb_qr_and_discovery.sql` | CMDB-API-Keys, QR-Metadaten, Auto-Discovery Payloads |
+| `014_create_webhooks.sql` | `webhook_subscriptions`, `webhook_queue` |
+| `015_add_keywords_and_llm_deflection.sql` | Knowledge-Base Keywords, LLM-Konfiguration, Deflection-Logs |
+| `017_ticket_email_communication.sql` | `ticket_emails`, Thread-Keys, Message-IDs |
+| `018_assign_deflection_use_to_all_roles.sql` | Rollenberechtigungen für Self-Service Deflection |
+| `019_create_csat_feedback_and_options.sql` | `ticket_feedbacks`, CSAT-Konfiguration & Metriken |
+| `020_sla_matrix_and_rules_enhancements.sql` | Kundenspezifische SLA-Prioritätsmatrizen |
+| `021_service_center_decommission_and_groups.sql`| Service-Center Stilllegung, Zuweisungsgruppen |
+| `022_create_password_resets.sql` | Sichere Einmal-Tokens für Kennwort-Reset |
+| `023_create_ssl_settings.sql` | SSL/TLS-Zertifikatsspeicher & HTTPS-Erzwingung |
+| `024_extend_catalog_templates_and_workflows.sql`| Komplexe Service-Katalog-Workflows |
+| `025_create_identity_and_rights_management_irm.sql`| IRM: Zielsysteme, Berechtigungen, Positionen, Anträge |
+| `026_create_external_database_permissions.sql` | Berechtigungen zur Verwaltung externer Datenbanken |
+| `027_create_import_export_module.sql` | `import_jobs`, `import_export_templates`, Feld-Mappings |
+| `028_complex_workflows_and_orchestration.sql` | Mehrstufige Genehmigungsketten, Subtask-Definitionen |
+| `029_create_audit_view_ip_permission_and_dual_control.sql`| Revisions-Audit-IP-Berechtigung, 4-Augen-Prinzip Tabellen |
+| `030_create_enterprise_change_management.sql` | `changes`, CAB-Boards, Change-Bewertungen, Phasen-Tracking |
+| `031_add_positions_to_cmdb_cis.sql` | Verknüpfung von CMDB-Assets mit Organisationspositionen |
+| `032_create_irm_target_system_imports_and_reconciliation.sql`| IRM Snapshots, Soll-Ist-Abgleich Tabellen |
+| `033_create_cmdb_type_templates.sql` | Dynamische Attribut-Vorlagen für CMDB CI-Typen |
+
+---
+
+## 6. Domänenmodell & ITIL-Fachmodule
+
+### 6.1 Ticketing-Kern & State Machine
+Das Ticket-Modul (`App\Services\TicketService`, `App\Services\TicketStateMachine`) implementiert den ITIL-v4-Lebenszyklus:
+* **Ticket-Typen:** `incident` (Störung), `service_request` (Serviceanfrage), `change` (Änderung), `problem` (Problem).
+* **State Machine:** Kontrolliert erlaubte Statusübergänge rollenbasiert. Ein `requester` darf beispielsweise nur ein Ticket wiedereröffnen oder als gelöst bestätigen, während ein `agent` Statuswechsel zu `in_progress`, `pending_customer` oder `resolved` vornehmen kann.
+* **Pflichtfeldprüfung bei Schließung:** Der Übergang zu `resolved` oder `closed` erzwingt die Angabe eines substanziellen Lösungstextes (`resolution_summary`).
+* **SLA-Pause-Status:** Bei `pending_customer` und `pending_vendor` wird die SLA-Uhr automatisch angehalten und ein Eintrag in `sla_pauses` erzeugt.
+* **Agent Collision Detection (`App\Controllers\Api\CollisionController`):** Erkennt über Heartbeats in `ticket_locks`, wenn mehrere Agenten gleichzeitig an demselben Ticket arbeiten, und warnt den Bearbeiter in Echtzeit.
+
+### 6.2 Netto-SLA & Feiertagskalender
+Der `SlaCalculatorService` errechnet Reaktions- und Lösungsfristen nach strikten Netto-Arbeitszeiten:
+* **Geschäftszeiten-Profile:** Definierbare Arbeitszeiten je Wochentag (z. B. Mo–Fr 08:00–17:00).
+* **Feiertagskalender:** Regionale Feiertage werden über `sla_holidays` erfasst und von der SLA-Laufzeit abgezogen.
+* **Dynamische Pausen-Kompensation:** Phasen in `pending_customer` verlängern das berechnete SLA-Fälligkeitsdatum (`due_at`) exakt um die Dauer der Pause.
+* **Eskalationswarnung:** Automatische Schwellenwert-Erkennung (z. B. bei 75% verstrichener Frist) für proaktive Benachrichtigungen.
+
+### 6.3 Enterprise Change Management (ECM) & CAB
+Das Change-Management (`App\Services\ChangeManagementService`, `App\Services\ApprovalWorkflowService`) bildet standardisierte, normale und Notfall-Änderungen ab:
+* **Change Advisory Board (CAB):** Konfigurierbare Genehmigungsgremien mit Schwellenwert-Logik (Einstimmig, Mehrheit, Mindeststimmen).
+* **Phasen-Workflow:** `draft` $\rightarrow$ `assessment` $\rightarrow$ `cab_approval` $\rightarrow$ `scheduling` $\rightarrow$ `implementation` $\rightarrow$ `review` $\rightarrow$ `closed`.
+* **Notfall-Änderungen (Emergency Changes):** Erlauben beschleunigte Genehmigungspfade (z. B. Emergency CAB) mit nachträglicher Revisionsprüfung.
+* **PIR (Post-Implementation Review):** Verpflichtende Dokumentation des Implementierungserfolgs und aufgetretener Zwischenfälle vor dem endgültigen Abschluss.
+
+### 6.4 CMDB / Asset-Tracking & Auto-Discovery
+Das CMDB-Modul (`App\Services\CmdbService`, `App\Services\CmdbDiscoveryService`, `App\Services\AssetLabelService`) verwaltet IT-Assets und Beziehungen:
+* **Configuration Items (CIs):** Hardware, Software, Services, Lizenzen mit Status, Kritikalität, Seriennummer, Position und Verantwortlichkeiten.
+* **Beziehungsmodell:** Bidirektionale Verknüpfungen (z. B. `runs_on`, `depends_on`, `connected_to`) zur Visualisierung von Abhängigkeiten und Auswirkungsanalysen.
+* **Auto-Discovery API (`/api/cmdb/discovery`):** Authentifizierter Endpunkt für Netzwerk-Scanner und Ingest-Agenten. Unterstützt Upsert-Logik basierend auf MAC-Adresse, Seriennummer oder UUID.
+* **QR-Codes & Asset-Labels:** On-the-Fly-Generierung von QR-Codes für mobile Inventur und Druckoptimierte PDF/SVG-Etiketten.
+* **Dynamische CI-Typ-Vorlagen:** Benutzerdefinierte JSON-Attribut-Schemas je CI-Klasse (`App\Repositories\CmdbTypeTemplateRepository`).
+
+### 6.5 Identity & Rights Management (IRM)
+Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`, `App\Services\IrmLifecycleService`, `App\Services\IrmProvisioningService`) dient dem Berechtigungsmanagement und der Compliance:
+* **Zielsysteme:** Abbildung externer Systeme (Active Directory, SAP, Azure AD, Jira, etc.).
+* **Organisationspositionen & Rollen:** Abbildung von Stellenbeschreibungen und automatische Zuweisung von Basisberechtigungen.
+* **Antragswesen & Workflows:** Mehrstufige Genehmigungen für Zugriffsberechtigungen (`PermissionGrantRequest`).
+* **Soll-Ist-Abgleich (Reconciliation):** Import von Zielsystem-Snapshots, Erkennung von unberechtigten Rechten (Shadow Access) und Erzeugung von Bereinigungsaufträgen.
+* **Rezertifizierungskampagnen:** Regelmäßige Überprüfung bestehender Benutzerrechte durch Fachvorgesetzte.
+
+### 6.6 Enterprise Service Management (ESM) & Service Center
+* **Mandantenfähigkeit:** Unterteilung der Organisation in unabhängige Service-Center (z. B. IT-Service, HR, Facility Management).
+* **Zuweisungsgruppen (`App\Services\CustomGroupService`):** Flexible Routing-Gruppen innerhalb der Service-Center.
+* **Dynamische Servicekataloge:** Strukturierte Serviceanfrage-Formulare mit JSON-Schema-Validierung (`ServiceCatalogValidator`).
+
+### 6.7 Knowledge Base, Smart Search & LLM-Deflection
+* **Knowledge-Base Artikel:** FAQ- und Lösungsartikel mit Freigabeprozess und Schlagwortindex.
+* **Smart Search Deflection (`App\Services\SmartSearchService`, `App\Services\TicketDeflectionService`):** Schlägt dem Anwender während der Ticketerstellung automatisch relevante Artikel vor, um die Neuerstellung redundanter Tickets zu verhindern.
+* **LLM-Integration (`App\Services\LlmConfigurationService`, `App\Services\Llm\OllamaClient`):** Optionale Anbindung lokaler (Ollama) oder cloudbasierter Sprachmodelle zur Generierung intelligenter Ticket-Zusammenfassungen und Lösungsansätze.
+
+### 6.8 Customer Satisfaction (CSAT)
+* Nach Abschluss eines Tickets erhält der Requester einen kryptografisch gehashten Einmal-Link (`App\Services\CsatService`).
+* Anonyme oder namentliche Bewertung auf einer Skala (1–5 Sterne) mit optionalem Freitext-Kommentar.
+* Reporting-Dashboards mit CSAT-Score, Rücklaufquote und Trendanalysen.
+
+### 6.9 Statusseite & Wartungsmodus
+* **Öffentliche & Interne Statusseite (`App\Services\StatusPageService`):** Anzeige von Systemzuständen, aktiven Vorfällen und geplanten Wartungen.
+* **Wartungsmodus (`App\Services\MaintenanceModeService`):**
+  * Setzen des Wartungsflags (`storage/maintenance.flag`).
+  * **Drain-Guard:** CLI-Worker pausieren neue Läufe sofort kontrolliert (`cli/bootstrap_cli.php`).
+  * Web-Requests regulärer Benutzer erhalten HTTP 503 mit Wartungshinweis; Administratoren können über spezifische Sessions weiterarbeiten.
+
+### 6.10 Konfigurierbares Import-/Export-Modul
+* **Export (`App\Services\ExportService`):** Export von Tickets, CIs und IRM-Daten als CSV oder JSON mit Schutz vor CSV Formula Injection.
+* **Import (`App\Services\ImportService`, `App\Services\ImportExport\ImportExportRegistry`):** CSV- und JSON-Importe mit Validierungs-Preview, konfigurierbarem Feld-Mapping und Konfliktlösungs-Strategien (`skip`, `overwrite`).
+
+---
+
+## 7. Schnittstellen & Externe Integrationen
+
+### 7.1 E-Mail-Integration (IMAP, SMTP-Queue, MS Graph API)
+* **IMAP Ingest (`App\Services\ImapIngestService`):** Pollt konfigurierte Postfächer, parst Absender, Betreff und MIME-Multipart-Bodies, extrahiert Anhänge und erzeugt automatisch Incidents oder hängt E-Mails an bestehende Ticket-Threads an.
+* **Microsoft Graph API (`App\Services\MsGraphClientService`):** Moderne Microsoft 365 Integration über OAuth2 Client-Credentials Flow ohne unsicheres Basic Auth.
+* **Asynchrone SMTP-Queue (`App\Services\SmtpQueueService`):** Ausgehende E-Mails werden transaktionssicher in `mail_queue` gespeichert und asynchron versendet.
+
+### 7.2 LDAP / Active Directory Integration
+* **Authentifizierung (`App\Services\LdapAuthService`):** Sichere Authentifizierung gegen Windows Server Active Directory oder OpenLDAP (LDAPS auf Port 636 oder StartTLS auf Port 389).
+* **Benutzer- & Gruppen-Synchronisation (`App\Services\LdapSyncService`, `cli/ldap_sync.php`):** Automatisierter Abgleich von Benutzern, Organisationseinheiten (OUs) und Gruppenzugehörigkeiten mit Rollenmapping.
+
+### 7.3 REST- & Asynchrone Fetch-APIs
+Alle API-Endpunkte unter `/api/` kommunizieren über JSON mit einheitlichem Envelope:
+```json
+{
+  "success": true,
+  "data": { ... },
+  "error": null
+}
+```
+Bei Fehlern:
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "Die Eingabedaten sind ungültig.",
+    "details": { "email": "Ungültiges E-Mail-Format" }
+  }
+}
+```
+
+Wichtige API-Endpunkte:
+* `POST /api/cmdb/discovery`: Ingest von Hardware- und Netzwerk-Scans.
+* `POST /api/tickets/collision/heartbeat`: Agent Collision Detection Heartbeat.
+* `POST /api/tickets/deflect`: Smart-Search Ticket Deflection Vorschläge.
+* `GET /api/kpi/dashboard`: Aggregierte Kennzahlen (MTTR, SLA-Compliance).
+* `POST /api/monitoring/alert`: Ingestion von Monitoring-Alerts (Nagios, Zabbix, Prometheus).
+
+### 7.4 Webhooks & Monitoring Ingest
+* **Inbound Webhooks:** Über SHA-256 gehashte Monitoring-Tokens gesicherte Endpunkte zur automatisierten Erstellung von Incidents aus Drittsystemen.
+* **Outbound Webhooks (`App\Services\WebhookQueueService`):** Event-gesteuertes Senden von Webhooks bei Ticket- und Change-Ereignissen. Inklusive SSRF-Schutz (Blockierung privater IP-Adressen wie `127.0.0.1`, `10.0.0.0/8`, `192.168.0.0/16`, Docker-Subnetze).
+
+---
+
+## 8. Hintergrund-Worker & Scheduling
+
+Um Web-Requests performant zu halten und periodische Aufgaben zuverlässig abzuarbeiten, verfügt ServiceAnker über ein CLI-basiertes Worker-System.
+
+### 8.1 Worker-Architektur (`bin/worker.php`)
+Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung der spezialisierten Hintergrund-Skripte:
+
+| CLI-Skript | Standard-Intervall | Beschreibung |
+| :--- | :--- | :--- |
+| `cli/cron_sla_check.php` | Jede Minute | Überprüft offene Tickets gegen SLA-Fristen, berechnet Eskalationsstufen und löst Benachrichtigungen aus. |
+| `cli/cron_mail_ingest.php` | Jede Minute | Ruft neue E-Mails via IMAP / MS Graph ab und konvertiert sie in Tickets oder Thread-Antworten. |
+| `cli/cron_mail_queue.php` | Jede Minute | Versendet anstehende E-Mails aus `mail_queue` über SMTP. |
+| `cli/cron_webhook_queue.php`| Jede Minute | Arbeitet ausstehende ausgehende Webhooks mit Exponential-Backoff ab. |
+| `cli/cron_irm_lifecycle.php`| Alle 15 Minuten | Überprüft zeitlich befristete IRM-Rechte, Berechtigungsabläufe und Rezertifizierungsfristen. |
+| `cli/cron_irm_provision.php`| Alle 5 Minuten | Arbeitet anstehende automatische Bereitstellungsaufträge für Zielsysteme ab. |
+| `cli/cron_gdpr_cleanup.php` | Täglich (02:00) | Pseudonymisiert geschlossene Altdaten gemäß den konfigurierten DSGVO-Aufbewahrungsfristen. |
+| `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
+
+### 8.2 Prozesssicherheit & Schutzmechanismen
+* **Exklusives File-Locking (`flock`):** Jeder CLI-Worker sichert sich beim Start eine exklusive Sperrdatei (`storage/locks/cron_*.lock`). Läuft bereits eine Instanz, bricht der neue Prozess sofort ab.
+* **Drain-Guard / Wartungsschutz:** Über `cli/bootstrap_cli.php` prüfen alle Worker, ob `storage/maintenance.flag` gesetzt ist. Ist dies der Fall, werden keine neuen Durchläufe gestartet.
+* **Idempotenz:** Alle Worker-Routinen sind fehlertolerant und erzeugen bei wiederholter Ausführung nach Netzwerk-Unterbrechungen keine Duplikate.
+
+---
+
+## 9. Sicherheits-, Compliance- & Revisions-Architektur
+
+### 9.1 Rollenbasierte Zugriffskontrolle (RBAC) & 6 ITIL-Standardrollen
+| Rolle | Beschreibung | Berechtigungsumfang |
+| :--- | :--- | :--- |
+| **Admin** | Systemadministrator | Vollzugriff auf Konfiguration, Benutzer, Rollen, Vorlagen, System-Health. |
+| **Revisor** | Revisions- & Compliance-Prüfer | Systemweiter Lesezugriff auf Tickets, CMDB, IRM und Audit-Trails; Schreiboperationen technisch blockiert. |
+| **Teamlead** | Service-Teamleiter | Ticket-Verwaltung, Team-Zuweisungen, Eskalations-Handling, Berichte. |
+| **Agent** | Support- & ITIL-Bearbeiter | Bearbeitung zugewiesener Tickets, CI-Verwaltung, Wissensdatenbank. |
+| **Approver** | Freigabeberechtigter / CAB | Genehmigung von Changes, Serviceanfragen und IRM-Rechteanträgen. |
+| **Requester** | Endanwender / Kunde | Erstellung eigener Anfragen, Einsicht in eigene Tickets, Bestätigung von Lösungen. |
+
+### 9.2 Revisionssicherheit & Append-Only Audit-Trail
+* Jede Änderung an Kernentitäten wird lückenlos in `audit_logs` protokolliert (Benutzer, Aktion, Entität, ID, Zeitstempel, IP-Adresse, `old_values`, `new_values`).
+* **Transaktionsbindung:** Das Schreiben des Audit-Logs erfolgt in derselben Datenbanktransaktion wie die Datenänderung.
+* **Append-Only:** Die Tabelle `audit_logs` kennt weder `UPDATE` noch `DELETE`.
+* **Geheimnisschutz:** Passwörter, Hashes, API-Keys und private Schlüssel werden im Audit-Log automatisch maskiert (`[GEÄNDERT]`).
+* **Self-Lockout-Prevention:** Der letzte aktive Systemadministrator kann weder deaktiviert noch gelöscht noch degradiert werden.
+
+### 9.3 Schutzmechanismen gegen Web-Schwachstellen (OWASP Top 10)
+* **Cross-Site Scripting (XSS):** Konsequentes Output-Escaping aller dynamischen Variablen via `e($val)` (`htmlspecialchars` mit `ENT_QUOTES | ENT_SUBSTITUTE`). Im JavaScript-Kontext wird `json_encode()` mit Hex-Flags verwendet.
+* **Cross-Site Request Forgery (CSRF):** Kryptografische CSRF-Tokens in allen Formularen, serverseitig in `CsrfMiddleware` geprüft.
+* **Server-Side Request Forgery (SSRF):** Alle ausgehenden Verbindungen (Webhooks, LLM-APIs) werden validiert. Private Netzwerke (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, Link-Local) werden verworfen.
+* **CSV Formula Injection (CWE-1236):** Exportfelder, die mit `=`, `+`, `-`, `@`, `\t` oder `\r` beginnen, werden durch ein führendes Apostroph (`'`) neutralisiert.
+* **Sicheres Dateimanagement:** Uploads werden via `finfo_file` auf Magic-Bytes geprüft, außerhalb des Webroots (`storage/attachments/`) unter zufälligen UUIDs gespeichert und nur über authentifizierte Controller mit `Content-Disposition: attachment` gestreamt.
+* **Transportverschlüsselung:** HSTS (`Strict-Transport-Security`) mit automatischer HTTPS-Erzwingung nach kryptografischer Schlüsselvalidierung.
+
+---
+
+## 10. Konfigurationsreferenz (.env)
+
+Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen bzw. die Projektdatei `.env` (Vorlage: `.env.example`). Alle Einstellungen werden beim Start über `App\Core\Env::load()` eingelesen:
+
+| Umgebungsvariable | Typ | Standardwert (.env.example) | Beschreibung & Sicherheitsrichtlinie |
+| :--- | :--- | :--- | :--- |
+| **APP_ENV** | string | `production` | Laufzeitumgebung: `production` (Produktivbetrieb) oder `local` / `development` (Entwicklung). |
+| **APP_DEBUG** | bool | `false` | Aktiviert detaillierte Fehlerausgaben mit Stacktrace. Im Produktivbetrieb strikt `false`! |
+| **DISPLAY_ERRORS** | string | `Off` | PHP-Direktive zur direkten HTML-Fehlerausgabe (`On` / `Off`). Im Produktivbetrieb strikt `Off`. |
+| **COMPOSE_PROFILES** | string | `local-db` | Docker-Compose Profile: `local-db` (integriertes MySQL-Image), leer lassen bei externer DB, `dev` für Mailpit. |
+| **APP_URL** | string | `http://localhost:8080` | Vollständige Basis-URL der Webanwendung (wichtig für E-Mail-Links, CSAT-Tokens und Redirects). |
+| **APP_PORT** | int | `8080` | Host-Port für den Web-Container. Wird von den Deployment-Skripten bei Konflikten automatisch angepasst. |
+| **APP_TIMEZONE** | string | `UTC` | Zeitzone des PHP-Backends und der Datenbank. Gemäß Architekturregel 6 strikt `UTC`. |
+| **APP_DISPLAY_TIMEZONE**| string | `Europe/Berlin` | Lokale Zeitzone zur formatierten Darstellung von Datums- und Uhrzeitwerten in den Views. |
+| **APP_KEY** | string | *(leer)* | 32-Byte kryptografischer Schlüssel für AES-256-GCM (`openssl rand -hex 32`). Verpflichtend in Produktion! |
+| **AUTO_MIGRATE** | bool | `true` | Führt beim Container-Start automatisch alle neuen SQL-Migrationen via `cli/migrate.php` aus. |
+| **AUTO_SEED** | bool | `true` | Initialisiert Standard-Rollen, Berechtigungen und Testdaten via `cli/seed.php`. In Produktion optional `false`. |
+| **WORKER_INTERVAL_SECONDS** | int | `60` | Ausführungsintervall des Supervisor-Workers (`bin/worker.php`) in Sekunden. |
+| **GDPR_RETENTION_DAYS** | int | `365` | Gesetzliche Aufbewahrungsfrist für geschlossene Tickets in Tagen vor der Pseudonymisierung durch `cron_gdpr_cleanup.php`. |
+| **DB_DRIVER** | string | `mysql` | Datenbank-Treiber. Unterstützt: `mysql` (Standard), `pgsql` (PostgreSQL) oder `sqlsrv` (MS SQL Server). |
+| **DB_HOST** | string | `db` | Hostname oder IP-Adresse des Datenbankservers (im Docker-Netzwerk standardmäßig `db` bzw. `mysql`). |
+| **DB_PORT** | int | `3306` | Netzwerkport des Datenbankservers (`3306` für MySQL, `5432` für PostgreSQL, `1433` für MS-SQL). |
+| **DB_BIND_IP** | string | `127.0.0.1` | Host-IP-Bindung für den freigegebenen Datenbank-Port (Schutz vor unbefugtem externen Zugriff). |
+| **DB_EXTERNAL_PORT** | int | `3306` | Host-Port für externe Datenbank-Tools (DBeaver, TablePlus, DataGrip). |
+| **DB_DATABASE** | string | `serviceanker` | Name der primären ServiceAnker-Datenbank. |
+| **DB_USERNAME** | string | `serviceanker_user` | Datenbank-Benutzerkonto mit Rechten auf `DB_DATABASE`. |
+| **DB_PASSWORD** | string | `secret_password` | Passwort des Datenbank-Benutzers. |
+| **DB_ROOT_PASSWORD** | string | `root_secret` | Administrationspasswort (Root) für den MySQL-Container. |
+| **DB_TRUST_SERVER_CERTIFICATE** | bool | `true` | Spezifisch für `sqlsrv`: Server-Zertifikatsvalidierung bei verschlüsselter TLS-Verbindung. |
+| **DB_ENCRYPT** | bool | `true` | Spezifisch für `sqlsrv`: Erzwingt TLS-Verschlüsselung der Datenbankverbindung. |
+| **DB_SSL_MODE** | string | `prefer` | Spezifisch für `pgsql`: SSL-Verbindungsmodus (`disable`, `prefer`, `require`, `verify-ca`, `verify-full`). |
+| **MAILPIT_UI_PORT** | int | `8025` | Host-Port für die Mailpit Webmail-Testoberfläche (aktiv bei Profil `dev`). |
+| **MAILPIT_SMTP_PORT** | int | `1025` | Host-Port für den Mailpit SMTP-Server (aktiv bei Profil `dev`). |
+| **SMTP_HOST** | string | `mailpit` | Hostname des ausgehenden SMTP-Servers (z. B. `mailpit` lokal oder Firmen-Mailserver). |
+| **SMTP_PORT** | int | `1025` | Port des ausgehenden SMTP-Servers (`1025` Mailpit, `587` StartTLS, `465` SMTPS). |
+| **MAIL_FROM_ADDRESS** | string | `itsm@serviceanker.local` | Standard-Absender-E-Mail-Adresse für Systembenachrichtigungen und Ticket-Updates. |
+| **MAIL_FROM_NAME** | string | `ServiceAnker Helpdesk` | Standard-Absendername für ausgehende E-Mails. |
+
+---
+
+## 10.1 Vollständiger Service- & Komponenten-Katalog
+
+Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folgende Tabelle alle Kernkomponenten des Service-Layers:
+
+| Service-Klasse | Domäne / Aufgabe | Verknüpfte Repositories & Modelle |
+| :--- | :--- | :--- |
+| `ApprovalWorkflowService` | Mehrstufige Genehmigungsketten für Changes & Service Requests | `WorkflowRepository`, `TicketApproval` |
+| `AssetLabelService` | Barcode- & QR-Code-Generierung für CMDB-Etiketten | `CmdbRepository`, `cmdb_cis` |
+| `AttachmentService` | Sicheres Speichern & Streamen von Datei-Uploads mit Magic-Byte-Prüfung | `TicketRepository`, `TicketAttachment` |
+| `AuditLoggerService` | Transaktionssicheres Schreiben des revisionssicheren Audit-Trails | `AuditLogRepository`, `AuditLog` |
+| `AuthService` | Benutzerauthentifizierung, Session-Init & Brute-Force-Schutz | `UserRepository`, `User` |
+| `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `Change` |
+| `CmdbDiscoveryService` | Auto-Discovery-Ingest für Hardwarescans & Netzwerk-Agenten | `CmdbApiKeyRepository`, `CmdbRepository` |
+| `CmdbService` | CI-Inventar, Beziehungen, Lebenszyklen & Verantwortlichkeiten | `CmdbRepository`, `CmdbTypeTemplateRepository` |
+| `CsatService` | Customer Satisfaction Feedback-Loops mit kryptografischen Tokens | `CsatRepository`, `TicketFeedback` |
+| `CustomGroupService` | Zuweisungsgruppen innerhalb von Service-Centern (ESM) | `CustomGroupRepository`, `ServiceCenterGroup` |
+| `DatabaseMigrationService` | Ausführung & Protokollierung von Multi-DB-Migrationen | `schema_migrations`, DDL-Dialekte |
+| `ExportService` | CSV- & JSON-Exporte mit Schutz vor Formula Injection | `ImportExportTemplateRepository` |
+| `GdprAnonymizerService` | BSI-/DSGVO-Pseudonymisierung geschlossener Altdaten | `UserRepository`, `TicketRepository` |
+| `ImapIngestService` | Automatisiertes E-Mail-Parsing & Ticket-Erstellung via IMAP | `MailAccountRepository`, `MailIngestLog` |
+| `ImportService` | CSV- & JSON-Importe mit Validierung & Konfliktbehandlung | `ImportJobRepository`, `ImportExportRegistry` |
+| `ImportExportTemplateService` | Verwaltung von Feld-Mapping-Vorlagen für Datenaustausch | `ImportExportTemplateRepository` |
+| `IrmLifecycleService` | Überwachung von befristeten Rollen & Rezertifizierungsfristen | `IrmRepository`, `IrmTargetSystemRepository` |
+| `IrmProvisioningService` | Automatisierte Bereitstellung von Rechten auf Zielsystemen | `IrmRepository`, `ProvisioningQueueItem` |
+| `IrmService` | Identity & Rights Management, Berechtigungsanträge & Workflows | `IrmRepository`, `PermissionGrantRequest` |
+| `IrmTargetSystemService` | Soll-Ist-Abgleich (Reconciliation) für Zielsystem-Snapshots | `IrmTargetSystemRepository` |
+| `KnowledgeBaseService` | Verwaltung von Wissensartikeln, FAQ & Lösungen | `KnowledgeBaseRepository`, `KbArticle` |
+| `LdapAuthService` | Authentifizierung von Active Directory / OpenLDAP Benutzern | `LdapConfigRepository` |
+| `LdapClientService` | Bind- und Suchoperationen gegen LDAP-Verzeichnisse | `LdapClientInterface` |
+| `LdapSyncService` | Periodischer Benutzer- & Gruppensynchronisations-Lauf | `LdapGroupMappingRepository`, `UserRepository` |
+| `LlmConfigurationService` | Verwaltung von LLM-Prompts & Verbindungsdaten (Ollama/APIs) | `LlmConfigurationRepository` |
+| `MailAccountService` | Konfiguration & Statusprüfung eingehender Postfächer | `MailAccountRepository` |
+| `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository` |
+| `MailMonitorService` | Überwachung von Ingest-Fehlern, Queue-Status & Logs | `MailMonitorRepository` |
+| `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |
+| `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |
+| `MsGraphClientService` | Microsoft 365 Graph API Client via OAuth2 Client Credentials | `MsGraphClientInterface` |
+| `PasswordResetService` | Sichere Kennwort-Zurücksetzen-Workflows mit SHA-256 Tokens | `PasswordResetRepository`, `PasswordReset` |
+| `PriorityMatrixService` | Berechnung von Prioritäten aus Impact und Urgency | `SlaRepository` |
+| `ReportingService` | Aggregation von ITSM-KPIs (MTTR, First Contact Resolution) | `ReportingRepository` |
+| `RoleService` | Verwaltung von RBAC-Rollen, Rechten & Dual Control (4-Augen) | `RoleRepository`, `PermissionRepository` |
+| `ServiceCatalogValidator` | JSON-Schema-Validierung dynamischer Service-Katalog-Felder | `ServiceCatalogRepository` |
+| `ServiceCenterService` | Verwaltung von Enterprise Service Centers (Mandanten) | `ServiceCenterRepository` |
+| `SlaCalculatorService` | Präzise Netto-SLA-Berechnung mit Geschäftszeiten & Pausen | `SlaRepository`, `SlaProfile`, `SlaPause` |
+| `SmartSearchService` | Volltextsuche & Keyword-basierte Lösungsvorschläge | `KnowledgeBaseRepository` |
+| `SmtpQueueService` | Asynchrones Einreihen & Versenden ausgehender E-Mails | `MailQueueItem` |
+| `SslCertificateService` | SSL/TLS-Zertifikatsverwaltung & Validierung von PEM-Schlüsseln | `SslSettingsRepository` |
+| `StatusPageService` | Verwaltung von Diensten, Vorfällen & öffentlichen Statusseiten | `StatusPageRepository`, `MonitoredService` |
+| `SystemHealthService` | Echtzeitprüfung von Datenbank, Speicher, Rechten & Warteschlangen | System-Metriken |
+| `TemplateManagementService` | Dynamische Ticket- und Formularvorlagen | `ServiceCatalogRepository` |
+| `TicketDeflectionService` | Messung & Protokollierung von Self-Service-Ticketvermeidung | `TicketDeflectionLogRepository` |
+| `TicketEmailService` | E-Mail-Kommunikation innerhalb von Ticket-Threads | `TicketEmailRepository`, `TicketEmail` |
+| `TicketService` | Kernlogik für Störungs- & Serviceanfrage-Management | `TicketRepository`, `Ticket` |
+| `TicketStateMachine` | Rollenbasierte ITIL-Zustandsübergänge & Pflichtfeldprüfungen | `TicketStatus`, `TicketStatusChangedEvent` |
+| `TicketTransferService` | Übergabe von Tickets zwischen Teams & Service-Centern | `TicketRepository`, `AuditLogRepository` |
+| `UserService` | Benutzerverwaltung, Selbstsperrenschutz & Profilpflege | `UserRepository`, `User` |
+| `WebhookQueueService` | SSRF-gesicherter asynchroner Versand von Webhook-Ereignissen | `WebhookRepository`, `WebhookQueueItem` |
+
+---
+
+## 11. Betrieb, Deployment & Monitoring
+
+### 11.1 Container-Architektur
+Die offizielle Bereitstellung erfolgt über Docker und Docker Compose:
+* **Service `app`:** Webserver und PHP-Laufzeitumgebung für Anwender- und API-Requests.
+* **Service `worker`:** Dedizierter Container für periodische Hintergrund-Aufgaben (`bin/worker.php`).
+* **Service `mysql`:** MySQL 8.4 LTS Datenbank mit persistentem Volume (`db_data`).
+* **Service `mailpit`:** Lokaler Test-Mailserver mit Weboberfläche (in Entwicklungsumgebungen).
+
+### 11.2 Zero-Touch Deployment
+ServiceAnker stellt automatisierte Deployment-Skripte für alle Betriebssysteme bereit:
+* **Linux / macOS / WSL 2:** `./deploy.sh`
+* **Windows (PowerShell):** `.\deploy.ps1`
+* **Windows (Explorer):** Doppelklick auf `deploy.bat`
+
+Die Skripte prüfen automatisch Port-Verfügbarkeiten, richten `.env` ein, initialisieren Docker-Volumes und starten die Container.
+
+### 11.3 System Health Monitoring
+Unter `/admin/system/health` bzw. über den `SystemHealthService` liefert das System Echtzeit-Metriken:
+* Status der Datenbankverbindungen und Latenz.
+* Füllstand der Warteschlangen (`mail_queue`, `webhook_queue`, `provisioning_queue`).
+* Zustand der Dateisystem-Berechtigungen (`storage/attachments`, `storage/logs`).
+* Ausstehende Datenbankmigrationen.
+
+---
+
+## 12. Entwickler-Leitfaden, Test-Suite & Documentation-as-Code
+
+### 12.1 Ausführen der Test-Suite
+ServiceAnker verfügt über eine autonome, extrem schnelle Test-Suite ohne externe Framework-Abhängigkeiten. Alle Tests befinden sich unter `tests/Unit/`.
+
+Ausführung einzelner Tests:
+```bash
+php -r "require 'tests/Unit/StateMachineTest.php'; (new \Tests\Unit\StateMachineTest())->runAll();"
+```
+
+Ausführung der gesamten Test-Suite:
+```bash
+php bin/test.php
+```
+
+### 12.2 Documentation-as-Code: Verbindliche Synchronisationspflicht
+Die technische Dokumentation ist integraler Bestandteil des Quellcodes (**Documentation-as-Code**).
+
+> **Verbindliche Regel für Entwickler und KI-Assistenten:**  
+> Bei jeder Code-Änderung an Controllern, Services, Repositories, Modellen, Migrationen, CLI-Skripten oder Umgebungsvariablen **muss** die vorliegende Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`) im selben Commit bzw. Turn aktualisiert werden!
+
+#### Automatisierte Verifikation der Dokumentationsintegrität
+Das Skript `bin/verify_docs.php` prüft automatisiert, ob alle Klassen, CLI-Worker, Migrationen und Konfigurationsparameter in der Dokumentation erfasst sind:
+```bash
+php bin/verify_docs.php
+```
+Dieser Check ist im Git Pre-Commit Hook und in der CI/CD Pipeline verankert. Commits oder Pull Requests mit undokumentierten Komponenten schlagen automatisch fehl.

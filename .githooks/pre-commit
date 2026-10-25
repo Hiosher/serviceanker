@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ServiceAnker – Git Pre-Commit Hook (Documentation-as-Code Enforcement)
+# Verhindert Commits mit undokumentierten Services, Migrationen, Workern oder ENV-Variablen.
+
+set -e
+
+echo "==> [Pre-Commit] Überprüfe Dokumentations-Integrität..."
+
+# Prüfe, ob relevante Dateien verändert wurden
+CHANGED_FILES=$(git diff --cached --name-only)
+
+# Wenn relevante Code-Bereiche geändert wurden, führe die vollständige Integritätsprüfung aus
+if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|\.env\.example)'; then
+    echo "==> Änderungen an App-, Datenbank- oder CLI-Dateien erkannt."
+    
+    if ! php bin/verify_docs.php; then
+        echo ""
+        echo "=========================================================================="
+        echo " [ABBRUCH] Commit verweigert: Die technische Dokumentation ist nicht synchron!"
+        echo " Bitte aktualisieren Sie docs/TECHNICAL_DOCUMENTATION.md entsprechend."
+        echo "=========================================================================="
+        exit 1
+    fi
+fi
+
+echo "==> [Pre-Commit] Dokumentationsprüfung erfolgreich!"
+exit 0

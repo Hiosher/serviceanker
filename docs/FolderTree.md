@@ -99,6 +99,7 @@ serviceanker/                       # Repository-Root
 │       └── 02_dev_users_and_sample_tickets.sql
 │
 ├── docs/                           # Projektdokumentation im Repo
+│   ├── TECHNICAL_DOCUMENTATION.md  # Vollständige technische Gesamtdokumentation (Master-Referenz)
 │   ├── specifications_v3.md        # Detailliertes ITIL-v4-Pflichtenheft
 │   ├── architecture_decisions.md   # Verbindliche Architektur-, Coding- & Sicherheitsregeln
 │   ├── gui_guidelines.md           # GUI Design- & Gestaltungsrichtlinien

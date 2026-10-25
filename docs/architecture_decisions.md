@@ -173,4 +173,15 @@ Der vertrauliche Umgang mit Drittsystem-Zugangsdaten, kryptografischen Schlüsse
   * Bei aktiver HTTPS-Erzwingung leitet [`HttpsEnforcementMiddleware`](../app/Middleware/HttpsEnforcementMiddleware.php) alle unverschlüsselten HTTP-Anfragen per HTTP 301 Permanent Redirect auf HTTPS um und sendet den HSTS-Header (`Strict-Transport-Security: max-age=...; includeSubDomains`).
   * Die HTTPS-Erzwingung darf nur aktivierbar sein, wenn ein gültiges, nicht-abgelaufenes Zertifikat hinterlegt ist. Beim Entfernen des Zertifikats wird die Erzwingung automatisch deaktiviert, um Denial-of-Service / Lockout zu verhindern.
 
+---
+
+## 12. Documentation-as-Code & Synchronisationspflicht bei Code-Änderungen
+
+Die technische Dokumentation ist in ServiceAnker gleichberechtigter Bestandteil des Quellcodes (**Documentation-as-Code**):
+
+* **Verpflichtende Synchronisation:** Bei jeder Modifikation, Hinzufügung oder Löschung von Klassen (Controller, Services, Models, Repositories), Migrationen (`database/migrations/`), CLI-Skripten (`cli/`, `bin/`) oder Konfigurationsoptionen (`.env.example`) **muss** im selben Commit die zentrale Dokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md) nachgeführt werden.
+* **Automatisierte Integritätsprüfung:** Das Projekt stellt mit [`bin/verify_docs.php`](../bin/verify_docs.php) und dem Unit-Test [`tests/Unit/DocumentationIntegrityTest.php`](../tests/Unit/DocumentationIntegrityTest.php) automatisierte Validierungs-Tools bereit. Commits oder PRs mit undokumentierten Komponenten schlagen automatisch fehl.
+* **Prä-Commit- & CI-Enforcement:** Über Git-Hooks (`.githooks/pre-commit`) und CI-Workflows (`.github/workflows/documentation-check.yml`) wird die Einhaltung dieser Regel technisch garantiert.
+
+
 

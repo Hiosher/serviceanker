@@ -1,7 +1,26 @@
 # ServiceAnker – Schnellstart & Deployment (Docker)
 
 #### Projektübersicht  
-Dieses Projekt implementiert ein ITSM/CMDB-System mit Fokus auf **Sicherheit**, **Offenheit** und **Skalierbarkeit**. Es basiert auf einer strikten Architektur, die durch die Dokumentation in `docs/specifications_v3.md` und `docs/architecture_decisions.md` definiert ist
+Dieses Projekt implementiert ein ITSM/CMDB-System mit Fokus auf **Sicherheit**, **Offenheit** und **Skalierbarkeit**. Es basiert auf einer strikten Architektur, die im Detail in der [Vollständigen Technischen Dokumentation](docs/TECHNICAL_DOCUMENTATION.md), den [Spezifikationen](docs/specifications_v3.md) sowie den [Architekturregeln](docs/architecture_decisions.md) definiert ist.
+
+---
+
+## 📚 Technische Dokumentation & Entwickler-Tools
+
+* **Gesamtdokumentation:** Die vollständige Architektur, Datenmodelle, APIs, Sicherheitskonzepte und CLI-Worker sind dokumentiert in:  
+  👉 **[`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md)**
+* **Documentation-as-Code Validierung:**  
+  Das Repository erzwingt, dass die Dokumentation bei Code-Änderungen stets aktuell gehalten wird:
+  ```bash
+  # Dokumentations-Integrität validieren
+  php bin/verify_docs.php
+
+  # Gesamte Test-Suite ausführen
+  php bin/test.php
+
+  # Git-Hooks aktivieren (verhindert undokumentierte Commits)
+  git config core.hooksPath .githooks
+  ```
 
 ---
 
