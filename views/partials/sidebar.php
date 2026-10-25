@@ -162,6 +162,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen</a>
                         <a href="/admin/change-deployment-types" class="nav-link <?= str_starts_with($currentPath, '/admin/change-deployment-types') ? 'active' : '' ?>">Ausbringungstypen</a>
                     <?php endif; ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                        <a href="/admin/cmdb/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/cmdb/templates') ? 'active' : '' ?>">CMDB-Vorlagen</a>
+                    <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
                         <a href="/admin/webhooks" class="nav-link <?= str_starts_with($currentPath, '/admin/webhooks') ? 'active' : '' ?>">Schnittstellen &amp; Webhooks</a>
                     <?php endif; ?>

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Controllers\Admin\CmdbApiKeyController;
+use App\Controllers\Admin\CmdbTemplateController;
 use App\Controllers\Admin\CsatController;
 use App\Controllers\Admin\DeploymentTypeController;
 use App\Controllers\Admin\GdprController;
@@ -97,6 +98,11 @@ $router->get('/admin/cmdb/api-keys', [CmdbApiKeyController::class, 'index'], [Au
 $router->post('/admin/cmdb/api-keys', [CmdbApiKeyController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->post('/admin/cmdb/api-keys/{id}/toggle', [CmdbApiKeyController::class, 'toggle'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->post('/admin/cmdb/api-keys/{id}/delete', [CmdbApiKeyController::class, 'delete'], [AuthMiddleware::class, 'can:cmdb.manage']);
+
+// CMDB Attribut-Vorlagen je CI-Typ
+$router->get('/admin/cmdb/templates', [CmdbTemplateController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->get('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->post('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.manage']);
 
 // F-010 API: Authentifizierte REST-Schnittstelle für externe Scanner (Lansweeper, Intune, OCS)
 $router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest']);

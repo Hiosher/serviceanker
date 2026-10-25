@@ -5,7 +5,15 @@
  * @var list<\App\Models\ConfigurationItem> $allCis
  * @var list<\App\Enums\CiRelationType> $relationTypes
  * @var list<\App\Enums\CiStatus> $ciStatuses
+ * @var array<string, \App\Models\CmdbTypeTemplate> $typeTemplates
  */
+$typeTemplatesData = [];
+if (!empty($typeTemplates)) {
+    foreach ($typeTemplates as $k => $tpl) {
+        $typeTemplatesData[$k] = $tpl->toSchemaArray();
+    }
+}
+$ciAttributes = $ci->attributes ?? [];
 ?>
 <div class="mb-3 flex-between">
     <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück</a>
@@ -75,8 +83,55 @@
 
             <?php if (!empty($ci->attributes)): ?>
                 <hr>
-                <h5>Zusatzangaben (JSON)</h5>
-                <pre class="bg-light p-2 rounded"><code><?= e(json_encode($ci->attributes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) ?></code></pre>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="mb-0">Zusatzangaben (<?= e($ci->type->label()) ?>)</h5>
+                    <button type="button" class="btn btn-link btn-sm p-0" onclick="document.getElementById('modal-edit-ci').style.display='block'">Bearbeiten</button>
+                </div>
+                <?php
+                $currentTemplate = $typeTemplates[$ci->type->value] ?? null;
+                $templateFields = $currentTemplate?->fields ?? [];
+                $templateKeys = [];
+                ?>
+                <dl class="row mb-0">
+                    <?php foreach ($templateFields as $field): ?>
+                        <?php
+                        $templateKeys[$field->key] = true;
+                        if (!array_key_exists($field->key, $ci->attributes)) {
+                            continue;
+                        }
+                        $val = $ci->attributes[$field->key];
+                        ?>
+                        <dt class="col-sm-4 text-muted"><?= e($field->label) ?>:</dt>
+                        <dd class="col-sm-8">
+                            <?php if ($field->type === \App\Enums\CustomFieldType::CHECKBOX): ?>
+                                <span class="badge <?= !empty($val) ? 'badge-primary' : 'badge-neutral' ?>">
+                                    <?= !empty($val) ? 'Ja' : 'Nein' ?>
+                                </span>
+                            <?php elseif ($field->type === \App\Enums\CustomFieldType::DATE && is_string($val) && $val !== ''): ?>
+                                <?= e(\App\Core\View::formatLocal(new DateTimeImmutable($val), 'd.m.Y')) ?>
+                            <?php else: ?>
+                                <strong><?= e(is_scalar($val) ? (string) $val : json_encode($val, JSON_UNESCAPED_UNICODE)) ?></strong>
+                            <?php endif; ?>
+                        </dd>
+                    <?php endforeach; ?>
+                </dl>
+
+                <?php
+                $extraAttributes = [];
+                foreach ($ci->attributes as $k => $v) {
+                    if (!isset($templateKeys[$k])) {
+                        $extraAttributes[$k] = $v;
+                    }
+                }
+                ?>
+                <?php if (!empty($extraAttributes)): ?>
+                    <details class="mt-2 pt-2" style="border-top: 1px dashed #e2e8f0;">
+                        <summary class="text-muted small" style="cursor: pointer; font-weight: 600;">
+                            + Weitere Zusatzdaten (<?= count($extraAttributes) ?>)
+                        </summary>
+                        <pre class="bg-light p-2 rounded mt-2 mb-0 small"><code><?= e(json_encode($extraAttributes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) ?></code></pre>
+                    </details>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>
@@ -315,10 +370,22 @@
                 </div>
             </div>
 
-            <div class="form-group">
-                <label for="edit_attributes">Zusatzangaben (JSON)</label>
-                <textarea id="edit_attributes" name="attributes" class="form-control" rows="3"><?= !empty($ci->attributes) ? e(json_encode($ci->attributes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) : '' ?></textarea>
+            <!-- Dynamische Zusatzfelder gemäß Vorlage -->
+            <div id="modal-type-attributes-section" class="mt-3 pt-2" style="border-top: 1px solid #e2e8f0;">
+                <h5 class="mb-2" style="font-size: 0.95rem; color: #1e293b;">
+                    <?= svg_icon('tool') ?> Zusatzangaben für Gerätetyp
+                </h5>
+                <div id="modal-type-attributes-container" class="grid-two-col"></div>
             </div>
+
+            <details class="mt-2" id="modal-extra-attributes-details" style="background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 600; color: #475569;">
+                    + Weitere / unstrukturierte Attribute (JSON)
+                </summary>
+                <div class="form-group mt-2 mb-0">
+                    <textarea id="edit_attributes" name="attributes" class="form-control font-monospace" rows="2" placeholder='{"benutzerdefiniertes_feld": "wert"}'></textarea>
+                </div>
+            </details>
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-edit-ci').style.display='none'">Abbrechen</button>
@@ -327,3 +394,143 @@
         </form>
     </div>
 </div>
+
+<script>
+(function() {
+    const typeTemplates = <?= json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE) ?>;
+    const initialAttributes = <?= json_encode($ciAttributes, JSON_UNESCAPED_UNICODE) ?>;
+    const typeSelect = document.getElementById('edit_type');
+    const container = document.getElementById('modal-type-attributes-container');
+    const section = document.getElementById('modal-type-attributes-section');
+    const extraTextarea = document.getElementById('edit_attributes');
+    const extraDetails = document.getElementById('modal-extra-attributes-details');
+
+    function renderModalAttributes(selectedType, values) {
+        if (!container) return;
+        container.innerHTML = '';
+        const fields = typeTemplates[selectedType] || [];
+
+        if (fields.length === 0) {
+            section.style.display = 'none';
+        } else {
+            section.style.display = 'block';
+        }
+
+        const templateKeys = new Set();
+
+        fields.forEach(f => {
+            templateKeys.add(f.key);
+            const val = values[f.key] !== undefined ? values[f.key] : '';
+            const fieldWrapper = document.createElement('div');
+            fieldWrapper.className = 'form-group mb-2';
+
+            const label = document.createElement('label');
+            label.htmlFor = 'modal_attr_' + f.key;
+            label.textContent = f.label;
+            label.style.fontSize = '0.85rem';
+            if (f.required) {
+                const reqSpan = document.createElement('span');
+                reqSpan.className = 'text-danger';
+                reqSpan.textContent = ' *';
+                label.appendChild(reqSpan);
+            }
+            fieldWrapper.appendChild(label);
+
+            let input;
+            if (f.type === 'checkbox') {
+                const checkLabel = document.createElement('label');
+                checkLabel.style.display = 'flex';
+                checkLabel.style.alignItems = 'center';
+                checkLabel.style.gap = '0.5rem';
+                checkLabel.style.cursor = 'pointer';
+                checkLabel.style.marginTop = '0.2rem';
+                checkLabel.style.fontSize = '0.85rem';
+
+                input = document.createElement('input');
+                input.type = 'checkbox';
+                input.id = 'modal_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.value = '1';
+                input.checked = !!val;
+
+                const textSpan = document.createElement('span');
+                textSpan.textContent = 'Ja / Aktiv';
+
+                checkLabel.appendChild(input);
+                checkLabel.appendChild(textSpan);
+                fieldWrapper.innerHTML = '';
+                const groupLabel = document.createElement('label');
+                groupLabel.textContent = f.label;
+                groupLabel.style.fontSize = '0.85rem';
+                fieldWrapper.appendChild(groupLabel);
+                fieldWrapper.appendChild(checkLabel);
+            } else if (f.type === 'select') {
+                input = document.createElement('select');
+                input.id = 'modal_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control form-control-sm';
+                if (f.required) input.required = true;
+
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = '';
+                defaultOpt.textContent = '-- Bitte wählen --';
+                input.appendChild(defaultOpt);
+
+                (f.options || []).forEach(opt => {
+                    const optElem = document.createElement('option');
+                    optElem.value = opt;
+                    optElem.textContent = opt;
+                    if (String(val) === String(opt)) {
+                        optElem.selected = true;
+                    }
+                    input.appendChild(optElem);
+                });
+                fieldWrapper.appendChild(input);
+            } else if (f.type === 'textarea') {
+                input = document.createElement('textarea');
+                input.id = 'modal_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control form-control-sm';
+                input.rows = 2;
+                if (f.placeholder) input.placeholder = f.placeholder;
+                if (f.required) input.required = true;
+                input.value = val;
+                fieldWrapper.appendChild(input);
+            } else {
+                input = document.createElement('input');
+                input.type = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text');
+                input.id = 'modal_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control form-control-sm';
+                if (f.placeholder) input.placeholder = f.placeholder;
+                if (f.required) input.required = true;
+                input.value = val;
+                fieldWrapper.appendChild(input);
+            }
+
+            container.appendChild(fieldWrapper);
+        });
+
+        const extra = {};
+        for (const [k, v] of Object.entries(values)) {
+            if (!templateKeys.has(k)) {
+                extra[k] = v;
+            }
+        }
+
+        if (Object.keys(extra).length > 0) {
+            extraTextarea.value = JSON.stringify(extra, null, 2);
+            extraDetails.open = true;
+        } else {
+            extraTextarea.value = '';
+        }
+    }
+
+    if (typeSelect) {
+        typeSelect.addEventListener('change', function() {
+            renderModalAttributes(this.value, initialAttributes);
+        });
+        renderModalAttributes(typeSelect.value, initialAttributes);
+    }
+})();
+</script>

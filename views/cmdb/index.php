@@ -6,7 +6,14 @@
  * @var string $search
  * @var list<\App\Enums\CiType> $ciTypes
  * @var list<\App\Enums\CiStatus> $ciStatuses
+ * @var array<string, \App\Models\CmdbTypeTemplate> $typeTemplates
  */
+$typeTemplatesData = [];
+if (!empty($typeTemplates)) {
+    foreach ($typeTemplates as $k => $tpl) {
+        $typeTemplatesData[$k] = $tpl->toSchemaArray();
+    }
+}
 ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
@@ -15,6 +22,9 @@
         </div>
         <div class="d-flex gap-2">
             <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">
+                    Attribut-Vorlagen
+                </a>
                 <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm">
                     API-Schlüssel
                 </a>
@@ -239,10 +249,22 @@
                 </div>
             </div>
 
-            <div class="form-group">
-                <label for="attributes">Zusatzangaben (JSON)</label>
-                <textarea id="attributes" name="attributes" class="form-control" rows="3" placeholder='{"os": "Ubuntu 24.04", "ram_gb": 64, "cpu_cores": 16}'></textarea>
+            <!-- Dynamische Zusatzfelder gemäß Vorlage -->
+            <div id="create-type-attributes-section" class="mt-3 pt-2" style="border-top: 1px solid #e2e8f0;">
+                <h5 class="mb-2" style="font-size: 0.95rem; color: #1e293b;">
+                    <?= svg_icon('tool') ?> Zusatzangaben für Gerätetyp
+                </h5>
+                <div id="create-type-attributes-container" class="grid-two-col"></div>
             </div>
+
+            <details class="mt-2" id="create-extra-attributes-details" style="background: #f8fafc; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 600; color: #475569;">
+                    + Weitere / unstrukturierte Attribute (JSON)
+                </summary>
+                <div class="form-group mt-2 mb-0">
+                    <textarea id="attributes" name="attributes" class="form-control font-monospace" rows="2" placeholder='{"benutzerdefiniertes_feld": "wert"}'></textarea>
+                </div>
+            </details>
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-create-ci').style.display='none'">Abbrechen</button>
@@ -251,3 +273,116 @@
         </form>
     </div>
 </div>
+
+<script>
+(function() {
+    const typeTemplates = <?= json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE) ?>;
+    const typeSelect = document.getElementById('type');
+    const container = document.getElementById('create-type-attributes-container');
+    const section = document.getElementById('create-type-attributes-section');
+
+    function renderCreateAttributes(selectedType) {
+        if (!container) return;
+        container.innerHTML = '';
+        const fields = typeTemplates[selectedType] || [];
+
+        if (fields.length === 0) {
+            section.style.display = 'none';
+        } else {
+            section.style.display = 'block';
+        }
+
+        fields.forEach(f => {
+            const fieldWrapper = document.createElement('div');
+            fieldWrapper.className = 'form-group mb-2';
+
+            const label = document.createElement('label');
+            label.htmlFor = 'create_attr_' + f.key;
+            label.textContent = f.label;
+            label.style.fontSize = '0.85rem';
+            if (f.required) {
+                const reqSpan = document.createElement('span');
+                reqSpan.className = 'text-danger';
+                reqSpan.textContent = ' *';
+                label.appendChild(reqSpan);
+            }
+            fieldWrapper.appendChild(label);
+
+            let input;
+            if (f.type === 'checkbox') {
+                const checkLabel = document.createElement('label');
+                checkLabel.style.display = 'flex';
+                checkLabel.style.alignItems = 'center';
+                checkLabel.style.gap = '0.5rem';
+                checkLabel.style.cursor = 'pointer';
+                checkLabel.style.marginTop = '0.2rem';
+                checkLabel.style.fontSize = '0.85rem';
+
+                input = document.createElement('input');
+                input.type = 'checkbox';
+                input.id = 'create_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.value = '1';
+
+                const textSpan = document.createElement('span');
+                textSpan.textContent = 'Ja / Aktiv';
+
+                checkLabel.appendChild(input);
+                checkLabel.appendChild(textSpan);
+                fieldWrapper.innerHTML = '';
+                const groupLabel = document.createElement('label');
+                groupLabel.textContent = f.label;
+                groupLabel.style.fontSize = '0.85rem';
+                fieldWrapper.appendChild(groupLabel);
+                fieldWrapper.appendChild(checkLabel);
+            } else if (f.type === 'select') {
+                input = document.createElement('select');
+                input.id = 'create_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control form-control-sm';
+                if (f.required) input.required = true;
+
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = '';
+                defaultOpt.textContent = '-- Bitte wählen --';
+                input.appendChild(defaultOpt);
+
+                (f.options || []).forEach(opt => {
+                    const optElem = document.createElement('option');
+                    optElem.value = opt;
+                    optElem.textContent = opt;
+                    input.appendChild(optElem);
+                });
+                fieldWrapper.appendChild(input);
+            } else if (f.type === 'textarea') {
+                input = document.createElement('textarea');
+                input.id = 'create_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control form-control-sm';
+                input.rows = 2;
+                if (f.placeholder) input.placeholder = f.placeholder;
+                if (f.required) input.required = true;
+                fieldWrapper.appendChild(input);
+            } else {
+                input = document.createElement('input');
+                input.type = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text');
+                input.id = 'create_attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control form-control-sm';
+                if (f.placeholder) input.placeholder = f.placeholder;
+                if (f.required) input.required = true;
+                fieldWrapper.appendChild(input);
+            }
+
+            container.appendChild(fieldWrapper);
+        });
+    }
+
+    if (typeSelect) {
+        typeSelect.addEventListener('change', function() {
+            renderCreateAttributes(this.value);
+        });
+        renderCreateAttributes(typeSelect.value);
+    }
+})();
+</script>

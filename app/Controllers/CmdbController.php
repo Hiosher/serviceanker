@@ -37,6 +37,7 @@ final readonly class CmdbController
 
         $cis = $this->cmdbService->getAllCis($type, $status, $search !== '' ? $search : null);
         $positions = $this->cmdbService->getAllOrgPositions();
+        $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/index', [
             'cis'           => $cis,
@@ -46,6 +47,7 @@ final readonly class CmdbController
             'ciTypes'       => CiType::cases(),
             'ciStatuses'    => CiStatus::cases(),
             'positions'     => $positions,
+            'typeTemplates' => $typeTemplates,
         ]);
     }
 
@@ -64,6 +66,7 @@ final readonly class CmdbController
         $allCis        = $this->cmdbService->getAllCis();
         $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, 5);
         $positions     = $this->cmdbService->getAllOrgPositions();
+        $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/show', [
             'ci'            => $ci,
@@ -73,6 +76,7 @@ final readonly class CmdbController
             'relationTypes' => CiRelationType::cases(),
             'ciStatuses'    => CiStatus::cases(),
             'positions'     => $positions,
+            'typeTemplates' => $typeTemplates,
         ]);
     }
 
@@ -88,12 +92,14 @@ final readonly class CmdbController
         }
 
         $positions = $this->cmdbService->getAllOrgPositions();
+        $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/edit', [
-            'ci'         => $ci,
-            'ciTypes'    => CiType::cases(),
-            'ciStatuses' => CiStatus::cases(),
-            'positions'  => $positions,
+            'ci'            => $ci,
+            'ciTypes'       => CiType::cases(),
+            'ciStatuses'    => CiStatus::cases(),
+            'positions'     => $positions,
+            'typeTemplates' => $typeTemplates,
         ]);
     }
 
@@ -108,13 +114,22 @@ final readonly class CmdbController
             $statusStr = (string) $request->input('status', 'operational');
             $status = CiStatus::tryFrom($statusStr) ?? CiStatus::OPERATIONAL;
 
-            $attrsRaw = trim((string) $request->input('attributes', ''));
+            $structuredAttrs = $request->input('attribute_fields', []);
+            $rawAttrsInput   = $request->input('attributes', '');
             $attrs = null;
-            if ($attrsRaw !== '') {
-                $decoded = json_decode($attrsRaw, true);
+            if (is_array($structuredAttrs) && !empty($structuredAttrs)) {
+                $attrs = $this->cmdbService->prepareAttributesForCi(
+                    $type,
+                    $structuredAttrs,
+                    is_string($rawAttrsInput) ? $rawAttrsInput : null
+                );
+            } elseif (is_string($rawAttrsInput) && trim($rawAttrsInput) !== '') {
+                $decoded = json_decode(trim($rawAttrsInput), true);
                 if (is_array($decoded)) {
                     $attrs = $decoded;
                 }
+            } elseif (is_array($rawAttrsInput)) {
+                $attrs = $rawAttrsInput;
             }
 
             $boPosId = $request->input('business_owner_position_id') ? (int) $request->input('business_owner_position_id') : null;
@@ -158,13 +173,22 @@ final readonly class CmdbController
             $statusStr = (string) $request->input('status', 'operational');
             $status = CiStatus::tryFrom($statusStr) ?? CiStatus::OPERATIONAL;
 
-            $attrsRaw = trim((string) $request->input('attributes', ''));
+            $structuredAttrs = $request->input('attribute_fields', []);
+            $rawAttrsInput   = $request->input('attributes', '');
             $attrs = null;
-            if ($attrsRaw !== '') {
-                $decoded = json_decode($attrsRaw, true);
+            if (is_array($structuredAttrs) && !empty($structuredAttrs)) {
+                $attrs = $this->cmdbService->prepareAttributesForCi(
+                    $type,
+                    $structuredAttrs,
+                    is_string($rawAttrsInput) ? $rawAttrsInput : null
+                );
+            } elseif (is_string($rawAttrsInput) && trim($rawAttrsInput) !== '') {
+                $decoded = json_decode(trim($rawAttrsInput), true);
                 if (is_array($decoded)) {
                     $attrs = $decoded;
                 }
+            } elseif (is_array($rawAttrsInput)) {
+                $attrs = $rawAttrsInput;
             }
 
             $boPosId = $request->input('business_owner_position_id') ? (int) $request->input('business_owner_position_id') : null;

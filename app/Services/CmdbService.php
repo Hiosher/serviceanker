@@ -17,20 +17,28 @@ use App\Enums\KedbStatus;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ConfigurationItem;
+use App\Models\CmdbTypeTemplate;
 use App\Models\KnownError;
 use App\Models\OrgPosition;
 use App\Repositories\CmdbRepository;
+use App\Repositories\CmdbTypeTemplateRepository;
+use App\DTOs\CustomFieldDefinitionDto;
 use PDO;
 use Throwable;
 
 final readonly class CmdbService
 {
+    private CmdbTypeTemplateRepository $templateRepository;
+
     public function __construct(
         private PDO $pdo,
         private CmdbRepository $cmdbRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
-    ) {}
+        ?CmdbTypeTemplateRepository $templateRepository = null,
+    ) {
+        $this->templateRepository = $templateRepository ?? new CmdbTypeTemplateRepository($this->pdo);
+    }
 
     public function createCi(CreateConfigurationItemDto $dto, int $userId): ConfigurationItem
     {
@@ -525,6 +533,109 @@ final readonly class CmdbService
     public function getAllOrgPositions(): array
     {
         return $this->cmdbRepository->findAllPositions();
+    }
+
+    /**
+     * @return array<string, CmdbTypeTemplate>
+     */
+    public function getAllTypeTemplates(): array
+    {
+        return $this->templateRepository->findAll();
+    }
+
+    public function getTypeTemplate(CiType $type): ?CmdbTypeTemplate
+    {
+        return $this->templateRepository->findByType($type);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $fields
+     */
+    public function saveTypeTemplate(CiType $type, array $fields, int $userId): CmdbTypeTemplate
+    {
+        $validatedFields = [];
+        foreach ($fields as $field) {
+            $key = trim((string) ($field['key'] ?? $field['name'] ?? ''));
+            if ($key === '') {
+                continue;
+            }
+            $key = preg_replace('/[^a-zA-Z0-9_-]/', '_', $key);
+            $field['key'] = $key;
+            $field['name'] = $key;
+            $validatedFields[] = CustomFieldDefinitionDto::fromArray($field);
+        }
+
+        $template = $this->templateRepository->upsert($type, $validatedFields);
+
+        $this->auditLogger->record(new RecordAuditLogDto(
+            actorUserId: $userId,
+            entityType:  'cmdb_type_template',
+            entityId:    $template->id,
+            action:      'cmdb_template_updated',
+            oldValues:   null,
+            newValues:   [
+                'ci_type'      => $type->value,
+                'fields_count' => count($template->fields),
+            ],
+        ));
+
+        return $template;
+    }
+
+    /**
+     * @param array<string, mixed> $structuredFields
+     * @return array<string, mixed>|null
+     * @throws ValidationException
+     */
+    public function prepareAttributesForCi(CiType $type, array $structuredFields, ?string $rawExtraJson): ?array
+    {
+        $result = [];
+
+        $template = $this->getTypeTemplate($type);
+        if ($template !== null) {
+            foreach ($template->fields as $field) {
+                $rawVal = $structuredFields[$field->key] ?? null;
+
+                if ($field->type === \App\Enums\CustomFieldType::CHECKBOX) {
+                    $result[$field->key] = !empty($rawVal);
+                    continue;
+                }
+
+                $strVal = is_scalar($rawVal) ? trim((string) $rawVal) : '';
+                if ($strVal === '') {
+                    if ($field->required) {
+                        throw new ValidationException("Das Zusatzfeld '{$field->label}' ist ein Pflichtfeld für Gerätetyp '{$type->label()}'.");
+                    }
+                    continue;
+                }
+
+                if ($field->type === \App\Enums\CustomFieldType::NUMBER) {
+                    $result[$field->key] = str_contains($strVal, '.') ? (float) $strVal : (int) $strVal;
+                } else {
+                    $result[$field->key] = $strVal;
+                }
+            }
+        } else {
+            foreach ($structuredFields as $k => $v) {
+                if ($v !== null && $v !== '') {
+                    $result[$k] = $v;
+                }
+            }
+        }
+
+        // Merge raw extra attributes (unstructured / discovery / free JSON)
+        if ($rawExtraJson !== null && trim($rawExtraJson) !== '') {
+            $extraDecoded = json_decode(trim($rawExtraJson), true);
+            if (is_array($extraDecoded)) {
+                foreach ($extraDecoded as $extraKey => $extraVal) {
+                    if (!array_key_exists($extraKey, $result)) {
+                        $result[$extraKey] = $extraVal;
+                    }
+                }
+            }
+        }
+
+        return !empty($result) ? $result : null;
     }
 }
 

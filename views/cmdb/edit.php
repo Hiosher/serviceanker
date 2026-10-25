@@ -4,7 +4,15 @@
  * @var list<\App\Enums\CiType> $ciTypes
  * @var list<\App\Enums\CiStatus> $ciStatuses
  * @var list<\App\Models\OrgPosition> $positions
+ * @var array<string, \App\Models\CmdbTypeTemplate> $typeTemplates
  */
+$typeTemplatesData = [];
+if (!empty($typeTemplates)) {
+    foreach ($typeTemplates as $k => $tpl) {
+        $typeTemplatesData[$k] = $tpl->toSchemaArray();
+    }
+}
+$ciAttributes = $ci->attributes ?? [];
 ?>
 <div class="mb-3 flex-between">
     <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">&larr; Zurück zum CI</a>
@@ -118,10 +126,24 @@
                 </div>
             </div>
 
-            <div class="form-group">
-                <label for="attributes">Zusatzangaben (JSON)</label>
-                <textarea id="attributes" name="attributes" class="form-control" rows="4"><?= !empty($ci->attributes) ? e(json_encode($ci->attributes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) : '' ?></textarea>
+            <!-- Dynamische Zusatzfelder gemäß Vorlage -->
+            <div id="type-attributes-section" class="mt-4 pt-3" style="border-top: 1px solid #e2e8f0;">
+                <h4 class="mb-3" style="font-size: 1rem; color: #1e293b;">
+                    <?= svg_icon('tool') ?> Zusatzangaben für Gerätetyp
+                </h4>
+                <div id="type-attributes-container" class="grid-two-col"></div>
             </div>
+
+            <!-- Zusätzliche / Unstrukturierte Angaben (Freitext / JSON Fallback) -->
+            <details class="mt-3" id="extra-attributes-details" style="background: #f8fafc; padding: 0.75rem 1rem; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <summary style="cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #475569;">
+                    + Weitere / unstrukturierte Attribute (JSON)
+                </summary>
+                <div class="form-group mt-2 mb-0">
+                    <small class="text-muted d-block mb-1">Attribute, die nicht in der Vorlage definiert sind oder über automatische Discovery importiert wurden.</small>
+                    <textarea id="attributes" name="attributes" class="form-control font-monospace" rows="3" placeholder='{"benutzerdefiniertes_feld": "wert"}'></textarea>
+                </div>
+            </details>
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline">Abbrechen</a>
@@ -130,3 +152,140 @@
         </form>
     </div>
 </div>
+
+<script>
+(function() {
+    const typeTemplates = <?= json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE) ?>;
+    const initialAttributes = <?= json_encode($ciAttributes, JSON_UNESCAPED_UNICODE) ?>;
+    const typeSelect = document.getElementById('type');
+    const container = document.getElementById('type-attributes-container');
+    const section = document.getElementById('type-attributes-section');
+    const extraTextarea = document.getElementById('attributes');
+    const extraDetails = document.getElementById('extra-attributes-details');
+
+    function renderAttributesForType(selectedType, values) {
+        container.innerHTML = '';
+        const fields = typeTemplates[selectedType] || [];
+
+        if (fields.length === 0) {
+            section.style.display = 'none';
+        } else {
+            section.style.display = 'block';
+        }
+
+        const templateKeys = new Set();
+
+        fields.forEach(f => {
+            templateKeys.add(f.key);
+            const val = values[f.key] !== undefined ? values[f.key] : '';
+            const fieldWrapper = document.createElement('div');
+            fieldWrapper.className = 'form-group';
+
+            const label = document.createElement('label');
+            label.htmlFor = 'attr_' + f.key;
+            label.textContent = f.label;
+            if (f.required) {
+                const reqSpan = document.createElement('span');
+                reqSpan.className = 'text-danger';
+                reqSpan.textContent = ' *';
+                label.appendChild(reqSpan);
+            }
+            fieldWrapper.appendChild(label);
+
+            let input;
+            if (f.type === 'checkbox') {
+                const checkLabel = document.createElement('label');
+                checkLabel.style.display = 'flex';
+                checkLabel.style.alignItems = 'center';
+                checkLabel.style.gap = '0.5rem';
+                checkLabel.style.cursor = 'pointer';
+                checkLabel.style.marginTop = '0.25rem';
+
+                input = document.createElement('input');
+                input.type = 'checkbox';
+                input.id = 'attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.value = '1';
+                input.checked = !!val;
+
+                const textSpan = document.createElement('span');
+                textSpan.textContent = 'Aktivieren / Ja';
+
+                checkLabel.appendChild(input);
+                checkLabel.appendChild(textSpan);
+                fieldWrapper.innerHTML = ''; // clear simple label
+                const groupLabel = document.createElement('label');
+                groupLabel.textContent = f.label;
+                fieldWrapper.appendChild(groupLabel);
+                fieldWrapper.appendChild(checkLabel);
+            } else if (f.type === 'select') {
+                input = document.createElement('select');
+                input.id = 'attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control';
+                if (f.required) input.required = true;
+
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = '';
+                defaultOpt.textContent = '-- Bitte wählen --';
+                input.appendChild(defaultOpt);
+
+                (f.options || []).forEach(opt => {
+                    const optElem = document.createElement('option');
+                    optElem.value = opt;
+                    optElem.textContent = opt;
+                    if (String(val) === String(opt)) {
+                        optElem.selected = true;
+                    }
+                    input.appendChild(optElem);
+                });
+                fieldWrapper.appendChild(input);
+            } else if (f.type === 'textarea') {
+                input = document.createElement('textarea');
+                input.id = 'attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control';
+                input.rows = 2;
+                if (f.placeholder) input.placeholder = f.placeholder;
+                if (f.required) input.required = true;
+                input.value = val;
+                fieldWrapper.appendChild(input);
+            } else {
+                input = document.createElement('input');
+                input.type = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text');
+                input.id = 'attr_' + f.key;
+                input.name = `attribute_fields[${f.key}]`;
+                input.className = 'form-control';
+                if (f.placeholder) input.placeholder = f.placeholder;
+                if (f.required) input.required = true;
+                input.value = val;
+                fieldWrapper.appendChild(input);
+            }
+
+            container.appendChild(fieldWrapper);
+        });
+
+        // Determine extra attributes (keys in values not present in template)
+        const extra = {};
+        for (const [k, v] of Object.entries(values)) {
+            if (!templateKeys.has(k)) {
+                extra[k] = v;
+            }
+        }
+
+        if (Object.keys(extra).length > 0) {
+            extraTextarea.value = JSON.stringify(extra, null, 2);
+            extraDetails.open = true;
+        } else {
+            extraTextarea.value = '';
+        }
+    }
+
+    if (typeSelect) {
+        typeSelect.addEventListener('change', function() {
+            renderAttributesForType(this.value, initialAttributes);
+        });
+        renderAttributesForType(typeSelect.value, initialAttributes);
+    }
+})();
+</script>
