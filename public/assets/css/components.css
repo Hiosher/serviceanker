@@ -958,3 +958,268 @@ textarea.input {
     width: 1rem;
     height: 1rem;
 }
+
+/* ==========================================================================
+   Searchable Select Component (Vanilla JS)
+   ========================================================================== */
+.searchable-select {
+    position: relative;
+    width: 100%;
+    display: block;
+}
+
+.searchable-select-native {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    z-index: -1 !important;
+}
+
+.searchable-select-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 40px;
+    padding: 0.58rem 0.85rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    font-size: 0.92rem;
+    font-family: inherit;
+    color: var(--text-main);
+    background-color: var(--bg-surface);
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.searchable-select-control:focus,
+.searchable-select.is-open .searchable-select-control {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.searchable-select.is-invalid .searchable-select-control {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+
+.searchable-select.is-disabled .searchable-select-control {
+    background-color: #f1f5f9;
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.searchable-select-display {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.searchable-select-display.is-placeholder {
+    color: var(--text-muted);
+}
+
+.searchable-select-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: 0.5rem;
+    flex-shrink: 0;
+}
+
+.searchable-select-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.searchable-select-clear:hover {
+    background-color: #e2e8f0;
+    color: var(--text-main);
+}
+
+.searchable-select-caret {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+    transition: transform 0.2s ease;
+}
+
+.searchable-select.is-open .searchable-select-caret {
+    transform: rotate(180deg);
+    color: var(--primary);
+}
+
+.searchable-select-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 1050;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+    padding: 0.45rem;
+    animation: dropdownFadeIn 0.12s ease-out;
+}
+
+.searchable-select.is-dropup .searchable-select-dropdown {
+    top: auto;
+    bottom: calc(100% + 4px);
+}
+
+.searchable-select-search {
+    position: relative;
+    margin-bottom: 0.4rem;
+}
+
+.searchable-select-search-icon {
+    position: absolute;
+    left: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+}
+
+.searchable-select-input {
+    width: 100%;
+    padding: 0.45rem 0.65rem 0.45rem 2rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-family: inherit;
+    color: var(--text-main);
+    background: #f8fafc;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.searchable-select-input:focus {
+    border-color: var(--primary);
+    background-color: var(--bg-surface);
+}
+
+.searchable-select-list {
+    max-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.searchable-select-item {
+    padding: 0.48rem 0.65rem;
+    border-radius: 5px;
+    font-size: 0.88rem;
+    color: var(--text-main);
+    cursor: pointer;
+    transition: background 0.1s ease;
+    user-select: none;
+}
+
+.searchable-select-item:hover,
+.searchable-select-item.is-highlighted {
+    background-color: var(--primary-light);
+    color: var(--primary);
+}
+
+.searchable-select-item.is-selected {
+    font-weight: 600;
+    background-color: rgba(37, 99, 235, 0.08);
+    color: var(--primary);
+}
+
+.searchable-select-item.is-selected::after {
+    content: " ✓";
+    float: right;
+    font-weight: bold;
+}
+
+.searchable-select-item.is-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.searchable-select-group-header {
+    padding: 0.5rem 0.65rem 0.25rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.searchable-select-empty {
+    padding: 0.75rem;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* Sm Variante */
+.searchable-select-sm .searchable-select-control {
+    min-height: 32px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.84rem;
+}
+
+.searchable-select-sm .searchable-select-input {
+    padding: 0.35rem 0.5rem 0.35rem 1.8rem;
+    font-size: 0.82rem;
+}
+
+.searchable-select-sm .searchable-select-item {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.82rem;
+}
+
+/* Multi-Select Tags */
+.searchable-select-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+}
+
+.searchable-select-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background-color: var(--primary-light);
+    color: var(--primary);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+}
+
+.searchable-select-tag-remove {
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 50%;
+    opacity: 0.75;
+}
+
+.searchable-select-tag-remove:hover {
+    opacity: 1;
+}

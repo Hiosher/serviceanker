@@ -182,6 +182,45 @@ Karten strukturieren die Arbeitsfläche in logische Einheiten.
   * Erlaubt nur bei echten technischen Einschränkungen: `max. 10 MB`, `Format: YYYY-MM-DD`.
 * **Fokus-Zustand:** Alle interaktiven Felder müssen beim Fokussieren einen deutlichen blauen Rahmen mit feinem Schatten erhalten (`outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15)`).
 
+#### 5.2.1 Suchbare Auswahllisten & Dropdowns (`.searchable-select`)
+Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Benutzer/Zuweisung, Vorlagen, Services) zu vereinfachen, setzt ServiceAnker auf eine schlanke, **vollständig abhängigkeitsfreie Vanilla-JS-Komponente** (`public/assets/js/modules/searchable_select.js`).
+
+* **Progressive Enhancement:**
+  * In PHP-Views werden standardmäßige, semantische `<select>`-Elemente gerendert.
+  * Das JavaScript-Modul synchronisiert Auswahlen in beide Richtungen mit dem nativen Element. Formular-Submissions, HTML5-Validierung (`required`) und bestehende Event-Handler (`change`, `onTemplateSelect`) funktionieren ohne Sonderlogik im Backend.
+* **Aktivierungsregeln & Schwellenwert:**
+  * **Automatisch:** Jedes `<select>` mit **$\ge 7$ Optionen** oder gesetztem `multiple`-Attribut wird beim Laden der Seite automatisch in eine suchbare Auswahlliste transformiert.
+  * **Kleine Listen bleiben nativ:** Kompakte Listen mit weniger als 7 Optionen (z. B. *Priorität: Niedrig / Mittel / Hoch* oder *Status*) bleiben als Standard-Dropdown erhalten, um die Oberfläche ruhig und frei von unnötigen Suchfeldern zu halten.
+  * **Gezielt erzwingen:** Über `data-searchable="true"` oder die Klasse `.searchable` kann die Suche auch für kurze Listen aktiviert werden.
+  * **Gezielt deaktivieren:** Über `data-no-search="true"` oder die Klasse `.no-search` bleibt das native Browser-Dropdown immer erhalten.
+* **HTML-Attribute zur Anpassung:**
+  ```html
+  <!-- Standard-Dropdown (wird ab 7 Optionen automatisch suchbar) -->
+  <select id="user_id" name="user_id" class="form-control" data-placeholder="– Bearbeiter wählen –">
+      <option value="">– Bearbeiter wählen –</option>
+      ...
+  </select>
+
+  <!-- Suche explizit erzwingen -->
+  <select id="template_id" name="template_id" class="form-control" data-searchable="true" data-search-placeholder="Vorlage filtern...">
+      ...
+  </select>
+
+  <!-- Natives Browser-Dropdown erzwingen (keine Suche) -->
+  <select id="simple_status" name="status" class="form-control" data-no-search="true">
+      ...
+  </select>
+  ```
+* **Bedienung & Barrierefreiheit (a11y):**
+  * **Infix-Live-Filterung:** Findet Textteile unabhängig von Groß-/Kleinschreibung (z. B. findet „laser“ auch „HP LaserJet Raum 204“).
+  * **Tastatursteuerung:** `Pfeil Hoch` / `Pfeil Runter` zur Navigation, `Enter` zur Auswahl, `Escape` zum Schließen, `Tab` zum Verlassen.
+  * **Multi-Select:** Bei `<select multiple>` werden ausgewählte Optionen als Tag-Badges mit Entfern-Button (`×`) dargestellt.
+  * **Dropup-Erkennung:** Reicht der Platz nach unten nicht aus (< 280px zum Viewport-Ende), klappt das Dropdown automatisch nach oben auf.
+  * **Dynamische Inhalte:** Bei asynchron nachgeladenen Formularen oder Dialogen kann die Initialisierung gezielt aufgerufen werden:
+    ```javascript
+    window.ServiceAnker.initSearchableSelect(modalElement);
+    ```
+
 ### 5.3 Buttons & Interaktionen
 * **Hierarchie:**
   * `.btn-primary`: Hauptaktion der Seite (z. B. „Speichern“, „Störung melden“). Maximal **ein** Primärbutton pro Formular oder Arbeitsbereich.

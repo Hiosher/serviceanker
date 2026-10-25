@@ -80,6 +80,6 @@ if ($locationTitle === 'Dashboard') {
         </div>
     </div>
 
-    <script type="module" src="/assets/js/app.js"></script>
+    <script type="module" src="/assets/js/app.js?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/js/app.js') ? filemtime(dirname(__DIR__, 2) . '/public/assets/js/app.js') : '1' ?>"></script>
 </body>
 </html>
