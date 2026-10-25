@@ -26,6 +26,7 @@ $currentImpact = $item?->defaultImpact ?? Impact::LOW;
 $currentUrgency = $item?->defaultUrgency ?? Urgency::MEDIUM;
 $actionUrl = $isEdit ? "/admin/templates/{$item->id}" : '/admin/templates';
 $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICODE);
+$initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPED_UNICODE);
 ?>
 <div class="card" style="max-width:960px;margin:0 auto;">
     <div class="card-header flex-between">
@@ -39,6 +40,7 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
         <input type="hidden" name="form_schema_json" id="form_schema_json" value="<?= e($initialSchemaJson) ?>">
         <input type="hidden" name="workflow_definition_json" id="workflow_definition_json" value="<?= e(json_encode($item?->workflowDefinition ?? null, JSON_UNESCAPED_UNICODE)) ?>">
+        <input type="hidden" name="subtask_templates_json" id="subtask_templates_json" value="<?= e($initialSubtasksJson) ?>">
 
         <!-- 1. Vorlagentyp-Auswahl -->
         <fieldset class="schema-fieldset">
@@ -121,11 +123,25 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
                           placeholder="Kurze Erläuterung..."><?= e($item?->description ?? '') ?></textarea>
             </div>
 
-            <div class="form-group">
-                <label for="keywords">Suchbegriffe</label>
-                <input type="text" id="keywords" name="keywords" class="form-control" maxlength="500"
-                       value="<?= e($item?->keywords ?? '') ?>"
-                       placeholder="z. B. maus, tastatur, peripherie, display, vpn, homeoffice">
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="default_service_center_id">Standard-Service-Center (Zielzuordnung)</label>
+                    <select id="default_service_center_id" name="default_service_center_id" class="form-control">
+                        <option value="">– Kein spezielles Center (Fallback) –</option>
+                        <?php foreach ($serviceCenters as $sc): ?>
+                            <option value="<?= e($sc->id) ?>" <?= ($item?->defaultServiceCenterId === $sc->id) ? 'selected' : '' ?>>
+                                <?= e($sc->name) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="keywords">Suchbegriffe</label>
+                    <input type="text" id="keywords" name="keywords" class="form-control" maxlength="500"
+                           value="<?= e($item?->keywords ?? '') ?>"
+                           placeholder="z. B. maus, tastatur, peripherie, display, vpn, homeoffice">
+                </div>
             </div>
 
             <div style="display:flex;gap:2rem;margin-top:0.5rem;flex-wrap:wrap;">
@@ -305,6 +321,27 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
             </div>
         </fieldset>
 
+        <!-- 7. Automatische Teilaufgaben (Sub-Tasks) -->
+        <fieldset class="schema-fieldset" id="section-subtasks-builder">
+            <div class="flex-between mb-sm">
+                <div>
+                    <legend style="margin-bottom:0;">Automatische Teilaufgaben (Sub-Tasks)</legend>
+                    <small class="text-muted">Vordefinierte Teilaufgaben, die bei Erstellung eines Tickets aus dieser Vorlage automatisch generiert werden.</small>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline" onclick="addSubtaskRow()">
+                    + Teilaufgabe hinzufügen
+                </button>
+            </div>
+
+            <div id="subtasks-container" style="display:flex;flex-direction:column;gap:0.75rem;">
+                <!-- Dynamische Teilaufgaben per JS -->
+            </div>
+
+            <div id="no-subtasks-notice" style="text-align:center;padding:1.5rem;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;display:none;">
+                <span class="text-muted">Keine automatischen Teilaufgaben für diese Vorlage definiert.</span>
+            </div>
+        </fieldset>
+
         <!-- Speichern & Abbrechen -->
         <div class="filter-actions mt-lg" style="display:flex;gap:1rem;align-items:center;">
             <button type="submit" class="btn btn-primary">
@@ -314,6 +351,25 @@ $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICOD
         </div>
     </form>
 </div>
+
+<!-- Template für eine Subtask-Zeile -->
+<template id="subtask-row-template">
+    <div class="subtask-row card" style="padding:0.75rem 1rem;background:#fff;border:1px solid #cbd5e1;border-radius:6px;">
+        <div style="display:flex;gap:1rem;align-items:flex-end;">
+            <div class="form-group mb-0" style="flex:2;">
+                <label style="font-size:0.8rem;font-weight:600;">Titel der Teilaufgabe *</label>
+                <input type="text" class="form-control form-control-sm subtask-title" placeholder="z. B. AD-Konto einrichten oder Hardware bereitstellen" required>
+            </div>
+            <div class="form-group mb-0" style="flex:1;">
+                <label style="font-size:0.8rem;font-weight:600;">Zuständige Gruppe / Rolle</label>
+                <input type="text" class="form-control form-control-sm subtask-group" placeholder="z. B. 1st-Level Support, IT-Infrastruktur">
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost text-danger delete-subtask-btn" title="Teilaufgabe entfernen" style="padding:4px 8px;margin-bottom:2px;">
+                Entfernen
+            </button>
+        </div>
+    </div>
+</template>
 
 <!-- Template für eine Feldzeile im Form-Builder -->
 <template id="field-row-template">
@@ -1089,6 +1145,62 @@ function addWorkflowStepRow() {
     renderWorkflowSteps();
 }
 
+// Subtask-Templates (Option C)
+let subtasks = <?= $initialSubtasksJson ?> || [];
+if (!Array.isArray(subtasks)) {
+    subtasks = [];
+}
+
+function renderSubtasks() {
+    const stContainer = document.getElementById('subtasks-container');
+    const noSubtasks = document.getElementById('no-subtasks-notice');
+    stContainer.innerHTML = '';
+
+    if (subtasks.length === 0) {
+        noSubtasks.style.display = 'block';
+        return;
+    }
+    noSubtasks.style.display = 'none';
+
+    const template = document.getElementById('subtask-row-template');
+
+    subtasks.forEach((st, index) => {
+        const clone = template.content.cloneNode(true);
+        const row = clone.querySelector('.subtask-row');
+
+        const titleInput = row.querySelector('.subtask-title');
+        titleInput.value = st.title || '';
+        titleInput.addEventListener('input', (e) => {
+            st.title = e.target.value;
+        });
+
+        const groupInput = row.querySelector('.subtask-group');
+        groupInput.value = st.assigned_group || '';
+        groupInput.addEventListener('input', (e) => {
+            st.assigned_group = e.target.value;
+        });
+
+        row.querySelector('.delete-subtask-btn').addEventListener('click', () => {
+            subtasks.splice(index, 1);
+            renderSubtasks();
+        });
+
+        stContainer.appendChild(clone);
+    });
+}
+
+function addSubtaskRow() {
+    subtasks.push({
+        title: '',
+        assigned_group: '1st-Level Support'
+    });
+    renderSubtasks();
+    const inputs = document.querySelectorAll('#subtasks-container .subtask-title');
+    if (inputs.length > 0) {
+        inputs[inputs.length - 1].focus();
+    }
+}
+
 // Formular-Submit: JSON serialisieren
 document.getElementById('template-form').addEventListener('submit', function(e) {
     // Schema serialisieren
@@ -1099,6 +1211,9 @@ document.getElementById('template-form').addEventListener('submit', function(e) 
     } else {
         document.getElementById('workflow_definition_json').value = '';
     }
+    // Subtasks serialisieren
+    const validSubtasks = subtasks.filter(s => s.title && s.title.trim() !== '');
+    document.getElementById('subtask_templates_json').value = JSON.stringify(validSubtasks);
 });
 
 // Initialisierung
@@ -1106,4 +1221,5 @@ updateCalculatedPriority();
 onTemplateTypeChanged();
 renderFields();
 renderWorkflowSteps();
+renderSubtasks();
 </script>

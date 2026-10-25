@@ -954,6 +954,10 @@ class TicketRepository
             ? json_decode($row['workflow_definition'], true)
             : (isset($row['workflow_definition']) && is_array($row['workflow_definition']) ? $row['workflow_definition'] : null);
 
+        $subtaskTemplates = isset($row['subtask_templates']) && is_string($row['subtask_templates']) && trim($row['subtask_templates']) !== ''
+            ? json_decode($row['subtask_templates'], true)
+            : (isset($row['subtask_templates']) && is_array($row['subtask_templates']) ? $row['subtask_templates'] : []);
+
         return new ServiceCatalogItem(
             id:                         (int) $row['id'],
             slug:                       (string) $row['slug'],
@@ -995,6 +999,7 @@ class TicketRepository
             defaultTestPlanTemplate:    isset($row['default_test_plan_template']) && is_string($row['default_test_plan_template'])
                 ? $row['default_test_plan_template']
                 : null,
+            subtaskTemplates:           is_array($subtaskTemplates) ? $subtaskTemplates : [],
         );
     }
 

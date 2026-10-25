@@ -269,6 +269,32 @@ final readonly class TemplateController
         $defaultRollbackRaw       = $request->input('default_rollback_template');
         $defaultTestPlanRaw       = $request->input('default_test_plan_template');
 
+        // Automatische Vorlagen-Teilaufgaben (Sub-Tasks)
+        $subtaskTemplates = [];
+        $rawSubtasksJson = $request->input('subtask_templates_json');
+        if (is_string($rawSubtasksJson) && trim($rawSubtasksJson) !== '') {
+            $decodedSubtasks = json_decode($rawSubtasksJson, true);
+            if (is_array($decodedSubtasks)) {
+                foreach ($decodedSubtasks as $st) {
+                    if (is_array($st) && !empty($st['title'])) {
+                        $subtaskTemplates[] = [
+                            'title'          => trim((string) $st['title']),
+                            'assigned_group' => trim((string) ($st['assigned_group'] ?? '1st-Level Support')),
+                        ];
+                    }
+                }
+            }
+        } elseif (is_array($request->input('subtask_templates'))) {
+            foreach ($request->input('subtask_templates') as $st) {
+                if (is_array($st) && !empty($st['title'])) {
+                    $subtaskTemplates[] = [
+                        'title'          => trim((string) $st['title']),
+                        'assigned_group' => trim((string) ($st['assigned_group'] ?? '1st-Level Support')),
+                    ];
+                }
+            }
+        }
+
         return new SaveTicketTemplateDto(
             name:                       (string) $request->input('name', ''),
             slug:                       (string) $request->input('slug', ''),
@@ -293,6 +319,7 @@ final readonly class TemplateController
             defaultRiskLevel:           $templateType === TicketType::CHANGE ? ChangeRiskLevel::tryFrom($defaultRiskLevelRaw) : null,
             defaultRollbackTemplate:    $templateType === TicketType::CHANGE && is_string($defaultRollbackRaw) && trim($defaultRollbackRaw) !== '' ? trim($defaultRollbackRaw) : null,
             defaultTestPlanTemplate:    $templateType === TicketType::CHANGE && is_string($defaultTestPlanRaw) && trim($defaultTestPlanRaw) !== '' ? trim($defaultTestPlanRaw) : null,
+            subtaskTemplates:           $subtaskTemplates,
         );
     }
 }

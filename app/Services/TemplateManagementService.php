@@ -133,6 +133,7 @@ final readonly class TemplateManagementService
             defaultRiskLevel:           $dto->defaultRiskLevel,
             defaultRollbackTemplate:    $dto->defaultRollbackTemplate !== null && trim($dto->defaultRollbackTemplate) !== '' ? trim($dto->defaultRollbackTemplate) : null,
             defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
+            subtaskTemplates:           $dto->subtaskTemplates,
         );
 
         $this->pdo->beginTransaction();
@@ -168,6 +169,7 @@ final readonly class TemplateManagementService
                 defaultRiskLevel:           $itemToInsert->defaultRiskLevel,
                 defaultRollbackTemplate:    $itemToInsert->defaultRollbackTemplate,
                 defaultTestPlanTemplate:    $itemToInsert->defaultTestPlanTemplate,
+                subtaskTemplates:           $itemToInsert->subtaskTemplates,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -250,6 +252,7 @@ final readonly class TemplateManagementService
             defaultRiskLevel:           $dto->defaultRiskLevel,
             defaultRollbackTemplate:    $dto->defaultRollbackTemplate !== null && trim($dto->defaultRollbackTemplate) !== '' ? trim($dto->defaultRollbackTemplate) : null,
             defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
+            subtaskTemplates:           $dto->subtaskTemplates,
         );
 
         $this->pdo->beginTransaction();
@@ -509,6 +512,7 @@ final readonly class TemplateManagementService
             'default_risk_level'           => $item->defaultRiskLevel?->value,
             'default_rollback_template'    => $item->defaultRollbackTemplate,
             'default_test_plan_template'   => $item->defaultTestPlanTemplate,
+            'subtask_templates'            => $item->subtaskTemplates,
         ];
     }
 }

@@ -53,12 +53,45 @@ final readonly class StartSlaTimerListener implements EventListenerInterface
             nowUtc:               $event->occurredAt,
         );
 
-        // 2. Event-gesteuertes Regel-Routing & automatische Sub-Task-Generierung prüfen
+        // 2. Vorlagenspezifische Sub-Task-Generierung prüfen (Option C)
         $catalogSlug = null;
         if ($ticket->catalogItemId !== null) {
             $catalogItem = $this->ticketRepository->findCatalogItemById($ticket->catalogItemId);
             $catalogSlug = $catalogItem?->slug;
+
+            if ($catalogItem !== null && $catalogItem->subtaskTemplates !== []) {
+                $templateSubtasks = [];
+                foreach ($catalogItem->subtaskTemplates as $tpl) {
+                    if (!empty($tpl['title'])) {
+                        $assignedGroup = !empty($tpl['assigned_group']) ? (string) $tpl['assigned_group'] : '1st-Level Support';
+                        $this->slaRepository->insertSubtask(
+                            ticketId:      $ticket->id,
+                            title:         (string) $tpl['title'],
+                            assignedGroup: $assignedGroup,
+                            nowUtc:        $event->occurredAt,
+                        );
+                        $templateSubtasks[] = $tpl['title'] . ' (' . $assignedGroup . ')';
+                    }
+                }
+                if ($templateSubtasks !== []) {
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $event->actorUserId,
+                        entityType:  'ticket',
+                        entityId:    $ticket->id,
+                        action:      'template_subtasks_spawned',
+                        oldValues:   null,
+                        newValues:   [
+                            'template_name'      => $catalogItem->name,
+                            'generated_subtasks' => $templateSubtasks,
+                        ],
+                        ipAddress:   $event->ipAddress,
+                        userAgent:   $event->userAgent,
+                    ));
+                }
+            }
         }
+
+        // 3. Event-gesteuertes Regel-Routing & automatische Sub-Task-Generierung prüfen
 
         $rules = $this->slaRepository->findActiveRoutingRules();
         foreach ($rules as $rule) {

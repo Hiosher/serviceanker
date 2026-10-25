@@ -7,6 +7,7 @@ use App\Controllers\Admin\CsatController;
 use App\Controllers\Admin\DeploymentTypeController;
 use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\RoleController;
+use App\Controllers\Admin\RoutingRuleController;
 use App\Controllers\Admin\ServiceCenterController;
 use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\SystemSettingsController;
@@ -142,10 +143,19 @@ $router->post('/admin/sla/profiles', [SlaProfileController::class, 'updateProfil
 $router->post('/admin/sla/holidays', [SlaProfileController::class, 'storeHoliday'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/holidays/update', [SlaProfileController::class, 'updateHoliday'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/sla/holidays/delete', [SlaProfileController::class, 'deleteHoliday'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/sla/routing-rules', [SlaProfileController::class, 'storeRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/sla/routing-rules/update', [SlaProfileController::class, 'updateRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/sla/routing-rules/delete', [SlaProfileController::class, 'deleteRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/sla/routing-rules/toggle', [SlaProfileController::class, 'toggleRoutingRule'], [AuthMiddleware::class, 'can:system.settings']);
+
+// Ticket-Routing & Dispatching-Regeln (Option C)
+$router->get('/admin/routing', [RoutingRuleController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/routing/rules', [RoutingRuleController::class, 'store'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/routing/rules/update', [RoutingRuleController::class, 'update'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/routing/rules/delete', [RoutingRuleController::class, 'delete'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/routing/rules/toggle', [RoutingRuleController::class, 'toggle'], [AuthMiddleware::class, 'can:system.settings']);
+
+// Legacy-Weiterleitung für /admin/sla/routing-rules
+$router->post('/admin/sla/routing-rules', [RoutingRuleController::class, 'store'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/routing-rules/update', [RoutingRuleController::class, 'update'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/routing-rules/delete', [RoutingRuleController::class, 'delete'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/sla/routing-rules/toggle', [RoutingRuleController::class, 'toggle'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/users', [UserController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/users', [UserController::class, 'store'], [AuthMiddleware::class, 'can:user.manage']);
 $router->get('/admin/users/{id}/edit', [UserController::class, 'edit'], [AuthMiddleware::class, 'can:user.manage']);

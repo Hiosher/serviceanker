@@ -120,6 +120,7 @@ final class InMemoryServiceCatalogRepository extends ServiceCatalogRepository
             isPublic:                   $item->isPublic,
             sortOrder:                  $item->sortOrder,
             defaultServiceCenterId:     $item->defaultServiceCenterId,
+            subtaskTemplates:           $item->subtaskTemplates,
         );
         $this->items[$id] = $saved;
         return $id;
@@ -247,6 +248,7 @@ final class TemplateManagementTest
         $this->testToggleActiveTemplate();
         $this->testDeleteTemplateWithForeignTicketsBlocked();
         $this->testDeleteTemplateWithoutForeignTicketsAllowed();
+        $this->testTemplateSubtaskTemplatesAndServiceCenter();
 
         echo "[OK] TemplateManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -695,6 +697,50 @@ final class TemplateManagementTest
         $lastLog = end($this->auditRepo->logs);
         $this->assertSame('deleted', $lastLog['dto']->action, 'Audit action is deleted');
         $this->assertSame($created->id, $lastLog['dto']->entityId, 'Audit entity ID matches');
+    }
+
+    private function testTemplateSubtaskTemplatesAndServiceCenter(): void
+    {
+        $dto = new SaveTicketTemplateDto(
+            templateType:           TicketType::SERVICE_REQUEST,
+            name:                   'Neuer Mitarbeiter Onboarding',
+            slug:                   'onboarding-subtasks',
+            category:               'Personal & IT',
+            description:            'Onboarding Vorlage mit automatischen Teilaufgaben',
+            defaultImpact:          Impact::LOW,
+            defaultUrgency:         Urgency::MEDIUM,
+            defaultServiceCenterId: 2,
+            subtaskTemplates: [
+                ['title' => 'AD-Konto erstellen', 'assigned_group' => 'IT-Infrastruktur'],
+                ['title' => 'Laptop bereitstellen', 'assigned_group' => '1st-Level Support'],
+            ],
+        );
+
+        $created = $this->service->createTemplate($dto, actorUserId: 1);
+        $this->assertSame(2, $created->defaultServiceCenterId, 'Service-Center ID saved');
+        $this->assertSame(2, count($created->subtaskTemplates), 'Subtasks count');
+        $this->assertSame('AD-Konto erstellen', $created->subtaskTemplates[0]['title'], 'Subtask title 1');
+        $this->assertSame('IT-Infrastruktur', $created->subtaskTemplates[0]['assigned_group'], 'Subtask group 1');
+
+        // Update subtasks & Service Center
+        $updateDto = new SaveTicketTemplateDto(
+            templateType:           TicketType::SERVICE_REQUEST,
+            name:                   'Neuer Mitarbeiter Onboarding',
+            slug:                   'onboarding-subtasks',
+            category:               'Personal & IT',
+            description:            'Onboarding Vorlage mit aktualisierten Teilaufgaben',
+            defaultImpact:          Impact::LOW,
+            defaultUrgency:         Urgency::MEDIUM,
+            defaultServiceCenterId: 3,
+            subtaskTemplates: [
+                ['title' => 'Badge codieren', 'assigned_group' => 'Facility'],
+            ],
+        );
+
+        $updated = $this->service->updateTemplate($created->id, $updateDto, actorUserId: 1);
+        $this->assertSame(3, $updated->defaultServiceCenterId, 'Updated Service-Center ID');
+        $this->assertSame(1, count($updated->subtaskTemplates), 'Updated subtasks count');
+        $this->assertSame('Badge codieren', $updated->subtaskTemplates[0]['title'], 'Updated subtask title');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

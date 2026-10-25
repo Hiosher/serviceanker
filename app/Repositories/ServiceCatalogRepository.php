@@ -185,6 +185,7 @@ class ServiceCatalogRepository
                 `default_risk_level`,
                 `default_rollback_template`,
                 `default_test_plan_template`,
+                `subtask_templates`,
                 `created_at`,
                 `updated_at`
             ) VALUES (
@@ -213,6 +214,7 @@ class ServiceCatalogRepository
                 :default_risk_level,
                 :default_rollback_template,
                 :default_test_plan_template,
+                :subtask_templates,
                 :created_at,
                 :updated_at
             )
@@ -244,6 +246,7 @@ class ServiceCatalogRepository
             ':default_risk_level'           => $item->defaultRiskLevel?->value,
             ':default_rollback_template'    => $item->defaultRollbackTemplate,
             ':default_test_plan_template'   => $item->defaultTestPlanTemplate,
+            ':subtask_templates'            => $item->subtaskTemplates !== [] ? json_encode($item->subtaskTemplates, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
             ':created_at'                   => $item->createdAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
@@ -281,6 +284,7 @@ class ServiceCatalogRepository
                 `default_risk_level`           = :default_risk_level,
                 `default_rollback_template`    = :default_rollback_template,
                 `default_test_plan_template`   = :default_test_plan_template,
+                `subtask_templates`            = :subtask_templates,
                 `updated_at`                   = :updated_at
             WHERE `id` = :id
         ");
@@ -312,6 +316,7 @@ class ServiceCatalogRepository
             ':default_risk_level'           => $item->defaultRiskLevel?->value,
             ':default_rollback_template'    => $item->defaultRollbackTemplate,
             ':default_test_plan_template'   => $item->defaultTestPlanTemplate,
+            ':subtask_templates'            => $item->subtaskTemplates !== [] ? json_encode($item->subtaskTemplates, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
     }
@@ -489,6 +494,10 @@ class ServiceCatalogRepository
             ? json_decode($row['workflow_definition'], true)
             : (isset($row['workflow_definition']) && is_array($row['workflow_definition']) ? $row['workflow_definition'] : null);
 
+        $subtaskTemplates = isset($row['subtask_templates']) && is_string($row['subtask_templates']) && trim($row['subtask_templates']) !== ''
+            ? json_decode($row['subtask_templates'], true)
+            : (isset($row['subtask_templates']) && is_array($row['subtask_templates']) ? $row['subtask_templates'] : []);
+
         return new ServiceCatalogItem(
             id:                         (int) $row['id'],
             slug:                       (string) $row['slug'],
@@ -530,6 +539,7 @@ class ServiceCatalogRepository
             defaultTestPlanTemplate:    isset($row['default_test_plan_template']) && is_string($row['default_test_plan_template'])
                 ? $row['default_test_plan_template']
                 : null,
+            subtaskTemplates:           is_array($subtaskTemplates) ? $subtaskTemplates : [],
         );
     }
 

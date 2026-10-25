@@ -156,7 +156,10 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                 </summary>
                 <div class="nav-group-items">
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override')): ?>
-                        <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">Fristen &amp; Regeln</a>
+                        <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">Fristen &amp; SLAs</a>
+                    <?php endif; ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings')): ?>
+                        <a href="/admin/routing" class="nav-link <?= str_starts_with($currentPath, '/admin/routing') ? 'active' : '' ?>">Ticket-Routing</a>
                     <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen</a>

@@ -266,6 +266,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `031_add_positions_to_cmdb_cis.sql` | Verknüpfung von CMDB-Assets mit Organisationspositionen |
 | `032_create_irm_target_system_imports_and_reconciliation.sql`| IRM Snapshots, Soll-Ist-Abgleich Tabellen |
 | `033_create_cmdb_type_templates.sql` | Dynamische Attribut-Vorlagen für CMDB CI-Typen |
+| `034_add_subtask_templates_to_service_catalog_items.sql` | Ergänzung von `subtask_templates` an Service-Katalog-Vorlagen für automatische Sub-Tasks |
 
 ---
 
@@ -519,6 +520,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `PriorityMatrixService` | Berechnung von Prioritäten aus Impact und Urgency | `SlaRepository` |
 | `ReportingService` | Aggregation von ITSM-KPIs (MTTR, First Contact Resolution) | `ReportingRepository` |
 | `RoleService` | Verwaltung von RBAC-Rollen, Rechten & Dual Control (4-Augen) | `RoleRepository`, `PermissionRepository` |
+| `RoutingRuleService` | Ereignisgesteuerte Dispatching- & Zuweisungs-Regeln an Service-Center und Agenten | `SlaRepository`, `RoutingRule` |
 | `ServiceCatalogValidator` | JSON-Schema-Validierung dynamischer Service-Katalog-Felder | `ServiceCatalogRepository` |
 | `ServiceCenterService` | Verwaltung von Enterprise Service Centers (Mandanten) | `ServiceCenterRepository` |
 | `SlaCalculatorService` | Präzise Netto-SLA-Berechnung mit Geschäftszeiten & Pausen | `SlaRepository`, `SlaProfile`, `SlaPause` |

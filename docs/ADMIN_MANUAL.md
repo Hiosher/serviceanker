@@ -125,6 +125,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
 | **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
 | **Ticket- & Katalog-Vorlagen** | `/admin/templates` | `TemplateController` | `can:template.manage` |
+| **Ticket-Routing & Dispatching** | `/admin/routing` | `RoutingRuleController` | `can:system.settings` |
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **Change-Deployment-Typen** | `/admin/deployment-types` | `DeploymentTypeController` | `can:system.settings` |
@@ -270,7 +271,8 @@ Muss ein Service-Center aufgelöst oder migriert werden, bietet ServiceAnker ein
 ### 5.1 Ticket-Vorlagen für Incidents & Standard-Anfragen
 Unter **Administration → Ticket-Vorlagen** (`/admin/templates`) erstellen Sie Standardvorlagen:
 * Vorbelegung von Titel, Beschreibungstext, Ticket-Typ, Priorität und geschätztem Aufwand.
-* Zuweisung an bestimmte Service-Center oder Benutzergruppen.
+* **Standard-Service-Center:** Vordefinierte Ziel-Zuweisung an das zuständige Service-Center.
+* **Automatische Teilaufgaben (Sub-Tasks):** Jede Vorlage kann vordefinierte Teilaufgaben (Checkliste inklusive zuständiger Gruppe) enthalten, die bei Erstellung eines Tickets aus dieser Vorlage automatisch generiert werden.
 
 ### 5.2 Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung
 Im Servicekatalog können für spezifische Anfragen (z. B. *„Neuer Arbeitsplatz“*, *„Software-Lizenz anfordern“*) strukturierte Formulare definiert werden:
@@ -311,9 +313,12 @@ Unter `/admin/sla` kann die Matrix bei Bedarf an unternehmensspezifische Richtli
 * **Feiertage pflegen:** Unter `/admin/sla/holidays` erfassen Sie gesetzliche Feiertage. An diesen Tagen wird die SLA-Uhr angehalten.
 * **Dynamische Pausenkompensation:** Befindet sich ein Ticket im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter), wird die SLA-Laufzeit automatisch gestoppt (`sla_pauses`). Das Fälligkeitsdatum (`due_at`) verlängert sich automatisch um die Dauer der Pause.
 
-### 6.4 Dynamische Eskalations- & Routing-Regeln
-Unter `/admin/sla/routing-rules` können automatisierte Routing-Regeln definiert werden:
-* Beispiel: *Wenn Kategorie = „Netzwerk“ und Auswirkung = „Hoch“, weise automatisch der Gruppe „Netzwerk-Team“ zu und setze SLA-Profil „Kritische Infrastruktur“.*
+### 6.4 Dynamische Routing- & Dispatching-Regeln
+Unter **Administration → Ticket-Routing** (`/admin/routing`), verwaltet über den `RoutingRuleController` und `RoutingRuleService`, definieren Sie ereignisgesteuerte Dispatching- und Weiterleitungsregeln:
+* Filterung nach Ticket-Kategorie, Schlagwörtern oder Service-Katalog-Artikeln.
+* Automatische Zuweisung an Ziel-Service-Center und Bearbeiter / Agenten.
+* Automatische Erzeugung paralleler Teilaufgaben (Sub-Tasks) für fachübergreifende Prozesse.
+* Beispiel: *Wenn Kategorie = „Netzwerk“ und Auswirkung = „Hoch“, weise automatisch dem Service-Center „Infrastruktur“ zu und erzeuge die Teilaufgabe „Switch-Port prüfen“ für die Gruppe „NetOps“.*
 
 ---
 

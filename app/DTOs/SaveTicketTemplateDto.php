@@ -40,5 +40,7 @@ final readonly class SaveTicketTemplateDto
         public ?ChangeRiskLevel $defaultRiskLevel = null,
         public ?string $defaultRollbackTemplate = null,
         public ?string $defaultTestPlanTemplate = null,
+        /** @var list<array{title: string, assigned_group: string}> */
+        public array $subtaskTemplates = [],
     ) {}
 }

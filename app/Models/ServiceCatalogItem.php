@@ -57,6 +57,7 @@ final readonly class ServiceCatalogItem
         public ?ChangeRiskLevel $defaultRiskLevel = null,
         public ?string $defaultRollbackTemplate = null,
         public ?string $defaultTestPlanTemplate = null,
+        public array $subtaskTemplates = [],
     ) {}
 
     /**
