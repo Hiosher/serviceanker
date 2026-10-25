@@ -4,14 +4,12 @@ declare(strict_types=1);
 /**
  * ServiceAnker – Autonomer Test Runner
  *
- * Findet und führt alle Test-Suiten unter tests/Unit/*Test.php aus.
+ * Findet und führt alle Test-Suiten unter tests/Unit/*Test.php isoliert aus.
  */
 
 $rootDir = dirname(__DIR__);
-require_once $rootDir . '/app/Core/Autoloader.php';
-\App\Core\Autoloader::register($rootDir);
-
 $testFiles = glob($rootDir . '/tests/Unit/*Test.php');
+
 if ($testFiles === false || empty($testFiles)) {
     echo "Keine Unit-Tests gefunden." . PHP_EOL;
     exit(0);
@@ -28,22 +26,26 @@ echo "=========================================================" . PHP_EOL . PHP
 
 foreach ($testFiles as $file) {
     $className = 'Tests\\Unit\\' . basename($file, '.php');
-    require_once $file;
+    $phpCode = sprintf(
+        "require '%s'; \$c = '%s'; if (class_exists(\$c)) { \$t = new \$c(); if (method_exists(\$t, 'runAll')) { \$t->runAll(); } }",
+        addslashes($file),
+        addslashes($className)
+    );
 
-    if (!class_exists($className)) {
-        continue;
-    }
+    $cmd = 'php -r ' . escapeshellarg($phpCode);
 
-    try {
-        $testInstance = new $className();
-        if (method_exists($testInstance, 'runAll')) {
-            $testInstance->runAll();
-            $passed++;
-        }
-    } catch (\Throwable $e) {
+    $output = [];
+    $exitCode = 0;
+    exec($cmd . ' 2>&1', $output, $exitCode);
+
+    if ($exitCode === 0) {
+        $passed++;
+        $lastLine = end($output) ?: 'OK';
+        echo "[OK] " . basename($file) . " -> " . $lastLine . PHP_EOL;
+    } else {
         $failed++;
-        echo "[FAILED] $className: " . $e->getMessage() . PHP_EOL;
-        echo "  In: " . $e->getFile() . ":" . $e->getLine() . PHP_EOL;
+        echo "[FAILED] " . basename($file) . " (Exit Code $exitCode)" . PHP_EOL;
+        echo "  " . implode(PHP_EOL . "  ", array_slice($output, -4)) . PHP_EOL;
     }
 }
 

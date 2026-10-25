@@ -111,8 +111,11 @@ $router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest
 $router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class]);
 $router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class]);
 
-// Meilenstein 4: Wissensdatenbank (Knowledge Base)
+// Meilenstein 4: Wissensdatenbank (Knowledge Base & Handbücher)
 $router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/kb/manual/user', [KnowledgeBaseController::class, 'userManual'], [AuthMiddleware::class]);
+$router->get('/kb/manual/admin', [KnowledgeBaseController::class, 'adminManual'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/knowledge-base', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class]);
 $router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work']);
 $router->get('/kb/{id}', [KnowledgeBaseController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/kb/{id}/helpful', [KnowledgeBaseController::class, 'helpful'], [AuthMiddleware::class]);
@@ -288,6 +291,7 @@ $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [
 
 // F-014: Systemeinstellungen, CSAT & SSL/TLS-Zertifikatsverwaltung
 $router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/settings/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/csat', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCertificate'], [AuthMiddleware::class, 'can:system.settings']);

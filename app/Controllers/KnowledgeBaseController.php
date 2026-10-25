@@ -112,5 +112,59 @@ final readonly class KnowledgeBaseController
         Session::flash('success', 'Vielen Dank für Ihre Rückmeldung!');
         Response::redirect("/kb/{$id}");
     }
+
+    /**
+     * Bindet das Benutzer-Handbuch direkt in die Wissensdatenbank (/kb) ein.
+     */
+    public function userManual(Request $request): void
+    {
+        $manualPath = dirname(__DIR__, 2) . '/docs/USER_MANUAL.md';
+        if (!file_exists($manualPath)) {
+            Session::flash('error', 'Benutzer-Handbuch konnte nicht gefunden werden.');
+            Response::redirect('/kb');
+            return;
+        }
+
+        $rawMarkdown = (string) file_get_contents($manualPath);
+        $htmlContent = \App\Core\MarkdownHelper::render($rawMarkdown);
+
+        View::render('kb/manual', [
+            'title'       => 'Benutzer-Handbuch (User Manual)',
+            'manualType'  => 'user',
+            'htmlContent' => $htmlContent,
+            'rawMarkdown' => $rawMarkdown,
+        ]);
+    }
+
+    /**
+     * Bindet das Administrator-Handbuch direkt in die Wissensdatenbank (/kb) ein.
+     * Erfordert administrative Berechtigungen (system.settings oder Rolle admin).
+     */
+    public function adminManual(Request $request): void
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if (!Session::hasPermission('system.settings') && $roleSlug !== 'admin') {
+            Session::flash('error', 'Zugriff verweigert: Das Administrator-Handbuch erfordert Administrationsrechte.');
+            Response::redirect('/kb');
+            return;
+        }
+
+        $manualPath = dirname(__DIR__, 2) . '/docs/ADMIN_MANUAL.md';
+        if (!file_exists($manualPath)) {
+            Session::flash('error', 'Administrator-Handbuch konnte nicht gefunden werden.');
+            Response::redirect('/kb');
+            return;
+        }
+
+        $rawMarkdown = (string) file_get_contents($manualPath);
+        $htmlContent = \App\Core\MarkdownHelper::render($rawMarkdown);
+
+        View::render('kb/manual', [
+            'title'       => 'Administrator-Handbuch (Admin Manual)',
+            'manualType'  => 'admin',
+            'htmlContent' => $htmlContent,
+            'rawMarkdown' => $rawMarkdown,
+        ]);
+    }
 }
 

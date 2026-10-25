@@ -108,7 +108,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
-| **Wissensdatenbank (FAQ & KB)** | `/knowledge-base/*` | `KnowledgeBaseController` | Alle Benutzer |
+| **Wissensdatenbank & Handbücher** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
 | **CSAT-Zufriedenheitsbewertung** | `/feedback/*` | `FeedbackController` | Requester |
 | **Öffentliche Statusseite** | `/status` | `StatusPageController` | Alle Benutzer / Kunden |
 | **Reporting & Kennzahlen** | `/reports` | `ReportController` | Teamlead, Revisor, Admin |
@@ -174,9 +174,12 @@ Nach Schließung des Tickets erhalten Sie eine kurze Zufriedenheitsumfrage:
 * Ihre Rückmeldung hilft dem Support-Team, den Service kontinuierlich zu verbessern!
 
 ### 2.8 Wissensdatenbank & FAQ nutzen
-Unter **Wissensdatenbank** (`/knowledge-base`):
-* Finden Sie Anleitungen, Software-Hilfen und bekannte Problemlösungen.
+Unter **Wissensdatenbank** (`/kb`):
+* Finden Sie Anleitungen, Software-Hilfen und bekannte Problemlösungen geordnet nach Kategorien.
 * Nutzen Sie die Volltextsuche, um selbstständig und ohne Wartezeit Hilfe zu finden.
+* **Integrierte System-Handbücher:** Die offiziellen Handbücher sind direkt in das Knowledge-Management eingebunden:
+  * **Benutzer-Handbuch (`/kb/manual/user`):** Über die Kachel *„Benutzer-Handbuch öffnen“* können Sie jederzeit die vollständige Dokumentation direkt im Portal lesen, durchsuchen oder als PDF drucken.
+  * **Administrator-Handbuch (`/kb/manual/admin`):** Für berechtigte Systemadministratoren steht auch das Admin-Handbuch direkt in `/kb` bereit.
 
 ### 2.9 Statusseite bei Systemstörungen prüfen
 Funktioniert ein zentraler Dienst (z. B. E-Mail, ERP, Internet) nicht?

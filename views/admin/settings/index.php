@@ -23,7 +23,7 @@ $maint = $maintenanceStatus ?? [
     'checked_at'            => gmdate('d.m.Y H:i:s') . ' UTC',
 ];
 ?>
-<div class="card mb-lg" style="max-width:960px;margin:0 auto;">
+<div class="card mb-lg" style="width:100%;max-width:1440px;margin:0 auto;">
     <div class="card-header flex-between">
         <div>
             <h2>Systemeinstellungen &amp; Sicherheit</h2>
@@ -38,7 +38,7 @@ $maint = $maintenanceStatus ?? [
     </div>
 
     <!-- Tab-Navigation -->
-    <div class="tab-nav mb-lg" style="display:flex;border-bottom:1px solid var(--border-color,#e2e8f0);gap:0.5rem;padding:0 1rem;">
+    <div class="tab-nav mb-lg" style="display:flex;border-bottom:1px solid var(--border-color,#e2e8f0);gap:0.5rem;padding:0 1rem;flex-wrap:wrap;">
         <button type="button" class="tab-btn <?= $activeTab === 'system' ? 'active' : '' ?>" data-tab="tab-system">
             <?= svg_icon('server', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Komponenten &amp; Lifecycle
         </button>
@@ -54,6 +54,9 @@ $maint = $maintenanceStatus ?? [
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'database' ? 'active' : '' ?>" data-tab="tab-database">
             <?= svg_icon('database', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Externe DB &amp; Migration
+        </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'documentation' ? 'active' : '' ?>" data-tab="tab-documentation">
+            <?= svg_icon('file-text', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Technische Dokumentation
         </button>
     </div>
 
@@ -1146,6 +1149,45 @@ $maint = $maintenanceStatus ?? [
                     <div id="migration-console-log" style="background:#0f172a;color:#f8fafc;font-family:Consolas, Monaco, monospace;font-size:0.82rem;padding:1rem;border-radius:6px;height:180px;overflow-y:auto;white-space:pre-wrap;line-height:1.5;"></div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 6: TECHNISCHE GESAMTDOKUMENTATION & ARCHITEKTUR                     -->
+    <!-- ======================================================================= -->
+    <div id="tab-documentation" class="tab-content <?= $activeTab === 'documentation' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+        
+        <!-- Header Banner mit Aktionen -->
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1.25rem;margin-bottom:1.5rem;">
+            <div class="flex-between" style="flex-wrap:wrap;gap:1rem;">
+                <div>
+                    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem;">
+                        <span class="badge badge-info" style="font-size:0.75rem;">Documentation-as-Code</span>
+                        <span class="badge badge-success" style="font-size:0.75rem;">Integrität synchron</span>
+                        <span class="text-muted small">Dateigröße: <?= number_format($techDocSize ?? 0, 0, ',', '.') ?> Bytes</span>
+                    </div>
+                    <h3 style="margin:0 0 0.25rem 0;font-size:1.15rem;color:#0f172a;">Technische Gesamtdokumentation</h3>
+                    <p class="text-muted small" style="margin:0;">
+                        Vollständige Master-Referenz für Backend-Architektur, Multi-DB-Normalisierung, Schnittstellen, Worker und Sicherheit.
+                    </p>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+                    <a href="/admin/settings/documentation" class="btn btn-primary btn-sm" target="_blank">
+                        <?= svg_icon('file-text', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Vollbild / Drucken
+                    </a>
+                    <a href="/kb/manual/admin" class="btn btn-outline-danger btn-sm">
+                        🛠️ Admin-Handbuch
+                    </a>
+                    <a href="/kb/manual/user" class="btn btn-outline-primary btn-sm">
+                        📘 User-Handbuch
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gerendertes Dokument -->
+        <div class="card p-4 markdown-body" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;max-height:850px;overflow-y:auto;font-size:0.95rem;line-height:1.7;">
+            <?= $techDocHtml ?? '' ?>
         </div>
     </div>
 </div>

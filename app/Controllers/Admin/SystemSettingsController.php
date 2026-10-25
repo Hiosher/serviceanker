@@ -43,14 +43,20 @@ final class SystemSettingsController
         $activeTab         = (string) $request->query('tab', 'system');
         $migrationService  = new \App\Services\DatabaseMigrationService();
 
+        $techDocPath = dirname(__DIR__, 3) . '/docs/TECHNICAL_DOCUMENTATION.md';
+        $techDocContent = file_exists($techDocPath) ? (string) file_get_contents($techDocPath) : '';
+        $techDocHtml = \App\Core\MarkdownHelper::render($techDocContent);
+
         View::render('admin/settings/index', [
             'pageTitle'         => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
             'config'            => $csatConfig,
             'sslSettings'       => $sslSettings,
             'systemHealth'      => $systemHealth,
             'maintenanceStatus' => $maintenanceStatus,
-            'activeTab'         => in_array($activeTab, ['system', 'maintenance', 'ssl', 'csat', 'database'], true) ? $activeTab : 'system',
+            'activeTab'         => in_array($activeTab, ['system', 'maintenance', 'ssl', 'csat', 'database', 'documentation'], true) ? $activeTab : 'system',
             'dbInfo'            => $migrationService->getMaskedActiveDatabaseInfo(),
+            'techDocHtml'       => $techDocHtml,
+            'techDocSize'       => strlen($techDocContent),
         ]);
     }
 
@@ -227,5 +233,28 @@ final class SystemSettingsController
         }
 
         Response::redirect('/admin/settings?tab=ssl');
+    }
+
+    /**
+     * Zeigt die vollständige technische Dokumentation in einer fokussierten Lese- und Druckansicht an.
+     */
+    public function documentation(Request $request): void
+    {
+        $techDocPath = dirname(__DIR__, 3) . '/docs/TECHNICAL_DOCUMENTATION.md';
+        if (!file_exists($techDocPath)) {
+            Session::flash('error', 'Die technische Dokumentation (docs/TECHNICAL_DOCUMENTATION.md) wurde nicht gefunden.');
+            Response::redirect('/admin/settings');
+            return;
+        }
+
+        $rawMarkdown = (string) file_get_contents($techDocPath);
+        $htmlContent = \App\Core\MarkdownHelper::render($rawMarkdown);
+
+        View::render('admin/settings/documentation', [
+            'pageTitle'   => 'Technische Dokumentation & Architektur – ServiceAnker',
+            'htmlContent' => $htmlContent,
+            'rawMarkdown' => $rawMarkdown,
+            'docSize'     => strlen($rawMarkdown),
+        ]);
     }
 }

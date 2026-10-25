@@ -17,6 +17,7 @@
    - 2.2 [Kryptografischer Schlüssel (APP_KEY)](#22-kryptografischer-schlüssel-app_key)
    - 2.3 [SSL/TLS-Zertifikate & HTTPS-Erzwingung (HSTS)](#23-ssltls-zertifikate--https-erzwingung-hsts)
    - 2.4 [Wartungsmodus & Worker-Drain-Guard](#24-wartungsmodus--worker-drain-guard)
+   - 2.5 [Einsicht in die Technische Gesamtdokumentation](#25-einsicht-in-die-technische-gesamtdokumentation)
 3. [Benutzer-, Rollen- & Rechteverwaltung (RBAC)](#3-benutzer--rollen---rechteverwaltung-rbac)
    - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
    - 3.2 [Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-6-itil-standardrollen--benutzerdefinierte-rollen)
@@ -64,6 +65,7 @@
     - 12.1 [Pflege der Wissensartikel & Schlagworte](#121-pflege-der-wissensartikel--schlagworte)
     - 12.2 [Ticket Deflection (Self-Service Vermeidungsrate)](#122-ticket-deflection-self-service-vermeidungsrate)
     - 12.3 [LLM-Assistent (Ollama / Cloud-APIs) & Prompt-Tuning](#123-llm-assistent-ollama--cloud-apis--prompt-tuning)
+    - 12.4 [System-Handbücher im Knowledge-Management (/kb)](#124-system-handbücher-im-knowledge-management-kb)
 13. [Customer Satisfaction (CSAT)](#13-customer-satisfaction-csat)
     - 13.1 [Konfiguration des CSAT-Feedback-Loops](#131-konfiguration-des-csat-feedback-loops)
     - 13.2 [Auswertungen, KPI-Metriken & Trendanalysen](#132-auswertungen-kpi-metriken--trendanalysen)
@@ -192,6 +194,12 @@ Für geplante Updates oder Datenbankmigrationen kann der Wartungsmodus über das
   * **Web-Benutzer:** Nicht-Administratoren erhalten HTTP 503 mit einer Wartungsansicht. Angemeldete Administratoren können weiterhin das System bedienen.
   * **Hintergrund-Worker (Drain-Guard):** Alle periodischen CLI-Skripte (`cron_sla_check.php`, `cron_mail_ingest.php` etc.) erkennen das Flag über `cli/bootstrap_cli.php` und pausieren sofort kontrolliert, um Dateninkonsistenzen während Wartungsarbeiten auszuschließen.
 * **Deaktivierung:** Schalter in der GUI deaktivieren oder `rm storage/maintenance.flag`.
+
+### 2.5 Einsicht in die Technische Gesamtdokumentation
+Die vollständige System- und Architekturreferenz ([`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md)) ist direkt in die Systemeinstellungen eingebunden:
+* **Integrierter Tab:** Unter **Administration → Einstellungen → Technische Dokumentation** (`/admin/settings?tab=documentation`) können Administratoren die gesamte technische Dokumentation direkt im Arbeitsfenster einsehen.
+* **Fokussierte Vollbild- & Druckansicht:** Über den Button *„Vollbild / Drucken“* bzw. direkt unter `/admin/settings/documentation` steht das Dokument optimiert für Lese- und PDF-Exportansichten zur Verfügung.
+* **Inhaltlicher Nutzen:** Schneller Zugriff auf das Multi-DB-Schema, alle 32 SQL-Migrationen, API-Schnittstellen, Hintergrund-Worker-Intervalle und Umgebungsvariablen direkt im operativen Administrationsbetrieb.
 
 ---
 
@@ -444,6 +452,13 @@ Unter **Administration → LLM-Konfiguration** (`/admin/llm`):
 * **Endpunkt & Model:** z. B. `http://ollama:11434` mit Modell `llama3` oder `mistral`.
 * **System-Prompt:** Definition von Tonalität und Struktur für KI-generierte Ticketzusammenfassungen und Lösungsvorschläge.
 * **Verbindungstest:** Validierung der Erreichbarkeit und Latenz des LLM-Servers.
+
+### 12.4 System-Handbücher im Knowledge-Management (/kb)
+Um Dokumentation nahtlos im Arbeitsfluss bereitzustellen, sind das **Administrator-Handbuch** und das **Benutzer-Handbuch** direkt in die Knowledge-Management-Funktion (`/kb`) eingebunden:
+* **Administrator-Handbuch aufrufen:** Unter `/kb/manual/admin` steht das vollständige Admin-Handbuch formatiert mit Inhaltsverzeichnis, Code-Highlighter und Druckfunktion bereit.
+* **Zugriffsschutz:** Der Aufruf von `/kb/manual/admin` ist rollenbasiert geschützt (`can:system.settings` oder Rolle `admin`). Unbefugte Aufrufe werden mit einer Sicherheitsmeldung auf `/kb` umgeleitet.
+* **Benutzer-Handbuch:** Steht unter `/kb/manual/user` allen angemeldeten Benutzern direkt zur Verfügung.
+* **Rendering-Engine:** Die Dokumente werden über [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt aus den Versionskontroll-Dateien (`docs/ADMIN_MANUAL.md` und `docs/USER_MANUAL.md`) generiert, sodass Änderungen am Markdown-Code ohne Verzögerung im Web-Portal sichtbar sind.
 
 ---
 

@@ -315,7 +315,8 @@ Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`,
 * **Dynamische Servicekataloge:** Strukturierte Serviceanfrage-Formulare mit JSON-Schema-Validierung (`ServiceCatalogValidator`).
 
 ### 6.7 Knowledge Base, Smart Search & LLM-Deflection
-* **Knowledge-Base Artikel:** FAQ- und Lösungsartikel mit Freigabeprozess und Schlagwortindex.
+* **Knowledge-Base Artikel:** FAQ- und Lösungsartikel mit Freigabeprozess und Schlagwortindex unter `/kb`.
+* **Integrierte System-Handbücher im Knowledge-Management (/kb):** Über `KnowledgeBaseController::userManual()` und `KnowledgeBaseController::adminManual()` werden die Versionskontroll-Dokumente [`docs/USER_MANUAL.md`](USER_MANUAL.md) und [`docs/ADMIN_MANUAL.md`](ADMIN_MANUAL.md) via [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt als formatierte System-Handbücher unter `/kb/manual/user` und `/kb/manual/admin` (RBAC-geschützt via `can:system.settings`) in der Web-Oberfläche bereitgestellt.
 * **Smart Search Deflection (`App\Services\SmartSearchService`, `App\Services\TicketDeflectionService`):** Schlägt dem Anwender während der Ticketerstellung automatisch relevante Artikel vor, um die Neuerstellung redundanter Tickets zu verhindern.
 * **LLM-Integration (`App\Services\LlmConfigurationService`, `App\Services\Llm\OllamaClient`):** Optionale Anbindung lokaler (Ollama) oder cloudbasierter Sprachmodelle zur Generierung intelligenter Ticket-Zusammenfassungen und Lösungsansätze.
 
@@ -590,3 +591,6 @@ Das Skript `bin/verify_docs.php` prüft automatisiert, ob alle Klassen, CLI-Work
 php bin/verify_docs.php
 ```
 Dieser Check ist im Git Pre-Commit Hook und in der CI/CD Pipeline verankert. Commits oder Pull Requests mit undokumentierten Komponenten schlagen automatisch fehl.
+
+#### Verfügbarkeit in der Benutzeroberfläche
+Die vorliegende technische Gesamtdokumentation steht berechtigten Systemadministratoren jederzeit direkt in der Web-Oberfläche unter **Administration → Einstellungen → Technische Dokumentation** (`/admin/settings?tab=documentation`) sowie in einer optimierten Vollbild- und Druckansicht (`/admin/settings/documentation`) zur Verfügung.
