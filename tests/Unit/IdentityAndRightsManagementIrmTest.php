@@ -1626,6 +1626,39 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertTrue(str_contains($output, 'target_position_id'), 'request_index renders position dropdown');
         $this->assertTrue(str_contains($output, 'Vermerk zu Sonderrechten'), 'request_index renders special rights notice');
         $this->assertTrue(str_contains($output, 'exception_justification'), 'request_index renders separate exception justification');
+        $this->assertTrue(str_contains($output, '-- Zuerst eine Anwendung auswählen --'), 'request_index renders placeholder when no CI selected');
+
+        // Test filtering behavior when entitlements are present
+        $ent1 = new IrmEntitlement(id: 1, ciId: 10, name: 'SAP Buchhaltung', identifier: 'SAP-ACC', description: 'Finanzen', riskLevel: IrmRiskLevel::HIGH, isAutoProvisionable: false, provisioningType: IrmProvisioningType::MANUAL_TICKET, provisioningTarget: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now(), ciName: 'SAP ERP');
+        $ent2 = new IrmEntitlement(id: 2, ciId: 20, name: 'Git Admin', identifier: 'GIT-ADM', description: 'GitLab', riskLevel: IrmRiskLevel::CRITICAL, isAutoProvisionable: false, provisioningType: IrmProvisioningType::MANUAL_TICKET, provisioningTarget: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now(), ciName: 'GitLab');
+
+        // Default state: no CI selected
+        $outputNoCi = $this->renderTemplate($baseViewsDir . 'request_index.php', [
+            'userPositions'   => [],
+            'allPositions'    => [],
+            'cis'             => [],
+            'allEntitlements' => [$ent1, $ent2],
+            'allUsers'        => [],
+            'currentUserId'   => 1,
+            'selectedCiId'    => 0,
+        ]);
+        $this->assertTrue(str_contains($outputNoCi, '-- Zuerst eine Anwendung auswählen --'), 'Initial select has placeholder');
+        $this->assertFalse(str_contains($outputNoCi, 'SAP Buchhaltung (SAP-ACC)'), 'Entitlement 1 option is not rendered when no CI selected');
+        $this->assertFalse(str_contains($outputNoCi, 'Git Admin (GIT-ADM)'), 'Entitlement 2 option is not rendered when no CI selected');
+        $this->assertTrue(str_contains($outputNoCi, 'filterEntitlements(this.value)'), 'CI dropdown triggers filterEntitlements');
+
+        // Filtered state: CI 10 selected
+        $outputCi10 = $this->renderTemplate($baseViewsDir . 'request_index.php', [
+            'userPositions'   => [],
+            'allPositions'    => [],
+            'cis'             => [],
+            'allEntitlements' => [$ent1, $ent2],
+            'allUsers'        => [],
+            'currentUserId'   => 1,
+            'selectedCiId'    => 10,
+        ]);
+        $this->assertTrue(str_contains($outputCi10, 'SAP Buchhaltung (SAP-ACC)'), 'Matching entitlement 1 is rendered for CI 10');
+        $this->assertFalse(str_contains($outputCi10, 'Git Admin (GIT-ADM)'), 'Non-matching entitlement 2 is NOT rendered for CI 10');
 
         // 2. positions_index.php
         $output = $this->renderTemplate($baseViewsDir . 'positions_index.php', [

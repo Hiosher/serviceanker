@@ -6,8 +6,20 @@
  * @var list<\App\Models\User> $allUsers
  * @var list<\App\Models\OrgPosition> $allPositions
  * @var int $currentUserId
+ * @var int|null $selectedCiId
  */
 $allPositions = $allPositions ?? [];
+$selectedCiId = (int) ($selectedCiId ?? 0);
+$entitlementsJson = json_encode(array_values(array_map(static function (\App\Models\IrmEntitlement $ent): array {
+    return [
+        'id'          => $ent->id,
+        'ci_id'       => $ent->ciId,
+        'name'        => $ent->name,
+        'identifier'  => $ent->identifier,
+        'risk'        => $ent->riskLevel->label(),
+        'description' => $ent->description ?? '',
+    ];
+}, $allEntitlements ?? [])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
 <div class="card" style="max-width: 820px; margin: 0 auto;">
     <div class="card-header">
@@ -23,7 +35,9 @@ $allPositions = $allPositions ?? [];
             <select id="ci_id" name="ci_id" class="form-control" required onchange="filterEntitlements(this.value)">
                 <option value="">-- Anwendung auswählen --</option>
                 <?php foreach ($cis as $ci): ?>
-                    <option value="<?= e($ci->id) ?>"><?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)</option>
+                    <option value="<?= e($ci->id) ?>" <?= $selectedCiId === $ci->id ? 'selected' : '' ?>>
+                        <?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)
+                    </option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -31,14 +45,33 @@ $allPositions = $allPositions ?? [];
         <!-- Schritt 2: Berechtigung wählen -->
         <div class="form-group">
             <label for="entitlement_id">2. Gewünschte Berechtigung / Rolle *</label>
-            <select id="entitlement_id" name="entitlement_id" class="form-control" required>
-                <option value="">-- Zuerst eine Anwendung auswählen --</option>
-                <?php foreach ($allEntitlements as $ent): ?>
-                    <option value="<?= e($ent->id) ?>" data-ci-id="<?= e($ent->ciId) ?>">
-                        <?= e($ent->ciName) ?> &rarr; <?= e($ent->name) ?> (<?= e($ent->identifier) ?>) [Risiko: <?= e($ent->riskLevel->label()) ?>]
-                    </option>
-                <?php endforeach; ?>
+            <?php
+            $initialMatching = $selectedCiId > 0
+                ? array_values(array_filter($allEntitlements ?? [], static fn($e) => $e->ciId === $selectedCiId))
+                : [];
+            ?>
+            <select id="entitlement_id" name="entitlement_id" class="form-control" required <?= $selectedCiId > 0 && !empty($initialMatching) ? '' : 'disabled' ?> onchange="showEntitlementDescription(this.value)">
+                <?php if ($selectedCiId > 0): ?>
+                    <?php if (empty($initialMatching)): ?>
+                        <option value="">-- Keine Berechtigungen für diese Anwendung vorhanden --</option>
+                    <?php else: ?>
+                        <option value="">-- Berechtigung / Rolle auswählen (<?= count($initialMatching) ?> verfügbar) --</option>
+                        <?php foreach ($initialMatching as $ent): ?>
+                            <option value="<?= e($ent->id) ?>" title="<?= e($ent->description ?? '') ?>">
+                                <?= e($ent->name) ?> (<?= e($ent->identifier) ?>) [Risiko: <?= e($ent->riskLevel->label()) ?>]
+                            </option>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <option value="">-- Zuerst eine Anwendung auswählen --</option>
+                <?php endif; ?>
             </select>
+            <small id="entitlement_hint" class="text-muted" style="display: <?= $selectedCiId > 0 && empty($initialMatching) ? 'block' : 'none' ?>; margin-top: 0.35rem;">
+                <?= $selectedCiId > 0 && empty($initialMatching) ? 'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen im IRM definiert.' : '' ?>
+            </small>
+            <div id="entitlement_detail_box" style="display: none; margin-top: 0.5rem; padding: 0.5rem 0.75rem; background: var(--bg-subtle, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: 4px; font-size: 0.85rem;">
+                <span id="entitlement_detail_desc"></span>
+            </div>
         </div>
 
         <!-- Schritt 3: Berechtigungsempfänger -->
@@ -127,6 +160,8 @@ $allPositions = $allPositions ?? [];
 </div>
 
 <script>
+var allEntitlements = <?= $entitlementsJson ?>;
+
 function toggleRecipientType(type) {
     var posWrapper = document.getElementById('position_recipient_wrapper');
     var userWrapper = document.getElementById('user_recipient_wrapper');
@@ -149,27 +184,101 @@ function toggleRecipientType(type) {
     }
 }
 
-function filterEntitlements(ciId) {
+function filterEntitlements(ciId, selectedEntId) {
     var select = document.getElementById('entitlement_id');
-    var options = select.getElementsByTagName('option');
-    var hasMatch = false;
+    var hint = document.getElementById('entitlement_hint');
+    var detailBox = document.getElementById('entitlement_detail_box');
+    var detailDesc = document.getElementById('entitlement_detail_desc');
 
-    for (var i = 0; i < options.length; i++) {
-        var opt = options[i];
-        var optCi = opt.getAttribute('data-ci-id');
-        if (!optCi) {
-            opt.style.display = ciId ? 'none' : '';
-            continue;
+    if (!select) return;
+
+    select.innerHTML = '';
+    if (hint) {
+        hint.style.display = 'none';
+        hint.textContent = '';
+    }
+    if (detailBox) {
+        detailBox.style.display = 'none';
+    }
+
+    var selectedCi = ciId ? parseInt(ciId, 10) : 0;
+
+    if (!selectedCi) {
+        select.disabled = true;
+        var opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '-- Zuerst eine Anwendung auswählen --';
+        select.appendChild(opt);
+        select.value = '';
+        return;
+    }
+
+    var matches = allEntitlements.filter(function(ent) {
+        return ent.ci_id === selectedCi;
+    });
+
+    if (matches.length === 0) {
+        select.disabled = true;
+        var opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '-- Keine Berechtigungen für diese Anwendung vorhanden --';
+        select.appendChild(opt);
+        select.value = '';
+        if (hint) {
+            hint.style.display = 'block';
+            hint.textContent = 'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen im IRM definiert.';
         }
-        if (!ciId || optCi === ciId) {
-            opt.style.display = '';
-            if (!hasMatch) {
-                select.value = opt.value;
-                hasMatch = true;
-            }
-        } else {
-            opt.style.display = 'none';
+        return;
+    }
+
+    select.disabled = false;
+    var promptOpt = document.createElement('option');
+    promptOpt.value = '';
+    promptOpt.textContent = '-- Berechtigung / Rolle auswählen (' + matches.length + ' verfügbar) --';
+    select.appendChild(promptOpt);
+
+    var hasMatchedSelected = false;
+    for (var i = 0; i < matches.length; i++) {
+        var ent = matches[i];
+        var opt = document.createElement('option');
+        opt.value = ent.id;
+        opt.textContent = ent.name + ' (' + ent.identifier + ') [Risiko: ' + ent.risk + ']';
+        if (ent.description) {
+            opt.title = ent.description;
         }
+        if (selectedEntId && String(selectedEntId) === String(ent.id)) {
+            opt.selected = true;
+            hasMatchedSelected = true;
+        }
+        select.appendChild(opt);
+    }
+
+    if (!hasMatchedSelected) {
+        select.value = '';
+    } else {
+        showEntitlementDescription(selectedEntId);
+    }
+}
+
+function showEntitlementDescription(entId) {
+    var detailBox = document.getElementById('entitlement_detail_box');
+    var detailDesc = document.getElementById('entitlement_detail_desc');
+    if (!detailBox || !detailDesc) return;
+
+    if (!entId) {
+        detailBox.style.display = 'none';
+        detailDesc.textContent = '';
+        return;
+    }
+
+    var entIdNum = parseInt(entId, 10);
+    var found = allEntitlements.find(function(e) { return e.id === entIdNum; });
+    if (found && found.description && found.description.trim().length > 0) {
+        detailDesc.textContent = found.description;
+        detailBox.style.display = 'block';
+    } else {
+        detailBox.style.display = 'none';
+        detailDesc.textContent = '';
     }
 }
 
@@ -181,4 +290,13 @@ function toggleValidityDate(type) {
         container.style.display = 'none';
     }
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    var ciSelect = document.getElementById('ci_id');
+    if (ciSelect && ciSelect.value) {
+        var entSelect = document.getElementById('entitlement_id');
+        var initialEntId = entSelect ? entSelect.value : null;
+        filterEntitlements(ciSelect.value, initialEntId);
+    }
+});
 </script>

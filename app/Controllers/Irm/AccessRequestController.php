@@ -31,6 +31,7 @@ final readonly class AccessRequestController
         $cis = $this->cmdbRepository->findAll();
         $allEntitlements = $this->irmRepository->findAllEntitlements(onlyActive: true);
         $allUsers = $this->userRepository->findAll();
+        $selectedCiId = (int) $request->input('ci_id', 0);
 
         View::render('irm/request_index', [
             'userPositions'   => $userPositions,
@@ -39,6 +40,7 @@ final readonly class AccessRequestController
             'allEntitlements' => $allEntitlements,
             'allUsers'        => $allUsers,
             'currentUserId'   => $currentUserId,
+            'selectedCiId'    => $selectedCiId,
             'pageTitle'       => 'Berechtigung anfordern – Service-Katalog',
         ]);
     }
@@ -52,6 +54,18 @@ final readonly class AccessRequestController
         $validityType = (string) $request->input('validity_type', 'permanent');
         $validUntil = $request->input('valid_until') ? (string) $request->input('valid_until') : null;
         $justification = (string) $request->input('justification', '');
+
+        if ($ciId <= 0) {
+            Session::flash('error', 'Bitte wählen Sie eine Anwendung / ein System (CI) aus.');
+            Response::redirect('/irm/request');
+            return;
+        }
+
+        if ($entitlementId <= 0) {
+            Session::flash('error', 'Bitte wählen Sie eine gültige Berechtigung oder Rolle aus.');
+            Response::redirect('/irm/request');
+            return;
+        }
 
         $targetPositionId = null;
         $targetUserId = null;
