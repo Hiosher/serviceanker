@@ -43,6 +43,8 @@ final class IrmSeeder
             'queue_items'           => 0,
             'campaigns'             => 0,
             'campaign_items'        => 0,
+            'target_templates'      => 0,
+            'target_snapshots'      => 0,
         ];
 
         // --------------------------------------------------------------------
@@ -281,52 +283,64 @@ final class IrmSeeder
         // --------------------------------------------------------------------
         $ciDefinitions = [
             [
-                'ci_number'         => 'CI-APP-SAP',
-                'name'              => 'SAP S/4HANA Enterprise ERP',
-                'type'              => 'software',
-                'status'            => 'operational',
-                'owner_id'          => $approverId,
-                'business_owner_id' => $approverId,
-                'access_manager_id' => $agentId,
-                'location'          => 'Cloud / AWS Frankfurt',
-                'ip_address'        => '10.200.10.50',
-                'attributes'        => json_encode(['version' => '2023 FPS02', 'database' => 'SAP HANA 2.0 SPS07']),
+                'ci_number'                    => 'CI-APP-SAP',
+                'name'                         => 'SAP S/4HANA Enterprise ERP',
+                'type'                         => 'software',
+                'status'                       => 'operational',
+                'owner_id'                     => $approverId,
+                'business_owner_id'            => $approverId,
+                'access_manager_id'            => $agentId,
+                'business_owner_position_id'   => $posMap['POS-FIN-HEAD'] ?? null,
+                'technical_owner_position_id'  => $posMap['POS-IT-ADMIN'] ?? null,
+                'access_manager_position_id'   => $posMap['POS-IT-AGENT'] ?? null,
+                'location'                     => 'Cloud / AWS Frankfurt',
+                'ip_address'                   => '10.200.10.50',
+                'attributes'                   => json_encode(['version' => '2023 FPS02', 'database' => 'SAP HANA 2.0 SPS07']),
             ],
             [
-                'ci_number'         => 'CI-DIR-AD',
-                'name'              => 'Active Directory Enterprise Domain Controller',
-                'type'              => 'server',
-                'status'            => 'operational',
-                'owner_id'          => $adminId,
-                'business_owner_id' => $teamleadId,
-                'access_manager_id' => $adminId,
-                'location'          => 'RZ-Frankfurt-1 / Rack 02',
-                'ip_address'        => '10.100.0.5',
-                'attributes'        => json_encode(['os' => 'Windows Server 2022 Datacenter', 'domain' => 'serviceanker.local']),
+                'ci_number'                    => 'CI-DIR-AD',
+                'name'                         => 'Active Directory Enterprise Domain Controller',
+                'type'                         => 'server',
+                'status'                       => 'operational',
+                'owner_id'                     => $adminId,
+                'business_owner_id'            => $teamleadId,
+                'access_manager_id'            => $adminId,
+                'business_owner_position_id'   => $posMap['POS-IT-LEAD'] ?? null,
+                'technical_owner_position_id'  => $posMap['POS-IT-ADMIN'] ?? null,
+                'access_manager_position_id'   => $posMap['POS-IT-ADMIN'] ?? null,
+                'location'                     => 'RZ-Frankfurt-1 / Rack 02',
+                'ip_address'                   => '10.100.0.5',
+                'attributes'                   => json_encode(['os' => 'Windows Server 2022 Datacenter', 'domain' => 'serviceanker.local']),
             ],
             [
-                'ci_number'         => 'CI-APP-JIRA',
-                'name'              => 'Atlassian Jira & Confluence Suite',
-                'type'              => 'cloud_service',
-                'status'            => 'operational',
-                'owner_id'          => $teamleadId,
-                'business_owner_id' => $teamleadId,
-                'access_manager_id' => $agentId,
-                'location'          => 'Atlassian Cloud EU',
-                'ip_address'        => null,
-                'attributes'        => json_encode(['edition' => 'Enterprise Cloud', 'sso' => 'SAML 2.0 Azure AD']),
+                'ci_number'                    => 'CI-APP-JIRA',
+                'name'                         => 'Atlassian Jira & Confluence Suite',
+                'type'                         => 'cloud_service',
+                'status'                       => 'operational',
+                'owner_id'                     => $teamleadId,
+                'business_owner_id'            => $teamleadId,
+                'access_manager_id'            => $agentId,
+                'business_owner_position_id'   => $posMap['POS-IT-LEAD'] ?? null,
+                'technical_owner_position_id'  => $posMap['POS-IT-LEAD'] ?? null,
+                'access_manager_position_id'   => $posMap['POS-IT-AGENT'] ?? null,
+                'location'                     => 'Atlassian Cloud EU',
+                'ip_address'                   => null,
+                'attributes'                   => json_encode(['edition' => 'Enterprise Cloud', 'sso' => 'SAML 2.0 Azure AD']),
             ],
             [
-                'ci_number'         => 'CI-APP-HR',
-                'name'              => 'Personio HR Core & Payroll Cloud',
-                'type'              => 'cloud_service',
-                'status'            => 'operational',
-                'owner_id'          => $approverId,
-                'business_owner_id' => $approverId,
-                'access_manager_id' => $agentId,
-                'location'          => 'Personio Cloud Frankfurt',
-                'ip_address'        => null,
-                'attributes'        => json_encode(['modules' => ['Core', 'Payroll', 'Time', 'Recruiting']]),
+                'ci_number'                    => 'CI-APP-HR',
+                'name'                         => 'Personio HR Core & Payroll Cloud',
+                'type'                         => 'cloud_service',
+                'status'                       => 'operational',
+                'owner_id'                     => $approverId,
+                'business_owner_id'            => $approverId,
+                'access_manager_id'            => $agentId,
+                'business_owner_position_id'   => $posMap['POS-HR-HEAD'] ?? null,
+                'technical_owner_position_id'  => $posMap['POS-IT-ADMIN'] ?? null,
+                'access_manager_position_id'   => $posMap['POS-IT-AGENT'] ?? null,
+                'location'                     => 'Personio Cloud Frankfurt',
+                'ip_address'                   => null,
+                'attributes'                   => json_encode(['modules' => ['Core', 'Payroll', 'Time', 'Recruiting']]),
             ],
         ];
 
@@ -334,15 +348,21 @@ final class IrmSeeder
         $stmtInsertCi = $pdo->prepare("
             INSERT INTO `configuration_items` (
                 `ci_number`, `name`, `type`, `status`, `owner_id`, `business_owner_id`, `access_manager_id`,
+                `business_owner_position_id`, `technical_owner_position_id`, `access_manager_position_id`,
                 `location`, `ip_address`, `attributes`, `created_at`
             ) VALUES (
                 :ci_number, :name, :type, :status, :owner_id, :business_owner_id, :access_manager_id,
+                :business_owner_position_id, :technical_owner_position_id, :access_manager_position_id,
                 :location, :ip_address, :attributes, CURRENT_TIMESTAMP
             )
         ");
         $stmtUpdateCiRoles = $pdo->prepare("
             UPDATE `configuration_items`
-            SET `business_owner_id` = :bo, `access_manager_id` = :am
+            SET `business_owner_id` = :bo,
+                `access_manager_id` = :am,
+                `business_owner_position_id` = :bo_pos,
+                `technical_owner_position_id` = :to_pos,
+                `access_manager_position_id` = :am_pos
             WHERE `id` = :id
         ");
 
@@ -354,24 +374,30 @@ final class IrmSeeder
             if ($existingCiId !== false && $existingCiId !== null) {
                 $ciId = (int) $existingCiId;
                 $stmtUpdateCiRoles->execute([
-                    ':bo' => $ci['business_owner_id'],
-                    ':am' => $ci['access_manager_id'],
-                    ':id' => $ciId,
+                    ':bo'     => $ci['business_owner_id'],
+                    ':am'     => $ci['access_manager_id'],
+                    ':bo_pos' => $ci['business_owner_position_id'],
+                    ':to_pos' => $ci['technical_owner_position_id'],
+                    ':am_pos' => $ci['access_manager_position_id'],
+                    ':id'     => $ciId,
                 ]);
                 $ciMap[$ci['ci_number']] = $ciId;
                 $stats['cis_updated']++;
             } else {
                 $stmtInsertCi->execute([
-                    ':ci_number'         => $ci['ci_number'],
-                    ':name'              => $ci['name'],
-                    ':type'              => $ci['type'],
-                    ':status'            => $ci['status'],
-                    ':owner_id'          => $ci['owner_id'],
-                    ':business_owner_id' => $ci['business_owner_id'],
-                    ':access_manager_id' => $ci['access_manager_id'],
-                    ':location'          => $ci['location'],
-                    ':ip_address'        => $ci['ip_address'],
-                    ':attributes'        => $ci['attributes'],
+                    ':ci_number'                   => $ci['ci_number'],
+                    ':name'                        => $ci['name'],
+                    ':type'                        => $ci['type'],
+                    ':status'                      => $ci['status'],
+                    ':owner_id'                    => $ci['owner_id'],
+                    ':business_owner_id'           => $ci['business_owner_id'],
+                    ':access_manager_id'           => $ci['access_manager_id'],
+                    ':business_owner_position_id'  => $ci['business_owner_position_id'],
+                    ':technical_owner_position_id' => $ci['technical_owner_position_id'],
+                    ':access_manager_position_id'  => $ci['access_manager_position_id'],
+                    ':location'                    => $ci['location'],
+                    ':ip_address'                  => $ci['ip_address'],
+                    ':attributes'                  => $ci['attributes'],
                 ]);
                 $ciId = (int) $pdo->lastInsertId();
                 $ciMap[$ci['ci_number']] = $ciId;
@@ -379,16 +405,64 @@ final class IrmSeeder
             }
         }
 
-        // Bestehende Kern-CIs (CI-SRV-001, CI-GW-001) ebenfalls mit Rollen ausstatten
+        // Bestehende Kern-CIs (CI-SRV-001, CI-DB-001, CI-NET-001, CI-GW-001) ebenfalls mit Rollen & organisatorischen Stellen ausstatten
+        $existingCiUpdates = [
+            [
+                'ci_number' => 'CI-SRV-001',
+                'bo'        => $approverId,
+                'am'        => $agentId,
+                'bo_pos'    => $posMap['POS-FIN-HEAD'] ?? null,
+                'to_pos'    => $posMap['POS-IT-ADMIN'] ?? null,
+                'am_pos'    => $posMap['POS-IT-AGENT'] ?? null,
+            ],
+            [
+                'ci_number' => 'CI-DB-001',
+                'bo'        => $teamleadId,
+                'am'        => $adminId,
+                'bo_pos'    => $posMap['POS-IT-LEAD'] ?? null,
+                'to_pos'    => $posMap['POS-IT-ADMIN'] ?? null,
+                'am_pos'    => $posMap['POS-IT-ADMIN'] ?? null,
+            ],
+            [
+                'ci_number' => 'CI-NET-001',
+                'bo'        => $teamleadId,
+                'am'        => $adminId,
+                'bo_pos'    => $posMap['POS-IT-LEAD'] ?? null,
+                'to_pos'    => $posMap['POS-IT-ADMIN'] ?? null,
+                'am_pos'    => $posMap['POS-IT-ADMIN'] ?? null,
+            ],
+            [
+                'ci_number' => 'CI-GW-001',
+                'bo'        => $teamleadId,
+                'am'        => $agentId,
+                'bo_pos'    => $posMap['POS-IT-LEAD'] ?? null,
+                'to_pos'    => $posMap['POS-IT-ADMIN'] ?? null,
+                'am_pos'    => $posMap['POS-IT-AGENT'] ?? null,
+            ],
+        ];
+
         $stmtUpdateExistingCis = $pdo->prepare("
             UPDATE `configuration_items`
-            SET `business_owner_id` = :bo, `access_manager_id` = :am
-            WHERE `ci_number` = :num AND (`business_owner_id` IS NULL OR `access_manager_id` IS NULL)
+            SET `business_owner_id` = :bo,
+                `access_manager_id` = :am,
+                `business_owner_position_id` = :bo_pos,
+                `technical_owner_position_id` = :to_pos,
+                `access_manager_position_id` = :am_pos
+            WHERE `ci_number` = :num
         ");
-        $stmtUpdateExistingCis->execute([':bo' => $approverId, ':am' => $agentId, ':num' => 'CI-SRV-001']);
-        $stmtUpdateExistingCis->execute([':bo' => $teamleadId, ':am' => $agentId, ':num' => 'CI-GW-001']);
 
-        $log("  [OK] CIs mit Fachverantwortlichen & Berechtigungsmanagern verknüpft.");
+        foreach ($existingCiUpdates as $ecu) {
+            $stmtUpdateExistingCis->execute([
+                ':bo'     => $ecu['bo'],
+                ':am'     => $ecu['am'],
+                ':bo_pos' => $ecu['bo_pos'],
+                ':to_pos' => $ecu['to_pos'],
+                ':am_pos' => $ecu['am_pos'],
+                ':num'    => $ecu['ci_number'],
+            ]);
+        }
+
+        $log("  [OK] CIs mit Fachverantwortlichen, Berechtigungsmanagern & organisatorischen Stellen verknüpft.");
 
         // --------------------------------------------------------------------
         // 4. Berechtigungen / Entitlements (irm_entitlements)
@@ -1132,6 +1206,265 @@ final class IrmSeeder
             }
         }
         $log("  [OK] Rezertifizierungs-Kampagnen (Access Reviews) und Positionen erfolgreich synchronisiert.");
+
+        // --------------------------------------------------------------------
+        // 9. Zielsystem Import-Vorlagen & Snapshots (Soll-Ist Rezertifizierung)
+        // --------------------------------------------------------------------
+        $templatesData = [
+            [
+                'name'               => 'Active Directory Gruppenexport',
+                'ci_number'          => 'CI-DIR-AD',
+                'description'        => 'Standard AD PowerShell Export (Get-ADGroupMember) mit Mail und MemberOf.',
+                'delimiter'          => ';',
+                'user_mapping'       => 'email',
+                'user_col'           => 'mail',
+                'ent_mapping'        => 'identifier',
+                'ent_col'            => 'memberOf',
+                'name_col'           => 'displayName',
+                'status_col'         => 'enabled',
+            ],
+            [
+                'name'               => 'SAP ERP Berechtigungsmatrix',
+                'ci_number'          => 'CI-SAP-01',
+                'description'        => 'SAP User-Role-Export aus Transaktion SU01 / AGR_USERS.',
+                'delimiter'          => ';',
+                'user_mapping'       => 'username',
+                'user_col'           => 'bname',
+                'ent_mapping'        => 'identifier',
+                'ent_col'            => 'role_name',
+                'name_col'           => 'name_text',
+                'status_col'         => 'lock_status',
+            ],
+        ];
+
+        $stmtCheckTmpl = $pdo->prepare("SELECT `id` FROM `irm_target_import_templates` WHERE `name` = :name LIMIT 1");
+        $stmtInsertTmpl = $pdo->prepare("
+            INSERT INTO `irm_target_import_templates` (
+                `ci_id`, `name`, `description`, `delimiter`,
+                `user_mapping_field`, `user_column_name`,
+                `entitlement_mapping_field`, `entitlement_column_name`,
+                `account_name_column`, `account_status_column`, `created_at`, `updated_at`
+            ) VALUES (
+                :ci_id, :name, :description, :delimiter,
+                :user_mapping, :user_col,
+                :ent_mapping, :ent_col,
+                :name_col, :status_col, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            )
+        ");
+
+        $tmplMap = [];
+        foreach ($templatesData as $t) {
+            $stmtCheckTmpl->execute([':name' => $t['name']]);
+            $tmplId = $stmtCheckTmpl->fetchColumn();
+            if ($tmplId === false || $tmplId === null) {
+                $ciId = $ciMap[$t['ci_number']] ?? null;
+                $stmtInsertTmpl->execute([
+                    ':ci_id'        => $ciId,
+                    ':name'         => $t['name'],
+                    ':description'  => $t['description'],
+                    ':delimiter'    => $t['delimiter'],
+                    ':user_mapping' => $t['user_mapping'],
+                    ':user_col'     => $t['user_col'],
+                    ':ent_mapping'  => $t['ent_mapping'],
+                    ':ent_col'      => $t['ent_col'],
+                    ':name_col'     => $t['name_col'],
+                    ':status_col'   => $t['status_col'],
+                ]);
+                $tmplId = (int) $pdo->lastInsertId();
+                $stats['target_templates']++;
+            }
+            $tmplMap[$t['name']] = (int) $tmplId;
+        }
+
+        // Snapshot für SAP ERP
+        $sapCiId = $ciMap['CI-SAP-01'] ?? null;
+        if ($sapCiId !== null) {
+            $snapName = 'SAP ERP Stichtagsexport Q4/2026';
+            $stmtCheckSnap = $pdo->prepare("SELECT `id` FROM `irm_target_system_snapshots` WHERE `name` = :name LIMIT 1");
+            $stmtCheckSnap->execute([':name' => $snapName]);
+            $snapId = $stmtCheckSnap->fetchColumn();
+
+            if ($snapId === false || $snapId === null) {
+                $stmtInsertSnap = $pdo->prepare("
+                    INSERT INTO `irm_target_system_snapshots` (
+                        `ci_id`, `import_template_id`, `name`, `imported_by`,
+                        `snapshot_date`, `filename`, `total_records`,
+                        `matched_users_count`, `unmatched_users_count`, `notes`, `created_at`
+                    ) VALUES (
+                        :ci_id, :tmpl_id, :name, :imported_by,
+                        CURRENT_DATE, 'sap_users_20261025.csv', 4,
+                        3, 1, 'Regulärer monatlicher Export für Revisionsprüfung.', CURRENT_TIMESTAMP
+                    )
+                ");
+                $stmtInsertSnap->execute([
+                    ':ci_id'       => $sapCiId,
+                    ':tmpl_id'     => $tmplMap['SAP ERP Berechtigungsmatrix'] ?? null,
+                    ':name'        => $snapName,
+                    ':imported_by' => $adminId,
+                ]);
+                $snapId = (int) $pdo->lastInsertId();
+                $stats['target_snapshots']++;
+
+                // Snapshot Items
+                $fiPostId = $entMap['SAP_FI_POST'] ?? null;
+                $fiApprId = $entMap['SAP_FI_APPROVE'] ?? null;
+
+                $stmtInsertSnapItem = $pdo->prepare("
+                    INSERT INTO `irm_target_system_snapshot_items` (
+                        `snapshot_id`, `raw_user_identifier`, `raw_entitlement_identifier`,
+                        `raw_account_name`, `raw_account_status`, `matched_user_id`, `matched_entitlement_id`, `created_at`
+                    ) VALUES (
+                        :snap_id, :raw_user, :raw_ent, :raw_name, :raw_status, :user_id, :ent_id, CURRENT_TIMESTAMP
+                    )
+                ");
+
+                // 1. Konform: teamlead hat SAP_FI_APPROVE
+                $stmtInsertSnapItem->execute([
+                    ':snap_id'    => $snapId,
+                    ':raw_user'   => 'teamlead',
+                    ':raw_ent'    => 'SAP_FI_APPROVE',
+                    ':raw_name'   => 'Teamlead Leitender Finanzprüfer',
+                    ':raw_status' => 'ACTIVE',
+                    ':user_id'    => $teamleadId,
+                    ':ent_id'     => $fiApprId,
+                ]);
+                $snapItem1 = (int) $pdo->lastInsertId();
+
+                // 2. Unberechtigt / Wildwuchs: requester hat SAP_FI_POST (ohne Sollrecht!)
+                $stmtInsertSnapItem->execute([
+                    ':snap_id'    => $snapId,
+                    ':raw_user'   => 'requester',
+                    ':raw_ent'    => 'SAP_FI_POST',
+                    ':raw_name'   => 'Max Mustermann Requester',
+                    ':raw_status' => 'ACTIVE',
+                    ':user_id'    => $requesterId,
+                    ':ent_id'     => $fiPostId,
+                ]);
+                $snapItem2 = (int) $pdo->lastInsertId();
+
+                // 3. Verwaist: ex_consultant_extern (existiert nicht in ServiceAnker)
+                $stmtInsertSnapItem->execute([
+                    ':snap_id'    => $snapId,
+                    ':raw_user'   => 'ex_consultant_extern',
+                    ':raw_ent'    => 'SAP_FI_POST',
+                    ':raw_name'   => 'Ehemaliger Berater (Altaccount)',
+                    ':raw_status' => 'ACTIVE',
+                    ':user_id'    => null,
+                    ':ent_id'     => $fiPostId,
+                ]);
+                $snapItem3 = (int) $pdo->lastInsertId();
+
+                // 4. Konform: revisor hat SAP_FI_DISPLAY
+                $fiDispId = $entMap['SAP_FI_DISPLAY'] ?? null;
+                $stmtInsertSnapItem->execute([
+                    ':snap_id'    => $snapId,
+                    ':raw_user'   => 'revisor',
+                    ':raw_ent'    => 'SAP_FI_DISPLAY',
+                    ':raw_name'   => 'Revisor Revision',
+                    ':raw_status' => 'ACTIVE',
+                    ':user_id'    => $revisorId,
+                    ':ent_id'     => $fiDispId,
+                ]);
+                $snapItem4 = (int) $pdo->lastInsertId();
+
+                // Soll-Ist Kampagne anlegen
+                $campSollIstName = 'Q4/2026 Soll-Ist Rezertifizierung – SAP S/4HANA Finance';
+                $stmtCheckCamp->execute([':name' => $campSollIstName]);
+                $sollIstCampId = $stmtCheckCamp->fetchColumn();
+
+                if ($sollIstCampId === false || $sollIstCampId === null) {
+                    $stmtInsertSollIstCamp = $pdo->prepare("
+                        INSERT INTO `irm_certification_campaigns` (
+                            `name`, `ci_id`, `reviewer_id`, `deadline`, `status`,
+                            `campaign_type`, `target_snapshot_id`, `created_at`
+                        ) VALUES (
+                            :name, :ci_id, :reviewer_id, :deadline, 'active',
+                            'soll_ist', :target_snapshot_id, CURRENT_TIMESTAMP
+                        )
+                    ");
+                    $stmtInsertSollIstCamp->execute([
+                        ':name'               => $campSollIstName,
+                        ':ci_id'              => $sapCiId,
+                        ':reviewer_id'        => $approverId,
+                        ':deadline'           => date('Y-m-d', strtotime('+14 days')),
+                        ':target_snapshot_id' => $snapId,
+                    ]);
+                    $sollIstCampId = (int) $pdo->lastInsertId();
+                    $stats['campaigns']++;
+
+                    // Reconciled Items einfügen
+                    $stmtInsertSollIstItem = $pdo->prepare("
+                        INSERT INTO `irm_certification_items` (
+                            `campaign_id`, `user_entitlement_id`, `decision`, `comment`,
+                            `delta_status`, `snapshot_item_id`, `target_user_identifier`,
+                            `target_entitlement_identifier`, `target_account_name`,
+                            `user_id`, `entitlement_id`
+                        ) VALUES (
+                            :cid, :ueid, 'pending', NULL,
+                            :delta, :snap_item_id, :user_ident, :ent_ident, :acc_name,
+                            :uid, :eid
+                        )
+                    ");
+
+                    // 1. Unberechtigt: requester mit SAP_FI_POST
+                    $stmtInsertSollIstItem->execute([
+                        ':cid'          => $sollIstCampId,
+                        ':ueid'         => null,
+                        ':delta'        => 'unauthorized',
+                        ':snap_item_id' => $snapItem2,
+                        ':user_ident'   => 'requester',
+                        ':ent_ident'    => 'SAP_FI_POST',
+                        ':acc_name'     => 'Max Mustermann Requester',
+                        ':uid'          => $requesterId,
+                        ':eid'          => $fiPostId,
+                    ]);
+                    $stats['campaign_items']++;
+
+                    // 2. Verwaist: ex_consultant_extern
+                    $stmtInsertSollIstItem->execute([
+                        ':cid'          => $sollIstCampId,
+                        ':ueid'         => null,
+                        ':delta'        => 'orphan',
+                        ':snap_item_id' => $snapItem3,
+                        ':user_ident'   => 'ex_consultant_extern',
+                        ':ent_ident'    => 'SAP_FI_POST',
+                        ':acc_name'     => 'Ehemaliger Berater (Altaccount)',
+                        ':uid'          => null,
+                        ':eid'          => $fiPostId,
+                    ]);
+                    $stats['campaign_items']++;
+
+                    // 3. Konform: teamlead mit SAP_FI_APPROVE
+                    $stmtInsertSollIstItem->execute([
+                        ':cid'          => $sollIstCampId,
+                        ':ueid'         => $userEntMap[$teamleadId . '_SAP_FI_APPROVE'] ?? null,
+                        ':delta'        => 'conform',
+                        ':snap_item_id' => $snapItem1,
+                        ':user_ident'   => 'teamlead',
+                        ':ent_ident'    => 'SAP_FI_APPROVE',
+                        ':acc_name'     => 'Teamlead Leitender Finanzprüfer',
+                        ':uid'          => $teamleadId,
+                        ':eid'          => $fiApprId,
+                    ]);
+                    $stats['campaign_items']++;
+
+                    // 4. Konform: revisor mit SAP_FI_DISPLAY
+                    $stmtInsertSollIstItem->execute([
+                        ':cid'          => $sollIstCampId,
+                        ':ueid'         => $userEntMap[$revisorId . '_SAP_FI_DISPLAY'] ?? null,
+                        ':delta'        => 'conform',
+                        ':snap_item_id' => $snapItem4,
+                        ':user_ident'   => 'revisor',
+                        ':ent_ident'    => 'SAP_FI_DISPLAY',
+                        ':acc_name'     => 'Revisor Revision',
+                        ':uid'          => $revisorId,
+                        ':eid'          => $fiDispId,
+                    ]);
+                    $stats['campaign_items']++;
+                }
+            }
+        }
+        $log("  [OK] Zielsystem-Importe, Vorlagen und Soll-Ist Rezertifizierung erfolgreich synchronisiert.");
 
         return $stats;
     }

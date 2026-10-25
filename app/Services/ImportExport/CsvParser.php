@@ -5,7 +5,7 @@ namespace App\Services\ImportExport;
 
 use RuntimeException;
 
-final class CsvParser
+class CsvParser
 {
     /**
      * @return array{headers: list<string>, rows: list<array<string, string>>}

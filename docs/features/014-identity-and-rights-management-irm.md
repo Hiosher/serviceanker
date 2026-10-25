@@ -177,17 +177,35 @@ flowchart LR
 
 ## 6. Rezertifizierung (Access Reviews) & Fristen-Management
 
-### 1. Periodische Rezertifizierungskampagnen
-* **Verantwortlichkeit:** Die Rezertifizierung wird pro Anwendung durch den jeweiligen **Fachverantwortlichen** durchgeführt.
-* **Kampagnensteuerung:** Konfigurierbare Intervalle (z. B. quartalsweise, halbjährlich oder jährlich).
-* **Review-Umfang:** Der Fachverantwortliche erhält eine aggregierte Übersicht aller Personen, die Berechtigungen für seine Anwendung innehaben – mit klarer visueller Trennung zwischen:
-  1. *Stellenbasierten Standardrechten (Sollkonzept)*
-  2. *Direkten Sonderberechtigungen (Ausnahmen)*
-* **Entscheidungsoptionen pro Eintrag:**
-  * **Bestätigen (Confirm):** Berechtigung bleibt bestehen; Revisionsstempel im Audit-Log.
-  * **Entziehen (Revoke):** Löst sofort einen Deprovisioning-Prozess aus (LDAP-Worker oder Entzugs-Request an Berechtigungsmanager).
+### 1. Zwei Rezertifizierungsarten: Soll-Soll vs. Soll-Ist
 
-### 2. Automatische Fristenüberwachung (Lifecycle-Worker)
+Das System unterstützt zwei komplementäre Rezertifizierungsarten:
+
+1. **Soll-Soll Rezertifizierung (Interne Dokumentation):**
+   * Überprüft periodisch, ob die in ServiceAnker hinterlegten stellenbasierten Rechte sowie genehmigte Sonderberechtigungen (`direct_exception`) für ein CI weiterhin legitim sind.
+2. **Soll-Ist Rezertifizierung (Abgleich Zielsystem-Export):**
+   * Gleicht das Sollkonzept der Anwendung gegen tatsächlich vergebene Berechtigungen aus einem Zielsystem-Export (Stichtags-Snapshot) ab.
+   * **Die 4 Delta-Zustände im Review:**
+     * **Unberechtigt / Wildwuchs (`unauthorized`, Fokus):** Berechtigung existiert im Zielsystem, ist aber weder im Sollkonzept noch als genehmigte Ausnahme hinterlegt.
+     * **Verwaiste Konten (`orphan`, Fokus):** Konto im Zielsystem kann keinem aktiven ServiceAnker-Benutzer zugeordnet werden.
+     * **Fehlend (`missing`):** Laut Sollkonzept berechtigt, im Zielsystem jedoch nicht vorhanden.
+     * **Konform (`conform`):** Berechtigung im Zielsystem stimmt exakt mit Sollkonzept oder aktiver Ausnahme überein.
+
+### 2. Import & Vorlagenverwaltung für Zielsystem-Ist-Berechtigungen
+* **Separater Bereich im IRM:** Unter *Identität & Rechte &rarr; Ist-Berechtigungen (Import)* (`/irm/actual-entitlements`) werden Stichtags-Snapshots und Vorlagen gepflegt.
+* **Flexible Import-Vorlagen (`irm_target_import_templates`):**
+  * Variable Zuordnung von Benutzer-Identifikatoren (`E-Mail`, `Benutzername/Username`, `Mitarbeiternummer/ID`) und Berechtigungs-Identifikatoren (`identifier` oder `name`).
+  * Konfigurierbare CSV-Trennzeichen und optionale Kontostatus-/Gültigkeitsspalten.
+* **Revisionssichere Stichtags-Snapshots (`irm_target_system_snapshots`):**
+  * Jeder Import wird unveränderlich mit Rohdatenzeilen in `irm_target_system_snapshot_items` archiviert (Nachvollziehbarkeit für Prüfer nach ISO 27001 & BSI IT-Grundschutz).
+
+### 3. Aktionen im Soll-Ist Review
+* **Entziehen (Revoke):**
+  * Bei unberechtigten Rechten oder verwaisten Konten wird automatisch ein strukturierter Service Request an den Berechtigungsmanager des CI (`access_manager_id`) erzeugt, um die Berechtigung im Zielsystem manuell zu entfernen.
+* **Legitimieren (Regularisieren):**
+  * Fachverantwortliche können ein unberechtigtes Recht direkt im Review-Dialog mit Begründung und Gültigkeitsdatum nachträglich als `direct_exception` in `irm_user_entitlements` legitimieren.
+
+### 4. Automatische Fristenüberwachung (Lifecycle-Worker)
 * Ein täglicher CLI-Worker (`php bin/worker.php irm:lifecycle`) prüft abgelaufene Fristen von befristeten Direktzuweisungen.
 * Mit Ablauf des Datums wird ohne manuellen Eingriff das Deprovisioning angestoßen und revisionssicher im Audit-Log dokumentiert.
 

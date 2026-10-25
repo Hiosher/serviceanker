@@ -9,9 +9,12 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CreateCertificationCampaignDto;
 use App\DTOs\DecideCertificationItemDto;
+use App\DTOs\RegularizeCertificationItemDto;
+use App\Enums\IrmCampaignType;
 use App\Enums\IrmDecision;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmRepository;
+use App\Repositories\IrmTargetSystemRepository;
 use App\Repositories\UserRepository;
 use App\Services\IrmService;
 use Throwable;
@@ -23,6 +26,7 @@ final readonly class CertificationController
         private IrmRepository $irmRepository,
         private CmdbRepository $cmdbRepository,
         private UserRepository $userRepository,
+        private ?IrmTargetSystemRepository $targetSystemRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -31,10 +35,16 @@ final readonly class CertificationController
         $cis = $this->cmdbRepository->findAll();
         $users = $this->userRepository->findAll();
 
+        $snapshots = [];
+        if ($this->targetSystemRepository !== null) {
+            $snapshots = $this->targetSystemRepository->findSnapshots();
+        }
+
         View::render('irm/certification_index', [
             'campaigns' => $campaigns,
             'cis'       => $cis,
             'users'     => $users,
+            'snapshots' => $snapshots,
             'pageTitle' => 'Rezertifizierungskampagnen (Access Reviews) – IRM',
         ]);
     }
@@ -67,13 +77,23 @@ final readonly class CertificationController
         $name = (string) $request->input('name', '');
         $deadline = (string) $request->input('deadline', '');
 
+        $typeRaw = (string) $request->input('campaign_type', 'soll_soll');
+        $campaignType = IrmCampaignType::tryFrom($typeRaw) ?? IrmCampaignType::SOLL_SOLL;
+
+        $snapshotIdRaw = $request->input('target_snapshot_id');
+        $targetSnapshotId = ($snapshotIdRaw !== null && $snapshotIdRaw !== '' && (int) $snapshotIdRaw > 0)
+            ? (int) $snapshotIdRaw
+            : null;
+
         $actorUserId = (int) Session::get('user_id', 1);
 
         $dto = new CreateCertificationCampaignDto(
-            name:       $name,
-            ciId:       $ciId,
-            reviewerId: $reviewerId,
-            deadline:   $deadline,
+            name:             $name,
+            ciId:             $ciId,
+            reviewerId:       $reviewerId,
+            deadline:         $deadline,
+            campaignType:     $campaignType,
+            targetSnapshotId: $targetSnapshotId,
         );
 
         try {
@@ -121,6 +141,37 @@ final readonly class CertificationController
         try {
             $this->irmService->decideCertificationItem($dto);
             Session::flash('success', 'Entscheidung erfolgreich gespeichert.');
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/irm/certification/' . $campaignId);
+    }
+
+    public function regularize(Request $request, string $id): void
+    {
+        $campaignId = (int) $id;
+        $itemId = (int) $request->input('item_id', 0);
+        $validUntil = $request->input('valid_until') ? trim((string) $request->input('valid_until')) : null;
+        if ($validUntil === '') {
+            $validUntil = null;
+        }
+        $justification = trim((string) $request->input('justification', ''));
+        $currentUserId = (int) Session::get('user_id', 1);
+
+        $dto = new RegularizeCertificationItemDto(
+            campaignId:    $campaignId,
+            itemId:        $itemId,
+            reviewerId:    $currentUserId,
+            validUntil:    $validUntil,
+            justification: $justification,
+            ipAddress:     $request->ip(),
+            userAgent:     $request->userAgent(),
+        );
+
+        try {
+            $this->irmService->regularizeCertificationItem($dto);
+            Session::flash('success', 'Berechtigung erfolgreich als dokumentierte Ausnahme legitimiert.');
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

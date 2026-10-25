@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
+use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\Enums\CiRelationType;
 use App\Enums\CiStatus;
@@ -35,6 +36,7 @@ final readonly class CmdbController
         $status = $statusRaw !== '' ? CiStatus::tryFrom($statusRaw) : null;
 
         $cis = $this->cmdbService->getAllCis($type, $status, $search !== '' ? $search : null);
+        $positions = $this->cmdbService->getAllOrgPositions();
 
         View::render('cmdb/index', [
             'cis'           => $cis,
@@ -43,6 +45,7 @@ final readonly class CmdbController
             'search'        => $search,
             'ciTypes'       => CiType::cases(),
             'ciStatuses'    => CiStatus::cases(),
+            'positions'     => $positions,
         ]);
     }
 
@@ -60,6 +63,7 @@ final readonly class CmdbController
         $relationships = $this->cmdbService->getCiRelationships($id);
         $allCis        = $this->cmdbService->getAllCis();
         $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, 5);
+        $positions     = $this->cmdbService->getAllOrgPositions();
 
         View::render('cmdb/show', [
             'ci'            => $ci,
@@ -68,6 +72,28 @@ final readonly class CmdbController
             'recentTickets' => $recentTickets,
             'relationTypes' => CiRelationType::cases(),
             'ciStatuses'    => CiStatus::cases(),
+            'positions'     => $positions,
+        ]);
+    }
+
+    public function edit(Request $request, string $id): void
+    {
+        $id = (int) $id;
+        $ci = $this->cmdbService->getCiById($id);
+
+        if ($ci === null) {
+            Session::flash('error', 'Configuration Item nicht gefunden.');
+            Response::redirect('/cmdb');
+            return;
+        }
+
+        $positions = $this->cmdbService->getAllOrgPositions();
+
+        View::render('cmdb/edit', [
+            'ci'         => $ci,
+            'ciTypes'    => CiType::cases(),
+            'ciStatuses' => CiStatus::cases(),
+            'positions'  => $positions,
         ]);
     }
 
@@ -91,17 +117,24 @@ final readonly class CmdbController
                 }
             }
 
+            $boPosId = $request->input('business_owner_position_id') ? (int) $request->input('business_owner_position_id') : null;
+            $toPosId = $request->input('technical_owner_position_id') ? (int) $request->input('technical_owner_position_id') : null;
+            $amPosId = $request->input('access_manager_position_id') ? (int) $request->input('access_manager_position_id') : null;
+
             $dto = new CreateConfigurationItemDto(
-                ciNumber:    trim((string) $request->input('ci_number', '')),
-                name:        trim((string) $request->input('name', '')),
-                type:        $type,
-                status:      $status,
-                ownerId:     $request->input('owner_id') ? (int) $request->input('owner_id') : null,
-                location:    trim((string) $request->input('location', '')) ?: null,
-                ipAddress:   trim((string) $request->input('ip_address', '')) ?: null,
-                attributes:  $attrs,
-                assetTag:    trim((string) $request->input('asset_tag', '')) ?: null,
-                barcodeData: trim((string) $request->input('barcode_data', '')) ?: null,
+                ciNumber:                 trim((string) $request->input('ci_number', '')),
+                name:                     trim((string) $request->input('name', '')),
+                type:                     $type,
+                status:                   $status,
+                ownerId:                  $request->input('owner_id') ? (int) $request->input('owner_id') : null,
+                location:                 trim((string) $request->input('location', '')) ?: null,
+                ipAddress:                trim((string) $request->input('ip_address', '')) ?: null,
+                attributes:               $attrs,
+                assetTag:                 trim((string) $request->input('asset_tag', '')) ?: null,
+                barcodeData:              trim((string) $request->input('barcode_data', '')) ?: null,
+                businessOwnerPositionId:  $boPosId,
+                technicalOwnerPositionId: $toPosId,
+                accessManagerPositionId:  $amPosId,
             );
 
             $ci = $this->cmdbService->createCi($dto, $userId);
@@ -111,6 +144,58 @@ final readonly class CmdbController
             Session::flash('error', $e->getMessage());
             Response::redirect('/cmdb');
         }
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        $ciId   = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $typeStr = (string) $request->input('type', '');
+            $type = CiType::tryFrom($typeStr) ?? CiType::SERVER;
+
+            $statusStr = (string) $request->input('status', 'operational');
+            $status = CiStatus::tryFrom($statusStr) ?? CiStatus::OPERATIONAL;
+
+            $attrsRaw = trim((string) $request->input('attributes', ''));
+            $attrs = null;
+            if ($attrsRaw !== '') {
+                $decoded = json_decode($attrsRaw, true);
+                if (is_array($decoded)) {
+                    $attrs = $decoded;
+                }
+            }
+
+            $boPosId = $request->input('business_owner_position_id') ? (int) $request->input('business_owner_position_id') : null;
+            $toPosId = $request->input('technical_owner_position_id') ? (int) $request->input('technical_owner_position_id') : null;
+            $amPosId = $request->input('access_manager_position_id') ? (int) $request->input('access_manager_position_id') : null;
+
+            $dto = new UpdateConfigurationItemDto(
+                id:                        $ciId,
+                ciNumber:                  trim((string) $request->input('ci_number', '')),
+                name:                      trim((string) $request->input('name', '')),
+                type:                      $type,
+                status:                    $status,
+                location:                  trim((string) $request->input('location', '')) ?: null,
+                ipAddress:                 trim((string) $request->input('ip_address', '')) ?: null,
+                attributes:                $attrs,
+                assetTag:                  trim((string) $request->input('asset_tag', '')) ?: null,
+                barcodeData:               trim((string) $request->input('barcode_data', '')) ?: null,
+                businessOwnerPositionId:   $boPosId,
+                technicalOwnerPositionId:  $toPosId,
+                accessManagerPositionId:   $amPosId,
+            );
+
+            $this->cmdbService->updateCi($dto, $userId);
+            Session::flash('success', "Configuration Item {$dto->ciNumber} erfolgreich aktualisiert.");
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Session::flash('error', 'Fehler beim Aktualisieren: ' . $e->getMessage());
+        }
+
+        Response::redirect("/cmdb/{$ciId}");
     }
 
     public function updateStatus(Request $request, string $id): void
@@ -281,16 +366,25 @@ final readonly class CmdbController
         }
 
         Response::jsonSuccess([
-            'id'         => $ci->id,
-            'ci_number'  => $ci->ciNumber,
-            'name'       => $ci->name,
-            'type'       => $ci->type->value,
-            'owner_id'   => $ci->ownerId,
-            'owner_name' => $ci->ownerName,
-            'location'   => $ci->location,
-            'ip_address' => $ci->ipAddress,
-            'asset_tag'  => $ci->assetTag,
-            'attributes' => $ci->attributes,
+            'id'                             => $ci->id,
+            'ci_number'                      => $ci->ciNumber,
+            'name'                           => $ci->name,
+            'type'                           => $ci->type->value,
+            'owner_id'                       => $ci->ownerId,
+            'owner_name'                     => $ci->ownerName,
+            'business_owner_position_id'     => $ci->businessOwnerPositionId,
+            'business_owner_position_name'   => $ci->businessOwnerPositionName,
+            'technical_owner_position_id'    => $ci->technicalOwnerPositionId,
+            'technical_owner_position_name'  => $ci->technicalOwnerPositionName,
+            'access_manager_position_id'     => $ci->accessManagerPositionId,
+            'access_manager_position_name'   => $ci->accessManagerPositionName,
+            'fachverantwortlicher'           => $ci->getFachverantwortlicherLabel(),
+            'technischer_verantwortlicher'   => $ci->getTechnischerVerantwortlicherLabel(),
+            'berechtigungsmanager'           => $ci->getBerechtigungsmanagerLabel(),
+            'location'                       => $ci->location,
+            'ip_address'                     => $ci->ipAddress,
+            'asset_tag'                      => $ci->assetTag,
+            'attributes'                     => $ci->attributes,
         ]);
     }
 }

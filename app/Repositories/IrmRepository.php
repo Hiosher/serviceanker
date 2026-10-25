@@ -942,15 +942,17 @@ class IrmRepository
     {
         $stmt = $this->pdo->prepare("
             INSERT INTO irm_certification_campaigns
-                (name, ci_id, reviewer_id, deadline, status, created_at)
+                (name, ci_id, reviewer_id, deadline, status, campaign_type, target_snapshot_id, created_at)
             VALUES
-                (:name, :ci_id, :reviewer_id, :deadline, 'active', CURRENT_TIMESTAMP)
+                (:name, :ci_id, :reviewer_id, :deadline, 'active', :campaign_type, :target_snapshot_id, CURRENT_TIMESTAMP)
         ");
         $stmt->execute([
-            ':name'        => $dto->name,
-            ':ci_id'       => $dto->ciId,
-            ':reviewer_id' => $dto->reviewerId,
-            ':deadline'    => $dto->deadline,
+            ':name'               => $dto->name,
+            ':ci_id'              => $dto->ciId,
+            ':reviewer_id'        => $dto->reviewerId,
+            ':deadline'           => $dto->deadline,
+            ':campaign_type'      => $dto->campaignType->value,
+            ':target_snapshot_id' => $dto->targetSnapshotId,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -960,13 +962,19 @@ class IrmRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT c.*, ci.name AS ci_name, u.first_name AS reviewer_first_name, u.last_name AS reviewer_last_name,
+                   snap.name AS target_snapshot_name,
                    COUNT(ci_item.id) AS total_items,
                    SUM(CASE WHEN ci_item.decision = 'pending' THEN 1 ELSE 0 END) AS pending_items,
-                   SUM(CASE WHEN ci_item.decision = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_items,
-                   SUM(CASE WHEN ci_item.decision = 'revoked' THEN 1 ELSE 0 END) AS revoked_items
+                   SUM(CASE WHEN ci_item.decision IN ('confirmed', 'regularized') THEN 1 ELSE 0 END) AS confirmed_items,
+                   SUM(CASE WHEN ci_item.decision = 'revoked' THEN 1 ELSE 0 END) AS revoked_items,
+                   SUM(CASE WHEN ci_item.delta_status = 'unauthorized' THEN 1 ELSE 0 END) AS unauthorized_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'orphan' THEN 1 ELSE 0 END) AS orphan_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'missing' THEN 1 ELSE 0 END) AS missing_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'conform' THEN 1 ELSE 0 END) AS conform_count
             FROM irm_certification_campaigns c
             JOIN configuration_items ci ON c.ci_id = ci.id
             JOIN users u ON c.reviewer_id = u.id
+            LEFT JOIN irm_target_system_snapshots snap ON c.target_snapshot_id = snap.id
             LEFT JOIN irm_certification_items ci_item ON c.id = ci_item.campaign_id
             WHERE c.id = :id
             GROUP BY c.id
@@ -985,13 +993,19 @@ class IrmRepository
     {
         $sql = "
             SELECT c.*, ci.name AS ci_name, u.first_name AS reviewer_first_name, u.last_name AS reviewer_last_name,
+                   snap.name AS target_snapshot_name,
                    COUNT(ci_item.id) AS total_items,
                    SUM(CASE WHEN ci_item.decision = 'pending' THEN 1 ELSE 0 END) AS pending_items,
-                   SUM(CASE WHEN ci_item.decision = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_items,
-                   SUM(CASE WHEN ci_item.decision = 'revoked' THEN 1 ELSE 0 END) AS revoked_items
+                   SUM(CASE WHEN ci_item.decision IN ('confirmed', 'regularized') THEN 1 ELSE 0 END) AS confirmed_items,
+                   SUM(CASE WHEN ci_item.decision = 'revoked' THEN 1 ELSE 0 END) AS revoked_items,
+                   SUM(CASE WHEN ci_item.delta_status = 'unauthorized' THEN 1 ELSE 0 END) AS unauthorized_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'orphan' THEN 1 ELSE 0 END) AS orphan_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'missing' THEN 1 ELSE 0 END) AS missing_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'conform' THEN 1 ELSE 0 END) AS conform_count
             FROM irm_certification_campaigns c
             JOIN configuration_items ci ON c.ci_id = ci.id
             JOIN users u ON c.reviewer_id = u.id
+            LEFT JOIN irm_target_system_snapshots snap ON c.target_snapshot_id = snap.id
             LEFT JOIN irm_certification_items ci_item ON c.id = ci_item.campaign_id
         ";
         $params = [];
@@ -1015,13 +1029,19 @@ class IrmRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT c.*, ci.name AS ci_name, u.first_name AS reviewer_first_name, u.last_name AS reviewer_last_name,
+                   snap.name AS target_snapshot_name,
                    COUNT(ci_item.id) AS total_items,
                    SUM(CASE WHEN ci_item.decision = 'pending' THEN 1 ELSE 0 END) AS pending_items,
-                   SUM(CASE WHEN ci_item.decision = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_items,
-                   SUM(CASE WHEN ci_item.decision = 'revoked' THEN 1 ELSE 0 END) AS revoked_items
+                   SUM(CASE WHEN ci_item.decision IN ('confirmed', 'regularized') THEN 1 ELSE 0 END) AS confirmed_items,
+                   SUM(CASE WHEN ci_item.decision = 'revoked' THEN 1 ELSE 0 END) AS revoked_items,
+                   SUM(CASE WHEN ci_item.delta_status = 'unauthorized' THEN 1 ELSE 0 END) AS unauthorized_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'orphan' THEN 1 ELSE 0 END) AS orphan_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'missing' THEN 1 ELSE 0 END) AS missing_count,
+                   SUM(CASE WHEN ci_item.delta_status = 'conform' THEN 1 ELSE 0 END) AS conform_count
             FROM irm_certification_campaigns c
             JOIN configuration_items ci ON c.ci_id = ci.id
             JOIN users u ON c.reviewer_id = u.id
+            LEFT JOIN irm_target_system_snapshots snap ON c.target_snapshot_id = snap.id
             LEFT JOIN irm_certification_items ci_item ON c.id = ci_item.campaign_id
             WHERE c.reviewer_id = :reviewer_id
             GROUP BY c.id
@@ -1033,15 +1053,40 @@ class IrmRepository
         return array_map(static fn(array $r) => IrmCertificationCampaign::fromDatabaseRow($r), $rows);
     }
 
-    public function insertCertificationItem(int $campaignId, int $userEntitlementId): int
-    {
+    public function insertCertificationItem(
+        int $campaignId,
+        ?int $userEntitlementId = null,
+        \App\Enums\IrmDeltaStatus $deltaStatus = \App\Enums\IrmDeltaStatus::CONFORM,
+        ?int $snapshotItemId = null,
+        ?string $targetUserIdentifier = null,
+        ?string $targetEntitlementIdentifier = null,
+        ?string $targetAccountName = null,
+        ?int $userId = null,
+        ?int $entitlementId = null,
+    ): int {
         $stmt = $this->pdo->prepare("
-            INSERT INTO irm_certification_items (campaign_id, user_entitlement_id, decision)
-            VALUES (:campaign_id, :user_entitlement_id, 'pending')
+            INSERT INTO irm_certification_items (
+                campaign_id, user_entitlement_id, decision,
+                delta_status, snapshot_item_id, target_user_identifier,
+                target_entitlement_identifier, target_account_name,
+                user_id, entitlement_id
+            ) VALUES (
+                :campaign_id, :user_entitlement_id, 'pending',
+                :delta_status, :snapshot_item_id, :target_user_identifier,
+                :target_entitlement_identifier, :target_account_name,
+                :user_id, :entitlement_id
+            )
         ");
         $stmt->execute([
-            ':campaign_id'         => $campaignId,
-            ':user_entitlement_id' => $userEntitlementId,
+            ':campaign_id'                  => $campaignId,
+            ':user_entitlement_id'          => $userEntitlementId,
+            ':delta_status'                 => $deltaStatus->value,
+            ':snapshot_item_id'             => $snapshotItemId,
+            ':target_user_identifier'       => $targetUserIdentifier,
+            ':target_entitlement_identifier'=> $targetEntitlementIdentifier,
+            ':target_account_name'          => $targetAccountName,
+            ':user_id'                      => $userId,
+            ':entitlement_id'               => $entitlementId,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -1054,19 +1099,33 @@ class IrmRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT ci_item.*,
-                   u.id AS user_id, u.first_name, u.last_name, u.email AS user_email,
-                   e.name AS entitlement_name, e.identifier AS entitlement_identifier, e.risk_level,
+                   COALESCE(u.id, ci_item.user_id) AS user_id,
+                   COALESCE(u.first_name, '') AS first_name,
+                   COALESCE(u.last_name, '') AS last_name,
+                   COALESCE(u.email, ci_item.target_user_identifier) AS user_email,
+                   COALESCE(e.name, ci_item.target_entitlement_identifier) AS entitlement_name,
+                   COALESCE(e.identifier, ci_item.target_entitlement_identifier) AS entitlement_identifier,
+                   e.risk_level,
                    ue.assignment_type, ue.valid_from, ue.valid_until,
                    pos.name AS source_position_name,
                    decider.first_name AS decider_first_name, decider.last_name AS decider_last_name
             FROM irm_certification_items ci_item
-            JOIN irm_user_entitlements ue ON ci_item.user_entitlement_id = ue.id
-            JOIN users u ON ue.user_id = u.id
-            JOIN irm_entitlements e ON ue.entitlement_id = e.id
+            LEFT JOIN irm_user_entitlements ue ON ci_item.user_entitlement_id = ue.id
+            LEFT JOIN users u ON COALESCE(ue.user_id, ci_item.user_id) = u.id
+            LEFT JOIN irm_entitlements e ON COALESCE(ue.entitlement_id, ci_item.entitlement_id) = e.id
             LEFT JOIN org_positions pos ON ue.source_position_id = pos.id
             LEFT JOIN users decider ON ci_item.decided_by = decider.id
             WHERE ci_item.campaign_id = :campaign_id
-            ORDER BY ue.assignment_type DESC, u.last_name ASC, e.name ASC
+            ORDER BY 
+                CASE ci_item.delta_status 
+                    WHEN 'unauthorized' THEN 1 
+                    WHEN 'orphan' THEN 2 
+                    WHEN 'missing' THEN 3 
+                    ELSE 4 
+                END ASC,
+                COALESCE(ue.assignment_type, 'direct_exception') DESC,
+                u.last_name ASC,
+                ci_item.id ASC
         ");
         $stmt->execute([':campaign_id' => $campaignId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -1078,15 +1137,20 @@ class IrmRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT ci_item.*,
-                   u.id AS user_id, u.first_name, u.last_name, u.email AS user_email,
-                   e.name AS entitlement_name, e.identifier AS entitlement_identifier, e.risk_level,
+                   COALESCE(u.id, ci_item.user_id) AS user_id,
+                   COALESCE(u.first_name, '') AS first_name,
+                   COALESCE(u.last_name, '') AS last_name,
+                   COALESCE(u.email, ci_item.target_user_identifier) AS user_email,
+                   COALESCE(e.name, ci_item.target_entitlement_identifier) AS entitlement_name,
+                   COALESCE(e.identifier, ci_item.target_entitlement_identifier) AS entitlement_identifier,
+                   e.risk_level,
                    ue.assignment_type, ue.valid_from, ue.valid_until,
                    pos.name AS source_position_name,
                    decider.first_name AS decider_first_name, decider.last_name AS decider_last_name
             FROM irm_certification_items ci_item
-            JOIN irm_user_entitlements ue ON ci_item.user_entitlement_id = ue.id
-            JOIN users u ON ue.user_id = u.id
-            JOIN irm_entitlements e ON ue.entitlement_id = e.id
+            LEFT JOIN irm_user_entitlements ue ON ci_item.user_entitlement_id = ue.id
+            LEFT JOIN users u ON COALESCE(ue.user_id, ci_item.user_id) = u.id
+            LEFT JOIN irm_entitlements e ON COALESCE(ue.entitlement_id, ci_item.entitlement_id) = e.id
             LEFT JOIN org_positions pos ON ue.source_position_id = pos.id
             LEFT JOIN users decider ON ci_item.decided_by = decider.id
             WHERE ci_item.id = :item_id
@@ -1096,6 +1160,31 @@ class IrmRepository
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $row ? IrmCertificationItem::fromDatabaseRow($row) : null;
+    }
+
+    public function regularizeCertificationItem(
+        int $itemId,
+        int $regularizedUserEntitlementId,
+        int $decidedByUserId,
+        DateTimeImmutable $decidedAt,
+        ?string $comment = null,
+    ): void {
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_certification_items
+            SET decision = 'regularized',
+                regularized_user_entitlement_id = :regularized_user_entitlement_id,
+                comment = :comment,
+                decided_by = :decided_by,
+                decided_at = :decided_at
+            WHERE id = :id
+        ");
+        $stmt->execute([
+            ':id'                             => $itemId,
+            ':regularized_user_entitlement_id'=> $regularizedUserEntitlementId,
+            ':comment'                        => $comment,
+            ':decided_by'                     => $decidedByUserId,
+            ':decided_at'                     => $decidedAt->format('Y-m-d H:i:s'),
+        ]);
     }
 
     public function decideCertificationItem(

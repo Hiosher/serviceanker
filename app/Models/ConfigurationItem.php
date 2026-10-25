@@ -33,6 +33,15 @@ final readonly class ConfigurationItem
         public ?int $accessManagerId = null,
         public ?string $businessOwnerName = null,
         public ?string $accessManagerName = null,
+        public ?int $businessOwnerPositionId = null,
+        public ?string $businessOwnerPositionName = null,
+        public ?string $businessOwnerPositionCode = null,
+        public ?int $technicalOwnerPositionId = null,
+        public ?string $technicalOwnerPositionName = null,
+        public ?string $technicalOwnerPositionCode = null,
+        public ?int $accessManagerPositionId = null,
+        public ?string $accessManagerPositionName = null,
+        public ?string $accessManagerPositionCode = null,
     ) {}
 
     /**
@@ -94,6 +103,39 @@ final readonly class ConfigurationItem
             accessManagerId: isset($data['access_manager_id']) && $data['access_manager_id'] !== null ? (int) $data['access_manager_id'] : null,
             businessOwnerName: $businessOwnerName,
             accessManagerName: $accessManagerName,
+            businessOwnerPositionId: isset($data['business_owner_position_id']) && $data['business_owner_position_id'] !== null ? (int) $data['business_owner_position_id'] : null,
+            businessOwnerPositionName: isset($data['business_owner_position_name']) && $data['business_owner_position_name'] !== null ? (string) $data['business_owner_position_name'] : null,
+            businessOwnerPositionCode: isset($data['business_owner_position_code']) && $data['business_owner_position_code'] !== null ? (string) $data['business_owner_position_code'] : null,
+            technicalOwnerPositionId: isset($data['technical_owner_position_id']) && $data['technical_owner_position_id'] !== null ? (int) $data['technical_owner_position_id'] : null,
+            technicalOwnerPositionName: isset($data['technical_owner_position_name']) && $data['technical_owner_position_name'] !== null ? (string) $data['technical_owner_position_name'] : null,
+            technicalOwnerPositionCode: isset($data['technical_owner_position_code']) && $data['technical_owner_position_code'] !== null ? (string) $data['technical_owner_position_code'] : null,
+            accessManagerPositionId: isset($data['access_manager_position_id']) && $data['access_manager_position_id'] !== null ? (int) $data['access_manager_position_id'] : null,
+            accessManagerPositionName: isset($data['access_manager_position_name']) && $data['access_manager_position_name'] !== null ? (string) $data['access_manager_position_name'] : null,
+            accessManagerPositionCode: isset($data['access_manager_position_code']) && $data['access_manager_position_code'] !== null ? (string) $data['access_manager_position_code'] : null,
         );
+    }
+
+    public function getFachverantwortlicherLabel(): string
+    {
+        if (!empty($this->businessOwnerPositionName)) {
+            return $this->businessOwnerPositionName . (!empty($this->businessOwnerPositionCode) ? " ({$this->businessOwnerPositionCode})" : '');
+        }
+        return $this->businessOwnerName ?? $this->ownerName ?? '—';
+    }
+
+    public function getTechnischerVerantwortlicherLabel(): string
+    {
+        if (!empty($this->technicalOwnerPositionName)) {
+            return $this->technicalOwnerPositionName . (!empty($this->technicalOwnerPositionCode) ? " ({$this->technicalOwnerPositionCode})" : '');
+        }
+        return $this->ownerName ?? '—';
+    }
+
+    public function getBerechtigungsmanagerLabel(): string
+    {
+        if (!empty($this->accessManagerPositionName)) {
+            return $this->accessManagerPositionName . (!empty($this->accessManagerPositionCode) ? " ({$this->accessManagerPositionCode})" : '');
+        }
+        return $this->accessManagerName ?? '—';
     }
 }

@@ -217,11 +217,25 @@ if (!class_exists('Tests\Unit\MockIrmSeederPdo')) {
                 $this->nextId++;
                 $this->lastInsertId = $this->nextId;
                 $num = $params[':ci_number'] ?? '';
-                $this->cis[$num] = ['id' => $this->nextId, 'bo' => $params[':business_owner_id'] ?? null, 'am' => $params[':access_manager_id'] ?? null];
+                $this->cis[$num] = [
+                    'id'     => $this->nextId,
+                    'bo'     => $params[':business_owner_id'] ?? null,
+                    'am'     => $params[':access_manager_id'] ?? null,
+                    'bo_pos' => $params[':business_owner_position_id'] ?? null,
+                    'to_pos' => $params[':technical_owner_position_id'] ?? null,
+                    'am_pos' => $params[':access_manager_position_id'] ?? null,
+                ];
                 return;
             }
 
             if (str_contains($sql, 'UPDATE `configuration_items`')) {
+                if (isset($params[':num']) && isset($this->cis[$params[':num']])) {
+                    $this->cis[$params[':num']]['bo'] = $params[':bo'] ?? $this->cis[$params[':num']]['bo'];
+                    $this->cis[$params[':num']]['am'] = $params[':am'] ?? $this->cis[$params[':num']]['am'];
+                    $this->cis[$params[':num']]['bo_pos'] = $params[':bo_pos'] ?? null;
+                    $this->cis[$params[':num']]['to_pos'] = $params[':to_pos'] ?? null;
+                    $this->cis[$params[':num']]['am_pos'] = $params[':am_pos'] ?? null;
+                }
                 return;
             }
 
@@ -501,7 +515,17 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
             return 1;
         }
 
-        public function insertCertificationItem(int $campaignId, int $userEntitlementId): int {
+        public function insertCertificationItem(
+            int $campaignId,
+            ?int $userEntitlementId = null,
+            \App\Enums\IrmDeltaStatus $deltaStatus = \App\Enums\IrmDeltaStatus::CONFORM,
+            ?int $snapshotItemId = null,
+            ?string $targetUserIdentifier = null,
+            ?string $targetEntitlementIdentifier = null,
+            ?string $targetAccountName = null,
+            ?int $userId = null,
+            ?int $entitlementId = null,
+        ): int {
             return rand(500, 999);
         }
 
@@ -1773,6 +1797,12 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertSame(10, $stats1['positions'], 'Erster Seeder-Lauf: 10 Stellen angelegt');
         $this->assertSame(7, $stats1['user_positions'], 'Erster Seeder-Lauf: 7 Mitarbeiter-Stellenzuordnungen');
         $this->assertSame(4, $stats1['cis_updated'], 'Erster Seeder-Lauf: 4 CIs angelegt/aktualisiert');
+        $this->assertNotNull($mockPdo->cis['CI-APP-SAP']['bo_pos'] ?? null, 'SAP CI hat Fachverantwortliche Stelle');
+        $this->assertNotNull($mockPdo->cis['CI-APP-SAP']['to_pos'] ?? null, 'SAP CI hat Technische Stelle');
+        $this->assertNotNull($mockPdo->cis['CI-APP-SAP']['am_pos'] ?? null, 'SAP CI hat Berechtigungsmanager Stelle');
+        $this->assertNotNull($mockPdo->cis['CI-SRV-001']['bo_pos'] ?? null, 'Bestehendes CI-SRV-001 hat Fachverantwortliche Stelle');
+        $this->assertNotNull($mockPdo->cis['CI-SRV-001']['to_pos'] ?? null, 'Bestehendes CI-SRV-001 hat Technische Stelle');
+        $this->assertNotNull($mockPdo->cis['CI-SRV-001']['am_pos'] ?? null, 'Bestehendes CI-SRV-001 hat Berechtigungsmanager Stelle');
         $this->assertSame(11, $stats1['entitlements'], 'Erster Seeder-Lauf: 11 Berechtigungen (SAP, AD, Jira, HR)');
         $this->assertSame(41, $stats1['position_entitlements'], 'Erster Seeder-Lauf: 41 Soll-Berechtigungen in der Matrix');
         $this->assertSame(15, $stats1['user_entitlements'], 'Erster Seeder-Lauf: 15 Ist-Berechtigungen (inkl. Sonderrechte)');

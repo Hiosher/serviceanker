@@ -12,17 +12,22 @@ use App\DTOs\CreateOrgPositionDto;
 use App\DTOs\DecideCertificationItemDto;
 use App\DTOs\IrmDeltaResultDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\RegularizeCertificationItemDto;
 use App\DTOs\RequestEntitlementDto;
 use App\DTOs\UpdateIrmEntitlementDto;
 use App\DTOs\UpdateOrgPositionDto;
 use App\Enums\ApprovalStatus;
+use App\Enums\Impact;
 use App\Enums\IrmAssignmentType;
+use App\Enums\IrmCampaignType;
 use App\Enums\IrmDecision;
+use App\Enums\IrmDeltaStatus;
 use App\Enums\IrmEntitlementStatus;
 use App\Enums\IrmQueueAction;
 use App\Enums\IrmQueueStatus;
 use App\Enums\Priority;
 use App\Enums\TicketType;
+use App\Enums\Urgency;
 use App\Events\ApprovalRequestedEvent;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
@@ -33,6 +38,7 @@ use App\Models\IrmEntitlement;
 use App\Models\OrgPosition;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmRepository;
+use App\Repositories\IrmTargetSystemRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use DateTimeImmutable;
@@ -50,7 +56,26 @@ final readonly class IrmService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         private ?EventDispatcher $eventDispatcher = null,
+        private ?IrmTargetSystemService $targetSystemService = null,
     ) {}
+
+    public function getTargetSystemService(): IrmTargetSystemService
+    {
+        if ($this->targetSystemService !== null) {
+            return $this->targetSystemService;
+        }
+
+        $targetRepo = new IrmTargetSystemRepository($this->pdo);
+        return new IrmTargetSystemService(
+            pdo:              $this->pdo,
+            targetSystemRepo: $targetRepo,
+            irmRepo:          $this->irmRepository,
+            cmdbRepo:         $this->cmdbRepository,
+            userRepo:         $this->userRepository,
+            auditLogger:      $this->auditLogger,
+            clock:            $this->clock,
+        );
+    }
 
     // =========================================================================
     // 1. Organisatorische Stellen (org_positions)
@@ -1264,7 +1289,66 @@ final readonly class IrmService
             throw new ValidationException('Bitte einen aussagekräftigen Namen für die Kampagne angeben.');
         }
 
-        // Aktive Berechtigungen für dieses CI ermitteln
+        if ($dto->campaignType === IrmCampaignType::SOLL_IST) {
+            if ($dto->targetSnapshotId === null || $dto->targetSnapshotId <= 0) {
+                throw new ValidationException('Für eine Soll-Ist Rezertifizierung muss ein Zielsystem-Snapshot ausgewählt werden.');
+            }
+
+            $reconciledItems = $this->getTargetSystemService()->reconcileSollIst($dto->ciId, $dto->targetSnapshotId);
+            if (empty($reconciledItems)) {
+                throw new ValidationException("Für den ausgewählten Snapshot existieren weder Soll- noch Ist-Berechtigungen zum Abgleich.");
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                $campaignId = $this->irmRepository->insertCampaign($dto);
+
+                foreach ($reconciledItems as $rec) {
+                    $this->irmRepository->insertCertificationItem(
+                        campaignId:                   $campaignId,
+                        userEntitlementId:            $rec['user_entitlement_id'],
+                        deltaStatus:                  $rec['delta_status'],
+                        snapshotItemId:               $rec['snapshot_item_id'],
+                        targetUserIdentifier:         $rec['target_user_identifier'],
+                        targetEntitlementIdentifier:  $rec['target_entitlement_identifier'],
+                        targetAccountName:            $rec['target_account_name'],
+                        userId:                       $rec['user_id'],
+                        entitlementId:                $rec['entitlement_id'],
+                    );
+                }
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId,
+                    entityType:  'irm_certification_campaign',
+                    entityId:    $campaignId,
+                    action:      'irm_soll_ist_campaign_created',
+                    oldValues:   null,
+                    newValues:   [
+                        'name'               => $name,
+                        'ci_id'              => $dto->ciId,
+                        'reviewer_id'        => $dto->reviewerId,
+                        'deadline'           => $dto->deadline,
+                        'campaign_type'      => $dto->campaignType->value,
+                        'target_snapshot_id' => $dto->targetSnapshotId,
+                        'item_count'         => count($reconciledItems),
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ));
+
+                $this->pdo->commit();
+
+                return $this->irmRepository->findCampaignById($campaignId)
+                    ?? throw new NotFoundException("Kampagne #{$campaignId} konnte nicht geladen werden.");
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        }
+
+        // Standard: Soll-Soll Rezertifizierung (Interne Dokumentation)
         $activeEntitlements = $this->irmRepository->findActiveUserEntitlementsByCi($dto->ciId);
         if (empty($activeEntitlements)) {
             throw new ValidationException("Für das CI '{$ci->name}' existieren aktuell keine aktiven Berechtigungen zur Rezertifizierung.");
@@ -1275,7 +1359,13 @@ final readonly class IrmService
             $campaignId = $this->irmRepository->insertCampaign($dto);
 
             foreach ($activeEntitlements as $ue) {
-                $this->irmRepository->insertCertificationItem($campaignId, $ue->id);
+                $this->irmRepository->insertCertificationItem(
+                    campaignId:        $campaignId,
+                    userEntitlementId: $ue->id,
+                    deltaStatus:       IrmDeltaStatus::CONFORM,
+                    userId:            $ue->userId,
+                    entitlementId:     $ue->entitlementId,
+                );
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -1335,39 +1425,121 @@ final readonly class IrmService
                 decidedAt:       $now,
             );
 
-            $ue = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
-            if ($ue !== null) {
-                if ($dto->decision === IrmDecision::CONFIRMED) {
-                    $this->irmRepository->certifyUserEntitlement($ue->id, $dto->reviewerId, $now);
+            // 1. Bekannte Zuweisung in ServiceAnker (irm_user_entitlements)
+            if ($item->userEntitlementId !== null) {
+                $ue = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
+                if ($ue !== null) {
+                    if ($dto->decision === IrmDecision::CONFIRMED) {
+                        $this->irmRepository->certifyUserEntitlement($ue->id, $dto->reviewerId, $now);
 
-                    $this->auditLogger->record(new RecordAuditLogDto(
-                        actorUserId: $dto->reviewerId,
-                        entityType:  'irm_user_entitlement',
-                        entityId:    $ue->id,
-                        action:      'irm_access_review_confirmed',
-                        oldValues:   ['decision' => 'pending'],
-                        newValues:   [
-                            'decision'    => 'confirmed',
-                            'campaign_id' => $dto->campaignId,
-                            'comment'     => $dto->comment,
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $dto->reviewerId,
+                            entityType:  'irm_user_entitlement',
+                            entityId:    $ue->id,
+                            action:      'irm_access_review_confirmed',
+                            oldValues:   ['decision' => 'pending'],
+                            newValues:   [
+                                'decision'    => 'confirmed',
+                                'campaign_id' => $dto->campaignId,
+                                'comment'     => $dto->comment,
+                            ],
+                            ipAddress:   $dto->ipAddress,
+                            userAgent:   $dto->userAgent,
+                        ));
+                    } elseif ($dto->decision === IrmDecision::REVOKED) {
+                        $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
+                        $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $dto->reviewerId,
+                            entityType:  'irm_user_entitlement',
+                            entityId:    $ue->id,
+                            action:      'irm_access_review_revoked',
+                            oldValues:   ['status' => $ue->status->value],
+                            newValues:   [
+                                'status'      => IrmEntitlementStatus::PENDING_REVOCATION->value,
+                                'campaign_id' => $dto->campaignId,
+                                'comment'     => $dto->comment,
+                            ],
+                            ipAddress:   $dto->ipAddress,
+                            userAgent:   $dto->userAgent,
+                        ));
+                    }
+                }
+            } else {
+                // 2. Soll-Ist Abweichung ohne vorheriges irm_user_entitlements (z. B. unberechtigtes Recht oder verwaistes Konto)
+                if ($dto->decision === IrmDecision::REVOKED) {
+                    $ci = $this->cmdbRepository->findById($campaign->ciId);
+                    $targetUser = $item->userName ?: ($item->targetUserIdentifier ?? 'Unbekanntes Konto');
+                    $targetEnt = $item->entitlementName ?: ($item->targetEntitlementIdentifier ?? 'Unbekannte Berechtigung');
+
+                    $title = sprintf(
+                        "[IRM Soll-Ist Entzug] %s: %s in %s",
+                        $item->deltaStatus === IrmDeltaStatus::ORPHAN ? 'Verwaistes Konto bereinigen' : 'Unberechtigte Berechtigung entziehen',
+                        $targetUser,
+                        $ci?->name ?? 'Anwendung'
+                    );
+
+                    $desc = sprintf(
+                        "Im Rahmen der Soll-Ist Rezertifizierung '%s' wurde für folgenden Eintrag der Entzug angeordnet:\n\n" .
+                        "- Abweichung: %s\n" .
+                        "- Benutzer/Konto: %s (%s)\n" .
+                        "- Berechtigung: %s (%s)\n" .
+                        "- Anwendung (CI): %s\n" .
+                        "- Begründung / Notiz des Prüfers: %s\n\n" .
+                        "Handlungsanweisung:\n" .
+                        "Bitte diese Berechtigung bzw. dieses Konto im Zielsystem manuell entfernen und dieses Ticket anschließend schließen.",
+                        $campaign->name,
+                        $item->deltaStatus->label(),
+                        $targetUser,
+                        $item->userEmail ?? $item->targetUserIdentifier ?? '–',
+                        $targetEnt,
+                        $item->entitlementIdentifier ?? $item->targetEntitlementIdentifier ?? '–',
+                        $ci?->name ?? '–',
+                        $dto->comment ?? 'Keine Notiz'
+                    );
+
+                    $assignedAgent = $ci?->accessManagerId ?? $ci?->ownerId ?? $dto->reviewerId;
+                    $tempNumber = 'REQ-TMP-' . bin2hex(random_bytes(6));
+
+                    $ticketId = $this->ticketRepository->insertTicket(
+                        ticketNumber:    $tempNumber,
+                        type:            TicketType::SERVICE_REQUEST,
+                        catalogItemId:   null,
+                        requesterId:     $item->userId ?? $dto->reviewerId,
+                        assignedAgentId: $assignedAgent,
+                        title:           $title,
+                        description:     $desc,
+                        category:        'Zugriff & Identität',
+                        status:          \App\Enums\TicketStatus::NEW,
+                        impact:          Impact::LOW,
+                        urgency:         Urgency::MEDIUM,
+                        priority:        Priority::P3_MEDIUM,
+                        customFields:    [
+                            'campaign_id'      => $dto->campaignId,
+                            'cert_item_id'     => $item->id,
+                            'delta_status'     => $item->deltaStatus->value,
+                            'ci_id'            => $campaign->ciId,
                         ],
-                        ipAddress:   $dto->ipAddress,
-                        userAgent:   $dto->userAgent,
-                    ));
-                } elseif ($dto->decision === IrmDecision::REVOKED) {
-                    $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
-                    $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        nowUtc:          $now,
+                        serviceCenterId: 1,
+                    );
+
+                    $realNumber = sprintf('REQ-%s-%04d', $now->format('Y'), $ticketId);
+                    $this->ticketRepository->updateTicketNumber($ticketId, $realNumber);
 
                     $this->auditLogger->record(new RecordAuditLogDto(
                         actorUserId: $dto->reviewerId,
-                        entityType:  'irm_user_entitlement',
-                        entityId:    $ue->id,
-                        action:      'irm_access_review_revoked',
-                        oldValues:   ['status' => $ue->status->value],
+                        entityType:  'irm_certification_item',
+                        entityId:    $item->id,
+                        action:      'irm_soll_ist_revocation_ticket_created',
+                        oldValues:   null,
                         newValues:   [
-                            'status'      => IrmEntitlementStatus::PENDING_REVOCATION->value,
-                            'campaign_id' => $dto->campaignId,
-                            'comment'     => $dto->comment,
+                            'campaign_id'   => $dto->campaignId,
+                            'ticket_id'     => $ticketId,
+                            'ticket_number' => $realNumber,
+                            'delta_status'  => $item->deltaStatus->value,
+                            'comment'       => $dto->comment,
                         ],
                         ipAddress:   $dto->ipAddress,
                         userAgent:   $dto->userAgent,
@@ -1376,6 +1548,99 @@ final readonly class IrmService
             }
 
             // Prüfen, ob alle Items entschieden sind -> Kampagne abschließen
+            $this->irmRepository->checkAndUpdateCampaignCompletion($dto->campaignId);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Legitimiert eine unberechtigte Ist-Berechtigung (Regularisierung als direct_exception).
+     */
+    public function regularizeCertificationItem(RegularizeCertificationItemDto $dto): void
+    {
+        $campaign = $this->irmRepository->findCampaignById($dto->campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$dto->campaignId} nicht gefunden.");
+        }
+
+        $item = $this->irmRepository->findCertificationItemById($dto->itemId);
+        if ($item === null || $item->campaignId !== $dto->campaignId) {
+            throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
+        }
+
+        if ($item->userId === null) {
+            throw new ValidationException('Dieses Zielsystem-Konto ist keinem Benutzer in ServiceAnker zugeordnet. Bitte zuerst die Zuordnung herstellen.');
+        }
+
+        if ($item->entitlementId === null) {
+            throw new ValidationException('Die Berechtigung konnte im ServiceAnker-Katalog nicht gefunden werden. Bitte zuerst das Entitlement im CI anlegen.');
+        }
+
+        $justification = trim($dto->justification);
+        if ($justification === '') {
+            throw new ValidationException('Bitte eine Begründung für die nachträgliche Legitimierung (Ausnahme) angeben.');
+        }
+
+        $now = $this->clock->now();
+
+        $this->pdo->beginTransaction();
+        try {
+            // Direktzuweisung (direct_exception) in irm_user_entitlements anlegen
+            $stmt = $this->pdo->prepare("
+                INSERT INTO irm_user_entitlements (
+                    user_id, entitlement_id, assignment_type,
+                    source_position_id, ticket_id, status,
+                    valid_from, valid_until, last_certified_at,
+                    last_certified_by, created_at, updated_at
+                ) VALUES (
+                    :user_id, :entitlement_id, 'direct_exception',
+                    NULL, NULL, 'active',
+                    CURRENT_DATE, :valid_until, :last_certified_at,
+                    :last_certified_by, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                )
+            ");
+            $stmt->execute([
+                ':user_id'           => $item->userId,
+                ':entitlement_id'    => $item->entitlementId,
+                ':valid_until'       => $dto->validUntil,
+                ':last_certified_at' => $now->format('Y-m-d H:i:s'),
+                ':last_certified_by' => $dto->reviewerId,
+            ]);
+
+            $newUeId = (int) $this->pdo->lastInsertId();
+
+            $this->irmRepository->regularizeCertificationItem(
+                itemId:                       $dto->itemId,
+                regularizedUserEntitlementId: $newUeId,
+                decidedByUserId:              $dto->reviewerId,
+                decidedAt:                    $now,
+                comment:                      $justification,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->reviewerId,
+                entityType:  'irm_certification_item',
+                entityId:    $item->id,
+                action:      'irm_access_review_regularized',
+                oldValues:   ['delta_status' => $item->deltaStatus->value],
+                newValues:   [
+                    'campaign_id'         => $dto->campaignId,
+                    'user_id'             => $item->userId,
+                    'entitlement_id'      => $item->entitlementId,
+                    'user_entitlement_id' => $newUeId,
+                    'valid_until'         => $dto->validUntil,
+                    'justification'       => $justification,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
             $this->irmRepository->checkAndUpdateCampaignCompletion($dto->campaignId);
 
             $this->pdo->commit();

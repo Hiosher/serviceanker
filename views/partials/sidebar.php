@@ -64,7 +64,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </div>
         </details>
 
-        <?php if (\App\Core\Session::hasPermission('irm.positions.manage') || \App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements') || \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.team.view_rights') || \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.catalog.request')): ?>
+        <?php if (\App\Core\Session::hasPermission('irm.positions.manage') || \App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements') || \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.team.view_rights') || \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::hasPermission('irm.target_systems.import')): ?>
             <details class="nav-group" data-nav-id="irm">
                 <summary class="nav-section">
                     <span class="nav-section-title">
@@ -86,6 +86,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements')): ?>
                         <a href="/irm/entitlements" class="nav-link <?= str_starts_with($currentPath, '/irm/entitlements') ? 'active' : '' ?>">Sollkonzepte (CIs)</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('irm.target_systems.import') || \App\Core\Session::hasPermission('irm.admin')): ?>
+                        <a href="/irm/actual-entitlements" class="nav-link <?= str_starts_with($currentPath, '/irm/actual-entitlements') ? 'active' : '' ?>">Ist-Berechtigungen (Import)</a>
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('irm.certification.review')): ?>
                         <a href="/irm/certification" class="nav-link <?= str_starts_with($currentPath, '/irm/certification') ? 'active' : '' ?>">Rezertifizierung</a>

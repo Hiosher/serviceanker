@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTOs\CreateConfigurationItemDto;
+use App\DTOs\UpdateConfigurationItemDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\CiRelationType;
 use App\Enums\CiStatus;
@@ -11,6 +13,7 @@ use App\Enums\KedbStatus;
 use App\Models\CiRelationship;
 use App\Models\ConfigurationItem;
 use App\Models\KnownError;
+use App\Models\OrgPosition;
 use App\Models\TicketApproval;
 use App\Models\TicketAssetLink;
 use DateTimeImmutable;
@@ -31,12 +34,31 @@ class CmdbRepository
     // 1. Configuration Items (CIs)
     // =========================================================================
 
+    private const CI_SELECT_FIELDS = "
+        ci.*,
+        u.first_name, u.last_name, u.email as owner_email,
+        bo_u.first_name AS bo_first_name, bo_u.last_name AS bo_last_name,
+        am_u.first_name AS am_first_name, am_u.last_name AS am_last_name,
+        pos_bo.name AS business_owner_position_name, pos_bo.code AS business_owner_position_code,
+        pos_to.name AS technical_owner_position_name, pos_to.code AS technical_owner_position_code,
+        pos_am.name AS access_manager_position_name, pos_am.code AS access_manager_position_code
+    ";
+
+    private const CI_JOINS = "
+        LEFT JOIN `users` u ON ci.owner_id = u.id
+        LEFT JOIN `users` bo_u ON ci.business_owner_id = bo_u.id
+        LEFT JOIN `users` am_u ON ci.access_manager_id = am_u.id
+        LEFT JOIN `org_positions` pos_bo ON ci.business_owner_position_id = pos_bo.id
+        LEFT JOIN `org_positions` pos_to ON ci.technical_owner_position_id = pos_to.id
+        LEFT JOIN `org_positions` pos_am ON ci.access_manager_position_id = pos_am.id
+    ";
+
     public function findById(int $id): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("
-            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
-            LEFT JOIN `users` u ON ci.owner_id = u.id
+            " . self::CI_JOINS . "
             WHERE ci.id = :id
             LIMIT 1
         ");
@@ -49,9 +71,9 @@ class CmdbRepository
     public function findByCiNumber(string $ciNumber): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("
-            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
-            LEFT JOIN `users` u ON ci.owner_id = u.id
+            " . self::CI_JOINS . "
             WHERE ci.ci_number = :ci_number
             LIMIT 1
         ");
@@ -64,9 +86,9 @@ class CmdbRepository
     public function findByAssetTag(string $assetTag): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("
-            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
-            LEFT JOIN `users` u ON ci.owner_id = u.id
+            " . self::CI_JOINS . "
             WHERE ci.asset_tag = :asset_tag
             LIMIT 1
         ");
@@ -79,9 +101,9 @@ class CmdbRepository
     public function findBySerialNumber(string $serialNumber): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("
-            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
-            LEFT JOIN `users` u ON ci.owner_id = u.id
+            " . self::CI_JOINS . "
             WHERE JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.serial_number')) = :serial1
                OR JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.serial')) = :serial2
             LIMIT 1
@@ -98,9 +120,9 @@ class CmdbRepository
     public function findByMacAddress(string $macAddress): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("
-            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
-            LEFT JOIN `users` u ON ci.owner_id = u.id
+            " . self::CI_JOINS . "
             WHERE JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.mac_address')) = :mac1
                OR JSON_UNQUOTE(JSON_EXTRACT(ci.attributes, '$.mac')) = :mac2
             LIMIT 1
@@ -117,9 +139,9 @@ class CmdbRepository
     public function findByNameOrHost(string $host): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("
-            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
-            LEFT JOIN `users` u ON ci.owner_id = u.id
+            " . self::CI_JOINS . "
             WHERE ci.name = :name
                OR ci.ci_number = :ci_number
                OR ci.asset_tag = :asset_tag
@@ -148,9 +170,9 @@ class CmdbRepository
     public function findPaged(?CiType $type = null, ?CiStatus $status = null, ?string $search = null, int $limit = 500, int $offset = 0): array
     {
         $sql = "
-            SELECT ci.*, u.first_name, u.last_name, u.email as owner_email
+            SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
-            LEFT JOIN `users` u ON ci.owner_id = u.id
+            " . self::CI_JOINS . "
             WHERE 1=1
         ";
         $params = [];
@@ -205,7 +227,7 @@ class CmdbRepository
         ?string $assetTag = null,
         ?string $barcodeData = null,
         ?string $discoverySource = null,
-        ?DateTimeImmutable $lastDiscoverySyncAt = null,
+        ?DateTimeImmutable $lastDiscoverySyncAt = null
     ): int {
         $stmt = $this->pdo->prepare("
             INSERT INTO `configuration_items`
@@ -230,6 +252,294 @@ class CmdbRepository
         ]);
 
         return (int) $this->pdo->lastInsertId();
+    }
+
+    public function insertCiWithPositions(
+        CreateConfigurationItemDto $dto,
+        ?int $resolvedOwnerId = null,
+        ?int $resolvedBusinessOwnerId = null,
+        ?int $resolvedAccessManagerId = null
+    ): int {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `configuration_items`
+                (`ci_number`, `asset_tag`, `barcode_data`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `discovery_source`, `last_discovery_sync_at`, `business_owner_position_id`, `technical_owner_position_id`, `access_manager_position_id`, `business_owner_id`, `access_manager_id`, `created_at`, `updated_at`)
+            VALUES
+                (:ci_number, :asset_tag, :barcode_data, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, NULL, NULL, :business_owner_position_id, :technical_owner_position_id, :access_manager_position_id, :business_owner_id, :access_manager_id, UTC_TIMESTAMP(), UTC_TIMESTAMP())
+        ");
+
+        $stmt->execute([
+            ':ci_number'                   => $dto->ciNumber,
+            ':asset_tag'                   => $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
+            ':barcode_data'                => $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
+            ':name'                        => $dto->name,
+            ':type'                        => $dto->type->value,
+            ':status'                      => $dto->status->value,
+            ':owner_id'                    => $resolvedOwnerId ?? $dto->ownerId,
+            ':location'                    => $dto->location,
+            ':ip_address'                  => $dto->ipAddress,
+            ':attributes'                  => $dto->attributes !== null ? json_encode($dto->attributes, JSON_THROW_ON_ERROR) : null,
+            ':business_owner_position_id'  => $dto->businessOwnerPositionId,
+            ':technical_owner_position_id' => $dto->technicalOwnerPositionId,
+            ':access_manager_position_id'  => $dto->accessManagerPositionId,
+            ':business_owner_id'           => $resolvedBusinessOwnerId,
+            ':access_manager_id'           => $resolvedAccessManagerId,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function updateCi(UpdateConfigurationItemDto $dto): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `configuration_items` SET
+                `ci_number`                   = :ci_number,
+                `name`                        = :name,
+                `type`                        = :type,
+                `status`                      = :status,
+                `location`                    = :location,
+                `ip_address`                  = :ip_address,
+                `attributes`                  = :attributes,
+                `asset_tag`                   = :asset_tag,
+                `barcode_data`                = :barcode_data,
+                `business_owner_position_id`  = :business_owner_position_id,
+                `technical_owner_position_id` = :technical_owner_position_id,
+                `access_manager_position_id`  = :access_manager_position_id,
+                `owner_id`                    = :owner_id,
+                `business_owner_id`           = :business_owner_id,
+                `access_manager_id`           = :access_manager_id,
+                `updated_at`                  = UTC_TIMESTAMP()
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':id'                          => $dto->id,
+            ':ci_number'                   => $dto->ciNumber,
+            ':name'                        => $dto->name,
+            ':type'                        => $dto->type->value,
+            ':status'                      => $dto->status->value,
+            ':location'                    => $dto->location,
+            ':ip_address'                  => $dto->ipAddress,
+            ':attributes'                  => $dto->attributes !== null ? json_encode($dto->attributes, JSON_THROW_ON_ERROR) : null,
+            ':asset_tag'                   => $dto->assetTag,
+            ':barcode_data'                => $dto->barcodeData,
+            ':business_owner_position_id'  => $dto->businessOwnerPositionId,
+            ':technical_owner_position_id' => $dto->technicalOwnerPositionId,
+            ':access_manager_position_id'  => $dto->accessManagerPositionId,
+            ':owner_id'                    => $dto->ownerId,
+            ':business_owner_id'           => $dto->businessOwnerId,
+            ':access_manager_id'           => $dto->accessManagerId,
+        ]);
+    }
+
+    /**
+     * @return list<OrgPosition>
+     */
+    public function findAllPositions(): array
+    {
+        try {
+            $stmt = $this->pdo->query("
+                SELECT p.*,
+                       sup.name AS supervisor_position_name
+                FROM `org_positions` p
+                LEFT JOIN `org_positions` sup ON p.supervisor_position_id = sup.id
+                WHERE p.is_active = 1
+                ORDER BY p.department ASC, p.name ASC
+            ");
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            return array_map(static fn(array $r) => OrgPosition::fromDatabaseRow($r), $rows);
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    public function findPrimaryUserIdForPosition(int $positionId): ?int
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT user_id 
+                FROM `user_positions` 
+                WHERE position_id = :pos_id 
+                  AND (valid_until IS NULL OR valid_until >= CURRENT_DATE()) 
+                ORDER BY is_primary DESC, id ASC 
+                LIMIT 1
+            ");
+            $stmt->execute([':pos_id' => $positionId]);
+            $val = $stmt->fetchColumn();
+
+            return $val !== false ? (int) $val : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Ermittelt alle Configuration Items, für die der angegebene Benutzer
+     * fachlich, technisch oder als Berechtigungsmanager zuständig ist
+     * (entweder direkt als Benutzer oder über eine seiner aktuell aktiven Stellen).
+     *
+     * @param int $userId
+     * @param list<int>|null $positionIds Optional bereits ermittelte aktive Stellen-IDs des Benutzers
+     * @return array{
+     *     business_owner: list<array{ci: ConfigurationItem, assignment: string, is_direct: bool, is_position: bool}>,
+     *     technical_owner: list<array{ci: ConfigurationItem, assignment: string, is_direct: bool, is_position: bool}>,
+     *     access_manager: list<array{ci: ConfigurationItem, assignment: string, is_direct: bool, is_position: bool}>,
+     *     total_count: int,
+     *     unique_ci_count: int
+     * }
+     */
+    public function findResponsibleCisForUser(int $userId, ?array $positionIds = null): array
+    {
+        $intPositionIds = [];
+        if ($positionIds !== null) {
+            $intPositionIds = array_values(array_unique(array_map('intval', $positionIds)));
+        } else {
+            $today = date('Y-m-d');
+            try {
+                $posStmt = $this->pdo->prepare("
+                    SELECT DISTINCT up.position_id 
+                    FROM `user_positions` up
+                    WHERE up.user_id = :user_id 
+                      AND (up.valid_until IS NULL OR up.valid_until = '' OR up.valid_until >= :today_until)
+                      AND (up.valid_from IS NULL OR up.valid_from = '' OR up.valid_from <= :today_from)
+                ");
+                $posStmt->execute([
+                    ':user_id'     => $userId,
+                    ':today_until' => $today,
+                    ':today_from'  => $today,
+                ]);
+                $intPositionIds = array_values(array_unique(array_map('intval', $posStmt->fetchAll(PDO::FETCH_COLUMN))));
+            } catch (\Throwable $e) {
+                error_log('[CmdbRepository::findResponsibleCisForUser] Error fetching user positions: ' . $e->getMessage());
+                $intPositionIds = [];
+            }
+        }
+
+        $where = [
+            '(ci.business_owner_id = :uid_bo OR ci.owner_id = :uid_to OR ci.access_manager_id = :uid_am)'
+        ];
+        $params = [
+            ':uid_bo' => $userId,
+            ':uid_to' => $userId,
+            ':uid_am' => $userId,
+        ];
+
+        if (!empty($intPositionIds)) {
+            $boPlaceholders = [];
+            $toPlaceholders = [];
+            $amPlaceholders = [];
+            foreach ($intPositionIds as $idx => $posId) {
+                $boKey = ":bo_pos_{$idx}";
+                $toKey = ":to_pos_{$idx}";
+                $amKey = ":am_pos_{$idx}";
+                $boPlaceholders[] = $boKey;
+                $toPlaceholders[] = $toKey;
+                $amPlaceholders[] = $amKey;
+                $params[$boKey] = (int) $posId;
+                $params[$toKey] = (int) $posId;
+                $params[$amKey] = (int) $posId;
+            }
+            $where[] = 'ci.business_owner_position_id IN (' . implode(', ', $boPlaceholders) . ')';
+            $where[] = 'ci.technical_owner_position_id IN (' . implode(', ', $toPlaceholders) . ')';
+            $where[] = 'ci.access_manager_position_id IN (' . implode(', ', $amPlaceholders) . ')';
+        }
+
+        $sql = "
+            SELECT " . self::CI_SELECT_FIELDS . "
+            FROM `configuration_items` ci
+            " . self::CI_JOINS . "
+            WHERE (" . implode(' OR ', $where) . ")
+            ORDER BY ci.name ASC
+        ";
+
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\Throwable $e) {
+            error_log('[CmdbRepository::findResponsibleCisForUser] Query failed: ' . $e->getMessage() . ' | SQL: ' . $sql);
+            return [
+                'business_owner'  => [],
+                'technical_owner' => [],
+                'access_manager'  => [],
+                'total_count'     => 0,
+                'unique_ci_count' => 0,
+            ];
+        }
+
+        $businessOwnerList = [];
+        $technicalOwnerList = [];
+        $accessManagerList = [];
+        $uniqueCiIds = [];
+
+        foreach ($rows as $row) {
+            $ci = ConfigurationItem::fromDatabaseRow($row);
+
+            $isBoDirect = ($ci->businessOwnerId !== null && (int) $ci->businessOwnerId === (int) $userId);
+            $isBoPos = ($ci->businessOwnerPositionId !== null && in_array((int) $ci->businessOwnerPositionId, $intPositionIds, true));
+            if ($isBoDirect || $isBoPos) {
+                $posLabel = $ci->businessOwnerPositionName ?? ('Stelle #' . $ci->businessOwnerPositionId);
+                if (!empty($ci->businessOwnerPositionCode)) {
+                    $posLabel .= " ({$ci->businessOwnerPositionCode})";
+                }
+                $assignment = ($isBoDirect && $isBoPos)
+                    ? 'Direkt & über Stelle: ' . $posLabel
+                    : ($isBoDirect ? 'Direkt zugewiesen' : 'Über Stelle: ' . $posLabel);
+                $businessOwnerList[] = [
+                    'ci'          => $ci,
+                    'assignment'  => $assignment,
+                    'is_direct'   => $isBoDirect,
+                    'is_position' => $isBoPos,
+                ];
+                $uniqueCiIds[$ci->id] = true;
+            }
+
+            $isToDirect = ($ci->ownerId !== null && (int) $ci->ownerId === (int) $userId);
+            $isToPos = ($ci->technicalOwnerPositionId !== null && in_array((int) $ci->technicalOwnerPositionId, $intPositionIds, true));
+            if ($isToDirect || $isToPos) {
+                $posLabel = $ci->technicalOwnerPositionName ?? ('Stelle #' . $ci->technicalOwnerPositionId);
+                if (!empty($ci->technicalOwnerPositionCode)) {
+                    $posLabel .= " ({$ci->technicalOwnerPositionCode})";
+                }
+                $assignment = ($isToDirect && $isToPos)
+                    ? 'Direkt & über Stelle: ' . $posLabel
+                    : ($isToDirect ? 'Direkt zugewiesen' : 'Über Stelle: ' . $posLabel);
+                $technicalOwnerList[] = [
+                    'ci'          => $ci,
+                    'assignment'  => $assignment,
+                    'is_direct'   => $isToDirect,
+                    'is_position' => $isToPos,
+                ];
+                $uniqueCiIds[$ci->id] = true;
+            }
+
+            $isAmDirect = ($ci->accessManagerId !== null && (int) $ci->accessManagerId === (int) $userId);
+            $isAmPos = ($ci->accessManagerPositionId !== null && in_array((int) $ci->accessManagerPositionId, $intPositionIds, true));
+            if ($isAmDirect || $isAmPos) {
+                $posLabel = $ci->accessManagerPositionName ?? ('Stelle #' . $ci->accessManagerPositionId);
+                if (!empty($ci->accessManagerPositionCode)) {
+                    $posLabel .= " ({$ci->accessManagerPositionCode})";
+                }
+                $assignment = ($isAmDirect && $isAmPos)
+                    ? 'Direkt & über Stelle: ' . $posLabel
+                    : ($isAmDirect ? 'Direkt zugewiesen' : 'Über Stelle: ' . $posLabel);
+                $accessManagerList[] = [
+                    'ci'          => $ci,
+                    'assignment'  => $assignment,
+                    'is_direct'   => $isAmDirect,
+                    'is_position' => $isAmPos,
+                ];
+                $uniqueCiIds[$ci->id] = true;
+            }
+        }
+
+        return [
+            'business_owner'  => $businessOwnerList,
+            'technical_owner' => $technicalOwnerList,
+            'access_manager'  => $accessManagerList,
+            'total_count'     => count($businessOwnerList) + count($technicalOwnerList) + count($accessManagerList),
+            'unique_ci_count' => count($uniqueCiIds),
+        ];
     }
 
     /**

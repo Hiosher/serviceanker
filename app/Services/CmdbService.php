@@ -9,6 +9,7 @@ use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\CreateKnownErrorDto;
 use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
@@ -17,6 +18,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ConfigurationItem;
 use App\Models\KnownError;
+use App\Models\OrgPosition;
 use App\Repositories\CmdbRepository;
 use PDO;
 use Throwable;
@@ -54,18 +56,42 @@ final readonly class CmdbService
 
         $this->pdo->beginTransaction();
         try {
-            $ciId = $this->cmdbRepository->insertCi(
-                ciNumber:    $dto->ciNumber,
-                name:        $dto->name,
-                type:        $dto->type,
-                status:      $dto->status,
-                ownerId:     $dto->ownerId,
-                location:    $dto->location,
-                ipAddress:   $dto->ipAddress,
-                attributes:  $dto->attributes,
-                assetTag:    $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
-                barcodeData: $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
-            );
+            $techUserId = $dto->ownerId;
+            if ($dto->technicalOwnerPositionId !== null) {
+                $techUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->technicalOwnerPositionId) ?? $techUserId;
+            }
+
+            $boUserId = $dto->businessOwnerId;
+            if ($dto->businessOwnerPositionId !== null) {
+                $boUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->businessOwnerPositionId) ?? $boUserId;
+            }
+
+            $amUserId = $dto->accessManagerId;
+            if ($dto->accessManagerPositionId !== null) {
+                $amUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->accessManagerPositionId) ?? $amUserId;
+            }
+
+            if (($dto->businessOwnerPositionId !== null || $dto->technicalOwnerPositionId !== null || $dto->accessManagerPositionId !== null) && method_exists($this->cmdbRepository, 'insertCiWithPositions')) {
+                $ciId = $this->cmdbRepository->insertCiWithPositions(
+                    dto: $dto,
+                    resolvedOwnerId: $techUserId,
+                    resolvedBusinessOwnerId: $boUserId,
+                    resolvedAccessManagerId: $amUserId
+                );
+            } else {
+                $ciId = $this->cmdbRepository->insertCi(
+                    ciNumber:    $dto->ciNumber,
+                    name:        $dto->name,
+                    type:        $dto->type,
+                    status:      $dto->status,
+                    ownerId:     $techUserId,
+                    location:    $dto->location,
+                    ipAddress:   $dto->ipAddress,
+                    attributes:  $dto->attributes,
+                    assetTag:    $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
+                    barcodeData: $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
+                );
+            }
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $userId,
@@ -74,11 +100,14 @@ final readonly class CmdbService
                 action:      'ci_created',
                 oldValues:   null,
                 newValues:   [
-                    'ci_number' => $dto->ciNumber,
-                    'name'      => $dto->name,
-                    'type'      => $dto->type->value,
-                    'status'    => $dto->status->value,
-                    'asset_tag' => $dto->assetTag,
+                    'ci_number'                   => $dto->ciNumber,
+                    'name'                        => $dto->name,
+                    'type'                        => $dto->type->value,
+                    'status'                      => $dto->status->value,
+                    'asset_tag'                   => $dto->assetTag,
+                    'business_owner_position_id'  => $dto->businessOwnerPositionId,
+                    'technical_owner_position_id' => $dto->technicalOwnerPositionId,
+                    'access_manager_position_id'  => $dto->accessManagerPositionId,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
@@ -92,6 +121,122 @@ final readonly class CmdbService
             }
 
             return $ci;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function updateCi(UpdateConfigurationItemDto $dto, int $userId): ConfigurationItem
+    {
+        $existing = $this->cmdbRepository->findById($dto->id);
+        if ($existing === null) {
+            throw new NotFoundException("Configuration Item #{$dto->id} nicht gefunden.");
+        }
+
+        $ciNumber = trim($dto->ciNumber);
+        if ($ciNumber === '') {
+            throw new ValidationException('Die CI-Nummer darf nicht leer sein.');
+        }
+
+        $name = trim($dto->name);
+        if ($name === '') {
+            throw new ValidationException('Der Name des Configuration Items darf nicht leer sein.');
+        }
+
+        $duplicateByNumber = $this->cmdbRepository->findByCiNumber($ciNumber);
+        if ($duplicateByNumber !== null && $duplicateByNumber->id !== $dto->id) {
+            throw new ValidationException("Die CI-Nummer '{$ciNumber}' wird bereits von einem anderen CI verwendet.");
+        }
+
+        $assetTag = $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null;
+        if ($assetTag !== null) {
+            $duplicateByTag = $this->cmdbRepository->findByAssetTag($assetTag);
+            if ($duplicateByTag !== null && $duplicateByTag->id !== $dto->id) {
+                throw new ValidationException("Ein Configuration Item mit dem Asset-Tag '{$assetTag}' existiert bereits.");
+            }
+        }
+
+        $barcodeData = $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null;
+        $location = $dto->location !== null && trim($dto->location) !== '' ? trim($dto->location) : null;
+        $ipAddress = $dto->ipAddress !== null && trim($dto->ipAddress) !== '' ? trim($dto->ipAddress) : null;
+
+        $techUserId = $dto->ownerId ?? $existing->ownerId;
+        if ($dto->technicalOwnerPositionId !== null) {
+            $techUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->technicalOwnerPositionId) ?? $techUserId;
+        } elseif ($dto->technicalOwnerPositionId === null && $existing->technicalOwnerPositionId !== null) {
+            $techUserId = null;
+        }
+
+        $boUserId = $dto->businessOwnerId ?? $existing->businessOwnerId;
+        if ($dto->businessOwnerPositionId !== null) {
+            $boUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->businessOwnerPositionId) ?? $boUserId;
+        } elseif ($dto->businessOwnerPositionId === null && $existing->businessOwnerPositionId !== null) {
+            $boUserId = null;
+        }
+
+        $amUserId = $dto->accessManagerId ?? $existing->accessManagerId;
+        if ($dto->accessManagerPositionId !== null) {
+            $amUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->accessManagerPositionId) ?? $amUserId;
+        } elseif ($dto->accessManagerPositionId === null && $existing->accessManagerPositionId !== null) {
+            $amUserId = null;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $cleanDto = new UpdateConfigurationItemDto(
+                id:                        $dto->id,
+                ciNumber:                  $ciNumber,
+                name:                      $name,
+                type:                      $dto->type,
+                status:                    $dto->status,
+                location:                  $location,
+                ipAddress:                 $ipAddress,
+                attributes:                $dto->attributes,
+                assetTag:                  $assetTag,
+                barcodeData:               $barcodeData,
+                businessOwnerPositionId:   $dto->businessOwnerPositionId,
+                technicalOwnerPositionId:  $dto->technicalOwnerPositionId,
+                accessManagerPositionId:   $dto->accessManagerPositionId,
+                ownerId:                   $techUserId,
+                businessOwnerId:           $boUserId,
+                accessManagerId:           $amUserId,
+            );
+
+            $this->cmdbRepository->updateCi($cleanDto);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType:  'configuration_item',
+                entityId:    $dto->id,
+                action:      'ci_updated',
+                oldValues:   [
+                    'ci_number'                   => $existing->ciNumber,
+                    'name'                        => $existing->name,
+                    'type'                        => $existing->type->value,
+                    'status'                      => $existing->status->value,
+                    'business_owner_position_id'  => $existing->businessOwnerPositionId,
+                    'technical_owner_position_id' => $existing->technicalOwnerPositionId,
+                    'access_manager_position_id'  => $existing->accessManagerPositionId,
+                ],
+                newValues:   [
+                    'ci_number'                   => $ciNumber,
+                    'name'                        => $name,
+                    'type'                        => $dto->type->value,
+                    'status'                      => $dto->status->value,
+                    'business_owner_position_id'  => $dto->businessOwnerPositionId,
+                    'technical_owner_position_id' => $dto->technicalOwnerPositionId,
+                    'access_manager_position_id'  => $dto->accessManagerPositionId,
+                ],
+                ipAddress:   '127.0.0.1',
+                userAgent:   'CLI/App',
+            ));
+
+            $this->pdo->commit();
+
+            return $this->cmdbRepository->findById($dto->id) ?? throw new NotFoundException("CI #{$dto->id} nach Aktualisierung nicht gefunden.");
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -372,6 +517,14 @@ final readonly class CmdbService
     public function getRecentTicketsForCi(int $ciId, int $limit = 5): array
     {
         return $this->cmdbRepository->findRecentTicketsForCi($ciId, $limit);
+    }
+
+    /**
+     * @return list<OrgPosition>
+     */
+    public function getAllOrgPositions(): array
+    {
+        return $this->cmdbRepository->findAllPositions();
     }
 }
 

@@ -74,7 +74,9 @@
                     <th>Name</th>
                     <th>Typ</th>
                     <th>Status</th>
-                    <th>Verantwortlicher</th>
+                    <th>Fachverantwortlicher</th>
+                    <th>Technischer Verantwortlicher</th>
+                    <th>Berechtigungsmanager</th>
                     <th>IP-Adresse</th>
                     <th>Standort</th>
                     <th>Aktion</th>
@@ -83,7 +85,7 @@
             <tbody>
                 <?php if (empty($cis)): ?>
                     <tr>
-                        <td colspan="9" class="text-center text-muted py-4">
+                        <td colspan="11" class="text-center text-muted py-4">
                             Keine Geräte gefunden.
                         </td>
                     </tr>
@@ -112,12 +114,15 @@
                                     <?= e($ci->status->label()) ?>
                                 </span>
                             </td>
-                            <td><?= e($ci->ownerName ?? '—') ?></td>
+                            <td><?= e($ci->getFachverantwortlicherLabel()) ?></td>
+                            <td><?= e($ci->getTechnischerVerantwortlicherLabel()) ?></td>
+                            <td><?= e($ci->getBerechtigungsmanagerLabel()) ?></td>
                             <td><code><?= e($ci->ipAddress ?? '—') ?></code></td>
                             <td><?= e($ci->location ?? '—') ?></td>
                             <td>
                                 <div class="d-inline-flex gap-1">
                                     <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">Details</a>
+                                    <a href="/cmdb/<?= e($ci->id) ?>/edit" class="btn btn-outline btn-sm" title="Bearbeiten"><?= svg_icon('edit') ?></a>
                                     <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm" title="Etikett drucken"><?= svg_icon('tag') ?></a>
                                 </div>
                             </td>
@@ -188,6 +193,49 @@
                 <div class="form-group">
                     <label for="location">Standort</label>
                     <input type="text" id="location" name="location" class="form-control" placeholder="z.B. RZ Frankfurt Rack 12">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="business_owner_position_id">Fachverantwortlicher (Stelle aus Organisation)</label>
+                <select id="business_owner_position_id" name="business_owner_position_id" class="form-control">
+                    <option value="">-- Keine Stelle ausgewählt --</option>
+                    <?php if (!empty($positions)): ?>
+                        <?php foreach ($positions as $pos): ?>
+                            <option value="<?= e($pos->id) ?>">
+                                <?= e($pos->name) ?> (<?= e($pos->code) ?>)<?= $pos->department ? ' – ' . e($pos->department) : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </select>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="technical_owner_position_id">Technischer Verantwortlicher (Stelle)</label>
+                    <select id="technical_owner_position_id" name="technical_owner_position_id" class="form-control">
+                        <option value="">-- Keine Stelle ausgewählt --</option>
+                        <?php if (!empty($positions)): ?>
+                            <?php foreach ($positions as $pos): ?>
+                                <option value="<?= e($pos->id) ?>">
+                                    <?= e($pos->name) ?> (<?= e($pos->code) ?>)<?= $pos->department ? ' – ' . e($pos->department) : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="access_manager_position_id">Berechtigungsmanager (Stelle)</label>
+                    <select id="access_manager_position_id" name="access_manager_position_id" class="form-control">
+                        <option value="">-- Keine Stelle ausgewählt --</option>
+                        <?php if (!empty($positions)): ?>
+                            <?php foreach ($positions as $pos): ?>
+                                <option value="<?= e($pos->id) ?>">
+                                    <?= e($pos->name) ?> (<?= e($pos->code) ?>)<?= $pos->department ? ' – ' . e($pos->department) : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
                 </div>
             </div>
 

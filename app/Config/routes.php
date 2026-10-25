@@ -82,6 +82,8 @@ $router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'apply
 $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class]);
 $router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work']);
 $router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class]);
+$router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:ticket.work']);
 $router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work']);
 $router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work']);
 
@@ -319,6 +321,16 @@ $router->get('/irm/certification', [\App\Controllers\Irm\CertificationController
 $router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review']);
 $router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'can:irm.certification.review']);
 $router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'can:irm.certification.review']);
+$router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'can:irm.certification.review']);
+
+$router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->post('/irm/actual-entitlements/upload', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->get('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'templates'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->post('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->post('/irm/actual-entitlements/templates/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'updateTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->post('/irm/actual-entitlements/templates/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->get('/irm/actual-entitlements/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'showSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->post('/irm/actual-entitlements/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
 
 $router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
 $router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);

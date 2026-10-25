@@ -118,10 +118,24 @@ final readonly class AccessRequestController
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: false);
         $userEntitlements = $this->irmRepository->findUserEntitlements($currentUserId);
 
+        // Aktive Stellen des Benutzers ermitteln (für User -> Stelle -> CI Auflösung)
+        $today = date('Y-m-d');
+        $activePositionIds = [];
+        foreach ($userPositions as $up) {
+            $isNotExpired = ($up->validUntil === null || $up->validUntil === '' || $up->validUntil >= $today);
+            $isStarted = ($up->validFrom === null || $up->validFrom === '' || $up->validFrom <= $today);
+            if ($isNotExpired && $isStarted) {
+                $activePositionIds[] = (int) $up->positionId;
+            }
+        }
+
+        $responsibleCis = $this->cmdbRepository->findResponsibleCisForUser($currentUserId, $activePositionIds);
+
         View::render('irm/my_access', [
             'userPositions'    => $userPositions,
             'userEntitlements' => $userEntitlements,
-            'pageTitle'        => 'Meine Berechtigungen & Stellen – IRM',
+            'responsibleCis'   => $responsibleCis,
+            'pageTitle'        => 'Meine Berechtigungen, Stellen & CI-Verantwortungen – IRM',
         ]);
     }
 
