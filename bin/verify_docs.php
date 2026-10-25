@@ -5,7 +5,9 @@ declare(strict_types=1);
  * ServiceAnker – Documentation Integrity Verifier (Documentation-as-Code)
  *
  * Stellt sicher, dass bei Code- und Architektur-Änderungen die technische
- * Dokumentation in docs/TECHNICAL_DOCUMENTATION.md stets synchron gehalten wird.
+ * Gesamtdokumentation in docs/TECHNICAL_DOCUMENTATION.md, das Administrator-Handbuch
+ * in docs/ADMIN_MANUAL.md sowie das Benutzer-Handbuch in docs/USER_MANUAL.md
+ * stets synchron gehalten werden.
  *
  * Prüfkriterien:
  * 1. Existenz & Mindestgröße von docs/TECHNICAL_DOCUMENTATION.md
@@ -13,6 +15,8 @@ declare(strict_types=1);
  * 3. Vollständige Erfassung aller CLI-Worker & Cronjobs (cli/*.php)
  * 4. Vollständige Erfassung aller Services (app/Services/*.php)
  * 5. Vollständige Erfassung aller Umgebungsvariablen (.env.example)
+ * 6. Existenz & vollständige Erfassung aller Admin-Controller in docs/ADMIN_MANUAL.md
+ * 7. Existenz & vollständige Erfassung aller Fach-Controller in docs/USER_MANUAL.md
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -20,7 +24,9 @@ declare(strict_types=1);
  */
 
 $rootDir = dirname(__DIR__);
-$docPath = $rootDir . '/docs/TECHNICAL_DOCUMENTATION.md';
+$techDocPath  = $rootDir . '/docs/TECHNICAL_DOCUMENTATION.md';
+$adminDocPath = $rootDir . '/docs/ADMIN_MANUAL.md';
+$userDocPath  = $rootDir . '/docs/USER_MANUAL.md';
 
 $errors = [];
 $checksPassed = 0;
@@ -29,18 +35,18 @@ echo "=========================================================" . PHP_EOL;
 echo " ServiceAnker – Documentation Integrity Verification     " . PHP_EOL;
 echo "=========================================================" . PHP_EOL . PHP_EOL;
 
-// 1. Prüfe Existenz der Hauptdokumentation
-if (!file_exists($docPath)) {
+// 1. Prüfe Existenz der technischen Gesamtdokumentation
+if (!file_exists($techDocPath)) {
     echo "[FAIL] docs/TECHNICAL_DOCUMENTATION.md wurde nicht gefunden!" . PHP_EOL;
     exit(1);
 }
 
-$docContent = (string) file_get_contents($docPath);
-if (strlen($docContent) < 1000) {
+$techDocContent = (string) file_get_contents($techDocPath);
+if (strlen($techDocContent) < 1000) {
     echo "[FAIL] docs/TECHNICAL_DOCUMENTATION.md ist auffällig kurz (< 1000 Bytes)!" . PHP_EOL;
     exit(1);
 }
-echo "[OK] Hauptdokumentation vorhanden (" . number_format(strlen($docContent), 0, ',', '.') . " Bytes)." . PHP_EOL;
+echo "[OK] Technische Gesamtdokumentation vorhanden (" . number_format(strlen($techDocContent), 0, ',', '.') . " Bytes)." . PHP_EOL;
 $checksPassed++;
 
 // 2. Prüfe SQL-Migrationen
@@ -49,13 +55,13 @@ $missingMigrations = [];
 if ($migrations !== false) {
     foreach ($migrations as $migrationFile) {
         $basename = basename($migrationFile);
-        if (strpos($docContent, $basename) === false) {
+        if (strpos($techDocContent, $basename) === false) {
             $missingMigrations[] = $basename;
         }
     }
 }
 if (!empty($missingMigrations)) {
-    $errors[] = "Fehlende Dokumentation für folgende SQL-Migrationen:\n  - " . implode("\n  - ", $missingMigrations);
+    $errors[] = "Fehlende Dokumentation in docs/TECHNICAL_DOCUMENTATION.md für folgende SQL-Migrationen:\n  - " . implode("\n  - ", $missingMigrations);
 } else {
     echo "[OK] Alle " . count($migrations ?: []) . " SQL-Migrationen sind dokumentiert." . PHP_EOL;
     $checksPassed++;
@@ -67,13 +73,13 @@ $missingCli = [];
 if ($cliFiles !== false) {
     foreach ($cliFiles as $cliFile) {
         $basename = basename($cliFile);
-        if (strpos($docContent, $basename) === false) {
+        if (strpos($techDocContent, $basename) === false) {
             $missingCli[] = $basename;
         }
     }
 }
 if (!empty($missingCli)) {
-    $errors[] = "Fehlende Dokumentation für folgende CLI-Skripte:\n  - " . implode("\n  - ", $missingCli);
+    $errors[] = "Fehlende Dokumentation in docs/TECHNICAL_DOCUMENTATION.md für folgende CLI-Skripte:\n  - " . implode("\n  - ", $missingCli);
 } else {
     echo "[OK] Alle " . count($cliFiles ?: []) . " CLI-Skripte sind dokumentiert." . PHP_EOL;
     $checksPassed++;
@@ -85,13 +91,13 @@ $missingServices = [];
 if ($serviceFiles !== false) {
     foreach ($serviceFiles as $serviceFile) {
         $className = basename($serviceFile, '.php');
-        if (strpos($docContent, $className) === false) {
+        if (strpos($techDocContent, $className) === false) {
             $missingServices[] = $className;
         }
     }
 }
 if (!empty($missingServices)) {
-    $errors[] = "Fehlende Dokumentation für folgende Services:\n  - " . implode("\n  - ", $missingServices);
+    $errors[] = "Fehlende Dokumentation in docs/TECHNICAL_DOCUMENTATION.md für folgende Services:\n  - " . implode("\n  - ", $missingServices);
 } else {
     echo "[OK] Alle " . count($serviceFiles ?: []) . " Domain-Services sind dokumentiert." . PHP_EOL;
     $checksPassed++;
@@ -109,16 +115,70 @@ if (file_exists($envExamplePath)) {
         }
         $parts = explode('=', $line, 2);
         $varName = trim($parts[0]);
-        if ($varName !== '' && strpos($docContent, $varName) === false) {
+        if ($varName !== '' && strpos($techDocContent, $varName) === false) {
             $missingEnvVars[] = $varName;
         }
     }
 }
 if (!empty($missingEnvVars)) {
-    $errors[] = "Fehlende Dokumentation für folgende Umgebungsvariablen (.env.example):\n  - " . implode("\n  - ", $missingEnvVars);
+    $errors[] = "Fehlende Dokumentation in docs/TECHNICAL_DOCUMENTATION.md für folgende Umgebungsvariablen (.env.example):\n  - " . implode("\n  - ", $missingEnvVars);
 } else {
     echo "[OK] Alle Umgebungsvariablen aus .env.example sind dokumentiert." . PHP_EOL;
     $checksPassed++;
+}
+
+// 6. Prüfe Administrator-Handbuch (docs/ADMIN_MANUAL.md) & Admin-Controller
+if (!file_exists($adminDocPath)) {
+    $errors[] = "docs/ADMIN_MANUAL.md wurde nicht gefunden!";
+} else {
+    $adminDocContent = (string) file_get_contents($adminDocPath);
+    if (strlen($adminDocContent) < 5000) {
+        $errors[] = "docs/ADMIN_MANUAL.md ist unvollständig oder auffällig kurz (< 5.000 Bytes)!";
+    } else {
+        $adminControllers = glob($rootDir . '/app/Controllers/Admin/*.php');
+        $missingAdminControllers = [];
+        if ($adminControllers !== false) {
+            foreach ($adminControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($adminDocContent, $ctrlName) === false) {
+                    $missingAdminControllers[] = $ctrlName;
+                }
+            }
+        }
+        if (!empty($missingAdminControllers)) {
+            $errors[] = "Fehlende Dokumentation in docs/ADMIN_MANUAL.md für folgende Admin-Controller:\n  - " . implode("\n  - ", $missingAdminControllers);
+        } else {
+            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes) und alle " . count($adminControllers ?: []) . " Admin-Controller sind dokumentiert." . PHP_EOL;
+            $checksPassed++;
+        }
+    }
+}
+
+// 7. Prüfe Benutzer-Handbuch (docs/USER_MANUAL.md) & Fach-Controller
+if (!file_exists($userDocPath)) {
+    $errors[] = "docs/USER_MANUAL.md wurde nicht gefunden!";
+} else {
+    $userDocContent = (string) file_get_contents($userDocPath);
+    if (strlen($userDocContent) < 5000) {
+        $errors[] = "docs/USER_MANUAL.md ist unvollständig oder auffällig kurz (< 5.000 Bytes)!";
+    } else {
+        $coreControllers = glob($rootDir . '/app/Controllers/*.php');
+        $missingCoreControllers = [];
+        if ($coreControllers !== false) {
+            foreach ($coreControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($userDocContent, $ctrlName) === false) {
+                    $missingCoreControllers[] = $ctrlName;
+                }
+            }
+        }
+        if (!empty($missingCoreControllers)) {
+            $errors[] = "Fehlende Dokumentation in docs/USER_MANUAL.md für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingCoreControllers);
+        } else {
+            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes) und alle " . count($coreControllers ?: []) . " Fach-Controller sind dokumentiert." . PHP_EOL;
+            $checksPassed++;
+        }
+    }
 }
 
 echo PHP_EOL;
@@ -131,11 +191,11 @@ if (!empty($errors)) {
     foreach ($errors as $error) {
         echo $error . PHP_EOL . PHP_EOL;
     }
-    echo "Bitte aktualisieren Sie 'docs/TECHNICAL_DOCUMENTATION.md', bevor Sie Änderungen committen." . PHP_EOL;
+    echo "Bitte aktualisieren Sie 'docs/TECHNICAL_DOCUMENTATION.md', 'docs/ADMIN_MANUAL.md' bzw. 'docs/USER_MANUAL.md', bevor Sie Änderungen committen." . PHP_EOL;
     exit(1);
 }
 
 echo "=========================================================" . PHP_EOL;
-echo " [ERFOLG] Alle $checksPassed Prüfungen bestanden! Dokumentation ist synchron." . PHP_EOL;
+echo " [ERFOLG] Alle $checksPassed Prüfungen bestanden! Gesamtdokumentation, Admin-Handbuch & Benutzer-Handbuch sind synchron." . PHP_EOL;
 echo "=========================================================" . PHP_EOL;
 exit(0);

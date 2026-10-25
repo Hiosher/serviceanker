@@ -9,10 +9,14 @@ Dieses Projekt implementiert ein ITSM/CMDB-System mit Fokus auf **Sicherheit**, 
 
 * **Gesamtdokumentation:** Die vollständige Architektur, Datenmodelle, APIs, Sicherheitskonzepte und CLI-Worker sind dokumentiert in:  
   👉 **[`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md)**
+* **Administrator-Handbuch:** Ein umfassender Leitfaden zur Konfiguration, Benutzer- und Rollenverwaltung, ESM, IRM, CMDB, E-Mail und Systemwartung:  
+  👉 **[`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md)**
+* **Benutzer-Handbuch:** Ausführliche Anleitung für Endanwender (Störungen, Serviceanfragen, CSAT), Bearbeiter (Tickets, SLAs, CIs), Genehmigende (CAB, Anträge) und Revisoren:  
+  👉 **[`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)**
 * **Documentation-as-Code Validierung:**  
-  Das Repository erzwingt, dass die Dokumentation bei Code-Änderungen stets aktuell gehalten wird:
+  Das Repository erzwingt, dass Gesamtdokumentation, Administrator-Handbuch und Benutzer-Handbuch bei Code-Änderungen stets aktuell gehalten werden:
   ```bash
-  # Dokumentations-Integrität validieren
+  # Dokumentations-Integrität validieren (prüft Tech-Doku, Admin-Handbuch & Benutzer-Handbuch)
   php bin/verify_docs.php
 
   # Gesamte Test-Suite ausführen

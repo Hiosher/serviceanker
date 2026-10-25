@@ -17,14 +17,16 @@ Dieses Projekt folgt strikten Architektur-, Code- und Dokumentationsprinzipien. 
 > - CLI-Workern & Cronjobs (`cli/`, `bin/`)
 > - Konfigurationsparametern & Umgebungsvariablen (`.env.example`)
 > 
-> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md) sowie die relevanten Feature-Dokumente (`docs/features/`) aktualisiert werden!
+> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md), bei Fach-, Bearbeiter- und Endanwenderfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) sowie die relevanten Feature-Dokumente (`docs/features/`) aktualisiert werden!
 
 ### Pflicht-Check vor Abschluss jedes Tasks:
 1. Wurden neue Klassen in der Service-Tabelle in `docs/TECHNICAL_DOCUMENTATION.md` erfasst?
 2. Wurden neue SQL-Migrationen in der Migrationstabelle erfasst?
 3. Wurden neue CLI-Skripte oder Cronjobs erfasst?
 4. Wurden neue `.env.example`-Variablen in der Konfigurationstabelle beschrieben?
-5. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 5 Prüfungen bestanden!`)?
+5. Wurden neue oder geänderte Admin-Funktionen/Controller in `docs/ADMIN_MANUAL.md` beschrieben?
+6. Wurden neue oder geänderte Endanwender-/Bearbeiterfunktionen in `docs/USER_MANUAL.md` beschrieben?
+7. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 7 Prüfungen bestanden!`)?
 
 Führe vor Abschluss immer folgenden Befehl aus:
 ```bash

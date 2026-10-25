@@ -1,0 +1,413 @@
+# ServiceAnker – Benutzer-Handbuch
+
+> **Version:** 3.0 Enterprise Edition  
+> **Zielgruppe:** Endanwender (Requester), Support-Mitarbeiter (Agents), Teamleiter (Teamleads), Freigabeberechtigte (Approver / CAB) & Auditoren (Revisoren)  
+> **Gültigkeitsbereich:** Bedienung aller Fachfunktionen der ServiceAnker Web-Oberfläche
+
+---
+
+## Inhaltsverzeichnis
+
+1. [Erste Schritte & Navigation](#1-erste-schritte--navigation)
+   - 1.1 [Anmeldung & Abmeldung](#11-anmeldung--abmeldung)
+   - 1.2 [Kennwort vergessen & Kennwort zurücksetzen](#12-kennwort-vergessen--kennwort-zurücksetzen)
+   - 1.3 [Eigenes Profil & Passwort ändern](#13-eigenes-profil--passwort-ändern)
+   - 1.4 [Das Dashboard im Überblick](#14-das-dashboard-im-überblick)
+   - 1.5 [Das Rollen- und Berechtigungskonzept](#15-das-rollen-und-berechtigungskonzept)
+2. [Für Endanwender & Kunden (Requester)](#2-für-endanwender--kunden-requester)
+   - 2.1 [Störung melden (Incident) mit Live-Lösungssuche](#21-störung-melden-incident-mit-live-lösungssuche)
+   - 2.2 [Serviceanfrage stellen (Service Request über Katalog)](#22-serviceanfrage-stellen-service-request-über-katalog)
+   - 2.3 [Eigene Tickets einsehen & verfolgen](#23-eigene-tickets-einsehen--verfolgen)
+   - 2.4 [Mit dem Support kommunizieren (Kommentare & E-Mail)](#24-mit-dem-support-kommunizieren-kommentare--e-mail)
+   - 2.5 [Dateianhänge hochladen & herunterladen](#25-dateianhänge-hochladen--herunterladen)
+   - 2.6 [Lösung bestätigen oder Ticket wiedereröffnen](#26-lösung-bestätigen-oder-ticket-wiedereröffnen)
+   - 2.7 [Zufriedenheitsbewertung abgeben (CSAT)](#27-zufriedenheitsbewertung-abgeben-csat)
+   - 2.8 [Wissensdatenbank & FAQ nutzen](#28-wissensdatenbank--faq-nutzen)
+   - 2.9 [Statusseite bei Systemstörungen prüfen](#29-statusseite-bei-systemstörungen-prüfen)
+   - 2.10 [Neue Berechtigungen beantragen (IRM)](#210-neue-berechtigungen-beantragen-irm)
+3. [Für Bearbeiter & Support-Teams (Agents & Teamleads)](#3-für-bearbeiter--support-teams-agents--teamleads)
+   - 3.1 [Ticket-Warteschlangen & Arbeitsvorrat](#31-ticket-warteschlangen--arbeitsvorrat)
+   - 3.2 [Ticket übernehmen & Zuweisung steuern](#32-ticket-übernehmen--zuweisung-steuern)
+   - 3.3 [Der ITIL-Ticket-Lebenszyklus & Statusübergänge](#33-der-itil-ticket-lebenszyklus--statusübergänge)
+   - 3.4 [Netto-SLA-Fristen & automatisches Pausieren](#34-netto-sla-fristen--automatisches-pausieren)
+   - 3.5 [Öffentliche Kommentare vs. Interne Notizen](#35-öffentliche-kommentare-vs-interne-notizen)
+   - 3.6 [E-Mails direkt aus dem Ticket versenden](#36-e-mails-direkt-aus-dem-ticket-versenden)
+   - 3.7 [Konflikterkennung (Agent Collision Detection)](#37-konflikterkennung-agent-collision-detection)
+   - 3.8 [Teilaufgaben (Subtasks) abhaken & verwalten](#38-teilaufgaben-subtasks-abhaken--verwalten)
+   - 3.9 [Master-/Child-Tickets & Workarounds verknüpfen](#39-master-child-tickets--workarounds-verknüpfen)
+   - 3.10 [Tickets zwischen Service-Centern übergeben (Transfer)](#310-tickets-zwischen-service-centern-übergeben-transfer)
+   - 3.11 [Wissensartikel & Known Errors verfassen](#311-wissensartikel--known-errors-verfassen)
+4. [Für Freigabeberechtigte & Manager (Approver / CAB)](#4-für-freigabeberechtigte--manager-approver--cab)
+   - 4.1 [Genehmigung von Serviceanfragen](#41-genehmigung-von-serviceanfragen)
+   - 4.2 [Change Advisory Board (CAB): Änderungen freigeben](#42-change-advisory-board-cab-änderungen-freigeben)
+   - 4.3 [Rezertifizierung von Berechtigungen (IRM Kampagnen)](#43-rezertifizierung-von-berechtigungen-irm-kampagnen)
+5. [Enterprise Change Management (ECM)](#5-enterprise-change-management-ecm)
+   - 5.1 [Änderungsantrag erstellen (RFC)](#51-änderungsantrag-erstellen-rfc)
+   - 5.2 [Der 7-Phasen-Lebenszyklus eines Changes](#52-der-7-phasen-lebenszyklus-eines-changes)
+   - 5.3 [Change-Kalender & Kollisionsprüfung](#53-change-kalender--kollisionsprüfung)
+   - 5.4 [Post-Implementation Review (PIR) abschließen](#54-post-implementation-review-pir-abschließen)
+6. [CMDB & Asset-Verwaltung im Alltag](#6-cmdb--asset-verwaltung-im-alltag)
+   - 6.1 [Assets suchen & Detailansicht verstehen](#61-assets-suchen--detailansicht-verstehen)
+   - 6.2 [Assets mit Tickets verknüpfen](#62-assets-mit-tickets-verknüpfen)
+   - 6.3 [Beziehungen & Auswirkungsanalyse visualisieren](#63-beziehungen--auswirkungsanalyse-visualisieren)
+   - 6.4 [Mobiler Inventur-Scan via QR-Code](#64-mobiler-inventur-scan-via-qr-code)
+7. [Für Revisoren & Auditoren (Revisor)](#7-für-revisoren--auditoren-revisor)
+   - 7.1 [Das Read-Only-Verhalten des Systems](#71-das-read-only-verhalten-des-systems)
+   - 7.2 [Revisionssicheres Audit-Log durchsuchen & filtern](#72-revisionssicheres-audit-log-durchsuchen--filtern)
+   - 7.3 [Export von Revisionsberichten](#73-export-von-revisionsberichten)
+8. [Datenverwaltung (Import & Export)](#8-datenverwaltung-import--export)
+   - 8.1 [Daten exportieren (CSV & JSON)](#81-daten-exportieren-csv--json)
+   - 8.2 [Geführter Import-Assistent](#82-geführter-import-assistent)
+9. [Häufige Fragen & Fehlerbehebung (FAQ)](#9-häufige-fragen--fehlerbehebung-faq)
+
+---
+
+## 1. Erste Schritte & Navigation
+
+### 1.1 Anmeldung & Abmeldung
+* **Aufruf:** Öffnen Sie die URL Ihres ServiceAnker-Systems (z. B. `http://localhost:8080/login`).
+* **Anmeldung:** Geben Sie Ihren Benutzernamen (oder E-Mail-Adresse) und Ihr Kennwort ein.
+* **Abmeldung:** Klicken Sie oben rechts in der Navigationsleiste auf Ihren Benutzernamen und wählen Sie **Abmelden**.
+
+### 1.2 Kennwort vergessen & Kennwort zurücksetzen
+Haben Sie Ihr Kennwort vergessen, können Sie es selbstständig zurücksetzen:
+1. Klicken Sie auf der Login-Seite auf **„Kennwort vergessen?“** (`/password-reset`).
+2. Tragen Sie Ihre registrierte E-Mail-Adresse ein und klicken Sie auf **„Reset-Link anfordern“**.
+3. Sie erhalten eine E-Mail mit einem sicheren Einmal-Link (Gültigkeit: 30 Minuten).
+4. Klicken Sie auf den Link in der E-Mail, vergeben Sie ein neues Kennwort und bestätigen Sie die Eingabe.
+
+### 1.3 Eigenes Profil & Passwort ändern
+Unter **Mein Profil** (`/profile`):
+* Sehen Sie Ihren Benutzernamen, Ihre E-Mail-Adresse, Ihre zugewiesene Rolle sowie Ihre Organisationsposition.
+* **Kennwort ändern:** Geben Sie Ihr aktuelles Kennwort und zweimal das neue Kennwort ein. Das Kennwort muss den betrieblichen Komplexitätsanforderungen genügen.
+
+### 1.4 Das Dashboard im Überblick
+Nach der Anmeldung gelangen Sie auf das persönliche Dashboard (`/`):
+* **Als Endanwender (Requester):** Sie sehen Ihre offenen Tickets, den aktuellen Bearbeitungsstatus und Schnellzugriffe zum Melden einer Störung oder Bestellen einer Leistung.
+* **Als Bearbeiter (Agent / Teamlead):** Sie sehen Ihre zugewiesenen Tickets, ungeklärte Tickets in Ihren Gruppen, nahende SLA-Fristen (Eskalationswarnungen) sowie KPI-Kacheln (MTTR, SLA-Erfüllung).
+
+### 1.5 Das Rollen- und Berechtigungskonzept
+ServiceAnker passt die Menüführung und sichtbare Funktionen dynamisch an Ihre Rolle an:
+* **Requester:** Kann eigene Anfragen stellen, bearbeiten und Feedback abgeben.
+* **Agent:** Bearbeitet Tickets, führt CIs und pflegt die Wissensdatenbank.
+* **Teamlead:** Verwaltet Team-Tickets, priorisiert und übernimmt Eskalationen.
+* **Approver:** Prüft und genehmigt Serviceanfragen, Changes und IRM-Rechte.
+* **Revisor:** Vollständiger Lesezugriff auf alle Bereiche und Audit-Logs ohne Schreibrechte.
+* **Admin:** Konfiguriert das Gesamtsystem (siehe [Administrator-Handbuch](ADMIN_MANUAL.md)).
+
+### 1.6 Übersicht der Anwendungsbereiche und Controller
+
+Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die Benutzeroberfläche auf die verarbeitenden Controller ab:
+
+| Anwendungsbereich | URL-Pfad | Zuständiger Controller | Primäre Zielgruppe |
+| :--- | :--- | :--- | :--- |
+| **Anmeldung & Authentifizierung** | `/login`, `/logout` | `AuthController` | Alle Benutzer |
+| **Kennwort-Zurücksetzen** | `/password-reset` | `PasswordResetController` | Alle Benutzer |
+| **Persönliches Profil** | `/profile` | `ProfileController` | Alle Benutzer |
+| **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
+| **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
+| **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
+| **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
+| **Wissensdatenbank (FAQ & KB)** | `/knowledge-base/*` | `KnowledgeBaseController` | Alle Benutzer |
+| **CSAT-Zufriedenheitsbewertung** | `/feedback/*` | `FeedbackController` | Requester |
+| **Öffentliche Statusseite** | `/status` | `StatusPageController` | Alle Benutzer / Kunden |
+| **Reporting & Kennzahlen** | `/reports` | `ReportController` | Teamlead, Revisor, Admin |
+| **Revisionssicheres Audit-Log** | `/audit-log` | `AuditLogController` | Revisor, Admin |
+| **Datenverwaltung (Import/Export)**| `/data/*` | `DataManagementController` | Agent, Teamlead, Admin |
+
+---
+
+## 2. Für Endanwender & Kunden (Requester)
+
+### 2.1 Störung melden (Incident) mit Live-Lösungssuche
+Eine Störung liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fehlerhaft arbeitet (z. B. Drucker streikt, Outlook startet nicht).
+
+1. Klicken Sie in der Navigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
+2. Wählen Sie das passende **Service-Center** (z. B. *IT Service Desk*).
+3. Geben Sie einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
+4. **Smart-Search Ticket Deflection:** Bereits während des Tippens durchsucht das System im Hintergrund die Wissensdatenbank:
+   * Erscheint ein passender Lösungsvorschlag, klicken Sie darauf.
+   * Konnte das Problem gelöst werden, klicken Sie auf **„Problem gelöst (kein Ticket nötig)“** – Sie sparen Wartezeit und entlasten den Support!
+5. Falls keine Sofortlösung vorliegt:
+   * Beschreiben Sie das Problem im Feld **Beschreibung**.
+   * Wählen Sie **Auswirkung** (*Betrifft nur mich* bis *Ganze Abteilung*) und **Dringlichkeit**.
+   * Hängen Sie Screenshots oder Fehlermeldungen an.
+6. Klicken Sie auf **„Störung absenden“**. Sie erhalten umgehend eine Ticketnummer (z. B. `INC-2026-0042`).
+
+### 2.2 Serviceanfrage stellen (Service Request über Katalog)
+Eine Serviceanfrage liegt vor, wenn Sie etwas Neues bestellen oder anfordern möchten (z. B. neuer Monitor, Softwarelizenz, Gast-WLAN-Zugang).
+
+1. Klicken Sie auf **Tickets → Serviceanfrage stellen** (`/tickets/create-request`).
+2. Wählen Sie die gewünschte Leistung aus dem **Servicekatalog**.
+3. Füllen Sie die spezifischen Formularfelder aus (z. B. Lieferort, Kostenstelle, Begründung).
+4. Klicken Sie auf **„Anfrage einreichen“**. Falls für die Leistung eine Freigabe erforderlich ist, wird das Ticket automatisch Ihrem Vorgesetzten zur Genehmigung vorgelegt.
+
+### 2.3 Eigene Tickets einsehen & verfolgen
+Unter **Tickets** (`/tickets`) sehen Sie alle Ihre Vorgänge:
+* **Farbige Status-Badges:**
+  * <span style="color:blue">Neu (New):</span> Ticket ist eingegangen und wartet auf Erstzuweisung.
+  * <span style="color:orange">In Bearbeitung (In Progress):</span> Ein Support-Mitarbeiter arbeitet an Ihrem Ticket.
+  * <span style="color:purple">Warten auf Rückmeldung (Pending Customer):</span> Der Support benötigt zusätzliche Informationen von Ihnen. **Bitte antworten Sie zeitnah!**
+  * <span style="color:green">Gelöst (Resolved):</span> Eine Lösung wurde bereitgestellt.
+  * <span style="color:gray">Geschlossen (Closed):</span> Der Vorgang ist endgültig abgeschlossen.
+
+### 2.4 Mit dem Support kommunizieren (Kommentare & E-Mail)
+Sie können jederzeit auf Rückfragen des Supports antworten:
+* **Über das Web-Portal:** Öffnen Sie das Ticket, scrollen Sie zum Bereich **Kommentare**, tragen Sie Ihre Nachricht ein und klicken Sie auf **„Kommentar hinzufügen“**.
+* **Per E-Mail:** Antworten Sie einfach direkt auf die Benachrichtigungs-E-Mail Ihres E-Mail-Clients. ServiceAnker ordnet Ihre Antwort automatisch dem Ticket zu.
+
+### 2.5 Dateianhänge hochladen & herunterladen
+* Klicken Sie im Kommentar- oder Erstellungsformular auf **„Datei auswählen“**.
+* Erlaubt sind gängige Formate (PNG, JPG, PDF, TXT, LOG, ZIP).
+* Dateianhänge werden aus Sicherheitsgründen auf schädliche Dateiinhalte geprüft.
+* Herunterladen: Klicken Sie im Ticketverlauf einfach auf den Dateinamen des Anhangs.
+
+### 2.6 Lösung bestätigen oder Ticket wiedereröffnen
+Sobald der Support Ihr Ticket auf **Gelöst (Resolved)** setzt, erhalten Sie eine Benachrichtigung mit der Lösungsbeschreibung:
+* **Funktioniert alles wieder?** Klicken Sie im Ticket auf **„Lösung bestätigen & Schließen“**.
+* **Besteht das Problem weiterhin?** Klicken Sie auf **„Wiedereröffnen“**, geben Sie den Grund an, warum die Lösung nicht funktioniert hat, und das Ticket geht automatisch zurück an den Bearbeiter.
+
+### 2.7 Zufriedenheitsbewertung abgeben (CSAT)
+Nach Schließung des Tickets erhalten Sie eine kurze Zufriedenheitsumfrage:
+* Vergeben Sie **1 bis 5 Sterne** für die Qualität und Geschwindigkeit des Supports.
+* Optional: Hinterlassen Sie ein kurzes Lob oder Verbesserungsvorschläge im Kommentarfeld.
+* Ihre Rückmeldung hilft dem Support-Team, den Service kontinuierlich zu verbessern!
+
+### 2.8 Wissensdatenbank & FAQ nutzen
+Unter **Wissensdatenbank** (`/knowledge-base`):
+* Finden Sie Anleitungen, Software-Hilfen und bekannte Problemlösungen.
+* Nutzen Sie die Volltextsuche, um selbstständig und ohne Wartezeit Hilfe zu finden.
+
+### 2.9 Statusseite bei Systemstörungen prüfen
+Funktioniert ein zentraler Dienst (z. B. E-Mail, ERP, Internet) nicht?
+* Prüfen Sie zuerst die **Statusseite** (`/status`).
+* Dort informiert die IT-Abteilung in Echtzeit über bekannte Großstörungen, Ausfälle und geplante Wartungsfenster.
+
+### 2.10 Neue Berechtigungen beantragen (IRM)
+Unter **IRM → Zugriffsantrag** (`/irm/access-requests`):
+* Beantragen Sie Berechtigungen für Fachanwendungen (SAP, CRM, Netzlaufwerke).
+* Wählen Sie das Zielsystem und die gewünschte Berechtigung aus und geben Sie eine geschäftliche Begründung an.
+* Ihr Vorgesetzter bzw. der System-Eigentümer erhält den Antrag automatisch zur Genehmigung.
+
+---
+
+## 3. Für Bearbeiter & Support-Teams (Agents & Teamleads)
+
+### 3.1 Ticket-Warteschlangen & Arbeitsvorrat
+In der Ticket-Übersicht (`/tickets`) stehen spezialisierte Filter zur Verfügung:
+* **Meine offenen Tickets:** Alle Ihnen persönlich zugewiesenen Tickets.
+* **Meine Gruppen:** Tickets in Ihren Fachgruppen, die noch keinem Bearbeiter zugewiesen sind.
+* **Dringend / SLA-Gefahr:** Tickets, deren SLA-Reaktions- oder Lösungszeit bald abläuft.
+* **Filter:** Filtern Sie nach Status, Priorität (P1–P4), Service-Center oder Ticket-Typ.
+
+### 3.2 Ticket übernehmen & Zuweisung steuern
+* **Ticket übernehmen:** Öffnen Sie ein unzugewiesenes Ticket und klicken Sie auf **„Mir zuweisen“**. Das Ticket wechselt automatisch in Ihren persönlichen Arbeitsvorrat.
+* **Weiterleiten:** Wählen Sie im Kasten *Zuweisung* einen Kollegen oder eine andere Fachgruppe aus und klicken Sie auf **„Zuweisen“**.
+
+### 3.3 Der ITIL-Ticket-Lebenszyklus & Statusübergänge
+ServiceAnker erzwingt die Einhaltung des ITIL-Lebenszyklus über die [`TicketStateMachine`](../app/Services/TicketStateMachine.php):
+
+```mermaid
+stateDiagram-v2
+    [*] --> New: Ticket erstellt
+    New --> Assigned: Zuweisung an Bearbeiter/Gruppe
+    Assigned --> InProgress: Bearbeitung begonnen
+    InProgress --> PendingCustomer: Warten auf Kundenrückmeldung (SLA pausiert)
+    PendingCustomer --> InProgress: Kunde antwortet
+    InProgress --> PendingVendor: Warten auf Drittanbieter (SLA pausiert)
+    PendingVendor --> InProgress: Drittanbieter liefert
+    InProgress --> Resolved: Lösung hinterlegt (Pflichtfeld!)
+    Resolved --> Closed: Kunde bestätigt / Auto-Close
+    Resolved --> InProgress: Kunde öffnet wieder
+    Closed --> [*]
+```
+
+> [!IMPORTANT]
+> **Pflichtfeld bei Lösungsabschluss:**  
+> Ein Statuswechsel zu **Gelöst (Resolved)** erfordert zwingend das Ausfüllen des Feldes **Lösungstext (Resolution Summary)**. Beschreiben Sie nachvollziehbar, wie die Störung behoben wurde, damit Kollegen bei ähnlichen Vorfällen darauf zurückgreifen können.
+
+### 3.4 Netto-SLA-Fristen & automatisches Pausieren
+* Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
+* **Automatisches Pausieren:** Setzen Sie den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
+* **Wiederaufnahme:** Sobald der Kunde antwortet oder Sie den Status zurück auf `in_progress` setzen, läuft die SLA-Uhr weiter.
+
+### 3.5 Öffentliche Kommentare vs. Interne Notizen
+Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
+* **Öffentlicher Kommentar:** Für den Kunden im Portal sichtbar und wird per E-Mail an den Kunden versendet.
+* **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutzen Sie interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
+
+### 3.6 E-Mails direkt aus dem Ticket versenden
+Über die Schaltfläche **„E-Mail senden“** im Ticket (`/tickets/{id}`):
+* Verfassen Sie E-Mails an den Kunden oder externe Dienstleister.
+* Das System fügt automatisch die Ticket-ID im Betreff ein, sodass eingehende Antworten nahtlos in den Ticket-Verlauf eingefügt werden.
+
+### 3.7 Konflikterkennung (Agent Collision Detection)
+Öffnen zwei Agenten gleichzeitig dasselbe Ticket im Browser, erscheint ein Warnhinweis:
+> *„Achtung: Kollege Max Mustermann betrachtet/bearbeitet dieses Ticket ebenfalls gerade.“*
+Dies verhindert, dass Agenten versehentlich an derselben Störung arbeiten oder sich gegenseitig Änderungen überschreiben.
+
+### 3.8 Teilaufgaben (Subtasks) abhaken & verwalten
+Für komplexe Tickets können strukturierte Teilaufgaben hinterlegt sein:
+* Haken Sie erledigte Schritte per Checkbox ab.
+* Das Ticket kann erst gelöst werden, wenn alle obligatorischen Subtasks abgeschlossen sind.
+
+### 3.9 Master-/Child-Tickets & Workarounds verknüpfen
+Bei Großstörungen (z. B. Ausfall des Firmennetzwerks mit 50 gleichartigen Kunden-Tickets):
+1. Bestimmen Sie das primäre Ticket als **Master-Ticket**.
+2. Verknüpfen Sie die übrigen Tickets als **Child-Tickets**.
+3. **Lösungsvererbung:** Wird das Master-Ticket gelöst, werden alle verknüpften Child-Tickets automatisch mit demselben Lösungstext geschlossen.
+4. **Workarounds:** Existiert ein temporärer Workaround, kann dieser mit einem Klick auf alle verknüpften Vorfälle angewendet werden.
+
+### 3.10 Tickets zwischen Service-Centern übergeben (Transfer)
+Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Management):
+* Nutzen Sie die Funktion **„In anderes Service-Center übergeben“**.
+* Wählen Sie das Ziel-Center und tragen Sie eine Übergabebegründung ein. Das Ticket wird umgebucht und im Audit-Log dokumentiert.
+
+### 3.11 Wissensartikel & Known Errors verfassen
+Haben Sie eine wiederkehrende Lösung erarbeitet:
+* Klicken Sie im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
+* Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/knowledge-base`.
+
+---
+
+## 4. Für Freigabeberechtigte & Manager (Approver / CAB)
+
+### 4.1 Genehmigung von Serviceanfragen
+Als Kostenstellenverantwortlicher oder Vorgesetzter erhalten Sie Genehmigungsanträge:
+* **E-Mail-Benachrichtigung:** Sie erhalten eine E-Mail mit Details zum Antragsteller, der angeforderten Leistung und den Kosten.
+* **Entscheidung im Portal:**
+  1. Öffnen Sie das Ticket unter `/tickets/{id}`.
+  2. Im Genehmigungs-Kasten sehen Sie die Details.
+  3. Klicken Sie auf **„Freigeben (Approve)“** oder **„Ablehnen (Reject)“**.
+  4. Bei Ablehnung ist die Angabe einer Begründung verpflichtend.
+
+### 4.2 Change Advisory Board (CAB): Änderungen freigeben
+Als Mitglied des Change Advisory Boards (CAB):
+1. Öffnen Sie den Bereich **Changes** (`/changes`).
+2. Unter **„Wartet auf CAB-Freigabe“** sehen Sie anstehende Änderungen.
+3. Prüfen Sie:
+   * **Risiko- & Auswirkungsanalyse:** Welche Systeme sind betroffen?
+   * **Rollout- & Zeitplan:** Liegt die Änderung im Wartungsfenster?
+   * **Rollback-Plan:** Wie schnell kann im Fehlerfall der Ursprungszustand wiederhergestellt werden?
+4. Stimmen Sie für Freigabe oder Ablehnung ab.
+
+### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)
+Führungskräfte müssen in periodischen Abständen die Systemberechtigungen ihrer Mitarbeiter bestätigen:
+1. Öffnen Sie **IRM → Rezertifizierung** (`/irm/certifications`).
+2. Sie sehen eine Liste aller Mitarbeiter und deren zugewiesene Systemrechte.
+3. Bestätigen Sie aktive Berechtigungen oder markieren Sie veraltete Rechte mit **„Entziehen“**.
+4. Nach Abschluss werden unberechtigte Zugänge automatisch deprovisioniert.
+
+---
+
+## 5. Enterprise Change Management (ECM)
+
+### 5.1 Änderungsantrag erstellen (RFC)
+Klicken Sie auf **Changes → Change erstellen** (`/changes/create`):
+* **Change-Typ:** Wählen Sie *Standard* (vorab genehmigt), *Normal* (erfordert CAB) oder *Emergency* (Notfall-Fix).
+* **Begründung (Business Justification):** Warum ist die Änderung notwendig?
+* **Risiko & Kritikalität:** Niedrig, Mittel, Hoch.
+* **Geplanter Zeitraum:** Start- und Endzeitpunkt.
+* **Rollout-Plan & Fallback-Plan:** Detaillierte Schritt-für-Schritt-Anleitung zur Umsetzung und Rückabwicklung.
+
+### 5.2 Der 7-Phasen-Lebenszyklus eines Changes
+Ein Change durchläuft 7 strukturierte Phasen ([`App\Enums\ChangePhase`](../app/Enums/ChangePhase.php)):
+1. **Entwurf (Draft):** Erfassung und Ausarbeitung durch den Change-Owner.
+2. **Bewertung (Assessment):** Technische Prüfung und Risikoeinstufung.
+3. **CAB-Genehmigung (CAB Approval):** Abstimmung im Genehmigungsgremium.
+4. **Planung (Scheduling):** Koordination des Wartungsfensters.
+5. **Umsetzung (Implementation):** Durchführung der Arbeiten im Wartungsfenster.
+6. **Nachbereitung (Review / PIR):** Überprüfung des Erfolgs.
+7. **Geschlossen (Closed):** Erfolgreicher Abschluss.
+
+### 5.3 Change-Kalender & Kollisionsprüfung
+Unter `/changes/calendar`:
+* Grafische Kalenderübersicht aller geplanten Änderungen.
+* **Automatische Kollisionserkennung:** Das System warnt, wenn zwei Changes gleichzeitig an denselben CIs oder in sich überschneidenden Wartungsfenstern geplant sind.
+
+### 5.4 Post-Implementation Review (PIR) abschließen
+Vor dem Schließen eines Changes muss der Change-Owner eine Nachbetrachtung erfassen:
+* War die Änderung erfolgreich?
+* Gab es unvorhergesehene Zwischenfälle oder Ausfallzeiten?
+
+---
+
+## 6. CMDB & Asset-Verwaltung im Alltag
+
+### 6.1 Assets suchen & Detailansicht verstehen
+Unter **CMDB** (`/cmdb`):
+* Durchsuchen Sie die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
+* Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
+
+### 6.2 Assets mit Tickets verknüpfen
+* Beim Erstellen oder Bearbeiten eines Tickets können Sie betroffene CIs im Feld **Asset / CI** auswählen.
+* Dadurch sehen Techniker sofort die Historie aller vergangenen Störungen an diesem Gerät.
+
+### 6.3 Beziehungen & Auswirkungsanalyse visualisieren
+* In der CI-Detailansicht visualisiert der Beziehungs-Graph alle Abhängigkeiten:
+  * Welcher Server betreibt welche Datenbank?
+  * Welche Anwendung hängt von diesem Switch ab?
+* Ideal zur Abschätzung von Ausfallrisiken vor Wartungsarbeiten.
+
+### 6.4 Mobiler Inventur-Scan via QR-Code
+1. Scannen Sie den QR-Code auf dem Geräte-Etikett mit Ihrem Smartphone oder Tablet.
+2. Sie werden direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
+3. Sie können vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
+
+---
+
+## 7. Für Revisoren & Auditoren (Revisor)
+
+### 7.1 Das Read-Only-Verhalten des Systems
+Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
+* Sie haben systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Kunden und Logs.
+* Sämtliche Erstellungs-, Bearbeitungs- und Löschschaltflächen sind ausgeblendet.
+* Jeder Manipulationsversuch wird auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
+
+### 7.2 Revisionssicheres Audit-Log durchsuchen & filtern
+Unter **Audit-Log** (`/audit-log`):
+* Vollständiges, manipulationssicheres Verzeichnis aller Aktionen im System.
+* Filterbar nach:
+  * **Benutzer:** Wer hat die Aktion ausgeführt?
+  * **Aktion:** z. B. `status_change`, `assignment`, `approval_granted`, `permission_changed`.
+  * **Entität & ID:** z. B. Ticket `#42`, CI `SRV-01`.
+  * **Zeitraum:** Von / Bis Datum.
+* **Detail-Vergleich:** Klick auf einen Eintrag zeigt exakt die alten Werte (`old_values`) und neuen Werte (`new_values`). Passwörter und kryptografische Schlüssel werden automatisch maskiert (`[GEÄNDERT]`).
+
+### 7.3 Export von Revisionsberichten
+Audit-Logs und Ticket-Listen können für externe Wirtschaftsprüfer oder BSI-Audits als CSV- oder PDF-Berichte exportiert werden.
+
+---
+
+## 8. Datenverwaltung (Import & Export)
+
+### 8.1 Daten exportieren (CSV & JSON)
+Unter **Datenverwaltung → Export** (`/data/export`):
+* Exportieren Sie Tickets, CMDB-Assets oder IRM-Rollen.
+* Alle Exporte sind durch Neutralisierung führender Sonderzeichen vor CSV Formula Injection geschützt.
+
+### 8.2 Geführter Import-Assistent
+Unter **Datenverwaltung → Import** (`/data/import`):
+1. **Datei hochladen:** Wählen Sie eine CSV- oder JSON-Datei.
+2. **Vorschau & Feld-Mapping:** Weisen Sie die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
+3. **Validierung:** Das System prüft Datentypen und zeigt eventuelle Fehler vorab an.
+4. **Ausführung:** Der Import wird ausgeführt; fehlerhafte Zeilen können in einer separaten Fehlerdatei heruntergeladen werden.
+
+---
+
+## 9. Häufige Fragen & Fehlerbehebung (FAQ)
+
+### F: Ich kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ setzen. Warum?
+**A:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** ausgefüllt haben. Gemäß ITIL-Standard ist die Angabe eines Lösungstextes ein Pflichtfeld. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
+
+### F: Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
+**A:** Das Ticket befindet sich vermutlich im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter). In diesen Status pausiert die SLA-Uhr automatisch.
+
+### F: Beim Öffnen eines Tickets erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet.
+**A:** Dies ist die **Agent Collision Detection**. Sie verhindert, dass zwei Bearbeiter versehentlich gleichzeitig Änderungen speichern. Stimmen Sie sich kurz mit dem Kollegen ab.
+
+### F: Warum sehe ich eine Seite mit dem Hinweis „Wartungsmodus aktiv (HTTP 503)“?
+**A:** Das System führt aktuell planmäßige Wartungsarbeiten oder Datenbank-Updates durch. Sobald der Administrator die Wartung beendet hat, steht das System wieder uneingeschränkt zur Verfügung.
+
+### F: Wo finde ich meine bisher geschlossenen Tickets?
+**A:** Gehen Sie auf **Tickets** (`/tickets`), öffnen Sie den Filter **Status** und wählen Sie *„Geschlossen“* oder *„Alle Status“* aus.

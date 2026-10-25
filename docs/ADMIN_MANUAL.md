@@ -1,0 +1,578 @@
+# ServiceAnker – Administrator-Handbuch
+
+> **Version:** 3.0 Enterprise Edition  
+> **Zielgruppe:** Systemadministratoren, IT-Betriebsleiter, Sicherheitsbeauftragte & ESM-Fachadministratoren  
+> **Gültigkeitsbereich:** Administration, Konfiguration, Sicherheit und Betrieb von ServiceAnker
+
+---
+
+## Inhaltsverzeichnis
+
+1. [Einleitung & Erste Schritte](#1-einleitung--erste-schritte)
+   - 1.1 [Zweck des Handbuchs & Sicherheitsphilosophie](#11-zweck-des-handbuchs--sicherheitsphilosophie)
+   - 1.2 [Erstanmeldung & Standard-Zugangsdaten](#12-erstanmeldung--standard-zugangsdaten)
+   - 1.3 [Übersicht der Administrations-Bereiche](#13-übersicht-der-administrations-bereiche)
+2. [System-Setup & Basis-Konfiguration](#2-system-setup--basis-konfiguration)
+   - 2.1 [Umgebungskonfiguration (.env)](#21-umgebungskonfiguration-env)
+   - 2.2 [Kryptografischer Schlüssel (APP_KEY)](#22-kryptografischer-schlüssel-app_key)
+   - 2.3 [SSL/TLS-Zertifikate & HTTPS-Erzwingung (HSTS)](#23-ssltls-zertifikate--https-erzwingung-hsts)
+   - 2.4 [Wartungsmodus & Worker-Drain-Guard](#24-wartungsmodus--worker-drain-guard)
+3. [Benutzer-, Rollen- & Rechteverwaltung (RBAC)](#3-benutzer--rollen---rechteverwaltung-rbac)
+   - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
+   - 3.2 [Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-6-itil-standardrollen--benutzerdefinierte-rollen)
+   - 3.3 [Granulare Berechtigungen & Schutz vor Self-Lockout](#33-granulare-berechtigungen--schutz-vor-self-lockout)
+   - 3.4 [Vier-Augen-Prinzip (Dual Control) für kritische Rechtevergaben](#34-vier-augen-prinzip-dual-control-für-kritische-rechtevergaben)
+   - 3.5 [Passwort-Richtlinien & sichere Reset-Tokens](#35-passwort-richtlinien--sichere-reset-tokens)
+4. [Enterprise Service Management (ESM) & Service-Center](#4-enterprise-service-management-esm--service-center)
+   - 4.1 [Mandantenfähigkeit über Service-Center](#41-mandantenfähigkeit-über-service-center)
+   - 4.2 [Zuweisungsgruppen & Routing-Teams](#42-zuweisungsgruppen--routing-teams)
+   - 4.3 [Stilllegung & Decommissioning von Service-Centern](#43-stilllegung--decommissioning-von-service-centern)
+5. [Servicekatalog- & Vorlagenverwaltung](#5-servicekatalog---vorlagenverwaltung)
+   - 5.1 [Ticket-Vorlagen für Incidents & Standard-Anfragen](#51-ticket-vorlagen-für-incidents--standard-anfragen)
+   - 5.2 [Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung](#52-dynamische-servicekatalog-formulare--json-schema-validierung)
+   - 5.3 [CMDB CI-Typ-Vorlagen & Attributdefinitionen](#53-cmdb-ci-typ-vorlagen--attributdefinitionen)
+   - 5.4 [Deployment-Typen für Change Management](#54-deployment-typen-für-change-management)
+6. [SLA-Profile, Prioritätsmatrix & Feiertagskalender](#6-sla-profile-prioritätsmatrix--feiertagskalender)
+   - 6.1 [Netto-SLA-Profile & Geschäftszeiten (Mo–Fr)](#61-netto-sla-profile--geschäftszeiten-mofr)
+   - 6.2 [Berechnung der Prioritätsmatrix (Impact × Urgency)](#62-berechnung-der-prioritätsmatrix-impact--urgency)
+   - 6.3 [Feiertagskalender & Pausenkompensation](#63-feiertagskalender--pausenkompensation)
+   - 6.4 [Dynamische Eskalations- & Routing-Regeln](#64-dynamische-eskalations---routing-regeln)
+7. [CMDB- & Asset-Administration](#7-cmdb---asset-administration)
+   - 7.1 [Konfiguration von CI-Klassen & Attributen](#71-konfiguration-von-ci-klassen--attributen)
+   - 7.2 [Asset-Etiketten & QR-Code-Druck](#72-asset-etiketten--qr-code-druck)
+   - 7.3 [Auto-Discovery API-Keys & Scan-Agenten-Sicherheit](#73-auto-discovery-api-keys--scan-agenten-sicherheit)
+8. [Identity & Rights Management (IRM) Administration](#8-identity--rights-management-irm-administration)
+   - 8.1 [Zielsysteme konfigurieren & anbinden](#81-zielsysteme-konfigurieren--anbinden)
+   - 8.2 [Berechtigungskatalog & Organisationspositionen](#82-berechtigungskatalog--organisationspositionen)
+   - 8.3 [Soll-Ist-Abgleich (Reconciliation) & Schattenrechte-Erkennung](#83-soll-ist-abgleich-reconciliation--schattenrechte-erkennung)
+   - 8.4 [Rezertifizierungskampagnen](#84-rezertifizierungskampagnen)
+   - 8.5 [Provisioning-Queue & Worker-Überwachung](#85-provisioning-queue--worker-überwachung)
+9. [Enterprise Change Management & CAB-Administration](#9-enterprise-change-management--cab-administration)
+   - 9.1 [Change-Klassifizierung: Standard, Normal, Emergency](#91-change-klassifizierung-standard-normal-emergency)
+   - 9.2 [Change Advisory Boards (CAB) & Genehmigungs-Schwellenwerte](#92-change-advisory-boards-cab--genehmigungs-schwellenwerte)
+   - 9.3 [Notfall-Änderungen & nachträgliche Revisionsprüfung](#93-notfall-änderungen--nachträgliche-revisionsprüfung)
+10. [E-Mail- & Postfach-Administration](#10-e-mail---postfach-administration)
+    - 10.1 [IMAP- & POP3-Postfächer anbinden](#101-imap---pop3-postfächer-anbinden)
+    - 10.2 [Microsoft 365 / MS Graph API (OAuth2)](#102-microsoft-365--ms-graph-api-oauth2)
+    - 10.3 [Postfach-Monitor, Ingest-Logs & Fehlerbehebung](#103-postfach-monitor-ingest-logs--fehlerbehebung)
+    - 10.4 [SMTP-Versand & E-Mail-Templates](#104-smtp-versand--e-mail-templates)
+11. [LDAP / Active Directory Integration](#11-ldap--active-directory-integration)
+    - 11.1 [LDAP-Verbindungsparameter & Transportverschlüsselung (LDAPS / StartTLS)](#111-ldap-verbindungsparameter--transportverschlüsselung-ldaps--starttls)
+    - 11.2 [Gruppen-Mapping auf ServiceAnker-Rollen](#112-gruppen-mapping-auf-serviceanker-rollen)
+    - 11.3 [Synchronisations-Diagnose & CLI-Lauf](#113-synchronisations-diagnose--cli-lauf)
+12. [Wissensdatenbank, Ticket-Deflection & LLM](#12-wissensdatenbank-ticket-deflection--llm)
+    - 12.1 [Pflege der Wissensartikel & Schlagworte](#121-pflege-der-wissensartikel--schlagworte)
+    - 12.2 [Ticket Deflection (Self-Service Vermeidungsrate)](#122-ticket-deflection-self-service-vermeidungsrate)
+    - 12.3 [LLM-Assistent (Ollama / Cloud-APIs) & Prompt-Tuning](#123-llm-assistent-ollama--cloud-apis--prompt-tuning)
+13. [Customer Satisfaction (CSAT)](#13-customer-satisfaction-csat)
+    - 13.1 [Konfiguration des CSAT-Feedback-Loops](#131-konfiguration-des-csat-feedback-loops)
+    - 13.2 [Auswertungen, KPI-Metriken & Trendanalysen](#132-auswertungen-kpi-metriken--trendanalysen)
+14. [Statusseite & Vorfallskommunikation](#14-statusseite--vorfallskommunikation)
+    - 14.1 [Dienste & Komponenten definieren](#141-dienste--komponenten-definieren)
+    - 14.2 [Vorfälle (Incidents) & geplante Wartungsfenster publizieren](#142-vorfälle-incidents--geplante-wartungsfenster-publizieren)
+15. [Datenverwaltung, Import/Export & DSGVO](#15-datenverwaltung-importexport--dsgvo)
+    - 15.1 [Konfigurierbarer CSV/JSON-Import mit Feld-Mapping](#151-konfigurierbarer-csvjson-import-mit-feld-mapping)
+    - 15.2 [Sichere Exporte & Schutz vor Formula Injection](#152-sichere-exporte--schutz-vor-formula-injection)
+    - 15.3 [DSGVO / GDPR Pseudonymisierung von Altdaten](#153-dsgvo--gdpr-pseudonymisierung-von-altdaten)
+    - 15.4 [Externe Multi-Datenbank-Migration (MySQL ↔ PostgreSQL ↔ SQL Server)](#154-externe-multi-datenbank-migration-mysql--postgresql--sql-server)
+16. [Webhooks & Externe Monitoring-Alarme](#16-webhooks--externe-monitoring-alarme)
+    - 16.1 [Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)](#161-inbound-monitoring-tokens-nagios-zabbix-prometheus)
+    - 16.2 [Outbound Webhooks, Retry-Queue & SSRF-Schutz](#162-outbound-webhooks-retry-queue--ssrf-schutz)
+17. [System-Health, Diagnose & Troubleshooting](#17-system-health-diagnose--troubleshooting)
+    - 17.1 [System-Health Dashboard (/admin/system/health)](#171-system-health-dashboard-adminsystemhealth)
+    - 17.2 [Hintergrund-Worker & Lockfile-Management](#172-hintergrund-worker--lockfile-management)
+    - 17.3 [Audit-Trail & Revisions-Inspektion](#173-audit-trail--revisions-inspektion)
+    - 17.4 [Notfall-Routinen, Backup & Restore](#174-notfall-routinen-backup--restore)
+
+---
+
+## 1. Einleitung & Erste Schritte
+
+### 1.1 Zweck des Handbuchs & Sicherheitsphilosophie
+Dieses Administrator-Handbuch beschreibt die Einrichtung, Absicherung, Konfiguration und den laufenden Betrieb von **ServiceAnker**.
+ServiceAnker folgt dem ITIL-v4-Standard und implementiert strikte Sicherheitskonzepte (BSI IT-Grundschutz, Revisionssicherheit, Least Privilege, Zero-Trust und DSGVO-Konformität). 
+
+Alle administrativen Funktionen sind rollenbasiert geschützt. Schreibende Operationen erfordern die Rolle `admin` oder spezifische funktionale Berechtigungen (`can:user.manage`, `can:system.settings`, etc.). Benutzer mit der Rolle `revisor` verfügen über systemweiten Lesezugriff, werden aber durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) technisch an jeglicher Schreibaktion gehindert.
+
+### 1.2 Erstanmeldung & Standard-Zugangsdaten
+Nach der Erstinstallation (via `./deploy.sh` bzw. Docker-Start mit `AUTO_SEED=true`) sind folgende vorkonfigurierte Benutzerkonten verfügbar:
+
+* **URL:** `http://localhost:8080/login`
+* **Passwort für alle initialen Testkonten:** `Password123!`
+
+| Benutzername | Rolle | Standard-E-Mail | Verwendungszweck |
+| :--- | :--- | :--- | :--- |
+| `admin` | **Admin** | `admin@serviceanker.local` | Vollständige Systemadministration & Konfiguration |
+| `revisor` | **Revisor** | `revisor@serviceanker.local` | Unveränderbare Revisionseinsicht & Compliance-Audit |
+| `teamlead` | **Teamlead** | `teamlead@serviceanker.local` | Fachliche Leitung, Ticketzuweisungen & Eskalationen |
+| `agent` | **Agent** | `agent@serviceanker.local` | Ticketbearbeitung, CI-Verwaltung & Wissensartikel |
+| `approver` | **Approver** | `approver@serviceanker.local` | CAB-Genehmigungen & IRM-Rechteanträge |
+| `requester` | **Requester** | `requester@serviceanker.local` | Endanwender, Ticketerstellung & CSAT-Feedback |
+
+> [!CAUTION]
+> **Wichtiger Sicherheitshinweis für den Produktivbetrieb:**  
+> Ändern Sie das Passwort des Benutzers `admin` unmittelbar nach dem ersten Login unter `/profile`! Deaktivieren Sie nicht benötigte Testkonten unter `/admin/users` oder passen Sie deren Passwörter an. Setzen Sie in der Produktions-`.env` stets `AUTO_SEED=false`.
+
+### 1.3 Übersicht der Administrations-Bereiche
+Der Administrationsbereich ist über das Menü oder direkt über folgende URIs erreichbar:
+
+| Bereich | URL-Pfad | Zuständiger Controller | Benötigtes Recht |
+| :--- | :--- | :--- | :--- |
+| **System-Einstellungen & SSL** | `/admin/settings` | `SystemSettingsController` | `can:system.settings` |
+| **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
+| **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
+| **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
+| **Ticket- & Katalog-Vorlagen** | `/admin/templates` | `TemplateController` | `can:template.manage` |
+| **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
+| **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
+| **Change-Deployment-Typen** | `/admin/deployment-types` | `DeploymentTypeController` | `can:system.settings` |
+| **E-Mail-Konten & Postfächer** | `/admin/mail-accounts` | `MailAccountController` | `can:system.settings` |
+| **E-Mail-Verwaltung & Dispatch** | `/admin/mail-settings` | `MailAdministrationController` | `can:system.settings` |
+| **Postfach-Monitor & Logs** | `/admin/mail-monitor` | `MailMonitorController` | `can:system.settings` |
+| **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
+| **LLM & KI-Konfiguration** | `/admin/llm` | `LlmController` | `can:system.settings` |
+| **CSAT-Zufriedenheit** | `/admin/csat`, `/admin/csat/settings` | `CsatController` | `can:csat.view` / `can:system.settings` |
+| **Statusseite & Wartungen** | `/admin/status-page` | `StatusController` | `can:system.settings` |
+| **DSGVO / GDPR Bereinigung** | `/admin/gdpr` | `GdprController` | `can:system.settings` |
+| **Webhooks & Token-Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
+| **System-Health Diagnose** | `/admin/system/health` | `SystemHealthService` (via Dashboard) | `can:system.settings` |
+
+---
+
+## 2. System-Setup & Basis-Konfiguration
+
+### 2.1 Umgebungskonfiguration (.env)
+Die Grundeinstellungen des Systems werden in der Datei `.env` im Anwendungs-Hauptverzeichnis definiert. Verwenden Sie `.env.example` als Vorlage:
+
+```bash
+# Sichere Produktions-Einstellungen:
+APP_ENV=production
+APP_DEBUG=false
+DISPLAY_ERRORS=Off
+APP_URL=https://itsm.ihre-domain.de
+APP_PORT=8080
+APP_TIMEZONE=UTC
+APP_DISPLAY_TIMEZONE=Europe/Berlin
+```
+
+### 2.2 Kryptografischer Schlüssel (APP_KEY)
+Der `APP_KEY` ist das fundamentale Master-Secret für die AES-256-GCM Verschlüsselung aller Drittsystem-Passwörter (LDAP, IMAP, SMTP, MS Graph Secrets).
+* Erstellen Sie einen Schlüssel mit 32 Zufalls-Bytes (64 Hex-Zeichen):
+  ```bash
+  openssl rand -hex 32
+  ```
+* Tragen Sie diesen Schlüssel in die `.env` ein:
+  ```env
+  APP_KEY=d8f1e4b8c9a0...
+  ```
+> [!IMPORTANT]
+> **Schlüsselsicherheit:** Verlieren Sie den `APP_KEY` nicht! Ohne diesen Schlüssel können verschlüsselte Passwörter in der Datenbank nicht wieder entschlüsselt werden. Ein Ändern des Schlüssels erfordert das Neueintragen aller externen Kontopasswörter.
+
+### 2.3 SSL/TLS-Zertifikate & HTTPS-Erzwingung (HSTS)
+Unter **Administration → Einstellungen → SSL/TLS Zertifikat** (`/admin/settings`) können eigene Zertifikate im PEM-Format hinterlegt werden:
+
+1. **Zertifikatskette (PEM):** Fügen Sie das Server-Zertifikat und ggf. Intermediate-CAs ein.
+2. **Privater Schlüssel (PEM):** Fügen Sie den unverschlüsselten RSA- oder EC-Privatschlüssel ein.
+3. **Validierung vor Speicherung:** Das System führt automatisch `openssl_x509_check_private_key()` aus. Stimmen Schlüssel und Zertifikat nicht überein, wird die Speicherung mit einer Fehlermeldung verweigert.
+4. **HTTPS-Erzwingung & HSTS aktivieren:**
+   * Setzen Sie den Haken bei *„HTTPS für alle Anfragen erzwingen“*.
+   * Das System leitet unverschlüsselte HTTP-Anfragen per HTTP 301 auf HTTPS um und sendet den Header `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+   * **Schutz vor Lockout:** Die HTTPS-Erzwingung kann nur aktiviert werden, wenn ein gültiges, nicht-abgelaufenes Zertifikat hinterlegt ist. Beim Löschen des Zertifikats wird HTTPS-Erzwingung automatisch deaktiviert.
+
+### 2.4 Wartungsmodus & Worker-Drain-Guard
+Für geplante Updates oder Datenbankmigrationen kann der Wartungsmodus über das GUI oder per API aktiviert werden:
+
+* **Aktivierung über WebGUI:** Unter `/admin/settings` den Schalter *„Wartungsmodus aktivieren“* betätigen.
+* **Aktivierung über API / CLI:**
+  ```bash
+  # Schalterdatei im Storage-Verzeichnis erstellen:
+  touch storage/maintenance.flag
+  ```
+* **Auswirkungen:**
+  * **Web-Benutzer:** Nicht-Administratoren erhalten HTTP 503 mit einer Wartungsansicht. Angemeldete Administratoren können weiterhin das System bedienen.
+  * **Hintergrund-Worker (Drain-Guard):** Alle periodischen CLI-Skripte (`cron_sla_check.php`, `cron_mail_ingest.php` etc.) erkennen das Flag über `cli/bootstrap_cli.php` und pausieren sofort kontrolliert, um Dateninkonsistenzen während Wartungsarbeiten auszuschließen.
+* **Deaktivierung:** Schalter in der GUI deaktivieren oder `rm storage/maintenance.flag`.
+
+---
+
+## 3. Benutzer-, Rollen- & Rechteverwaltung (RBAC)
+
+### 3.1 Benutzerverwaltung & Lebenszyklus
+Unter **Administration → Benutzer** (`/admin/users`) verwalten Sie lokale Benutzerkonten:
+
+* **Benutzer anlegen:** Pflichtangaben sind Benutzername, E-Mail-Adresse, Vor- und Nachname sowie die primäre Rolle. Ein Initialpasswort kann vergeben oder direkt per E-Mail-Einladung angefordert werden.
+* **Konto deaktivieren:** Deaktivierte Benutzer können sich nicht mehr anmelden und erhalten keine Benachrichtigungen. Bestehende Ticket-Zuweisungen bleiben zu Revisionszwecken erhalten.
+
+### 3.2 Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen
+ServiceAnker verfügt über 6 fest im System verankerte Basisrollen ([`App\Enums\UserRole`](../app/Enums/UserRole.php)):
+
+1. **Admin (`admin`):** Vollzugriff auf alle Systemeinstellungen, Benutzer, Rollen, Vorlagen und Schnittstellen.
+2. **Revisor (`revisor`):** Gesetzlicher Revisions- und Prüfmodus. Vollständige Einsicht in Tickets, CMDB, IRM und Audit-Logs, jedoch durch Middleware technisch gegen jede Datenmodifikation gesperrt.
+3. **Teamlead (`teamlead`):** Disziplinarische und fachliche Teamleitung. Zuweisung von Tickets innerhalb des Service-Centers, Prioritätsanpassungen, Genehmigungen und Eskalationsmanagement.
+4. **Agent (`agent`):** Fachbearbeiter für Incidents, Service Requests und Asset-Pflege.
+5. **Approver (`approver`):** Mitglied des Change Advisory Boards (CAB) oder Freigabeberechtigter für Serviceanfragen und IRM-Rechte.
+6. **Requester (`requester`):** Endanwender / Kunde. Kann Störungen melden, eigene Anfragen verfolgen und CSAT-Bewertungen abgeben.
+
+Unter **Administration → Rollen** (`/admin/roles`) können zusätzliche Rollen angelegt werden.
+
+### 3.3 Granulare Berechtigungen & Schutz vor Self-Lockout
+Jeder Rolle können unter `/admin/roles/{id}/permissions` detaillierte Berechtigungen zugewiesen werden (z. B. `ticket.create`, `ticket.assign`, `cmdb.manage`, `irm.admin`, `system.settings`).
+
+> [!IMPORTANT]
+> **Schutz vor administrativem Self-Lockout (Self-Lockout Prevention):**  
+> Das System garantiert auf Service-Ebene ([`UserService`](../app/Services/UserService.php), [`RoleService`](../app/Services/RoleService.php)), dass der letzte verbleibende Administrator weder deaktiviert, gelöscht noch in seinen Administrationsrechten degradiert werden kann.
+
+### 3.4 Vier-Augen-Prinzip (Dual Control) für kritische Rechtevergaben
+Für hochsensible Berechtigungen (z. B. administrative Rollenvergabe, Einsicht in externe Audit-IPs) erzwingt ServiceAnker auf Wunsch das **4-Augen-Prinzip**:
+* Eine Berechtigungsänderung wird als Antrag (`permission_grant_requests`) gespeichert.
+* Ein zweiter Administrator muss den Antrag unter `/admin/roles` explizit freigeben (`approvePermissionGrant`), bevor die Berechtigung aktiv wird.
+* Der antragstellende Administrator kann seinen eigenen Antrag nicht selbst freigeben.
+
+### 3.5 Passwort-Richtlinien & sichere Reset-Tokens
+* Passwörter werden mit `password_hash()` unter Nutzung von **Bcrypt** bzw. **Argon2id** gehasht.
+* Kennwort-Zurücksetzen-Anfragen erzeugen Einmal-Tokens mit 30-minütiger Gültigkeit.
+* Das Token wird niemals im Klartext in der Datenbank gespeichert, sondern ausschließlich als kryptografischer **SHA-256 Hash**.
+
+---
+
+## 4. Enterprise Service Management (ESM) & Service-Center
+
+### 4.1 Mandantenfähigkeit über Service-Center
+Unter **Administration → Service Center** (`/admin/service-centers`) unterteilen Sie die Organisation in logische Leistungsbereiche:
+* Beispiele: *IT Service Desk*, *Facility Management*, *Personalabteilung (HR)*, *Finanzwesen / Einkauf*.
+* Jedes Service-Center besitzt ein eigenes Kürzel (z. B. `IT`, `HR`), eine Kennfarbe, ein Icon sowie konfigurierbare Standard-SLA-Profile.
+* Tickets und Servicekataloge sind an das jeweilige Service-Center gebunden, wodurch sensible Daten (z. B. Personalanträge) vor unbefugtem Zugriff geschützt sind.
+
+### 4.2 Zuweisungsgruppen & Routing-Teams
+Innerhalb eines Service-Centers können unter `/admin/service-centers/{id}/groups` spezialisierte Teams gebildet werden:
+* *1st Level Support*, *Infrastruktur & Netzwerke*, *SAP Basis*, *Gebäudetechnik*.
+* Agenten können Mitglied mehrerer Gruppen sein.
+* Tickets können gezielt an Gruppen zugewiesen werden; Agenten des Teams erhalten automatische Benachrichtigungen.
+
+### 4.3 Stilllegung & Decommissioning von Service-Centern
+Muss ein Service-Center aufgelöst oder migriert werden, bietet ServiceAnker einen geführten **Stilllegungs-Assistenten** (`DecommissionServiceCenterDto`):
+1. **Prüfung offener Vorgänge:** Das System prüft alle aktiven Tickets, CIs und Workflows.
+2. **Umbuchungs-Ziel:** Auswahl eines Ziel-Service-Centers für bestehende Tickets.
+3. **Archivierung:** Nach erfolgreicher Umbuchung wird das Center als stillgelegt markiert und für neue Anfragen gesperrt.
+
+---
+
+## 5. Servicekatalog- & Vorlagenverwaltung
+
+### 5.1 Ticket-Vorlagen für Incidents & Standard-Anfragen
+Unter **Administration → Ticket-Vorlagen** (`/admin/templates`) erstellen Sie Standardvorlagen:
+* Vorbelegung von Titel, Beschreibungstext, Ticket-Typ, Priorität und geschätztem Aufwand.
+* Zuweisung an bestimmte Service-Center oder Benutzergruppen.
+
+### 5.2 Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung
+Im Servicekatalog können für spezifische Anfragen (z. B. *„Neuer Arbeitsplatz“*, *„Software-Lizenz anfordern“*) strukturierte Formulare definiert werden:
+* **Feldtypen:** Textzeile, Textbereich, Dropdown-Auswahl, Kontrollkästchen, Datumsfeld, Datei-Upload.
+* **Pflichtfelder & Validierung:** Die Felddefinitionen werden als JSON-Schema hinterlegt. Beim Absenden prüft der [`ServiceCatalogValidator`](../app/Services/ServiceCatalogValidator.php) die Eingaben serverseitig gegen das Schema.
+
+### 5.3 CMDB CI-Typ-Vorlagen & Attributdefinitionen
+Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) definieren Sie benutzerdefinierte Attribute je Asset-Klasse:
+* Server: CPU-Kerne, RAM (GB), IP-Adresse, Betriebssystem, Rack-Position.
+* Arbeitsplatzrechner: Modell, Monitoranzahl, Dockingstation, Tastatur-Layout.
+* Software: Versionsstand, Lizenzmodell, Gültigkeitsdauer.
+
+### 5.4 Deployment-Typen für Change Management
+Unter **Administration → Deployment-Typen** (`/admin/deployment-types`) konfigurieren Sie standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
+
+---
+
+## 6. SLA-Profile, Prioritätsmatrix & Feiertagskalender
+
+### 6.1 Netto-SLA-Profile & Geschäftszeiten (Mo–Fr)
+Unter **Administration → SLA-Profile** (`/admin/sla`) verwalten Sie Service Level Agreements:
+* **Fristen je Priorität:** Festlegung von maximaler Reaktionszeit (*First Response*) und Lösungszeit (*Resolution Time*) in Minuten für P1 (Kritisch) bis P4 (Niedrig).
+* **Geschäftszeiten-Kalender:** Definieren Sie die Arbeitszeiten (z. B. Mo–Fr 08:00–17:00). SLA-Zeiten laufen außerhalb dieser Geschäftszeiten nicht weiter.
+* **24/7-Support:** Für unternehmenskritische Systeme kann ein Rund-um-die-Uhr-Profil aktiviert werden.
+
+### 6.2 Berechnung der Prioritätsmatrix (Impact × Urgency)
+ServiceAnker ermittelt die Ticket-Priorität automatisch anhand der ITIL-Matrix:
+$$\text{Priorität} = f(\text{Auswirkung / Impact}, \text{Dringlichkeit / Urgency})$$
+
+Unter `/admin/sla` kann die Matrix bei Bedarf an unternehmensspezifische Richtlinien angepasst werden:
+| Auswirkung \ Dringlichkeit | Hoch (High) | Mittel (Medium) | Niedrig (Low) |
+| :--- | :--- | :--- | :--- |
+| **Hoch (High)** | P1 - Kritisch | P2 - Hoch | P3 - Mittel |
+| **Mittel (Medium)** | P2 - Hoch | P3 - Mittel | P4 - Niedrig |
+| **Niedrig (Low)** | P3 - Mittel | P4 - Niedrig | P4 - Niedrig |
+
+### 6.3 Feiertagskalender & Pausenkompensation
+* **Feiertage pflegen:** Unter `/admin/sla/holidays` erfassen Sie gesetzliche Feiertage. An diesen Tagen wird die SLA-Uhr angehalten.
+* **Dynamische Pausenkompensation:** Befindet sich ein Ticket im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter), wird die SLA-Laufzeit automatisch gestoppt (`sla_pauses`). Das Fälligkeitsdatum (`due_at`) verlängert sich automatisch um die Dauer der Pause.
+
+### 6.4 Dynamische Eskalations- & Routing-Regeln
+Unter `/admin/sla/routing-rules` können automatisierte Routing-Regeln definiert werden:
+* Beispiel: *Wenn Kategorie = „Netzwerk“ und Auswirkung = „Hoch“, weise automatisch der Gruppe „Netzwerk-Team“ zu und setze SLA-Profil „Kritische Infrastruktur“.*
+
+---
+
+## 7. CMDB- & Asset-Administration
+
+### 7.1 Konfiguration von CI-Klassen & Attributen
+In der CMDB (`/cmdb`) verwalten Sie die IT-Infrastruktur:
+* CIs werden mit Status (*In Betrieb*, *Wartung*, *Lager*, *Ausgemustert*), Kritikalität, Seriennummer, Standort und Organisationsposition verknüpft.
+* Über Beziehungen (`runs_on`, `depends_on`, `backup_of`) können Sie Abhängigkeitsbäume visualisieren und Auswirkungsanalysen vor Changes durchführen.
+
+### 7.2 Asset-Etiketten & QR-Code-Druck
+* Für jedes Asset kann unter `/admin/cmdb/{id}/label` ein Barcode-/QR-Code-Etikett generiert werden.
+* Das Etikett enthält Asset-Tag, Seriennummer und einen QR-Code, der mobile Inventur-Scans mit Smartphones oder Barcode-Scannern ermöglicht.
+
+### 7.3 Auto-Discovery API-Keys & Scan-Agenten-Sicherheit
+Für automatische Netzwerk-Scanner und Ingest-Agenten:
+* Generieren Sie unter **Administration → CMDB → API-Keys** (`/admin/cmdb/api-keys`) spezifische Tokens.
+* Das Token wird als gehashter Schlüssel gespeichert.
+* Scan-Agenten senden Inventardaten per `POST /api/cmdb/discovery`. Das System führt anhand von MAC-Adresse oder UUID ein automatisches Upsert durch.
+
+---
+
+## 8. Identity & Rights Management (IRM) Administration
+
+### 8.1 Zielsysteme konfigurieren & anbinden
+Unter **IRM → Zielsysteme** (`/irm/target-systems`) definieren Sie externe Systeme (z. B. *Active Directory*, *SAP ERP*, *Salesforce*, *GitHub Enterprise*).
+* Verbindungsart: Automatisiert via Connector oder manuelle Ticketerstellung.
+
+### 8.2 Berechtigungskatalog & Organisationspositionen
+* **Berechtigungen (`/irm/entitlements`):** Einzelne Rollen, Gruppen oder Systemprivilegien (z. B. *SAP_FI_BUCHHALTER*, *AD_VPN_ACCESS*).
+* **Organisationspositionen (`/irm/positions`):** Stellenprofile (z. B. *Finanzbuchhalter*, *Software-Entwickler*). Wird einem Mitarbeiter eine Position zugewiesen, werden die zugeordneten Basisberechtigungen automatisch bereitgestellt.
+
+### 8.3 Soll-Ist-Abgleich (Reconciliation) & Schattenrechte-Erkennung
+Das System ermöglicht den Import von Ist-Ständen aus Zielsystemen (z. B. via CSV-Import der AD-Gruppen):
+* Der Abgleich erkennt Diskrepanzen:
+  * **Schattenrechte (Unberechtigter Zugriff):** Ein Benutzer besitzt Rechte im Zielsystem, für die kein genehmigter Antrag in ServiceAnker vorliegt.
+  * **Fehlende Rechte:** Ein genehmigtes Recht wurde im Zielsystem noch nicht provisioniert.
+* Administratoren können auf Knopfdruck Bereinigungsaufträge generieren.
+
+### 8.4 Rezertifizierungskampagnen
+* Unter `/irm/certifications` starten Administratoren periodische Überprüfungen (z. B. quartalsweise).
+* Führungskräfte erhalten automatisierte Benachrichtigungen, um die Berechtigungen ihrer Mitarbeiter zu bestätigen oder zu entziehen.
+
+### 8.5 Provisioning-Queue & Worker-Überwachung
+Unter `/irm/provisioning-queue` sehen Administratoren den Status ausstehender Bereitstellungsaufträge. Der Hintergrund-Worker `cron_irm_provision.php` arbeitet diese Queue kontinuierlich ab.
+
+---
+
+## 9. Enterprise Change Management & CAB-Administration
+
+### 9.1 Change-Klassifizierung: Standard, Normal, Emergency
+ServiceAnker unterscheidet 3 ITIL-Change-Typen ([`App\Enums\ChangeType`](../app/Enums/ChangeType.php)):
+* **Standard-Change:** Vorab genehmigte Routine-Änderungen mit geringem Risiko (z. B. Standard-Patching). Benötigt keine gesonderte CAB-Genehmigung.
+* **Normaler Change:** Erfordert eine vollständige Risikoanalyse, Implementierungs- und Rollback-Planung sowie die Freigabe durch das Change Advisory Board.
+* **Emergency Change (Notfall-Änderung):** Dringliche Behebung eines schweren Ausfalls (P1). Durchläuft einen verkürzten Genehmigungsprozess durch das Emergency CAB (ECAB).
+
+### 9.2 Change Advisory Boards (CAB) & Genehmigungs-Schwellenwerte
+* Administratoren weisen Fachprüfer dem CAB zu.
+* Genehmigungs-Schwellenwerte: *Einstimmigkeit erforderlich*, *Einfache Mehrheit* oder *Mindestens eine Fachfreigabe*.
+
+### 9.3 Notfall-Änderungen & nachträgliche Revisionsprüfung
+Nach der Notfall-Implementierung wechselt der Change in die Phase `review`. Hier ist eine **Post-Implementation Review (PIR)** zwingend vorgeschrieben, um Revisionssicherheit zu gewährleisten.
+
+---
+
+## 10. E-Mail- & Postfach-Administration
+
+### 10.1 IMAP- & POP3-Postfächer anbinden
+Unter **Administration → E-Mail-Konten** (`/admin/mail-accounts`) richten Sie Postfächer für den automatischen Ticket-Import ein:
+* Serveradresse, Port (993 für IMAP-SSL), Verschlüsselung und Zugangsdaten.
+* Zugeordnetes Service-Center und Standard-Priorität für importierte E-Mails.
+* Postfach-Polling wird durch den CLI-Worker `cron_mail_ingest.php` gesteuert.
+
+### 10.2 Microsoft 365 / MS Graph API (OAuth2)
+Für moderne Cloud-Postfächer ohne unsicheres Basic-Auth:
+1. Registrieren Sie ServiceAnker im Microsoft Azure Portal als App-Registrierung.
+2. Vergeben Sie die Berechtigung `Mail.ReadWrite` (Application Permission).
+3. Tragen Sie im ServiceAnker E-Mail-Konto ein:
+   * **Typ:** `ms_graph`
+   * **Tenant ID:** GUID Ihres Microsoft 365 Mandanten
+   * **Client ID:** Anwendungs-ID
+   * **Client Secret:** Im Azure Portal generierter geheimer Schlüssel (wird mit AES-256-GCM verschlüsselt gespeichert).
+
+### 10.3 Postfach-Monitor, Ingest-Logs & Fehlerbehebung
+Unter **Administration → Postfach-Monitor** (`/admin/mail-monitor`) sehen Sie:
+* Verbindungsstatus aller Postfächer in Echtzeit.
+* Protokoll importierter E-Mails mit Ticket-Zuordnung.
+* Fehlerprotokoll bei unzustellbaren E-Mails oder Parsing-Problemen.
+
+### 10.4 SMTP-Versand & E-Mail-Templates
+* Unter `/admin/mail-settings` verwalten Sie globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) sowie Benachrichtigungsvorlagen.
+* Ausgehende E-Mails werden asynchron über die `mail_queue` durch `cron_mail_queue.php` versendet.
+
+---
+
+## 11. LDAP / Active Directory Integration
+
+### 11.1 LDAP-Verbindungsparameter & Transportverschlüsselung
+Unter **Administration → LDAP** (`/admin/ldap`) binden Sie Ihr Unternehmens-Verzeichnis an:
+* **Server-Host:** IP oder FQDN des Domain Controllers.
+* **Port & Sicherheit:** Port 636 mit LDAPS (empfohlen) oder Port 389 mit StartTLS.
+* **Bind-User:** Servicekonto zum Durchsuchen des Verzeichnisses (z. B. `CN=svc_serviceanker,OU=Services,DC=firma,DC=local`).
+* **Base DN:** Suchbasis für Benutzer (z. B. `OU=Mitarbeiter,DC=firma,DC=local`).
+
+### 11.2 Gruppen-Mapping auf ServiceAnker-Rollen
+Unter `/admin/ldap/mappings` mappen Sie Active Directory Sicherheitsgruppen auf ServiceAnker-Rollen:
+* `CN=IT-Admins,OU=Gruppen...` $\rightarrow$ Rolle `Admin`
+* `CN=IT-Support,OU=Gruppen...` $\rightarrow$ Rolle `Agent`
+* `CN=Alle-Mitarbeiter,OU=Gruppen...` $\rightarrow$ Rolle `Requester`
+
+### 11.3 Synchronisations-Diagnose & CLI-Lauf
+* **Verbindungstest:** Klicken Sie auf *„Verbindung testen“*, um BIND und Zertifikatsvalidierung zu prüfen.
+* **Automatischer Sync:** Der CLI-Worker `cli/ldap_sync.php` synchronisiert stündlich Benutzer und Gruppenzuweisungen.
+* **Manueller CLI-Aufruf:**
+  ```bash
+  docker compose exec app php cli/ldap_sync.php
+  ```
+
+---
+
+## 12. Wissensdatenbank, Ticket-Deflection & LLM
+
+### 12.1 Pflege der Wissensartikel & Schlagworte
+Unter **Wissensdatenbank** (`/knowledge-base`) pflegen Sie FAQ-Artikel und Lösungen:
+* Jeder Artikel kann für spezifische Service-Center oder öffentlich freigegeben werden.
+* Vergabe relevanter Such-Keywords zur Optimierung der Trefferquote.
+
+### 12.2 Ticket Deflection (Self-Service Vermeidungsrate)
+Tippt ein Anwender einen Störungstitel ein, sucht das System live via Fetch-API nach passenden Lösungsartikeln:
+* Klickt der Anwender auf *„Problem gelöst (kein Ticket erforderlich)“*, wird dies im `ticket_deflection_logs` protokolliert.
+* Unter `/admin/reports` können Administratoren die Ticket-Vermeidungsquote auswerten.
+
+### 12.3 LLM-Assistent (Ollama / Cloud-APIs) & Prompt-Tuning
+Unter **Administration → LLM-Konfiguration** (`/admin/llm`):
+* **Modellanbieter:** Lokales Modell via **Ollama** (vollständige Datensouveränität) oder Cloud-API.
+* **Endpunkt & Model:** z. B. `http://ollama:11434` mit Modell `llama3` oder `mistral`.
+* **System-Prompt:** Definition von Tonalität und Struktur für KI-generierte Ticketzusammenfassungen und Lösungsvorschläge.
+* **Verbindungstest:** Validierung der Erreichbarkeit und Latenz des LLM-Servers.
+
+---
+
+## 13. Customer Satisfaction (CSAT)
+
+### 13.1 Konfiguration des CSAT-Feedback-Loops
+Unter **Administration → CSAT → Einstellungen** (`/admin/csat/settings`):
+* **Automatischer Versand:** Nach Schließen eines Tickets erhält der Requester eine E-Mail mit einem personalisierten Bewertungslink.
+* **Token-Sicherheit:** Der Bewertungslink nutzt ein kryptografisch gehashtes Einmal-Token. Nach Abgabe wird das Token entwertet.
+* **Gültigkeitsdauer:** Konfigurierbar in Tagen (Standard: 14 Tage).
+* **Optionen:** Erlaubt 1–5 Sterne Bewertung sowie optionale Freitext-Rückmeldungen (anonym oder mit Benutzernamen).
+
+### 13.2 Auswertungen, KPI-Metriken & Trendanalysen
+Unter `/admin/csat` analysieren Administratoren:
+* Durchschnittlicher Zufriedenheitswert (CSAT Score in %).
+* Rücklaufquote der Umfragen.
+* Filterung nach Zeiträumen, Service-Centern und Bearbeiter-Teams.
+
+---
+
+## 14. Statusseite & Vorfallskommunikation
+
+### 14.1 Dienste & Komponenten definieren
+Unter **Administration → Statusseite** (`/admin/status-page`) definieren Sie öffentlich oder intern sichtbare Systemkomponenten:
+* Beispiele: *E-Mail-Server*, *ERP-System*, *VPN-Zugang*, *WLAN-Infrastruktur*.
+* Status-Zustände: *Betriebsbereit (Operational)*, *Leistungseinschränkung (Degraded)*, *Teilausfall (Partial Outage)*, *Schwerer Ausfall (Major Outage)*.
+
+### 14.2 Vorfälle (Incidents) & geplante Wartungsfenster publizieren
+* Bei Großstörungen können Administratoren Vorfallsmeldungen veröffentlichen, die prominent im Self-Service-Portal angezeigt werden.
+* Geplante Wartungsfenster informieren Anwender vorab über Ausfallzeiten.
+
+---
+
+## 15. Datenverwaltung, Import/Export & DSGVO
+
+### 15.1 Konfigurierbarer CSV/JSON-Import mit Feld-Mapping
+Unter **Datenverwaltung** (`/data-management`):
+1. Datei hochladen (CSV oder JSON).
+2. **Feld-Mapping:** Weisen Sie die Spalten der Datei den ServiceAnker-Feldern zu (z. B. Spalte `Serien_Nr` $\rightarrow$ Attribut `serial_number`).
+3. **Validierungsvorschau:** Das System prüft Datentypen und referenzielle Integrität vor dem Import.
+4. **Konfliktbehandlung:** Auswahl zwischen *Bestehende überschreiben* oder *Überspringen*.
+
+### 15.2 Sichere Exporte & Schutz vor Formula Injection
+* Exporte von Tickets, CMDB- und IRM-Daten können als CSV oder JSON erzeugt werden.
+* **Schutz vor CSV Formula Injection (CWE-1236):** Werte, die mit Formelzeichen (`=`, `+`, `-`, `@`, `\t`, `\r`) beginnen, werden automatisch mit einem führenden Apostroph (`'`) neutralisiert.
+
+### 15.3 DSGVO / GDPR Pseudonymisierung von Altdaten
+Unter **Administration → DSGVO** (`/admin/gdpr`):
+* Gemäß Gesetzgebung dürfen personenbezogene Daten in Alttickets nach Ablauf der Aufbewahrungsfrist nicht unbegrenzt gespeichert werden.
+* **Automatischer Lauf:** Der CLI-Worker `cron_gdpr_cleanup.php` läuft täglich um 02:00 Uhr und anonymisiert Tickets, die älter als `GDPR_RETENTION_DAYS` (Standard: 365 Tage) sind.
+* **Manuelle Ausführung:** Kann im Notfall direkt über die Schaltfläche *„Bereinigung jetzt ausführen“* angestoßen werden.
+* Personenbezogene Felder (Name, E-Mail, Telefon, IP) werden durch neutrale Pseudonyme (`[DSGVO-GELÖSCHT]`) ersetzt; Ticket-Metadaten für statistische Auswertungen bleiben erhalten.
+
+### 15.4 Externe Multi-Datenbank-Migration
+ServiceAnker unterstützt den assistentengestützten Wechsel des Datenbank-Backends:
+* Über die Endpunkte `/api/admin/database/*` kann ein unterbrechungsfreier Schematransfer und Daten-Chunk-Transfer von z. B. MySQL auf PostgreSQL oder MS SQL Server durchgeführt werden.
+
+---
+
+## 16. Webhooks & Externe Monitoring-Alarme
+
+### 16.1 Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)
+Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
+* Erstellen Sie dedizierte Tokens für externe Monitoring-Systeme.
+* Externe Systeme senden Alerts per HTTP POST:
+  ```bash
+  curl -X POST https://itsm.ihre-domain.de/api/monitoring/alert \
+       -H "Authorization: Bearer <MONITORING_TOKEN>" \
+       -H "Content-Type: application/json" \
+       -d '{"service": "Webserver-01", "state": "CRITICAL", "message": "High Memory Usage"}'
+  ```
+* Das System erzeugt daraus automatisch einen Incident im zuständigen Service-Center.
+
+### 16.2 Outbound Webhooks, Retry-Queue & SSRF-Schutz
+* Unter `/admin/webhooks` registrieren Sie ausgehende Webhooks für Events (z. B. `ticket.created`, `change.approved`).
+* **SSRF-Schutz:** Das System blockiert Webhook-URLs auf private IP-Netze (`127.0.0.0/8`, `10.0.0.0/8`, `192.168.0.0/16`, Docker-Subnetze), um Angriffe auf das interne Netzwerk auszuschließen.
+* **Retry-Queue:** Schlägt ein Webhook-Aufruf fehl, wird er mit Exponential Backoff bis zu 5-mal wiederholt (`cron_webhook_queue.php`).
+
+---
+
+## 17. System-Health, Diagnose & Troubleshooting
+
+### 17.1 System-Health Dashboard (/admin/system/health)
+Liefert Administratoren eine Echtzeit-Übersicht des Gesamtsystems:
+* **Datenbank:** Verbindungstest, Roundtrip-Latenz und offene Verbindungen.
+* **Dateisystem:** Schreibberechtigungen für `storage/attachments`, `storage/exports`, `storage/logs` und `storage/ssl`.
+* **Warteschlangen:** Füllstand von `mail_queue`, `webhook_queue` und `provisioning_queue`.
+* **Migrations-Status:** Anzeige ausstehender Datenbankmigrationen.
+
+### 17.2 Hintergrund-Worker & Lockfile-Management
+Die Hintergrundverarbeitung läuft über CLI-Skripte mit exklusiven Locks (`storage/locks/cron_*.lock`).
+
+Diagnose-Befehle im laufenden Docker-Container:
+```bash
+# Status der Container prüfen
+docker compose ps
+
+# Worker-Logs in Echtzeit einsehen
+docker compose logs -f worker
+
+# Web-App Logs einsehen
+docker compose logs -f app
+
+# Manueller Test eines CLI-Workers
+docker compose exec app php cli/cron_sla_check.php
+docker compose exec app php cli/cron_mail_ingest.php
+```
+
+Hängt ein Worker-Lockfile nach einem unerwarteten Systemneustart:
+```bash
+# Lockfiles prüfen und bereinigen
+docker compose exec app ls -la storage/locks/
+docker compose exec app rm storage/locks/cron_*.lock
+```
+
+### 17.3 Audit-Trail & Revisions-Inspektion
+Unter **Audit-Log** (`/audit-log`):
+* Lückenlose, chronologische Dokumentation aller Aktionen.
+* Filterbar nach Benutzer, Aktionstyp, Entität und Zeitraum.
+* Revisionsprüfer (Rolle `revisor`) haben unbeschränkten Lesezugriff, können Daten jedoch weder verändern noch löschen.
+
+### 17.4 Notfall-Routinen, Backup & Restore
+* **Datenbank-Backup erstellen:**
+  ```bash
+  docker compose exec mysql mysqldump -u serviceanker_user -psecret_password serviceanker > backup_$(date +%Y%m%d).sql
+  ```
+* **Dateianhänge sichern:**
+  Sichern Sie das Verzeichnis `storage/attachments/` sowie Ihre Konfigurationsdatei `.env`.
+* **Wiederherstellung (Restore):**
+  ```bash
+  docker compose exec -T mysql mysql -u serviceanker_user -psecret_password serviceanker < backup_20261025.sql
+  ```

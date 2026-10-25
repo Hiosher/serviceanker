@@ -7,40 +7,47 @@ use RuntimeException;
 
 /**
  * Unit-Test zur Sicherstellung der Dokumentationsintegrität (Documentation-as-Code).
- * Schlägt fehl, sobald neue Services, CLI-Worker, SQL-Migrationen oder ENV-Variablen
- * hinzugefügt werden, ohne dass docs/TECHNICAL_DOCUMENTATION.md aktualisiert wurde.
+ * Schlägt fehl, sobald neue Services, CLI-Worker, SQL-Migrationen, ENV-Variablen,
+ * Admin-Controller oder Fach-Controller hinzugefügt werden, ohne dass
+ * docs/TECHNICAL_DOCUMENTATION.md, docs/ADMIN_MANUAL.md bzw. docs/USER_MANUAL.md aktualisiert wurden.
  */
 final class DocumentationIntegrityTest
 {
     private string $rootDir;
-    private string $docPath;
+    private string $techDocPath;
+    private string $adminDocPath;
+    private string $userDocPath;
     private int $assertions = 0;
 
     public function __construct()
     {
-        $this->rootDir = dirname(__DIR__, 2);
-        $this->docPath = $this->rootDir . '/docs/TECHNICAL_DOCUMENTATION.md';
+        $this->rootDir      = dirname(__DIR__, 2);
+        $this->techDocPath  = $this->rootDir . '/docs/TECHNICAL_DOCUMENTATION.md';
+        $this->adminDocPath = $this->rootDir . '/docs/ADMIN_MANUAL.md';
+        $this->userDocPath  = $this->rootDir . '/docs/USER_MANUAL.md';
     }
 
     public function runAll(): void
     {
-        $this->testDocumentationFileExistsAndIsComprehensive();
+        $this->testTechnicalDocumentationFileExistsAndIsComprehensive();
         $this->testAllSqlMigrationsAreDocumented();
         $this->testAllCliScriptsAreDocumented();
         $this->testAllDomainServicesAreDocumented();
         $this->testAllEnvironmentVariablesAreDocumented();
+        $this->testAdminManualExistsAndCoversAllAdminControllers();
+        $this->testUserManualExistsAndCoversAllCoreControllers();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
 
-    private function testDocumentationFileExistsAndIsComprehensive(): void
+    private function testTechnicalDocumentationFileExistsAndIsComprehensive(): void
     {
-        if (!file_exists($this->docPath)) {
+        if (!file_exists($this->techDocPath)) {
             throw new RuntimeException("docs/TECHNICAL_DOCUMENTATION.md existiert nicht.");
         }
         $this->assertions++;
 
-        $size = filesize($this->docPath);
+        $size = filesize($this->techDocPath);
         if ($size === false || $size < 10000) {
             throw new RuntimeException("docs/TECHNICAL_DOCUMENTATION.md ist zu klein oder unvollständig (< 10 KB).");
         }
@@ -49,7 +56,7 @@ final class DocumentationIntegrityTest
 
     private function testAllSqlMigrationsAreDocumented(): void
     {
-        $doc = (string) file_get_contents($this->docPath);
+        $doc = (string) file_get_contents($this->techDocPath);
         $migrations = glob($this->rootDir . '/database/migrations/*.sql');
 
         if ($migrations !== false) {
@@ -65,7 +72,7 @@ final class DocumentationIntegrityTest
 
     private function testAllCliScriptsAreDocumented(): void
     {
-        $doc = (string) file_get_contents($this->docPath);
+        $doc = (string) file_get_contents($this->techDocPath);
         $cliFiles = glob($this->rootDir . '/cli/*.php');
 
         if ($cliFiles !== false) {
@@ -81,7 +88,7 @@ final class DocumentationIntegrityTest
 
     private function testAllDomainServicesAreDocumented(): void
     {
-        $doc = (string) file_get_contents($this->docPath);
+        $doc = (string) file_get_contents($this->techDocPath);
         $services = glob($this->rootDir . '/app/Services/*.php');
 
         if ($services !== false) {
@@ -97,7 +104,7 @@ final class DocumentationIntegrityTest
 
     private function testAllEnvironmentVariablesAreDocumented(): void
     {
-        $doc = (string) file_get_contents($this->docPath);
+        $doc = (string) file_get_contents($this->techDocPath);
         $envFile = $this->rootDir . '/.env.example';
 
         if (file_exists($envFile)) {
@@ -110,6 +117,60 @@ final class DocumentationIntegrityTest
                 $key = trim(explode('=', $line, 2)[0]);
                 if ($key !== '' && !str_contains($doc, $key)) {
                     throw new RuntimeException("Umgebungsvariable '$key' (.env.example) ist nicht in docs/TECHNICAL_DOCUMENTATION.md dokumentiert.");
+                }
+                $this->assertions++;
+            }
+        }
+    }
+
+    private function testAdminManualExistsAndCoversAllAdminControllers(): void
+    {
+        if (!file_exists($this->adminDocPath)) {
+            throw new RuntimeException("docs/ADMIN_MANUAL.md existiert nicht.");
+        }
+        $this->assertions++;
+
+        $size = filesize($this->adminDocPath);
+        if ($size === false || $size < 5000) {
+            throw new RuntimeException("docs/ADMIN_MANUAL.md ist zu klein (< 5 KB).");
+        }
+        $this->assertions++;
+
+        $adminDoc = (string) file_get_contents($this->adminDocPath);
+        $adminControllers = glob($this->rootDir . '/app/Controllers/Admin/*.php');
+
+        if ($adminControllers !== false) {
+            foreach ($adminControllers as $file) {
+                $class = basename($file, '.php');
+                if (!str_contains($adminDoc, $class)) {
+                    throw new RuntimeException("Admin-Controller '$class' ist nicht in docs/ADMIN_MANUAL.md dokumentiert.");
+                }
+                $this->assertions++;
+            }
+        }
+    }
+
+    private function testUserManualExistsAndCoversAllCoreControllers(): void
+    {
+        if (!file_exists($this->userDocPath)) {
+            throw new RuntimeException("docs/USER_MANUAL.md existiert nicht.");
+        }
+        $this->assertions++;
+
+        $size = filesize($this->userDocPath);
+        if ($size === false || $size < 5000) {
+            throw new RuntimeException("docs/USER_MANUAL.md ist zu klein (< 5 KB).");
+        }
+        $this->assertions++;
+
+        $userDoc = (string) file_get_contents($this->userDocPath);
+        $coreControllers = glob($this->rootDir . '/app/Controllers/*.php');
+
+        if ($coreControllers !== false) {
+            foreach ($coreControllers as $file) {
+                $class = basename($file, '.php');
+                if (!str_contains($userDoc, $class)) {
+                    throw new RuntimeException("Fach-Controller '$class' ist nicht in docs/USER_MANUAL.md dokumentiert.");
                 }
                 $this->assertions++;
             }

@@ -100,6 +100,8 @@ serviceanker/                       # Repository-Root
 │
 ├── docs/                           # Projektdokumentation im Repo
 │   ├── TECHNICAL_DOCUMENTATION.md  # Vollständige technische Gesamtdokumentation (Master-Referenz)
+│   ├── ADMIN_MANUAL.md             # Umfassendes Administrator-Handbuch für Betrieb & Konfiguration
+│   ├── USER_MANUAL.md              # Benutzer-Handbuch für Endanwender, Bearbeiter & Genehmigende
 │   ├── specifications_v3.md        # Detailliertes ITIL-v4-Pflichtenheft
 │   ├── architecture_decisions.md   # Verbindliche Architektur-, Coding- & Sicherheitsregeln
 │   ├── gui_guidelines.md           # GUI Design- & Gestaltungsrichtlinien
