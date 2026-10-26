@@ -473,7 +473,7 @@ final class MaintenanceModeService
         $items = [];
         $myPid = (int) getmypid();
 
-        if (!is_dir('/proc') || !is_readable('/proc')) {
+        if (!$this->isPathAllowedByOpenBasedir('/proc') || !@is_dir('/proc') || !@is_readable('/proc')) {
             return ['active_count' => 0, 'items' => []];
         }
 
@@ -504,7 +504,7 @@ final class MaintenanceModeService
             }
 
             $cmdlineFile = "/proc/{$pid}/cmdline";
-            if (!is_readable($cmdlineFile)) {
+            if (!@is_readable($cmdlineFile)) {
                 continue;
             }
 
@@ -533,6 +533,34 @@ final class MaintenanceModeService
             'active_count' => count($items),
             'items'        => $items,
         ];
+    }
+
+    /**
+     * Prüft vor Dateisystemaufrufen, ob ein Pfad durch open_basedir blockiert wird,
+     * um PHP-Warnungen (open_basedir restriction in effect) im Output-Stream zu verhindern.
+     */
+    private function isPathAllowedByOpenBasedir(string $path): bool
+    {
+        $openBasedir = (string) ini_get('open_basedir');
+        if (trim($openBasedir) === '') {
+            return true;
+        }
+
+        $normalizedTarget = rtrim(str_replace('\\', '/', $path), '/') . '/';
+        $allowedDirs = explode(PATH_SEPARATOR, $openBasedir);
+
+        foreach ($allowedDirs as $dir) {
+            $dir = trim($dir);
+            if ($dir === '') {
+                continue;
+            }
+            $normalizedDir = rtrim(str_replace('\\', '/', $dir), '/') . '/';
+            if (str_starts_with($normalizedTarget, $normalizedDir)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

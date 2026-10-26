@@ -760,11 +760,11 @@ $maint = $maintenanceStatus ?? [
                                         <?php if ($w['required_module'] !== null): ?>
                                             <?php if (!$w['is_module_active']): ?>
                                                 <span class="badge badge-warning" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;">
-                                                    ⚠️ Modul &bdquo;<?= e($w['required_module']->label()) ?>&ldquo; ist inaktiv &ndash; Widget wird auf der Startseite ausgeblendet
+                                                    <?= svg_icon('warning', ['style' => 'width:12px;height:12px;margin-right:0.2rem;']) ?> Modul &bdquo;<?= e($w['required_module']->label()) ?>&ldquo; ist inaktiv &ndash; Widget wird auf der Startseite ausgeblendet
                                                 </span>
                                             <?php else: ?>
                                                 <span class="badge badge-success" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">
-                                                    ✓ Modul &bdquo;<?= e($w['required_module']->label()) ?>&ldquo; aktiv
+                                                    <?= svg_icon('check', ['style' => 'width:12px;height:12px;margin-right:0.2rem;']) ?> Modul &bdquo;<?= e($w['required_module']->label()) ?>&ldquo; aktiv
                                                 </span>
                                             <?php endif; ?>
                                         <?php else: ?>
@@ -823,13 +823,13 @@ $maint = $maintenanceStatus ?? [
         <!-- 1. Haupt-Ampel & Freigabe-Banner -->
         <div id="maint-status-banner" style="background:<?= $mBannerBg ?>;border:2px solid <?= $mBannerBorder ?>;color:<?= $mBannerColor ?>;border-radius:8px;padding:1.25rem 1.5rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
             <div style="display:flex;align-items:center;gap:1rem;">
-                <div id="maint-status-icon" style="font-size:2rem;line-height:1;">
+                <div id="maint-status-icon" style="display:inline-flex;align-items:center;justify-content:center;line-height:1;">
                     <?php if ($mState === 'ready'): ?>
-                        ✅
+                        <?= svg_icon('check-circle', ['style' => 'width:28px;height:28px;color:#16a34a;']) ?>
                     <?php elseif ($mState === 'draining'): ?>
-                        ⏳
+                        <?= svg_icon('hourglass', ['style' => 'width:28px;height:28px;color:#d97706;']) ?>
                     <?php else: ?>
-                        🟢
+                        <?= svg_icon('status-dot', ['style' => 'width:28px;height:28px;color:#16a34a;']) ?>
                     <?php endif; ?>
                 </div>
                 <div>
@@ -856,13 +856,13 @@ $maint = $maintenanceStatus ?? [
 
             <div style="display:flex;align-items:center;gap:0.75rem;">
                 <button type="button" class="btn btn-outline btn-sm" onclick="refreshMaintenanceStatus()" id="btn-maint-refresh" title="Ruhe-Prüfung sofort aktualisieren">
-                    🔄 Jetzt prüfen
+                    <?= svg_icon('refresh', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Jetzt prüfen
                 </button>
                 <form method="post" action="/admin/settings/maintenance" id="maint-toggle-form" onsubmit="return handleMaintenanceFormSubmit(event);" style="margin:0;">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <input type="hidden" name="action" id="maint-form-action" value="<?= $mActive ? 'disable' : 'enable' ?>">
                     <button type="submit" id="btn-maint-toggle" class="btn <?= $mActive ? 'btn-primary' : 'btn-danger' ?>" style="font-weight:600;">
-                        <?= $mActive ? '🔓 Wartungsmodus beenden' : '🔒 Wartungsmodus aktivieren' ?>
+                        <?= $mActive ? svg_icon('unlock', ['style' => 'width:15px;height:15px;margin-right:0.3rem;']) . ' Wartungsmodus beenden' : svg_icon('lock', ['style' => 'width:15px;height:15px;margin-right:0.3rem;']) . ' Wartungsmodus aktivieren' ?>
                     </button>
                 </form>
             </div>
@@ -924,7 +924,7 @@ $maint = $maintenanceStatus ?? [
                                     </td>
                                     <td style="padding:0.45rem 0.4rem;text-align:right;">
                                         <?php if (!empty($w['is_running'])): ?>
-                                            <span class="badge badge-warning" style="font-size:0.75rem;">⏳ Arbeitet...</span>
+                                            <span class="badge badge-warning" style="font-size:0.75rem;"><?= svg_icon('hourglass', ['style' => 'width:12px;height:12px;margin-right:0.2rem;']) ?> Arbeitet...</span>
                                         <?php else: ?>
                                             <span class="badge badge-success" style="font-size:0.75rem;">Ruhig</span>
                                         <?php endif; ?>
@@ -1112,7 +1112,7 @@ $maint = $maintenanceStatus ?? [
 
                     <div class="flex-between" style="border-top:1px solid var(--border-color,#e2e8f0);padding-top:1rem;">
                         <span class="text-muted" style="font-size:0.85rem;">
-                            <?= $cert->hasChain ? '✔ Zertifikatskette (Intermediate) hinterlegt' : svg_icon('info') . ' Keine separate Zertifikatskette hinterlegt' ?>
+                            <?= $cert->hasChain ? svg_icon('check-circle', ['style' => 'width:14px;height:14px;color:#16a34a;margin-right:0.25rem;']) . ' Zertifikatskette (Intermediate) hinterlegt' : svg_icon('info') . ' Keine separate Zertifikatskette hinterlegt' ?>
                         </span>
                         <form method="post" action="/admin/settings/ssl/delete" onsubmit="return confirm('Möchten Sie dieses SSL/TLS-Zertifikat wirklich entfernen?\n\nHinweis: Die HTTPS-Erzwingung wird dabei automatisch deaktiviert.');">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -1541,10 +1541,10 @@ $maint = $maintenanceStatus ?? [
                         <?= svg_icon('file-text', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Vollbild / Drucken
                     </a>
                     <a href="/kb/manual/admin" class="btn btn-outline-danger btn-sm">
-                        🛠️ Admin-Handbuch
+                        <?= svg_icon('tool', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Admin-Handbuch
                     </a>
                     <a href="/kb/manual/user" class="btn btn-outline-primary btn-sm">
-                        📘 User-Handbuch
+                        <?= svg_icon('book-open', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> User-Handbuch
                     </a>
                 </div>
             </div>
@@ -1636,7 +1636,7 @@ async function runConnectionTest() {
     }
 
     btn.disabled = true;
-    btn.innerHTML = '⏳ Prüfe Verbindung...';
+    btn.textContent = 'Prüfe Verbindung...';
 
     try {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -1651,23 +1651,23 @@ async function runConnectionTest() {
 
         const data = await res.json();
         if (data.success) {
-            showBanner('success', `✅ Verbindungstest erfolgreich! Zielversion: ${data.data?.server_version || 'OK'}. DDL-Rechte bestätigt.`);
+            showBanner('success', `Verbindungstest erfolgreich! Zielversion: ${data.data?.server_version || 'OK'}. DDL-Rechte bestätigt.`);
             startBtn.disabled = false;
         } else {
-            showBanner('error', `❌ Verbindungsfehler: ${data.error?.message || 'Unbekannter Fehler'}`);
+            showBanner('error', `Verbindungsfehler: ${data.error?.message || 'Unbekannter Fehler'}`);
             startBtn.disabled = true;
         }
     } catch (e) {
-        showBanner('error', `❌ Netzwerkfehler beim Verbindungstest: ${e.message}`);
+        showBanner('error', `Netzwerkfehler beim Verbindungstest: ${e.message}`);
         startBtn.disabled = true;
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '1. Verbindung testen &amp; DDL prüfen';
+        btn.innerHTML = <?= json_encode(svg_icon('shield', ['style' => 'width:16px;height:16px;']) . ' 1. Verbindung testen &amp; DDL prüfen') ?>;
     }
 }
 
 async function startLiveMigration() {
-    if (!confirm('⚠️ ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?')) {
+    if (!confirm('ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?')) {
         return;
     }
 
@@ -1765,15 +1765,15 @@ async function startLiveMigration() {
 
         progressBar.style.width = '100%';
         percentLabel.textContent = '100%';
-        phaseLabel.textContent = 'Schritt 5/5: Live-Migration erfolgreich abgeschlossen! 🎉';
+        phaseLabel.textContent = 'Schritt 5/5: Live-Migration erfolgreich abgeschlossen!';
         logToConsole('Wartungsmodus deaktiviert. .env aktualisiert. Audit-Log geschrieben.');
-        logToConsole('🚀 System erfolgreich auf die neue Unternehmensdatenbank migriert!');
+        logToConsole('System erfolgreich auf die neue Unternehmensdatenbank migriert!');
 
-        showBanner('success', '🎉 Die Live-Migration wurde erfolgreich abgeschlossen! Die Seite wird in Kürze neu geladen.');
+        showBanner('success', 'Die Live-Migration wurde erfolgreich abgeschlossen! Die Seite wird in Kürze neu geladen.');
         setTimeout(() => window.location.reload(), 3000);
 
     } catch (err) {
-        logToConsole(`❌ ABBRUCH WEGEN FEHLER: ${err.message}`);
+        logToConsole(`ABBRUCH WEGEN FEHLER: ${err.message}`);
         showBanner('error', `Fehler während der Live-Migration: ${err.message}`);
         phaseLabel.textContent = 'Migration mit Fehlern abgebrochen.';
     }
@@ -1795,7 +1795,6 @@ async function cancelMigration() {
     }
 }
 </script>
-</div>
 
 <style>
 .tab-btn {
@@ -1861,21 +1860,21 @@ function renderMaintenanceUI(data) {
             banner.style.background = 'var(--success-light, #dcfce7)';
             banner.style.borderColor = 'var(--success, #16a34a)';
             banner.style.color = '#15803d';
-            icon.textContent = '✅';
+            icon.innerHTML = <?= json_encode(svg_icon('check-circle', ['style' => 'width:28px;height:28px;color:#16a34a;'])) ?>;
             headline.textContent = 'OK – Alles ruhig! Wartungsarbeiten können jetzt sicher durchgeführt werden.';
             subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt, Benutzer werden auf die Wartungsseite umgeleitet und es laufen keine Hintergrund-Worker oder DB-Prozesse mehr.';
         } else if (data.state === 'draining') {
             banner.style.background = 'var(--warning-light, #fef3c7)';
             banner.style.borderColor = 'var(--warning, #d97706)';
             banner.style.color = '#92400e';
-            icon.textContent = '⏳';
+            icon.innerHTML = <?= json_encode(svg_icon('hourglass', ['style' => 'width:28px;height:28px;color:#d97706;'])) ?>;
             headline.textContent = 'Wartungsmodus aktiv – Warte auf laufende Hintergrundprozesse (Drain-Phase)...';
             subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warten Sie mit den Arbeiten auf das grüne OK.';
         } else {
             banner.style.background = '#f1f5f9';
             banner.style.borderColor = '#cbd5e1';
             banner.style.color = '#334155';
-            icon.textContent = '🟢';
+            icon.innerHTML = <?= json_encode(svg_icon('status-dot', ['style' => 'width:28px;height:28px;color:#16a34a;'])) ?>;
             headline.textContent = 'Normalbetrieb – Wartungsmodus ist deaktiviert';
             subline.textContent = 'Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktivieren Sie den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.';
         }
@@ -1885,11 +1884,11 @@ function renderMaintenanceUI(data) {
         if (data.maintenance_active) {
             formAction.value = 'disable';
             toggleBtn.className = 'btn btn-primary';
-            toggleBtn.textContent = '🔓 Wartungsmodus beenden';
+            toggleBtn.innerHTML = <?= json_encode(svg_icon('unlock', ['style' => 'width:15px;height:15px;margin-right:0.3rem;']) . ' Wartungsmodus beenden') ?>;
         } else {
             formAction.value = 'enable';
             toggleBtn.className = 'btn btn-danger';
-            toggleBtn.textContent = '🔒 Wartungsmodus aktivieren';
+            toggleBtn.innerHTML = <?= json_encode(svg_icon('lock', ['style' => 'width:15px;height:15px;margin-right:0.3rem;']) . ' Wartungsmodus aktivieren') ?>;
         }
     }
 
@@ -1902,13 +1901,14 @@ function renderMaintenanceUI(data) {
         workersBadge.textContent = wCount === 0 ? 'Alle ruhig (0 aktiv)' : `${wCount} aktiv`;
     }
     if (workersTbody && data.workers && Array.isArray(data.workers.items)) {
+        const runningIcon = <?= json_encode(svg_icon('hourglass', ['style' => 'width:12px;height:12px;margin-right:0.2rem;'])) ?>;
         workersTbody.innerHTML = data.workers.items.map(w => `
             <tr style="border-bottom:1px solid #f1f5f9;">
                 <td style="padding:0.45rem 0.4rem;font-weight:500;">${escapeHtmlText(w.name)}</td>
                 <td style="padding:0.45rem 0.4rem;font-family:monospace;font-size:0.78rem;color:#64748b;">${escapeHtmlText(w.last_activity || 'Noch nie')}</td>
                 <td style="padding:0.45rem 0.4rem;text-align:right;">
                     ${w.is_running
-                        ? '<span class="badge badge-warning" style="font-size:0.75rem;">⏳ Arbeitet...</span>'
+                        ? `<span class="badge badge-warning" style="font-size:0.75rem;">${runningIcon} Arbeitet...</span>`
                         : '<span class="badge badge-success" style="font-size:0.75rem;">Ruhig</span>'}
                 </td>
             </tr>
