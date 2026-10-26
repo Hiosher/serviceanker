@@ -8,7 +8,6 @@
  * @var array{active_entitlements: int, assigned_positions: int} $irmStats
  */
 $user          = (array) \App\Core\Session::get('user', []);
-$permissions   = (array) \App\Core\Session::get('permissions', []);
 $stats         = $ticketStats ?? ['total' => 0, 'open_incidents' => 0, 'open_requests' => 0, 'pending' => 0];
 $activeBanners = $activeBanners ?? [];
 $irmStats      = $irmStats ?? ['active_entitlements' => 0, 'assigned_positions' => 0];
@@ -142,33 +141,6 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
             <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
         </div>
     <?php endif; ?>
-</div>
-
-<div class="grid-two-col">
-    <section class="card">
-        <div class="card-header">
-            <h2>Ihre Berechtigungen</h2>
-        </div>
-        <div class="badge-list">
-            <?php foreach ($permissions as $perm): ?>
-                <span class="badge badge-permission"><?= e($perm) ?></span>
-            <?php endforeach; ?>
-        </div>
-    </section>
-
-    <section class="card">
-        <div class="card-header">
-            <h2>Systemfunktionen</h2>
-        </div>
-        <ul class="check-list" style="list-style:none;padding-left:0;">
-            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Störungen und Serviceanfragen</li>
-            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Rollenbasierte Statuswechsel mit Pflichtfeldern</li>
-            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Automatische Prioritäts- und Fristenberechnung</li>
-            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Fristenüberwachung nach Arbeitszeiten und Feiertagen</li>
-            <li style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> Automatische Zuweisung und Teilaufgaben</li>
-            <li style="display:flex;align-items:center;gap:0.4rem;"><?= svg_icon('check', ['class' => 'icon text-success']) ?> E-Mail-Empfang und -Versand</li>
-        </ul>
-    </section>
 </div>
 
 <?php if ($recentAuditLogs !== [] && is_dashboard_widget_visible('audit_logs')): ?>
