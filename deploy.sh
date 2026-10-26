@@ -414,4 +414,16 @@ else
     echo "🛡️  Dev-Tools:      Deaktiviert (Mailpit offline)"
     echo "🗄️  MySQL:          Lokal gebunden (127.0.0.1:${DB_P})"
 fi
+
+# Automatischen Installationsbericht erzeugen
+echo ""
+echo "📄 Erstelle automatischen Installationsbericht..."
+docker compose exec -T app php cli/generate_install_report.php --type=docker --quiet 2>/dev/null || \
+    php cli/generate_install_report.php --type=docker --quiet 2>/dev/null || true
+
+if [ -f "storage/install/installation_report.md" ]; then
+    echo "✅ Installationsbericht abgelegt unter:"
+    echo "   • storage/install/installation_report.md"
+    echo "   • storage/install/installation_report.json"
+fi
 echo "=================================================="

@@ -234,6 +234,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 ### 5.4 Nativer Bare-Metal-Setup-Assistent (`cli/setup_baremetal.php`, `App\Services\BareMetalSetupService`)
 * **Pre-Flight-Prüfung:** Valdiert PHP-Version (mind. PHP 8.2), geladene Treiber (`pdo_mysql`, `pdo_pgsql`, `pdo_sqlsrv`), erforderliche Module (`intl`, `zip`, `imap`, `curl`, `openssl`, `mbstring`, `json`, `fileinfo`) sowie Schreibrechte in `storage/`.
 * **Automatisierte Konfigurations-Generierung:** Schreibt gehärtete VHosts für Apache 2.4 (`serviceanker-apache.conf`), Nginx (`serviceanker-nginx.conf`), `systemd`-Units (`serviceanker-worker.service`), Logrotate und Crontab nach `storage/install/`.
+* **Automatisierter Installationsbericht (`cli/generate_install_report.php`, `InstallationReportDto`):** Erstellt bei jeder Bereitstellung (Bare-Metal oder Docker) einen vollständigen Bericht in `storage/install/installation_report.md` (Markdown) und `.json` inkl. Zeitstempel-Archiv in `storage/logs/`.
 * **Aufrufmodi:** Interaktiv (`php cli/setup_baremetal.php`), Diagnose-Modus (`--check`) oder Nur-Generierung (`--generate-only`). Auch direkt aufrufbar via `./deploy.sh --bare-metal`.
 
 ### 5.5 Übersicht aller Datenbankmigrationen
@@ -409,6 +410,7 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 | `cli/cron_gdpr_cleanup.php` | Täglich (02:00) | Pseudonymisiert geschlossene Altdaten gemäß den konfigurierten DSGVO-Aufbewahrungsfristen. |
 | `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
 | `cli/setup_baremetal.php` | Einmalig / On-Demand | Nativer Bare-Metal-Setup-Assistent (Pre-Flight, DB-Init, VHost- & Systemd-Generatoren). |
+| `cli/generate_install_report.php` | Einmalig / On-Demand | Erstellt automatisierten, revisionssicheren Installations- und Statusbericht (Markdown & JSON). |
 
 ### 8.2 Prozesssicherheit & Schutzmechanismen
 * **Exklusives File-Locking (`flock`):** Jeder CLI-Worker sichert sich beim Start eine exklusive Sperrdatei (`storage/locks/cron_*.lock`). Läuft bereits eine Instanz, bricht der neue Prozess sofort ab.

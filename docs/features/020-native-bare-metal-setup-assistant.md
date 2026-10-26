@@ -48,6 +48,7 @@ Gemäß **Architekturregel 1 & 2** (`declare(strict_types=1);`, typisierte `read
   * `BareMetalPreFlightResultDto`: Enthält Testergebnisse zu PHP-Version, Modulen (`pdo_mysql`, `pdo_pgsql`, `pdo_sqlsrv`, `intl`, `zip`, `imap`, `curl`, `openssl`, `mbstring`, `json`), Verzeichnisberechtigungen (`storage/logs`, `storage/attachments`, etc.), Warnungen und Fehlern.
   * `BareMetalSetupConfigDto`: Vollständige Konfigurationsparameter (App-URL, Host, Port, DB-Treiber & Zugangsdaten, Webserver-Typ, ServerName, PHP-FPM Socket, ServiceUser).
   * `GeneratedConfigFilesDto`: Beinhaltet die generierten Konfigurationsinhalte für Apache 2.4, Nginx, Systemd-Worker, Logrotate und Crontab.
+  * `InstallationReportDto`: Strukturierter Installationsbericht (Markdown & JSON) mit System-Metadaten, DB-Status, Berechtigungen und Sicherheitstests.
 
 ---
 
@@ -60,17 +61,21 @@ Gemäß **Architekturregel 1 & 2** (`declare(strict_types=1);`, typisierte `read
   * `writeConfigFiles(GeneratedConfigFilesDto $files, string $targetDir): list<string>`: Schreibt die Dateien sicher in `storage/install/`.
   * `writeEnvFile(BareMetalSetupConfigDto $config, ?string $appKey = null): void`: Schreibt die Produktions-`.env` atomar mit AES-256-GCM Schlüssel.
   * `initializeDatabase(): array{success: bool, message: string, output: string}`: Startet atomar Migrationen & Standard-Seeds.
+  * `createInstallationReport()` & `writeInstallationReport()`: Erzeugt und archiviert den vollständigen Installationsbericht (`storage/install/` und `storage/logs/`).
 
 ---
 
 ## 6. Controller, Views & CLI-Schnittstellen
 
 * **CLI-Kommando (`cli/setup_baremetal.php`):**
-  * Interaktiver Wizard zur geführten Installation.
+  * Interaktiver Wizard zur geführten Installation inkl. Berichtserstellung.
   * Flags: `--check` (nur Pre-Flight-Diagnose), `--generate-only` (nur VHost/Systemd-Dateien erzeugen), `--non-interactive` (vollautomatische Ausführung mit bestehender `.env`).
+* **CLI-Kommando (`cli/generate_install_report.php`):**
+  * Standalone-Generator für den Installationsbericht (`--type=docker|bare-metal`).
 * **Deployment-Integration (`deploy.sh`):**
   * Startmenü um Option `[2] Bare-Metal / Native Installation (Guided Wizard)` ergänzt.
   * Flag `--bare-metal` zum direkten Start des PHP-Assistenten.
+  * Automatisierte Erstellung von `storage/install/installation_report.md` bei Abschluss.
 
 ---
 

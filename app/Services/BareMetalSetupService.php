@@ -328,7 +328,9 @@ LOGROTATE;
         $writtenPaths = [];
         foreach ($outputs as $filename => $content) {
             $dest = $dir . '/' . $filename;
-            file_put_contents($dest, $content);
+            if (is_dir($dir) && is_writable($dir)) {
+                @file_put_contents($dest, $content);
+            }
             $writtenPaths[$filename] = $dest;
         }
 
@@ -456,6 +458,151 @@ LOGROTATE;
             'success' => true,
             'message' => "Datenbank erfolgreich initialisiert und migriert.",
             'output'  => $output,
+        ];
+    }
+
+    /**
+     * Erstellt einen strukturierten Installationsbericht für die Bereitstellung.
+     *
+     * @param array<string, string> $generatedFiles
+     * @param array{success?: bool, message?: string, server_version?: ?string} $dbTest
+     */
+    public function createInstallationReport(
+        BareMetalSetupConfigDto $config,
+        string $deploymentType = 'bare-metal',
+        ?BareMetalPreFlightResultDto $preflight = null,
+        array $dbTest = [],
+        array $generatedFiles = [],
+        ?string $appKey = null
+    ): \App\DTOs\InstallationReportDto {
+        if ($preflight === null) {
+            $preflight = $this->runPreFlightCheck($config->dbDriver);
+        }
+
+        $nowUtc = gmdate('Y-m-d H:i:s');
+
+        // Migrationsdateien zählen
+        $migrationDir = $this->basePath . '/database/migrations/' . $config->dbDriver;
+        if (!is_dir($migrationDir)) {
+            $migrationDir = $this->basePath . '/database/migrations';
+        }
+        $migrationsCount = count(glob($migrationDir . '/*.sql') ?: []);
+
+        // System-Info
+        $systemInfo = [
+            'php_version'    => PHP_VERSION,
+            'php_sapi'       => PHP_SAPI,
+            'os'             => php_uname('s') . ' ' . php_uname('r') . ' (' . php_uname('m') . ')',
+            'webserver_type' => $config->webServerType,
+            'timezone'       => $config->appTimezone,
+            'display_tz'     => $config->appDisplayTimezone,
+            'extensions'     => $preflight->extensions,
+        ];
+
+        // DB-Info
+        $dbInfo = [
+            'driver'           => $config->dbDriver,
+            'host'             => $config->dbHost,
+            'port'             => $config->dbPort,
+            'database'         => $config->dbDatabase,
+            'username'         => $config->dbUsername,
+            'connected'        => $dbTest['success'] ?? false,
+            'server_version'   => $dbTest['server_version'] ?? null,
+            'migrations_count' => $migrationsCount,
+        ];
+
+        // Sicherheitsprüfung
+        $keyToMask = $appKey;
+        if (empty($keyToMask) && file_exists($this->basePath . '/.env')) {
+            $envContent = (string) file_get_contents($this->basePath . '/.env');
+            if (preg_match('/^APP_KEY=([a-f0-9]{32,128})$/m', $envContent, $m)) {
+                $keyToMask = $m[1];
+            }
+        }
+
+        $appKeySet = !empty($keyToMask);
+        $maskedKey = $appKeySet ? (substr($keyToMask, 0, 6) . '...' . substr($keyToMask, -4)) : null;
+
+        $securityCheck = [
+            'app_key_set'    => $appKeySet,
+            'app_key_masked' => $maskedKey,
+            'debug_enabled'  => $config->appEnv !== 'production',
+        ];
+
+        // Nächste Schritte
+        $nextSteps = [];
+        if ($deploymentType === 'bare-metal') {
+            $nextSteps[] = "1. Webserver konfigurieren (VirtualHost):";
+            $nextSteps[] = "   Apache: sudo cp {$this->basePath}/storage/install/serviceanker-apache.conf /etc/apache2/sites-available/serviceanker.conf && sudo a2ensite serviceanker.conf && sudo systemctl reload apache2";
+            $nextSteps[] = "   Nginx:  sudo cp {$this->basePath}/storage/install/serviceanker-nginx.conf /etc/nginx/sites-available/serviceanker.conf && sudo ln -s /etc/nginx/sites-available/serviceanker.conf /etc/nginx/sites-enabled/ && sudo systemctl reload nginx";
+            $nextSteps[] = "2. Systemd-Worker aktivieren:";
+            $nextSteps[] = "   sudo cp {$this->basePath}/storage/install/serviceanker-worker.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now serviceanker-worker.service";
+        } else {
+            $nextSteps[] = "1. Container-Status prüfen via `docker compose ps`.";
+            $nextSteps[] = "2. Logs einsehen via `docker compose logs -f app worker`.";
+        }
+
+        $status = ($preflight->isReady && ($dbTest['success'] ?? true)) ? 'success' : 'warning';
+
+        return new \App\DTOs\InstallationReportDto(
+            generatedAtUtc:     $nowUtc,
+            deploymentType:     $deploymentType,
+            appUrl:             $config->appUrl,
+            appEnv:             $config->appEnv,
+            systemInfo:         $systemInfo,
+            databaseInfo:       $dbInfo,
+            storagePermissions: $preflight->writableDirectories,
+            generatedFiles:     $generatedFiles,
+            securityCheck:      $securityCheck,
+            nextSteps:          $nextSteps,
+            status:             $status,
+        );
+    }
+
+    /**
+     * Schreibt den Installationsbericht als JSON und Markdown.
+     *
+     * @return array{json_path: string, markdown_path: string, archive_json_path: string, archive_markdown_path: string}
+     */
+    public function writeInstallationReport(
+        \App\DTOs\InstallationReportDto $report,
+        ?string $targetDir = null
+    ): array {
+        $installDir = $targetDir ?? ($this->basePath . '/storage/install');
+        $logsDir    = $this->basePath . '/storage/logs';
+
+        if (!is_dir($installDir)) {
+            @mkdir($installDir, 0775, true);
+        }
+        if (!is_dir($logsDir)) {
+            @mkdir($logsDir, 0775, true);
+        }
+
+        $jsonContent = json_encode($report->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL;
+        $mdContent   = $report->toMarkdown();
+
+        // 1. Primäre Ausgabedateien in storage/install/
+        $jsonPath = $installDir . '/installation_report.json';
+        $mdPath   = $installDir . '/installation_report.md';
+        if (is_dir($installDir) && is_writable($installDir)) {
+            @file_put_contents($jsonPath, $jsonContent);
+            @file_put_contents($mdPath, $mdContent);
+        }
+
+        // 2. Historisiertes Archiv in storage/logs/
+        $ts = gmdate('Ymd_His');
+        $archJsonPath = $logsDir . "/installation_report_{$ts}.json";
+        $archMdPath   = $logsDir . "/installation_report_{$ts}.md";
+        if (is_dir($logsDir) && is_writable($logsDir)) {
+            @file_put_contents($archJsonPath, $jsonContent);
+            @file_put_contents($archMdPath, $mdContent);
+        }
+
+        return [
+            'json_path'             => $jsonPath,
+            'markdown_path'         => $mdPath,
+            'archive_json_path'     => $archJsonPath,
+            'archive_markdown_path' => $archMdPath,
         ];
     }
 }

@@ -220,6 +220,21 @@ if (strtolower($doMigrate) === 'j' || strtolower($doMigrate) === 'y') {
     }
 }
 
+echo PHP_EOL . "7. Erstelle automatischen Installationsbericht..." . PHP_EOL;
+$report = $service->createInstallationReport(
+    config:          $cfg,
+    deploymentType:  'bare-metal',
+    preflight:       $preflight,
+    dbTest:          $test,
+    generatedFiles:  $paths,
+    appKey:          $key,
+);
+$reportPaths = $service->writeInstallationReport($report);
+echo "✅ Installationsbericht gespeichert:" . PHP_EOL;
+echo " • Markdown: " . $reportPaths['markdown_path'] . PHP_EOL;
+echo " • JSON:     " . $reportPaths['json_path'] . PHP_EOL;
+echo " • Archiv:   " . $reportPaths['archive_markdown_path'] . PHP_EOL;
+
 echo PHP_EOL . "=========================================================" . PHP_EOL;
 echo "  [ERFOLG] Installation vorbereitet!                     " . PHP_EOL;
 echo "=========================================================" . PHP_EOL;

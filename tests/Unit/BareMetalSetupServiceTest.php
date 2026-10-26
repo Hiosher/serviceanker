@@ -39,6 +39,7 @@ final class BareMetalSetupServiceTest
         $this->testWriteConfigFilesWritesToDisk();
         $this->testWriteEnvFileAtomicCreation();
         $this->testPreFlightDirectoryCreation();
+        $this->testCreateAndWriteInstallationReport();
 
         echo "✅ [OK] BareMetalSetupServiceTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -189,6 +190,66 @@ final class BareMetalSetupServiceTest
         $this->assertTrue(is_dir($this->tempDir . '/storage/logs'), 'storage/logs wurde automatisch erzeugt');
         $this->assertTrue(is_dir($this->tempDir . '/storage/install'), 'storage/install wurde automatisch erzeugt');
         $this->assertTrue(is_dir($this->tempDir . '/var/run'), 'var/run wurde automatisch erzeugt');
+    }
+
+    private function testCreateAndWriteInstallationReport(): void
+    {
+        $service = new BareMetalSetupService($this->tempDir);
+        $cfg = new BareMetalSetupConfigDto(
+            appUrl:     'https://itsm-serviceanker.org',
+            appEnv:     'production',
+            dbDriver:   'pgsql',
+            dbHost:     'pg.cluster.local',
+            dbPort:     5432,
+            dbDatabase: 'serviceanker_db',
+            dbUsername: 'sa_admin',
+            basePath:   $this->tempDir,
+        );
+
+        $mockPreflight = new BareMetalPreFlightResultDto(
+            phpVersion:                  '8.4.1',
+            phpVersionOk:                true,
+            extensions:                  ['pdo_pgsql' => ['loaded' => true, 'required' => true, 'purpose' => 'PostgreSQL', 'version' => '8.4.1']],
+            allRequiredExtensionsLoaded: true,
+            writableDirectories:         ['storage/logs' => true],
+            allDirectoriesWritable:      true,
+            isReady:                     true,
+            warnings:                    [],
+            errors:                      [],
+        );
+
+        $report = $service->createInstallationReport(
+            config:         $cfg,
+            deploymentType: 'bare-metal',
+            preflight:      $mockPreflight,
+            dbTest:         ['success' => true, 'server_version' => 'PostgreSQL 16.1'],
+            generatedFiles: ['Apache' => $this->tempDir . '/storage/install/serviceanker-apache.conf'],
+            appKey:         '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        );
+
+        $this->assertTrue($report instanceof \App\DTOs\InstallationReportDto, 'Instanz von InstallationReportDto');
+        $this->assertSame('bare-metal', $report->deploymentType, 'Deployment Typ bare-metal');
+        $this->assertSame('https://itsm-serviceanker.org', $report->appUrl, 'App URL');
+        $this->assertSame('success', $report->status, 'Report Status');
+
+        // Markdown-Ausgabe prüfen
+        $md = $report->toMarkdown();
+        $this->assertStringContains('# ServiceAnker – Installationsbericht', $md, 'Markdown Titel');
+        $this->assertStringContains('BARE-METAL', $md, 'Markdown Deployment Type');
+        $this->assertStringContains('PostgreSQL 16.1', $md, 'Markdown DB Version');
+        $this->assertStringContains('012345...cdef', $md, 'Markdown APP_KEY maskiert');
+
+        // Dateiausgabe prüfen
+        $written = $service->writeInstallationReport($report);
+        $this->assertTrue(file_exists($written['json_path']), 'JSON Report existiert');
+        $this->assertTrue(file_exists($written['markdown_path']), 'Markdown Report existiert');
+        $this->assertTrue(file_exists($written['archive_json_path']), 'Archiv JSON existiert');
+        $this->assertTrue(file_exists($written['archive_markdown_path']), 'Archiv Markdown existiert');
+
+        $jsonRaw = (string) file_get_contents($written['json_path']);
+        $jsonDecoded = json_decode($jsonRaw, true);
+        $this->assertTrue(is_array($jsonDecoded), 'JSON valide');
+        $this->assertSame('https://itsm-serviceanker.org', $jsonDecoded['app_url'], 'JSON app_url stimmt');
     }
 
     private function cleanupDir(string $dir): void

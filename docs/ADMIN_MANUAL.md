@@ -216,6 +216,13 @@ Für den Betrieb auf dedizierten Linux-Servern oder VMs ohne Docker (z. B. Debia
   3. `serviceanker-worker.service`: Systemd Service Unit zur dauerhaften Ausführung des Hintergrund-Workers (`bin/worker.php`).
   4. `serviceanker-crontab.txt` & `serviceanker-logrotate.conf`: Vorlagen für Cron und Log-Rotation.
 
+* **Automatisierter Installationsbericht (`storage/install/` & `storage/logs/`):**
+  Nach jedem Deployment (sowohl Docker als auch Bare-Metal) sowie bei Ausführung von `php cli/generate_install_report.php` wird ein strukturierter Installationsbericht abgelegt:
+  * `storage/install/installation_report.md`: Lesbarer Markdown-Bericht zur Systemdokumentation.
+  * `storage/install/installation_report.json`: Maschinenlesbare JSON-Zusammenfassung.
+  * `storage/logs/installation_report_<zeitstempel>.md`: Historisiertes, revisionssicheres Logfile im Storage-Archiv.
+  * **Inhalt:** PHP-SAPI & Modulprüfung, Datenbankverbindung, Serverversion, Anzahl ausgeführter Migrationen, Verzeichnisberechtigungen, Sicherheits-Check (maskierter `APP_KEY`, Debug-Status) und konkrete Aktivierungsbefehle.
+
 ### 2.5 Einsicht in die Technische Gesamtdokumentation
 Die vollständige System- und Architekturreferenz ([`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md)) ist direkt in die Systemeinstellungen eingebunden:
 * **Integrierter Tab:** Unter **Administration → Einstellungen → Technische Dokumentation** (`/admin/settings?tab=documentation`) können Administratoren die gesamte technische Dokumentation direkt im Arbeitsfenster einsehen.
