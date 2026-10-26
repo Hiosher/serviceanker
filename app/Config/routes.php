@@ -29,6 +29,7 @@ use App\Controllers\DataManagementController;
 use App\Controllers\Api\DataManagementApiController;
 use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
+use App\Controllers\OrderController;
 use App\Controllers\PasswordResetController;
 use App\Controllers\ProfileController;
 use App\Controllers\ReportController;
@@ -50,6 +51,9 @@ $router->post('/password-reset/{token}', [PasswordResetController::class, 'submi
 $router->get('/', [DashboardController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/profile', [ProfileController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/profile/password', [ProfileController::class, 'updatePassword'], [AuthMiddleware::class]);
+
+// Universelle Auftrags- & Antragsverwaltung (F-019)
+$router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class]);
 
 // Ticketing-Kern & Kollaboration (Meilenstein 2 & 3)
 $router->get('/tickets', [TicketController::class, 'index'], [AuthMiddleware::class]);

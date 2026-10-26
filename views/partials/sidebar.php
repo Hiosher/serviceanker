@@ -1,6 +1,14 @@
 <?php
 $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
+
+$isTicketingEnabled = is_module_enabled(\App\Enums\SystemModule::TICKETING);
+$isChangeEnabled    = is_module_enabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
+$isCmdbEnabled      = is_module_enabled(\App\Enums\SystemModule::CMDB);
+$isIrmEnabled       = is_module_enabled(\App\Enums\SystemModule::IRM);
+$isKbEnabled        = is_module_enabled(\App\Enums\SystemModule::KNOWLEDGE_BASE);
+$isReportingEnabled = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT);
+$isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
 ?>
 <aside class="app-sidebar" id="app-sidebar">
     <div class="sidebar-brand">
@@ -26,45 +34,100 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </summary>
             <div class="nav-group-items">
                 <a href="/" class="nav-link <?= $currentPath === '/' ? 'active' : '' ?>">Startseite</a>
-                <a href="/status" class="nav-link <?= $currentPath === '/status' ? 'active' : '' ?>">Systemstatus</a>
-            </div>
-        </details>
-
-        <details class="nav-group" data-nav-id="ticketing">
-            <summary class="nav-section">
-                <span class="nav-section-title">
-                    <span class="nav-section-icon"><?= svg_icon('ticket') ?></span>
-                    <span>Tickets</span>
-                </span>
-                <span class="nav-section-arrow" aria-hidden="true"></span>
-            </summary>
-            <div class="nav-group-items">
-                <a href="/tickets" class="nav-link <?= $currentPath === '/tickets' ? 'active' : '' ?>">Alle Tickets</a>
-                <?php if (\App\Core\Session::hasPermission('ticket.create') && $roleSlug !== 'revisor'): ?>
-                    <a href="/tickets/create-incident" class="nav-link <?= $currentPath === '/tickets/create-incident' ? 'active' : '' ?>">Störung melden</a>
-                    <a href="/tickets/create-request" class="nav-link <?= $currentPath === '/tickets/create-request' ? 'active' : '' ?>">Servicekatalog</a>
-                    <a href="/changes/create" class="nav-link <?= $currentPath === '/tickets/create-change' || $currentPath === '/changes/create' ? 'active' : '' ?>">Änderung planen</a>
+                <?php if ($isStatusEnabled): ?>
+                    <a href="/status" class="nav-link <?= $currentPath === '/status' ? 'active' : '' ?>">Systemstatus</a>
                 <?php endif; ?>
-                <a href="/changes" class="nav-link <?= $currentPath === '/changes' ? 'active' : '' ?>">Änderungsübersicht</a>
-                <a href="/changes/calendar" class="nav-link <?= $currentPath === '/changes/calendar' ? 'active' : '' ?>">Change-Kalender</a>
             </div>
         </details>
 
-        <details class="nav-group" data-nav-id="knowledge-cmdb">
-            <summary class="nav-section">
-                <span class="nav-section-title">
-                    <span class="nav-section-icon"><?= svg_icon('book-open') ?></span>
-                    <span>Wissen &amp; Inventar</span>
-                </span>
-                <span class="nav-section-arrow" aria-hidden="true"></span>
-            </summary>
-            <div class="nav-group-items">
-                <a href="/kb" class="nav-link <?= str_starts_with($currentPath, '/kb') ? 'active' : '' ?>">Wissensdatenbank</a>
-                <a href="/cmdb" class="nav-link <?= str_starts_with($currentPath, '/cmdb') ? 'active' : '' ?>">Inventar</a>
-            </div>
-        </details>
+        <?php if ($isTicketingEnabled): ?>
+            <details class="nav-group" data-nav-id="ticketing">
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('ticket') ?></span>
+                        <span>Tickets</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <a href="/tickets" class="nav-link <?= $currentPath === '/tickets' ? 'active' : '' ?>">Alle Tickets</a>
+                    <?php if (\App\Core\Session::hasPermission('ticket.create') && $roleSlug !== 'revisor'): ?>
+                        <a href="/tickets/create-incident" class="nav-link <?= $currentPath === '/tickets/create-incident' ? 'active' : '' ?>">Störung melden</a>
+                        <a href="/tickets/create-request" class="nav-link <?= $currentPath === '/tickets/create-request' ? 'active' : '' ?>">Servicekatalog</a>
+                        <?php if ($isChangeEnabled): ?>
+                            <a href="/changes/create" class="nav-link <?= $currentPath === '/tickets/create-change' || $currentPath === '/changes/create' ? 'active' : '' ?>">Änderung planen</a>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                    <?php if ($isChangeEnabled): ?>
+                        <a href="/changes" class="nav-link <?= $currentPath === '/changes' ? 'active' : '' ?>">Änderungsübersicht</a>
+                        <a href="/changes/calendar" class="nav-link <?= $currentPath === '/changes/calendar' ? 'active' : '' ?>">Change-Kalender</a>
+                    <?php endif; ?>
+                </div>
+            </details>
+        <?php else: ?>
+            <details class="nav-group" data-nav-id="orders" <?= str_starts_with($currentPath, '/orders') ? 'open' : '' ?>>
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('layers') ?></span>
+                        <span>Aufträge</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <a href="/orders" class="nav-link <?= $currentPath === '/orders' ? 'active' : '' ?>">Meine Aufträge</a>
+                    <?php if ($isIrmEnabled && (\App\Core\Session::hasPermission('irm.catalog.request') || $roleSlug === 'admin')): ?>
+                        <a href="/irm/request" class="nav-link <?= $currentPath === '/irm/request' ? 'active' : '' ?>">Rechte beantragen</a>
+                    <?php endif; ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('irm.certification.review')): ?>
+                        <a href="/orders?tab=approvals" class="nav-link <?= $currentPath === '/orders' && (($_GET['tab'] ?? '') === 'approvals') ? 'active' : '' ?>">Genehmigungen</a>
+                    <?php endif; ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('irm.fulfillment.process')): ?>
+                        <a href="/orders?tab=queue" class="nav-link <?= $currentPath === '/orders' && (($_GET['tab'] ?? '') === 'queue') ? 'active' : '' ?>">Bereitstellung</a>
+                    <?php endif; ?>
+                </div>
+            </details>
 
-        <?php if (\App\Core\Session::hasPermission('irm.positions.manage') || \App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements') || \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.team.view_rights') || \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::hasPermission('irm.target_systems.import')): ?>
+            <?php if ($isChangeEnabled): ?>
+                <details class="nav-group" data-nav-id="changes" <?= str_starts_with($currentPath, '/changes') ? 'open' : '' ?>>
+                    <summary class="nav-section">
+                        <span class="nav-section-title">
+                            <span class="nav-section-icon"><?= svg_icon('calendar') ?></span>
+                            <span>Change Management</span>
+                        </span>
+                        <span class="nav-section-arrow" aria-hidden="true"></span>
+                    </summary>
+                    <div class="nav-group-items">
+                        <a href="/changes" class="nav-link <?= $currentPath === '/changes' ? 'active' : '' ?>">Änderungsübersicht</a>
+                        <a href="/changes/calendar" class="nav-link <?= $currentPath === '/changes/calendar' ? 'active' : '' ?>">Change-Kalender</a>
+                        <?php if (\App\Core\Session::hasPermission('ticket.create') && $roleSlug !== 'revisor'): ?>
+                            <a href="/changes/create" class="nav-link <?= $currentPath === '/changes/create' ? 'active' : '' ?>">Änderung planen</a>
+                        <?php endif; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
+        <?php endif; ?>
+
+        <?php if ($isKbEnabled || $isCmdbEnabled): ?>
+            <details class="nav-group" data-nav-id="knowledge-cmdb">
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('book-open') ?></span>
+                        <span>Wissen &amp; Inventar</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <?php if ($isKbEnabled): ?>
+                        <a href="/kb" class="nav-link <?= str_starts_with($currentPath, '/kb') ? 'active' : '' ?>">Wissensdatenbank</a>
+                    <?php endif; ?>
+                    <?php if ($isCmdbEnabled): ?>
+                        <a href="/cmdb" class="nav-link <?= str_starts_with($currentPath, '/cmdb') ? 'active' : '' ?>">Inventar</a>
+                    <?php endif; ?>
+                </div>
+            </details>
+        <?php endif; ?>
+
+        <?php if ($isIrmEnabled && (\App\Core\Session::hasPermission('irm.positions.manage') || \App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements') || \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.team.view_rights') || \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::hasPermission('irm.target_systems.import'))): ?>
             <details class="nav-group" data-nav-id="irm">
                 <summary class="nav-section">
                     <span class="nav-section-title">
@@ -110,9 +173,11 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>
                 <div class="nav-group-items">
-                    <a href="/reports" class="nav-link <?= str_starts_with($currentPath, '/reports') ? 'active' : '' ?>">Kennzahlen &amp; Berichte</a>
-                    <?php if (\App\Core\Session::hasPermission('csat.view')): ?>
-                        <a href="/admin/csat" class="nav-link <?= str_starts_with($currentPath, '/admin/csat') ? 'active' : '' ?>">Zufriedenheit (CSAT)</a>
+                    <?php if ($isReportingEnabled): ?>
+                        <a href="/reports" class="nav-link <?= str_starts_with($currentPath, '/reports') ? 'active' : '' ?>">Kennzahlen &amp; Berichte</a>
+                        <?php if (\App\Core\Session::hasPermission('csat.view')): ?>
+                            <a href="/admin/csat" class="nav-link <?= str_starts_with($currentPath, '/admin/csat') ? 'active' : '' ?>">Zufriedenheit (CSAT)</a>
+                        <?php endif; ?>
                     <?php endif; ?>
                     <a href="/revisor" class="nav-link <?= str_starts_with($currentPath, '/revisor') ? 'active' : '' ?>">Revision</a>
                     <a href="/audit" class="nav-link <?= $currentPath === '/audit' ? 'active' : '' ?>">Änderungsprotokoll</a>
@@ -155,17 +220,19 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>
                 <div class="nav-group-items">
-                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override')): ?>
+                    <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override'))): ?>
                         <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">Fristen &amp; SLAs</a>
                     <?php endif; ?>
-                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings')): ?>
+                    <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings'))): ?>
                         <a href="/admin/routing" class="nav-link <?= str_starts_with($currentPath, '/admin/routing') ? 'active' : '' ?>">Ticket-Routing</a>
                     <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen</a>
-                        <a href="/admin/change-deployment-types" class="nav-link <?= str_starts_with($currentPath, '/admin/change-deployment-types') ? 'active' : '' ?>">Ausbringungstypen</a>
+                        <?php if ($isChangeEnabled): ?>
+                            <a href="/admin/change-deployment-types" class="nav-link <?= str_starts_with($currentPath, '/admin/change-deployment-types') ? 'active' : '' ?>">Ausbringungstypen</a>
+                        <?php endif; ?>
                     <?php endif; ?>
-                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                    <?php if ($isCmdbEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings'))): ?>
                         <a href="/admin/cmdb/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/cmdb/templates') ? 'active' : '' ?>">CMDB-Vorlagen</a>
                     <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
@@ -198,13 +265,13 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                     <?php if (\App\Core\Session::hasPermission('ldap.view') || \App\Core\Session::hasPermission('ldap.manage')): ?>
                         <a href="/admin/ldap" class="nav-link <?= str_starts_with($currentPath, '/admin/ldap') ? 'active' : '' ?>">Verzeichnisdienst</a>
                     <?php endif; ?>
-                    <?php if (\App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage')): ?>
+                    <?php if ($isTicketingEnabled && (\App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage'))): ?>
                         <a href="/admin/mail-accounts" class="nav-link <?= str_starts_with($currentPath, '/admin/mail-accounts') ? 'active' : '' ?>">E-Mail-Postfächer</a>
                     <?php endif; ?>
-                    <?php if (\App\Core\Session::hasPermission('mail.manage')): ?>
+                    <?php if ($isTicketingEnabled && \App\Core\Session::hasPermission('mail.manage')): ?>
                         <a href="/admin/mail" class="nav-link <?= $currentPath === '/admin/mail' || str_starts_with($currentPath, '/admin/mail/center-profiles') || str_starts_with($currentPath, '/admin/mail/settings') ? 'active' : '' ?>">E-Mail-Verwaltung</a>
                     <?php endif; ?>
-                    <?php if (\App\Core\Session::hasPermission('mail_monitor.view')): ?>
+                    <?php if ($isTicketingEnabled && \App\Core\Session::hasPermission('mail_monitor.view')): ?>
                         <a href="/admin/mail/monitor" class="nav-link <?= str_starts_with($currentPath, '/admin/mail/monitor') ? 'active' : '' ?>">E-Mail-Warteschlange</a>
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>

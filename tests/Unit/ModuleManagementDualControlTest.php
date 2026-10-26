@@ -26,6 +26,7 @@ use PDO;
 use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
+require_once dirname(__DIR__, 2) . '/app/Core/View.php';
 Autoloader::register(dirname(__DIR__, 2));
 
 if (!class_exists('Tests\Unit\MockModulePdo')) {
@@ -79,6 +80,8 @@ final class ModuleManagementDualControlTest
         $this->testModuleManagementServiceReviewDualControlStrictFourEyes();
         $this->testModuleManagementServiceReviewApprovedAndRejected();
         $this->testModuleEnabledMiddlewareAllowsEnabled();
+        $this->testOrderViewRendersCorrectly();
+        $this->testSidebarConditionalNavigation();
 
         echo "[OK] ModuleManagementDualControlTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -483,6 +486,57 @@ final class ModuleManagementDualControlTest
         });
 
         $this->assert($executed, 'Middleware lässt aktives Modul passieren');
+    }
+
+    private function testOrderViewRendersCorrectly(): void
+    {
+        ob_start();
+        $pageTitle = 'Aufträge & Anträge – ServiceAnker';
+        $activeTab = 'my-orders';
+        $isTicketingEnabled = false;
+        $isIrmEnabled = true;
+        $userEntitlements = [];
+        $pendingQueueItems = [];
+        $campaigns = [];
+        $userId = 1;
+
+        require dirname(__DIR__, 2) . '/views/orders/index.php';
+        $html = (string) ob_get_clean();
+
+        $this->assert(str_contains($html, 'Aufträge &amp; Anträge'), 'Order-View enthält Haupttitel');
+        $this->assert(str_contains($html, 'Schlanke Auftragsansicht aktiv'), 'Order-View zeigt Hinweis auf inaktives Ticketing');
+        $this->assert(str_contains($html, 'Meine Aufträge &amp; Rechte'), 'Order-View enthält Reiter für eigene Rechte');
+    }
+
+    private function testSidebarConditionalNavigation(): void
+    {
+        $_SERVER['REQUEST_URI'] = '/';
+        $_SESSION['role_slug'] = 'requester';
+
+        // 1. Ticketing aktiv -> sidebar enthält data-nav-id="ticketing", aber KEIN data-nav-id="orders"
+        $_ENV['MODULE_TICKETING_ENABLED'] = 'true';
+        ModuleManagementService::clearCache();
+
+        ob_start();
+        require dirname(__DIR__, 2) . '/views/partials/sidebar.php';
+        $sidebarWithTickets = (string) ob_get_clean();
+
+        $this->assert(str_contains($sidebarWithTickets, 'data-nav-id="ticketing"'), 'Sidebar enthält Ticketing-Gruppe wenn aktiv');
+        $this->assert(!str_contains($sidebarWithTickets, 'data-nav-id="orders"'), 'Sidebar enthält KEINE Aufträge-Gruppe wenn Ticketing aktiv');
+
+        // 2. Ticketing inaktiv -> sidebar enthält data-nav-id="orders", aber KEIN data-nav-id="ticketing"
+        $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
+        ModuleManagementService::clearCache();
+
+        ob_start();
+        require dirname(__DIR__, 2) . '/views/partials/sidebar.php';
+        $sidebarWithOrders = (string) ob_get_clean();
+
+        $this->assert(str_contains($sidebarWithOrders, 'data-nav-id="orders"'), 'Sidebar enthält Aufträge-Gruppe wenn Ticketing inaktiv');
+        $this->assert(!str_contains($sidebarWithOrders, 'data-nav-id="ticketing"'), 'Sidebar enthält KEIN Ticketing wenn inaktiv');
+
+        unset($_ENV['MODULE_TICKETING_ENABLED']);
+        ModuleManagementService::clearCache();
     }
 
     /**

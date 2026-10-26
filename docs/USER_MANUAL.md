@@ -105,6 +105,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Kennwort-Zurücksetzen** | `/password-reset` | `PasswordResetController` | Alle Benutzer |
 | **Persönliches Profil** | `/profile` | `ProfileController` | Alle Benutzer |
 | **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
+| **Aufträge & Anträge (Schlanke Ansicht)** | `/orders` | `OrderController` | Requester, Approver, Agent |
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
@@ -118,6 +119,13 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 ---
 
 ## 2. Für Endanwender & Kunden (Requester)
+
+### 2.0 Universelle Auftrags- & Antragsverwaltung (`/orders`)
+Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert ist (z. B. bei reinem IRM-Betrieb), tritt an die Stelle des Menüpunkts **Tickets** der schlanke Bereich **Aufträge** (`/orders`):
+* **Meine Aufträge & Rechte:** Vollständige Übersicht aller beantragten und zugewiesenen Berechtigungen, Herkunft (Sollkonzept vs. Direktantrag) und Bearbeitungsstatus.
+* **Neuer Antrag:** Über den Button *„Neuer Antrag / Berechtigung anfordern“* gelangen Sie direkt in den Berechtigungskatalog (`/irm/request`).
+* **Genehmigungen:** Führungskräfte und Prüfer sehen hier alle zur Zweitfreigabe anstehenden Anträge.
+* **Bereitstellung:** IT-Bearbeiter erhalten direkten Zugriff auf noch ausstehende Provisionierungsaufgaben.
 
 ### 2.1 Störung melden (Incident) mit Live-Lösungssuche
 Eine Störung liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fehlerhaft arbeitet (z. B. Drucker streikt, Outlook startet nicht).
