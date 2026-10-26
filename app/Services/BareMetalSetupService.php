@@ -404,9 +404,10 @@ LOGROTATE;
     /**
      * Initialisiert das Datenbankschema über cli/migrate.php und cli/seed.php.
      *
+     * @param bool $withTestData Ob zusätzliche Testdaten (Test-User, Demo-Tickets, CMDB, IRM) eingespielt werden sollen
      * @return array{success: bool, message: string, output: string}
      */
-    public function initializeDatabase(): array
+    public function initializeDatabase(bool $withTestData = false): array
     {
         $migrateScript = $this->basePath . '/cli/migrate.php';
         $seedScript    = $this->basePath . '/cli/seed.php';
@@ -437,9 +438,10 @@ LOGROTATE;
             ];
         }
 
-        // 2. Seeding ausführen
+        // 2. Seeding ausführen (selektiv: Core vs. Testdaten)
         if (file_exists($seedScript)) {
-            $cmdSeed = escapeshellcmd($phpBin) . ' ' . escapeshellarg($seedScript) . ' 2>&1';
+            $flag = $withTestData ? '--with-test-data' : '--core-only';
+            $cmdSeed = escapeshellcmd($phpBin) . ' ' . escapeshellarg($seedScript) . ' ' . escapeshellarg($flag) . ' 2>&1';
             $seedOutput = [];
             $seedExit = 0;
             exec($cmdSeed, $seedOutput, $seedExit);
@@ -456,7 +458,7 @@ LOGROTATE;
 
         return [
             'success' => true,
-            'message' => "Datenbank erfolgreich initialisiert und migriert.",
+            'message' => "Datenbank erfolgreich initialisiert und migriert (" . ($withTestData ? 'inkl. Testdaten' : 'nur Basis/Core') . ").",
             'output'  => $output,
         ];
     }

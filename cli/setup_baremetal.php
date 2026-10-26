@@ -205,13 +205,19 @@ foreach ($paths as $name => $p) {
 }
 
 echo PHP_EOL . "6. Schema-Initialisierung & Migrationen:" . PHP_EOL;
-$doMigrate = $ask("Sollen Datenbank-Migrationen & Standard-Seeds jetzt ausgeführt werden? [J/n]", "j");
+$doMigrate = $ask("Sollen Datenbank-Migrationen & Basis-Seeding jetzt ausgeführt werden? [J/n]", "j");
 if (strtolower($doMigrate) === 'j' || strtolower($doMigrate) === 'y') {
+    echo "  Seeding-Umfang wählen:" . PHP_EOL;
+    echo "   [1] Nur Basis: 6 ITIL-Standardrollen, Berechtigungen & Admin-Konto (Empfohlen für Produktion)" . PHP_EOL;
+    echo "   [2] Zusätzliche Testdaten einspielen (Demo-Tickets, Test-Benutzer, CMDB, KEDB & IRM)" . PHP_EOL;
+    $seedScope = $ask("  Ihre Auswahl [1/2]", "1");
+    $withTestData = ($seedScope === '2');
+
     // Neu geladene Umgebung sicherstellen
     \App\Core\Env::load($envFile);
     \App\Core\Database::resetInstance();
 
-    $migRes = $service->initializeDatabase();
+    $migRes = $service->initializeDatabase($withTestData);
     if ($migRes['success']) {
         echo "✅ " . $migRes['message'] . PHP_EOL;
     } else {

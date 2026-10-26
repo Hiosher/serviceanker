@@ -96,24 +96,31 @@ ServiceAnker folgt dem ITIL-v4-Standard und implementiert strikte Sicherheitskon
 
 Alle administrativen Funktionen sind rollenbasiert geschützt. Schreibende Operationen erfordern die Rolle `admin` oder spezifische funktionale Berechtigungen (`can:user.manage`, `can:system.settings`, etc.). Benutzer mit der Rolle `revisor` verfügen über systemweiten Lesezugriff, werden aber durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) technisch an jeglicher Schreibaktion gehindert.
 
-### 1.2 Erstanmeldung & Standard-Zugangsdaten
-Nach der Erstinstallation (via `./deploy.sh` bzw. Docker-Start mit `AUTO_SEED=true`) sind folgende vorkonfigurierte Benutzerkonten verfügbar:
+### 1.2 Erstanmeldung, Zugangsdaten & Seeding-Auswahl
+
+Beim Deployment (via `./deploy.sh`, `deploy.ps1`, `php cli/setup_baremetal.php` oder deklarativ über `.env` mit `SEED_TEST_DATA`) kann der gewünschte Seeding-Umfang festgelegt werden:
+
+1. **Option 1: Nur Basis / Core (`SEED_TEST_DATA=false` bzw. `php cli/seed.php --core-only`):**
+   * **Empfohlen für den Produktivbetrieb:** Initialisiert ausschließlich die 6 ITIL-Standardrollen, Berechtigungen und das System-Admin-Konto `admin` (sowie operative Vorlagen und SLA-Profile).
+   * **Keine Testdaten:** Es werden keine Test-Benutzer, keine Beispiel-Tickets, keine CMDB-Assets und keine IRM-Testdaten eingespielt.
+2. **Option 2: Vollständig mit Testdaten (`SEED_TEST_DATA=true` bzw. `php cli/seed.php --with-test-data`):**
+   * **Empfohlen für Entwicklungs-, Demo- und Staging-Umgebungen:** Initialisiert alle 6 vorkonfigurierten Rollenkonten, 2 Beispiel-Tickets (`INC-2026-00001` und `SRQ-2026-00002`), 4 CMDB-Assets, KEDB-Einträge, Wissensdatenbank-Artikel und IRM-Testdaten.
 
 * **URL:** `http://localhost:8080/login`
-* **Passwort für alle initialen Testkonten:** `Password123!`
+* **Standard-Passwort:** `Password123!` (oder individuell über `ADMIN_INITIAL_PASSWORD=...` vorkonfiguriert)
 
-| Benutzername | Rolle | Standard-E-Mail | Verwendungszweck |
-| :--- | :--- | :--- | :--- |
-| `admin` | **Admin** | `admin@serviceanker.local` | Vollständige Systemadministration & Konfiguration |
-| `revisor` | **Revisor** | `revisor@serviceanker.local` | Unveränderbare Revisionseinsicht & Compliance-Audit |
-| `teamlead` | **Teamlead** | `teamlead@serviceanker.local` | Fachliche Leitung, Ticketzuweisungen & Eskalationen |
-| `agent` | **Agent** | `agent@serviceanker.local` | Ticketbearbeitung, CI-Verwaltung & Wissensartikel |
-| `approver` | **Approver** | `approver@serviceanker.local` | CAB-Genehmigungen & IRM-Rechteanträge |
-| `requester` | **Requester** | `requester@serviceanker.local` | Endanwender, Ticketerstellung & CSAT-Feedback |
+| Benutzername | Rolle | Standard-E-Mail | Bereitgestellt in | Verwendungszweck |
+| :--- | :--- | :--- | :--- | :--- |
+| `admin` | **Admin** | `admin@serviceanker.local` | Basis & Testdaten | Vollständige Systemadministration & Konfiguration |
+| `revisor` | **Revisor** | `revisor@serviceanker.local` | Nur Testdaten | Unveränderbare Revisionseinsicht & Compliance-Audit |
+| `teamlead` | **Teamlead** | `teamlead@serviceanker.local` | Nur Testdaten | Fachliche Leitung, Ticketzuweisungen & Eskalationen |
+| `agent` | **Agent** | `agent@serviceanker.local` | Nur Testdaten | Ticketbearbeitung, CI-Verwaltung & Wissensartikel |
+| `approver` | **Approver** | `approver@serviceanker.local` | Nur Testdaten | CAB-Genehmigungen & IRM-Rechteanträge |
+| `requester` | **Requester** | `requester@serviceanker.local` | Nur Testdaten | Endanwender, Ticketerstellung & CSAT-Feedback |
 
 > [!CAUTION]
 > **Wichtiger Sicherheitshinweis für den Produktivbetrieb:**  
-> Ändern Sie das Passwort des Benutzers `admin` unmittelbar nach dem ersten Login unter `/profile`! Deaktivieren Sie nicht benötigte Testkonten unter `/admin/users` oder passen Sie deren Passwörter an. Setzen Sie in der Produktions-`.env` stets `AUTO_SEED=false`.
+> Ändern Sie das Passwort des Benutzers `admin` unmittelbar nach dem ersten Login unter `/profile` (oder konfigurieren Sie vorab `ADMIN_INITIAL_PASSWORD` in `.env`)! Wählen Sie im Produktivbetrieb stets Option 1 (`SEED_TEST_DATA=false`) und deaktivieren Sie nach der Erstinstallation `AUTO_SEED=false`.
 
 ### 1.3 Übersicht der Administrations-Bereiche
 Der Administrationsbereich ist über das Menü oder direkt über folgende URIs erreichbar:

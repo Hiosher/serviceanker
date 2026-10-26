@@ -227,9 +227,12 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 * **Migrations-Tabelle:** `schema_migrations` speichert Version, Dateiname und Ausführungszeitpunkt.
 * **Concurrency Lock:** Ein atomarer Lock verhindert gleichzeitige Migrationen bei parallelem Container-Start.
 
-### 5.3 Seeder (`cli/seed.php`, `cli/seed_irm.php`)
-* Initialisiert die 6 ITIL-Standardrollen, Standardberechtigungen, System-Admin-Konten sowie Testdaten für die verschiedenen Domänenmodule.
-* Gesteuert über die Environment-Variable `AUTO_SEED=true`.
+### 5.3 Seeder (`cli/seed.php`, `cli/seed_irm.php`, `Database\Seeds\DatabaseSeeder`)
+* **Selektives Seeding:** Unterstützt zwei getrennte Betriebsmodi:
+  1. **Basis / Core (`--core-only` / `SEED_TEST_DATA=false`):** Initialisiert ausschließlich die 6 ITIL-Standardrollen (`roles`), Standardberechtigungen (`permissions` & `role_permissions`), das System-Admin-Konto (`admin`), das Standard-Service-Center (`it`), die Service-Katalog-Vorlagen sowie SLA-Profile und Routing-Regeln. Es werden keinerlei Testdaten (keine Dummy-Benutzer, keine Beispiel-Tickets, keine Test-CIs, kein IRM-Testseeding) angelegt.
+  2. **Vollständig mit Testdaten (`--with-test-data` / `SEED_TEST_DATA=true`):** Initialisiert alle Core-Daten plus Test-Benutzer für alle Rollen (`revisor`, `teamlead`, `agent`, `approver`, `requester`), 2 Beispiel-Tickets (`INC-2026-00001` & `SRQ-2026-00002`), CMDB-Assets (`CI-SRV-001`, `CI-DB-001`, `CI-NET-001`, `CI-GW-001`), Known Errors (`KEDB-2026-0001`), Wissensdatenbankartikel und IRM-Demodaten (`IrmSeeder`).
+* **Steuerung:** Gesteuert über die Environment-Variable `AUTO_SEED=true`, den Modus `SEED_TEST_DATA=false|true` sowie optional `ADMIN_INITIAL_PASSWORD` zur Vergabe eines individuellen Admin-Kennworts (Standard: `Password123!`).
+* **CLI-Aufruf:** `php cli/seed.php [--core-only | --with-test-data] [--admin-password=PW]`. Beide Modi sind vollständig idempotent.
 
 ### 5.4 Nativer Bare-Metal-Setup-Assistent (`cli/setup_baremetal.php`, `App\Services\BareMetalSetupService`)
 * **Pre-Flight-Prüfung:** Valdiert PHP-Version (mind. PHP 8.2), geladene Treiber (`pdo_mysql`, `pdo_pgsql`, `pdo_sqlsrv`), erforderliche Module (`intl`, `zip`, `imap`, `curl`, `openssl`, `mbstring`, `json`, `fileinfo`) sowie Schreibrechte in `storage/`.
@@ -464,7 +467,9 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **APP_DISPLAY_TIMEZONE**| string | `Europe/Berlin` | Lokale Zeitzone zur formatierten Darstellung von Datums- und Uhrzeitwerten in den Views. |
 | **APP_KEY** | string | *(leer)* | 32-Byte kryptografischer Schlüssel für AES-256-GCM (`openssl rand -hex 32`). Verpflichtend in Produktion! |
 | **AUTO_MIGRATE** | bool | `true` | Führt beim Container-Start automatisch alle neuen SQL-Migrationen via `cli/migrate.php` aus. |
-| **AUTO_SEED** | bool | `true` | Initialisiert Standard-Rollen, Berechtigungen und Testdaten via `cli/seed.php`. In Produktion optional `false`. |
+| **AUTO_SEED** | bool | `true` | Initialisiert Standard-Rollen, Berechtigungen und Stammdaten via `cli/seed.php`. In Produktion optional `false`. |
+| **SEED_TEST_DATA** | bool | `false` | Steuert den Seeding-Umfang im Deployment: `false` = Nur 6 ITIL-Standardrollen, Berechtigungen und Admin-Konto (gehärteter Produktivbetrieb); `true` = Inklusive zusätzlicher Testdaten (Test-Benutzer aller Rollen, Demo-Tickets, CMDB, KEDB & IRM). |
+| **ADMIN_INITIAL_PASSWORD** | string | *(leer)* | Optionales Initialpasswort für den Systemadministrator (`admin`) beim Erst-Seeding (Standard falls ungesetzt: `Password123!`). |
 | **WORKER_INTERVAL_SECONDS** | int | `60` | Ausführungsintervall des Supervisor-Workers (`bin/worker.php`) in Sekunden. |
 | **GDPR_RETENTION_DAYS** | int | `365` | Gesetzliche Aufbewahrungsfrist für geschlossene Tickets in Tagen vor der Pseudonymisierung durch `cron_gdpr_cleanup.php`. |
 | **DB_DRIVER** | string | `mysql` | Datenbank-Treiber. Unterstützt: `mysql` (Standard), `pgsql` (PostgreSQL) oder `sqlsrv` (MS SQL Server). |

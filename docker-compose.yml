@@ -20,6 +20,8 @@ services:
       DISPLAY_ERRORS: ${DISPLAY_ERRORS:-Off}
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
       AUTO_SEED: ${AUTO_SEED:-true}
+      SEED_TEST_DATA: ${SEED_TEST_DATA:-false}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
       DB_DRIVER: ${DB_DRIVER:-mysql}
       DB_HOST: ${DB_HOST:-db}
       DB_PORT: ${DB_PORT:-3306}

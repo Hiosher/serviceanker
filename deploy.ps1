@@ -169,6 +169,25 @@ if ($modeChoice -eq "2") {
 }
 
 # ---------------------------------------------------------
+# SCHRITT 1b: Seeding-Umfang wählen (Core vs. Testdaten)
+# ---------------------------------------------------------
+Write-Host ""
+Write-Host "[1b] Seeding-Umfang für Erstinstallation wählen:" -ForegroundColor Cyan
+Write-Host "   [1] Nur Basis: 6 ITIL-Standardrollen, Standardberechtigungen & Admin-Konto (Empfohlen für Produktion)"
+Write-Host "   [2] Zusätzliche Testdaten einspielen (Demo-Tickets, Test-Accounts aller Rollen, CMDB, KEDB & IRM)"
+$defaultSeed = if ($isDev) { "2" } else { "1" }
+$seedChoice = Read-Host "Auswahl [1/2] (Standard: $defaultSeed)"
+if ([string]::IsNullOrWhiteSpace($seedChoice)) { $seedChoice = $defaultSeed }
+
+if ($seedChoice -eq "2") {
+    Write-Host "-> Zusätzliche Testdaten werden bereitgestellt (SEED_TEST_DATA=true)." -ForegroundColor Green
+    Set-EnvVar "SEED_TEST_DATA" "true"
+} else {
+    Write-Host "-> Nur Basis-Seeding (Standardrollen, Berechtigungen & Admin-Konto) aktiviert (SEED_TEST_DATA=false)." -ForegroundColor Green
+    Set-EnvVar "SEED_TEST_DATA" "false"
+}
+
+# ---------------------------------------------------------
 # SCHRITT 2: Ports prüfen
 # ---------------------------------------------------------
 Write-Host ""

@@ -154,8 +154,12 @@ else
     fi
 
     if [ "${AUTO_SEED:-true}" = "true" ] && [ -s /var/www/html/cli/seed.php ]; then
-        echo "🌱 [ServiceAnker] Synchronisiere Stammdaten & Rollen (Seeder)..."
-        php /var/www/html/cli/seed.php
+        SEED_FLAG="--core-only"
+        if [ "${SEED_TEST_DATA:-false}" = "true" ]; then
+            SEED_FLAG="--with-test-data"
+        fi
+        echo "🌱 [ServiceAnker] Synchronisiere Stammdaten & Rollen (Seeder: ${SEED_FLAG})..."
+        php /var/www/html/cli/seed.php ${SEED_FLAG}
     fi
 
     echo "🚀 [ServiceAnker] Starte Apache Webserver..."

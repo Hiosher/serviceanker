@@ -16,6 +16,7 @@ services:
       DISPLAY_ERRORS: "Off"
       AUTO_MIGRATE: ${AUTO_MIGRATE:-false}
       AUTO_SEED: ${AUTO_SEED:-false}
+      SEED_TEST_DATA: ${SEED_TEST_DATA:-false}
     read_only: true
     tmpfs:
       - /tmp

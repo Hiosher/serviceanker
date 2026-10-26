@@ -1,0 +1,1323 @@
+<?php
+declare(strict_types=1);
+
+namespace Database\Seeds;
+
+use PDO;
+use Throwable;
+
+/**
+ * ServiceAnker Database Seeder
+ *
+ * Verwaltet das Seeding von:
+ * 1. Core- / Basiselementen:
+ *    - 6 ITIL-Standardrollen
+ *    - Granulare Berechtigungen & Rollen-Matrix
+ *    - System-Admin-Konto ('admin')
+ *    - Standard-Service-Center ('it', 'orga', 'hr') & Zuordnung des Administrators
+ *    - Standard-Service-Katalog- & Incident-Vorlagen
+ *    - Standard-SLA-Profile, Kalenderfeiertage & Routing-Regeln
+ * 2. Zusätzlichen Testdaten (optional via $withTestData = true):
+ *    - Test-Benutzer für alle übrigen Rollen ('revisor', 'teamlead', 'agent', 'approver', 'requester')
+ *    - Service-Center-Zuweisung für Agenten & Teamleads
+ *    - Beispiel-Tickets (Incident & Service Request) inkl. Notizen, SLA-Pausen & Subtasks
+ *    - CMDB-Assets (Server, DB, Switch, Gateway) & Topologie-Beziehungen
+ *    - KEDB Known Error Testdaten
+ *    - Wissensdatenbank (KB) Test-Artikel
+ *    - Identity & Rights Management (IRM) Testdaten via IrmSeeder
+ */
+final class DatabaseSeeder
+{
+    /**
+     * Führt das Seeding durch.
+     *
+     * @param PDO $pdo
+     * @param bool $withTestData Ob zusätzliche Testdaten bereitgestellt werden sollen
+     * @param string|null $adminPassword Optionales Initialpasswort für das Admin-Konto (Standard: 'Password123!')
+     * @param (callable(string): void)|null $logger
+     * @return array<string, int>
+     */
+    public static function run(
+        PDO $pdo,
+        bool $withTestData = false,
+        ?string $adminPassword = null,
+        ?callable $logger = null
+    ): array {
+        $log = $logger ?? static function (string $msg): void {
+            echo $msg . PHP_EOL;
+        };
+
+        $modeLabel = $withTestData ? 'Vollständig (Inklusive Testdaten)' : 'Basis / Core (Nur Rollen, Berechtigungen & Admin-Konto)';
+        $log("=============================================================");
+        $log(" ServiceAnker - Database Seeder");
+        $log(" Modus: {$modeLabel}");
+        $log("=============================================================");
+
+        $stats = [
+            'roles'            => 0,
+            'permissions'      => 0,
+            'role_permissions' => 0,
+            'users_created'    => 0,
+            'service_centers'  => 0,
+            'catalog_items'    => 0,
+            'sla_profiles'     => 0,
+            'tickets_created'  => 0,
+            'cmdb_cis'         => 0,
+            'with_test_data'   => $withTestData ? 1 : 0,
+        ];
+
+        $inExternalTx = $pdo->inTransaction();
+        if (!$inExternalTx) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            // ------------------------------------------------------------------------
+            // 1. Die 6 ITIL-Standardrollen synchronisieren
+            // ------------------------------------------------------------------------
+            $roles = [
+                [
+                    'slug'        => 'requester',
+                    'name'        => 'Melder / Endanwender (Requester)',
+                    'description' => 'Erstellt Incidents und Service Requests im Self-Service-Portal und verfolgt eigene Tickets.',
+                ],
+                [
+                    'slug'        => 'agent',
+                    'name'        => 'Service Desk Agent',
+                    'description' => 'Bearbeitet Incidents und Service Requests, pflegt Assets (CMDB) und verfasst interne Notizen.',
+                ],
+                [
+                    'slug'        => 'teamlead',
+                    'name'        => 'Teamleiter / Service Owner',
+                    'description' => 'Steuert Ticket-Zuweisungen, überwacht Team-SLAs, koordiniert Major Incidents und sieht KPIs.',
+                ],
+                [
+                    'slug'        => 'approver',
+                    'name'        => 'Genehmiger / CAB-Mitglied (Approver)',
+                    'description' => 'Prüft und entscheidet über Freigabeanträge bei Service Requests und Infrastruktur-Changes.',
+                ],
+                [
+                    'slug'        => 'revisor',
+                    'name'        => 'IT-Revisor / Auditor (Read-Only)',
+                    'description' => 'Systemweiter Lesezugriff auf Tickets, SLAs, Benutzer und Audit-Logs zur Compliance-Prüfung.',
+                ],
+                [
+                    'slug'        => 'admin',
+                    'name'        => 'Systemadministrator',
+                    'description' => 'Verwaltet Benutzer, Rollen, SLA-Profile, Geschäftszeiten, Feiertagskalender und Workflows.',
+                ],
+            ];
+
+            $stmtCheckRole = $pdo->prepare("SELECT `id` FROM `roles` WHERE `slug` = :slug LIMIT 1");
+            $stmtInsertRole = $pdo->prepare("INSERT INTO `roles` (`slug`, `name`, `description`) VALUES (:slug, :name, :description)");
+            $stmtUpdateRole = $pdo->prepare("UPDATE `roles` SET `name` = :name, `description` = :description WHERE `slug` = :slug");
+
+            foreach ($roles as $role) {
+                $stmtCheckRole->execute([':slug' => $role['slug']]);
+                if ($stmtCheckRole->fetchColumn()) {
+                    $stmtUpdateRole->execute($role);
+                } else {
+                    $stmtInsertRole->execute($role);
+                }
+                $stats['roles']++;
+            }
+            $log("[OK] " . count($roles) . " ITIL-Standardrollen synchronisiert.");
+
+            $roleMap = $pdo->query("SELECT `slug`, `id` FROM `roles`")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+            // ------------------------------------------------------------------------
+            // 2. Granulare Berechtigungen synchronisieren
+            // ------------------------------------------------------------------------
+            $permissions = [
+                // Ticket-Modul
+                ['slug' => 'ticket.create',          'module' => 'ticket', 'description' => 'Neue Incidents und Service Requests erstellen'],
+                ['slug' => 'ticket.view.own',        'module' => 'ticket', 'description' => 'Eigene gemeldete Tickets einsehen'],
+                ['slug' => 'ticket.view.all',        'module' => 'ticket', 'description' => 'Alle Tickets im System einsehen'],
+                ['slug' => 'ticket.work',            'module' => 'ticket', 'description' => 'Tickets bearbeiten, Status ändern und interne Notizen verfassen'],
+                ['slug' => 'ticket.assign',          'module' => 'ticket', 'description' => 'Tickets Agenten oder Gruppen zuweisen'],
+                ['slug' => 'ticket.link_master',     'module' => 'ticket', 'description' => 'Incidents zu Master/Child-Tickets bündeln'],
+                // Approval-Modul
+                ['slug' => 'approval.decide',        'module' => 'approval', 'description' => 'Service Requests und Changes genehmigen oder ablehnen'],
+                // CMDB & Knowledge Base
+                ['slug' => 'cmdb.view',              'module' => 'cmdb',   'description' => 'Configuration Items (Assets) und Abhängigkeiten einsehen'],
+                ['slug' => 'cmdb.manage',            'module' => 'cmdb',   'description' => 'Configuration Items anlegen und bearbeiten'],
+                ['slug' => 'kb.view',                'module' => 'kb',     'description' => 'Wissensdatenbank-Artikel lesen'],
+                ['slug' => 'kb.manage',              'module' => 'kb',     'description' => 'Wissensdatenbank-Artikel verfassen und veröffentlichen'],
+                // SLA & Reporting
+                ['slug' => 'sla.override',           'module' => 'sla',    'description' => 'SLA-Profil oder Priorität mit Pflichtbegründung übersteuern'],
+                ['slug' => 'report.view',            'module' => 'report', 'description' => 'KPI-Dashboards und SLA-Auswertungen einsehen'],
+                ['slug' => 'report.export',          'module' => 'report', 'description' => 'Berichte als CSV oder PDF exportieren'],
+                // Governance, Audit & Admin
+                ['slug' => 'audit.view',             'module' => 'audit',  'description' => 'Revisionssicheren Audit-Trail durchsuchen und prüfen'],
+                ['slug' => 'audit.view_ip',          'module' => 'audit',  'description' => 'Einsicht in ungekürzte IP-Adressen im Änderungsprotokoll und Revisions-Cockpit (Vier-Augen-Prinzip)'],
+                ['slug' => 'user.view',              'module' => 'admin',  'description' => 'Benutzer- und Rollenverzeichnis einsehen'],
+                ['slug' => 'user.manage',            'module' => 'admin',  'description' => 'Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen'],
+                ['slug' => 'role.manage',            'module' => 'admin',  'description' => 'Rollen und Berechtigungs-Matrix verwalten'],
+                ['slug' => 'system.settings',        'module' => 'admin',  'description' => 'Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten'],
+                ['slug' => 'gdpr.execute',           'module' => 'admin',  'description' => 'DSGVO-Pseudonymisierung für Altdaten ausführen'],
+                ['slug' => 'template.manage',        'module' => 'admin',  'description' => 'Ticket- und Service-Katalog-Vorlagen verwalten'],
+                ['slug' => 'template.use',           'module' => 'ticket', 'description' => 'Vorlagen für Incidents und Service Requests anwenden'],
+                ['slug' => 'template.view',          'module' => 'audit',  'description' => 'Vorlagen-Konfiguration und Änderungen einsehen'],
+                ['slug' => 'service_center.manage',   'module' => 'admin',  'description' => 'Service-Center anlegen, bearbeiten und Agenten zuweisen'],
+                ['slug' => 'ticket.transfer_center',  'module' => 'ticket', 'description' => 'Tickets an ein anderes Service-Center verschieben/übertragen'],
+                ['slug' => 'service_center.view_all', 'module' => 'audit',  'description' => 'Systemweiter Lesezugriff auf alle Service-Center'],
+                // E-Mail & MS Graph Integration (F-005) & Mail-Administration / Monitor (F-006)
+                ['slug' => 'mail_account.manage',     'module' => 'admin',  'description' => 'E-Mail-Postfächer anlegen, bearbeiten und testen'],
+                ['slug' => 'mail_account.view',       'module' => 'audit',  'description' => 'Revisionssicherer Lesezugriff auf E-Mail-Postfächer'],
+                ['slug' => 'mail.manage',              'module' => 'admin',  'description' => 'Allgemeine Mailing-Administration, globale Limits & Templates verwalten'],
+                ['slug' => 'mail_queue.manage',        'module' => 'admin',  'description' => 'Mail-Monitor: Ausstehende Queue-Mails erneut senden (Retry) oder abbrechen'],
+                ['slug' => 'mail_monitor.view',        'module' => 'admin',  'description' => 'Mail-Monitor einsehen: Queue-Status und Ingest-Logs analysieren'],
+                // Intelligente Suche & Ticket-Deflection (F-012)
+                ['slug' => 'llm_config.manage',        'module' => 'llm',        'description' => 'LLM-Konfiguration für Smart Search und Intent Detection verwalten'],
+                ['slug' => 'llm_config.view',          'module' => 'llm',        'description' => 'LLM-Konfiguration und Test-Status einsehen'],
+                ['slug' => 'deflection.use',           'module' => 'deflection', 'description' => 'Intelligente Einstiegssuche und Ticket-Deflection nutzen'],
+                ['slug' => 'deflection.view',          'module' => 'deflection', 'description' => 'Statistiken und Logs zur Ticket-Deflection einsehen'],
+                ['slug' => 'ticket.email.send',        'module' => 'ticket',     'description' => 'Erlaubt das Verfassen und Versenden von E-Mails aus Incidents und Requests an Melder und Dritte.'],
+                ['slug' => 'csat.manage',              'module' => 'admin',      'description' => 'CSAT-Umfragen, globale Einstellungen und Fragebögen verwalten'],
+                ['slug' => 'csat.view',                'module' => 'audit',      'description' => 'CSAT-KPIs, Feedback-Ergebnisse und Zufriedenheitsberichte einsehen'],
+                // Identity & Rights Management (F-014 IRM)
+                ['slug' => 'irm.admin',                'module' => 'irm',        'description' => 'Vollzugriff: Stellenverwaltung, Sollkonzepte, Connector-Konfiguration, Queue-Einsicht'],
+                ['slug' => 'irm.positions.manage',      'module' => 'irm',        'description' => 'Organisatorische Stellen anlegen, pflegen und Mitarbeiter zuordnen'],
+                ['slug' => 'irm.entitlements.manage',    'module' => 'irm',        'description' => 'Berechtigungen an CIs und Soll-Matrix verwalten'],
+                ['slug' => 'irm.ci.manage_entitlements', 'module' => 'irm',        'description' => 'Soll-Matrix eigener CIs verwalten und Ausnahmen freigeben'],
+                ['slug' => 'irm.certification.review',   'module' => 'irm',        'description' => 'Periodische Rezertifizierungen (Access Reviews) durchführen'],
+                ['slug' => 'irm.fulfillment.process',    'module' => 'irm',        'description' => 'Manuelle Zuweisungs- und Entzugs-Aufträge bearbeiten'],
+                ['slug' => 'irm.team.view_rights',       'module' => 'irm',        'description' => 'Ist-Berechtigungen unterstellter Mitarbeiter einsehen'],
+                ['slug' => 'irm.requests.approve_supervisor', 'module' => 'irm',   'description' => 'Disziplinarische Freigabe von Berechtigungsanträgen'],
+                ['slug' => 'irm.catalog.request',        'module' => 'irm',        'description' => 'Berechtigungen über den Service-Katalog anfordern'],
+                ['slug' => 'irm.audit.view',             'module' => 'irm',        'description' => 'Revisionssichere IRM-Auswertungen und Rezertifizierungs-Historie einsehen'],
+                ['slug' => 'irm.reports.export',         'module' => 'irm',        'description' => 'IRM-Berichte und Soll-Ist-Abweichungen exportieren'],
+                // Konfigurierbares Import- & Export-Modul (F-017)
+                ['slug' => 'data.templates.manage',      'module' => 'data',       'description' => 'Import- und Export-Vorlagen für alle Bereiche verwalten'],
+                ['slug' => 'data.history.view',          'module' => 'data',       'description' => 'Verlauf und Prüfprotokolle aller Datenimporte einsehen'],
+                ['slug' => 'data.cmdb.import',           'module' => 'data',       'description' => 'Configuration Items und Inventardaten importieren'],
+                ['slug' => 'data.cmdb.export',           'module' => 'data',       'description' => 'Configuration Items und Inventardaten exportieren'],
+                ['slug' => 'data.irm.import',            'module' => 'data',       'description' => 'Stellen und Berechtigungen (IRM) importieren'],
+                ['slug' => 'data.irm.export',            'module' => 'data',       'description' => 'Stellen und Berechtigungen (IRM) exportieren'],
+            ];
+
+            $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
+            $stmtInsertPerm = $pdo->prepare("INSERT INTO `permissions` (`slug`, `module`, `description`) VALUES (:slug, :module, :description)");
+            $stmtUpdatePerm = $pdo->prepare("UPDATE `permissions` SET `module` = :module, `description` = :description WHERE `slug` = :slug");
+
+            foreach ($permissions as $perm) {
+                $stmtCheckPerm->execute([':slug' => $perm['slug']]);
+                if ($stmtCheckPerm->fetchColumn()) {
+                    $stmtUpdatePerm->execute($perm);
+                } else {
+                    $stmtInsertPerm->execute($perm);
+                }
+                $stats['permissions']++;
+            }
+            $log("[OK] " . count($permissions) . " Berechtigungen synchronisiert.");
+
+            $permMap = $pdo->query("SELECT `slug`, `id` FROM `permissions`")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+            // ------------------------------------------------------------------------
+            // 3. Rollen <-> Berechtigungen verknüpfen (Matrix)
+            // ------------------------------------------------------------------------
+            $rolePermissionsMatrix = [
+                'requester' => [
+                    'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
+                    'irm.catalog.request',
+                ],
+                'agent' => [
+                    'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
+                    'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
+                    'kb.view', 'kb.manage', 'template.use', 'template.view',
+                    'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
+                    'irm.fulfillment.process', 'irm.catalog.request',
+                ],
+                'teamlead' => [
+                    'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
+                    'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
+                    'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
+                    'user.view', 'template.manage', 'template.use', 'template.view',
+                    'ticket.transfer_center', 'mail_monitor.view', 'ticket.email.send',
+                    'llm_config.view', 'deflection.view', 'deflection.use',
+                    'irm.team.view_rights', 'irm.requests.approve_supervisor',
+                    'irm.ci.manage_entitlements', 'irm.certification.review', 'irm.catalog.request',
+                    'data.history.view', 'data.cmdb.export', 'data.irm.export',
+                ],
+                'approver' => [
+                    'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
+                    'cmdb.view', 'kb.view', 'deflection.use',
+                    'irm.requests.approve_supervisor', 'irm.certification.review', 'irm.catalog.request',
+                ],
+                'revisor' => [
+                    'ticket.view.all', 'cmdb.view', 'kb.view', 'report.view',
+                    'report.export', 'audit.view', 'user.view', 'template.view',
+                    'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
+                    'llm_config.view', 'deflection.view', 'deflection.use',
+                    'irm.audit.view', 'irm.reports.export', 'data.history.view',
+                ],
+                'admin' => array_keys($permMap),
+            ];
+
+            $stmtCheckRp = $pdo->prepare("SELECT 1 FROM `role_permissions` WHERE `role_id` = :role_id AND `permission_id` = :permission_id LIMIT 1");
+            $stmtInsertRp = $pdo->prepare("INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES (:role_id, :permission_id)");
+
+            $linkCount = 0;
+            foreach ($rolePermissionsMatrix as $roleSlug => $permSlugs) {
+                if (!isset($roleMap[$roleSlug])) {
+                    continue;
+                }
+                $rId = (int) $roleMap[$roleSlug];
+                foreach ($permSlugs as $pSlug) {
+                    if (isset($permMap[$pSlug])) {
+                        $pId = (int) $permMap[$pSlug];
+                        $stmtCheckRp->execute([':role_id' => $rId, ':permission_id' => $pId]);
+                        if (!$stmtCheckRp->fetchColumn()) {
+                            $stmtInsertRp->execute([':role_id' => $rId, ':permission_id' => $pId]);
+                        }
+                        $linkCount++;
+                    }
+                }
+            }
+            $stats['role_permissions'] = $linkCount;
+            $log("[OK] Rollen-Berechtigungs-Matrix verknüpft ({$linkCount} Zuordnungen).");
+
+            // ------------------------------------------------------------------------
+            // 4. Benutzer anlegen
+            // Core: Nur 'admin'
+            // Testdaten: Zusätzlich 'revisor', 'teamlead', 'agent', 'approver', 'requester'
+            // ------------------------------------------------------------------------
+            $defaultPassword = $adminPassword ?: (getenv('ADMIN_INITIAL_PASSWORD') ?: 'Password123!');
+            $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+            $adminPasswordHash = password_hash($defaultPassword, $algo);
+            $testPasswordHash = password_hash('Password123!', $algo);
+
+            $adminUser = [
+                'role_slug'     => 'admin',
+                'username'      => 'admin',
+                'email'         => getenv('ADMIN_EMAIL') ?: 'admin@serviceanker.local',
+                'first_name'    => 'System',
+                'last_name'     => 'Administrator',
+                'department'    => 'IT-Governance & Platform',
+                'password_hash' => $adminPasswordHash,
+            ];
+
+            $usersToSeed = [$adminUser];
+
+            if ($withTestData) {
+                $testUsers = [
+                    [
+                        'role_slug'     => 'revisor',
+                        'username'      => 'revisor',
+                        'email'         => 'revisor@serviceanker.local',
+                        'first_name'    => 'Clara',
+                        'last_name'     => 'Revision',
+                        'department'    => 'Internal Audit & Compliance',
+                        'password_hash' => $testPasswordHash,
+                    ],
+                    [
+                        'role_slug'     => 'teamlead',
+                        'username'      => 'teamlead',
+                        'email'         => 'teamlead@serviceanker.local',
+                        'first_name'    => 'Thomas',
+                        'last_name'     => 'Leitner',
+                        'department'    => 'IT Service Desk Leitung',
+                        'password_hash' => $testPasswordHash,
+                    ],
+                    [
+                        'role_slug'     => 'agent',
+                        'username'      => 'agent',
+                        'email'         => 'agent@serviceanker.local',
+                        'first_name'    => 'Alex',
+                        'last_name'     => 'Support',
+                        'department'    => 'IT Service Desk (1st/2nd Level)',
+                        'password_hash' => $testPasswordHash,
+                    ],
+                    [
+                        'role_slug'     => 'approver',
+                        'username'      => 'approver',
+                        'email'         => 'approver@serviceanker.local',
+                        'first_name'    => 'Dr. Markus',
+                        'last_name'     => 'Freigabe',
+                        'department'    => 'Change Advisory Board (CAB)',
+                        'password_hash' => $testPasswordHash,
+                    ],
+                    [
+                        'role_slug'     => 'requester',
+                        'username'      => 'requester',
+                        'email'         => 'requester@serviceanker.local',
+                        'first_name'    => 'Sabine',
+                        'last_name'     => 'Musterfrau',
+                        'department'    => 'Finanzbuchhaltung',
+                        'password_hash' => $testPasswordHash,
+                    ],
+                ];
+                $usersToSeed = array_merge($usersToSeed, $testUsers);
+            }
+
+            $stmtCheckUser = $pdo->prepare("SELECT `id` FROM `users` WHERE `username` = :username LIMIT 1");
+            $stmtInsertUser = $pdo->prepare("
+                INSERT INTO `users` (`role_id`, `username`, `email`, `password_hash`, `first_name`, `last_name`, `department`, `is_active`)
+                VALUES (:role_id, :username, :email, :password_hash, :first_name, :last_name, :department, 1)
+            ");
+            $stmtAudit = $pdo->prepare("
+                INSERT INTO `audit_logs` (`actor_user_id`, `entity_type`, `entity_id`, `action`, `old_values`, `new_values`, `ip_address`, `user_agent`)
+                VALUES (NULL, 'user', :entity_id, 'seeded', NULL, :new_values, '127.0.0.1', 'CLI/Seeder')
+            ");
+
+            foreach ($usersToSeed as $u) {
+                $stmtCheckUser->execute([':username' => $u['username']]);
+                $existingId = $stmtCheckUser->fetchColumn();
+
+                if ($existingId) {
+                    $log("  [-] Benutzer '{$u['username']}' ({$u['email']}) existiert bereits (ID: {$existingId}).");
+                    continue;
+                }
+
+                $roleId = $roleMap[$u['role_slug']];
+                $stmtInsertUser->execute([
+                    ':role_id'       => $roleId,
+                    ':username'      => $u['username'],
+                    ':email'         => $u['email'],
+                    ':password_hash' => $u['password_hash'],
+                    ':first_name'    => $u['first_name'],
+                    ':last_name'     => $u['last_name'],
+                    ':department'    => $u['department'],
+                ]);
+
+                $newUserId = (int) $pdo->lastInsertId();
+                $stats['users_created']++;
+
+                $stmtAudit->execute([
+                    ':entity_id'  => $newUserId,
+                    ':new_values' => json_encode([
+                        'username'   => $u['username'],
+                        'email'      => $u['email'],
+                        'role'       => $u['role_slug'],
+                        'department' => $u['department'],
+                    ], JSON_THROW_ON_ERROR),
+                ]);
+
+                $label = ($u['username'] === 'admin') ? '[+] System-Administrator' : '  [+] Benutzer';
+                $log("{$label} '{$u['username']}' ({$u['role_slug']}) angelegt (ID: {$newUserId}).");
+            }
+
+            // ------------------------------------------------------------------------
+            // 5. Service-Center (IT, Orga, HR)
+            // ------------------------------------------------------------------------
+            $hasServiceCentersTable = self::tableExists($pdo, 'service_centers');
+            if ($hasServiceCentersTable) {
+                $serviceCenters = [
+                    [
+                        'id'              => 1,
+                        'slug'            => 'it',
+                        'code_prefix'     => 'IT',
+                        'name'            => 'IT-Service',
+                        'description'     => 'IT Support, Infrastruktur und Plattformbetrieb',
+                        'contact_email'   => 'it-service@serviceanker.local',
+                        'is_confidential' => 0,
+                        'is_active'       => 1,
+                    ],
+                    [
+                        'id'              => 2,
+                        'slug'            => 'orga',
+                        'code_prefix'     => 'ORGA',
+                        'name'            => 'Organisation',
+                        'description'     => 'Interne Organisation, Liegenschaften und Beschaffung',
+                        'contact_email'   => 'orga@serviceanker.local',
+                        'is_confidential' => 0,
+                        'is_active'       => 1,
+                    ],
+                    [
+                        'id'              => 3,
+                        'slug'            => 'hr',
+                        'code_prefix'     => 'HR',
+                        'name'            => 'Personal (HR)',
+                        'description'     => 'Personalwesen, Arbeitsverträge und vertrauliche Mitarbeiteranfragen',
+                        'contact_email'   => 'hr@serviceanker.local',
+                        'is_confidential' => 1,
+                        'is_active'       => 1,
+                    ],
+                ];
+
+                $stmtCheckSc = $pdo->prepare("SELECT `id` FROM `service_centers` WHERE `slug` = :slug LIMIT 1");
+                $stmtInsertSc = $pdo->prepare("
+                    INSERT INTO `service_centers` (`id`, `slug`, `code_prefix`, `name`, `description`, `contact_email`, `is_confidential`, `is_active`)
+                    VALUES (:id, :slug, :code_prefix, :name, :description, :contact_email, :is_confidential, :is_active)
+                ");
+                $stmtUpdateSc = $pdo->prepare("
+                    UPDATE `service_centers`
+                    SET `code_prefix` = :code_prefix, `name` = :name, `description` = :description,
+                        `contact_email` = :contact_email, `is_confidential` = :is_confidential, `is_active` = :is_active
+                    WHERE `slug` = :slug
+                ");
+
+                foreach ($serviceCenters as $sc) {
+                    $stmtCheckSc->execute([':slug' => $sc['slug']]);
+                    if ($stmtCheckSc->fetchColumn()) {
+                        $stmtUpdateSc->execute([
+                            ':slug'            => $sc['slug'],
+                            ':code_prefix'     => $sc['code_prefix'],
+                            ':name'            => $sc['name'],
+                            ':description'     => $sc['description'],
+                            ':contact_email'   => $sc['contact_email'],
+                            ':is_confidential' => $sc['is_confidential'],
+                            ':is_active'       => $sc['is_active'],
+                        ]);
+                    } else {
+                        $stmtInsertSc->execute($sc);
+                    }
+                    $stats['service_centers']++;
+                }
+                $log("[OK] " . count($serviceCenters) . " Standard-Service-Center synchronisiert.");
+
+                // Service-Center-Benutzerzuweisung
+                $hasScUsersTable = self::tableExists($pdo, 'service_center_users');
+                if ($hasScUsersTable) {
+                    $stmtAssignSc = $pdo->prepare("
+                        SELECT 1 FROM `service_center_users` WHERE `service_center_id` = :sc_id AND `user_id` = :user_id LIMIT 1
+                    ");
+                    $stmtInsertScUser = $pdo->prepare("
+                        INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`) VALUES (:sc_id, :user_id, 1)
+                    ");
+
+                    // Im Core-Modus nur Admin dem IT-Service-Center zuweisen
+                    // Im Testdaten-Modus auch Agenten und Teamleads
+                    $targetRoles = $withTestData ? ['admin', 'agent', 'teamlead'] : ['admin'];
+                    $roleInPlaceholders = implode(',', array_fill(0, count($targetRoles), '?'));
+                    $stmtUsersForSc = $pdo->prepare("
+                        SELECT u.`id` FROM `users` u
+                        JOIN `roles` r ON r.`id` = u.`role_id`
+                        WHERE r.`slug` IN ({$roleInPlaceholders})
+                    ");
+                    $stmtUsersForSc->execute($targetRoles);
+                    $scUserIds = $stmtUsersForSc->fetchAll(PDO::FETCH_COLUMN);
+
+                    foreach ($scUserIds as $uId) {
+                        $stmtAssignSc->execute([':sc_id' => 1, ':user_id' => (int) $uId]);
+                        if (!$stmtAssignSc->fetchColumn()) {
+                            $stmtInsertScUser->execute([':sc_id' => 1, ':user_id' => (int) $uId]);
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------------
+            // 6. Service-Katalog- & Incident-Vorlagen (System-Definitionen)
+            // ------------------------------------------------------------------------
+            $hasCatalogTable = self::tableExists($pdo, 'service_catalog_items');
+            if ($hasCatalogTable) {
+                $catalogItems = [
+                    [
+                        'slug'              => 'hardware-order',
+                        'template_type'     => 'service_request',
+                        'name'              => 'Hardware-Bestellung (Notebook / Monitor / Zubehör)',
+                        'category'          => 'Arbeitsplatz & Hardware',
+                        'description'       => 'Standardisierte Anforderung von Endgeräten und Peripherie über den zentralen IT-Einkauf.',
+                        'default_title_prefix' => null,
+                        'default_description_template' => null,
+                        'default_impact'    => 'low',
+                        'default_urgency'   => 'medium',
+                        'default_priority'  => 'p3_medium',
+                        'requires_approval' => 1,
+                        'is_public'         => 1,
+                        'sort_order'        => 100,
+                        'form_schema'       => json_encode([
+                            [
+                                'name'     => 'hardware_model',
+                                'label'    => 'Gewünschtes Gerätemodell',
+                                'type'     => 'select',
+                                'required' => true,
+                                'options'  => [
+                                    'Business Notebook 14" (Standard)',
+                                    'Developer Workstation 16" (32 GB RAM)',
+                                    '27" 4K USB-C Monitor',
+                                    'USB-C Dockingstation & Headset-Bundle',
+                                ],
+                            ],
+                            [
+                                'name'        => 'cost_center',
+                                'label'       => 'Kostenstelle',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'z.B. KST-4400',
+                            ],
+                            [
+                                'name'        => 'supervisor_name',
+                                'label'       => 'Freigebender Vorgesetzter',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'Vor- und Nachname der Führungskraft',
+                            ],
+                            [
+                                'name'        => 'delivery_room',
+                                'label'       => 'Standort / Raumnummer',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'z.B. HQ Berlin, Raum 3.14',
+                            ],
+                        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                    ],
+                    [
+                        'slug'              => 'vpn-access',
+                        'template_type'     => 'service_request',
+                        'name'              => 'VPN-Fernzugriff & Firewall-Freischaltung',
+                        'category'          => 'Netzwerk & Sicherheit',
+                        'description'       => 'Beantragung eines zeitlich befristeten oder dauerhaften IPsec/WireGuard-VPN-Zugangs.',
+                        'default_title_prefix' => null,
+                        'default_description_template' => null,
+                        'default_impact'    => 'medium',
+                        'default_urgency'   => 'medium',
+                        'default_priority'  => 'p3_medium',
+                        'requires_approval' => 1,
+                        'is_public'         => 1,
+                        'sort_order'        => 100,
+                        'form_schema'       => json_encode([
+                            [
+                                'name'        => 'cost_center',
+                                'label'       => 'Kostenstelle',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'z.B. KST-4400',
+                            ],
+                            [
+                                'name'     => 'valid_from',
+                                'label'    => 'Gültig ab Datum',
+                                'type'     => 'date',
+                                'required' => true,
+                            ],
+                            [
+                                'name'     => 'valid_until',
+                                'label'    => 'Gültig bis Datum (optional bei Befristung)',
+                                'type'     => 'date',
+                                'required' => false,
+                            ],
+                            [
+                                'name'     => 'target_zone',
+                                'label'    => 'Ziel-Netzwerksegment',
+                                'type'     => 'select',
+                                'required' => true,
+                                'options'  => [
+                                    'Standard Office LAN (E-Mail, ERP, Intranet)',
+                                    'Entwicklungs- & Staging-Cluster',
+                                    'Produktiv-Datenbanknetz (Hochsicherheitszone)',
+                                ],
+                            ],
+                            [
+                                'name'        => 'supervisor_name',
+                                'label'       => 'Genehmigender Abteilungsleiter',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'Name der Führungskraft',
+                            ],
+                        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                    ],
+                    [
+                        'slug'              => 'software-license',
+                        'template_type'     => 'service_request',
+                        'name'              => 'Software-Lizenz & Anwendungsberechtigung',
+                        'category'          => 'Software & Lizenzen',
+                        'description'       => 'Zuweisung lizenzpflichtiger Fachanwendungen und Cloud-Subskriptionen.',
+                        'default_title_prefix' => null,
+                        'default_description_template' => null,
+                        'default_impact'    => 'low',
+                        'default_urgency'   => 'low',
+                        'default_priority'  => 'p4_low',
+                        'requires_approval' => 0,
+                        'is_public'         => 1,
+                        'sort_order'        => 100,
+                        'form_schema'       => json_encode([
+                            [
+                                'name'     => 'software_product',
+                                'label'    => 'Software-Produkt',
+                                'type'     => 'select',
+                                'required' => true,
+                                'options'  => [
+                                    'JetBrains PhpStorm Enterprise',
+                                    'Adobe Acrobat Pro',
+                                    'Microsoft Visio Plan 2',
+                                    'SAP GUI / FI-CO Buchhaltungsmodul',
+                                ],
+                            ],
+                            [
+                                'name'        => 'cost_center',
+                                'label'       => 'Kostenstelle',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'z.B. KST-4400',
+                            ],
+                            [
+                                'name'        => 'workstation_hostname',
+                                'label'       => 'Inventarname des Ziel-PCs (Hostname)',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'z.B. NB-FIN-042',
+                            ],
+                        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                    ],
+                    [
+                        'slug'              => 'employee-onboarding',
+                        'template_type'     => 'service_request',
+                        'name'              => 'Mitarbeiter-Onboarding (IT-Arbeitsplatz, AD-Konto & Zutritt)',
+                        'category'          => 'Zugriff & Identität',
+                        'description'       => 'Vollständige Bereitstellung für neue Mitarbeitende inkl. automatischer Sub-Tasks für IAM, Hardware und Gebäudesicherheit.',
+                        'default_title_prefix' => null,
+                        'default_description_template' => null,
+                        'default_impact'    => 'medium',
+                        'default_urgency'   => 'medium',
+                        'default_priority'  => 'p3_medium',
+                        'requires_approval' => 1,
+                        'is_public'         => 1,
+                        'sort_order'        => 100,
+                        'form_schema'       => json_encode([
+                            [
+                                'name'        => 'employee_fullname',
+                                'label'       => 'Vor- und Nachname des neuen Mitarbeitenden',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'z.B. Jonas Neuzugang',
+                            ],
+                            [
+                                'name'     => 'start_date',
+                                'label'    => 'Eintrittsdatum',
+                                'type'     => 'date',
+                                'required' => true,
+                            ],
+                            [
+                                'name'        => 'cost_center',
+                                'label'       => 'Kostenstelle / Abteilung',
+                                'type'        => 'text',
+                                'required'    => true,
+                                'placeholder' => 'z.B. KST-2100 (Engineering)',
+                            ],
+                            [
+                                'name'     => 'workplace_bundle',
+                                'label'    => 'Arbeitsplatz-Ausstattung',
+                                'type'     => 'select',
+                                'required' => true,
+                                'options'  => [
+                                    'Standard Office Bundle (Notebook 14" + Docking)',
+                                    'Engineering Bundle (Workstation 16" + Dual-Monitor)',
+                                    'Remote-First Bundle (Notebook 14" + LTE/VPN-Token)',
+                                ],
+                            ],
+                        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                    ],
+                    [
+                        'slug'                         => 'incident-vpn-issue',
+                        'template_type'                => 'incident',
+                        'name'                         => 'VPN-Verbindungsabbruch / Einwahlfehler',
+                        'category'                     => 'Netzwerk & VPN',
+                        'description'                  => 'Meldung von Störungen und Abbrüchen der VPN-Verbindung ins Firmennetzwerk.',
+                        'default_title_prefix'         => '[Störung] VPN-Verbindungsabbruch: ',
+                        'default_description_template' => "Checkliste zur Fehleranalyse:\n- Welcher VPN-Client wird genutzt (z. B. Cisco AnyConnect, WireGuard)?\n- Welche Fehlermeldung oder welcher Fehlercode erscheint genau?\n- Tritt der Fehler im Home-Office oder über Mobilfunk auf?\n- Wurde der Rechner bereits neu gestartet?",
+                        'default_impact'               => 'medium',
+                        'default_urgency'              => 'medium',
+                        'default_priority'             => 'p3_medium',
+                        'requires_approval'            => 0,
+                        'is_public'                    => 1,
+                        'sort_order'                   => 10,
+                        'form_schema'                  => json_encode([], JSON_THROW_ON_ERROR),
+                    ],
+                    [
+                        'slug'                         => 'incident-printer-failure',
+                        'template_type'                => 'incident',
+                        'name'                         => 'Druckerstörung / Papierstau',
+                        'category'                     => 'Arbeitsplatz & Hardware',
+                        'description'                  => 'Störungsmeldung für Netzwerk- und Etagen-Drucker.',
+                        'default_title_prefix'         => '[Drucker] Störung: ',
+                        'default_description_template' => "Checkliste Störungsmeldung:\n- Welcher Drucker / Raum / Etage ist betroffen?\n- Art des Fehlers (Papierstau, Toner leer, Gerät offline)?\n- Blinkt eine Fehleranzeige am Druckerdisplay?",
+                        'default_impact'               => 'low',
+                        'default_urgency'              => 'medium',
+                        'default_priority'             => 'p3_medium',
+                        'requires_approval'            => 0,
+                        'is_public'                    => 1,
+                        'sort_order'                   => 20,
+                        'form_schema'                  => json_encode([], JSON_THROW_ON_ERROR),
+                    ],
+                    [
+                        'slug'                         => 'incident-phishing-report',
+                        'template_type'                => 'incident',
+                        'name'                         => 'Verdächtige E-Mail / Phishing melden',
+                        'category'                     => 'IT-Sicherheit & Zugriff',
+                        'description'                  => 'Sofortige Meldung potentieller Phishing- und Social-Engineering-Angriffe an das IT-Sicherheitsteam.',
+                        'default_title_prefix'         => '[Security] Phishing-Verdacht: ',
+                        'default_description_template' => "Sicherheits-Checkliste:\n- Wurde auf einen Link geklickt? [ ] Ja [ ] Nein\n- Wurden Zugangsdaten eingegeben? [ ] Ja [ ] Nein\n- Absender-Adresse der verdächtigen E-Mail:\n- Betreffzeile der E-Mail:\n- Bitte hängen Sie die E-Mail idealerweise als .eml oder .msg an.",
+                        'default_impact'               => 'high',
+                        'default_urgency'              => 'high',
+                        'default_priority'             => 'p2_high',
+                        'requires_approval'            => 0,
+                        'is_public'                    => 1,
+                        'sort_order'                   => 30,
+                        'form_schema'                  => json_encode([], JSON_THROW_ON_ERROR),
+                    ],
+                ];
+
+                $stmtCheckCat = $pdo->prepare("SELECT `id` FROM `service_catalog_items` WHERE `slug` = :slug LIMIT 1");
+                $stmtInsertCat = $pdo->prepare("
+                    INSERT INTO `service_catalog_items` (
+                        `slug`, `template_type`, `name`, `category`, `description`, `default_title_prefix`, `default_description_template`,
+                        `form_schema`, `default_impact`, `default_urgency`, `default_priority`, `requires_approval`, `is_public`, `sort_order`, `is_active`
+                    ) VALUES (
+                        :slug, :template_type, :name, :category, :description, :default_title_prefix, :default_description_template,
+                        :form_schema, :default_impact, :default_urgency, :default_priority, :requires_approval, :is_public, :sort_order, 1
+                    )
+                ");
+                $stmtUpdateCat = $pdo->prepare("
+                    UPDATE `service_catalog_items`
+                    SET `template_type` = :template_type, `name` = :name, `category` = :category, `description` = :description,
+                        `default_title_prefix` = :default_title_prefix, `default_description_template` = :default_description_template,
+                        `form_schema` = :form_schema, `default_impact` = :default_impact, `default_urgency` = :default_urgency,
+                        `default_priority` = :default_priority, `requires_approval` = :requires_approval, `is_public` = :is_public,
+                        `sort_order` = :sort_order
+                    WHERE `slug` = :slug
+                ");
+
+                foreach ($catalogItems as $item) {
+                    $stmtCheckCat->execute([':slug' => $item['slug']]);
+                    if ($stmtCheckCat->fetchColumn()) {
+                        $stmtUpdateCat->execute([
+                            ':slug'                         => $item['slug'],
+                            ':template_type'                => $item['template_type'],
+                            ':name'                         => $item['name'],
+                            ':category'                     => $item['category'],
+                            ':description'                  => $item['description'],
+                            ':default_title_prefix'         => $item['default_title_prefix'],
+                            ':default_description_template' => $item['default_description_template'],
+                            ':form_schema'                  => $item['form_schema'],
+                            ':default_impact'               => $item['default_impact'],
+                            ':default_urgency'              => $item['default_urgency'],
+                            ':default_priority'             => $item['default_priority'],
+                            ':requires_approval'            => $item['requires_approval'],
+                            ':is_public'                    => $item['is_public'],
+                            ':sort_order'                   => $item['sort_order'],
+                        ]);
+                    } else {
+                        $stmtInsertCat->execute($item);
+                    }
+                    $stats['catalog_items']++;
+                }
+                $log("[OK] " . count($catalogItems) . " Service-Katalog- & Incident-Vorlagen synchronisiert.");
+
+                // --------------------------------------------------------------------
+                // TESTDATEN: Beispiel-Tickets (nur wenn $withTestData === true)
+                // --------------------------------------------------------------------
+                if ($withTestData) {
+                    $ticketCount = (int) $pdo->query("SELECT COUNT(*) FROM `tickets`")->fetchColumn();
+                    if ($ticketCount === 0) {
+                        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                        $catalogMap = $pdo->query("SELECT `slug`, `id` FROM `service_catalog_items`")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+                        $requesterId = (int) ($userMap['requester'] ?? 1);
+                        $agentId     = (int) ($userMap['agent'] ?? 1);
+
+                        $stmtInsertTicket = $pdo->prepare("
+                            INSERT INTO `tickets` (
+                                `ticket_number`, `type`, `catalog_item_id`, `requester_id`, `assigned_agent_id`,
+                                `title`, `description`, `category`, `status`, `impact`, `urgency`, `priority`, `custom_fields`, `version`
+                            ) VALUES (
+                                :ticket_number, :type, :catalog_item_id, :requester_id, :assigned_agent_id,
+                                :title, :description, :category, :status, :impact, :urgency, :priority, :custom_fields, 1
+                            )
+                        ");
+
+                        // 1. Beispiel-Incident
+                        $stmtInsertTicket->execute([
+                            ':ticket_number'     => 'INC-2026-00001',
+                            ':type'              => 'incident',
+                            ':catalog_item_id'   => null,
+                            ':requester_id'      => $requesterId,
+                            ':assigned_agent_id' => $agentId,
+                            ':title'             => 'DATEV-/ERP-Datenbankverbindung bricht in der Finanzbuchhaltung ab',
+                            ':description'       => 'Beim Buchen der Monatsabschlüsse erscheint seit 08:30 Uhr der Fehler SQLSTATE[08S01] Connection Reset. Die gesamte Abteilung Finanzbuchhaltung kann keine Buchungsläufe durchführen.',
+                            ':category'          => 'ERP & Fachanwendungen',
+                            ':status'            => 'in_progress',
+                            ':impact'            => 'high',
+                            ':urgency'           => 'high',
+                            ':priority'          => 'p2_high',
+                            ':custom_fields'     => null,
+                        ]);
+                        $incId = (int) $pdo->lastInsertId();
+                        $stats['tickets_created']++;
+
+                        // 2. Beispiel-Service-Request
+                        $stmtInsertTicket->execute([
+                            ':ticket_number'     => 'SRQ-2026-00002',
+                            ':type'              => 'service_request',
+                            ':catalog_item_id'   => isset($catalogMap['vpn-access']) ? (int) $catalogMap['vpn-access'] : null,
+                            ':requester_id'      => $requesterId,
+                            ':assigned_agent_id' => $agentId,
+                            ':title'             => 'VPN-Fernzugriff für Homeoffice & Jahresabschlussprüfung',
+                            ':description'       => 'Für die anstehende Jahresabschlussprüfung aus dem Homeoffice wird ein VPN-Zugang auf das Buchhaltungs-Subnetz benötigt.',
+                            ':category'          => 'Netzwerk & Sicherheit',
+                            ':status'            => 'pending_customer',
+                            ':impact'            => 'medium',
+                            ':urgency'           => 'medium',
+                            ':priority'          => 'p3_medium',
+                            ':custom_fields'     => json_encode([
+                                'cost_center'     => 'KST-4100 (Finanzbuchhaltung)',
+                                'valid_from'      => '2026-10-20',
+                                'valid_until'     => '2026-12-31',
+                                'target_zone'     => 'Standard Office LAN (E-Mail, ERP, Intranet)',
+                                'supervisor_name' => 'Dr. Markus Freigabe',
+                            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        ]);
+                        $srqId = (int) $pdo->lastInsertId();
+                        $stats['tickets_created']++;
+
+                        if (self::tableExists($pdo, 'ticket_comments')) {
+                            $stmtComment = $pdo->prepare("
+                                INSERT INTO `ticket_comments` (`ticket_id`, `author_id`, `body`, `is_internal`)
+                                VALUES (:ticket_id, :author_id, :body, :is_internal)
+                            ");
+                            $stmtComment->execute([
+                                ':ticket_id'   => $incId,
+                                ':author_id'   => $agentId,
+                                ':body'        => 'Wir haben die Störung übernommen und prüfen aktuell den Connection-Pool auf dem Datenbank-Cluster.',
+                                ':is_internal' => 0,
+                            ]);
+                            $stmtComment->execute([
+                                ':ticket_id'   => $incId,
+                                ':author_id'   => $agentId,
+                                ':body'        => 'INTERNE TECHNISCHE NOTIZ: Auf Node db-prod-02 läuft ein hängender Backup-Lock. Neustart des ProxySQL-Dienstes vorbereitet.',
+                                ':is_internal' => 1,
+                            ]);
+                            $stmtComment->execute([
+                                ':ticket_id'   => $srqId,
+                                ':author_id'   => $agentId,
+                                ':body'        => 'Bitte teilen Sie uns noch die Seriennummer Ihres Dienst-Notebooks mit, damit wir das VPN-Zertifikat ausstellen können (Status auf Warten auf Kunde gesetzt).',
+                                ':is_internal' => 0,
+                            ]);
+                        }
+
+                        $log("[OK] 2 Beispiel-Tickets (INC-2026-00001 & SRQ-2026-00002) inkl. Kommentaren angelegt.");
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------------
+            // 7. SLA-Profile, Feiertage & Routing-Regeln (System-Defaults)
+            // ------------------------------------------------------------------------
+            $hasSlaProfilesTable = self::tableExists($pdo, 'sla_profiles');
+            if ($hasSlaProfilesTable) {
+                $slaProfiles = [
+                    [
+                        'slug'                      => 'sla-p1-24x7',
+                        'name'                      => 'Platin 24/7 Major Incident (P1 Kritisch)',
+                        'priority'                  => 'p1_critical',
+                        'response_time_minutes'     => 15,
+                        'resolution_time_minutes'   => 240,
+                        'warning_threshold_percent' => 75,
+                        'timezone'                  => 'Europe/Berlin',
+                        'calendar_code'             => 'DE-BUND',
+                        'is_24x7'                   => 1,
+                        'business_hours_json'       => null,
+                    ],
+                    [
+                        'slug'                      => 'sla-p2-high',
+                        'name'                      => 'Gold Business SLA (P2 Hoch)',
+                        'priority'                  => 'p2_high',
+                        'response_time_minutes'     => 30,
+                        'resolution_time_minutes'   => 480,
+                        'warning_threshold_percent' => 75,
+                        'timezone'                  => 'Europe/Berlin',
+                        'calendar_code'             => 'DE-BUND',
+                        'is_24x7'                   => 0,
+                        'business_hours_json'       => json_encode([
+                            '1' => ['start' => '07:00', 'end' => '18:00'],
+                            '2' => ['start' => '07:00', 'end' => '18:00'],
+                            '3' => ['start' => '07:00', 'end' => '18:00'],
+                            '4' => ['start' => '07:00', 'end' => '18:00'],
+                            '5' => ['start' => '07:00', 'end' => '18:00'],
+                        ], JSON_THROW_ON_ERROR),
+                    ],
+                    [
+                        'slug'                      => 'sla-p3-medium',
+                        'name'                      => 'Silber Standard SLA (P3 Mittel)',
+                        'priority'                  => 'p3_medium',
+                        'response_time_minutes'     => 120,
+                        'resolution_time_minutes'   => 1440,
+                        'warning_threshold_percent' => 80,
+                        'timezone'                  => 'Europe/Berlin',
+                        'calendar_code'             => 'DE-BUND',
+                        'is_24x7'                   => 0,
+                        'business_hours_json'       => json_encode([
+                            '1' => ['start' => '08:00', 'end' => '17:00'],
+                            '2' => ['start' => '08:00', 'end' => '17:00'],
+                            '3' => ['start' => '08:00', 'end' => '17:00'],
+                            '4' => ['start' => '08:00', 'end' => '17:00'],
+                            '5' => ['start' => '08:00', 'end' => '17:00'],
+                        ], JSON_THROW_ON_ERROR),
+                    ],
+                    [
+                        'slug'                      => 'sla-p4-low',
+                        'name'                      => 'Bronze Best-Effort SLA (P4 Niedrig)',
+                        'priority'                  => 'p4_low',
+                        'response_time_minutes'     => 480,
+                        'resolution_time_minutes'   => 2880,
+                        'warning_threshold_percent' => 90,
+                        'timezone'                  => 'Europe/Berlin',
+                        'calendar_code'             => 'DE-BUND',
+                        'is_24x7'                   => 0,
+                        'business_hours_json'       => json_encode([
+                            '1' => ['start' => '08:00', 'end' => '17:00'],
+                            '2' => ['start' => '08:00', 'end' => '17:00'],
+                            '3' => ['start' => '08:00', 'end' => '17:00'],
+                            '4' => ['start' => '08:00', 'end' => '17:00'],
+                            '5' => ['start' => '08:00', 'end' => '16:00'],
+                        ], JSON_THROW_ON_ERROR),
+                    ],
+                ];
+
+                $stmtCheckSla = $pdo->prepare("SELECT `id` FROM `sla_profiles` WHERE `slug` = :slug LIMIT 1");
+                $stmtInsertSla = $pdo->prepare("
+                    INSERT INTO `sla_profiles` (
+                        `slug`, `name`, `priority`, `response_time_minutes`, `resolution_time_minutes`,
+                        `warning_threshold_percent`, `timezone`, `calendar_code`, `is_24x7`, `business_hours_json`, `is_active`
+                    ) VALUES (
+                        :slug, :name, :priority, :response_time_minutes, :resolution_time_minutes,
+                        :warning_threshold_percent, :timezone, :calendar_code, :is_24x7, :business_hours_json, 1
+                    )
+                ");
+                $stmtUpdateSla = $pdo->prepare("
+                    UPDATE `sla_profiles`
+                    SET `name` = :name, `priority` = :priority, `response_time_minutes` = :response_time_minutes,
+                        `resolution_time_minutes` = :resolution_time_minutes, `warning_threshold_percent` = :warning_threshold_percent,
+                        `timezone` = :timezone, `calendar_code` = :calendar_code, `is_24x7` = :is_24x7,
+                        `business_hours_json` = :business_hours_json
+                    WHERE `slug` = :slug
+                ");
+
+                foreach ($slaProfiles as $profile) {
+                    $stmtCheckSla->execute([':slug' => $profile['slug']]);
+                    if ($stmtCheckSla->fetchColumn()) {
+                        $stmtUpdateSla->execute($profile);
+                    } else {
+                        $stmtInsertSla->execute($profile);
+                    }
+                    $stats['sla_profiles']++;
+                }
+                $log("[OK] " . count($slaProfiles) . " SLA-Profile synchronisiert.");
+
+                // Feiertage
+                if (self::tableExists($pdo, 'sla_calendar_holidays')) {
+                    $holidays = [
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-01-01', 'name' => 'Neujahr'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-03', 'name' => 'Karfreitag'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-06', 'name' => 'Ostermontag'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-01', 'name' => 'Tag der Arbeit'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-14', 'name' => 'Christi Himmelfahrt'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-25', 'name' => 'Pfingstmontag'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-10-03', 'name' => 'Tag der Deutschen Einheit'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-25', 'name' => '1. Weihnachtsfeiertag'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-26', 'name' => '2. Weihnachtsfeiertag'],
+                    ];
+                    $stmtCheckHol = $pdo->prepare("SELECT 1 FROM `sla_calendar_holidays` WHERE `calendar_code` = :calendar_code AND `holiday_date` = :holiday_date LIMIT 1");
+                    $stmtInsertHol = $pdo->prepare("INSERT INTO `sla_calendar_holidays` (`calendar_code`, `holiday_date`, `name`) VALUES (:calendar_code, :holiday_date, :name)");
+                    foreach ($holidays as $h) {
+                        $stmtCheckHol->execute([':calendar_code' => $h['calendar_code'], ':holiday_date' => $h['holiday_date']]);
+                        if (!$stmtCheckHol->fetchColumn()) {
+                            $stmtInsertHol->execute($h);
+                        }
+                    }
+                }
+
+                // Routing-Regeln
+                if (self::tableExists($pdo, 'routing_rules')) {
+                    $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                    $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : (int) ($userMap['admin'] ?? 1);
+
+                    $rules = [
+                        [
+                            'name'               => 'Automatisches Onboarding-Routing & Subtasks',
+                            'match_category'     => 'Zugriff & Identität',
+                            'match_catalog_slug' => 'employee-onboarding',
+                            'target_agent_id'    => $agentId,
+                            'priority_order'     => 10,
+                            'subtask_templates'  => json_encode([
+                                ['title' => 'AD-Benutzerkonto & primäre Postfach-Lizenz anlegen', 'assigned_group' => 'Identity & Access Operations'],
+                                ['title' => 'Hardware-Bereitstellung (Notebook & Peripherie)', 'assigned_group' => 'Workplace & Hardware Logistics'],
+                                ['title' => 'Zutrittschip & Gebäudesicherheit kodieren', 'assigned_group' => 'Corporate Facility & Safety'],
+                            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        ],
+                        [
+                            'name'               => 'Routing für kritische ERP- und Datenbank-Störungen',
+                            'match_category'     => 'ERP & Fachanwendungen',
+                            'match_catalog_slug' => null,
+                            'target_agent_id'    => $agentId,
+                            'priority_order'     => 20,
+                            'subtask_templates'  => json_encode([
+                                ['title' => 'Datenbank-Cluster & Connection-Pool-Metriken prüfen', 'assigned_group' => 'Database & Application Engineering'],
+                            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        ],
+                    ];
+
+                    $stmtCheckRule = $pdo->prepare("SELECT 1 FROM `routing_rules` WHERE `name` = :name LIMIT 1");
+                    $stmtInsertRule = $pdo->prepare("
+                        INSERT INTO `routing_rules` (`name`, `match_category`, `match_catalog_slug`, `target_agent_id`, `subtask_templates`, `priority_order`, `is_active`)
+                        VALUES (:name, :match_category, :match_catalog_slug, :target_agent_id, :subtask_templates, :priority_order, 1)
+                    ");
+                    foreach ($rules as $r) {
+                        $stmtCheckRule->execute([':name' => $r['name']]);
+                        if (!$stmtCheckRule->fetchColumn()) {
+                            $stmtInsertRule->execute($r);
+                        }
+                    }
+                }
+
+                // TESTDATEN: Beispiel-Tickets mit SLA verknüpfen (nur wenn $withTestData === true)
+                if ($withTestData) {
+                    $slaMap = $pdo->query("SELECT `priority`, `id` FROM `sla_profiles`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                    if (isset($slaMap['p2_high'], $slaMap['p3_medium'])) {
+                        $pdo->prepare("
+                            UPDATE `tickets`
+                            SET `sla_profile_id`        = :sla_id,
+                                `first_response_due_at` = DATE_ADD(`created_at`, INTERVAL 30 MINUTE),
+                                `first_responded_at`    = DATE_ADD(`created_at`, INTERVAL 12 MINUTE),
+                                `resolution_due_at`     = DATE_ADD(`created_at`, INTERVAL 4 HOUR)
+                            WHERE `ticket_number` = 'INC-2026-00001' AND `sla_profile_id` IS NULL
+                        ")->execute([':sla_id' => (int) $slaMap['p2_high']]);
+
+                        $pdo->prepare("
+                            UPDATE `tickets`
+                            SET `sla_profile_id`        = :sla_id,
+                                `first_response_due_at` = DATE_ADD(`created_at`, INTERVAL 2 HOUR),
+                                `first_responded_at`    = DATE_ADD(`created_at`, INTERVAL 25 MINUTE),
+                                `resolution_due_at`     = DATE_ADD(`created_at`, INTERVAL 24 HOUR)
+                            WHERE `ticket_number` = 'SRQ-2026-00002' AND `sla_profile_id` IS NULL
+                        ")->execute([':sla_id' => (int) $slaMap['p3_medium']]);
+
+                        $srqTicketId = (int) $pdo->query("SELECT `id` FROM `tickets` WHERE `ticket_number` = 'SRQ-2026-00002' LIMIT 1")->fetchColumn();
+                        if ($srqTicketId > 0) {
+                            if (self::tableExists($pdo, 'sla_pauses')) {
+                                $pauseExists = (int) $pdo->query("SELECT COUNT(*) FROM `sla_pauses` WHERE `ticket_id` = {$srqTicketId}")->fetchColumn();
+                                if ($pauseExists === 0) {
+                                    $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                                    $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : null;
+
+                                    $pdo->prepare("
+                                        INSERT INTO `sla_pauses` (`ticket_id`, `pause_status`, `reason`, `started_at`, `ended_at`, `net_paused_seconds`, `created_by_user_id`)
+                                        VALUES (:ticket_id, 'pending_customer', 'Rückfrage an Melderin bezüglich Seriennummer des Dienst-Notebooks', UTC_TIMESTAMP(), NULL, 0, :user_id)
+                                    ")->execute([
+                                        ':ticket_id' => $srqTicketId,
+                                        ':user_id'   => $agentId,
+                                    ]);
+                                }
+                            }
+
+                            if (self::tableExists($pdo, 'ticket_subtasks')) {
+                                $subtaskExists = (int) $pdo->query("SELECT COUNT(*) FROM `ticket_subtasks` WHERE `ticket_id` = {$srqTicketId}")->fetchColumn();
+                                if ($subtaskExists === 0) {
+                                    $stmtSub = $pdo->prepare("
+                                        INSERT INTO `ticket_subtasks` (`ticket_id`, `title`, `assigned_group`, `is_completed`)
+                                        VALUES (:ticket_id, :title, :assigned_group, :is_completed)
+                                    ");
+                                    $stmtSub->execute([
+                                        ':ticket_id'      => $srqTicketId,
+                                        ':title'          => 'X.509 Client-Zertifikat für Dienstgerät ausstellen',
+                                        ':assigned_group' => 'Network & Security Operations',
+                                        ':is_completed'   => 0,
+                                    ]);
+                                    $stmtSub->execute([
+                                        ':ticket_id'      => $srqTicketId,
+                                        ':title'          => 'Firewall-ACL für Ziel-Subnetz konfigurieren und dokumentieren',
+                                        ':assigned_group' => 'Network & Security Operations',
+                                        ':is_completed'   => 0,
+                                    ]);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------------
+            // 8. CMDB Assets, KEDB & Wissensdatenbank
+            // TESTDATEN: Wird nur ausgeführt, wenn $withTestData === true
+            // ------------------------------------------------------------------------
+            if ($withTestData) {
+                if (self::tableExists($pdo, 'configuration_items')) {
+                    $ciCount = (int) $pdo->query("SELECT COUNT(*) FROM `configuration_items`")->fetchColumn();
+                    if ($ciCount === 0) {
+                        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                        $adminId = isset($userMap['admin']) ? (int) $userMap['admin'] : 1;
+                        $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : 1;
+
+                        $stmtCi = $pdo->prepare("
+                            INSERT INTO `configuration_items` (`ci_number`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `created_at`)
+                            VALUES (:ci_number, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, UTC_TIMESTAMP())
+                        ");
+
+                        $stmtCi->execute([
+                            ':ci_number'  => 'CI-SRV-001',
+                            ':name'       => 'ERP Core Application Server',
+                            ':type'       => 'server',
+                            ':status'     => 'operational',
+                            ':owner_id'   => $adminId,
+                            ':location'   => 'RZ-Frankfurt-1 / Rack 12',
+                            ':ip_address' => '10.100.1.15',
+                            ':attributes' => json_encode(['os' => 'Ubuntu 24.04 LTS', 'cores' => 16, 'ram_gb' => 64]),
+                        ]);
+                        $srvId = (int) $pdo->lastInsertId();
+                        $stats['cmdb_cis']++;
+
+                        $stmtCi->execute([
+                            ':ci_number'  => 'CI-DB-001',
+                            ':name'       => 'PostgreSQL Primary Cluster',
+                            ':type'       => 'database',
+                            ':status'     => 'operational',
+                            ':owner_id'   => $adminId,
+                            ':location'   => 'RZ-Frankfurt-1 / Rack 14',
+                            ':ip_address' => '10.100.2.10',
+                            ':attributes' => json_encode(['engine' => 'PostgreSQL 16', 'storage_tb' => 4]),
+                        ]);
+                        $dbId = (int) $pdo->lastInsertId();
+                        $stats['cmdb_cis']++;
+
+                        $stmtCi->execute([
+                            ':ci_number'  => 'CI-NET-001',
+                            ':name'       => 'Core Spine Switch A',
+                            ':type'       => 'network',
+                            ':status'     => 'operational',
+                            ':owner_id'   => $adminId,
+                            ':location'   => 'RZ-Frankfurt-1 / Core Rack',
+                            ':ip_address' => '10.100.0.1',
+                            ':attributes' => json_encode(['model' => 'Cisco Nexus 9300', 'ports' => 48]),
+                        ]);
+                        $netId = (int) $pdo->lastInsertId();
+                        $stats['cmdb_cis']++;
+
+                        $stmtCi->execute([
+                            ':ci_number'  => 'CI-GW-001',
+                            ':name'       => 'Corporate VPN Gateway',
+                            ':type'       => 'network',
+                            ':status'     => 'operational',
+                            ':owner_id'   => $adminId,
+                            ':location'   => 'DMZ Frankfurt',
+                            ':ip_address' => '203.0.113.10',
+                            ':attributes' => json_encode(['firmware' => 'v9.4.2', 'max_tunnels' => 500]),
+                        ]);
+                        $stats['cmdb_cis']++;
+
+                        if (self::tableExists($pdo, 'ci_relationships')) {
+                            $stmtRel = $pdo->prepare("
+                                INSERT INTO `ci_relationships` (`parent_ci_id`, `child_ci_id`, `relation_type`, `created_at`)
+                                VALUES (:parent, :child, :rel, UTC_TIMESTAMP())
+                            ");
+                            $stmtRel->execute([':parent' => $srvId, ':child' => $dbId, ':rel' => 'depends_on']);
+                            $stmtRel->execute([':parent' => $srvId, ':child' => $netId, ':rel' => 'connects_to']);
+                        }
+
+                        $log("[OK] 4 CMDB-Assets & Topologie-Beziehungen angelegt.");
+                    }
+                }
+
+                if (self::tableExists($pdo, 'known_errors')) {
+                    $kedbCount = (int) $pdo->query("SELECT COUNT(*) FROM `known_errors`")->fetchColumn();
+                    if ($kedbCount === 0) {
+                        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                        $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : 1;
+
+                        $stmtKedb = $pdo->prepare("
+                            INSERT INTO `known_errors` (`kedb_number`, `problem_ticket_id`, `title`, `root_cause`, `workaround`, `status`, `created_by`, `created_at`)
+                            VALUES (:num, NULL, :title, :cause, :workaround, :status, :author, UTC_TIMESTAMP())
+                        ");
+                        $stmtKedb->execute([
+                            ':num'        => 'KEDB-2026-0001',
+                            ':title'      => 'VPN-Client Verbindungsabbruch bei MTU-Größe > 1400',
+                            ':cause'      => 'Paketfragmentierung an upstream Dual-Stack DSL-Routern mit DS-Lite.',
+                            ':workaround' => 'MTU auf dem Client-Interface per PowerShell / Terminal fest auf 1380 Bytes konfigurieren.',
+                            ':status'     => 'workaround_available',
+                            ':author'     => $agentId,
+                        ]);
+                        $log("[OK] KEDB Known-Error-Eintrag angelegt.");
+                    }
+                }
+
+                if (self::tableExists($pdo, 'kb_articles')) {
+                    $kbCount = (int) $pdo->query("SELECT COUNT(*) FROM `kb_articles`")->fetchColumn();
+                    if ($kbCount === 0) {
+                        $userMap = $pdo->query("SELECT `username`, `id` FROM `users`")->fetchAll(PDO::FETCH_KEY_PAIR);
+                        $adminId = isset($userMap['admin']) ? (int) $userMap['admin'] : 1;
+                        $agentId = isset($userMap['agent']) ? (int) $userMap['agent'] : 1;
+
+                        $stmtKb = $pdo->prepare("
+                            INSERT INTO `kb_articles` (`title`, `slug`, `category`, `content`, `solution`, `is_public`, `author_id`, `view_count`, `helpful_count`, `created_at`)
+                            VALUES (:title, :slug, :cat, :content, :sol, :public, :author, :views, :helpful, UTC_TIMESTAMP())
+                        ");
+                        $stmtKb->execute([
+                            ':title'   => 'VPN-Verbindung bricht ab oder schlägt fehl',
+                            ':slug'    => 'vpn-verbindung-bricht-ab',
+                            ':cat'     => 'Netzwerk & Remote Access',
+                            ':content' => 'Bei der Einwahl ins Firmennetzwerk über den VPN Client bricht die Authentifizierung mit einem Timeout ab oder die Verbindung wird nach wenigen Minuten getrennt.',
+                            ':sol'     => "1. Prüfen Sie, ob Ihre Internetverbindung stabil ist.\n2. Öffnen Sie die VPN-Client Einstellungen und stellen Sie die MTU auf 1380 ein.\n3. Führen Sie einen Re-Connect durch und bestätigen Sie die MFA-Aufforderung innerhalb von 30 Sekunden.",
+                            ':public'  => 1,
+                            ':author'  => $agentId,
+                            ':views'   => 45,
+                            ':helpful' => 41,
+                        ]);
+                        $stmtKb->execute([
+                            ':title'   => 'Passwort-Reset und Self-Service-Entsperrung',
+                            ':slug'    => 'passwort-reset-self-service',
+                            ':cat'     => 'Benutzerkonto & Zugriff',
+                            ':content' => 'Ihr Domain-Benutzerkonto ist nach mehrfacher Falscheingabe gesperrt oder das Kennwort ist abgelaufen.',
+                            ':sol'     => "1. Rufen Sie das Identitätsportal https://idm.serviceanker.local auf.\n2. Wählen Sie 'Passwort vergessen / entsperren'.\n3. Geben Sie den per SMS oder Authenticator-App übermittelten Einmalcode ein und vergeben Sie ein neues Kennwort nach Richtlinie.",
+                            ':public'  => 1,
+                            ':author'  => $adminId,
+                            ':views'   => 88,
+                            ':helpful' => 82,
+                        ]);
+                        $log("[OK] Wissensdatenbank-Artikel (KB) angelegt.");
+                    }
+                }
+            } else {
+                $log("[-] Zusätzliche Testdaten übersprungen (Core-Modus: Keine Test-Tickets, keine Test-CIs, keine KEDB-/KB-Testdaten).");
+            }
+
+            // ------------------------------------------------------------------------
+            // 9. Identity & Rights Management (IRM / IGA) Seed-Daten (F-014)
+            // TESTDATEN: Wird nur ausgeführt, wenn $withTestData === true
+            // ------------------------------------------------------------------------
+            if ($withTestData) {
+                if (self::tableExists($pdo, 'org_positions')) {
+                    require_once __DIR__ . '/IrmSeeder.php';
+                    \Database\Seeds\IrmSeeder::run($pdo, $log);
+                    $log("[OK] IRM Test- und Sollkonzeptdaten synchronisiert.");
+                }
+            } else {
+                $log("[-] IRM-Testseeding übersprungen (Core-Modus aktiv).");
+            }
+
+            if (!$inExternalTx) {
+                $pdo->commit();
+            }
+
+            $log("-------------------------------------------------------------");
+            if ($withTestData) {
+                $log("[ERFOLG] Vollständiges Seeding (inkl. Testdaten) abgeschlossen!");
+                $log("Standard-Passwort für Test-Accounts: Password123!");
+            } else {
+                $log("[ERFOLG] Basis-Seeding (Core) erfolgreich abgeschlossen!");
+                $log("Administrator-Konto: admin ({$adminUser['email']})");
+                $log("Keine Testdaten/Beispieldaten wurden angelegt (Produktionsbereiter Zustand).");
+            }
+            $log("=============================================================");
+
+            return $stats;
+
+        } catch (Throwable $e) {
+            if (!$inExternalTx && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Prüft datenbankunabhängig, ob eine Tabelle existiert.
+     */
+    private static function tableExists(PDO $pdo, string $tableName): bool
+    {
+        try {
+            $stmt = $pdo->query("SELECT 1 FROM `{$tableName}` WHERE 1 = 0");
+            return $stmt !== false;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+}

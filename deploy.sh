@@ -186,6 +186,39 @@ else
 fi
 
 # ---------------------------------------------------------
+# SCHRITT 1b: Seeding-Umfang wählen (Core vs. Testdaten)
+# ---------------------------------------------------------
+echo ""
+echo "🌱 [1b] Seeding-Umfang für Erstinstallation wählen:"
+echo "   [1] Nur Basis: 6 ITIL-Standardrollen, Standardberechtigungen & Admin-Konto (Empfohlen für Produktion)"
+echo "   [2] Zusätzliche Testdaten einspielen (Demo-Tickets, Test-Accounts aller Rollen, CMDB, KEDB & IRM)"
+
+if [ -t 0 ]; then
+    default_seed="1"
+    if [ "$IS_DEV" = "true" ]; then
+        default_seed="2"
+    fi
+    read -r -p "Auswahl [1/2] (Standard: ${default_seed}): " seed_choice
+    seed_choice="${seed_choice:-$default_seed}"
+else
+    if [ "$IS_DEV" = "true" ]; then
+        echo "-> Nicht-interaktiver Modus (Entwicklung): Testdaten-Seeding aktiviert."
+        seed_choice="2"
+    else
+        echo "-> Nicht-interaktiver Modus (Produktion): Nur Basis-Seeding (Standardrollen & Admin-Konto)."
+        seed_choice="1"
+    fi
+fi
+
+if [ "$seed_choice" = "2" ]; then
+    echo "-> Zusätzliche Testdaten werden bereitgestellt (SEED_TEST_DATA=true)."
+    set_env_var "SEED_TEST_DATA" "true"
+else
+    echo "-> Nur Basis-Seeding (Standardrollen, Berechtigungen & Admin-Konto) aktiviert (SEED_TEST_DATA=false)."
+    set_env_var "SEED_TEST_DATA" "false"
+fi
+
+# ---------------------------------------------------------
 # SCHRITT 2: Ports prüfen
 # ---------------------------------------------------------
 echo ""
