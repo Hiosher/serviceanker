@@ -356,10 +356,13 @@ final readonly class TicketController
         $threadEmails = $this->ticketEmailService !== null
             ? $this->ticketEmailService->getThreadForTicket($ticketId)
             : [];
+        $initialInboundEmail = null;
         $emailsByCommentId = [];
         foreach ($threadEmails as $te) {
             if ($te->commentId !== null) {
                 $emailsByCommentId[$te->commentId] = $te;
+            } elseif ($te->direction->isInbound() && $initialInboundEmail === null) {
+                $initialInboundEmail = $te;
             }
         }
 
@@ -407,6 +410,7 @@ final readonly class TicketController
             'senderContext'       => $senderContext,
             'emailsByCommentId'   => $emailsByCommentId,
             'threadEmails'        => $threadEmails,
+            'initialInboundEmail' => $initialInboundEmail,
         ]);
     }
 
@@ -436,6 +440,12 @@ final readonly class TicketController
         $transitionRaw    = $request->input('transition_status');
         $transitionStatus = !empty($transitionRaw) ? TicketStatus::tryFrom((string) $transitionRaw) : null;
         $attachment       = $request->file('attachment');
+        $replyToEmailId   = $request->input('reply_to_email_id') !== null && is_numeric($request->input('reply_to_email_id')) && (int) $request->input('reply_to_email_id') > 0
+            ? (int) $request->input('reply_to_email_id')
+            : null;
+        $actionType       = $request->input('action_type') !== null && in_array((string) $request->input('action_type'), ['reply', 'forward'], true)
+            ? (string) $request->input('action_type')
+            : null;
 
         $dto = new SendTicketEmailDto(
             ticketId:         $ticketId,
@@ -451,11 +461,18 @@ final readonly class TicketController
             attachment:       $attachment,
             ipAddress:        $request->ip(),
             userAgent:        $request->userAgent(),
+            replyToEmailId:   $replyToEmailId,
+            actionType:       $actionType,
         );
 
         try {
             $this->ticketEmailService->sendEmail($dto);
-            Session::flash('success', 'E-Mail erfolgreich versendet und im Verlauf protokolliert.');
+            $msg = match ($actionType) {
+                'reply'   => 'E-Mail-Antwort erfolgreich versendet und im Verlauf protokolliert.',
+                'forward' => 'E-Mail erfolgreich weitergeleitet und im Verlauf protokolliert.',
+                default   => 'E-Mail erfolgreich versendet und im Verlauf protokolliert.',
+            };
+            Session::flash('success', $msg);
         } catch (ValidationException|ConflictException $e) {
             Session::flash('error', $e->getMessage());
         } catch (AuthorizationException $e) {

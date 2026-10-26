@@ -352,9 +352,10 @@ Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`,
 ## 7. Schnittstellen & Externe Integrationen
 
 ### 7.1 E-Mail-Integration (IMAP, SMTP-Queue, MS Graph API)
-* **IMAP Ingest (`App\Services\ImapIngestService`):** Pollt konfigurierte Postfächer, parst Absender, Betreff und MIME-Multipart-Bodies, extrahiert Anhänge und erzeugt automatisch Incidents oder hängt E-Mails an bestehende Ticket-Threads an.
+* **IMAP Ingest (`App\Services\ImapIngestService`):** Pollt konfigurierte Postfächer, parst Absender, Betreff und MIME-Multipart-Bodies, extrahiert Anhänge und erzeugt automatisch Incidents (inkl. Persistierung in `ticket_emails`) oder hängt E-Mails an bestehende Ticket-Threads an.
 * **Microsoft Graph API (`App\Services\MsGraphClientService`):** Moderne Microsoft 365 Integration über OAuth2 Client-Credentials Flow ohne unsicheres Basic Auth.
 * **Asynchrone SMTP-Queue (`App\Services\SmtpQueueService`):** Ausgehende E-Mails werden transaktionssicher in `mail_queue` gespeichert und asynchron versendet.
+* **Ticket-E-Mail-Threading, Antworten & Weiterleiten (`App\Services\TicketEmailService`):** Ermöglicht das gezielte Beantworten (`reply`) oder Weiterleiten (`forward`) von im Ticket eingegangenen E-Mails. Generiert saubere RFC-5322 Threading-Header (`In-Reply-To`, `References`), formatiert Zitate, ergänzt Betreffpräfixe (`Re:`, `WG:`) und protokolliert Vorgänge revisionssicher in `audit_logs` und `ticket_comments`.
 
 ### 7.2 LDAP / Active Directory Integration
 * **Authentifizierung (`App\Services\LdapAuthService`):** Sichere Authentifizierung gegen Windows Server Active Directory oder OpenLDAP (LDAPS auf Port 636 oder StartTLS auf Port 389).
@@ -554,7 +555,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `SystemHealthService` | Echtzeitprüfung von Datenbank, Speicher, Rechten & Warteschlangen | System-Metriken |
 | `TemplateManagementService` | Dynamische Ticket- und Formularvorlagen | `ServiceCatalogRepository` |
 | `TicketDeflectionService` | Messung & Protokollierung von Self-Service-Ticketvermeidung | `TicketDeflectionLogRepository` |
-| `TicketEmailService` | E-Mail-Kommunikation innerhalb von Ticket-Threads | `TicketEmailRepository`, `TicketEmail` |
+| `TicketEmailService` | E-Mail-Kommunikation innerhalb von Ticket-Threads, Antworten (Reply) & Weiterleiten (Forward) inkl. RFC-5322 Threading | `TicketEmailRepository`, `TicketEmail` |
 | `TicketService` | Kernlogik für Störungs- & Serviceanfrage-Management | `TicketRepository`, `Ticket` |
 | `TicketStateMachine` | Rollenbasierte ITIL-Zustandsübergänge & Pflichtfeldprüfungen | `TicketStatus`, `TicketStatusChangedEvent` |
 | `TicketTransferService` | Übergabe von Tickets zwischen Teams & Service-Centern | `TicketRepository`, `AuditLogRepository` |

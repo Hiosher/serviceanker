@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\TicketApproval;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
+use App\Models\TicketEmail;
 use App\Models\TicketSubtask;
 use App\Models\TicketWorkflowStep;
 use App\Models\User;
@@ -29,13 +30,19 @@ use App\Models\User;
  * @var list<TicketWorkflowStep> $workflowSteps
  * @var bool $isWorkflowBlocked
  * @var array<int, Ticket> $childTickets
+ * @var ?TicketEmail $initialInboundEmail
+ * @var list<TicketEmail> $threadEmails
+ * @var array<int, TicketEmail> $emailsByCommentId
  */
 
-$serviceCenters    = $serviceCenters ?? [];
-$workflowSteps     = $workflowSteps ?? [];
-$isWorkflowBlocked = $isWorkflowBlocked ?? false;
-$childTickets      = $childTickets ?? [];
-$approvals         = $approvals ?? [];
+$serviceCenters      = $serviceCenters ?? [];
+$workflowSteps       = $workflowSteps ?? [];
+$isWorkflowBlocked   = $isWorkflowBlocked ?? false;
+$childTickets        = $childTickets ?? [];
+$approvals           = $approvals ?? [];
+$initialInboundEmail = $initialInboundEmail ?? null;
+$threadEmails        = $threadEmails ?? [];
+$emailsByCommentId   = $emailsByCommentId ?? [];
 
 $schemaFieldLabels = [];
 if ($catalogItem !== null) {
@@ -97,6 +104,26 @@ if ($catalogItem !== null) {
                         am <?= e(\App\Core\View::formatLocal($ticket->createdAt, 'd.m.Y H:i:s')) ?> Uhr
                     </div>
                     <div class="ticket-body-text"><?= nl2br(e($ticket->description)) ?></div>
+
+                    <?php if ($currentRole->isStaff() && !$currentRole->isReadOnly() && ($initialInboundEmail !== null || $ticket->externalMessageId !== null)): ?>
+                        <div style="margin-top:0.75rem;padding-top:0.5rem;border-top:1px dashed var(--border-color);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+                            <span class="badge badge-success" style="font-size:0.75rem;display:inline-flex;align-items:center;gap:0.25rem;">
+                                <?= svg_icon('mail', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> E-Mail-Eingang
+                            </span>
+                            <div style="display:flex;gap:0.35rem;">
+                                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
+                                        onclick="<?= ($initialInboundEmail instanceof TicketEmail) ? 'prepareEmailReply(' . (int) $initialInboundEmail->id . ')' : 'prepareTicketInitialReply()' ?>"
+                                        title="Auf eingegangene E-Mail antworten">
+                                    <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
+                                        onclick="<?= ($initialInboundEmail instanceof TicketEmail) ? 'prepareEmailForward(' . (int) $initialInboundEmail->id . ')' : 'prepareTicketInitialForward()' ?>"
+                                        title="Eingegangene E-Mail weiterleiten">
+                                    <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
+                                </button>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <?php if (($ticket->isServiceRequest() || $ticket->isChange()) && $ticket->customFields !== null && $ticket->customFields !== []): ?>
@@ -606,9 +633,38 @@ if ($catalogItem !== null) {
                                             <span class="badge badge-permission">Öffentlich</span>
                                         <?php endif; ?>
                                     </div>
-                                    <time class="text-mono text-muted">
-                                        <?= e(\App\Core\View::formatLocal($comment->createdAt, 'd.m.Y H:i:s')) ?>
-                                    </time>
+                                    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                                        <time class="text-mono text-muted">
+                                            <?= e(\App\Core\View::formatLocal($comment->createdAt, 'd.m.Y H:i:s')) ?>
+                                        </time>
+                                        <?php if ($currentRole->isStaff() && !$currentRole->isReadOnly()): ?>
+                                            <?php if ($commentEmail !== null): ?>
+                                                <?php if ($commentEmail->direction->isInbound()): ?>
+                                                    <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
+                                                            onclick="prepareEmailReply(<?= (int) $commentEmail->id ?>)"
+                                                            title="Auf diese E-Mail antworten">
+                                                        <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
+                                                    </button>
+                                                <?php endif; ?>
+                                                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
+                                                        onclick="prepareEmailForward(<?= (int) $commentEmail->id ?>)"
+                                                        title="Diese E-Mail weiterleiten">
+                                                    <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
+                                                </button>
+                                            <?php elseif ($comment->isEmail): ?>
+                                                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
+                                                        onclick="prepareCommentReply(<?= (int) $comment->id ?>)"
+                                                        title="Auf diese E-Mail antworten">
+                                                    <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
+                                                        onclick="prepareCommentForward(<?= (int) $comment->id ?>)"
+                                                        title="Diese E-Mail weiterleiten">
+                                                    <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
+                                                </button>
+                                            <?php endif; ?>
+                                        <?php endif; ?>
+                                    </div>
                                 </header>
                                 <div class="comment-body"><?= nl2br(e($comment->body)) ?></div>
                                 <?php if ($commentEmail !== null): ?>
@@ -678,6 +734,18 @@ if ($catalogItem !== null) {
                     <?php if ($currentRole->isStaff()): ?>
                         <form id="form-ticket-email" method="post" action="/tickets/<?= e($ticket->id) ?>/email" enctype="multipart/form-data" class="form-stack" style="display:none;" data-collision-watch="true">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" id="email-reply-to-id" name="reply_to_email_id" value="">
+                            <input type="hidden" id="email-action-type" name="action_type" value="">
+
+                            <!-- Kontext-Banner bei Antwort / Weiterleitung -->
+                            <div id="email-context-banner" class="alert alert-info" style="display:none;margin-bottom:1rem;align-items:center;justify-content:space-between;">
+                                <div style="display:flex;align-items:center;gap:0.5rem;">
+                                    <span id="email-context-text" style="font-weight:600;font-size:0.88rem;"></span>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="resetEmailForm()" style="padding:2px 8px;font-size:0.75rem;">
+                                    Zurücksetzen
+                                </button>
+                            </div>
 
                             <!-- Fester Absender-Badge (Service-Center) -->
                             <div class="alert alert-info" style="margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;">
@@ -765,11 +833,58 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div>
-                                <button type="submit" class="btn btn-primary">E-Mail senden</button>
+                                <button type="submit" id="btn-submit-email" class="btn btn-primary">E-Mail senden</button>
                             </div>
                         </form>
 
+                        <?php
+                        $emailsDataMap = [];
+                        if (!empty($threadEmails)) {
+                            $reqEmail = strtolower(trim((string) ($ticket->requesterEmail ?? '')));
+                            foreach ($threadEmails as $te) {
+                                $sndEmail = strtolower(trim($te->senderEmail));
+                                $isReq = ($reqEmail !== '' && $sndEmail === $reqEmail);
+                                $emailsDataMap[$te->id] = [
+                                    'id'             => $te->id,
+                                    'direction'      => $te->direction->value,
+                                    'senderEmail'    => $te->senderEmail,
+                                    'senderName'     => $te->senderName,
+                                    'recipientEmail' => $te->recipientEmail,
+                                    'recipientName'  => $te->recipientName,
+                                    'ccEmails'       => $te->ccEmails,
+                                    'subject'        => $te->subject,
+                                    'bodyText'       => $te->bodyText,
+                                    'date'           => \App\Core\View::formatLocal($te->createdAt, 'd.m.Y H:i'),
+                                    'isRequester'    => $isReq,
+                                ];
+                            }
+                        }
+                        $commentsDataMap = [];
+                        if (!empty($comments)) {
+                            foreach ($comments as $c) {
+                                $commentsDataMap[$c->id] = [
+                                    'id'         => $c->id,
+                                    'authorName' => $c->authorName,
+                                    'body'       => $c->body,
+                                    'date'       => \App\Core\View::formatLocal($c->createdAt, 'd.m.Y H:i'),
+                                ];
+                            }
+                        }
+                        $initialTicketData = [
+                            'ticketNumber'   => $ticket->ticketNumber,
+                            'title'          => $ticket->title,
+                            'description'    => $ticket->description,
+                            'requesterEmail' => $ticket->requesterEmail ?? '',
+                            'requesterName'  => $ticket->requesterName,
+                            'date'           => \App\Core\View::formatLocal($ticket->createdAt, 'd.m.Y H:i'),
+                        ];
+                        ?>
+
                         <script>
+                        window.TICKET_EMAILS_DATA = <?= json_encode($emailsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+                        window.TICKET_COMMENTS_DATA = <?= json_encode($commentsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+                        window.TICKET_INITIAL_DATA = <?= json_encode($initialTicketData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+
                         function showTicketActionTab(tab) {
                             const btnComment = document.getElementById('tab-btn-comment');
                             const btnEmail = document.getElementById('tab-btn-email');
@@ -825,6 +940,255 @@ if ($catalogItem !== null) {
                                     statusSelect.value = 'pending_customer';
                                 }
                             }
+                        }
+
+                        function showEmailContextBanner(type, message) {
+                            const banner = document.getElementById('email-context-banner');
+                            const text = document.getElementById('email-context-text');
+                            if (banner && text) {
+                                text.textContent = message;
+                                banner.style.display = 'flex';
+                            }
+                        }
+
+                        function prepareEmailReply(emailId) {
+                            const email = window.TICKET_EMAILS_DATA[emailId];
+                            if (!email) return;
+
+                            showTicketActionTab('email');
+
+                            document.getElementById('email-reply-to-id').value = email.id;
+                            document.getElementById('email-action-type').value = 'reply';
+
+                            if (email.isRequester) {
+                                const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+                                if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
+                            } else {
+                                const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+                                if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
+                                const extEmail = document.getElementById('recipient-email-ext');
+                                const extName = document.getElementById('recipient-name-ext');
+                                if (extEmail) extEmail.value = email.senderEmail;
+                                if (extName) extName.value = email.senderName || '';
+                            }
+
+                            const ticketTag = '[' + window.TICKET_INITIAL_DATA.ticketNumber + ']';
+                            let cleanSubj = email.subject.replace(ticketTag, '').trim();
+                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+                            document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+
+                            const senderDisplay = email.senderName ? (email.senderName + ' <' + email.senderEmail + '>') : email.senderEmail;
+                            const quoted = email.bodyText.split('\n').map(l => '> ' + l).join('\n');
+                            const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + email.date + ' ---\n' + quoted;
+                            const bodyEl = document.getElementById('email-body');
+                            bodyEl.value = quoteText;
+
+                            showEmailContextBanner('reply', 'Antwort auf E-Mail von ' + senderDisplay + ' (' + email.date + ')');
+
+                            const submitBtn = document.getElementById('btn-submit-email');
+                            if (submitBtn) submitBtn.textContent = 'Antwort senden';
+
+                            const formEmail = document.getElementById('form-ticket-email');
+                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            bodyEl.focus();
+                            bodyEl.setSelectionRange(0, 0);
+                        }
+
+                        function prepareEmailForward(emailId) {
+                            const email = window.TICKET_EMAILS_DATA[emailId];
+                            if (!email) return;
+
+                            showTicketActionTab('email');
+
+                            document.getElementById('email-reply-to-id').value = email.id;
+                            document.getElementById('email-action-type').value = 'forward';
+
+                            const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+                            if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
+                            const extEmail = document.getElementById('recipient-email-ext');
+                            const extName = document.getElementById('recipient-name-ext');
+                            if (extEmail) { extEmail.value = ''; }
+                            if (extName) extName.value = '';
+
+                            const ticketTag = '[' + window.TICKET_INITIAL_DATA.ticketNumber + ']';
+                            let cleanSubj = email.subject.replace(ticketTag, '').trim();
+                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+                            document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+
+                            const senderDisplay = email.senderName ? (email.senderName + ' <' + email.senderEmail + '>') : email.senderEmail;
+                            const fwdHeader = '\n\n---------- Weitergeleitete Nachricht ----------\n' +
+                                'Von: ' + senderDisplay + '\n' +
+                                'Datum: ' + email.date + '\n' +
+                                'Betreff: ' + email.subject + '\n' +
+                                'An: ' + (email.recipientEmail || 'Support') + '\n\n' +
+                                email.bodyText;
+                            const bodyEl = document.getElementById('email-body');
+                            bodyEl.value = fwdHeader;
+
+                            showEmailContextBanner('forward', 'Weiterleitung der E-Mail von ' + senderDisplay + ' (' + email.date + ')');
+
+                            const submitBtn = document.getElementById('btn-submit-email');
+                            if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+
+                            const formEmail = document.getElementById('form-ticket-email');
+                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            if (extEmail) extEmail.focus();
+                        }
+
+                        function prepareCommentReply(commentId) {
+                            const c = window.TICKET_COMMENTS_DATA[commentId];
+                            if (!c) return;
+
+                            showTicketActionTab('email');
+                            document.getElementById('email-reply-to-id').value = '';
+                            document.getElementById('email-action-type').value = 'reply';
+
+                            const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+                            if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
+
+                            const t = window.TICKET_INITIAL_DATA;
+                            const ticketTag = '[' + t.ticketNumber + ']';
+                            let cleanSubj = t.title.replace(ticketTag, '').trim();
+                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+                            document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+
+                            const quoted = c.body.split('\n').map(l => '> ' + l).join('\n');
+                            const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + c.authorName + ' am ' + c.date + ' ---\n' + quoted;
+                            const bodyEl = document.getElementById('email-body');
+                            bodyEl.value = quoteText;
+
+                            showEmailContextBanner('reply', 'Antwort auf Nachricht von ' + c.authorName + ' (' + c.date + ')');
+
+                            const submitBtn = document.getElementById('btn-submit-email');
+                            if (submitBtn) submitBtn.textContent = 'Antwort senden';
+
+                            const formEmail = document.getElementById('form-ticket-email');
+                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            bodyEl.focus();
+                            bodyEl.setSelectionRange(0, 0);
+                        }
+
+                        function prepareCommentForward(commentId) {
+                            const c = window.TICKET_COMMENTS_DATA[commentId];
+                            if (!c) return;
+
+                            showTicketActionTab('email');
+                            document.getElementById('email-reply-to-id').value = '';
+                            document.getElementById('email-action-type').value = 'forward';
+
+                            const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+                            if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
+                            const extEmail = document.getElementById('recipient-email-ext');
+                            const extName = document.getElementById('recipient-name-ext');
+                            if (extEmail) { extEmail.value = ''; }
+                            if (extName) extName.value = '';
+
+                            const t = window.TICKET_INITIAL_DATA;
+                            const ticketTag = '[' + t.ticketNumber + ']';
+                            let cleanSubj = t.title.replace(ticketTag, '').trim();
+                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+                            document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+
+                            const fwdHeader = '\n\n---------- Weitergeleitete Nachricht ----------\n' +
+                                'Von: ' + c.authorName + '\n' +
+                                'Datum: ' + c.date + '\n\n' +
+                                c.body;
+                            const bodyEl = document.getElementById('email-body');
+                            bodyEl.value = fwdHeader;
+
+                            showEmailContextBanner('forward', 'Weiterleitung der Nachricht von ' + c.authorName + ' (' + c.date + ')');
+
+                            const submitBtn = document.getElementById('btn-submit-email');
+                            if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+
+                            const formEmail = document.getElementById('form-ticket-email');
+                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            if (extEmail) extEmail.focus();
+                        }
+
+                        function prepareTicketInitialReply() {
+                            const t = window.TICKET_INITIAL_DATA;
+                            showTicketActionTab('email');
+                            document.getElementById('email-reply-to-id').value = '';
+                            document.getElementById('email-action-type').value = 'reply';
+
+                            const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+                            if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
+
+                            const ticketTag = '[' + t.ticketNumber + ']';
+                            let cleanSubj = t.title.replace(ticketTag, '').trim();
+                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+                            document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+
+                            const senderDisplay = t.requesterName + ' <' + t.requesterEmail + '>';
+                            const quoted = t.description.split('\n').map(l => '> ' + l).join('\n');
+                            const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + t.date + ' ---\n' + quoted;
+                            const bodyEl = document.getElementById('email-body');
+                            bodyEl.value = quoteText;
+
+                            showEmailContextBanner('reply', 'Antwort auf Ticket-Erstanfrage von ' + senderDisplay);
+
+                            const submitBtn = document.getElementById('btn-submit-email');
+                            if (submitBtn) submitBtn.textContent = 'Antwort senden';
+
+                            const formEmail = document.getElementById('form-ticket-email');
+                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            bodyEl.focus();
+                            bodyEl.setSelectionRange(0, 0);
+                        }
+
+                        function prepareTicketInitialForward() {
+                            const t = window.TICKET_INITIAL_DATA;
+                            showTicketActionTab('email');
+                            document.getElementById('email-reply-to-id').value = '';
+                            document.getElementById('email-action-type').value = 'forward';
+
+                            const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+                            if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
+                            const extEmail = document.getElementById('recipient-email-ext');
+                            const extName = document.getElementById('recipient-name-ext');
+                            if (extEmail) { extEmail.value = ''; }
+                            if (extName) extName.value = '';
+
+                            const ticketTag = '[' + t.ticketNumber + ']';
+                            let cleanSubj = t.title.replace(ticketTag, '').trim();
+                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+                            document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+
+                            const senderDisplay = t.requesterName + ' <' + t.requesterEmail + '>';
+                            const fwdHeader = '\n\n---------- Weitergeleitete Nachricht ----------\n' +
+                                'Von: ' + senderDisplay + '\n' +
+                                'Datum: ' + t.date + '\n' +
+                                'Betreff: ' + t.title + '\n\n' +
+                                t.description;
+                            const bodyEl = document.getElementById('email-body');
+                            bodyEl.value = fwdHeader;
+
+                            showEmailContextBanner('forward', 'Weiterleitung der Ticket-Erstanfrage von ' + senderDisplay);
+
+                            const submitBtn = document.getElementById('btn-submit-email');
+                            if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+
+                            const formEmail = document.getElementById('form-ticket-email');
+                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            if (extEmail) extEmail.focus();
+                        }
+
+                        function resetEmailForm() {
+                            document.getElementById('email-reply-to-id').value = '';
+                            document.getElementById('email-action-type').value = '';
+                            const banner = document.getElementById('email-context-banner');
+                            if (banner) banner.style.display = 'none';
+
+                            const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+                            if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
+
+                            const t = window.TICKET_INITIAL_DATA;
+                            document.getElementById('email-subject').value = '[' + t.ticketNumber + '] ' + t.title;
+                            document.getElementById('email-body').value = '';
+
+                            const submitBtn = document.getElementById('btn-submit-email');
+                            if (submitBtn) submitBtn.textContent = 'E-Mail senden';
                         }
                         </script>
                     <?php endif; ?>

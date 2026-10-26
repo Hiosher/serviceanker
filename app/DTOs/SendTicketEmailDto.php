@@ -24,5 +24,7 @@ final readonly class SendTicketEmailDto
         public ?UploadedFileDto $attachment,
         public string $ipAddress,
         public string $userAgent,
+        public ?int $replyToEmailId = null,
+        public ?string $actionType = null,
     ) {}
 }

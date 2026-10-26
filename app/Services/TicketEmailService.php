@@ -188,12 +188,35 @@ final readonly class TicketEmailService
         $senderDomain = substr(strrchr($senderEmail, '@') ?: '@serviceanker.local', 1);
         $messageId    = sprintf('<ticket-%d-%s@%s>', $ticket->id, bin2hex(random_bytes(8)), $senderDomain);
 
-        // 7. Threading-Metadaten ermitteln
-        $latestOutbound = $this->ticketEmailRepository->findLatestOutboundByTicketId($ticket->id);
-        $inReplyTo      = $latestOutbound?->messageId;
-        $references     = $latestOutbound !== null
-            ? ($latestOutbound->referencesHeader ? $latestOutbound->referencesHeader . ' ' . $latestOutbound->messageId : $latestOutbound->messageId)
-            : null;
+        // 7. Threading-Metadaten ermitteln (F-013 & F-022)
+        $inReplyTo  = null;
+        $references = null;
+
+        if ($dto->replyToEmailId !== null) {
+            $repliedEmail = $this->ticketEmailRepository->findById($dto->replyToEmailId);
+            if ($repliedEmail !== null && $repliedEmail->ticketId === $ticket->id) {
+                $inReplyTo  = $repliedEmail->messageId;
+                $references = ($repliedEmail->referencesHeader !== null && trim($repliedEmail->referencesHeader) !== '')
+                    ? trim($repliedEmail->referencesHeader) . ' ' . $repliedEmail->messageId
+                    : $repliedEmail->messageId;
+            }
+        }
+
+        if ($inReplyTo === null) {
+            $latestInbound = $this->ticketEmailRepository->findLatestInboundByTicketId($ticket->id);
+            if ($latestInbound !== null) {
+                $inReplyTo  = $latestInbound->messageId;
+                $references = ($latestInbound->referencesHeader !== null && trim($latestInbound->referencesHeader) !== '')
+                    ? trim($latestInbound->referencesHeader) . ' ' . $latestInbound->messageId
+                    : $latestInbound->messageId;
+            } else {
+                $latestOutbound = $this->ticketEmailRepository->findLatestOutboundByTicketId($ticket->id);
+                $inReplyTo      = $latestOutbound?->messageId ?? $ticket->externalMessageId;
+                $references     = $latestOutbound !== null
+                    ? ($latestOutbound->referencesHeader ? $latestOutbound->referencesHeader . ' ' . $latestOutbound->messageId : $latestOutbound->messageId)
+                    : $ticket->externalMessageId;
+            }
+        }
 
         $nowUtc = $this->clock->now()->setTimezone($this->utc);
 
@@ -201,8 +224,15 @@ final readonly class TicketEmailService
         $this->pdo->beginTransaction();
         try {
             // a) Ticket-Kommentar erfassen (is_email = 1, is_internal = 0)
+            $actionLabel = match ($dto->actionType) {
+                'reply'   => 'E-Mail-Antwort an',
+                'forward' => 'E-Mail-Weiterleitung an',
+                default   => 'Ausgehende E-Mail an',
+            };
+
             $commentBody = sprintf(
-                "[Ausgehende E-Mail an %s%s]\n\n%s",
+                "[%s %s%s]\n\n%s",
+                $actionLabel,
                 $dto->recipientName ? "{$dto->recipientName} <{$recipientEmail}>" : $recipientEmail,
                 $cleanCc !== null ? " (CC: {$cleanCc})" : '',
                 $cleanBody
@@ -294,17 +324,20 @@ final readonly class TicketEmailService
                     'status' => $ticket->status->value,
                 ],
                 newValues:   [
-                    'email_id'          => $emailId,
-                    'direction'         => EmailDirection::OUTBOUND->value,
-                    'recipient_type'    => $dto->recipientType->value,
-                    'recipient_email'   => $recipientEmail,
-                    'recipient_name'    => $dto->recipientName,
-                    'sender_email'      => $senderEmail,
-                    'subject'           => $subjectWithTag,
-                    'message_id'        => $messageId,
-                    'service_center_id' => $ticket->serviceCenterId,
-                    'transition_status' => $dto->transitionStatus?->value,
-                    'mail_account_id'   => $mailAccountId,
+                    'email_id'           => $emailId,
+                    'direction'          => EmailDirection::OUTBOUND->value,
+                    'recipient_type'     => $dto->recipientType->value,
+                    'recipient_email'    => $recipientEmail,
+                    'recipient_name'     => $dto->recipientName,
+                    'sender_email'       => $senderEmail,
+                    'subject'            => $subjectWithTag,
+                    'message_id'         => $messageId,
+                    'in_reply_to'        => $inReplyTo,
+                    'service_center_id'  => $ticket->serviceCenterId,
+                    'transition_status'  => $dto->transitionStatus?->value,
+                    'mail_account_id'    => $mailAccountId,
+                    'reply_to_email_id'  => $dto->replyToEmailId,
+                    'action_type'        => $dto->actionType,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -365,5 +398,15 @@ final readonly class TicketEmailService
     public function getThreadForTicket(int $ticketId): array
     {
         return $this->ticketEmailRepository->findThreadByTicketId($ticketId);
+    }
+
+    public function getInitialInboundEmail(int $ticketId): ?TicketEmail
+    {
+        return $this->ticketEmailRepository->findInitialInboundByTicketId($ticketId);
+    }
+
+    public function getLatestInboundEmail(int $ticketId): ?TicketEmail
+    {
+        return $this->ticketEmailRepository->findLatestInboundByTicketId($ticketId);
     }
 }

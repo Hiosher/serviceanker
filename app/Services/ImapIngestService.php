@@ -439,6 +439,39 @@ final readonly class ImapIngestService
 
         $this->ticketRepository->updateExternalMessageId($ticket->id, $messageId);
 
+        if ($this->ticketEmailRepository !== null) {
+            $cleanFromName = $email->fromName !== null && trim($email->fromName) !== ''
+                ? trim(trim($email->fromName), '"\'')
+                : null;
+            if ($cleanFromName === '') {
+                $cleanFromName = null;
+            }
+
+            $emailModel = new TicketEmail(
+                id:                 0,
+                ticketId:           $ticket->id,
+                commentId:          null,
+                direction:          EmailDirection::INBOUND,
+                recipientType:      EmailRecipientType::REQUESTER,
+                senderEmail:        $email->fromEmail,
+                senderName:         $cleanFromName,
+                recipientEmail:     $ticket->serviceCenterName ?? 'support@serviceanker.local',
+                recipientName:      null,
+                ccEmails:           !empty($email->headers['cc']) ? (string) $email->headers['cc'] : null,
+                subject:            $email->subject,
+                bodyText:           $cleanBody,
+                bodyHtml:           null,
+                messageId:          $messageId,
+                inReplyTo:          $email->inReplyTo,
+                referencesHeader:   $email->references,
+                mailAccountId:      $email->mailAccountId,
+                serviceCenterId:    $targetServiceCenterId ?? 1,
+                createdByUserId:    null,
+                createdAt:          $nowUtc,
+            );
+            $this->ticketEmailRepository->insert($emailModel);
+        }
+
         $this->slaRepository->insertIngestLog(
             messageId:         $messageId,
             inReplyTo:         $email->inReplyTo,

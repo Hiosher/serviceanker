@@ -92,6 +92,9 @@ final class TicketEmailCommunicationTest
         $this->testInboundReplyFromThirdPartyAutoResumesSla();
         $this->testTicketRequesterEmailHydrationAndModel();
         $this->testInboundThirdPartySenderNameAttribution();
+        $this->testReplyToInboundEmailThreadingAndCommentPrefix();
+        $this->testForwardInboundEmailThreadingAndCommentPrefix();
+        $this->testImapIngestCreatesInitialTicketEmail();
 
         echo "✅ [OK] TicketEmailCommunicationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -254,6 +257,29 @@ final class TicketEmailCommunicationTest
                     }
                 }
                 return $latest;
+            }
+
+            public function findLatestInboundByTicketId(int $ticketId): ?TicketEmail
+            {
+                $latest = null;
+                foreach ($this->emails as $e) {
+                    if ($e->ticketId === $ticketId && $e->direction === EmailDirection::INBOUND) {
+                        if ($latest === null || $e->createdAt >= $latest->createdAt) {
+                            $latest = $e;
+                        }
+                    }
+                }
+                return $latest;
+            }
+
+            public function findInitialInboundByTicketId(int $ticketId): ?TicketEmail
+            {
+                foreach ($this->emails as $e) {
+                    if ($e->ticketId === $ticketId && $e->direction === EmailDirection::INBOUND && $e->commentId === null) {
+                        return $e;
+                    }
+                }
+                return null;
             }
 
             public function updateCommentId(int $emailId, int $commentId): void
@@ -1048,6 +1074,208 @@ final class TicketEmailCommunicationTest
         $this->assertSame('Melder', $authorRoleBadgeReq, 'Badge remains Melder');
     }
 
+    public function testReplyToInboundEmailThreadingAndCommentPrefix(): void
+    {
+        $pdo = $this->createMockPdo();
+        $ticket = $this->createSampleTicket(10, serviceCenterId: 1, status: TicketStatus::IN_PROGRESS);
+        $ticketRepo = $this->createMockTicketRepository([$ticket]);
+        $ticketEmailRepo = $this->createMockTicketEmailRepository();
+        $auditRepo = $this->createMockAuditLogRepository();
+        $slaRepo = new TicketEmailMockSlaRepository($pdo);
+        $smtpQueue = new SmtpQueueService($slaRepo, $this->clock);
+        $stateMachine = new TicketStateMachine();
+        $userRepo = $this->createMockUserRepository();
+        $profileRepo = $this->createMockMailCenterProfileRepository();
+        $accountRepo = $this->createMockMailAccountRepository();
+
+        $inboundEmail = new TicketEmail(
+            id: 55,
+            ticketId: 10,
+            commentId: 1,
+            direction: EmailDirection::INBOUND,
+            recipientType: EmailRecipientType::REQUESTER,
+            senderEmail: 'melder@kunde.de',
+            senderName: 'Max Melder',
+            recipientEmail: 'support@serviceanker.local',
+            recipientName: null,
+            ccEmails: null,
+            subject: '[INC-2026-00010] Drucker defekt',
+            bodyText: 'Der Drucker im 2. OG reagiert nicht.',
+            bodyHtml: null,
+            messageId: '<cust-inbound-55@kunde.de>',
+            inReplyTo: null,
+            referencesHeader: null,
+            mailAccountId: 1,
+            serviceCenterId: 1,
+            createdByUserId: null,
+            createdAt: $this->fixedTime,
+        );
+        $ticketEmailRepo->insert($inboundEmail);
+
+        $service = new TicketEmailService(
+            pdo: $pdo,
+            ticketRepository: $ticketRepo,
+            ticketEmailRepository: $ticketEmailRepo,
+            auditLogRepository: $auditRepo,
+            smtpQueueService: $smtpQueue,
+            ticketStateMachine: $stateMachine,
+            clock: $this->clock,
+            mailCenterProfileRepository: $profileRepo,
+            mailAccountRepository: $accountRepo,
+            userRepository: $userRepo,
+        );
+
+        $dto = new SendTicketEmailDto(
+            ticketId:         10,
+            authorId:         2,
+            authorRole:       UserRole::AGENT,
+            recipientType:    EmailRecipientType::REQUESTER,
+            recipientEmail:   'melder@kunde.de',
+            recipientName:    'Max Melder',
+            ccEmails:         null,
+            subject:          'Re: [INC-2026-00010] Drucker defekt',
+            body:             'Wir haben den Druckerserver neu gestartet.',
+            transitionStatus: TicketStatus::PENDING_CUSTOMER,
+            attachment:       null,
+            ipAddress:        '127.0.0.1',
+            userAgent:        'CLI/Test',
+            replyToEmailId:   55,
+            actionType:       'reply',
+        );
+
+        $outbound = $service->sendEmail($dto);
+
+        $this->assertSame('<cust-inbound-55@kunde.de>', $outbound->inReplyTo, 'In-Reply-To points to inbound email');
+        $this->assertTrue(str_contains($outbound->referencesHeader ?? '', '<cust-inbound-55@kunde.de>'), 'References header includes inbound messageId');
+
+        $comments = $ticketRepo->findCommentsByTicketId(10, true);
+        $this->assertSame(1, count($comments), 'Ticket comment created');
+        $this->assertTrue(str_starts_with($comments[0]->body, '[E-Mail-Antwort an '), 'Comment body has reply prefix');
+
+        $this->assertSame(1, count($auditRepo->logs), 'Audit log entry created');
+        $this->assertSame(55, $auditRepo->logs[0]->newValues['reply_to_email_id'], 'Audit log has reply_to_email_id');
+        $this->assertSame('reply', $auditRepo->logs[0]->newValues['action_type'], 'Audit log has action_type reply');
+
+        $this->assertSame(1, count($slaRepo->queued), 'Mail queued');
+        $this->assertSame('<cust-inbound-55@kunde.de>', $slaRepo->queued[0]->inReplyToHeader, 'Queue has correct inReplyToHeader');
+    }
+
+    public function testForwardInboundEmailThreadingAndCommentPrefix(): void
+    {
+        $pdo = $this->createMockPdo();
+        $ticket = $this->createSampleTicket(10, serviceCenterId: 1, status: TicketStatus::IN_PROGRESS);
+        $ticketRepo = $this->createMockTicketRepository([$ticket]);
+        $ticketEmailRepo = $this->createMockTicketEmailRepository();
+        $auditRepo = $this->createMockAuditLogRepository();
+        $slaRepo = new TicketEmailMockSlaRepository($pdo);
+        $smtpQueue = new SmtpQueueService($slaRepo, $this->clock);
+        $stateMachine = new TicketStateMachine();
+        $userRepo = $this->createMockUserRepository();
+        $profileRepo = $this->createMockMailCenterProfileRepository();
+        $accountRepo = $this->createMockMailAccountRepository();
+
+        $inboundEmail = new TicketEmail(
+            id: 60,
+            ticketId: 10,
+            commentId: 1,
+            direction: EmailDirection::INBOUND,
+            recipientType: EmailRecipientType::REQUESTER,
+            senderEmail: 'melder@kunde.de',
+            senderName: 'Max Melder',
+            recipientEmail: 'support@serviceanker.local',
+            recipientName: null,
+            ccEmails: null,
+            subject: '[INC-2026-00010] Drucker defekt',
+            bodyText: 'Fehlercode 50.4 am HP Drucker.',
+            bodyHtml: null,
+            messageId: '<cust-inbound-60@kunde.de>',
+            inReplyTo: null,
+            referencesHeader: null,
+            mailAccountId: 1,
+            serviceCenterId: 1,
+            createdByUserId: null,
+            createdAt: $this->fixedTime,
+        );
+        $ticketEmailRepo->insert($inboundEmail);
+
+        $service = new TicketEmailService(
+            pdo: $pdo,
+            ticketRepository: $ticketRepo,
+            ticketEmailRepository: $ticketEmailRepo,
+            auditLogRepository: $auditRepo,
+            smtpQueueService: $smtpQueue,
+            ticketStateMachine: $stateMachine,
+            clock: $this->clock,
+            mailCenterProfileRepository: $profileRepo,
+            mailAccountRepository: $accountRepo,
+            userRepository: $userRepo,
+        );
+
+        $dto = new SendTicketEmailDto(
+            ticketId:         10,
+            authorId:         2,
+            authorRole:       UserRole::AGENT,
+            recipientType:    EmailRecipientType::THIRD_PARTY,
+            recipientEmail:   'support@hp-partner.de',
+            recipientName:    'HP Service Center',
+            ccEmails:         null,
+            subject:          'WG: [INC-2026-00010] Drucker defekt',
+            body:             'Bitte um Prüfung und Technikerentsendung.',
+            transitionStatus: TicketStatus::PENDING_VENDOR,
+            attachment:       null,
+            ipAddress:        '127.0.0.1',
+            userAgent:        'CLI/Test',
+            replyToEmailId:   60,
+            actionType:       'forward',
+        );
+
+        $outbound = $service->sendEmail($dto);
+
+        $this->assertSame('<cust-inbound-60@kunde.de>', $outbound->inReplyTo, 'In-Reply-To references forwarded email');
+        $comments = $ticketRepo->findCommentsByTicketId(10, true);
+        $this->assertTrue(str_starts_with($comments[0]->body, '[E-Mail-Weiterleitung an '), 'Comment body has forward prefix');
+        $this->assertSame('forward', $auditRepo->logs[0]->newValues['action_type'], 'Audit log has action_type forward');
+    }
+
+    public function testImapIngestCreatesInitialTicketEmail(): void
+    {
+        $pdo = $this->createMockPdo();
+        $ticketRepo = $this->createMockTicketRepository();
+        $ticketEmailRepo = $this->createMockTicketEmailRepository();
+        $slaRepo = $this->createMockSlaRepository();
+        $userRepo = $this->createMockUserRepository();
+        $ticketService = $this->createMockTicketService($ticketRepo);
+
+        $ingest = new ImapIngestService(
+            ticketService: $ticketService,
+            ticketRepository: $ticketRepo,
+            slaRepository: $slaRepo,
+            userRepository: $userRepo,
+            clock: $this->clock,
+            ticketEmailRepository: $ticketEmailRepo,
+        );
+
+        $newEmail = new InboundEmailDto(
+            messageId: '<brand-new-999@kunde.de>',
+            inReplyTo: null,
+            references: null,
+            fromEmail: 'neukunde@firma.de',
+            fromName: 'Neu Kunde',
+            subject: 'Neuer Incident: Netzwerk ausgefallen',
+            bodyText: 'Im 3. Stock funktioniert kein LAN mehr.',
+        );
+
+        $res = $ingest->processInboundEmail($newEmail);
+        $this->assertSame('ticket_created', $res['action'], 'Ticket created from inbound email');
+
+        $initialEmail = $ticketEmailRepo->findInitialInboundByTicketId($res['ticketId']);
+        $this->assertTrue($initialEmail !== null, 'Initial inbound email persisted in ticket_emails');
+        $this->assertSame('<brand-new-999@kunde.de>', $initialEmail->messageId, 'Message-ID matches');
+        $this->assertSame(null, $initialEmail->commentId, 'Initial email has commentId null');
+        $this->assertSame(EmailDirection::INBOUND, $initialEmail->direction, 'Direction is inbound');
+        $this->assertSame('neukunde@firma.de', $initialEmail->senderEmail, 'Sender email recorded');
+    }
+
     // =========================================================================
     // Hilfsmethoden & Test-Doubles
     // =========================================================================
@@ -1141,6 +1369,84 @@ final class TicketEmailCommunicationTest
             /** @var array<int, list<TicketComment>> */
             public array $comments = [];
             public int $commentSeq = 0;
+            public int $ticketSeq = 0;
+
+            public function insertTicket(
+                string $ticketNumber, TicketType $type, ?int $catalogItemId, int $requesterId,
+                ?int $assignedAgentId, string $title, string $description, string $category,
+                TicketStatus $status, Impact $impact, Urgency $urgency, Priority $priority,
+                ?array $customFields, DateTimeImmutable $nowUtc, ?int $serviceCenterId = null,
+                ?int $catalogTemplateId = null, ?string $changeType = null, ?int $changeRiskLevel = null
+            ): int {
+                $this->ticketSeq++;
+                $this->tickets[$this->ticketSeq] = new Ticket(
+                    id: $this->ticketSeq, ticketNumber: $ticketNumber, type: $type,
+                    catalogItemId: $catalogItemId, catalogItemName: null, requesterId: $requesterId,
+                    requesterName: 'Max Melder', requesterDepartment: 'IT', assignedAgentId: $assignedAgentId,
+                    assignedAgentName: null, masterTicketId: null, title: $title, description: $description,
+                    category: $category, status: $status, impact: $impact, urgency: $urgency,
+                    priority: $priority, customFields: $customFields, resolutionSummary: null,
+                    version: 1, resolvedAt: null, closedAt: null, createdAt: $nowUtc, updatedAt: $nowUtc,
+                    slaProfileId: 1, slaProfileName: 'Standard', firstResponseDueAt: null,
+                    firstRespondedAt: null, resolutionDueAt: null, slaPausedSeconds: 0,
+                    slaWarningSentAt: null, slaBreachedAt: null, externalMessageId: null,
+                    serviceCenterId: $serviceCenterId ?? 1, serviceCenterName: 'IT Operations',
+                    externalAlarmId: null, requesterEmail: 'neukunde@firma.de'
+                );
+                return $this->ticketSeq;
+            }
+
+            public function updateTicketNumber(int $ticketId, string $ticketNumber): void {
+                if (isset($this->tickets[$ticketId])) {
+                    $t = $this->tickets[$ticketId];
+                    $this->tickets[$ticketId] = new Ticket(
+                        id: $t->id, ticketNumber: $ticketNumber, type: $t->type,
+                        catalogItemId: $t->catalogItemId, catalogItemName: $t->catalogItemName,
+                        requesterId: $t->requesterId, requesterName: $t->requesterName,
+                        requesterDepartment: $t->requesterDepartment, assignedAgentId: $t->assignedAgentId,
+                        assignedAgentName: $t->assignedAgentName, masterTicketId: $t->masterTicketId,
+                        title: $t->title, description: $t->description, category: $t->category,
+                        status: $t->status, impact: $t->impact, urgency: $t->urgency,
+                        priority: $t->priority, customFields: $t->customFields,
+                        resolutionSummary: $t->resolutionSummary, version: $t->version,
+                        resolvedAt: $t->resolvedAt, closedAt: $t->closedAt,
+                        createdAt: $t->createdAt, updatedAt: $t->updatedAt,
+                        slaProfileId: $t->slaProfileId, slaProfileName: $t->slaProfileName,
+                        firstResponseDueAt: $t->firstResponseDueAt, firstRespondedAt: $t->firstRespondedAt,
+                        resolutionDueAt: $t->resolutionDueAt, slaPausedSeconds: $t->slaPausedSeconds,
+                        slaWarningSentAt: $t->slaWarningSentAt, slaBreachedAt: $t->slaBreachedAt,
+                        externalMessageId: $t->externalMessageId, serviceCenterId: $t->serviceCenterId,
+                        serviceCenterName: $t->serviceCenterName, externalAlarmId: $t->externalAlarmId,
+                        requesterEmail: $t->requesterEmail
+                    );
+                }
+            }
+
+            public function updateExternalMessageId(int $ticketId, string $externalMessageId): void {
+                if (isset($this->tickets[$ticketId])) {
+                    $t = $this->tickets[$ticketId];
+                    $this->tickets[$ticketId] = new Ticket(
+                        id: $t->id, ticketNumber: $t->ticketNumber, type: $t->type,
+                        catalogItemId: $t->catalogItemId, catalogItemName: $t->catalogItemName,
+                        requesterId: $t->requesterId, requesterName: $t->requesterName,
+                        requesterDepartment: $t->requesterDepartment, assignedAgentId: $t->assignedAgentId,
+                        assignedAgentName: $t->assignedAgentName, masterTicketId: $t->masterTicketId,
+                        title: $t->title, description: $t->description, category: $t->category,
+                        status: $t->status, impact: $t->impact, urgency: $t->urgency,
+                        priority: $t->priority, customFields: $t->customFields,
+                        resolutionSummary: $t->resolutionSummary, version: $t->version,
+                        resolvedAt: $t->resolvedAt, closedAt: $t->closedAt,
+                        createdAt: $t->createdAt, updatedAt: $t->updatedAt,
+                        slaProfileId: $t->slaProfileId, slaProfileName: $t->slaProfileName,
+                        firstResponseDueAt: $t->firstResponseDueAt, firstRespondedAt: $t->firstRespondedAt,
+                        resolutionDueAt: $t->resolutionDueAt, slaPausedSeconds: $t->slaPausedSeconds,
+                        slaWarningSentAt: $t->slaWarningSentAt, slaBreachedAt: $t->slaBreachedAt,
+                        externalMessageId: $externalMessageId, serviceCenterId: $t->serviceCenterId,
+                        serviceCenterName: $t->serviceCenterName, externalAlarmId: $t->externalAlarmId,
+                        requesterEmail: $t->requesterEmail
+                    );
+                }
+            }
 
             public function __construct(PDO $pdo, array $tickets) {
                 parent::__construct($pdo);
@@ -1280,6 +1586,23 @@ final class TicketEmailCommunicationTest
                     }
                 }
                 return $latest;
+            }
+            public function findLatestInboundByTicketId(int $ticketId): ?TicketEmail {
+                $latest = null;
+                foreach ($this->emails as $e) {
+                    if ($e->ticketId === $ticketId && $e->direction === EmailDirection::INBOUND) {
+                        $latest = $e;
+                    }
+                }
+                return $latest;
+            }
+            public function findInitialInboundByTicketId(int $ticketId): ?TicketEmail {
+                foreach ($this->emails as $e) {
+                    if ($e->ticketId === $ticketId && $e->direction === EmailDirection::INBOUND && $e->commentId === null) {
+                        return $e;
+                    }
+                }
+                return null;
             }
             public function updateCommentId(int $emailId, int $commentId): void {
                 if (isset($this->emails[$emailId])) {
@@ -1560,6 +1883,11 @@ class TicketEmailMockSlaRepository extends SlaRepository
     public function findTicketIdByMessageReference(string $ref): ?int
     {
         return null;
+    }
+
+    public function findActiveRoutingRules(): array
+    {
+        return [];
     }
 
     public function enqueueMail(EnqueueMailDto $dto, DateTimeImmutable $now): int

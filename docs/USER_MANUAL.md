@@ -31,7 +31,7 @@
    - 3.3 [Der ITIL-Ticket-Lebenszyklus & Statusübergänge](#33-der-itil-ticket-lebenszyklus--statusübergänge)
    - 3.4 [Netto-SLA-Fristen & automatisches Pausieren](#34-netto-sla-fristen--automatisches-pausieren)
    - 3.5 [Öffentliche Kommentare vs. Interne Notizen](#35-öffentliche-kommentare-vs-interne-notizen)
-   - 3.6 [E-Mails direkt aus dem Ticket versenden](#36-e-mails-direkt-aus-dem-ticket-versenden)
+   - 3.6 [E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten](#36-e-mails-direkt-aus-dem-ticket-versenden-beantworten--weiterleiten)
    - 3.7 [Konflikterkennung (Agent Collision Detection)](#37-konflikterkennung-agent-collision-detection)
    - 3.8 [Teilaufgaben (Subtasks) abhaken & verwalten](#38-teilaufgaben-subtasks-abhaken--verwalten)
    - 3.9 [Master-/Child-Tickets & Workarounds verknüpfen](#39-master-child-tickets--workarounds-verknüpfen)
@@ -247,11 +247,18 @@ Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
 * **Öffentlicher Kommentar:** Für den Kunden im Portal sichtbar und wird per E-Mail an den Kunden versendet.
 * **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutzen Sie interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
 
-### 3.6 E-Mails direkt aus dem Ticket versenden
-Über die Schaltfläche **„E-Mail senden“** im Ticket (`/tickets/{id}`):
-* Verfassen Sie E-Mails an den Kunden oder externe Dienstleister.
-* Das System fügt automatisch die Ticket-ID im Betreff ein, sodass eingehende Antworten nahtlos in den Ticket-Verlauf eingefügt werden.
-* **Absender-Zuordnung im Verlauf:** Antworten vom Melder erscheinen unter dessen Namen mit dem Badge `Melder`. Weicht die eingehende E-Mail-Adresse vom Melder ab (z. B. Antwort eines externen Dritten oder Herstellers), wird der Verlaufseintrag automatisch mit dem Absendernamen der E-Mail (bzw. der E-Mail-Adresse) und dem Badge `Extern` gekennzeichnet.
+### 3.6 E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten
+Über den Tab **„E-Mail“** bzw. die Schnellaktionen im Ticketverlauf (`/tickets/{id}`):
+* **Allgemeine E-Mail verfassen:** Verfassen Sie E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
+* **Auf eingegangene E-Mails antworten (Reply):**
+  * Klicken Sie bei einer eingegangenen E-Mail im Verlauf oder in der Ticket-Erstanfragebox auf **„Antworten“**.
+  * Das System wechselt automatisch zum E-Mail-Formular, wählt den korrekten Empfänger (Melder oder externer Dritter) aus, ergänzt den Betreff um `Re:` (unter Beibehaltung des Ticket-Tags `[INC-...]`) und zitiert den ursprünglichen E-Mail-Text sauber mit Absender- und Datumszeile.
+  * Der Cursor wird sofort am Textanfang positioniert, und die RFC-5322-Threading-Header (`In-Reply-To`, `References`) verknüpfen Ihre Antwort nahtlos im E-Mail-Programm des Empfängers.
+* **Eingegangene E-Mails weiterleiten (Forward):**
+  * Klicken Sie auf **„Weiterleiten“**, um eine E-Mail an Kollegen oder externe Partner (z. B. 2nd-Level-Support, Hersteller-Techniker) weiterzusenden.
+  * Das System stellt den Empfängermodus auf *Externer Empfänger*, leert das Adressfeld zur Eingabe der Zieladresse, setzt das Betreff-Präfix `WG:` und fügt den vollständigen Weiterleitungs-Header ein.
+* **Kontext-Banner & Zurücksetzen:** Ein Hinweisbanner oberhalb des Formulars zeigt den aktiven Antwort- oder Weiterleitungs-Kontext an. Über *„Zurücksetzen“* kann das Formular jederzeit wieder in den Standardmodus zurückgeführt werden.
+* **Absender-Zuordnung im Verlauf:** Antworten vom Melder erscheinen unter dessen Namen mit dem Badge `Melder`. Weicht die eingehende E-Mail-Adresse vom Melder ab (z. B. Antwort eines externen Dritten oder Herstellers), wird der Verlaufseintrag automatisch mit dem Absendernamen der E-Mail (bzw. der E-Mail-Adresse) und dem Badge `Extern` gekennzeichnet. Ausgehende Antworten und Weiterleitungen werden im Verlauf explizit als `[E-Mail-Antwort an ...]` bzw. `[E-Mail-Weiterleitung an ...]` protokolliert.
 
 ### 3.7 Konflikterkennung (Agent Collision Detection)
 Öffnen zwei Agenten gleichzeitig dasselbe Ticket im Browser, erscheint ein Warnhinweis:

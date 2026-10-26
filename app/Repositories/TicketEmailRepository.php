@@ -183,6 +183,37 @@ class TicketEmailRepository
         return is_array($row) ? $this->hydrate($row) : null;
     }
 
+    public function findLatestInboundByTicketId(int $ticketId): ?TicketEmail
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT * FROM `ticket_emails`
+            WHERE `ticket_id` = :ticket_id
+              AND `direction` = 'inbound'
+            ORDER BY `created_at` DESC, `id` DESC
+            LIMIT 1
+        ");
+        $stmt->execute([':ticket_id' => $ticketId]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
+    public function findInitialInboundByTicketId(int $ticketId): ?TicketEmail
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT * FROM `ticket_emails`
+            WHERE `ticket_id` = :ticket_id
+              AND `direction` = 'inbound'
+              AND `comment_id` IS NULL
+            ORDER BY `created_at` ASC, `id` ASC
+            LIMIT 1
+        ");
+        $stmt->execute([':ticket_id' => $ticketId]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
     public function updateCommentId(int $emailId, int $commentId): void
     {
         $stmt = $this->pdo->prepare("
