@@ -45,6 +45,23 @@ ON DUPLICATE KEY UPDATE
 -- ----------------------------------------------------------------------------
 -- 2. Erweiterung von service_catalog_items für Change-Vorlagen
 -- ----------------------------------------------------------------------------
+-- Vorab-Schutz: Sicherstellen, dass workflow_definition vorhanden ist
+SET @col_sci_wf_pre_exists = (
+    SELECT COUNT(*)
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE()
+      AND table_name = 'service_catalog_items'
+      AND column_name = 'workflow_definition'
+);
+SET @sql_col_sci_wf_pre = IF(
+    @col_sci_wf_pre_exists = 0,
+    'ALTER TABLE `service_catalog_items` ADD COLUMN `workflow_definition` JSON NULL DEFAULT NULL',
+    'SELECT 1'
+);
+PREPARE stmt_col_sci_wf_pre FROM @sql_col_sci_wf_pre;
+EXECUTE stmt_col_sci_wf_pre;
+DEALLOCATE PREPARE stmt_col_sci_wf_pre;
+
 SET @col_sci_cc_exists = (
     SELECT COUNT(*)
     FROM information_schema.columns
