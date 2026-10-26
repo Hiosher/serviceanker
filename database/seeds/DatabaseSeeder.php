@@ -350,7 +350,7 @@ final class DatabaseSeeder
                 $usersToSeed = array_merge($usersToSeed, $testUsers);
             }
 
-            $stmtCheckUser = $pdo->prepare("SELECT `id` FROM `users` WHERE `username` = :username LIMIT 1");
+            $stmtCheckUser = $pdo->prepare("SELECT `id` FROM `users` WHERE `username` = :username OR `email` = :email LIMIT 1");
             $stmtInsertUser = $pdo->prepare("
                 INSERT INTO `users` (`role_id`, `username`, `email`, `password_hash`, `first_name`, `last_name`, `department`, `is_active`)
                 VALUES (:role_id, :username, :email, :password_hash, :first_name, :last_name, :department, 1)
@@ -361,7 +361,7 @@ final class DatabaseSeeder
             ");
 
             foreach ($usersToSeed as $u) {
-                $stmtCheckUser->execute([':username' => $u['username']]);
+                $stmtCheckUser->execute([':username' => $u['username'], ':email' => $u['email']]);
                 $existingId = $stmtCheckUser->fetchColumn();
 
                 if ($existingId) {
@@ -906,10 +906,12 @@ final class DatabaseSeeder
                         'timezone'                  => 'Europe/Berlin',
                         'calendar_code'             => 'DE-BUND',
                         'is_24x7'                   => 1,
-                        'business_hours_json'       => null,
+                        'business_days'             => json_encode([1, 2, 3, 4, 5, 6, 7], JSON_THROW_ON_ERROR),
+                        'work_start_time'           => '00:00:00',
+                        'work_end_time'             => '23:59:59',
                     ],
                     [
-                        'slug'                      => 'sla-p2-high',
+                        'slug'                      => 'sla-p2-business',
                         'name'                      => 'Gold Business SLA (P2 Hoch)',
                         'priority'                  => 'p2_high',
                         'response_time_minutes'     => 30,
@@ -918,16 +920,12 @@ final class DatabaseSeeder
                         'timezone'                  => 'Europe/Berlin',
                         'calendar_code'             => 'DE-BUND',
                         'is_24x7'                   => 0,
-                        'business_hours_json'       => json_encode([
-                            '1' => ['start' => '07:00', 'end' => '18:00'],
-                            '2' => ['start' => '07:00', 'end' => '18:00'],
-                            '3' => ['start' => '07:00', 'end' => '18:00'],
-                            '4' => ['start' => '07:00', 'end' => '18:00'],
-                            '5' => ['start' => '07:00', 'end' => '18:00'],
-                        ], JSON_THROW_ON_ERROR),
+                        'business_days'             => json_encode([1, 2, 3, 4, 5], JSON_THROW_ON_ERROR),
+                        'work_start_time'           => '07:00:00',
+                        'work_end_time'             => '18:00:00',
                     ],
                     [
-                        'slug'                      => 'sla-p3-medium',
+                        'slug'                      => 'sla-p3-standard',
                         'name'                      => 'Silber Standard SLA (P3 Mittel)',
                         'priority'                  => 'p3_medium',
                         'response_time_minutes'     => 120,
@@ -936,13 +934,9 @@ final class DatabaseSeeder
                         'timezone'                  => 'Europe/Berlin',
                         'calendar_code'             => 'DE-BUND',
                         'is_24x7'                   => 0,
-                        'business_hours_json'       => json_encode([
-                            '1' => ['start' => '08:00', 'end' => '17:00'],
-                            '2' => ['start' => '08:00', 'end' => '17:00'],
-                            '3' => ['start' => '08:00', 'end' => '17:00'],
-                            '4' => ['start' => '08:00', 'end' => '17:00'],
-                            '5' => ['start' => '08:00', 'end' => '17:00'],
-                        ], JSON_THROW_ON_ERROR),
+                        'business_days'             => json_encode([1, 2, 3, 4, 5], JSON_THROW_ON_ERROR),
+                        'work_start_time'           => '08:00:00',
+                        'work_end_time'             => '17:00:00',
                     ],
                     [
                         'slug'                      => 'sla-p4-low',
@@ -954,39 +948,39 @@ final class DatabaseSeeder
                         'timezone'                  => 'Europe/Berlin',
                         'calendar_code'             => 'DE-BUND',
                         'is_24x7'                   => 0,
-                        'business_hours_json'       => json_encode([
-                            '1' => ['start' => '08:00', 'end' => '17:00'],
-                            '2' => ['start' => '08:00', 'end' => '17:00'],
-                            '3' => ['start' => '08:00', 'end' => '17:00'],
-                            '4' => ['start' => '08:00', 'end' => '17:00'],
-                            '5' => ['start' => '08:00', 'end' => '16:00'],
-                        ], JSON_THROW_ON_ERROR),
+                        'business_days'             => json_encode([1, 2, 3, 4, 5], JSON_THROW_ON_ERROR),
+                        'work_start_time'           => '08:00:00',
+                        'work_end_time'             => '17:00:00',
                     ],
                 ];
 
-                $stmtCheckSla = $pdo->prepare("SELECT `id` FROM `sla_profiles` WHERE `slug` = :slug LIMIT 1");
+                $stmtCheckSla = $pdo->prepare("SELECT `id` FROM `sla_profiles` WHERE `priority` = :priority OR `slug` = :slug LIMIT 1");
                 $stmtInsertSla = $pdo->prepare("
                     INSERT INTO `sla_profiles` (
                         `slug`, `name`, `priority`, `response_time_minutes`, `resolution_time_minutes`,
-                        `warning_threshold_percent`, `timezone`, `calendar_code`, `is_24x7`, `business_hours_json`, `is_active`
+                        `warning_threshold_percent`, `timezone`, `calendar_code`, `is_24x7`,
+                        `business_days`, `work_start_time`, `work_end_time`, `is_active`
                     ) VALUES (
                         :slug, :name, :priority, :response_time_minutes, :resolution_time_minutes,
-                        :warning_threshold_percent, :timezone, :calendar_code, :is_24x7, :business_hours_json, 1
+                        :warning_threshold_percent, :timezone, :calendar_code, :is_24x7,
+                        :business_days, :work_start_time, :work_end_time, 1
                     )
                 ");
                 $stmtUpdateSla = $pdo->prepare("
                     UPDATE `sla_profiles`
-                    SET `name` = :name, `priority` = :priority, `response_time_minutes` = :response_time_minutes,
+                    SET `slug` = :slug, `name` = :name, `priority` = :priority,
+                        `response_time_minutes` = :response_time_minutes,
                         `resolution_time_minutes` = :resolution_time_minutes, `warning_threshold_percent` = :warning_threshold_percent,
                         `timezone` = :timezone, `calendar_code` = :calendar_code, `is_24x7` = :is_24x7,
-                        `business_hours_json` = :business_hours_json
-                    WHERE `slug` = :slug
+                        `business_days` = :business_days, `work_start_time` = :work_start_time, `work_end_time` = :work_end_time
+                    WHERE `id` = :id
                 ");
 
                 foreach ($slaProfiles as $profile) {
-                    $stmtCheckSla->execute([':slug' => $profile['slug']]);
-                    if ($stmtCheckSla->fetchColumn()) {
-                        $stmtUpdateSla->execute($profile);
+                    $stmtCheckSla->execute([':priority' => $profile['priority'], ':slug' => $profile['slug']]);
+                    $existingSlaId = $stmtCheckSla->fetchColumn();
+                    if ($existingSlaId) {
+                        $stmtUpdateSla->execute($profile + ['id' => (int) $existingSlaId]);
                     } else {
                         $stmtInsertSla->execute($profile);
                     }
@@ -995,20 +989,22 @@ final class DatabaseSeeder
                 $log("[OK] " . count($slaProfiles) . " SLA-Profile synchronisiert.");
 
                 // Feiertage
-                if (self::tableExists($pdo, 'sla_calendar_holidays')) {
+                if (self::tableExists($pdo, 'holidays')) {
                     $holidays = [
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-01-01', 'name' => 'Neujahr'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-03', 'name' => 'Karfreitag'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-06', 'name' => 'Ostermontag'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-01', 'name' => 'Tag der Arbeit'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-14', 'name' => 'Christi Himmelfahrt'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-25', 'name' => 'Pfingstmontag'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-10-03', 'name' => 'Tag der Deutschen Einheit'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-25', 'name' => '1. Weihnachtsfeiertag'],
-                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-26', 'name' => '2. Weihnachtsfeiertag'],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-01-01', 'name' => 'Neujahr', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-03', 'name' => 'Karfreitag', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-04-06', 'name' => 'Ostermontag', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-01', 'name' => 'Tag der Arbeit', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-14', 'name' => 'Christi Himmelfahrt', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-05-25', 'name' => 'Pfingstmontag', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-10-03', 'name' => 'Tag der Deutschen Einheit', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-24', 'name' => 'Heiligabend (halber Arbeitstag)', 'is_half_day' => 1],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-25', 'name' => '1. Weihnachtsfeiertag', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-26', 'name' => '2. Weihnachtsfeiertag', 'is_half_day' => 0],
+                        ['calendar_code' => 'DE-BUND', 'holiday_date' => '2026-12-31', 'name' => 'Silvester (halber Arbeitstag)', 'is_half_day' => 1],
                     ];
-                    $stmtCheckHol = $pdo->prepare("SELECT 1 FROM `sla_calendar_holidays` WHERE `calendar_code` = :calendar_code AND `holiday_date` = :holiday_date LIMIT 1");
-                    $stmtInsertHol = $pdo->prepare("INSERT INTO `sla_calendar_holidays` (`calendar_code`, `holiday_date`, `name`) VALUES (:calendar_code, :holiday_date, :name)");
+                    $stmtCheckHol = $pdo->prepare("SELECT 1 FROM `holidays` WHERE `calendar_code` = :calendar_code AND `holiday_date` = :holiday_date LIMIT 1");
+                    $stmtInsertHol = $pdo->prepare("INSERT INTO `holidays` (`calendar_code`, `holiday_date`, `name`, `is_half_day`) VALUES (:calendar_code, :holiday_date, :name, :is_half_day)");
                     foreach ($holidays as $h) {
                         $stmtCheckHol->execute([':calendar_code' => $h['calendar_code'], ':holiday_date' => $h['holiday_date']]);
                         if (!$stmtCheckHol->fetchColumn()) {

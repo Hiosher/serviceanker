@@ -12,6 +12,7 @@
 !/storage/logs/.gitkeep
 /storage/ssl/*
 !/storage/ssl/.gitkeep
+/storage/locks/*
 /storage/*.lock
 /storage/*.flag
 /storage/maintenance.flag
