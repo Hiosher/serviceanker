@@ -127,7 +127,7 @@ MODULE_STATUS_PAGE_ENABLED=true
 
 ---
 
-## 8. Datenbank-Design (`database/migrations/034_create_module_management_and_dual_control.sql`)
+## 8. Datenbank-Design (`database/migrations/035_create_module_management_and_dual_control.sql`)
 
 ```sql
 -- 1. Tabelle für Vier-Augen-Freigabeanträge von Modulstatus-Änderungen

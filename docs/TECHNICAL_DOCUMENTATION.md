@@ -267,6 +267,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `032_create_irm_target_system_imports_and_reconciliation.sql`| IRM Snapshots, Soll-Ist-Abgleich Tabellen |
 | `033_create_cmdb_type_templates.sql` | Dynamische Attribut-Vorlagen für CMDB CI-Typen |
 | `034_add_subtask_templates_to_service_catalog_items.sql` | Ergänzung von `subtask_templates` an Service-Katalog-Vorlagen für automatische Sub-Tasks |
+| `035_create_module_management_and_dual_control.sql` | Tabelle `module_activation_requests` für technisches 4-Augen-Prinzip & Modul-Flags in `system_settings` |
 
 ---
 
