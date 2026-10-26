@@ -147,22 +147,31 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
                 </div>
             </div>
 
-            <div style="display:flex;gap:2rem;margin-top:0.5rem;flex-wrap:wrap;">
-                <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
-                    <input type="checkbox" name="is_public" value="1" <?= ($item?->isPublic ?? true) ? 'checked' : '' ?>>
-                    <span>Für Melder sichtbar</span>
+            <div style="display:flex;flex-direction:column;gap:0.75rem;margin-top:0.75rem;">
+                <label style="display:inline-flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                    <input type="checkbox" name="is_public" value="1" <?= ($item?->isPublic ?? true) ? 'checked' : '' ?> style="margin-top:0.2rem;">
+                    <span>
+                        <strong>Im Self-Service-Portal anbieten</strong>
+                        <small class="text-muted" style="display:block;font-size:0.8rem;">Ermöglicht Meldern (Endanwendern), diese Vorlage im Portal auszuwählen. Wenn deaktiviert, steht sie nur IT-Bearbeitern/Agenten zur Verfügung.</small>
+                    </span>
                 </label>
 
                 <div id="section-approval" style="<?= $currentType === TicketType::INCIDENT ? 'display:none;' : '' ?>">
-                    <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
-                        <input type="checkbox" name="requires_approval" id="requires_approval" value="1" <?= ($item?->requiresApproval ?? false) ? 'checked' : '' ?> onchange="onRequiresApprovalChanged()">
-                        <span>Genehmigung erforderlich</span>
+                    <label style="display:inline-flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                        <input type="checkbox" name="requires_approval" id="requires_approval" value="1" <?= ($item?->requiresApproval ?? false) ? 'checked' : '' ?> onchange="onRequiresApprovalChanged()" style="margin-top:0.2rem;">
+                        <span>
+                            <strong>Gesteuerten Workflow / Genehmigungsprozess aktivieren</strong>
+                            <small class="text-muted" style="display:block;font-size:0.8rem;">Aktiviert den Workflow-Editor für mehrstufige Genehmigungen, Unteraufträge und automatisierte Aktionen. (Ohne eigene Schritte greift die Standard-Freigabe.)</small>
+                        </span>
                     </label>
                 </div>
 
-                <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;">
-                    <input type="checkbox" name="is_csat_enabled" value="1" <?= ($item?->isCsatEnabled ?? false) ? 'checked' : '' ?>>
-                    <span>CSAT-Feedback für diese Leistung anfordern</span>
+                <label style="display:inline-flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                    <input type="checkbox" name="is_csat_enabled" value="1" <?= ($item?->isCsatEnabled ?? false) ? 'checked' : '' ?> style="margin-top:0.2rem;">
+                    <span>
+                        <strong>CSAT-Zufriedenheitsbefragung anfordern</strong>
+                        <small class="text-muted" style="display:block;font-size:0.8rem;">Sendet nach Lösungsbestätigung dieses Tickets automatisch eine Zufriedenheitsumfrage an den Melder.</small>
+                    </span>
                 </label>
             </div>
         </fieldset>
@@ -303,12 +312,12 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             </div>
         </fieldset>
 
-        <!-- 6. Genehmigungsworkflow (F-015) -->
+        <!-- 6. Ablauf- & Genehmigungsworkflow (F-015 DAG Workflow Engine) -->
         <fieldset class="schema-fieldset" id="section-workflow-builder" style="<?= ($currentType === TicketType::INCIDENT || !($item?->requiresApproval ?? false)) ? 'display:none;' : '' ?>">
             <div class="flex-between mb-sm">
                 <div>
-                    <legend style="margin-bottom:0;">Genehmigungsworkflow</legend>
-                    <small class="text-muted">Mehrstufige Genehmigungskette für diesen Service Request definieren.</small>
+                    <legend style="margin-bottom:0;">Ablauf- &amp; Genehmigungsworkflow</legend>
+                    <small class="text-muted">Mehrstufige Genehmigungen, Unteraufträge (Child-Tickets), Teilaufgaben und automatisierte Aktionen (Webhooks) definieren.</small>
                 </div>
                 <button type="button" class="btn btn-sm btn-outline" onclick="addWorkflowStepRow()">
                     + Schritt hinzufügen
@@ -316,11 +325,11 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             </div>
 
             <div id="workflow-steps-container" style="display:flex;flex-direction:column;gap:0.75rem;">
-                <!-- Dynamische Genehmigungsschritte per JS -->
+                <!-- Dynamische Workflow-Schritte per JS -->
             </div>
 
             <div id="no-steps-notice" style="text-align:center;padding:1.5rem;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;display:none;">
-                <span class="text-muted">Keine Genehmigungsschritte definiert. (Standard: Einfache Rollengenehmigung)</span>
+                <span class="text-muted">Keine Workflow-Schritte definiert. (Standard: Einfache Rollengenehmigung)</span>
             </div>
         </fieldset>
 

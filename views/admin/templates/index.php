@@ -96,8 +96,10 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
                             <td>
                                 <div>
                                     <strong><?= e($t->name) ?></strong>
-                                    <?php if ($t->requiresApproval): ?>
-                                        <span class="badge badge-warning" style="font-size:0.7rem;margin-left:4px;">Genehmigung</span>
+                                    <?php if ($t->getWorkflowSteps() !== []): ?>
+                                        <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.7rem;margin-left:4px;" title="Gesteuerter DAG-Workflow hinterlegt">Workflow</span>
+                                    <?php elseif ($t->requiresApproval): ?>
+                                        <span class="badge badge-warning" style="font-size:0.7rem;margin-left:4px;" title="Genehmigungspflichtig">Genehmigung</span>
                                     <?php endif; ?>
                                 </div>
                                 <div style="display:flex;gap:0.5rem;align-items:center;margin-top:2px;">
@@ -150,9 +152,9 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
                             </td>
                             <td>
                                 <?php if ($t->isPublic): ?>
-                                    <span class="badge" style="background:#dcfce7;color:#15803d;" title="Für Melder sichtbar">Öffentlich</span>
+                                    <span class="badge" style="background:#dcfce7;color:#15803d;" title="Im Self-Service-Portal für Melder verfügbar">Portal</span>
                                 <?php else: ?>
-                                    <span class="badge" style="background:#f1f5f9;color:#475569;" title="Nur intern sichtbar">Intern</span>
+                                    <span class="badge" style="background:#f1f5f9;color:#475569;" title="Nur intern für IT-Bearbeiter sichtbar">Intern</span>
                                 <?php endif; ?>
                             </td>
                             <td>

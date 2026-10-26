@@ -340,9 +340,12 @@ Muss ein Service-Center aufgelöst oder migriert werden, bietet ServiceAnker ein
 
 ## 5. Servicekatalog- & Vorlagenverwaltung
 
-### 5.1 Ticket-Vorlagen für Incidents & Standard-Anfragen
-Unter **Administration → Ticket-Vorlagen** (`/admin/templates`) erstellen Sie Standardvorlagen:
-* Vorbelegung von Titel, Beschreibungstext, Ticket-Typ, Priorität und geschätztem Aufwand.
+### 5.1 Ticket-Vorlagen für Incidents, Service Requests & Changes
+Unter **Administration → Ticket-Vorlagen** (`/admin/templates`) erstellen und pflegen Sie Standardvorlagen:
+* Vorbelegung von Titel, Standardtexten/Checklisten, Ticket-Typ, Kategorie, Priorität und geschätztem Aufwand.
+* **Bereitstellung im Self-Service-Portal:** Über *„Im Self-Service-Portal anbieten“* steuern Sie, ob Endanwender (Melder) die Leistung im Servicekatalog anfordern können. Bei Deaktivierung bleibt die Vorlage ausschließlich intern für IT-Bearbeiter/Agenten sichtbar.
+* **Gesteuerter Workflow & Genehmigungen:** Über *„Gesteuerten Workflow / Genehmigungsprozess aktivieren“* schalten Sie den visuellen Workflow-Builder frei. Hierüber lassen sich mehrstufige DAG-Ablaufketten mit Genehmigungen (nach Rolle, CI-Dataowner oder festem Benutzer), abhängigen Unteraufträgen (*Child-Tickets*), Teilaufgaben und automatisierten Webhooks definieren. Ohne benutzerdefinierte Schritte greift automatisch die Standard-Rollengenehmigung.
+* **CSAT-Zufriedenheitsbefragung:** Aktiviert nach Bestätigung der Lösung den automatischen Versand eines Zufriedenheitsfragebogens an den Melder.
 * **Standard-Service-Center:** Vordefinierte Ziel-Zuweisung an das zuständige Service-Center.
 * **Automatische Teilaufgaben (Sub-Tasks):** Jede Vorlage kann vordefinierte Teilaufgaben (Checkliste inklusive zuständiger Gruppe) enthalten, die bei Erstellung eines Tickets aus dieser Vorlage automatisch generiert werden.
 
