@@ -95,7 +95,7 @@ Das Layout gliedert sich in zwei Hauptbereiche:
 +---------------------------------------------------------------------------------+
 | Sidebar (260px / einklappbar) | Topbar (Standortanzeige links, Hilfe & Profil rechts) |
 | - Logo & Marke                +-------------------------------------------------+
-| - Hauptkategorien mit Icons   | Haupt-Arbeitsbereich (.app-content, max. 1440px)|
+| - Hauptkategorien mit Icons   | Haupt-Arbeitsbereich (.app-content, 100% Breite)|
 | - Einklapp-Toggle             | - Optionale Status-Banner (nur bei Störung)     |
 | - Footer                      | - Suchschlitz & Wegweiser-Kacheln / Tabellen    |
 +---------------------------------------------------------------------------------+
@@ -137,15 +137,16 @@ Abstände zwischen Komponenten folgen festen Werten:
 
 ### 4.4 Standard-Rasterklassen
 * `.grid-stats`: Dynamisches Kachel-Raster für Kennzahlen:
-  `display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem;`
+  `display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1.25rem;`
 * `.grid-two-col`: Zweispaltige Formulare und Gegenüberstellungen:
-  `display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;`
+  `display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem;`
 * `.grid-action-tiles`: 2-spaltiges zentriertes Kachel-Raster für Wegweiser auf Portalseiten (minmax 300px bis max. 480px je Spalte).
 * `.grid-admin-users`: Haupttabelle mit kompaktem Detail-/Aktions-Seitenpanel:
-  `display: grid; grid-template-columns: 1fr 380px; gap: 1.5rem;`
+  `display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 1.5rem;`
+* Alle direkten Grid-Kinder sowie `.card`-Container erhalten `min-width: 0; max-width: 100%;`, damit breite Tabellen in `.table-responsive` innerhalb ihrer Spalte horizontal scrollen, anstatt das Grid über den Bildschirmrand hinaus auszudehnen.
 
 ### 4.5 Breakpoints & Responsivität
-* **`<= 1024px`:** Mehrspaltige Admin-Layouts (`.grid-admin-users`) und Kachel-Raster brechen in eine einspaltige Ansicht um.
+* **`<= 1200px`:** Mehrspaltige Admin- und Detail-Layouts (`.grid-admin-users`, `.grid-ticket-detail`) brechen in eine einspaltige Ansicht (`minmax(0, 1fr)`) um.
 * **`<= 768px`:** Sidebar wird eingeklappt (Off-Canvas-Menü mit Hamburger-Button), Tabellen erhalten horizontales Scrolling (`overflow-x: auto`), Formulare laufen einspaltig.
 
 ---

@@ -8,6 +8,7 @@ use App\Enums\TicketType;
 use App\Enums\Urgency;
 use App\Models\ChangeDeploymentType;
 use App\Models\ServiceCatalogItem;
+use App\Models\ServiceCenter;
 
 /**
  * @var bool $isEdit
@@ -18,8 +19,10 @@ use App\Models\ServiceCatalogItem;
  * @var list<string> $categories
  * @var list<CustomFieldType> $customFieldTypes
  * @var list<ChangeDeploymentType> $deploymentTypes
+ * @var list<ServiceCenter> $serviceCenters
  */
 $deploymentTypes = $deploymentTypes ?? [];
+$serviceCenters = $serviceCenters ?? [];
 
 $currentType = $item?->templateType ?? $defaultType;
 $currentImpact = $item?->defaultImpact ?? Impact::LOW;
@@ -28,7 +31,7 @@ $actionUrl = $isEdit ? "/admin/templates/{$item->id}" : '/admin/templates';
 $initialSchemaJson = json_encode($item?->formSchema ?? [], JSON_UNESCAPED_UNICODE);
 $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPED_UNICODE);
 ?>
-<div class="card" style="max-width:960px;margin:0 auto;">
+<div class="card">
     <div class="card-header flex-between">
         <div>
             <h2><?= $isEdit ? 'Vorlage bearbeiten' : 'Neue Vorlage' ?></h2>

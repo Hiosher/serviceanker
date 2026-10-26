@@ -3,10 +3,15 @@
  * @var \App\DTOs\Csat\CsatConfigurationDto $config
  * @var \App\DTOs\SslSettingsDto $sslSettings
  * @var array<string, mixed>|null $systemHealth
+ * @var array<string, mixed>|null $maintenanceStatus
+ * @var array<string, \App\DTOs\ModuleStatusInfoDto> $moduleStatuses
+ * @var list<array<string, mixed>> $dashboardWidgets
  * @var string $activeTab
  */
 $cert = $sslSettings->certificateDetails;
 $health = $systemHealth ?? [];
+$moduleStatuses = $moduleStatuses ?? [];
+$dashboardWidgets = $dashboardWidgets ?? [];
 $maint = $maintenanceStatus ?? [
     'maintenance_active'    => false,
     'is_quiet'              => true,
@@ -23,7 +28,7 @@ $maint = $maintenanceStatus ?? [
     'checked_at'            => gmdate('d.m.Y H:i:s') . ' UTC',
 ];
 ?>
-<div class="card mb-lg" style="width:100%;max-width:1440px;margin:0 auto;">
+<div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
             <h2>Systemeinstellungen &amp; Sicherheit</h2>
@@ -176,7 +181,7 @@ $maint = $maintenanceStatus ?? [
         </div>
 
         <!-- 3. PHP-Erweiterungen & OPcache -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(400px, 1fr));gap:1.25rem;margin-bottom:1.25rem;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 360px), 1fr));gap:1.25rem;margin-bottom:1.25rem;">
             
             <!-- Erweiterungen -->
             <div class="card" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
@@ -888,7 +893,7 @@ $maint = $maintenanceStatus ?? [
         </div>
 
         <!-- 3. Vier-Säulen Ruhe-Checkliste -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(420px, 1fr));gap:1.25rem;margin-bottom:1rem;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 360px), 1fr));gap:1.25rem;margin-bottom:1rem;">
 
             <!-- Säule A: Hintergrund-Worker (8 CLI-Locks) -->
             <div class="card" style="border:1px solid var(--border-color,#e2e8f0);">
