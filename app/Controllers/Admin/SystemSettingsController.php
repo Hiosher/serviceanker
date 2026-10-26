@@ -430,13 +430,15 @@ final class SystemSettingsController
      */
     public function saveDashboardWidgets(Request $request): void
     {
-        $userId = (int) Session::get('user_id', 0);
-        $widgets = $this->moduleService->getDashboardWidgets();
+        $userId           = (int) Session::get('user_id', 0);
+        $widgets          = $this->moduleService->getDashboardWidgets();
+        $submittedWidgets = (array) $request->input('widgets', []);
 
         try {
             foreach ($widgets as $w) {
                 $key = $w['key'];
-                $isChecked = $request->input('widget_' . $key) !== null;
+                // Ein Widget gilt als aktiviert, wenn widgets[key] übermittelt wurde (Checkbox angewählt) oder widget_<key> vorhanden ist
+                $isChecked = isset($submittedWidgets[$key]) || $request->input('widget_' . $key) !== null;
                 $this->moduleService->setDashboardWidget(
                     widgetKey:   $key,
                     enabled:     $isChecked,

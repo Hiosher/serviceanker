@@ -5,11 +5,13 @@
  * @var array{total: int, open_incidents: int, open_requests: int, pending: int} $ticketStats
  * @var list<\App\Models\AuditLog> $recentAuditLogs
  * @var list<\App\Models\ServiceIncidentBroadcast> $activeBanners
+ * @var array{active_entitlements: int, assigned_positions: int} $irmStats
  */
-$user        = (array) \App\Core\Session::get('user', []);
-$permissions = (array) \App\Core\Session::get('permissions', []);
-$stats       = $ticketStats ?? ['total' => 0, 'open_incidents' => 0, 'open_requests' => 0, 'pending' => 0];
+$user          = (array) \App\Core\Session::get('user', []);
+$permissions   = (array) \App\Core\Session::get('permissions', []);
+$stats         = $ticketStats ?? ['total' => 0, 'open_incidents' => 0, 'open_requests' => 0, 'pending' => 0];
 $activeBanners = $activeBanners ?? [];
+$irmStats      = $irmStats ?? ['active_entitlements' => 0, 'assigned_positions' => 0];
 ?>
 
 <?php require dirname(__DIR__) . '/partials/broadcast_banner.php'; ?>
@@ -119,18 +121,27 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
         </div>
     <?php endif; ?>
 
-    <div class="card stat-card">
-        <div class="stat-label">Protokolleinträge</div>
-        <div class="stat-value"><?= e($auditLogCount) ?></div>
-        <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
-    </div>
-</div>
+    <?php if (is_dashboard_widget_visible('irm_stats')): ?>
+        <div class="card stat-card">
+            <div class="stat-label">Aktive Berechtigungen</div>
+            <div class="stat-value"><?= e((string)($irmStats['active_entitlements'] ?? 0)) ?></div>
+            <div class="stat-meta"><a href="/irm/my-access">Meine Berechtigungen &rarr;</a></div>
+        </div>
 
-    <div class="card stat-card">
-        <div class="stat-label">Protokolleinträge</div>
-        <div class="stat-value"><?= e($auditLogCount) ?></div>
-        <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
-    </div>
+        <div class="card stat-card">
+            <div class="stat-label">Zugewiesene Stellen</div>
+            <div class="stat-value"><?= e((string)($irmStats['assigned_positions'] ?? 0)) ?></div>
+            <div class="stat-meta"><a href="/irm/positions">Stellen anzeigen &rarr;</a></div>
+        </div>
+    <?php endif; ?>
+
+    <?php if (is_dashboard_widget_visible('audit_logs')): ?>
+        <div class="card stat-card">
+            <div class="stat-label">Protokolleinträge</div>
+            <div class="stat-value"><?= e($auditLogCount) ?></div>
+            <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
+        </div>
+    <?php endif; ?>
 </div>
 
 <div class="grid-two-col">

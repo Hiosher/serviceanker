@@ -395,6 +395,8 @@ class ModuleManagementService
             ipAddress:   $ip,
             userAgent:   $ua,
         ));
+
+        self::clearCache();
     }
 
     public function isDashboardWidgetVisible(string $widgetKey): bool

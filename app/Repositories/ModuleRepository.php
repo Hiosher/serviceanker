@@ -27,12 +27,29 @@ class ModuleRepository
     public function getModuleSetting(string $moduleKey): ?string
     {
         try {
-            $settingKey = 'module.' . $moduleKey . '.enabled';
+            $settingKey = str_contains($moduleKey, '.')
+                ? $moduleKey
+                : 'module.' . $moduleKey . '.enabled';
             $stmt = $this->pdo->prepare("SELECT `setting_value` FROM `system_settings` WHERE `setting_key` = :key LIMIT 1");
             $stmt->execute([':key' => $settingKey]);
 
             $val = $stmt->fetchColumn();
-            return ($val !== false && $val !== null) ? (string) $val : null;
+            if ($val !== false && $val !== null) {
+                return (string) $val;
+            }
+
+            // Fallback für Legacy-Format module.dashboard.<key>.enabled
+            if (str_starts_with($moduleKey, 'dashboard.')) {
+                $legacyKey = 'module.' . $moduleKey . '.enabled';
+                $stmtLegacy = $this->pdo->prepare("SELECT `setting_value` FROM `system_settings` WHERE `setting_key` = :key LIMIT 1");
+                $stmtLegacy->execute([':key' => $legacyKey]);
+                $valLegacy = $stmtLegacy->fetchColumn();
+                if ($valLegacy !== false && $valLegacy !== null) {
+                    return (string) $valLegacy;
+                }
+            }
+
+            return null;
         } catch (Throwable) {
             return null;
         }
@@ -63,7 +80,9 @@ class ModuleRepository
 
     public function setModuleSetting(string $moduleKey, bool $enabled, DateTimeImmutable $nowUtc): void
     {
-        $settingKey = 'module.' . $moduleKey . '.enabled';
+        $settingKey = str_contains($moduleKey, '.')
+            ? $moduleKey
+            : 'module.' . $moduleKey . '.enabled';
         $timestamp  = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
         $valStr     = $enabled ? '1' : '0';
 
@@ -81,6 +100,17 @@ class ModuleRepository
             ':created_at' => $timestamp,
             ':updated_at' => $timestamp,
         ]);
+
+        // Legacy-Key bereinigen falls vorhanden
+        if (str_starts_with($moduleKey, 'dashboard.')) {
+            try {
+                $legacyKey = 'module.' . $moduleKey . '.enabled';
+                $delStmt = $this->pdo->prepare("DELETE FROM `system_settings` WHERE `setting_key` = :key");
+                $delStmt->execute([':key' => $legacyKey]);
+            } catch (Throwable) {
+                // Ignore cleanup errors
+            }
+        }
     }
 
     public function insertRequest(RequestModuleStateChangeDto $dto, DateTimeImmutable $nowUtc): int

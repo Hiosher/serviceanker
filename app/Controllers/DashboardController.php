@@ -7,10 +7,15 @@ use App\Core\Request;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\AuditLogFilterDto;
+use App\Enums\IrmEntitlementStatus;
+use App\Enums\SystemModule;
+use App\Repositories\IrmRepository;
 use App\Services\AuditLoggerService;
 use App\Services\AuthService;
+use App\Services\ModuleManagementService;
 use App\Services\StatusPageService;
 use App\Services\TicketService;
+use Throwable;
 
 final readonly class DashboardController
 {
@@ -19,6 +24,8 @@ final readonly class DashboardController
         private AuditLoggerService $auditLoggerService,
         private TicketService $ticketService,
         private ?StatusPageService $statusPageService = null,
+        private ?IrmRepository $irmRepository = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     public function index(Request $request): void
@@ -34,6 +41,28 @@ final readonly class DashboardController
             ? $this->statusPageService->getActivePortalBanners()
             : [];
 
+        $irmStats = [
+            'active_entitlements' => 0,
+            'assigned_positions'  => 0,
+        ];
+
+        $moduleService = $this->moduleService ?? new ModuleManagementService();
+        if ($moduleService->isEnabled(SystemModule::IRM)) {
+            try {
+                $irmRepo = $this->irmRepository ?? new IrmRepository();
+                $entitlements = $irmRepo->findUserEntitlements($userId, IrmEntitlementStatus::ACTIVE);
+                $positions = $irmRepo->findUserPositions($userId, onlyActive: true);
+                $irmStats['active_entitlements'] = count($entitlements);
+                $irmStats['assigned_positions']  = count($positions);
+            } catch (Throwable) {
+                // Defensive Fallback falls IRM-Tabellen noch nicht initialisiert sind
+                $irmStats = [
+                    'active_entitlements' => 0,
+                    'assigned_positions'  => 0,
+                ];
+            }
+        }
+
         View::render('dashboard/index', [
             'pageTitle'       => 'Dashboard – ServiceAnker ITSM',
             'activeUserCount' => $this->authService->countActiveUsers(),
@@ -41,6 +70,7 @@ final readonly class DashboardController
             'ticketStats'     => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll),
             'recentAuditLogs' => $recentAuditLogs,
             'activeBanners'   => $activeBanners,
+            'irmStats'        => $irmStats,
         ]);
     }
 }
