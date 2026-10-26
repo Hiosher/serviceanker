@@ -121,9 +121,9 @@ Das Layout gliedert sich in zwei Hauptbereiche:
 * **Icons vor Hauptkategorien:**
   * Jeder oberste Hauptmenüpunkt bzw. jede aufklappbare Gruppe (`.nav-section`) erhält links ein zugehöriges SVG-Icon (z. B. `grid` für Übersicht, `ticket` für Tickets, `book-open` für Wissen, `shield` für IRM, `settings` für Administration).
   * Aktive Menüpunkte werden mit einer abgerundeten, kontraststarken Hervorhebung (Pill-Highlight in `--primary`) markiert.
-* **Einklappbarkeit (Collapsible Sidebar):**
-  * Die Sidebar ist optional über einen Toggle-Button auf eine schlanke Icon-Leiste (Icon-Rail, ca. 64px) reduzierbar.
-  * Bei reduzierter Sidebar werden Tooltips für Navigationsziele eingeblendet.
+* **Einklappbarkeit (Collapsible Sidebar / Icon-Rail):**
+  * Die Sidebar ist optional über den Toggle-Button im Kopfbereich der Sidebar auf eine schlanke Icon-Leiste (Icon-Rail, `72px`) reduzierbar.
+  * Bei reduzierter Sidebar werden die Text-Unterpunkte innerhalb der Leiste ausgeblendet; beim Hovern oder Klicken auf ein Kategorie-Icon öffnet sich rechts daneben ein schwebendes Flyout-Menü (`.sidebar-flyout`) mit dem Kategorienamen und allen zugehörigen Unterpunkten.
   * Zustand wird im Browser-LocalStorage gespeichert.
 
 ### 4.3 Spacing-Skala

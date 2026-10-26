@@ -349,11 +349,12 @@ body {
     flex-shrink: 0;
 }
 
-/* Collapsed Sidebar behavior */
+/* Collapsed Sidebar behavior (Icon-Rail + Flyout) */
 .layout-app.sidebar-collapsed .brand-text,
 .layout-app.sidebar-collapsed .nav-section-title > span:not(.nav-section-icon),
 .layout-app.sidebar-collapsed .nav-section-arrow,
-.layout-app.sidebar-collapsed .sidebar-footer {
+.layout-app.sidebar-collapsed .sidebar-footer,
+.layout-app.sidebar-collapsed .app-sidebar .nav-group-items {
     display: none;
 }
 
@@ -381,22 +382,87 @@ body {
 .layout-app.sidebar-collapsed .sidebar-nav {
     margin-right: 0;
     padding-right: 0;
+    gap: 0.45rem;
 }
 
 .layout-app.sidebar-collapsed .nav-group summary.nav-section {
     justify-content: center;
-    padding: 0.65rem 0;
+    padding: 0.7rem 0;
 }
 
-.layout-app.sidebar-collapsed .nav-group-items {
-    padding-left: 0;
+.layout-app.sidebar-collapsed .nav-group.has-active-link > summary.nav-section,
+.layout-app.sidebar-collapsed .nav-group.flyout-open > summary.nav-section {
+    background-color: rgba(37, 99, 235, 0.25);
+    color: #ffffff;
 }
 
-.layout-app.sidebar-collapsed .nav-link {
-    justify-content: center;
-    padding: 0.5rem 0;
-    font-size: 0.75rem;
-    text-align: center;
+.layout-app.sidebar-collapsed .nav-group.has-active-link > summary.nav-section .nav-section-icon,
+.layout-app.sidebar-collapsed .nav-group.flyout-open > summary.nav-section .nav-section-icon {
+    color: #ffffff;
+}
+
+/* Sidebar Flyout Popover */
+.sidebar-flyout {
+    position: fixed;
+    left: 78px;
+    top: 0;
+    z-index: 250;
+    min-width: 225px;
+    max-width: 280px;
+    background-color: var(--bg-sidebar);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: var(--radius);
+    padding: 0.5rem;
+    box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.5), 0 4px 12px -2px rgba(15, 23, 42, 0.35);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-6px);
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+}
+
+.sidebar-flyout::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+}
+
+.sidebar-flyout.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(0);
+    pointer-events: auto;
+}
+
+.sidebar-flyout-header {
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+    padding: 0.4rem 0.75rem 0.55rem;
+    margin-bottom: 0.3rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    white-space: nowrap;
+}
+
+.sidebar-flyout-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+}
+
+.sidebar-flyout .nav-link {
+    justify-content: flex-start;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.88rem;
+    text-align: left;
+    white-space: nowrap;
 }
 
 .app-main {
