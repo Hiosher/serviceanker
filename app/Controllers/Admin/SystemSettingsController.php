@@ -44,37 +44,79 @@ final class SystemSettingsController
 
     public function index(Request $request): void
     {
-        $userId            = (int) Session::get('user_id', 0);
-        $csatConfig        = $this->csatService?->getSettings() ?? new CsatConfigurationDto(
-            enabled: false,
-            triggerStatus: 'resolved',
-            surveyFrequencyDays: 30,
-            sampleRatePercent: 100,
-            commentMandatoryBelowStars: 3,
-            notificationEnabled: false,
-            anonymizeFeedback: false,
-        );
-        $sslSettings       = $this->sslService?->getSettings() ?? new \App\DTOs\SslSettingsDto(
-            forceHttps: false,
-            hstsEnabled: false,
-            hstsMaxAge: 31536000,
-            hstsSubdomains: false,
-            hstsPreload: false,
-            certificateDetails: null,
-        );
-        $systemHealth      = $this->systemHealthService->getSystemHealth();
-        $maintenanceStatus = $this->maintenanceService->getReadinessStatus($userId);
-        $activeTab         = (string) $request->query('tab', 'system');
-        $migrationService  = new \App\Services\DatabaseMigrationService();
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $csatConfig = $this->csatService?->getSettings() ?? new CsatConfigurationDto(
+                enabled: false,
+                tokenValidityDays: 7,
+                cooldownDays: 14,
+                defaultSampleRate: 100,
+            );
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der CSAT-Konfiguration: ' . $e->getMessage());
+            $csatConfig = new CsatConfigurationDto(
+                enabled: false,
+                tokenValidityDays: 7,
+                cooldownDays: 14,
+                defaultSampleRate: 100,
+            );
+        }
+
+        try {
+            $sslSettings = $this->sslService?->getSettings() ?? new \App\DTOs\SslSettingsDto(
+                forceHttps: false,
+                hstsEnabled: false,
+                hstsMaxAge: 31536000,
+                hstsIncludeSubdomains: false,
+                hstsPreload: false,
+                certificateDetails: null,
+            );
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der SSL-Einstellungen: ' . $e->getMessage());
+            $sslSettings = new \App\DTOs\SslSettingsDto(
+                forceHttps: false,
+                hstsEnabled: false,
+                hstsMaxAge: 31536000,
+                hstsIncludeSubdomains: false,
+                hstsPreload: false,
+                certificateDetails: null,
+            );
+        }
+
+        try {
+            $systemHealth = $this->systemHealthService->getSystemHealth();
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden des System-Health-Status: ' . $e->getMessage());
+            $systemHealth = [];
+        }
+
+        try {
+            $maintenanceStatus = $this->maintenanceService->getReadinessStatus($userId);
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden des Wartungsstatus: ' . $e->getMessage());
+            $maintenanceStatus = [];
+        }
+
+        $activeTab        = (string) $request->query('tab', 'system');
+        $migrationService = new \App\Services\DatabaseMigrationService();
 
         $techDocPath = dirname(__DIR__, 3) . '/docs/TECHNICAL_DOCUMENTATION.md';
         $techDocContent = file_exists($techDocPath) ? (string) file_get_contents($techDocPath) : '';
         $techDocHtml = \App\Core\MarkdownHelper::render($techDocContent);
 
-        $moduleStatuses         = $this->moduleService->getAllModuleStatuses();
-        $pendingModuleRequests  = $this->moduleService->getPendingRequests();
-        $moduleRequestsHistory  = $this->moduleService->getAllRequests(20);
-        $dashboardWidgets       = $this->moduleService->getDashboardWidgets();
+        try {
+            $moduleStatuses        = $this->moduleService->getAllModuleStatuses();
+            $pendingModuleRequests = $this->moduleService->getPendingRequests();
+            $moduleRequestsHistory = $this->moduleService->getAllRequests(20);
+            $dashboardWidgets      = $this->moduleService->getDashboardWidgets();
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der Modulkonfiguration: ' . $e->getMessage());
+            $moduleStatuses        = [];
+            $pendingModuleRequests = [];
+            $moduleRequestsHistory = [];
+            $dashboardWidgets      = [];
+        }
 
         $allowedTabs = ['system', 'modules', 'dashboard', 'maintenance', 'ssl', 'csat', 'database', 'documentation'];
 
@@ -339,10 +381,12 @@ final class SystemSettingsController
      */
     public function reviewModuleChange(Request $request): void
     {
-        $userId = (int) Session::get('user_id', 0);
+        $userId    = (int) Session::get('user_id', 0);
         $requestId = (int) $request->input('request_id', 0);
-        $action = (string) $request->input('action', '');
-        $comment = $request->input('comment') ? (string) $request->input('comment') : null;
+        $action    = (string) ($request->input('action') ?? $request->input('decision') ?? '');
+        $comment   = ($request->input('comment') !== null && $request->input('comment') !== '')
+            ? (string) $request->input('comment')
+            : (($request->input('review_note') !== null && $request->input('review_note') !== '') ? (string) $request->input('review_note') : null);
 
         $decision = match ($action) {
             'approve' => ModuleRequestStatus::APPROVED,

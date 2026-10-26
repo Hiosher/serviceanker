@@ -131,7 +131,18 @@ class ModuleManagementService
     {
         $statuses = [];
         foreach (SystemModule::cases() as $module) {
-            $statuses[$module->value] = $this->getModuleStatus($module);
+            try {
+                $statuses[$module->value] = $this->getModuleStatus($module);
+            } catch (Throwable) {
+                $statuses[$module->value] = new ModuleStatusInfoDto(
+                    module: $module,
+                    isEnabled: true,
+                    isEnvOverridden: false,
+                    envValue: null,
+                    dbValue: true,
+                    hasPendingRequest: false,
+                );
+            }
         }
         return $statuses;
     }
@@ -296,7 +307,7 @@ class ModuleManagementService
      */
     public function getPendingRequests(): array
     {
-        return $this->repository->getPendingRequests();
+        return $this->repository?->getPendingRequests() ?? [];
     }
 
     /**
@@ -304,7 +315,7 @@ class ModuleManagementService
      */
     public function getAllRequests(int $limit = 50): array
     {
-        return $this->repository->getAllRequests($limit);
+        return $this->repository?->getAllRequests($limit) ?? [];
     }
 
     /**

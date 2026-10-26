@@ -7,6 +7,9 @@ use App\Enums\SystemModule;
 
 final readonly class ModuleStatusInfoDto
 {
+    public bool $effectiveEnabled;
+    public bool $isPendingChange;
+
     public function __construct(
         public SystemModule $module,
         public bool $isEnabled,
@@ -17,5 +20,10 @@ final readonly class ModuleStatusInfoDto
         public ?int $pendingRequestId = null,
         public ?bool $pendingRequestedState = null,
         public ?string $pendingRequestedByName = null,
-    ) {}
+        ?bool $effectiveEnabled = null,
+        ?bool $isPendingChange = null,
+    ) {
+        $this->effectiveEnabled = $effectiveEnabled ?? $isEnabled;
+        $this->isPendingChange  = $isPendingChange ?? $hasPendingRequest;
+    }
 }

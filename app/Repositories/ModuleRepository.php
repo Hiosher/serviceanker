@@ -11,6 +11,7 @@ use App\Models\ModuleActivationRequest;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
+use Throwable;
 
 class ModuleRepository
 {
@@ -25,12 +26,16 @@ class ModuleRepository
 
     public function getModuleSetting(string $moduleKey): ?string
     {
-        $settingKey = 'module.' . $moduleKey . '.enabled';
-        $stmt = $this->pdo->prepare("SELECT `setting_value` FROM `system_settings` WHERE `setting_key` = :key LIMIT 1");
-        $stmt->execute([':key' => $settingKey]);
+        try {
+            $settingKey = 'module.' . $moduleKey . '.enabled';
+            $stmt = $this->pdo->prepare("SELECT `setting_value` FROM `system_settings` WHERE `setting_key` = :key LIMIT 1");
+            $stmt->execute([':key' => $settingKey]);
 
-        $val = $stmt->fetchColumn();
-        return ($val !== false && $val !== null) ? (string) $val : null;
+            $val = $stmt->fetchColumn();
+            return ($val !== false && $val !== null) ? (string) $val : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -38,18 +43,22 @@ class ModuleRepository
      */
     public function getAllModuleSettings(): array
     {
-        $stmt = $this->pdo->prepare("SELECT `setting_key`, `setting_value` FROM `system_settings` WHERE `setting_key` LIKE 'module.%.enabled'");
-        $stmt->execute();
+        try {
+            $stmt = $this->pdo->prepare("SELECT `setting_key`, `setting_value` FROM `system_settings` WHERE `setting_key` LIKE 'module.%.enabled'");
+            $stmt->execute();
 
-        $results = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $key = (string) $row['setting_key'];
-            // Key hat das Format module.<module_key>.enabled
-            if (preg_match('/^module\.(.+)\.enabled$/', $key, $m)) {
-                $results[$m[1]] = (string) ($row['setting_value'] ?? '');
+            $results = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $key = (string) $row['setting_key'];
+                // Key hat das Format module.<module_key>.enabled
+                if (preg_match('/^module\.(.+)\.enabled$/', $key, $m)) {
+                    $results[$m[1]] = (string) ($row['setting_value'] ?? '');
+                }
             }
+            return $results;
+        } catch (Throwable) {
+            return [];
         }
-        return $results;
     }
 
     public function setModuleSetting(string $moduleKey, bool $enabled, DateTimeImmutable $nowUtc): void
@@ -100,25 +109,33 @@ class ModuleRepository
 
     public function findRequestById(int $id): ?ModuleActivationRequest
     {
-        $stmt = $this->pdo->prepare($this->baseSelect() . " WHERE mar.`id` = :id LIMIT 1");
-        $stmt->execute([':id' => $id]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->pdo->prepare($this->baseSelect() . " WHERE mar.`id` = :id LIMIT 1");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? $this->hydrate($row) : null;
+            return $row ? $this->hydrate($row) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public function findPendingRequestForModule(string $moduleKey): ?ModuleActivationRequest
     {
-        $stmt = $this->pdo->prepare(
-            $this->baseSelect() . " WHERE mar.`module_key` = :module_key AND mar.`status` = :status ORDER BY mar.`id` DESC LIMIT 1"
-        );
-        $stmt->execute([
-            ':module_key' => $moduleKey,
-            ':status'     => ModuleRequestStatus::PENDING->value,
-        ]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->pdo->prepare(
+                $this->baseSelect() . " WHERE mar.`module_key` = :module_key AND mar.`status` = :status ORDER BY mar.`id` DESC LIMIT 1"
+            );
+            $stmt->execute([
+                ':module_key' => $moduleKey,
+                ':status'     => ModuleRequestStatus::PENDING->value,
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? $this->hydrate($row) : null;
+            return $row ? $this->hydrate($row) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -126,16 +143,20 @@ class ModuleRepository
      */
     public function getPendingRequests(): array
     {
-        $stmt = $this->pdo->prepare(
-            $this->baseSelect() . " WHERE mar.`status` = :status ORDER BY mar.`created_at` ASC"
-        );
-        $stmt->execute([':status' => ModuleRequestStatus::PENDING->value]);
+        try {
+            $stmt = $this->pdo->prepare(
+                $this->baseSelect() . " WHERE mar.`status` = :status ORDER BY mar.`created_at` ASC"
+            );
+            $stmt->execute([':status' => ModuleRequestStatus::PENDING->value]);
 
-        $results = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $results[] = $this->hydrate($row);
+            $results = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $results[] = $this->hydrate($row);
+            }
+            return $results;
+        } catch (Throwable) {
+            return [];
         }
-        return $results;
     }
 
     /**
@@ -143,17 +164,21 @@ class ModuleRepository
      */
     public function getAllRequests(int $limit = 50): array
     {
-        $stmt = $this->pdo->prepare(
-            $this->baseSelect() . " ORDER BY mar.`id` DESC LIMIT :limit"
-        );
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
-        $stmt->execute();
+        try {
+            $stmt = $this->pdo->prepare(
+                $this->baseSelect() . " ORDER BY mar.`id` DESC LIMIT :limit"
+            );
+            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $stmt->execute();
 
-        $results = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $results[] = $this->hydrate($row);
+            $results = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $results[] = $this->hydrate($row);
+            }
+            return $results;
+        } catch (Throwable) {
+            return [];
         }
-        return $results;
     }
 
     public function updateRequestDecision(

@@ -564,9 +564,9 @@ $maint = $maintenanceStatus ?? [
                 <?php foreach ($moduleStatuses as $item): ?>
                     <?php
                     $mEnum = $item->module;
-                    $isActive = $item->effectiveEnabled;
+                    $isActive = $item->effectiveEnabled ?? $item->isEnabled;
                     $isLocked = $item->isEnvOverridden;
-                    $isPending = $item->isPendingChange;
+                    $isPending = $item->isPendingChange ?? $item->hasPendingRequest;
                     ?>
                     <div class="card" style="border:1px solid <?= $isActive ? 'var(--border-color,#e2e8f0)' : '#fecaca' ?>;background:<?= $isActive ? '#ffffff' : '#fef2f2' ?>;border-radius:8px;padding:1.25rem;">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;">
@@ -706,7 +706,7 @@ $maint = $maintenanceStatus ?? [
                                     </td>
                                     <td><?= $h->reviewedByUserId ? 'Benutzer #' . e((string)$h->reviewedByUserId) : '&ndash;' ?></td>
                                     <td class="text-mono"><?= $h->reviewedAt ? e($h->reviewedAt->format('d.m.Y H:i')) : '&ndash;' ?></td>
-                                    <td style="max-width:180px;"><?= $h->reviewNote ? e($h->reviewNote) : '&ndash;' ?></td>
+                                    <td style="max-width:180px;"><?= ($h->reviewComment ?? $h->reviewNote) ? e($h->reviewComment ?? $h->reviewNote) : '&ndash;' ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

@@ -88,6 +88,7 @@ if (file_exists($routesFile)) {
 try {
     $router->dispatch($request);
 } catch (Throwable $e) {
+    error_log('[500 Internal Error] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString());
     $msg = $isDebug ? $e->getMessage() : 'Ein interner Systemfehler ist aufgetreten.';
     Response::abort($request, 500, $msg);
 }

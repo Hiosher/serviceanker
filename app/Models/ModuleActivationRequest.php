@@ -9,6 +9,8 @@ use DateTimeImmutable;
 
 final readonly class ModuleActivationRequest
 {
+    public ?string $reviewNote;
+
     public function __construct(
         public int $id,
         public SystemModule $module,
@@ -23,5 +25,8 @@ final readonly class ModuleActivationRequest
         public DateTimeImmutable $updatedAt,
         public ?string $requesterName = null,
         public ?string $reviewerName = null,
-    ) {}
+        ?string $reviewNote = null,
+    ) {
+        $this->reviewNote = $reviewNote ?? $reviewComment;
+    }
 }
