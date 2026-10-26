@@ -129,9 +129,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **Change-Deployment-Typen** | `/admin/deployment-types` | `DeploymentTypeController` | `can:system.settings` |
-| **E-Mail-Konten & Postfächer** | `/admin/mail-accounts` | `MailAccountController` | `can:system.settings` |
-| **E-Mail-Verwaltung & Dispatch** | `/admin/mail-settings` | `MailAdministrationController` | `can:system.settings` |
-| **Postfach-Monitor & Logs** | `/admin/mail-monitor` | `MailMonitorController` | `can:system.settings` |
+| **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
 | **LLM & KI-Konfiguration** | `/admin/llm` | `LlmController` | `can:system.settings` |
 | **CSAT-Zufriedenheit** | `/admin/csat`, `/admin/csat/settings` | `CsatController` | `can:csat.view` / `can:system.settings` |
@@ -424,11 +422,18 @@ Nach der Notfall-Implementierung wechselt der Change in die Phase `review`. Hier
 
 ## 10. E-Mail- & Postfach-Administration
 
+Die E-Mail-Funktionen sind in der Sidebar unter **Administration → E-Mail** (`/admin/mail`) in einer zentralen Tab-Ansicht analog zu den Systemeinstellungen zusammengefasst:
+* **Übersicht:** Kennzahlen zu Queue, Fehlern und 24h-Durchsatz sowie Schnellzugriffe.
+* **Postfächer:** Verwaltung und Anbindung von Microsoft Graph- und IMAP/SMTP-Konten (`MailAccountController`).
+* **Service-Center:** Matrix zur Zuordnung von Eingangs- und Ausgangspostfächern, Absendernamen und E-Mail-Signaturen je Service-Center.
+* **Warteschlange & Ingest:** Asynchrone SMTP-Queue überwachen, Batch-Retry für fehlgeschlagene E-Mails und Audit-Logs eingehender E-Mails (`MailMonitorController`).
+* **Einstellungen:** Globale Schleifenschutz-Parameter, Rate-Limits, Dateianhangsbeschränkungen und Fallback-Absender (`MailAdministrationController`).
+
 ### 10.1 IMAP- & POP3-Postfächer anbinden
-Unter **Administration → E-Mail-Konten** (`/admin/mail-accounts`) richten Sie Postfächer für den automatischen Ticket-Import ein:
+Im Tab **Postfächer** (`/admin/mail?tab=accounts`) richten Sie Postfächer für den automatischen Ticket-Import ein:
 * Serveradresse, Port (993 für IMAP-SSL), Verschlüsselung und Zugangsdaten.
 * Zugeordnetes Service-Center und Standard-Priorität für importierte E-Mails.
-* Postfach-Polling wird durch den CLI-Worker `cron_mail_ingest.php` gesteuert.
+* Postfach-Polling wird durch den CLI-Worker `cron_mail_ingest.php` gesteuert (oder manuell über die Schaltfläche *„Abrufen“* ausgelöst).
 
 ### 10.2 Microsoft 365 / MS Graph API (OAuth2)
 Für moderne Cloud-Postfächer ohne unsicheres Basic-Auth:
@@ -441,13 +446,13 @@ Für moderne Cloud-Postfächer ohne unsicheres Basic-Auth:
    * **Client Secret:** Im Azure Portal generierter geheimer Schlüssel (wird mit AES-256-GCM verschlüsselt gespeichert).
 
 ### 10.3 Postfach-Monitor, Ingest-Logs & Fehlerbehebung
-Unter **Administration → Postfach-Monitor** (`/admin/mail-monitor`) sehen Sie:
-* Verbindungsstatus aller Postfächer in Echtzeit.
-* Protokoll importierter E-Mails mit Ticket-Zuordnung.
-* Fehlerprotokoll bei unzustellbaren E-Mails oder Parsing-Problemen.
+Im Tab **Warteschlange & Ingest** (`/admin/mail?tab=queue`) sehen Sie:
+* Verbindungsstatus aller Postfächer und ausstehende Versandaufträge in Echtzeit.
+* Fehlerhafte E-Mails können einzeln oder per Batch (*„Alle Fehlerhaften wiederholen“*) erneut eingereiht werden.
+* Protokoll importierter E-Mails mit Ticket-Zuordnung sowie Möglichkeit zur Freigabe unterdrückter E-Mails als Ticket.
 
 ### 10.4 SMTP-Versand & E-Mail-Templates
-* Unter `/admin/mail-settings` verwalten Sie globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) sowie Benachrichtigungsvorlagen.
+* Im Tab **Einstellungen** (`/admin/mail?tab=settings`) verwalten Sie globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) sowie systemweite Disclaimer.
 * Ausgehende E-Mails werden asynchron über die `mail_queue` durch `cron_mail_queue.php` versendet.
 
 ---

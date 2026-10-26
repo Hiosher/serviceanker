@@ -10,7 +10,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
 
 <div class="container-fluid" style="padding: 1.5rem 0; max-width: 900px; margin: 0 auto;">
     <div style="margin-bottom: 1.5rem;">
-        <a href="/admin/mail/center-profiles" class="text-muted" style="text-decoration: none;">&larr; Zurück</a>
+        <a href="/admin/mail?tab=center-profiles" class="text-muted" style="text-decoration: none;">&larr; Zurück</a>
         <h2 style="margin: 8px 0 4px 0;">Profil: <?= e($center->name) ?></h2>
     </div>
 
@@ -118,7 +118,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
-            <a href="/admin/mail/center-profiles" class="btn btn-secondary">Abbrechen</a>
+            <a href="/admin/mail?tab=center-profiles" class="btn btn-secondary">Abbrechen</a>
             <button type="submit" class="btn btn-primary">Speichern</button>
         </div>
     </form>

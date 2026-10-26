@@ -265,14 +265,8 @@ $isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
                     <?php if (\App\Core\Session::hasPermission('ldap.view') || \App\Core\Session::hasPermission('ldap.manage')): ?>
                         <a href="/admin/ldap" class="nav-link <?= str_starts_with($currentPath, '/admin/ldap') ? 'active' : '' ?>">Verzeichnisdienst</a>
                     <?php endif; ?>
-                    <?php if ($isTicketingEnabled && (\App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage'))): ?>
-                        <a href="/admin/mail-accounts" class="nav-link <?= str_starts_with($currentPath, '/admin/mail-accounts') ? 'active' : '' ?>">E-Mail-Postfächer</a>
-                    <?php endif; ?>
-                    <?php if ($isTicketingEnabled && \App\Core\Session::hasPermission('mail.manage')): ?>
-                        <a href="/admin/mail" class="nav-link <?= $currentPath === '/admin/mail' || str_starts_with($currentPath, '/admin/mail/center-profiles') || str_starts_with($currentPath, '/admin/mail/settings') ? 'active' : '' ?>">E-Mail-Verwaltung</a>
-                    <?php endif; ?>
-                    <?php if ($isTicketingEnabled && \App\Core\Session::hasPermission('mail_monitor.view')): ?>
-                        <a href="/admin/mail/monitor" class="nav-link <?= str_starts_with($currentPath, '/admin/mail/monitor') ? 'active' : '' ?>">E-Mail-Warteschlange</a>
+                    <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('mail.manage') || \App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage') || \App\Core\Session::hasPermission('mail_monitor.view'))): ?>
+                        <a href="/admin/mail" class="nav-link <?= str_starts_with($currentPath, '/admin/mail') || str_starts_with($currentPath, '/admin/mail-accounts') ? 'active' : '' ?>">E-Mail</a>
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
                         <a href="/admin/services" class="nav-link <?= str_starts_with($currentPath, '/admin/services') ? 'active' : '' ?>">Status &amp; Wartung</a>

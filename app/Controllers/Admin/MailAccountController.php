@@ -25,14 +25,19 @@ final readonly class MailAccountController
 
     public function index(Request $request): void
     {
-        $accounts       = $this->mailAccountService->getAllAccounts();
-        $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
+        if ($request->has('legacy')) {
+            $accounts       = $this->mailAccountService->getAllAccounts();
+            $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
 
-        View::render('admin/mail_accounts/index', [
-            'pageTitle'      => 'E-Mail-Postfächer & Microsoft Graph – ServiceAnker',
-            'accounts'       => $accounts,
-            'serviceCenters' => $serviceCenters,
-        ]);
+            View::render('admin/mail_accounts/index', [
+                'pageTitle'      => 'E-Mail-Postfächer & Microsoft Graph – ServiceAnker',
+                'accounts'       => $accounts,
+                'serviceCenters' => $serviceCenters,
+            ]);
+            return;
+        }
+
+        Response::redirect('/admin/mail?tab=accounts');
     }
 
     public function create(Request $request): void
@@ -62,7 +67,7 @@ final readonly class MailAccountController
             );
 
             Session::flash('success', "E-Mail-Postfach '{$dto->name}' wurde erfolgreich eingerichtet.");
-            Response::redirect('/admin/mail-accounts');
+            Response::redirect('/admin/mail?tab=accounts');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/mail-accounts/create');
@@ -108,7 +113,7 @@ final readonly class MailAccountController
             );
 
             Session::flash('success', "E-Mail-Postfach '{$dto->name}' wurde erfolgreich aktualisiert.");
-            Response::redirect('/admin/mail-accounts');
+            Response::redirect('/admin/mail?tab=accounts');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/mail-accounts/{$id}/edit");
@@ -133,7 +138,7 @@ final readonly class MailAccountController
             Session::flash('error', 'Fehler beim Ändern des Status: ' . $e->getMessage());
         }
 
-        Response::redirect('/admin/mail-accounts');
+        Response::redirect('/admin/mail?tab=accounts');
     }
 
     public function delete(Request $request): void
@@ -150,7 +155,7 @@ final readonly class MailAccountController
             Session::flash('error', 'Fehler beim Löschen des Postfachs: ' . $e->getMessage());
         }
 
-        Response::redirect('/admin/mail-accounts');
+        Response::redirect('/admin/mail?tab=accounts');
     }
 
     private function extractDtoFromRequest(Request $request): SaveMailAccountDto

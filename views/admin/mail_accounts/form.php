@@ -14,7 +14,7 @@ $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH
         <div>
             <h2 style="margin: 0;"><?= $isEdit ? 'Postfach bearbeiten' : 'Neues Postfach' ?></h2>
         </div>
-        <a href="/admin/mail-accounts" class="btn btn-outline">&larr; Zurück</a>
+        <a href="/admin/mail?tab=accounts" class="btn btn-outline">&larr; Zurück</a>
     </div>
 
     <!-- Alert / Feedback Area -->
@@ -276,7 +276,7 @@ $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 2rem;">
-            <a href="/admin/mail-accounts" class="btn btn-outline">Abbrechen</a>
+            <a href="/admin/mail?tab=accounts" class="btn btn-outline">Abbrechen</a>
             <button type="submit" class="btn btn-primary">
                 <?= $isEdit ? 'Speichern' : 'Postfach anlegen' ?>
             </button>

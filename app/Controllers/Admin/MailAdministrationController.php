@@ -28,39 +28,140 @@ final readonly class MailAdministrationController
 
     public function index(Request $request): void
     {
-        $stats          = $this->mailMonitorService->getStats();
+        $userId   = (int) (Session::get('user_id') ?? 1);
+        $userRole = (string) (Session::get('role_slug') ?? 'agent');
+
+        $canManageMail     = Session::hasPermission('mail.manage') && $userRole !== 'revisor';
+        $canManageAccounts = Session::hasPermission('mail_account.manage') && $userRole !== 'revisor';
+        $canViewAccounts   = Session::hasPermission('mail_account.view') || $canManageAccounts || $userRole === 'admin';
+        $canViewMonitor    = Session::hasPermission('mail_monitor.view') || $userRole === 'admin';
+        $canManageQueue    = Session::hasPermission('mail_queue.manage') && $userRole !== 'revisor';
+
+        // Bestimme Default-Tab basierend auf Berechtigungen
+        $defaultTab = 'overview';
+        if (!$canViewMonitor && !$canManageMail && $canViewAccounts) {
+            $defaultTab = 'accounts';
+        }
+
+        $activeTab = (string) $request->input('tab', $defaultTab);
+        if ($activeTab === 'ingest') {
+            $activeTab = 'queue';
+            $queueSubtab = 'ingest';
+        } else {
+            $queueSubtab = (string) $request->input('subtab', 'queue');
+            if ($queueSubtab !== 'ingest') {
+                $queueSubtab = 'queue';
+            }
+        }
+
+        $validTabs = ['overview', 'accounts', 'center-profiles', 'queue', 'settings'];
+        if (!in_array($activeTab, $validTabs, true)) {
+            $activeTab = $defaultTab;
+        }
+
+        // Filter & Scoping für Queue/Ingest
+        $rawStatus          = (string) $request->input('status', '');
+        $actionTaken        = (string) $request->input('action', '');
+        $search             = trim((string) $request->input('search', '')) ?: null;
+        $page               = max(1, (int) $request->input('page', 1));
+        $serviceCenterIdRaw = $request->input('service_center_id');
+        $serviceCenterId    = ($serviceCenterIdRaw !== null && $serviceCenterIdRaw !== '') ? (int) $serviceCenterIdRaw : null;
+
+        $allowedCenters = $this->serviceCenterRepository->findAll();
+        if ($userRole === 'teamlead') {
+            $userCenters = $this->serviceCenterRepository->findCentersForUser($userId);
+            if (!empty($userCenters)) {
+                $allowedCenterIds = array_map(static fn($c) => $c->id, $userCenters);
+                if ($serviceCenterId === null || !in_array($serviceCenterId, $allowedCenterIds, true)) {
+                    $serviceCenterId = $userCenters[0]->id;
+                }
+                $allowedCenters = $userCenters;
+            }
+        }
+
+        $statusEnum = null;
+        if ($rawStatus !== '') {
+            $statusEnum = \App\Enums\MailQueueStatus::tryFrom($rawStatus);
+        }
+
+        $stats          = $this->mailMonitorService->getStats($serviceCenterId);
         $accounts       = $this->mailAccountRepository->findAll();
         $serviceCenters = $this->serviceCenterRepository->findAll();
         $centerProfiles = $this->mailAdminService->getAllCenterProfiles();
         $globalSettings = $this->mailAdminService->getGlobalSettings();
-
-        View::render('admin/mail/index', [
-            'pageTitle'      => 'Zentrale Mail-Administration – ServiceAnker',
-            'stats'          => $stats,
-            'accounts'       => $accounts,
-            'serviceCenters' => $serviceCenters,
-            'centerProfiles' => $centerProfiles,
-            'globalSettings' => $globalSettings,
-        ]);
-    }
-
-    public function centerProfiles(Request $request): void
-    {
-        $serviceCenters = $this->serviceCenterRepository->findAll();
-        $centerProfiles = $this->mailAdminService->getAllCenterProfiles();
-        $accounts       = $this->mailAccountRepository->findAll();
 
         $profilesByCenterId = [];
         foreach ($centerProfiles as $cp) {
             $profilesByCenterId[$cp->serviceCenterId] = $cp;
         }
 
-        View::render('admin/mail/center_profiles', [
-            'pageTitle'          => 'Service-Center Postfach-Matrix – ServiceAnker',
-            'serviceCenters'     => $serviceCenters,
-            'profilesByCenterId' => $profilesByCenterId,
+        $offset = ($page - 1) * 25;
+        $queueItems = [];
+        $ingestLogs = [];
+        $totalItems = 0;
+
+        if ($queueSubtab === 'ingest') {
+            $ingestLogs = $this->mailMonitorService->getIngestLogs(
+                actionTaken:     $actionTaken !== '' ? $actionTaken : null,
+                serviceCenterId: $serviceCenterId,
+                search:          $search,
+                limit:           25,
+                offset:          $offset,
+            );
+            $totalItems = $this->mailMonitorService->countIngestLogs(
+                actionTaken:     $actionTaken !== '' ? $actionTaken : null,
+                serviceCenterId: $serviceCenterId,
+                search:          $search,
+            );
+        } else {
+            $queueItems = $this->mailMonitorService->getQueueItems(
+                status:          $statusEnum,
+                serviceCenterId: $serviceCenterId,
+                search:          $search,
+                limit:           25,
+                offset:          $offset,
+            );
+            $totalItems = $this->mailMonitorService->countQueueItems(
+                status:          $statusEnum,
+                serviceCenterId: $serviceCenterId,
+                search:          $search,
+            );
+        }
+
+        $totalPages = max(1, (int) ceil($totalItems / 25));
+
+        View::render('admin/mail/index', [
+            'pageTitle'          => 'Zentrale E-Mail-Administration – ServiceAnker',
+            'activeTab'          => $activeTab,
+            'queueSubtab'        => $queueSubtab,
+            'stats'              => $stats,
             'accounts'           => $accounts,
+            'serviceCenters'     => $serviceCenters,
+            'centerProfiles'     => $centerProfiles,
+            'profilesByCenterId' => $profilesByCenterId,
+            'globalSettings'     => $globalSettings,
+            'queueItems'         => $queueItems,
+            'ingestLogs'         => $ingestLogs,
+            'allowedCenters'     => $allowedCenters,
+            'serviceCenterId'    => $serviceCenterId,
+            'rawStatus'          => $rawStatus,
+            'actionTaken'        => $actionTaken,
+            'search'             => $search,
+            'page'               => $page,
+            'totalPages'         => $totalPages,
+            'totalItems'         => $totalItems,
+            'userRole'           => $userRole,
+            'canManageMail'      => $canManageMail,
+            'canManageAccounts'  => $canManageAccounts,
+            'canViewAccounts'    => $canViewAccounts,
+            'canViewMonitor'     => $canViewMonitor,
+            'canManageQueue'     => $canManageQueue,
         ]);
+    }
+
+    public function centerProfiles(Request $request): void
+    {
+        Response::redirect('/admin/mail?tab=center-profiles');
     }
 
     public function editCenterProfile(Request $request): void
@@ -114,7 +215,7 @@ final readonly class MailAdministrationController
         try {
             $this->mailAdminService->saveCenterProfile($dto, $userId, $ipAddress, $userAgent);
             Session::flash('success', "Das E-Mail-Profil für Service-Center '{$center->name}' wurde erfolgreich gespeichert.");
-            Response::redirect('/admin/mail/center-profiles');
+            Response::redirect('/admin/mail?tab=center-profiles');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/mail/center-profiles/{$centerId}/edit");
@@ -126,12 +227,7 @@ final readonly class MailAdministrationController
 
     public function settings(Request $request): void
     {
-        $settings = $this->mailAdminService->getGlobalSettings();
-
-        View::render('admin/mail/settings', [
-            'pageTitle' => 'Allgemeine Mailing-Einstellungen – ServiceAnker',
-            'settings'  => $settings,
-        ]);
+        Response::redirect('/admin/mail?tab=settings');
     }
 
     public function saveSettings(Request $request): void
@@ -155,13 +251,13 @@ final readonly class MailAdministrationController
         try {
             $this->mailAdminService->saveGlobalSettings($dto, $userId, $ipAddress, $userAgent);
             Session::flash('success', 'Die globalen Mailing-Einstellungen wurden erfolgreich aktualisiert.');
-            Response::redirect('/admin/mail/settings');
+            Response::redirect('/admin/mail?tab=settings');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/admin/mail/settings');
+            Response::redirect('/admin/mail?tab=settings');
         } catch (Throwable $e) {
             Session::flash('error', 'Fehler beim Speichern der Einstellungen: ' . $e->getMessage());
-            Response::redirect('/admin/mail/settings');
+            Response::redirect('/admin/mail?tab=settings');
         }
     }
 }

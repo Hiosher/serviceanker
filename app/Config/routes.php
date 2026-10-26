@@ -236,7 +236,7 @@ $router->post('/api/admin/mail-accounts/{id}/send-test', [\App\Controllers\Api\M
 $router->post('/api/admin/mail-accounts/{id}/poll-now', [\App\Controllers\Api\MailAccountApiController::class, 'pollNow'], [AuthMiddleware::class, 'can:mail_account.manage']);
 
 // F-006: Zentrale Mail-Administration & Service-Center-Postfachverwaltung
-$router->get('/admin/mail', [\App\Controllers\Admin\MailAdministrationController::class, 'index'], [AuthMiddleware::class, 'can:mail_monitor.view']);
+$router->get('/admin/mail', [\App\Controllers\Admin\MailAdministrationController::class, 'index'], [AuthMiddleware::class, 'can:mail.manage,mail_account.view,mail_account.manage,mail_monitor.view']);
 $router->get('/admin/mail/center-profiles', [\App\Controllers\Admin\MailAdministrationController::class, 'centerProfiles'], [AuthMiddleware::class, 'can:mail.manage']);
 $router->get('/admin/mail/center-profiles/{id}/edit', [\App\Controllers\Admin\MailAdministrationController::class, 'editCenterProfile'], [AuthMiddleware::class, 'can:mail.manage']);
 $router->post('/admin/mail/center-profiles/{id}', [\App\Controllers\Admin\MailAdministrationController::class, 'saveCenterProfile'], [AuthMiddleware::class, 'can:mail.manage']);
