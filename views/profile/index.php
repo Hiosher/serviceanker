@@ -3,7 +3,7 @@
  * @var \App\Models\User $user
  */
 ?>
-<div class="card" style="max-width: 800px; margin: 0 auto 1.5rem auto;">
+<div class="card mb-lg">
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem;">
         <div>
             <h2>Mein Profil</h2>

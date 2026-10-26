@@ -21,7 +21,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
     ];
 }, $allEntitlements ?? [])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
-<div class="card" style="max-width: 820px; margin: 0 auto;">
+<div class="card">
     <div class="card-header">
         <h2>Berechtigung anfordern (Service-Katalog)</h2>
     </div>

@@ -8,7 +8,7 @@
     <a href="/admin/users" class="btn btn-sm btn-outline">&larr; Zurück</a>
 </div>
 
-<div class="card" style="max-width: 800px; margin: 0 auto;">
+<div class="card">
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem;">
         <div>
             <h2>Benutzer bearbeiten: <?= e($user->fullName()) ?></h2>

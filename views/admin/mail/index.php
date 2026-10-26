@@ -31,7 +31,7 @@ declare(strict_types=1);
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 
-<div class="card mb-lg" style="width:100%;max-width:1440px;margin:0 auto;">
+<div class="card mb-lg" style="width:100%;">
     <!-- Kopfbereich analog Systemeinstellungen -->
     <div class="card-header flex-between" style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border-color,#e2e8f0);flex-wrap:wrap;gap:1rem;">
         <div>

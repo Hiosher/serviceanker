@@ -17,7 +17,7 @@ $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNIC
     <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">&larr; Zurück zur Übersicht</a>
 </div>
 
-<div class="card" style="max-width: 900px; margin: 0 auto;">
+<div class="card">
     <div class="card-header flex-between">
         <div>
             <h3>Zusatzfelder konfigurieren</h3>

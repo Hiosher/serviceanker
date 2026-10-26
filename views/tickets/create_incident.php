@@ -1,18 +1,23 @@
 <?php
-/**
- * @var list<\App\Enums\Impact> $impacts
- * @var list<\App\Enums\Urgency> $urgencies
- * @var list<string> $categories
- * @var list<\App\Models\ServiceCatalogItem> $templates
- * @var list<\App\Models\ServiceCenter> $serviceCenters
- */
 use App\Enums\Impact;
 use App\Enums\Urgency;
 
+/**
+ * @var list<Impact> $impacts
+ * @var list<Urgency> $urgencies
+ * @var list<string> $categories
+ * @var list<\App\Models\ServiceCatalogItem> $templates
+ * @var list<\App\Models\ServiceCenter> $serviceCenters
+ * @var \App\Models\ConfigurationItem|null $selectedCi
+ * @var string|null $initialTitle
+ * @var string|null $initialDescription
+ */
+
 $templates = $templates ?? [];
 $serviceCenters = $serviceCenters ?? [];
+$selectedCi = $selectedCi ?? null;
 ?>
-<div class="card" style="max-width:860px;">
+<div class="card">
     <div class="card-header flex-between">
         <div>
             <h2>Störung melden</h2>
@@ -25,7 +30,7 @@ $serviceCenters = $serviceCenters ?? [];
     <form method="post" action="/tickets/incident" enctype="multipart/form-data" class="form-stack">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-        <?php if (!empty($selectedCi)): ?>
+        <?php if ($selectedCi !== null): ?>
             <input type="hidden" name="ci_id" value="<?= e($selectedCi->id) ?>">
             <div class="alert alert-info flex-between mb-3" style="background:#f0f9ff;border:1px solid #bae6fd;padding:0.75rem 1rem;border-radius:6px;">
                 <div>

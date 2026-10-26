@@ -19,7 +19,7 @@
     </div>
 </div>
 
-<div class="card shadow-sm p-4" style="max-width: 1100px; margin: 0 auto; background: #ffffff;">
+<div class="card shadow-sm p-4" style="background: #ffffff;">
     <div class="card-header border-bottom pb-3 mb-4 d-flex justify-content-between align-items-center">
         <div>
             <span class="badge badge-info mb-2">System-Architektur &amp; Spezifikationen</span>

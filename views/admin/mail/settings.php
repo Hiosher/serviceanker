@@ -6,7 +6,7 @@
 $csrfToken = \App\Core\Session::get('csrf_token', '');
 ?>
 
-<div class="container-fluid" style="padding: 1.5rem 0; max-width: 900px; margin: 0 auto;">
+<div class="container-fluid" style="padding: 1.5rem 0;">
     <div style="margin-bottom: 1.5rem;">
         <a href="/admin/mail" class="text-muted" style="text-decoration: none;">&larr; Zurück</a>
         <h2 style="margin: 8px 0 4px 0;">E-Mail-Einstellungen</h2>

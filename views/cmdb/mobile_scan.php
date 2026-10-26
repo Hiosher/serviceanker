@@ -5,7 +5,7 @@
  * @var list<\App\Enums\CiStatus> $ciStatuses
  */
 ?>
-<div class="container" style="max-width: 640px; margin: 0 auto; padding: 0.5rem;">
+<div class="container" style="width: 100%; padding: 0.5rem;">
     <!-- Header -->
     <div class="mb-3 d-flex justify-content-between align-items-center">
         <div>

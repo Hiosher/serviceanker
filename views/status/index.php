@@ -7,7 +7,7 @@
  * @var bool $isLoggedIn
  */
 ?>
-<div class="status-page-container" style="max-width:960px;margin:0 auto;padding:1.5rem 0;">
+<div class="status-page-container" style="width:100%;padding:1.5rem 0;">
     <!-- Status-Header mit Gesamtbetriebszustand -->
     <header class="status-header card mb-lg" style="text-align:center;padding:2rem;">
         <div style="font-size:2.5rem;margin-bottom:0.5rem;">

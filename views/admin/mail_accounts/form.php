@@ -9,7 +9,7 @@ $actionUrl = $isEdit ? "/admin/mail-accounts/{$account->id}" : '/admin/mail-acco
 $providerType = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH;
 ?>
 
-<div class="container-fluid" style="padding: 1.5rem 0; max-width: 900px; margin: 0 auto;">
+<div class="container-fluid" style="padding: 1.5rem 0;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
         <div>
             <h2 style="margin: 0;"><?= $isEdit ? 'Postfach bearbeiten' : 'Neues Postfach' ?></h2>

@@ -21,7 +21,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 ?>
 <?php if ($canUseDeflection && is_dashboard_widget_visible('smart_search')): ?>
 <section class="card smart-search-card mb-lg" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;padding:2rem 2.5rem;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1),0 8px 10px -6px rgba(0,0,0,0.1);">
-    <div style="max-width:760px;margin:0 auto;text-align:center;">
+    <div style="width:100%;margin:0 auto;text-align:center;">
         <h1 style="font-size:1.75rem;font-weight:700;margin-bottom:0.5rem;color:#f8fafc;">
             Wie können wir Ihnen heute helfen?
         </h1>

@@ -18,7 +18,7 @@ $ciAttributes = $ci->attributes ?? [];
     <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">&larr; Zurück zum CI</a>
 </div>
 
-<div class="card" style="max-width: 800px; margin: 0 auto;">
+<div class="card">
     <div class="card-header">
         <h2>Configuration Item bearbeiten: <?= e($ci->name) ?></h2>
         <div class="text-muted font-monospace"><?= e($ci->ciNumber) ?></div>

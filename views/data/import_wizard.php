@@ -24,7 +24,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
 
         <?php if ($preview === null): ?>
             <!-- SCHRITT 1: UPLOAD & VORLAGE WÄHLEN -->
-            <form method="post" action="/data/import/preview" enctype="multipart/form-data" class="form" style="max-width:800px;">
+            <form method="post" action="/data/import/preview" enctype="multipart/form-data" class="form">
                 <?= \App\Core\Csrf::fields() ?>
 
                 <div class="form-group mb-md">

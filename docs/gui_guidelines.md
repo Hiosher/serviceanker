@@ -140,7 +140,7 @@ Abstände zwischen Komponenten folgen festen Werten:
   `display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1.25rem;`
 * `.grid-two-col`: Zweispaltige Formulare und Gegenüberstellungen:
   `display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem;`
-* `.grid-action-tiles`: 2-spaltiges zentriertes Kachel-Raster für Wegweiser auf Portalseiten (minmax 300px bis max. 480px je Spalte).
+* `.grid-action-tiles`: Mehrspaltiges Kachel-Raster über die volle verfügbare Breite (`width: 100%`) für Wegweiser auf Portalseiten.
 * `.grid-admin-users`: Haupttabelle mit kompaktem Detail-/Aktions-Seitenpanel:
   `display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 1.5rem;`
 * Alle direkten Grid-Kinder sowie `.card`-Container erhalten `min-width: 0; max-width: 100%;`, damit breite Tabellen in `.table-responsive` innerhalb ihrer Spalte horizontal scrollen, anstatt das Grid über den Bildschirmrand hinaus auszudehnen.

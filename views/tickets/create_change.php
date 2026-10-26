@@ -40,7 +40,7 @@ $initialRisk       = $selectedTemplate?->defaultRiskLevel ?? ChangeRiskLevel::ME
 $initialImpact     = $selectedTemplate?->defaultImpact ?? Impact::MEDIUM;
 $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
 ?>
-<div class="card" style="max-width:980px;margin:0 auto;">
+<div class="card">
     <div class="card-header flex-between">
         <h2>Änderung planen (Change Request)</h2>
         <div style="display:flex;gap:0.5rem;">

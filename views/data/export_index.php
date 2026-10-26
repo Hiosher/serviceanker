@@ -17,7 +17,7 @@
     <div class="card-body">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
 
-        <div style="max-width:800px;">
+        <div>
             <p style="color:var(--text-muted);margin-bottom:1.5rem;">
                 Wählen Sie eine definierte Export-Vorlage aus, um aktuelle Datensätze strukturiert als CSV oder JSON herunterzuladen.
             </p>
@@ -32,7 +32,7 @@
 
                     <div class="form-group mb-lg">
                         <label for="template_id" style="font-weight:600;">Export-Vorlage auswählen *</label>
-                        <select id="template_id" name="template_id" class="form-control" required style="max-width:550px;">
+                        <select id="template_id" name="template_id" class="form-control" required>
                             <option value="">– Bitte Vorlage wählen –</option>
                             <?php foreach ($templates as $tpl): ?>
                                 <option value="<?= $tpl->id ?>">

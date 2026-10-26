@@ -8,7 +8,7 @@
     <span class="badge badge-info"><?= e($article->category) ?></span>
 </div>
 
-<div class="card mb-4" style="max-width:900px; margin:0 auto;">
+<div class="card mb-4">
     <div class="card-header">
         <div class="d-flex justify-content-between align-items-start">
             <div>
