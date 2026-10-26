@@ -248,6 +248,7 @@ Gemäß **Architekturregel 3, 5, 6 & 7**:
       * Einfügen des Kommentars mit formatierter Kennzeichnung:
         * Bei Melder: `"[E-Mail-Antwort von Melder: {$email->fromEmail}]\n\n{$body}"`
         * Bei Drittem: `"[E-Mail-Antwort von externem Dritten: {$email->fromEmail}]\n\n{$body}"`
+      * **Absendernamen-Attribution im Verlauf:** Weicht die eingehende E-Mail-Adresse von der Melder-Adresse des Tickets ab, wird der Verlaufseintrag im Kopf nicht mit dem Namen des Melders versehen, sondern mit dem tatsächlichen Absendernamen (`sender_name`, Fallback: `sender_email`) sowie dem Status-Badge `Extern`.
       * Reaktivierungs-Logik:
         * Stand das Ticket auf `pending_customer` und die Antwort kommt vom Melder $\rightarrow$ Automatischer Wechsel auf `in_progress` (Netto-SLA läuft weiter).
         * Stand das Ticket auf `pending_vendor` und die Antwort kommt von der zuvor kontaktierten Lieferantenadresse $\rightarrow$ Automatischer Wechsel auf `in_progress`.

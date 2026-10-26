@@ -437,11 +437,23 @@ class TicketRepository
         $sql = "
             SELECT
                 tc.*,
-                CONCAT(u.`first_name`, ' ', u.`last_name`) AS `author_name`,
+                CASE
+                    WHEN te.`id` IS NOT NULL
+                         AND te.`direction` = 'inbound'
+                         AND (
+                             te.`recipient_type` = 'third_party'
+                             OR LOWER(TRIM(te.`sender_email`)) <> LOWER(TRIM(req.`email`))
+                         )
+                    THEN COALESCE(NULLIF(TRIM(te.`sender_name`), ''), te.`sender_email`)
+                    ELSE CONCAT(u.`first_name`, ' ', u.`last_name`)
+                END AS `author_name`,
                 r.`slug` AS `author_role_slug`
             FROM `ticket_comments` tc
             INNER JOIN `users` u ON u.`id` = tc.`author_id`
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            INNER JOIN `tickets` t ON t.`id` = tc.`ticket_id`
+            INNER JOIN `users` req ON req.`id` = t.`requester_id`
+            LEFT JOIN `ticket_emails` te ON (te.`id` = tc.`email_id` OR (tc.`email_id` IS NULL AND te.`comment_id` = tc.`id`))
             WHERE tc.`ticket_id` = :ticket_id
         ";
 

@@ -251,6 +251,7 @@ Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
 Über die Schaltfläche **„E-Mail senden“** im Ticket (`/tickets/{id}`):
 * Verfassen Sie E-Mails an den Kunden oder externe Dienstleister.
 * Das System fügt automatisch die Ticket-ID im Betreff ein, sodass eingehende Antworten nahtlos in den Ticket-Verlauf eingefügt werden.
+* **Absender-Zuordnung im Verlauf:** Antworten vom Melder erscheinen unter dessen Namen mit dem Badge `Melder`. Weicht die eingehende E-Mail-Adresse vom Melder ab (z. B. Antwort eines externen Dritten oder Herstellers), wird der Verlaufseintrag automatisch mit dem Absendernamen der E-Mail (bzw. der E-Mail-Adresse) und dem Badge `Extern` gekennzeichnet.
 
 ### 3.7 Konflikterkennung (Agent Collision Detection)
 Öffnen zwei Agenten gleichzeitig dasselbe Ticket im Browser, erscheint ein Warnhinweis:

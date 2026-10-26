@@ -850,7 +850,7 @@ final readonly class TicketService
     {
         $ticket = $this->requireTicketById($dto->ticketId);
 
-        if (!$dto->authorRole->isStaff() && $ticket->requesterId !== $dto->authorId) {
+        if (!$dto->isEmail && !$dto->authorRole->isStaff() && $ticket->requesterId !== $dto->authorId) {
             throw new AuthorizationException('Sie sind nicht berechtigt, dieses Ticket zu kommentieren.');
         }
 

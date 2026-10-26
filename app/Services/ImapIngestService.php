@@ -283,6 +283,13 @@ final readonly class ImapIngestService
             $senderLabel   = $isRequester ? 'Melder' : 'externem Dritten';
             $commentBody   = sprintf("[E-Mail-Antwort von %s: %s]\n\n%s", $senderLabel, $email->fromEmail, $cleanBody);
 
+            $cleanFromName = $email->fromName !== null && trim($email->fromName) !== ''
+                ? trim(trim($email->fromName), '"\'')
+                : null;
+            if ($cleanFromName === '') {
+                $cleanFromName = null;
+            }
+
             $emailId = null;
             $persistedEmail = null;
             if ($this->ticketEmailRepository !== null) {
@@ -293,7 +300,7 @@ final readonly class ImapIngestService
                     direction:          EmailDirection::INBOUND,
                     recipientType:      $recipientType,
                     senderEmail:        $email->fromEmail,
-                    senderName:         $email->fromName,
+                    senderName:         $cleanFromName,
                     recipientEmail:     $matchedTicket->serviceCenterName ?? 'support@serviceanker.local',
                     recipientName:      null,
                     ccEmails:           null,

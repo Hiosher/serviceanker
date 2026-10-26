@@ -560,12 +560,38 @@ if ($catalogItem !== null) {
                         </p>
                     <?php else: ?>
                         <?php foreach ($comments as $comment): ?>
-                            <?php $commentEmail = ($emailsByCommentId ?? [])[$comment->id] ?? null; ?>
+                            <?php
+                            $commentEmail = ($emailsByCommentId ?? [])[$comment->id] ?? null;
+                            if ($commentEmail === null && $comment->emailId !== null && isset($threadEmails)) {
+                                foreach ($threadEmails as $te) {
+                                    if ($te->id === $comment->emailId) {
+                                        $commentEmail = $te;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            $isExternalSender = false;
+                            $authorDisplayName = $comment->authorName;
+                            $authorRoleBadge = $comment->authorRole->label();
+
+                            if ($comment->isEmail && $commentEmail !== null && $commentEmail->direction->isInbound()) {
+                                $reqEmail = strtolower(trim((string) ($ticket->requesterEmail ?? '')));
+                                $sndEmail = strtolower(trim($commentEmail->senderEmail));
+                                if ($commentEmail->recipientType->isThirdParty() || ($reqEmail !== '' && $sndEmail !== $reqEmail)) {
+                                    $isExternalSender = true;
+                                    $authorDisplayName = (!empty($commentEmail->senderName) && trim($commentEmail->senderName) !== '')
+                                        ? trim($commentEmail->senderName)
+                                        : (!empty($comment->authorName) && $comment->authorName !== $ticket->requesterName ? $comment->authorName : $commentEmail->senderEmail);
+                                    $authorRoleBadge = 'Extern';
+                                }
+                            }
+                            ?>
                             <article class="comment-card <?= $comment->isInternal ? 'comment-internal' : ($comment->isEmail ? 'comment-email' : 'comment-public') ?>" style="<?= $comment->isEmail ? 'border-left: 3px solid var(--color-primary, #2563eb);' : '' ?>">
                                 <header class="comment-header flex-between">
                                     <div>
-                                        <strong><?= e($comment->authorName) ?></strong>
-                                        <span class="badge"><?= e($comment->authorRole->label()) ?></span>
+                                        <strong><?= e($authorDisplayName) ?></strong>
+                                        <span class="badge"><?= e($authorRoleBadge) ?></span>
                                         <?php if ($comment->isEmail): ?>
                                             <?php if ($commentEmail !== null && $commentEmail->direction->isOutbound()): ?>
                                                 <span class="badge badge-primary">Ausgehend: <?= e($commentEmail->recipientEmail) ?></span>

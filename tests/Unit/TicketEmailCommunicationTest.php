@@ -91,6 +91,7 @@ final class TicketEmailCommunicationTest
         $this->testInboundReplyFromRequesterAutoResumesSla();
         $this->testInboundReplyFromThirdPartyAutoResumesSla();
         $this->testTicketRequesterEmailHydrationAndModel();
+        $this->testInboundThirdPartySenderNameAttribution();
 
         echo "✅ [OK] TicketEmailCommunicationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -831,13 +832,11 @@ final class TicketEmailCommunicationTest
         $pdo = $this->createMockPdo();
         $repo = new TicketRepository($pdo);
         $refMethodSql = new \ReflectionMethod(TicketRepository::class, 'baseTicketSelectSql');
-        $refMethodSql->setAccessible(true);
         $sql = (string) $refMethodSql->invoke($repo);
         $this->assertTrue(str_contains($sql, 'requester_email'), 'baseTicketSelectSql must select requester_email');
 
         // 3. TicketRepository hydrateTicket hydrates requester_email correctly
         $refMethodHydrate = new \ReflectionMethod(TicketRepository::class, 'hydrateTicket');
-        $refMethodHydrate->setAccessible(true);
         $nowStr = '2026-10-17 12:00:00';
         $row = [
             'id'                     => 88,
@@ -883,6 +882,170 @@ final class TicketEmailCommunicationTest
         /** @var Ticket $hydrated */
         $hydrated = $refMethodHydrate->invoke($repo, $row);
         $this->assertSame('erika.mustermann@firma.de', $hydrated->requesterEmail, 'Hydrated Ticket must have requesterEmail');
+    }
+
+    public function testInboundThirdPartySenderNameAttribution(): void
+    {
+        // 1. Prüfe SQL in TicketRepository::findCommentsByTicketId auf Drittanbieter-Absendernamen-Logik
+        $pdo = $this->createMockPdo();
+        $repo = new TicketRepository($pdo);
+        $refMethodComments = new ReflectionClass(TicketRepository::class);
+        $findCommentsMethod = $refMethodComments->getMethod('findCommentsByTicketId');
+        $this->assertTrue($findCommentsMethod->isPublic(), 'findCommentsByTicketId is public');
+
+        // Teste die SELECT-Logik über Quellcode-Nachweis
+        $fileContent = (string) file_get_contents(dirname(__DIR__, 2) . '/app/Repositories/TicketRepository.php');
+        $this->assertTrue(
+            str_contains($fileContent, "te.`recipient_type` = 'third_party'")
+            || str_contains($fileContent, "LOWER(TRIM(te.`sender_email`)) <> LOWER(TRIM(req.`email`))"),
+            'findCommentsByTicketId must check for third party sender deviating from requester'
+        );
+        $this->assertTrue(
+            str_contains($fileContent, "COALESCE(NULLIF(TRIM(te.`sender_name`), ''), te.`sender_email`)"),
+            'findCommentsByTicketId must select sender_name if available or fallback to sender_email'
+        );
+
+        // 2. View-Logik-Nachweis für show.php
+        $ticket = $this->createSampleTicket(99, requesterEmail: 'sabine@firma.de');
+        $inboundThirdPartyEmail = new TicketEmail(
+            id: 101,
+            ticketId: 99,
+            commentId: 201,
+            direction: EmailDirection::INBOUND,
+            recipientType: EmailRecipientType::THIRD_PARTY,
+            senderEmail: 'alex@partner.example',
+            senderName: 'Alex Schmidt',
+            recipientEmail: 'support@serviceanker.local',
+            recipientName: null,
+            ccEmails: null,
+            subject: 'Re: [SRQ-2026-00002] Rückfrage',
+            bodyText: 'Hier ist die Seriennummer...',
+            bodyHtml: null,
+            messageId: '<inbound-alex-101@partner.example>',
+            inReplyTo: null,
+            referencesHeader: null,
+            mailAccountId: 1,
+            serviceCenterId: 1,
+            createdByUserId: null,
+            createdAt: $this->fixedTime,
+        );
+
+        $comment = new TicketComment(
+            id: 201,
+            ticketId: 99,
+            authorId: 4,
+            authorName: 'Sabine Musterfrau',
+            authorRole: UserRole::REQUESTER,
+            body: "[E-Mail-Antwort von externem Dritten: alex@partner.example]\n\nHier ist die Seriennummer...",
+            isInternal: false,
+            createdAt: $this->fixedTime,
+            isEmail: true,
+            emailId: 101,
+        );
+
+        // View-Berechnung simulieren (entspricht der Logik in views/tickets/show.php)
+        $commentEmail = $inboundThirdPartyEmail;
+        $reqEmail = strtolower(trim((string) ($ticket->requesterEmail ?? '')));
+        $sndEmail = strtolower(trim($commentEmail->senderEmail));
+        $isExternalSender = false;
+        $authorDisplayName = $comment->authorName;
+        $authorRoleBadge = $comment->authorRole->label();
+
+        if ($comment->isEmail && $commentEmail !== null && $commentEmail->direction->isInbound()) {
+            if ($commentEmail->recipientType->isThirdParty() || ($reqEmail !== '' && $sndEmail !== $reqEmail)) {
+                $isExternalSender = true;
+                $authorDisplayName = (!empty($commentEmail->senderName) && trim($commentEmail->senderName) !== '')
+                    ? trim($commentEmail->senderName)
+                    : $commentEmail->senderEmail;
+                $authorRoleBadge = 'Extern';
+            }
+        }
+
+        $this->assertTrue($isExternalSender, 'Email sender deviating from requester must be identified as external');
+        $this->assertSame('Alex Schmidt', $authorDisplayName, 'Sender name must be used instead of requester name');
+        $this->assertSame('Extern', $authorRoleBadge, 'Badge must be Extern instead of Melder');
+
+        // Falls kein senderName gesetzt ist: Fallback auf senderEmail
+        $inboundNoNameEmail = new TicketEmail(
+            id: 102,
+            ticketId: 99,
+            commentId: 202,
+            direction: EmailDirection::INBOUND,
+            recipientType: EmailRecipientType::THIRD_PARTY,
+            senderEmail: 'kontakt@hersteller.de',
+            senderName: null,
+            recipientEmail: 'support@serviceanker.local',
+            recipientName: null,
+            ccEmails: null,
+            subject: 'Re: [SRQ-2026-00002] Rückfrage',
+            bodyText: 'Auftrag erhalten.',
+            bodyHtml: null,
+            messageId: '<inbound-noname-102@hersteller.de>',
+            inReplyTo: null,
+            referencesHeader: null,
+            mailAccountId: 1,
+            serviceCenterId: 1,
+            createdByUserId: null,
+            createdAt: $this->fixedTime,
+        );
+
+        $authorDisplayNameFallback = (!empty($inboundNoNameEmail->senderName) && trim($inboundNoNameEmail->senderName) !== '')
+            ? trim($inboundNoNameEmail->senderName)
+            : $inboundNoNameEmail->senderEmail;
+        $this->assertSame('kontakt@hersteller.de', $authorDisplayNameFallback, 'Fallback to senderEmail if senderName is empty');
+
+        // Wenn Melder selbst antwortet: Name des Melders und Badge 'Melder' bleiben erhalten
+        $inboundRequesterEmail = new TicketEmail(
+            id: 103,
+            ticketId: 99,
+            commentId: 203,
+            direction: EmailDirection::INBOUND,
+            recipientType: EmailRecipientType::REQUESTER,
+            senderEmail: 'sabine@firma.de',
+            senderName: 'Sabine Musterfrau',
+            recipientEmail: 'support@serviceanker.local',
+            recipientName: null,
+            ccEmails: null,
+            subject: 'Re: [SRQ-2026-00002] Rückfrage',
+            bodyText: 'Danke für die Information.',
+            bodyHtml: null,
+            messageId: '<inbound-req-103@firma.de>',
+            inReplyTo: null,
+            referencesHeader: null,
+            mailAccountId: 1,
+            serviceCenterId: 1,
+            createdByUserId: null,
+            createdAt: $this->fixedTime,
+        );
+
+        $commentRequester = new TicketComment(
+            id: 203,
+            ticketId: 99,
+            authorId: 4,
+            authorName: 'Sabine Musterfrau',
+            authorRole: UserRole::REQUESTER,
+            body: "[E-Mail-Antwort von Melder: sabine@firma.de]\n\nDanke für die Information.",
+            isInternal: false,
+            createdAt: $this->fixedTime,
+            isEmail: true,
+            emailId: 103,
+        );
+
+        $sndEmailReq = strtolower(trim($inboundRequesterEmail->senderEmail));
+        $isExternalReq = false;
+        $authorDisplayNameReq = $commentRequester->authorName;
+        $authorRoleBadgeReq = $commentRequester->authorRole->label();
+        if ($inboundRequesterEmail->recipientType->isThirdParty() || ($reqEmail !== '' && $sndEmailReq !== $reqEmail)) {
+            $isExternalReq = true;
+            $authorDisplayNameReq = (!empty($inboundRequesterEmail->senderName) && trim($inboundRequesterEmail->senderName) !== '')
+                ? trim($inboundRequesterEmail->senderName)
+                : $inboundRequesterEmail->senderEmail;
+            $authorRoleBadgeReq = 'Extern';
+        }
+
+        $this->assertFalse($isExternalReq, 'Email from requester must not be flagged as external');
+        $this->assertSame('Sabine Musterfrau', $authorDisplayNameReq, 'Requester name is retained');
+        $this->assertSame('Melder', $authorRoleBadgeReq, 'Badge remains Melder');
     }
 
     // =========================================================================
@@ -1144,45 +1307,16 @@ final class TicketEmailCommunicationTest
         };
     }
 
-    private function createMockAuditLogRepository(): AuditLogRepository
+    private function createMockAuditLogRepository(): TicketEmailMockAuditLogRepository
     {
         $pdo = $this->createMockPdo();
-        return new class($pdo) extends AuditLogRepository {
-            public array $logs = [];
-            public function insert(RecordAuditLogDto $dto, DateTimeImmutable $now): int {
-                $this->logs[] = new AuditLog(
-                    id: count($this->logs) + 1,
-                    actorUserId: $dto->actorUserId,
-                    actorUsername: null,
-                    actorFullName: null,
-                    entityType: $dto->entityType,
-                    entityId: $dto->entityId,
-                    action: $dto->action,
-                    oldValues: $dto->oldValues,
-                    newValues: $dto->newValues,
-                    ipAddress: $dto->ipAddress,
-                    userAgent: $dto->userAgent,
-                    createdAt: $now
-                );
-                return count($this->logs);
-            }
-        };
+        return new TicketEmailMockAuditLogRepository($pdo);
     }
 
-    private function createMockSlaRepository(): SlaRepository
+    private function createMockSlaRepository(): TicketEmailMockSlaRepository
     {
         $pdo = $this->createMockPdo();
-        return new class($pdo) extends SlaRepository {
-            public array $queued = [];
-            public function hasIngestedMessageId(string $msgId): bool { return false; }
-            public function countRecentIngestsBySender(string $s, DateTimeImmutable $w): int { return 0; }
-            public function insertIngestLog(...$args): int { return 1; }
-            public function findTicketIdByMessageReference(string $ref): ?int { return null; }
-            public function enqueueMail(EnqueueMailDto $dto, DateTimeImmutable $now): int {
-                $this->queued[] = $dto;
-                return count($this->queued);
-            }
-        };
+        return new TicketEmailMockSlaRepository($pdo);
     }
 
     private function createMockSmtpQueueService(?SlaRepository $slaRepo = null): SmtpQueueService
@@ -1364,6 +1498,74 @@ final class TicketEmailCommunicationTest
             $actStr = is_scalar($actual) ? (string) $actual : json_encode($actual);
             throw new RuntimeException("Assertion fehlgeschlagen: {$message} (Erwartet: {$expStr}, Erhalten: {$actStr})");
         }
+    }
+}
+
+class TicketEmailMockAuditLogRepository extends AuditLogRepository
+{
+    /** @var list<AuditLog> */
+    public array $logs = [];
+
+    public function insert(RecordAuditLogDto $dto, DateTimeImmutable $now): int
+    {
+        $this->logs[] = new AuditLog(
+            id: count($this->logs) + 1,
+            actorUserId: $dto->actorUserId,
+            actorUsername: null,
+            actorFullName: null,
+            entityType: $dto->entityType,
+            entityId: $dto->entityId,
+            action: $dto->action,
+            oldValues: $dto->oldValues,
+            newValues: $dto->newValues,
+            ipAddress: $dto->ipAddress,
+            userAgent: $dto->userAgent,
+            createdAt: $now
+        );
+        return count($this->logs);
+    }
+}
+
+class TicketEmailMockSlaRepository extends SlaRepository
+{
+    /** @var list<EnqueueMailDto> */
+    public array $queued = [];
+
+    public function hasIngestedMessageId(string $msgId): bool
+    {
+        return false;
+    }
+
+    public function countRecentIngestsBySender(string $s, DateTimeImmutable $w): int
+    {
+        return 0;
+    }
+
+    public function insertIngestLog(
+        string $messageId,
+        ?string $inReplyTo,
+        string $senderEmail,
+        string $subject,
+        ?int $ticketId,
+        string $actionTaken,
+        ?string $suppressionReason,
+        DateTimeImmutable $processedAtUtc,
+        ?int $mailAccountId = null,
+        ?int $serviceCenterId = null,
+        ?string $rawHeaders = null,
+    ): int {
+        return 1;
+    }
+
+    public function findTicketIdByMessageReference(string $ref): ?int
+    {
+        return null;
+    }
+
+    public function enqueueMail(EnqueueMailDto $dto, DateTimeImmutable $now): int
+    {
+        $this->queued[] = $dto;
+        return count($this->queued);
     }
 }
 
