@@ -307,6 +307,96 @@ class ModuleManagementService
         return $this->repository->getAllRequests($limit);
     }
 
+    /**
+     * @return list<array{key: string, label: string, description: string, required_module: ?SystemModule, enabled: bool, is_module_active: bool}>
+     */
+    public function getDashboardWidgets(): array
+    {
+        $definitions = [
+            [
+                'key'             => 'smart_search',
+                'label'           => 'Intelligente Schnellsuche & Wissensdatenbank',
+                'description'     => 'Ermöglicht Volltext- und Lösungsrecherche direkt auf der Startseite.',
+                'required_module' => SystemModule::KNOWLEDGE_BASE,
+            ],
+            [
+                'key'             => 'action_tiles',
+                'label'           => 'Aktionskacheln & Direkteinstieg',
+                'description'     => 'Große Kacheln zur schnellen Erfassung von Störungen, Anfragen oder Berechtigungen.',
+                'required_module' => null,
+            ],
+            [
+                'key'             => 'ticket_stats',
+                'label'           => 'Ticket-Statistiken (Störungen & Anfragen)',
+                'description'     => 'KPI-Zähler für offene Vorfälle, Service Requests und Fristpausen.',
+                'required_module' => SystemModule::TICKETING,
+            ],
+            [
+                'key'             => 'irm_stats',
+                'label'           => 'Identität & Berechtigungen (IRM-Statistiken)',
+                'description'     => 'Übersicht der aktiven und beantragten Berechtigungen sowie Genehmigungen.',
+                'required_module' => SystemModule::IRM,
+            ],
+            [
+                'key'             => 'audit_logs',
+                'label'           => 'Letzte Protokolleinträge (Audit-Trail)',
+                'description'     => 'Revisionssichere Aktivitätsübersicht der letzten Aktionen im System.',
+                'required_module' => null,
+            ],
+        ];
+
+        $results = [];
+        foreach ($definitions as $def) {
+            $dbVal = $this->repository?->getModuleSetting('dashboard.' . $def['key']);
+            $enabled = ($dbVal !== null) ? in_array(strtolower(trim($dbVal)), ['1', 'true', 'yes', 'on'], true) : true;
+            $reqModule = $def['required_module'];
+            $isModuleActive = ($reqModule === null) || $this->isEnabled($reqModule);
+
+            $results[] = [
+                'key'              => $def['key'],
+                'label'            => $def['label'],
+                'description'      => $def['description'],
+                'required_module'  => $reqModule,
+                'enabled'          => $enabled,
+                'is_module_active' => $isModuleActive,
+            ];
+        }
+
+        return $results;
+    }
+
+    public function setDashboardWidget(string $widgetKey, bool $enabled, int $actorUserId, ?string $ip = null, ?string $ua = null): void
+    {
+        if ($this->pdo === null || $this->repository === null) {
+            throw new DomainException('Datenbank nicht verfügbar.');
+        }
+
+        $now = $this->clock->now();
+        $this->repository->setModuleSetting('dashboard.' . $widgetKey, $enabled, $now);
+
+        $this->auditLogger?->log(new RecordAuditLogDto(
+            actorUserId: $actorUserId,
+            entityType:  'system_settings',
+            entityId:    0,
+            action:      'dashboard_widget_toggled',
+            oldValues:   ['widget' => $widgetKey],
+            newValues:   ['widget' => $widgetKey, 'enabled' => $enabled],
+            ipAddress:   $ip,
+            userAgent:   $ua,
+        ));
+    }
+
+    public function isDashboardWidgetVisible(string $widgetKey): bool
+    {
+        $widgets = $this->getDashboardWidgets();
+        foreach ($widgets as $w) {
+            if ($w['key'] === $widgetKey) {
+                return $w['enabled'] && $w['is_module_active'];
+            }
+        }
+        return true;
+    }
+
     private function getEnvOverride(SystemModule $module): ?bool
     {
         $val = Env::get($module->envKey());

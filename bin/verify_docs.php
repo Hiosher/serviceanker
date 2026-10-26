@@ -17,6 +17,7 @@ declare(strict_types=1);
  * 5. Vollständige Erfassung aller Umgebungsvariablen (.env.example)
  * 6. Existenz & vollständige Erfassung aller Admin-Controller in docs/ADMIN_MANUAL.md
  * 7. Existenz & vollständige Erfassung aller Fach-Controller in docs/USER_MANUAL.md
+ * 8. Vollständige Erfassung aller Feature-Spezifikationen (docs/features/*.md) in docs/roadmap.md
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -27,6 +28,7 @@ $rootDir = dirname(__DIR__);
 $techDocPath  = $rootDir . '/docs/TECHNICAL_DOCUMENTATION.md';
 $adminDocPath = $rootDir . '/docs/ADMIN_MANUAL.md';
 $userDocPath  = $rootDir . '/docs/USER_MANUAL.md';
+$roadmapPath  = $rootDir . '/docs/roadmap.md';
 
 $errors = [];
 $checksPassed = 0;
@@ -181,6 +183,33 @@ if (!file_exists($userDocPath)) {
     }
 }
 
+// 8. Prüfe Roadmap (docs/roadmap.md) & Feature-Dokumente (docs/features/*.md)
+if (!file_exists($roadmapPath)) {
+    $errors[] = "docs/roadmap.md wurde nicht gefunden!";
+} else {
+    $roadmapContent = (string) file_get_contents($roadmapPath);
+    $featureFiles = glob($rootDir . '/docs/features/*.md');
+    $missingRoadmapFeatures = [];
+    if ($featureFiles !== false) {
+        foreach ($featureFiles as $featureFile) {
+            $basename = basename($featureFile);
+            if ($basename === '_template.md') {
+                continue;
+            }
+            if (strpos($roadmapContent, $basename) === false) {
+                $missingRoadmapFeatures[] = $basename;
+            }
+        }
+    }
+    if (!empty($missingRoadmapFeatures)) {
+        $errors[] = "Fehlende Erfassung in docs/roadmap.md für folgende Feature-Spezifikationen:\n  - " . implode("\n  - ", $missingRoadmapFeatures);
+    } else {
+        $featureCount = count($featureFiles ?: []) - 1;
+        echo "[OK] Roadmap vorhanden (" . number_format(strlen($roadmapContent), 0, ',', '.') . " Bytes) und alle {$featureCount} Feature-Spezifikationen sind in docs/roadmap.md erfasst." . PHP_EOL;
+        $checksPassed++;
+    }
+}
+
 echo PHP_EOL;
 
 // Auswertung
@@ -191,11 +220,11 @@ if (!empty($errors)) {
     foreach ($errors as $error) {
         echo $error . PHP_EOL . PHP_EOL;
     }
-    echo "Bitte aktualisieren Sie 'docs/TECHNICAL_DOCUMENTATION.md', 'docs/ADMIN_MANUAL.md' bzw. 'docs/USER_MANUAL.md', bevor Sie Änderungen committen." . PHP_EOL;
+    echo "Bitte aktualisieren Sie 'docs/TECHNICAL_DOCUMENTATION.md', 'docs/ADMIN_MANUAL.md', 'docs/USER_MANUAL.md' bzw. 'docs/roadmap.md', bevor Sie Änderungen committen." . PHP_EOL;
     exit(1);
 }
 
 echo "=========================================================" . PHP_EOL;
-echo " [ERFOLG] Alle $checksPassed Prüfungen bestanden! Gesamtdokumentation, Admin-Handbuch & Benutzer-Handbuch sind synchron." . PHP_EOL;
+echo " [ERFOLG] Alle $checksPassed Prüfungen bestanden! Gesamtdokumentation, Handbücher & Roadmap sind synchron." . PHP_EOL;
 echo "=========================================================" . PHP_EOL;
 exit(0);

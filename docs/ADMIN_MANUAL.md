@@ -200,7 +200,45 @@ Für geplante Updates oder Datenbankmigrationen kann der Wartungsmodus über das
 Die vollständige System- und Architekturreferenz ([`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md)) ist direkt in die Systemeinstellungen eingebunden:
 * **Integrierter Tab:** Unter **Administration → Einstellungen → Technische Dokumentation** (`/admin/settings?tab=documentation`) können Administratoren die gesamte technische Dokumentation direkt im Arbeitsfenster einsehen.
 * **Fokussierte Vollbild- & Druckansicht:** Über den Button *„Vollbild / Drucken“* bzw. direkt unter `/admin/settings/documentation` steht das Dokument optimiert für Lese- und PDF-Exportansichten zur Verfügung.
-* **Inhaltlicher Nutzen:** Schneller Zugriff auf das Multi-DB-Schema, alle 32 SQL-Migrationen, API-Schnittstellen, Hintergrund-Worker-Intervalle und Umgebungsvariablen direkt im operativen Administrationsbetrieb.
+* **Inhaltlicher Nutzen:** Schneller Zugriff auf das Multi-DB-Schema, alle SQL-Migrationen, API-Schnittstellen, Hintergrund-Worker-Intervalle und Umgebungsvariablen direkt im operativen Administrationsbetrieb.
+
+### 2.6 Modulare Architektur & Steuerung einzelner Fachmodule (F-019)
+ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das System schrittweise einführen (z. B. zunächst reines Berechtigungs- und Rollenmanagement via IRM, bevor Ticketing oder CMDB freigeschaltet werden):
+
+* **Verwaltungsoberfläche:** Unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) werden alle 7 Kernmodule gelistet:
+  * `ticketing` (Störungen, Service Requests, Zuweisungen, Mail-Ingest)
+  * `change_management` (RFCs, Genehmigungsketten, Phasenübergänge)
+  * `cmdb` (Configuration Items, Beziehungen, Asset-Tracking)
+  * `irm` (Identity & Rights Management, Berechtigungskatalog, Rezertifizierung)
+  * `knowledge_base` (Wissensdatenbank, Lösungsartikel, Deflection)
+  * `reporting_csat` (Enterprise Reporting, CSAT-Zufriedenheitsanalysen, DSGVO)
+  * `status_page` (Öffentliche Service-Statusseite, Incident-Broadcasts)
+* **Technisches Vier-Augen-Prinzip (Dual Control):**
+  * Jede Statusänderung (sowohl Deaktivierung als auch Reaktivierung) erfordert zwingend zwei unabhängige Administratoren.
+  * **Erstes Auge (Antragsteller):** Ein Administrator stellt unter Angabe einer sachlichen Begründung (mindestens 10 Zeichen) einen Freigabeantrag (`POST /admin/settings/modules/request`).
+  * **Zweites Auge (Prüfer):** Ein zweiter Administrator prüft den Antrag im Bereich *„Offene Freigabeanträge“* und genehmigt oder lehnt diesen ab (`POST /admin/settings/modules/review`).
+  * **Selbstfreigabeverbot:** Der antragstellende Administrator kann den eigenen Antrag technisch nicht selbst freigeben (`requestedByUserId !== reviewerUserId`).
+* **Vorrang von Umgebungsvariablen (`.env`):**
+  * In Hosting- oder Multi-Tenant-Umgebungen können Module über `MODULE_*_ENABLED=true|false` fest vorgegeben werden.
+  * Gesetzte `.env`-Werte übersteuern die Datenbank und sperren den Schalter im Cockpit mit dem Hinweis *„Fixiert via .env“*.
+* **Zugriffsschutz & Ausfallverhalten:**
+  * Aufrufe von Routen deaktivierter Module werden durch die `ModuleEnabledMiddleware` mit HTTP 403 abgefangen und zeigen eine informative Hinweisseite (`views/errors/module_disabled.php`).
+  * Ist das Ticketing deaktiviert, pausiert der E-Mail-Ingest (`cli/cron_mail_ingest.php`) kontrolliert mit Log-Hinweis und in der Mail-Administration erscheint ein Warnbanner.
+  * In der Sidebar wird das Menü *„Tickets“* bei inaktivem Ticketing durch den schlanken Menüpunkt *„Aufträge“* (`/orders`) ersetzt, falls IRM aktiv ist.
+
+### 2.7 Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)
+Unter **Administration → Einstellungen → Startseite & Widgets** (`/admin/settings?tab=dashboard`) kann der Administrator die zentrale Startseite für alle Benutzer konfigurieren:
+
+* **Widget-Auswahl:**
+  * `smart_search`: Intelligente Schnellsuche & Wissensdatenbank
+  * `action_tiles`: Aktionskacheln & Direkteinstieg
+  * `ticket_stats`: Ticket-Statistiken (Störungen & Anfragen)
+  * `irm_stats`: Berechtigungsstatistiken (IRM)
+  * `audit_logs`: Letzte Protokolleinträge (Audit-Trail)
+* **Automatische Abhängigkeitsprüfung:**
+  * Jedes Widget prüft sein zugrundeliegendes Fachmodul. Ist das Modul inaktiv, wird das Widget auf der Startseite automatisch unterdrückt.
+  * In der Administration wird der Abhängigkeitsstatus transparent als Warn- oder Erfolgs-Badge angezeigt.
+* **Audit-Protokollierung:** Jede Änderung an der Startseitenkonfiguration wird im Audit-Log revisionssicher unter `dashboard_widget_toggled` festgehalten.
 
 ---
 

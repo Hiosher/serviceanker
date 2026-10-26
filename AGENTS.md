@@ -17,7 +17,13 @@ Dieses Projekt folgt strikten Architektur-, Code- und Dokumentationsprinzipien. 
 > - CLI-Workern & Cronjobs (`cli/`, `bin/`)
 > - Konfigurationsparametern & Umgebungsvariablen (`.env.example`)
 > 
-> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md), bei Fach-, Bearbeiter- und Endanwenderfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) sowie die relevanten Feature-Dokumente (`docs/features/`) aktualisiert werden!
+> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md), bei Fach-, Bearbeiter- und Endanwenderfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) sowie die relevanten Feature-Dokumente (`docs/features/`) und die Roadmap ([`docs/roadmap.md`](docs/roadmap.md)) aktualisiert werden!
+
+### Konzeptions- & Roadmap-Pflicht für neue Features (PFLICHT):
+Jedes neue funktionale Feature **MUSS**:
+1. **Vor Beginn der Programmierung** anhand der Vorlage [`docs/features/_template.md`](docs/features/_template.md) unter `docs/features/XXX-feature-name.md` (mit nächster fortlaufender dreistelliger Nummerierung) konzipiert und spezifiziert werden.
+2. **Sofort in [`docs/roadmap.md`](docs/roadmap.md)** eingetragen werden (zunächst unter *„2. Geplante funktionale Erweiterungen“* mit Status `📝 Konzeption / Geplant`, während der Entwicklung `🚧 In Umsetzung`).
+3. **Nach Fertigstellung** in `docs/roadmap.md` in die Tabelle *„5. Abgeschlossene Erweiterungen“* mit Status `✅ Abgeschlossen` überführt und im Feature-Dokument als abgeschlossen markiert werden.
 
 ### Pflicht-Check vor Abschluss jedes Tasks:
 1. Wurden neue Klassen in der Service-Tabelle in `docs/TECHNICAL_DOCUMENTATION.md` erfasst?
@@ -26,7 +32,8 @@ Dieses Projekt folgt strikten Architektur-, Code- und Dokumentationsprinzipien. 
 4. Wurden neue `.env.example`-Variablen in der Konfigurationstabelle beschrieben?
 5. Wurden neue oder geänderte Admin-Funktionen/Controller in `docs/ADMIN_MANUAL.md` beschrieben?
 6. Wurden neue oder geänderte Endanwender-/Bearbeiterfunktionen in `docs/USER_MANUAL.md` beschrieben?
-7. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 7 Prüfungen bestanden!`)?
+7. Wurden neue Features per `docs/features/_template.md` erfasst und in `docs/roadmap.md` eingetragen?
+8. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 8 Prüfungen bestanden!`)?
 
 Führe vor Abschluss immer folgenden Befehl aus:
 ```bash

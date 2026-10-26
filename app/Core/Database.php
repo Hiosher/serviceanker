@@ -236,6 +236,15 @@ final class Database
     }
 
     /**
+     * Setzt die aktive Singleton-Instanz (z. B. in Tests).
+     */
+    public static function setInstance(?PDO $pdo, ?string $driver = null): void
+    {
+        self::$instance = $pdo;
+        self::$activeDriver = $driver;
+    }
+
+    /**
      * Setzt die aktive Singleton-Instanz zurück (z. B. nach Konfigurationsänderung oder in Tests).
      */
     public static function resetInstance(): void

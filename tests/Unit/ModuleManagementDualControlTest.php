@@ -61,6 +61,7 @@ final class ModuleManagementDualControlTest
     public function __construct()
     {
         $this->pdo = new MockModulePdo();
+        \App\Core\Database::setInstance($this->pdo, 'mysql');
         $this->clock = new class implements ClockInterface {
             public function now(): DateTimeImmutable {
                 return new DateTimeImmutable('2026-10-26 12:00:00');
@@ -82,6 +83,10 @@ final class ModuleManagementDualControlTest
         $this->testModuleEnabledMiddlewareAllowsEnabled();
         $this->testOrderViewRendersCorrectly();
         $this->testSidebarConditionalNavigation();
+        $this->testDashboardWidgetsConfigurationAndAutoHiding();
+        $this->testAdminSettingsModuleDualControlWebFlow();
+
+        \App\Core\Database::resetInstance();
 
         echo "[OK] ModuleManagementDualControlTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -537,6 +542,194 @@ final class ModuleManagementDualControlTest
 
         unset($_ENV['MODULE_TICKETING_ENABLED']);
         ModuleManagementService::clearCache();
+    }
+
+    private function testDashboardWidgetsConfigurationAndAutoHiding(): void
+    {
+        $dbData = [
+            'dashboard.smart_search' => '1',
+            'dashboard.action_tiles' => '1',
+            'dashboard.ticket_stats' => '1',
+        ];
+
+        $repo = new class($this->pdo, $dbData) extends ModuleRepository {
+            public function __construct(PDO $pdo, private array &$data) {
+                parent::__construct($pdo);
+            }
+            public function getModuleSetting(string $key): ?string {
+                return $this->data[$key] ?? null;
+            }
+            public function setModuleSetting(string $key, bool $value, DateTimeImmutable $updatedAt): void {
+                $this->data[$key] = $value ? '1' : '0';
+            }
+            public function isModuleEnabled(SystemModule $module): ?bool {
+                return true;
+            }
+        };
+
+        $audits = [];
+        $auditLogger = $this->createMockAuditLogger($audits);
+        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+
+        $widgets = $service->getDashboardWidgets();
+        $this->assert(count($widgets) === 5, 'Exakt 5 Standard-Dashboard-Widgets definiert.');
+
+        // Prüfen, ob ticket_stats sichtbar ist wenn ticketing aktiv
+        $this->assert($service->isDashboardWidgetVisible('ticket_stats'), 'Ticket-Stats-Widget sichtbar wenn Ticketing aktiv');
+
+        // Wenn Ticketing via .env deaktiviert wird -> Widget muss automatisch unsichtbar werden
+        $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
+        ModuleManagementService::clearCache();
+
+        $this->assert(!$service->isDashboardWidgetVisible('ticket_stats'), 'Ticket-Stats-Widget automatisch ausgeblendet wenn Ticketing inaktiv');
+        $this->assert(!is_dashboard_widget_visible('ticket_stats'), 'View-Helper is_dashboard_widget_visible spiegelt Deaktivierung wider');
+
+        unset($_ENV['MODULE_TICKETING_ENABLED']);
+        ModuleManagementService::clearCache();
+
+        $this->assert($service->isDashboardWidgetVisible('action_tiles'), 'Action-Tiles-Widget ist modulunabhängig sichtbar');
+
+        // Widget-Status umschalten & Audit-Logging prüfen
+        $service->setDashboardWidget('smart_search', false, 42, '127.0.0.1', 'PHPUnit');
+        $this->assert($dbData['dashboard.smart_search'] === '0', 'Dashboard-Widget-Status in DB aktualisiert');
+        $this->assert(count($audits) === 1, 'Audit-Log für Widget-Umschaltung geschrieben');
+        $this->assert($audits[0]->action === 'dashboard_widget_toggled', 'Audit-Log Aktion dashboard_widget_toggled');
+        $this->assert($audits[0]->newValues['widget'] === 'smart_search', 'Audit-Log neues Setting für smart_search');
+    }
+
+    private function testAdminSettingsModuleDualControlWebFlow(): void
+    {
+        // Testet den Controller-Flow für Moduländerungsanträge & Vier-Augen-Prinzip
+        $requests = [];
+        $repo = new class($this->pdo, $requests) extends ModuleRepository {
+            public function __construct(PDO $pdo, private array &$reqs) {
+                parent::__construct($pdo);
+            }
+            public function createRequest(RequestModuleStateChangeDto $dto, DateTimeImmutable $now): int {
+                $id = count($this->reqs) + 1;
+                $this->reqs[$id] = new ModuleActivationRequest(
+                    id: $id,
+                    module: $dto->module,
+                    requestedState: $dto->requestedState,
+                    requestedByUserId: $dto->requestedByUserId,
+                    reason: $dto->reason,
+                    status: ModuleRequestStatus::PENDING,
+                    reviewedByUserId: null,
+                    reviewNote: null,
+                    reviewedAt: null,
+                    appliedAt: null,
+                    createdAt: $now,
+                );
+                return $id;
+            }
+            public function findRequestById(int $id): ?ModuleActivationRequest {
+                return $this->reqs[$id] ?? null;
+            }
+            public function updateRequestReview(int $id, ModuleRequestStatus $status, int $reviewerUserId, ?string $note, ?DateTimeImmutable $reviewedAt, ?DateTimeImmutable $appliedAt): void {
+                if (isset($this->reqs[$id])) {
+                    $r = $this->reqs[$id];
+                    $this->reqs[$id] = new ModuleActivationRequest(
+                        id: $r->id,
+                        module: $r->module,
+                        requestedState: $r->requestedState,
+                        requestedByUserId: $r->requestedByUserId,
+                        reason: $r->reason,
+                        status: $status,
+                        reviewedByUserId: $reviewerUserId,
+                        reviewNote: $note,
+                        reviewedAt: $reviewedAt,
+                        appliedAt: $appliedAt,
+                        createdAt: $r->createdAt,
+                    );
+                }
+            }
+            public function setModuleEnabled(SystemModule $module, bool $enabled, DateTimeImmutable $updatedAt): void {}
+        };
+
+        $audits = [];
+        $auditLogger = $this->createMockAuditLogger($audits);
+        $moduleService = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+
+        $controller = new \App\Controllers\Admin\SystemSettingsController(
+            csatService: null,
+            sslService: null,
+            systemHealthService: null,
+            maintenanceService: null,
+            auditLogger: $auditLogger,
+            moduleService: $moduleService,
+        );
+
+        // 1. Zu kurze Begründung (< 10 Zeichen) wird abgewiesen
+        Session::set('user_id', 10);
+        $invalidReq = new Request('POST', '/admin/settings/modules/request', [], [], [
+            'module'          => 'cmdb',
+            'requested_state' => '0',
+            'reason'          => 'zu kurz',
+        ]);
+
+        $redirected = false;
+        try {
+            $controller->requestModuleChange($invalidReq);
+        } catch (\App\Exceptions\HttpRedirectException) {
+            $redirected = true;
+        }
+
+        $this->assert($redirected, 'Controller leitet nach Fehler bei Antrag weiter');
+        $this->assert(Session::getFlash('error') !== null, 'Flash-Error bei zu kurzer Begründung gesetzt');
+
+        // 2. Gültiger Antrag (Erstes Auge durch Benutzer 10)
+        $validReq = new Request('POST', '/admin/settings/modules/request', [], [], [
+            'module'          => 'cmdb',
+            'requested_state' => '0',
+            'reason'          => 'CMDB-Funktion vorübergehend deaktivieren zur Datenbereinigung',
+        ]);
+
+        $redirected = false;
+        try {
+            $controller->requestModuleChange($validReq);
+        } catch (\App\Exceptions\HttpRedirectException) {
+            $redirected = true;
+        }
+
+        $this->assert($redirected, 'Controller leitet nach erfolgreichem Antrag weiter');
+        $this->assert(Session::getFlash('success') !== null, 'Flash-Success bei gültigem Antrag gesetzt');
+        $this->assert(isset($requests[1]), 'Antrag #1 erfolgreich in Repository erstellt');
+
+        // 3. Zweites Auge: Selbstfreigabe durch Benutzer 10 wird abgewiesen
+        $selfReviewReq = new Request('POST', '/admin/settings/modules/review', [], [], [
+            'request_id' => '1',
+            'decision'   => 'approve',
+        ]);
+
+        $redirected = false;
+        try {
+            $controller->reviewModuleChange($selfReviewReq);
+        } catch (\App\Exceptions\HttpRedirectException) {
+            $redirected = true;
+        }
+
+        $this->assert($redirected, 'Controller leitet nach Selbstfreigabe-Versuch weiter');
+        $this->assert(Session::getFlash('error') !== null, 'Flash-Error: Selbstfreigabe durch selben Benutzer abgewiesen');
+
+        // 4. Zweites Auge: Freigabe durch zweiten Admin (Benutzer 20) erfolgreich
+        Session::set('user_id', 20);
+        $otherAdminReviewReq = new Request('POST', '/admin/settings/modules/review', [], [], [
+            'request_id'  => '1',
+            'decision'    => 'approve',
+            'review_note' => 'Geprüft und freigegeben.',
+        ]);
+
+        $redirected = false;
+        try {
+            $controller->reviewModuleChange($otherAdminReviewReq);
+        } catch (\App\Exceptions\HttpRedirectException) {
+            $redirected = true;
+        }
+
+        $this->assert($redirected, 'Controller leitet nach zweitem Auge weiter');
+        $this->assert(Session::getFlash('success') !== null, 'Flash-Success bei Freigabe durch zweiten Administrator');
+        $this->assert($requests[1]->status === ModuleRequestStatus::APPROVED, 'Antrag #1 wurde genehmigt');
+        $this->assert($requests[1]->reviewedByUserId === 20, 'Prüfer ist Benutzer 20');
     }
 
     /**

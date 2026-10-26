@@ -56,42 +56,42 @@ $router->post('/profile/password', [ProfileController::class, 'updatePassword'],
 $router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class]);
 
 // Ticketing-Kern & Kollaboration (Meilenstein 2 & 3)
-$router->get('/tickets', [TicketController::class, 'index'], [AuthMiddleware::class]);
-$router->get('/tickets/create-incident', [TicketController::class, 'createIncident'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->post('/tickets/incident', [TicketController::class, 'storeIncident'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->get('/tickets/create-request', [TicketController::class, 'createRequest'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->post('/tickets/request', [TicketController::class, 'storeRequest'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->get('/tickets/create-change', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->post('/tickets/change', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::class]);
-$router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class]);
-$router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create']);
-$router->post('/tickets/{id}/change-phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->get('/api/changes/conflicts', [ChangeApiController::class, 'conflicts'], [AuthMiddleware::class]);
-$router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class]);
-$router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class]);
-$router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign']);
-$router->post('/tickets/{id}/priority', [TicketController::class, 'overridePriority'], [AuthMiddleware::class, 'can:sla.override']);
-$router->post('/tickets/{id}/transfer-center', [TicketController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center']);
-$router->post('/tickets/{id}/subtasks/{subtaskId}/toggle', [TicketController::class, 'toggleSubtask'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class]);
-$router->post('/tickets/{id}/email', [TicketController::class, 'sendEmail'], [AuthMiddleware::class, 'can:ticket.email.send']);
-$router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class]);
+$router->get('/tickets', [TicketController::class, 'index'], [AuthMiddleware::class, 'module:ticketing']);
+$router->get('/tickets/create-incident', [TicketController::class, 'createIncident'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
+$router->post('/tickets/incident', [TicketController::class, 'storeIncident'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
+$router->get('/tickets/create-request', [TicketController::class, 'createRequest'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
+$router->post('/tickets/request', [TicketController::class, 'storeRequest'], [AuthMiddleware::class, 'can:ticket.create', 'module:ticketing']);
+$router->get('/tickets/create-change', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
+$router->post('/tickets/change', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
+$router->get('/changes', [ChangeController::class, 'index'], [AuthMiddleware::class, 'module:change_management']);
+$router->get('/changes/calendar', [ChangeController::class, 'calendar'], [AuthMiddleware::class, 'module:change_management']);
+$router->get('/changes/create', [ChangeController::class, 'create'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
+$router->post('/changes', [ChangeController::class, 'store'], [AuthMiddleware::class, 'can:ticket.create', 'module:change_management']);
+$router->post('/tickets/{id}/change-phase', [ChangeController::class, 'advancePhase'], [AuthMiddleware::class, 'can:ticket.work', 'module:change_management']);
+$router->get('/api/changes/conflicts', [ChangeApiController::class, 'conflicts'], [AuthMiddleware::class, 'module:change_management']);
+$router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign', 'module:ticketing']);
+$router->post('/tickets/{id}/priority', [TicketController::class, 'overridePriority'], [AuthMiddleware::class, 'can:sla.override', 'module:ticketing']);
+$router->post('/tickets/{id}/transfer-center', [TicketController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center', 'module:ticketing']);
+$router->post('/tickets/{id}/subtasks/{subtaskId}/toggle', [TicketController::class, 'toggleSubtask'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/email', [TicketController::class, 'sendEmail'], [AuthMiddleware::class, 'can:ticket.email.send', 'module:ticketing']);
+$router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:ticketing']);
 
 // Meilenstein 4: Approvals & Master-Child Linking
-$router->post('/tickets/{id}/approvals/decide', [TicketController::class, 'decideApproval'], [AuthMiddleware::class]);
-$router->post('/tickets/{id}/link-master', [TicketController::class, 'linkMaster'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'applyWorkaround'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->post('/tickets/{id}/approvals/decide', [TicketController::class, 'decideApproval'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/link-master', [TicketController::class, 'linkMaster'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'applyWorkaround'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 
 // Meilenstein 4: CMDB & Configuration Items
-$router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class]);
-$router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class]);
-$router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'module:cmdb']);
+$router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class, 'module:cmdb']);
+$router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
 
 // F-010: Automatisches Asset- & CMDB-Lifecycle-Tracking (Barcode/QR & Discovery)
 $router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class]);
@@ -117,17 +117,17 @@ $router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddl
 $router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class]);
 
 // Meilenstein 4: Wissensdatenbank (Knowledge Base & Handbücher)
-$router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class, 'module:knowledge_base']);
 $router->get('/kb/manual/user', [KnowledgeBaseController::class, 'userManual'], [AuthMiddleware::class]);
 $router->get('/kb/manual/admin', [KnowledgeBaseController::class, 'adminManual'], [AuthMiddleware::class, 'can:system.settings']);
-$router->get('/knowledge-base', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class]);
-$router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work']);
-$router->get('/kb/{id}', [KnowledgeBaseController::class, 'show'], [AuthMiddleware::class]);
-$router->post('/kb/{id}/helpful', [KnowledgeBaseController::class, 'helpful'], [AuthMiddleware::class]);
+$router->get('/knowledge-base', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class, 'module:knowledge_base']);
+$router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:knowledge_base']);
+$router->get('/kb/{id}', [KnowledgeBaseController::class, 'show'], [AuthMiddleware::class, 'module:knowledge_base']);
+$router->post('/kb/{id}/helpful', [KnowledgeBaseController::class, 'helpful'], [AuthMiddleware::class, 'module:knowledge_base']);
 
 // Meilenstein 5: Enterprise Reporting, KPI & DSGVO
-$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:audit.view']);
-$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:audit.view']);
+$router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:audit.view', 'module:reporting']);
+$router->get('/reports/export', [ReportController::class, 'export'], [AuthMiddleware::class, 'can:audit.view', 'module:reporting']);
 $router->get('/revisor', [AuditLogController::class, 'revisor'], [AuthMiddleware::class, 'can:audit.view']);
 $router->get('/admin/gdpr', [GdprController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/gdpr/run', [GdprController::class, 'run'], [AuthMiddleware::class, 'can:system.settings']);
@@ -253,18 +253,18 @@ $router->post('/api/admin/mail/queue/{id}/cancel', [\App\Controllers\Api\MailMon
 $router->post('/api/admin/mail/ingest/{id}/reprocess', [\App\Controllers\Api\MailMonitorApiController::class, 'reprocessIngest'], [AuthMiddleware::class, 'can:mail_queue.manage']);
 
 // F-009: Service-Status-Page, Wartungsfenster & Incident-Broadcast-Banner
-$router->get('/status', [\App\Controllers\StatusPageController::class, 'index']);
-$router->post('/status/subscribe', [\App\Controllers\StatusPageController::class, 'subscribe']);
+$router->get('/status', [\App\Controllers\StatusPageController::class, 'index'], ['module:status_page']);
+$router->post('/status/subscribe', [\App\Controllers\StatusPageController::class, 'subscribe'], ['module:status_page']);
 
-$router->get('/admin/services', [\App\Controllers\Admin\StatusController::class, 'index'], [AuthMiddleware::class, 'can:service_status.view']);
-$router->post('/admin/services', [\App\Controllers\Admin\StatusController::class, 'storeService'], [AuthMiddleware::class, 'can:service_status.manage']);
-$router->post('/admin/services/{id}', [\App\Controllers\Admin\StatusController::class, 'updateService'], [AuthMiddleware::class, 'can:service_status.manage']);
-$router->post('/admin/services/{id}/delete', [\App\Controllers\Admin\StatusController::class, 'deleteService'], [AuthMiddleware::class, 'can:service_status.manage']);
-$router->post('/admin/services/broadcast', [\App\Controllers\Admin\StatusController::class, 'storeBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
-$router->post('/admin/services/broadcast/{id}', [\App\Controllers\Admin\StatusController::class, 'updateBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
-$router->post('/admin/services/broadcast/{id}/resolve', [\App\Controllers\Admin\StatusController::class, 'resolveBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
-$router->post('/admin/services/broadcast/{id}/delete', [\App\Controllers\Admin\StatusController::class, 'deleteBroadcast'], [AuthMiddleware::class, 'can:service_status.manage']);
-$router->post('/admin/services/broadcast/{id}/link-ticket', [\App\Controllers\Admin\StatusController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work']);
+$router->get('/admin/services', [\App\Controllers\Admin\StatusController::class, 'index'], [AuthMiddleware::class, 'can:service_status.view', 'module:status_page']);
+$router->post('/admin/services', [\App\Controllers\Admin\StatusController::class, 'storeService'], [AuthMiddleware::class, 'can:service_status.manage', 'module:status_page']);
+$router->post('/admin/services/{id}', [\App\Controllers\Admin\StatusController::class, 'updateService'], [AuthMiddleware::class, 'can:service_status.manage', 'module:status_page']);
+$router->post('/admin/services/{id}/delete', [\App\Controllers\Admin\StatusController::class, 'deleteService'], [AuthMiddleware::class, 'can:service_status.manage', 'module:status_page']);
+$router->post('/admin/services/broadcast', [\App\Controllers\Admin\StatusController::class, 'storeBroadcast'], [AuthMiddleware::class, 'can:service_status.manage', 'module:status_page']);
+$router->post('/admin/services/broadcast/{id}', [\App\Controllers\Admin\StatusController::class, 'updateBroadcast'], [AuthMiddleware::class, 'can:service_status.manage', 'module:status_page']);
+$router->post('/admin/services/broadcast/{id}/resolve', [\App\Controllers\Admin\StatusController::class, 'resolveBroadcast'], [AuthMiddleware::class, 'can:service_status.manage', 'module:status_page']);
+$router->post('/admin/services/broadcast/{id}/delete', [\App\Controllers\Admin\StatusController::class, 'deleteBroadcast'], [AuthMiddleware::class, 'can:service_status.manage', 'module:status_page']);
+$router->post('/admin/services/broadcast/{id}/link-ticket', [\App\Controllers\Admin\StatusController::class, 'linkTicket'], [AuthMiddleware::class, 'can:ticket.work', 'module:status_page']);
 
 // F-009 API: Asynchrone Broadcast-Aktionen & Deflection
 $router->post('/api/broadcasts/{id}/subscribe', [\App\Controllers\Api\StatusApiController::class, 'subscribe']);
@@ -312,6 +312,9 @@ $router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCert
 $router->post('/admin/settings/ssl/delete', [SystemSettingsController::class, 'deleteCertificate'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/https', [SystemSettingsController::class, 'saveHttpsEnforcement'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/maintenance', [SystemSettingsController::class, 'toggleMaintenance'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/modules/request', [SystemSettingsController::class, 'requestModuleChange'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/modules/review', [SystemSettingsController::class, 'reviewModuleChange'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/dashboard', [SystemSettingsController::class, 'saveDashboardWidgets'], [AuthMiddleware::class, 'can:system.settings']);
 
 // Wartungsmodus & Ruhe-/Drain-Prüfung API
 $router->get('/api/admin/maintenance/status', [\App\Controllers\Api\MaintenanceModeApiController::class, 'status'], [AuthMiddleware::class, 'can:system.settings']);
@@ -330,41 +333,41 @@ $router->get('/api/admin/database/status', [\App\Controllers\Api\DatabaseMigrati
 // ============================================================================
 // Feature 014: Identity & Rights Management (IRM / IGA)
 // ============================================================================
-$router->get('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:irm.positions.manage']);
-$router->post('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'store'], [AuthMiddleware::class, 'can:irm.positions.manage']);
-$router->get('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:irm.positions.manage']);
-$router->post('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'update'], [AuthMiddleware::class, 'can:irm.positions.manage']);
-$router->post('/irm/positions/{id}/delete', [\App\Controllers\Irm\PositionController::class, 'delete'], [AuthMiddleware::class, 'can:irm.positions.manage']);
-$router->post('/irm/positions/{id}/assign', [\App\Controllers\Irm\PositionController::class, 'assignUser'], [AuthMiddleware::class, 'can:irm.positions.manage']);
-$router->post('/irm/positions/{id}/sync-entitlements', [\App\Controllers\Irm\PositionController::class, 'syncEntitlements'], [AuthMiddleware::class, 'can:irm.positions.manage']);
+$router->get('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->post('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'store'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->get('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->post('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'update'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->post('/irm/positions/{id}/delete', [\App\Controllers\Irm\PositionController::class, 'delete'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->post('/irm/positions/{id}/assign', [\App\Controllers\Irm\PositionController::class, 'assignUser'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->post('/irm/positions/{id}/sync-entitlements', [\App\Controllers\Irm\PositionController::class, 'syncEntitlements'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
 
-$router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements']);
-$router->post('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'store'], [AuthMiddleware::class, 'can:irm.entitlements.manage']);
-$router->post('/irm/entitlements/{id}', [\App\Controllers\Irm\EntitlementController::class, 'update'], [AuthMiddleware::class, 'can:irm.entitlements.manage']);
+$router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements', 'module:irm']);
+$router->post('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'store'], [AuthMiddleware::class, 'can:irm.entitlements.manage', 'module:irm']);
+$router->post('/irm/entitlements/{id}', [\App\Controllers\Irm\EntitlementController::class, 'update'], [AuthMiddleware::class, 'can:irm.entitlements.manage', 'module:irm']);
 
-$router->get('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'index'], [AuthMiddleware::class, 'can:irm.catalog.request']);
-$router->post('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'store'], [AuthMiddleware::class, 'can:irm.catalog.request']);
-$router->get('/irm/my-access', [\App\Controllers\Irm\AccessRequestController::class, 'myAccess'], [AuthMiddleware::class]);
-$router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::class, 'teamAccess'], [AuthMiddleware::class, 'can:irm.team.view_rights']);
+$router->get('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'index'], [AuthMiddleware::class, 'can:irm.catalog.request', 'module:irm']);
+$router->post('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'store'], [AuthMiddleware::class, 'can:irm.catalog.request', 'module:irm']);
+$router->get('/irm/my-access', [\App\Controllers\Irm\AccessRequestController::class, 'myAccess'], [AuthMiddleware::class, 'module:irm']);
+$router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::class, 'teamAccess'], [AuthMiddleware::class, 'can:irm.team.view_rights', 'module:irm']);
 
-$router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'can:irm.certification.review']);
-$router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review']);
-$router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'can:irm.certification.review']);
-$router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'can:irm.certification.review']);
-$router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'can:irm.certification.review']);
+$router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
 
-$router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
-$router->post('/irm/actual-entitlements/upload', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
-$router->get('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'templates'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
-$router->post('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
-$router->post('/irm/actual-entitlements/templates/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'updateTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
-$router->post('/irm/actual-entitlements/templates/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
-$router->get('/irm/actual-entitlements/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'showSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
-$router->post('/irm/actual-entitlements/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import']);
+$router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->post('/irm/actual-entitlements/upload', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->get('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'templates'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->post('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->post('/irm/actual-entitlements/templates/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'updateTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->post('/irm/actual-entitlements/templates/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->get('/irm/actual-entitlements/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'showSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->post('/irm/actual-entitlements/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
 
-$router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
-$router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
-$router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process']);
+$router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
+$router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
+$router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 
 // F-017: Konfigurierbares Import- & Export-Modul (Datenverwaltung)
 $router->get('/data', [DataManagementController::class, 'index'], [AuthMiddleware::class]);

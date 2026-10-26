@@ -42,6 +42,15 @@ $maint = $maintenanceStatus ?? [
         <button type="button" class="tab-btn <?= $activeTab === 'system' ? 'active' : '' ?>" data-tab="tab-system">
             <?= svg_icon('server', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Komponenten &amp; Lifecycle
         </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'modules' ? 'active' : '' ?>" data-tab="tab-modules">
+            <?= svg_icon('layers', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Module &amp; Funktionen
+            <?php if (!empty($pendingModuleRequests)): ?>
+                <span class="badge badge-warning" style="margin-left:0.4rem;font-size:0.7rem;"><?= count($pendingModuleRequests) ?> OFFEN</span>
+            <?php endif; ?>
+        </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'dashboard' ? 'active' : '' ?>" data-tab="tab-dashboard">
+            <?= svg_icon('grid', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Startseite &amp; Widgets
+        </button>
         <button type="button" class="tab-btn <?= $activeTab === 'maintenance' ? 'active' : '' ?>" data-tab="tab-maintenance">
             <?= svg_icon('hourglass', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Wartungsmodus
             <span id="tab-maint-badge" class="badge badge-warning" style="margin-left:0.4rem;font-size:0.7rem;<?= !empty($maint['maintenance_active']) ? '' : 'display:none;' ?>">AKTIV</span>
@@ -428,6 +437,357 @@ $maint = $maintenanceStatus ?? [
                 </div>
             </div>
         </div>
+
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB: MODULE & FUNKTIONEN (F-019)                                        -->
+    <!-- ======================================================================= -->
+    <div id="tab-modules" class="tab-content <?= $activeTab === 'modules' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+        
+        <!-- Hinweis / 4-Augen-Prinzip Banner -->
+        <div style="background:var(--card-bg, #f8fafc);border:1px solid var(--border-color, #e2e8f0);border-left:4px solid var(--primary, #2563eb);border-radius:6px;padding:1rem 1.25rem;margin-bottom:1.5rem;">
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;">
+                <?= svg_icon('shield', ['style' => 'width:20px;height:20px;color:var(--primary, #2563eb);margin-top:2px;flex-shrink:0;']) ?>
+                <div>
+                    <strong style="font-size:1rem;color:var(--text, #1e293b);">Modul-Steuerung &amp; Technisches Vier-Augen-Prinzip (Dual Control)</strong>
+                    <p style="margin:0.25rem 0 0;font-size:0.875rem;color:var(--text-muted, #64748b);line-height:1.45;">
+                        Einzelne Funktionsbereiche von ServiceAnker können schrittweise ein- oder ausgeschaltet werden. 
+                        Jede Statusänderung (Aktivierung sowie Deaktivierung) erfordert zwingend das Vier-Augen-Prinzip: Ein Administrator stellt einen begründeten Antrag (Erstes Auge), der von einem zweiten Administrator geprüft und freigegeben werden muss (Zweites Auge). Selbstfreigaben sind technisch ausgeschlossen.
+                        Wurden Module über Umgebungsvariablen (<code>.env</code>) fest vorgegeben, haben diese Vorrang vor der Datenbankkonfiguration.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 1. Offene Freigabeanträge (Zweites Auge) -->
+        <?php if (!empty($pendingModuleRequests)): ?>
+            <div class="card mb-lg" style="border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:1.25rem;margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;">
+                    <h3 style="font-size:1.1rem;color:#b45309;margin:0;display:flex;align-items:center;gap:0.5rem;">
+                        <?= svg_icon('hourglass', ['style' => 'width:18px;height:18px;']) ?>
+                        Offene Freigabeanträge (<?= count($pendingModuleRequests) ?> ausstehend)
+                    </h3>
+                    <span class="badge badge-warning" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d;">Zweites Auge erforderlich</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table" style="background:#ffffff;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+                        <thead>
+                            <tr style="background:#fef3c7;color:#92400e;">
+                                <th>Modul</th>
+                                <th>Zielzustand</th>
+                                <th>Antragsteller</th>
+                                <th>Begründung</th>
+                                <th>Zeitpunkt (UTC)</th>
+                                <th style="text-align:right;">Freigabeprüfung</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($pendingModuleRequests as $req): ?>
+                                <?php $isSelf = ($currentUserId === $req->requestedByUserId); ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= e($req->module->label()) ?></strong>
+                                        <div class="text-muted" style="font-size:0.75rem;"><?= e($req->module->value) ?></div>
+                                    </td>
+                                    <td>
+                                        <?php if ($req->requestedState): ?>
+                                            <span class="badge badge-success">Aktivieren</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-danger">Deaktivieren</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        Benutzer #<?= e((string)$req->requestedByUserId) ?>
+                                        <?php if ($isSelf): ?>
+                                            <span class="badge badge-secondary" style="font-size:0.7rem;margin-left:0.25rem;">Ihr Antrag</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td style="max-width:280px;font-size:0.875rem;line-height:1.4;">
+                                        &bdquo;<?= e($req->reason) ?>&ldquo;
+                                    </td>
+                                    <td class="text-mono" style="font-size:0.8rem;">
+                                        <?= e($req->createdAt->format('d.m.Y H:i')) ?>
+                                    </td>
+                                    <td style="text-align:right;">
+                                        <?php if ($isSelf): ?>
+                                            <span class="badge badge-secondary" style="background:#94a3b8;color:#fff;" title="Vier-Augen-Prinzip: Sie können eigene Anträge nicht selbst freigeben.">
+                                                Keine Selbstfreigabe
+                                            </span>
+                                        <?php else: ?>
+                                            <div style="display:inline-flex;gap:0.35rem;justify-content:flex-end;">
+                                                <form method="POST" action="/admin/settings/modules/review" style="display:inline;" onsubmit="return confirm('Möchten Sie diesen Antrag genehmigen und das Modul umschalten?');">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="request_id" value="<?= e((string)$req->id) ?>">
+                                                    <input type="hidden" name="decision" value="approve">
+                                                    <button type="submit" class="btn btn-sm btn-success">
+                                                        <?= svg_icon('check-circle', ['style' => 'width:14px;height:14px;margin-right:0.2rem;']) ?> Genehmigen
+                                                    </button>
+                                                </form>
+                                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="const f = document.getElementById('reject-form-<?= $req->id ?>'); f.style.display = (f.style.display === 'none' ? 'block' : 'none');">
+                                                    Ablehnen
+                                                </button>
+                                            </div>
+                                            <div id="reject-form-<?= $req->id ?>" style="display:none;margin-top:0.5rem;text-align:left;">
+                                                <form method="POST" action="/admin/settings/modules/review">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="request_id" value="<?= e((string)$req->id) ?>">
+                                                    <input type="hidden" name="decision" value="reject">
+                                                    <div style="display:flex;gap:0.35rem;">
+                                                        <input type="text" name="review_note" class="form-control form-control-sm" placeholder="Grund für die Ablehnung (optional)" style="font-size:0.8rem;">
+                                                        <button type="submit" class="btn btn-sm btn-danger">Ablehnung bestätigen</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <!-- 2. Modul-Katalog & Antragsstellung -->
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);border-radius:8px;padding:1.25rem;margin-bottom:1.5rem;">
+            <div class="flex-between mb-md">
+                <div>
+                    <h3 style="font-size:1.15rem;margin:0;">Installierte Systemmodule</h3>
+                    <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.875rem;">
+                        Übersicht aller 7 Fachmodule, deren aktueller Betriebsstatus und Antragsstellung für Statuswechsel.
+                    </p>
+                </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:1rem;">
+                <?php foreach ($moduleStatuses as $item): ?>
+                    <?php
+                    $mEnum = $item->module;
+                    $isActive = $item->effectiveEnabled;
+                    $isLocked = $item->isEnvOverridden;
+                    $isPending = $item->isPendingChange;
+                    ?>
+                    <div class="card" style="border:1px solid <?= $isActive ? 'var(--border-color,#e2e8f0)' : '#fecaca' ?>;background:<?= $isActive ? '#ffffff' : '#fef2f2' ?>;border-radius:8px;padding:1.25rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;">
+                            <div style="flex:1;min-width:280px;">
+                                <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                                    <strong style="font-size:1.05rem;color:var(--text,#1e293b);"><?= e($mEnum->label()) ?></strong>
+                                    <code style="font-size:0.75rem;background:#f1f5f9;padding:0.15rem 0.35rem;border-radius:4px;"><?= e($mEnum->value) ?></code>
+                                    
+                                    <?php if ($isActive): ?>
+                                        <span class="badge badge-success">Aktiv</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-danger">Inaktiv</span>
+                                    <?php endif; ?>
+
+                                    <?php if ($isLocked): ?>
+                                        <span class="badge badge-info" title="Status wird über <?= e($mEnum->envKey()) ?> in der Serverumgebung gesteuert">Fixiert via .env</span>
+                                    <?php endif; ?>
+
+                                    <?php if ($isPending): ?>
+                                        <span class="badge badge-warning">Freigabe ausstehend</span>
+                                    <?php endif; ?>
+                                </div>
+
+                                <p style="margin:0.5rem 0 0.25rem;font-size:0.875rem;color:var(--text-muted,#475569);line-height:1.45;">
+                                    <?= e($mEnum->description()) ?>
+                                </p>
+
+                                <?php if ($mEnum === \App\Enums\SystemModule::TICKETING && !$isActive): ?>
+                                    <div style="font-size:0.8rem;color:#b91c1c;margin-top:0.35rem;display:flex;align-items:center;gap:0.35rem;">
+                                        <?= svg_icon('warning', ['style' => 'width:14px;height:14px;flex-shrink:0;']) ?>
+                                        <span>Ticketing inaktiv: Ticket-Menü wird durch die schlanke Auftragsverwaltung (<code>/orders</code>) ersetzt; E-Mail-Ingest ist pausiert.</span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <!-- Aktionsbereich (Erstes Auge) -->
+                            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.5rem;">
+                                <?php if ($isLocked): ?>
+                                    <button class="btn btn-sm btn-outline" disabled style="opacity:0.6;cursor:not-allowed;" title="Über .env-Variable <?= e($mEnum->envKey()) ?> gesperrt">
+                                        <?= svg_icon('lock', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Durch .env fixiert
+                                    </button>
+                                <?php elseif ($isPending): ?>
+                                    <button class="btn btn-sm btn-outline-warning" disabled style="cursor:not-allowed;">
+                                        <?= svg_icon('hourglass', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Antrag in Prüfung
+                                    </button>
+                                <?php elseif ($isActive): ?>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="const f = document.getElementById('req-box-<?= e($mEnum->value) ?>'); f.style.display = (f.style.display === 'none' ? 'block' : 'none');">
+                                        Deaktivierung beantragen &hellip;
+                                    </button>
+                                <?php else: ?>
+                                    <button type="button" class="btn btn-sm btn-primary" onclick="const f = document.getElementById('req-box-<?= e($mEnum->value) ?>'); f.style.display = (f.style.display === 'none' ? 'block' : 'none');">
+                                        Aktivierung beantragen &hellip;
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <!-- Ausklappbares Antragsformular (Erstes Auge) -->
+                        <?php if (!$isLocked && !$isPending): ?>
+                            <div id="req-box-<?= e($mEnum->value) ?>" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px dashed var(--border-color,#e2e8f0);">
+                                <form method="POST" action="/admin/settings/modules/request">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="module" value="<?= e($mEnum->value) ?>">
+                                    <input type="hidden" name="requested_state" value="<?= $isActive ? '0' : '1' ?>">
+
+                                    <div style="display:flex;flex-direction:column;gap:0.5rem;max-width:640px;">
+                                        <label style="font-size:0.875rem;font-weight:600;">
+                                            Begründung für die <?= $isActive ? 'Deaktivierung' : 'Aktivierung' ?> (Erstes Auge, mind. 10 Zeichen):
+                                        </label>
+                                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                                            <input type="text" name="reason" class="form-control" required minlength="10" placeholder="z.B. Wartungsarbeiten am Subsystem, schrittweise Einführung etc." style="flex:1;min-width:260px;font-size:0.875rem;">
+                                            <button type="submit" class="btn <?= $isActive ? 'btn-danger' : 'btn-success' ?>" style="font-size:0.875rem;">
+                                                Antrag einreichen
+                                            </button>
+                                        </div>
+                                        <span class="text-muted" style="font-size:0.75rem;">
+                                            Nach dem Absenden muss ein zweiter Administrator diesen Antrag im Reiter &bdquo;Module &amp; Funktionen&ldquo; bestätigen, bevor die Umschaltung wirksam wird.
+                                        </span>
+                                    </div>
+                                </form>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+
+        <!-- 3. Historie vergangener Anträge -->
+        <div class="card" style="border:1px solid var(--border-color,#e2e8f0);border-radius:8px;padding:1.25rem;">
+            <div class="flex-between mb-md">
+                <div>
+                    <h3 style="font-size:1.1rem;margin:0;">Antragshistorie (Vier-Augen-Protokoll)</h3>
+                    <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.85rem;">
+                        Vollständige Historie der letzten Modulanträge und Freigabeentscheidungen.
+                    </p>
+                </div>
+            </div>
+
+            <?php if (empty($moduleRequestsHistory)): ?>
+                <div class="text-muted" style="font-size:0.875rem;padding:0.75rem 0;">
+                    Es liegen bisher keine protokollierten Anträge vor.
+                </div>
+            <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table" style="font-size:0.85rem;">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Modul</th>
+                                <th>Zielstatus</th>
+                                <th>Antragsteller</th>
+                                <th>Begründung</th>
+                                <th>Status</th>
+                                <th>Prüfer</th>
+                                <th>Prüfzeitpunkt</th>
+                                <th>Prüfnotiz</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($moduleRequestsHistory as $h): ?>
+                                <tr>
+                                    <td class="text-mono">#<?= e((string)$h->id) ?></td>
+                                    <td><strong><?= e($h->module->label()) ?></strong></td>
+                                    <td>
+                                        <?= $h->requestedState ? '<span class="badge badge-success">Aktivieren</span>' : '<span class="badge badge-danger">Deaktivieren</span>' ?>
+                                    </td>
+                                    <td>Benutzer #<?= e((string)$h->requestedByUserId) ?></td>
+                                    <td style="max-width:200px;"><?= e($h->reason) ?></td>
+                                    <td>
+                                        <?php if ($h->status === \App\Enums\ModuleRequestStatus::PENDING): ?>
+                                            <span class="badge badge-warning">Ausstehend</span>
+                                        <?php elseif ($h->status === \App\Enums\ModuleRequestStatus::APPROVED): ?>
+                                            <span class="badge badge-success">Genehmigt</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-danger">Abgelehnt</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= $h->reviewedByUserId ? 'Benutzer #' . e((string)$h->reviewedByUserId) : '&ndash;' ?></td>
+                                    <td class="text-mono"><?= $h->reviewedAt ? e($h->reviewedAt->format('d.m.Y H:i')) : '&ndash;' ?></td>
+                                    <td style="max-width:180px;"><?= $h->reviewNote ? e($h->reviewNote) : '&ndash;' ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
+
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB: STARTSEITE & WIDGETS (F-019)                                       -->
+    <!-- ======================================================================= -->
+    <div id="tab-dashboard" class="tab-content <?= $activeTab === 'dashboard' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+        
+        <div style="background:var(--card-bg, #f8fafc);border:1px solid var(--border-color, #e2e8f0);border-left:4px solid var(--primary, #2563eb);border-radius:6px;padding:1rem 1.25rem;margin-bottom:1.5rem;">
+            <div style="display:flex;align-items:flex-start;gap:0.75rem;">
+                <?= svg_icon('grid', ['style' => 'width:20px;height:20px;color:var(--primary, #2563eb);margin-top:2px;flex-shrink:0;']) ?>
+                <div>
+                    <strong style="font-size:1rem;color:var(--text, #1e293b);">Startseiten-Widgets individualisieren</strong>
+                    <p style="margin:0.25rem 0 0;font-size:0.875rem;color:var(--text-muted, #64748b);line-height:1.45;">
+                        Aktivieren oder deaktivieren Sie die Bausteine auf der zentralen Startseite für alle Benutzer. 
+                        <strong>Wichtig:</strong> Ist ein für ein Widget erforderliches Modul inaktiv geschaltet, wird das Widget automatisch auf der Startseite unterdrückt, unabhängig vom hier gewählten Schalterzustand.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <form method="POST" action="/admin/settings/dashboard">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:1.5rem;">
+                <?php foreach ($dashboardWidgets as $w): ?>
+                    <div class="card" style="border:1px solid var(--border-color,#e2e8f0);border-radius:8px;padding:1.25rem;background:#ffffff;">
+                        <div style="display:flex;align-items:flex-start;gap:1rem;justify-content:space-between;flex-wrap:wrap;">
+                            <div style="display:flex;align-items:flex-start;gap:0.85rem;flex:1;min-width:280px;">
+                                <input type="checkbox" name="widgets[<?= e($w['key']) ?>]" value="1" id="w-<?= e($w['key']) ?>" <?= $w['enabled'] ? 'checked' : '' ?> style="width:1.25rem;height:1.25rem;margin-top:0.2rem;cursor:pointer;">
+                                <div>
+                                    <label for="w-<?= e($w['key']) ?>" style="font-weight:600;font-size:1rem;cursor:pointer;color:var(--text,#1e293b);display:block;">
+                                        <?= e($w['label']) ?>
+                                    </label>
+                                    <p style="margin:0.25rem 0 0.5rem;font-size:0.875rem;color:var(--text-muted,#64748b);line-height:1.4;">
+                                        <?= e($w['description']) ?>
+                                    </p>
+                                    <div>
+                                        <?php if ($w['required_module'] !== null): ?>
+                                            <?php if (!$w['is_module_active']): ?>
+                                                <span class="badge badge-warning" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;">
+                                                    ⚠️ Modul &bdquo;<?= e($w['required_module']->label()) ?>&ldquo; ist inaktiv &ndash; Widget wird auf der Startseite ausgeblendet
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="badge badge-success" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;">
+                                                    ✓ Modul &bdquo;<?= e($w['required_module']->label()) ?>&ldquo; aktiv
+                                                </span>
+                                            <?php endif; ?>
+                                        <?php else: ?>
+                                            <span class="badge badge-secondary" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;">
+                                                Basiskomponente (modulunabhängig)
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <span class="badge <?= $w['enabled'] ? 'badge-primary' : 'badge-secondary' ?>">
+                                    <?= $w['enabled'] ? 'Eingeschaltet' : 'Ausgeschaltet' ?>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;">
+                <button type="submit" class="btn btn-primary" style="padding:0.6rem 1.5rem;font-size:0.95rem;">
+                    <?= svg_icon('check-circle', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?>
+                    Widget-Konfiguration speichern
+                </button>
+            </div>
+        </form>
 
     </div>
 

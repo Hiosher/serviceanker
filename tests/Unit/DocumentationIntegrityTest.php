@@ -36,6 +36,7 @@ final class DocumentationIntegrityTest
         $this->testAllEnvironmentVariablesAreDocumented();
         $this->testAdminManualExistsAndCoversAllAdminControllers();
         $this->testUserManualExistsAndCoversAllCoreControllers();
+        $this->testRoadmapExistsAndCoversAllFeatureDocuments();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -171,6 +172,31 @@ final class DocumentationIntegrityTest
                 $class = basename($file, '.php');
                 if (!str_contains($userDoc, $class)) {
                     throw new RuntimeException("Fach-Controller '$class' ist nicht in docs/USER_MANUAL.md dokumentiert.");
+                }
+                $this->assertions++;
+            }
+        }
+    }
+
+    private function testRoadmapExistsAndCoversAllFeatureDocuments(): void
+    {
+        $roadmapPath = $this->rootDir . '/docs/roadmap.md';
+        if (!file_exists($roadmapPath)) {
+            throw new RuntimeException("docs/roadmap.md existiert nicht.");
+        }
+        $this->assertions++;
+
+        $roadmap = (string) file_get_contents($roadmapPath);
+        $features = glob($this->rootDir . '/docs/features/*.md');
+
+        if ($features !== false) {
+            foreach ($features as $file) {
+                $base = basename($file);
+                if ($base === '_template.md') {
+                    continue;
+                }
+                if (!str_contains($roadmap, $base)) {
+                    throw new RuntimeException("Feature-Spezifikation '$base' ist nicht in docs/roadmap.md dokumentiert.");
                 }
                 $this->assertions++;
             }

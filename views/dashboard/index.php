@@ -18,7 +18,7 @@ $activeBanners = $activeBanners ?? [];
 $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleSlug === 'requester';
 ?>
-<?php if ($canUseDeflection): ?>
+<?php if ($canUseDeflection && is_dashboard_widget_visible('smart_search')): ?>
 <section class="card smart-search-card mb-lg" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;padding:2rem 2.5rem;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1),0 8px 10px -6px rgba(0,0,0,0.1);">
     <div style="max-width:760px;margin:0 auto;text-align:center;">
         <h1 style="font-size:1.75rem;font-weight:700;margin-bottom:0.5rem;color:#f8fafc;">
@@ -54,50 +54,77 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 </section>
 <?php endif; ?>
 
-<?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+<?php if (is_dashboard_widget_visible('action_tiles') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
 <section class="portal-dispatcher mb-lg">
     <div class="portal-section-header">
-        <h2>Art des Problems</h2>
+        <h2><?= is_module_enabled('ticketing') ? 'Art des Problems' : 'Aktionen &amp; Anträge' ?></h2>
     </div>
 
     <div class="grid-action-tiles">
-        <a href="/tickets/create-incident" class="action-tile">
-            <span class="action-tile-icon">
-                <?= svg_icon('settings') ?>
-            </span>
-            <h3>Störung melden</h3>
-            <p>Etwas funktioniert nicht, ist ausgefallen oder ein technischer Fehler liegt vor.</p>
-        </a>
+        <?php if (is_module_enabled('ticketing') && \App\Core\Session::hasPermission('ticket.create')): ?>
+            <a href="/tickets/create-incident" class="action-tile">
+                <span class="action-tile-icon">
+                    <?= svg_icon('settings') ?>
+                </span>
+                <h3>Störung melden</h3>
+                <p>Etwas funktioniert nicht, ist ausgefallen oder ein technischer Fehler liegt vor.</p>
+            </a>
 
-        <a href="/tickets/create-request" class="action-tile">
-            <span class="action-tile-icon">
-                <?= svg_icon('help-circle') ?>
-            </span>
-            <h3>Anfrage oder Hilfe</h3>
-            <p>Neue Hard- oder Software, Zugriffsrechte anfragen oder allgemeine Auskunft einholen.</p>
-        </a>
+            <a href="/tickets/create-request" class="action-tile">
+                <span class="action-tile-icon">
+                    <?= svg_icon('help-circle') ?>
+                </span>
+                <h3>Anfrage oder Hilfe</h3>
+                <p>Neue Hard- oder Software, Zugriffsrechte anfragen oder allgemeine Auskunft einholen.</p>
+            </a>
+        <?php elseif (is_module_enabled('irm')): ?>
+            <a href="/irm/request" class="action-tile">
+                <span class="action-tile-icon">
+                    <?= svg_icon('shield') ?>
+                </span>
+                <h3>Berechtigung anfordern</h3>
+                <p>Neue Systemrollen, Zugriffsrechte oder Berechtigungen im IRM-Katalog anfragen.</p>
+            </a>
+
+            <a href="/orders" class="action-tile">
+                <span class="action-tile-icon">
+                    <?= svg_icon('file-text') ?>
+                </span>
+                <h3>Meine Aufträge</h3>
+                <p>Status aller eigenen Anträge, Berechtigungsanfragen und Prüfprozesse einsehen.</p>
+            </a>
+        <?php endif; ?>
     </div>
 </section>
 <?php endif; ?>
 
 <div class="grid-stats">
-    <div class="card stat-card">
-        <div class="stat-label">Offene Störungen</div>
-        <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
-        <div class="stat-meta"><a href="/tickets?type=incident">Störungen anzeigen &rarr;</a></div>
-    </div>
+    <?php if (is_dashboard_widget_visible('ticket_stats')): ?>
+        <div class="card stat-card">
+            <div class="stat-label">Offene Störungen</div>
+            <div class="stat-value"><?= e($stats['open_incidents']) ?></div>
+            <div class="stat-meta"><a href="/tickets?type=incident">Störungen anzeigen &rarr;</a></div>
+        </div>
+
+        <div class="card stat-card">
+            <div class="stat-label">Offene Anfragen</div>
+            <div class="stat-value"><?= e($stats['open_requests']) ?></div>
+            <div class="stat-meta"><a href="/tickets?type=service_request">Anfragen anzeigen &rarr;</a></div>
+        </div>
+
+        <div class="card stat-card">
+            <div class="stat-label">Frist pausiert</div>
+            <div class="stat-value"><?= e($stats['pending']) ?></div>
+            <div class="stat-meta">Warten auf Rückmeldung</div>
+        </div>
+    <?php endif; ?>
 
     <div class="card stat-card">
-        <div class="stat-label">Offene Anfragen</div>
-        <div class="stat-value"><?= e($stats['open_requests']) ?></div>
-        <div class="stat-meta"><a href="/tickets?type=service_request">Anfragen anzeigen &rarr;</a></div>
+        <div class="stat-label">Protokolleinträge</div>
+        <div class="stat-value"><?= e($auditLogCount) ?></div>
+        <div class="stat-meta"><?= e($activeUserCount) ?> aktive Benutzer</div>
     </div>
-
-    <div class="card stat-card">
-        <div class="stat-label">Frist pausiert</div>
-        <div class="stat-value"><?= e($stats['pending']) ?></div>
-        <div class="stat-meta">Warten auf Rückmeldung</div>
-    </div>
+</div>
 
     <div class="card stat-card">
         <div class="stat-label">Protokolleinträge</div>
@@ -133,7 +160,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
     </section>
 </div>
 
-<?php if ($recentAuditLogs !== []): ?>
+<?php if ($recentAuditLogs !== [] && is_dashboard_widget_visible('audit_logs')): ?>
 <section class="card mt-lg">
     <div class="card-header flex-between">
         <h2>Letzte Protokolleinträge</h2>

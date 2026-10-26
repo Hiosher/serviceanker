@@ -8,36 +8,60 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
+use App\DTOs\Module\RequestModuleStateChangeDto;
+use App\DTOs\Module\ReviewModuleStateChangeDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
+use App\Enums\ModuleRequestStatus;
+use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
 use App\Services\AuditLoggerService;
 use App\Services\CsatService;
 use App\Services\MaintenanceModeService;
+use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
 use App\Services\SystemHealthService;
+use DomainException;
 use Throwable;
 
 final class SystemSettingsController
 {
     private MaintenanceModeService $maintenanceService;
+    private ModuleManagementService $moduleService;
 
     public function __construct(
-        private CsatService $csatService,
-        private SslCertificateService $sslService,
+        private ?CsatService $csatService = null,
+        private ?SslCertificateService $sslService = null,
         private ?SystemHealthService $systemHealthService = null,
         ?MaintenanceModeService $maintenanceService = null,
-        ?AuditLoggerService $auditLogger = null
+        ?AuditLoggerService $auditLogger = null,
+        ?ModuleManagementService $moduleService = null
     ) {
         $this->systemHealthService = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService  = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
+        $this->moduleService       = $moduleService ?? new ModuleManagementService();
     }
 
     public function index(Request $request): void
     {
         $userId            = (int) Session::get('user_id', 0);
-        $csatConfig        = $this->csatService->getSettings();
-        $sslSettings       = $this->sslService->getSettings();
+        $csatConfig        = $this->csatService?->getSettings() ?? new CsatConfigurationDto(
+            enabled: false,
+            triggerStatus: 'resolved',
+            surveyFrequencyDays: 30,
+            sampleRatePercent: 100,
+            commentMandatoryBelowStars: 3,
+            notificationEnabled: false,
+            anonymizeFeedback: false,
+        );
+        $sslSettings       = $this->sslService?->getSettings() ?? new \App\DTOs\SslSettingsDto(
+            forceHttps: false,
+            hstsEnabled: false,
+            hstsMaxAge: 31536000,
+            hstsSubdomains: false,
+            hstsPreload: false,
+            certificateDetails: null,
+        );
         $systemHealth      = $this->systemHealthService->getSystemHealth();
         $maintenanceStatus = $this->maintenanceService->getReadinessStatus($userId);
         $activeTab         = (string) $request->query('tab', 'system');
@@ -47,16 +71,28 @@ final class SystemSettingsController
         $techDocContent = file_exists($techDocPath) ? (string) file_get_contents($techDocPath) : '';
         $techDocHtml = \App\Core\MarkdownHelper::render($techDocContent);
 
+        $moduleStatuses         = $this->moduleService->getAllModuleStatuses();
+        $pendingModuleRequests  = $this->moduleService->getPendingRequests();
+        $moduleRequestsHistory  = $this->moduleService->getAllRequests(20);
+        $dashboardWidgets       = $this->moduleService->getDashboardWidgets();
+
+        $allowedTabs = ['system', 'modules', 'dashboard', 'maintenance', 'ssl', 'csat', 'database', 'documentation'];
+
         View::render('admin/settings/index', [
-            'pageTitle'         => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
-            'config'            => $csatConfig,
-            'sslSettings'       => $sslSettings,
-            'systemHealth'      => $systemHealth,
-            'maintenanceStatus' => $maintenanceStatus,
-            'activeTab'         => in_array($activeTab, ['system', 'maintenance', 'ssl', 'csat', 'database', 'documentation'], true) ? $activeTab : 'system',
-            'dbInfo'            => $migrationService->getMaskedActiveDatabaseInfo(),
-            'techDocHtml'       => $techDocHtml,
-            'techDocSize'       => strlen($techDocContent),
+            'pageTitle'              => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
+            'config'                 => $csatConfig,
+            'sslSettings'            => $sslSettings,
+            'systemHealth'           => $systemHealth,
+            'maintenanceStatus'      => $maintenanceStatus,
+            'activeTab'              => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
+            'dbInfo'                 => $migrationService->getMaskedActiveDatabaseInfo(),
+            'techDocHtml'            => $techDocHtml,
+            'techDocSize'            => strlen($techDocContent),
+            'moduleStatuses'         => $moduleStatuses,
+            'pendingModuleRequests'  => $pendingModuleRequests,
+            'moduleRequestsHistory'  => $moduleRequestsHistory,
+            'dashboardWidgets'       => $dashboardWidgets,
+            'currentUserId'          => $userId,
         ]);
     }
 
@@ -256,5 +292,121 @@ final class SystemSettingsController
             'rawMarkdown' => $rawMarkdown,
             'docSize'     => strlen($rawMarkdown),
         ]);
+    }
+
+    /**
+     * Stellt einen Freigabeantrag zur Aktivierung oder Deaktivierung eines Moduls (Erstes Auge).
+     */
+    public function requestModuleChange(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $moduleKey = (string) $request->input('module', '');
+        $stateRaw = (string) $request->input('requested_state', '1');
+        $requestedState = in_array(strtolower(trim($stateRaw)), ['1', 'true', 'yes', 'on'], true);
+        $reason = (string) $request->input('reason', '');
+
+        $module = SystemModule::tryFrom($moduleKey);
+        if ($module === null) {
+            Session::flash('error', "Ungültiges Modul angegeben: '{$moduleKey}'.");
+            Response::redirect('/admin/settings?tab=modules');
+        }
+
+        try {
+            $dto = new RequestModuleStateChangeDto(
+                module:            $module,
+                requestedState:    $requestedState,
+                reason:            $reason,
+                requestedByUserId: $userId,
+                ipAddress:         $request->ip(),
+                userAgent:         $request->userAgent(),
+            );
+
+            $this->moduleService->requestStateChange($dto);
+
+            $stateLabel = $requestedState ? 'Aktivierung' : 'Deaktivierung';
+            Session::flash('success', "Antrag auf {$stateLabel} des Moduls '{$module->label()}' erfolgreich eingereicht. Ein zweiter Administrator muss diesen Antrag im Vier-Augen-Prinzip prüfen.");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Einreichen des Freigabeantrags: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=modules');
+    }
+
+    /**
+     * Entscheidet über einen offenen Freigabeantrag (Zweites Auge).
+     */
+    public function reviewModuleChange(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $requestId = (int) $request->input('request_id', 0);
+        $action = (string) $request->input('action', '');
+        $comment = $request->input('comment') ? (string) $request->input('comment') : null;
+
+        $decision = match ($action) {
+            'approve' => ModuleRequestStatus::APPROVED,
+            'reject'  => ModuleRequestStatus::REJECTED,
+            default   => null,
+        };
+
+        if ($decision === null) {
+            Session::flash('error', 'Ungültige Entscheidung übermittelt.');
+            Response::redirect('/admin/settings?tab=modules');
+        }
+
+        try {
+            $dto = new ReviewModuleStateChangeDto(
+                requestId:      $requestId,
+                reviewerUserId: $userId,
+                decision:       $decision,
+                comment:        $comment,
+                ipAddress:      $request->ip(),
+                userAgent:      $request->userAgent(),
+            );
+
+            $updated = $this->moduleService->reviewStateChange($dto);
+
+            $msg = $decision === ModuleRequestStatus::APPROVED
+                ? "Der Freigabeantrag für '{$updated->module->label()}' wurde erfolgreich genehmigt und der Status aktiviert."
+                : "Der Freigabeantrag für '{$updated->module->label()}' wurde abgelehnt.";
+
+            Session::flash('success', $msg);
+        } catch (DomainException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler bei der Zweitprüfung: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=modules');
+    }
+
+    /**
+     * Speichert die Ein-/Ausschaltung von Startseiten-Widgets.
+     */
+    public function saveDashboardWidgets(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $widgets = $this->moduleService->getDashboardWidgets();
+
+        try {
+            foreach ($widgets as $w) {
+                $key = $w['key'];
+                $isChecked = $request->input('widget_' . $key) !== null;
+                $this->moduleService->setDashboardWidget(
+                    widgetKey:   $key,
+                    enabled:     $isChecked,
+                    actorUserId: $userId,
+                    ip:          $request->ip(),
+                    ua:          $request->userAgent(),
+                );
+            }
+
+            Session::flash('success', 'Startseiten-Widget-Konfiguration erfolgreich aktualisiert.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern der Dashboard-Widgets: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=dashboard');
     }
 }

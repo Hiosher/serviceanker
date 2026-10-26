@@ -1,6 +1,6 @@
 # [F-019] Modulare Architektur & Modulverwaltung (Feature Toggles mit Vier-Augen-Prinzip)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Service Financial Management, Architecture Management, Continual Improvement
 * **Verwandte Features:** F-004 (Rollen & Berechtigungen), F-006 (E-Mail-Verwaltung), F-009 (Statusseite), F-014 (IRM), F-018 (Change Management)
 
@@ -186,22 +186,23 @@ ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);
 
 ## 10. Phasenweiser Umsetzungsplan
 
-1. **Phase 1: Grundlagen, Datenmodell & Architektur-Verankerung**
-   * Architektur-Regel 13 in `docs/architecture_decisions.md` verankern *(erledigt)*.
+1. **Phase 1: Grundlagen, Datenmodell & Architektur-Verankerung** ✅ *(abgeschlossen)*
+   * Architektur-Regel 13 in `docs/architecture_decisions.md` verankern.
    * `App\Enums\SystemModule` und `ModuleRequestStatus` anlegen.
-   * Migration `034_create_module_management_and_dual_control.sql` (inkl. MySQL, PostgreSQL, SQL Server).
-2. **Phase 2: Service-Layer & Zugriffs-Middleware**
+   * Migration `035_create_module_management_and_dual_control.sql` (inkl. MySQL, PostgreSQL, SQL Server).
+2. **Phase 2: Service-Layer & Zugriffs-Middleware** ✅ *(abgeschlossen)*
    * `ModuleRepository` und `ModuleManagementService` implementieren.
    * `ModuleEnabledMiddleware` implementieren und in `app/Config/routes.php` registrieren.
    * Fehleransicht `views/errors/module_disabled.php` gestalten.
-   * E-Mail-Ingest-Worker (`ImapIngestService` & `cli/fetch_incoming_mails.php`) modular pausieren.
-3. **Phase 3: Der universelle Bereich „Aufträge“ (`/orders`) & Navigation**
+   * E-Mail-Ingest-Worker (`ImapIngestService` & `cli/cron_mail_ingest.php`) modular pausieren.
+3. **Phase 3: Der universelle Bereich „Aufträge“ (`/orders`) & Navigation** ✅ *(abgeschlossen)*
    * `OrderController` und Views `views/orders/index.php` erstellen.
-   * [sidebar.php](views/partials/sidebar.php) anpassen (konditionale Anzeige „Tickets“ vs. „Aufträge“).
-4. **Phase 4: Admin-Cockpit mit Vier-Augen-Prinzip & Dashboard-Widgets**
-   * Modul-Verwaltung in `/admin/settings?tab=modules` integrieren (Statusliste, Toggles mit Antragsformular, Zweitprüfer-Freigabeliste).
-   * Dashboard-Widget-Steuerung mit Warnbadges bei inaktiven Modulen.
-5. **Phase 5: Dokumentation & Verifikation**
-   * `.env.example` ergänzen.
+   * `views/partials/sidebar.php` anpassen (konditionale Anzeige „Tickets“ vs. „Aufträge“).
+4. **Phase 4: Admin-Cockpit mit Vier-Augen-Prinzip & Dashboard-Widgets** ✅ *(abgeschlossen)*
+   * Modul-Verwaltung in `/admin/settings?tab=modules` integrieren (Statusliste, Toggles mit Antragsformular für Erstes Auge, Zweitprüfer-Freigabeliste mit Selbstfreigabeverbot).
+   * Dashboard-Widget-Steuerung (`/admin/settings?tab=dashboard`) mit Warnbadges bei inaktiven Modulen und automatischer Unterdrückung auf der Startseite.
+5. **Phase 5: Dokumentation & Verifikation** ✅ *(abgeschlossen)*
+   * `.env.example` um die 7 `MODULE_*_ENABLED` Toggles ergänzen.
    * Synchronisation von `docs/TECHNICAL_DOCUMENTATION.md`, `docs/ADMIN_MANUAL.md` und `docs/USER_MANUAL.md`.
-   * Erfolgreiche Ausführung von `php bin/verify_docs.php`.
+   * Test-Suite `ModuleManagementDualControlTest.php` erstellt (98 Assertions).
+   * Erfolgreiche Ausführung von `php bin/verify_docs.php` (7/7 Checks bestanden) und `php bin/test.php` (42/42 Suiten erfolgreich).

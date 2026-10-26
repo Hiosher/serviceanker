@@ -477,6 +477,13 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **SMTP_PORT** | int | `1025` | Port des ausgehenden SMTP-Servers (`1025` Mailpit, `587` StartTLS, `465` SMTPS). |
 | **MAIL_FROM_ADDRESS** | string | `itsm@serviceanker.local` | Standard-Absender-E-Mail-Adresse für Systembenachrichtigungen und Ticket-Updates. |
 | **MAIL_FROM_NAME** | string | `ServiceAnker Helpdesk` | Standard-Absendername für ausgehende E-Mails. |
+| **MODULE_TICKETING_ENABLED** | bool | `true` | Fester Feature-Toggle für das Ticketing-Modul (übersteuert Admin-DB). |
+| **MODULE_CHANGE_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für Change Management (RFCs, Phasen, Kalender). |
+| **MODULE_CMDB_ENABLED** | bool | `true` | Fester Feature-Toggle für Configuration Items & Asset-Tracking. |
+| **MODULE_IRM_ENABLED** | bool | `true` | Fester Feature-Toggle für Identity & Rights Management (IGA/IAM). |
+| **MODULE_KNOWLEDGE_BASE_ENABLED** | bool | `true` | Fester Feature-Toggle für Wissensdatenbank (FAQ, KB-Artikel, Deflection). |
+| **MODULE_REPORTING_ENABLED** | bool | `true` | Fester Feature-Toggle für Reporting, CSAT-Auswertungen & DSGVO. |
+| **MODULE_STATUS_PAGE_ENABLED** | bool | `true` | Fester Feature-Toggle für Service-Statusseite & Incident-Broadcasts. |
 
 ---
 

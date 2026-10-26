@@ -121,4 +121,19 @@ namespace {
             }
         }
     }
+
+    if (!function_exists('is_dashboard_widget_visible')) {
+        /**
+         * Prüft, ob ein Dashboard-Widget sichtbar ist (eingeschaltet und abhängiges Modul aktiv).
+         */
+        function is_dashboard_widget_visible(string $widgetKey): bool
+        {
+            try {
+                $service = new \App\Services\ModuleManagementService();
+                return $service->isDashboardWidgetVisible($widgetKey);
+            } catch (\Throwable) {
+                return true;
+            }
+        }
+    }
 }
