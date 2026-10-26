@@ -185,16 +185,29 @@ final class SystemHealthService
      */
     public function getExtensionsInfo(): array
     {
+        $driver = Database::getDriver();
+
         $definitions = [
-            'pdo_mysql' => ['required' => true,  'purpose' => 'Datenbanktreiber für MySQL & MariaDB'],
-            'intl'      => ['required' => true,  'purpose' => 'Internationalisierung & Datumsformatierung'],
-            'zip'       => ['required' => true,  'purpose' => 'Komprimierte Dateiexporte & Archivierung'],
-            'imap'      => ['required' => true,  'purpose' => 'E-Mail-Postfach-Import (Inbound Tickets & Antworten)'],
-            'opcache'   => ['required' => false, 'purpose' => 'Zend Bytecode-Cache zur Beschleunigung'],
-            'curl'      => ['required' => true,  'purpose' => 'HTTP-Client für Webhooks, LDAP & LLM-APIs'],
-            'openssl'   => ['required' => true,  'purpose' => 'Kryptografie, Secrets-Verschlüsselung & HTTPS'],
-            'mbstring'  => ['required' => true,  'purpose' => 'Multibyte-Zeichensätze (UTF-8 Parsing)'],
-            'json'      => ['required' => true,  'purpose' => 'JSON-Verarbeitung für API & DB-Felder'],
+            'pdo_mysql'  => [
+                'required' => ($driver === 'mysql'),
+                'purpose'  => 'Datenbanktreiber für MySQL & MariaDB',
+            ],
+            'pdo_pgsql'  => [
+                'required' => ($driver === 'pgsql'),
+                'purpose'  => 'Datenbanktreiber für PostgreSQL & Live-Migration',
+            ],
+            'pdo_sqlsrv' => [
+                'required' => ($driver === 'sqlsrv'),
+                'purpose'  => 'Datenbanktreiber für Microsoft SQL Server & Live-Migration',
+            ],
+            'intl'       => ['required' => true,  'purpose' => 'Internationalisierung & Datumsformatierung'],
+            'zip'        => ['required' => true,  'purpose' => 'Komprimierte Dateiexporte & Archivierung'],
+            'imap'       => ['required' => true,  'purpose' => 'E-Mail-Postfach-Import (Inbound Tickets & Antworten)'],
+            'opcache'    => ['required' => false, 'purpose' => 'Zend Bytecode-Cache zur Beschleunigung'],
+            'curl'       => ['required' => true,  'purpose' => 'HTTP-Client für Webhooks, LDAP & LLM-APIs'],
+            'openssl'    => ['required' => true,  'purpose' => 'Kryptografie, Secrets-Verschlüsselung & HTTPS'],
+            'mbstring'   => ['required' => true,  'purpose' => 'Multibyte-Zeichensätze (UTF-8 Parsing)'],
+            'json'       => ['required' => true,  'purpose' => 'JSON-Verarbeitung für API & DB-Felder'],
         ];
 
         $items = [];
