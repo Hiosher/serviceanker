@@ -194,6 +194,28 @@ Für geplante Updates oder Datenbankmigrationen kann der Wartungsmodus über das
   * **Hintergrund-Worker (Drain-Guard):** Alle periodischen CLI-Skripte (`cron_sla_check.php`, `cron_mail_ingest.php` etc.) erkennen das Flag über `cli/bootstrap_cli.php` und pausieren sofort kontrolliert, um Dateninkonsistenzen während Wartungsarbeiten auszuschließen.
 * **Deaktivierung:** Schalter in der GUI deaktivieren oder `rm storage/maintenance.flag`.
 
+### 2.5 Nativer Bare-Metal- & On-Premises-Setup-Assistent (CLI)
+Für den Betrieb auf dedizierten Linux-Servern oder VMs ohne Docker (z. B. Debian 12, Ubuntu 24.04, RHEL/Rocky Linux 9) bietet ServiceAnker einen geführten Assistenten:
+
+* **Start des Assistenten:**
+  ```bash
+  # Direkt via PHP:
+  php cli/setup_baremetal.php
+
+  # Oder über das Deployment-Skript:
+  ./deploy.sh --bare-metal
+  ```
+
+* **Wichtige CLI-Flags:**
+  * `--check`: Führt ausschließlich die Pre-Flight-Prüfung aus (PHP $\ge$ 8.2, Treiber `pdo_mysql`/`pdo_pgsql`/`pdo_sqlsrv`, `intl`, `imap`, `zip`, `openssl`, Schreibrechte) und beendet mit Exit-Code 0 bzw. 1.
+  * `--generate-only`: Generiert Konfigurationsdateien aus der vorhandenen `.env` in `storage/install/`, ohne Änderungen am System vorzunehmen.
+
+* **Generierte Konfigurationsdateien in `storage/install/`:**
+  1. `serviceanker-apache.conf`: Härteter Apache 2.4 VirtualHost mit `DocumentRoot /public`, Security-Headern und Pfadsperren.
+  2. `serviceanker-nginx.conf`: Nginx Server Block mit FastCGI-Pass zu PHP-FPM.
+  3. `serviceanker-worker.service`: Systemd Service Unit zur dauerhaften Ausführung des Hintergrund-Workers (`bin/worker.php`).
+  4. `serviceanker-crontab.txt` & `serviceanker-logrotate.conf`: Vorlagen für Cron und Log-Rotation.
+
 ### 2.5 Einsicht in die Technische Gesamtdokumentation
 Die vollständige System- und Architekturreferenz ([`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md)) ist direkt in die Systemeinstellungen eingebunden:
 * **Integrierter Tab:** Unter **Administration → Einstellungen → Technische Dokumentation** (`/admin/settings?tab=documentation`) können Administratoren die gesamte technische Dokumentation direkt im Arbeitsfenster einsehen.

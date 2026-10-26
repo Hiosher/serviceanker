@@ -1,0 +1,237 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * ServiceAnker – Nativer Bare-Metal- & On-Premises-Setup-Assistent
+ *
+ * Führt Pre-Flight-Prüfungen durch, testet die Datenbank, schreibt die .env,
+ * initialisiert das Schema und generiert gehärtete Konfigurationsdateien
+ * für Apache 2.4, Nginx und Systemd-Worker.
+ *
+ * Aufruf:
+ *   php cli/setup_baremetal.php                  (Interaktiver geführter Wizard)
+ *   php cli/setup_baremetal.php --check          (Nur Pre-Flight-Prüfung)
+ *   php cli/setup_baremetal.php --generate-only  (Nur VHost- & Systemd-Dateien erzeugen)
+ */
+
+$baseDir = dirname(__DIR__);
+require_once $baseDir . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register($baseDir);
+
+if (!defined('STDERR')) {
+    call_user_func('define', 'STDERR', fopen('php://stderr', 'w') ?: fopen('php://output', 'w'));
+}
+if (!defined('STDOUT')) {
+    call_user_func('define', 'STDOUT', fopen('php://stdout', 'w') ?: fopen('php://output', 'w'));
+}
+if (!defined('STDIN')) {
+    call_user_func('define', 'STDIN', fopen('php://stdin', 'r'));
+}
+
+if (PHP_SAPI !== 'cli' && isset($_SERVER['REMOTE_ADDR'])) {
+    http_response_code(403);
+    exit('Dieses Skript darf ausschließlich über die Kommandozeile (CLI) ausgeführt werden.' . PHP_EOL);
+}
+
+// .env laden, falls vorhanden
+$envFile = $baseDir . '/.env';
+if (file_exists($envFile)) {
+    \App\Core\Env::load($envFile);
+}
+
+$service = new \App\Services\BareMetalSetupService($baseDir);
+
+// CLI Argumente auswerten
+$args = array_slice($argv, 1);
+$modeCheck        = in_array('--check', $args, true);
+$modeGenerateOnly = in_array('--generate-only', $args, true);
+$modeNonInteractive = in_array('--non-interactive', $args, true);
+
+echo "=========================================================" . PHP_EOL;
+echo "  ServiceAnker – Nativer Bare-Metal-Setup-Assistent     " . PHP_EOL;
+echo "=========================================================" . PHP_EOL . PHP_EOL;
+
+// 1. Pre-Flight Prüfung
+$preflight = $service->runPreFlightCheck();
+
+echo "1. Pre-Flight Systemprüfung:" . PHP_EOL;
+echo "---------------------------------------------------------" . PHP_EOL;
+echo " • PHP-Version: " . $preflight->phpVersion . ($preflight->phpVersionOk ? " [OK]" : " [FEHLER - mind. 8.2 erforderlich]") . PHP_EOL;
+
+echo " • PHP-Erweiterungen:" . PHP_EOL;
+foreach ($preflight->extensions as $name => $meta) {
+    $status = $meta['loaded'] ? "Aktiv" : ($meta['required'] ? "FEHLT (Erforderlich)" : "Optional");
+    $icon = $meta['loaded'] ? "[OK]" : ($meta['required'] ? "[FEHLER]" : "[INFO]");
+    printf("   %-12s : %-22s %s (%s)\n", $name, $status, $icon, $meta['purpose']);
+}
+
+echo " • Dateisystem-Schreibrechte:" . PHP_EOL;
+foreach ($preflight->writableDirectories as $dir => $writable) {
+    printf("   %-24s : %s\n", $dir, $writable ? "[OK] beschreibbar" : "[FEHLER] nicht beschreibbar");
+}
+
+if (!empty($preflight->warnings)) {
+    echo PHP_EOL . " Warnungen:" . PHP_EOL;
+    foreach ($preflight->warnings as $w) {
+        echo "   [!] " . $w . PHP_EOL;
+    }
+}
+
+if (!empty($preflight->errors)) {
+    echo PHP_EOL . " Kritische Fehler:" . PHP_EOL;
+    foreach ($preflight->errors as $e) {
+        echo "   [X] " . $e . PHP_EOL;
+    }
+}
+
+if ($modeCheck) {
+    echo PHP_EOL;
+    if ($preflight->isReady) {
+        echo "[ERFOLG] Pre-Flight-Prüfung bestanden! Das System ist bereit für Bare-Metal." . PHP_EOL;
+        exit(0);
+    } else {
+        echo "[FEHLER] Pre-Flight-Prüfung fehlgeschlagen. Bitte beheben Sie die markierten Punkte." . PHP_EOL;
+        exit(1);
+    }
+}
+
+if ($modeGenerateOnly) {
+    echo PHP_EOL . "Generiere Konfigurationsdateien aus aktueller .env..." . PHP_EOL;
+    $dbDriver = \App\Core\Env::get('DB_DRIVER', 'mysql');
+    $appPort  = (int) \App\Core\Env::get('APP_PORT', 8080);
+    $appUrl   = \App\Core\Env::get('APP_URL', 'http://localhost:' . $appPort);
+
+    $cfg = new \App\DTOs\BareMetalSetupConfigDto(
+        appUrl:       $appUrl,
+        appPort:      $appPort,
+        dbDriver:     $dbDriver,
+        basePath:     $baseDir,
+    );
+
+    $files = $service->generateConfigurations($cfg);
+    $paths = $service->writeConfigFiles($cfg, $files);
+
+    echo "✅ Folgende Dateien wurden in storage/install/ generiert:" . PHP_EOL;
+    foreach ($paths as $name => $p) {
+        echo "   • " . $name . " -> " . $p . PHP_EOL;
+    }
+    exit(0);
+}
+
+// Interaktiver Modus
+$ask = function (string $prompt, string $default = ''): string {
+    echo $prompt . ($default !== '' ? " [{$default}]" : "") . ": ";
+    $line = fgets(STDIN);
+    $val = $line !== false ? trim($line) : '';
+    return $val !== '' ? $val : $default;
+};
+
+$askSecret = function (string $prompt): string {
+    echo $prompt . ": ";
+    $line = fgets(STDIN);
+    return $line !== false ? trim($line) : '';
+};
+
+echo PHP_EOL . "2. System-Konfiguration:" . PHP_EOL;
+echo "---------------------------------------------------------" . PHP_EOL;
+
+$appUrl = $ask("Vollständige Basis-URL (z. B. https://serviceanker.unternehmen.local)", "http://localhost:8080");
+$appPort = (int) $ask("Webserver-Port", "8080");
+
+echo PHP_EOL . "Datenbank-Typ:" . PHP_EOL;
+echo " [1] MySQL / MariaDB (Standard)" . PHP_EOL;
+echo " [2] PostgreSQL" . PHP_EOL;
+echo " [3] Microsoft SQL Server" . PHP_EOL;
+$dbChoice = $ask("Auswahl [1/2/3]", "1");
+
+$driver = 'mysql';
+$defPort = 3306;
+if ($dbChoice === '2') {
+    $driver = 'pgsql';
+    $defPort = 5432;
+} elseif ($dbChoice === '3') {
+    $driver = 'sqlsrv';
+    $defPort = 1433;
+}
+
+$dbHost = $ask("Datenbank-Host / IP", "127.0.0.1");
+$dbPort = (int) $ask("Datenbank-Port", (string) $defPort);
+$dbName = $ask("Datenbankname", "serviceanker");
+$dbUser = $ask("Datenbank-Benutzer", "serviceanker_user");
+$dbPass = $askSecret("Datenbank-Passwort");
+
+$serverName = $ask("Webserver ServerName / Hostname (z. B. serviceanker.local)", "localhost");
+$serviceUser = $ask("Webserver System-Benutzer (z. B. www-data, nginx, apache)", "www-data");
+
+$cfg = new \App\DTOs\BareMetalSetupConfigDto(
+    appUrl:       $appUrl,
+    appPort:      $appPort,
+    dbDriver:     $driver,
+    dbHost:       $dbHost,
+    dbPort:       $dbPort,
+    dbDatabase:   $dbName,
+    dbUsername:   $dbUser,
+    dbPassword:   $dbPass,
+    serverName:   $serverName,
+    serviceUser:  $serviceUser,
+    basePath:     $baseDir,
+);
+
+echo PHP_EOL . "3. Verbindungstest zur Datenbank ({$driver})..." . PHP_EOL;
+$test = $service->testDatabaseConnection($cfg);
+if ($test['success']) {
+    echo "✅ Verbindung erfolgreich hergestellt!" . PHP_EOL;
+    if (!empty($test['server_version'])) {
+        echo "   Server-Version: " . $test['server_version'] . PHP_EOL;
+    }
+} else {
+    echo "⚠️  Verbindungstest fehlgeschlagen: " . $test['message'] . PHP_EOL;
+    $cont = $ask("Möchten Sie die Konfiguration trotzdem speichern? [j/N]", "n");
+    if (strtolower($cont) !== 'j' && strtolower($cont) !== 'y') {
+        echo "Abbruch durch Benutzer." . PHP_EOL;
+        exit(1);
+    }
+}
+
+echo PHP_EOL . "4. Schreibe Konfiguration (.env)..." . PHP_EOL;
+$key = $service->writeEnvFile($cfg);
+echo "✅ .env erfolgreich geschrieben (APP_KEY: " . substr($key, 0, 8) . "...)" . PHP_EOL;
+
+echo PHP_EOL . "5. Erzeuge produktionsfertige Service-Dateien..." . PHP_EOL;
+$files = $service->generateConfigurations($cfg);
+$paths = $service->writeConfigFiles($cfg, $files);
+foreach ($paths as $name => $p) {
+    echo " • " . $name . " -> " . $p . PHP_EOL;
+}
+
+echo PHP_EOL . "6. Schema-Initialisierung & Migrationen:" . PHP_EOL;
+$doMigrate = $ask("Sollen Datenbank-Migrationen & Standard-Seeds jetzt ausgeführt werden? [J/n]", "j");
+if (strtolower($doMigrate) === 'j' || strtolower($doMigrate) === 'y') {
+    // Neu geladene Umgebung sicherstellen
+    \App\Core\Env::load($envFile);
+    \App\Core\Database::resetInstance();
+
+    $migRes = $service->initializeDatabase();
+    if ($migRes['success']) {
+        echo "✅ " . $migRes['message'] . PHP_EOL;
+    } else {
+        echo "⚠️ " . $migRes['message'] . PHP_EOL;
+        echo $migRes['output'] . PHP_EOL;
+    }
+}
+
+echo PHP_EOL . "=========================================================" . PHP_EOL;
+echo "  [ERFOLG] Installation vorbereitet!                     " . PHP_EOL;
+echo "=========================================================" . PHP_EOL;
+echo "Nächste Schritte zur Inbetriebnahme:" . PHP_EOL . PHP_EOL;
+echo "A. Für Apache 2.4:" . PHP_EOL;
+echo "   sudo cp {$baseDir}/storage/install/serviceanker-apache.conf /etc/apache2/sites-available/serviceanker.conf" . PHP_EOL;
+echo "   sudo a2ensite serviceanker.conf && sudo a2enmod rewrite headers && sudo systemctl reload apache2" . PHP_EOL . PHP_EOL;
+echo "B. Für Nginx:" . PHP_EOL;
+echo "   sudo cp {$baseDir}/storage/install/serviceanker-nginx.conf /etc/nginx/sites-available/serviceanker.conf" . PHP_EOL;
+echo "   sudo ln -s /etc/nginx/sites-available/serviceanker.conf /etc/nginx/sites-enabled/" . PHP_EOL;
+echo "   sudo systemctl reload nginx" . PHP_EOL . PHP_EOL;
+echo "C. Hintergrund-Worker (Systemd):" . PHP_EOL;
+echo "   sudo cp {$baseDir}/storage/install/serviceanker-worker.service /etc/systemd/system/" . PHP_EOL;
+echo "   sudo systemctl daemon-reload && sudo systemctl enable --now serviceanker-worker.service" . PHP_EOL . PHP_EOL;
+exit(0);

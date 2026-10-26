@@ -69,6 +69,20 @@ Die Deployment-Skripte führen vorab automatische Pre-Flight-Checks durch:
 
 *(Alternativ weiterhin manuell startbar via `docker compose up -d --build`)*
 
+### Native / Bare-Metal Installation (ohne Docker)
+Für den nativen Betrieb auf Linux-Servern oder VMs ohne Docker (Debian, Ubuntu, RHEL/Rocky Linux):
+```bash
+# Geführter interaktiver Setup-Assistent:
+./deploy.sh --bare-metal
+
+# Oder direkt via CLI:
+php cli/setup_baremetal.php
+
+# Pre-Flight-Systemprüfung ohne Änderungen ausführen:
+php cli/setup_baremetal.php --check
+```
+Der Assistent validiert die PHP-Laufzeit (mind. PHP 8.2), prüft alle Datenbanktreiber & Extensions, testet die Datenbankverbindung, führt Migrationen durch und generiert gehärtete VirtualHost-Dateien für Apache 2.4, Nginx sowie Systemd-Worker-Units in `storage/install/`.
+
 Beim Start erledigt der Container-Entrypoint automatisch:
 1. Warten auf den MySQL-Healthcheck (`service_healthy`).
 2. Setzen der Schreibberechtigungen für `storage/attachments`, `storage/exports` und `storage/logs`.

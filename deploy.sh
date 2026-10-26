@@ -8,6 +8,13 @@ echo "=================================================="
 echo "⚓ ServiceAnker – Zero-Touch Deployment & Setup"
 echo "=================================================="
 
+# Native Bare-Metal Installation unterstützen
+if [ "$1" = "--bare-metal" ] || [ "$1" = "-b" ]; then
+    echo "🚀 Starte nativen Bare-Metal-Setup-Assistenten..."
+    shift || true
+    exec php cli/setup_baremetal.php "$@"
+fi
+
 # 1. Sicherstellen, dass .env existiert
 if [ ! -f "$ENV_FILE" ]; then
     if [ -f "$ENV_EXAMPLE" ]; then

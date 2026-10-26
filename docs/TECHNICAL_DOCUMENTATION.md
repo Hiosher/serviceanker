@@ -231,7 +231,12 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 * Initialisiert die 6 ITIL-Standardrollen, Standardberechtigungen, System-Admin-Konten sowie Testdaten für die verschiedenen Domänenmodule.
 * Gesteuert über die Environment-Variable `AUTO_SEED=true`.
 
-### 5.4 Übersicht aller Datenbankmigrationen
+### 5.4 Nativer Bare-Metal-Setup-Assistent (`cli/setup_baremetal.php`, `App\Services\BareMetalSetupService`)
+* **Pre-Flight-Prüfung:** Valdiert PHP-Version (mind. PHP 8.2), geladene Treiber (`pdo_mysql`, `pdo_pgsql`, `pdo_sqlsrv`), erforderliche Module (`intl`, `zip`, `imap`, `curl`, `openssl`, `mbstring`, `json`, `fileinfo`) sowie Schreibrechte in `storage/`.
+* **Automatisierte Konfigurations-Generierung:** Schreibt gehärtete VHosts für Apache 2.4 (`serviceanker-apache.conf`), Nginx (`serviceanker-nginx.conf`), `systemd`-Units (`serviceanker-worker.service`), Logrotate und Crontab nach `storage/install/`.
+* **Aufrufmodi:** Interaktiv (`php cli/setup_baremetal.php`), Diagnose-Modus (`--check`) oder Nur-Generierung (`--generate-only`). Auch direkt aufrufbar via `./deploy.sh --bare-metal`.
+
+### 5.5 Übersicht aller Datenbankmigrationen
 | Migration | Zweck |
 | :--- | :--- |
 | `001_init_core_rbac_audit.sql` | Basistabellen: `users`, `roles`, `permissions`, `role_permissions`, `audit_logs` |
@@ -403,6 +408,7 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 | `cli/cron_irm_provision.php`| Alle 5 Minuten | Arbeitet anstehende automatische Bereitstellungsaufträge für Zielsysteme ab. |
 | `cli/cron_gdpr_cleanup.php` | Täglich (02:00) | Pseudonymisiert geschlossene Altdaten gemäß den konfigurierten DSGVO-Aufbewahrungsfristen. |
 | `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
+| `cli/setup_baremetal.php` | Einmalig / On-Demand | Nativer Bare-Metal-Setup-Assistent (Pre-Flight, DB-Init, VHost- & Systemd-Generatoren). |
 
 ### 8.2 Prozesssicherheit & Schutzmechanismen
 * **Exklusives File-Locking (`flock`):** Jeder CLI-Worker sichert sich beim Start eine exklusive Sperrdatei (`storage/locks/cron_*.lock`). Läuft bereits eine Instanz, bricht der neue Prozess sofort ab.
@@ -498,6 +504,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `AttachmentService` | Sicheres Speichern & Streamen von Datei-Uploads mit Magic-Byte-Prüfung | `TicketRepository`, `TicketAttachment` |
 | `AuditLoggerService` | Transaktionssicheres Schreiben des revisionssicheren Audit-Trails | `AuditLogRepository`, `AuditLog` |
 | `AuthService` | Benutzerauthentifizierung, Session-Init & Brute-Force-Schutz | `UserRepository`, `User` |
+| `BareMetalSetupService` | Pre-Flight-Prüfung, .env-Setup & Konfigurations-Generatoren für Bare-Metal (Apache/Nginx/Systemd) | `BareMetalPreFlightResultDto`, `storage/install/` |
 | `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `Change` |
 | `CmdbDiscoveryService` | Auto-Discovery-Ingest für Hardwarescans & Netzwerk-Agenten | `CmdbApiKeyRepository`, `CmdbRepository` |
 | `CmdbService` | CI-Inventar, Beziehungen, Lebenszyklen & Verantwortlichkeiten | `CmdbRepository`, `CmdbTypeTemplateRepository` |
