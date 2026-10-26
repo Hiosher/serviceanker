@@ -7,7 +7,7 @@
 export function initSidebar() {
     const layout = document.getElementById('app-layout') || document.querySelector('.layout-app');
     const backdrop = document.getElementById('sidebar-backdrop');
-    const toggleBtns = document.querySelectorAll('.sidebar-toggle-btn, #sidebar-toggle-btn, #sidebar-toggle-topbar, #sidebar-mobile-toggle');
+    const toggleBtns = document.querySelectorAll('.sidebar-toggle-btn, #sidebar-toggle-btn, #sidebar-mobile-toggle');
 
     const collapsedKey = 'serviceanker_sidebar_collapsed';
 

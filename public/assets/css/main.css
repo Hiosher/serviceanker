@@ -374,10 +374,6 @@ body {
     transform: rotate(180deg);
 }
 
-.layout-app.sidebar-collapsed .topbar-location .sidebar-toggle-btn .icon {
-    transform: rotate(180deg);
-}
-
 .layout-app.sidebar-collapsed .app-sidebar {
     padding: 1.25rem 0.5rem;
 }

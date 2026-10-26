@@ -32,9 +32,6 @@ $isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag'
     <div class="app-main">
         <header class="app-topbar">
             <div class="topbar-location">
-                <button type="button" class="topbar-icon-btn sidebar-toggle-btn" id="sidebar-toggle-topbar" aria-label="Navigation ein-/ausblenden" title="Navigation umschalten">
-                    <?= svg_icon('panel-left') ?>
-                </button>
                 <h1 class="topbar-title-text"><?= e($locationTitle) ?></h1>
                 <?php if ($currentRole === 'revisor'): ?>
                     <span class="badge badge-revisor" title="Nur Lesezugriff">
