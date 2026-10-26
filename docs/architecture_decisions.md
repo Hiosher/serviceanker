@@ -183,5 +183,26 @@ Die technische Dokumentation ist in ServiceAnker gleichberechtigter Bestandteil 
 * **Automatisierte Integritätsprüfung:** Das Projekt stellt mit [`bin/verify_docs.php`](../bin/verify_docs.php) und dem Unit-Test [`tests/Unit/DocumentationIntegrityTest.php`](../tests/Unit/DocumentationIntegrityTest.php) automatisierte Validierungs-Tools bereit. Commits oder PRs mit undokumentierten Komponenten schlagen automatisch fehl.
 * **Prä-Commit- & CI-Enforcement:** Über Git-Hooks (`.githooks/pre-commit`) und CI-Workflows (`.github/workflows/documentation-check.yml`) wird die Einhaltung dieser Regel technisch garantiert.
 
+---
+
+## 13. Modulare Architektur & Deaktivierbarkeit von Funktionsbereichen (Module Toggles)
+
+Um ServiceAnker in Organisationen schrittweise einführen zu können (z. B. Start als reines IRM-System ohne Ticketing, oder Start als reines Incident-Ticketing ohne CMDB), unterliegt die Systemarchitektur dem Prinzip der **konditionalen Modularität**:
+
+* **Entkopplung & Domänen-Zuordnung (`SystemModule`-Enum):**
+  Jede funktionale Erweiterung wird einem Modul aus `App\Enums\SystemModule` zugeordnet (z. B. `TICKETING`, `CHANGE_MANAGEMENT`, `CMDB`, `IRM`, `KNOWLEDGE_BASE`, `REPORTING_CSAT`, `STATUS_PAGE`).
+  Ausgenommen hiervon ist der unverzichtbare System-Kern (Authentifizierung, Benutzer/Rollen, Service-Center, Audit-Log, Systemeinstellungen).
+* **Verbot harter Quermodul-Kopplungen (Defensive Cross-Linking):**
+  Kein Modul darf die dauerhafte Aktivität eines anderen Moduls voraussetzen. Wenn ein Modul Bezüge zu einem Nachbarmodul herstellt (z. B. Auswahl eines CIs in einem Ticket, Generierung eines Tickets aus einem IRM-Antrag oder Verknüpfung von Wissensartikeln), müssen UI-Elemente, Verarbeitungszweige und API-Calls konditional geschützt sein (`ModuleManagementService::isEnabled(...)`).
+* **Zentraler Routing-Schutz (`ModuleEnabledMiddleware`):**
+  Routen eines Moduls werden durch eine Middleware (`ModuleEnabledMiddleware`) gesichert. Der Aufruf eines inaktiven Moduls liefert eine informative HTTP 403-Seite („Modul derzeit nicht aktiviert“), anstatt mit Fehlern abzubrechen.
+* **Hintergrund- & Worker-Respekt:**
+  CLI-Worker und periodische Ingest-Prozesse (z. B. E-Mail-Abruf via `ImapIngestService`) prüfen vor der Ausführung, ob das zugehörige Modul aktiv ist, und pausieren die Verarbeitung bei inaktivem Modul kontrolliert unter Ausgabe eines Loghinweises.
+* **Governance durch technisches Vier-Augen-Prinzip (Dual Control):**
+  Das Aktivieren und Deaktivieren von Modulen im laufenden Betrieb greift tief in Geschäftsprozesse ein. Statusänderungen über das Admin-Cockpit erfordern daher zwingend ein technisches Vier-Augen-Prinzip: Ein Administrator stellt den Antrag mit Begründung, ein zweiter Administrator genehmigt die Änderung.
+* **Vorrang der Serverkonfiguration (`.env`-Override):**
+  In Server- oder Multi-Tenant-Umgebungen gesetzte Umgebungsvariablen (z. B. `MODULE_TICKETING_ENABLED=false`) besitzen strikten Vorrang vor Datenbank-Einstellungen und sperren die entsprechenden Steuerelemente in der Web-GUI gegen Manipulation.
+
+
 
 
