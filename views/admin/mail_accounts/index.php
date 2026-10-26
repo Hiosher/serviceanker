@@ -22,6 +22,15 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
         </div>
     </div>
 
+    <?php if (!is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
+        <div class="alert alert-warning" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; background: var(--bg-warning, #fffbeb); border: 1px solid var(--border-warning, #fde68a); border-radius: var(--radius, 6px); padding: 0.75rem 1rem; color: #92400e;">
+            <span style="font-size: 1.25rem;">⚠️</span>
+            <div>
+                <strong>Modul Ticketing ist deaktiviert:</strong> Der automatisierte E-Mail-Abruf (Ingest) zur Ticket-Erstellung ist derzeit pausiert.
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- Alert / Statusbereich für asynchrone Aktionen -->
     <div id="mail-accounts-alert" style="display: none; margin-bottom: 1.5rem;"></div>
 

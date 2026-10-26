@@ -514,6 +514,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MailAccountService` | Konfiguration & Statusprüfung eingehender Postfächer | `MailAccountRepository` |
 | `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository` |
 | `MailMonitorService` | Überwachung von Ingest-Fehlern, Queue-Status & Logs | `MailMonitorRepository` |
+| `ModuleManagementService` | Modulare Architektur, Feature-Toggles & 4-Augen-Freigabe | `ModuleRepository`, `system_settings` |
 | `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |
 | `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |
 | `MsGraphClientService` | Microsoft 365 Graph API Client via OAuth2 Client Credentials | `MsGraphClientInterface` |

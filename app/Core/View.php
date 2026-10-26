@@ -106,4 +106,19 @@ namespace {
             return \App\Core\View::svgIcon($name, $attributes);
         }
     }
+
+    if (!function_exists('is_module_enabled')) {
+        /**
+         * Prüft, ob ein Systemmodul aktiv ist (mit sicherem Fallback für Views ohne DB)
+         */
+        function is_module_enabled(\App\Enums\SystemModule|string $module): bool
+        {
+            try {
+                $service = new \App\Services\ModuleManagementService();
+                return $service->isEnabled($module);
+            } catch (\Throwable) {
+                return true;
+            }
+        }
+    }
 }

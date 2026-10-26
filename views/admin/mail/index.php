@@ -28,6 +28,15 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
         </div>
     </div>
 
+    <?php if (!is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
+        <div class="alert alert-warning" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; background: var(--bg-warning, #fffbeb); border: 1px solid var(--border-warning, #fde68a); border-radius: var(--radius, 6px); padding: 0.75rem 1rem; color: #92400e;">
+            <span style="font-size: 1.25rem;">⚠️</span>
+            <div>
+                <strong>Modul Ticketing ist deaktiviert:</strong> Der automatisierte E-Mail-Abruf (Ingest) zur Ticket-Erstellung ist derzeit pausiert.
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- KPI Tiles für Mailing & Ingest -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
         <div class="card" style="padding: 1.25rem; border-left: 4px solid #3b82f6;">

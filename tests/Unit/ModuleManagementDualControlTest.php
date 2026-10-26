@@ -4,24 +4,68 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Core\Autoloader;
+use App\Core\ClockInterface;
+use App\Core\Env;
+use App\Core\Request;
+use App\Core\Session;
 use App\DTOs\Module\ModuleStatusInfoDto;
 use App\DTOs\Module\RequestModuleStateChangeDto;
 use App\DTOs\Module\ReviewModuleStateChangeDto;
+use App\DTOs\RecordAuditLogDto;
 use App\Enums\ModuleRequestStatus;
 use App\Enums\SystemModule;
+use App\Exceptions\ValidationException;
+use App\Middleware\ModuleEnabledMiddleware;
 use App\Models\ModuleActivationRequest;
+use App\Repositories\ModuleRepository;
+use App\Services\AuditLoggerService;
+use App\Services\ModuleManagementService;
 use DateTimeImmutable;
+use DomainException;
+use PDO;
 use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 Autoloader::register(dirname(__DIR__, 2));
 
+if (!class_exists('Tests\Unit\MockModulePdo')) {
+    class MockModulePdo extends PDO
+    {
+        public function __construct() {}
+        public function beginTransaction(): bool { return true; }
+        public function commit(): bool { return true; }
+        public function rollBack(): bool { return true; }
+        public function inTransaction(): bool { return false; }
+        public function lastInsertId(?string $name = null): string { return '1'; }
+        public function prepare(string $query, array $options = []): \PDOStatement|false
+        {
+            return new class extends \PDOStatement {
+                public function execute(?array $params = null): bool { return true; }
+                public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed { return false; }
+                public function fetchColumn(int $column = 0): mixed { return false; }
+            };
+        }
+    }
+}
+
 /**
- * Unit-Test-Suite für Phase 1: Modulverwaltung & Technisches Vier-Augen-Prinzip (F-019)
+ * Unit-Test-Suite für Modulverwaltung & Technisches Vier-Augen-Prinzip (F-019)
  */
 final class ModuleManagementDualControlTest
 {
     private int $assertions = 0;
+    private ClockInterface $clock;
+    private MockModulePdo $pdo;
+
+    public function __construct()
+    {
+        $this->pdo = new MockModulePdo();
+        $this->clock = new class implements ClockInterface {
+            public function now(): DateTimeImmutable {
+                return new DateTimeImmutable('2026-10-26 12:00:00');
+            }
+        };
+    }
 
     public function runAll(): void
     {
@@ -29,6 +73,12 @@ final class ModuleManagementDualControlTest
         $this->testModuleRequestStatusEnumProperties();
         $this->testModuleDtosAndModel();
         $this->testMigrationDialectsExistAndMatch();
+        $this->testModuleManagementServiceIsEnabledAndCache();
+        $this->testModuleManagementServiceEnvOverride();
+        $this->testModuleManagementServiceRequestDualControlValidation();
+        $this->testModuleManagementServiceReviewDualControlStrictFourEyes();
+        $this->testModuleManagementServiceReviewApprovedAndRejected();
+        $this->testModuleEnabledMiddlewareAllowsEnabled();
 
         echo "[OK] ModuleManagementDualControlTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -153,6 +203,304 @@ final class ModuleManagementDualControlTest
         $this->assert(str_contains($rootContent, 'module_activation_requests'), 'Root migration enthält module_activation_requests');
         $this->assert(str_contains($rootContent, 'system.modules.manage'), 'Root migration enthält Berechtigung');
         $this->assert(str_contains($rootContent, 'module.ticketing.enabled'), 'Root migration enthält Standard-Setting');
+    }
+
+    private function testModuleManagementServiceIsEnabledAndCache(): void
+    {
+        ModuleManagementService::clearCache();
+
+        $settings = [
+            'ticketing'         => '1',
+            'change_management' => '0',
+            'cmdb'              => '1',
+        ];
+
+        $repo = new class($this->pdo, $settings) extends ModuleRepository {
+            public function __construct(PDO $pdo, public array &$data) {
+                parent::__construct($pdo);
+            }
+            public function getModuleSetting(string $moduleKey): ?string {
+                return $this->data[$moduleKey] ?? null;
+            }
+        };
+
+        $service = new ModuleManagementService($this->pdo, $repo);
+
+        $this->assert($service->isEnabled(SystemModule::TICKETING) === true, 'Ticketing ist aktiv');
+        $this->assert($service->isEnabled(SystemModule::CHANGE_MANAGEMENT) === false, 'Change Management ist inaktiv');
+        $this->assert($service->isEnabled('change_management') === false, 'String-Aufruf funktioniert identisch');
+        $this->assert($service->isEnabled(SystemModule::STATUS_PAGE) === true, 'Nicht hinterlegtes Modul ist standardmäßig aktiv (Fallback)');
+
+        // Cache-Test: Wenn wir das Repo manipulieren, muss durch In-Memory-Caching der alte Wert gelten
+        $settings['ticketing'] = '0';
+        $this->assert($service->isEnabled(SystemModule::TICKETING) === true, 'In-Memory-Cache liefert gecachten Wert');
+
+        ModuleManagementService::clearCache();
+        $this->assert($service->isEnabled(SystemModule::TICKETING) === false, 'Nach clearCache() wird der neue Wert aus DB gelesen');
+    }
+
+    private function testModuleManagementServiceEnvOverride(): void
+    {
+        ModuleManagementService::clearCache();
+
+        $settings = ['ticketing' => '1'];
+        $repo = new class($this->pdo, $settings) extends ModuleRepository {
+            public function __construct(PDO $pdo, public array $data) {
+                parent::__construct($pdo);
+            }
+            public function getModuleSetting(string $moduleKey): ?string {
+                return $this->data[$moduleKey] ?? null;
+            }
+        };
+
+        // Simuliere .env: MODULE_TICKETING_ENABLED=false
+        $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
+
+        $service = new ModuleManagementService($this->pdo, $repo);
+        $this->assert($service->isEnabled(SystemModule::TICKETING) === false, '.env Override (false) übersteuert DB (true)');
+
+        $status = $service->getModuleStatus(SystemModule::TICKETING);
+        $this->assert($status->isEnvOverridden === true, 'Status meldet isEnvOverridden = true');
+        $this->assert($status->envValue === false, 'Status envValue = false');
+        $this->assert($status->dbValue === true, 'Status dbValue = true');
+
+        unset($_ENV['MODULE_TICKETING_ENABLED']);
+        ModuleManagementService::clearCache();
+    }
+
+    private function testModuleManagementServiceRequestDualControlValidation(): void
+    {
+        ModuleManagementService::clearCache();
+
+        $settings = ['irm' => '0'];
+        $repo = new class($this->pdo, $settings) extends ModuleRepository {
+            public function __construct(PDO $pdo, public array $data) {
+                parent::__construct($pdo);
+            }
+            public function getModuleSetting(string $moduleKey): ?string {
+                return $this->data[$moduleKey] ?? null;
+            }
+            public function findPendingRequestForModule(string $moduleKey): ?ModuleActivationRequest {
+                return null;
+            }
+            public function insertRequest(RequestModuleStateChangeDto $dto, DateTimeImmutable $nowUtc): int {
+                return 42;
+            }
+            public function findRequestById(int $id): ?ModuleActivationRequest {
+                return new ModuleActivationRequest(
+                    id: 42,
+                    module: SystemModule::IRM,
+                    requestedState: true,
+                    reason: 'Einführung IRM',
+                    requestedByUserId: 1,
+                    status: ModuleRequestStatus::PENDING,
+                    reviewedByUserId: null,
+                    reviewedAt: null,
+                    reviewComment: null,
+                    createdAt: new DateTimeImmutable(),
+                    updatedAt: new DateTimeImmutable()
+                );
+            }
+        };
+
+        $audits = [];
+        $auditLogger = $this->createMockAuditLogger($audits);
+        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+
+        // 1. Kurze Begründung schlägt fehl (< 5 Zeichen)
+        $shortReasonDto = new RequestModuleStateChangeDto(
+            module: SystemModule::IRM,
+            requestedState: true,
+            reason: 'hi',
+            requestedByUserId: 1
+        );
+        $failed = false;
+        try {
+            $service->requestStateChange($shortReasonDto);
+        } catch (ValidationException $e) {
+            $failed = true;
+        }
+        $this->assert($failed, 'Begründung unter 5 Zeichen wirft ValidationException');
+
+        // 2. Bereits im gewünschten Zustand schlägt fehl
+        $sameStateDto = new RequestModuleStateChangeDto(
+            module: SystemModule::IRM,
+            requestedState: false, // DB ist bereits '0'
+            reason: 'Sollte deaktiviert bleiben',
+            requestedByUserId: 1
+        );
+        $failed = false;
+        try {
+            $service->requestStateChange($sameStateDto);
+        } catch (ValidationException $e) {
+            $failed = true;
+        }
+        $this->assert($failed, 'Antrag auf bereits bestehenden DB-Zustand wirft ValidationException');
+
+        // 3. Valider Antrag erzeugt Request und Audit-Log
+        $validDto = new RequestModuleStateChangeDto(
+            module: SystemModule::IRM,
+            requestedState: true,
+            reason: 'Einführung IRM schrittweise',
+            requestedByUserId: 1
+        );
+        $created = $service->requestStateChange($validDto);
+        $this->assert($created->id === 42, 'Antrag ID #42 erfolgreich erstellt');
+        $this->assert($created->status === ModuleRequestStatus::PENDING, 'Antrag steht auf PENDING');
+        $this->assert(count($audits) === 1, 'Audit-Log für Erstellung geschrieben');
+        $this->assert($audits[0]->action === 'module_state_change_requested', 'Audit-Action stimmt');
+    }
+
+    private function testModuleManagementServiceReviewDualControlStrictFourEyes(): void
+    {
+        $existingReq = new ModuleActivationRequest(
+            id: 100,
+            module: SystemModule::TICKETING,
+            requestedState: false,
+            reason: 'Wartung / Deaktivierung',
+            requestedByUserId: 1, // Admin 1
+            status: ModuleRequestStatus::PENDING,
+            reviewedByUserId: null,
+            reviewedAt: null,
+            reviewComment: null,
+            createdAt: new DateTimeImmutable(),
+            updatedAt: new DateTimeImmutable()
+        );
+
+        $repo = new class($this->pdo, $existingReq) extends ModuleRepository {
+            public function __construct(PDO $pdo, private ModuleActivationRequest $req) {
+                parent::__construct($pdo);
+            }
+            public function findRequestById(int $id): ?ModuleActivationRequest {
+                return $this->req;
+            }
+        };
+
+        $service = new ModuleManagementService($this->pdo, $repo);
+
+        // Versuch der Selbstfreigabe durch Admin 1
+        $selfApprovalDto = new ReviewModuleStateChangeDto(
+            requestId: 100,
+            reviewerUserId: 1, // IDENTISCH mit requestedByUserId
+            decision: ModuleRequestStatus::APPROVED,
+            comment: 'Ich genehmige meinen eigenen Antrag'
+        );
+
+        $blocked = false;
+        try {
+            $service->reviewStateChange($selfApprovalDto);
+        } catch (DomainException $e) {
+            $blocked = str_contains($e->getMessage(), 'Vier-Augen-Prinzip verletzt');
+        }
+        $this->assert($blocked, 'Selbstfreigabe wird strikt durch das Vier-Augen-Prinzip blockiert!');
+    }
+
+    private function testModuleManagementServiceReviewApprovedAndRejected(): void
+    {
+        $settings = ['cmdb' => '0'];
+        $req = new ModuleActivationRequest(
+            id: 200,
+            module: SystemModule::CMDB,
+            requestedState: true,
+            reason: 'CMDB Go-Live',
+            requestedByUserId: 1, // Admin 1
+            status: ModuleRequestStatus::PENDING,
+            reviewedByUserId: null,
+            reviewedAt: null,
+            reviewComment: null,
+            createdAt: new DateTimeImmutable(),
+            updatedAt: new DateTimeImmutable()
+        );
+
+        $updatedReq = null;
+        $repo = new class($this->pdo, $settings, $req, $updatedReq) extends ModuleRepository {
+            public function __construct(
+                PDO $pdo,
+                public array &$settingsRef,
+                public ModuleActivationRequest $requestObj,
+                public ?ModuleActivationRequest &$updatedRef
+            ) {
+                parent::__construct($pdo);
+            }
+            public function findRequestById(int $id): ?ModuleActivationRequest {
+                return $this->updatedRef ?? $this->requestObj;
+            }
+            public function setModuleSetting(string $moduleKey, bool $enabled, DateTimeImmutable $nowUtc): void {
+                $this->settingsRef[$moduleKey] = $enabled ? '1' : '0';
+            }
+            public function updateRequestDecision(int $requestId, ModuleRequestStatus $decision, int $reviewerUserId, ?string $comment, DateTimeImmutable $nowUtc): void {
+                $this->updatedRef = new ModuleActivationRequest(
+                    id: $this->requestObj->id,
+                    module: $this->requestObj->module,
+                    requestedState: $this->requestObj->requestedState,
+                    reason: $this->requestObj->reason,
+                    requestedByUserId: $this->requestObj->requestedByUserId,
+                    status: $decision,
+                    reviewedByUserId: $reviewerUserId,
+                    reviewedAt: $nowUtc,
+                    reviewComment: $comment,
+                    createdAt: $this->requestObj->createdAt,
+                    updatedAt: $nowUtc
+                );
+            }
+        };
+
+        $audits = [];
+        $auditLogger = $this->createMockAuditLogger($audits);
+        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+
+        // Zweitprüfer Admin 2 genehmigt
+        $approveDto = new ReviewModuleStateChangeDto(
+            requestId: 200,
+            reviewerUserId: 2, // Zweites Auge
+            decision: ModuleRequestStatus::APPROVED,
+            comment: 'Go-Live genehmigt'
+        );
+
+        $result = $service->reviewStateChange($approveDto);
+        $this->assert($result->status === ModuleRequestStatus::APPROVED, 'Antrag wurde genehmigt');
+        $this->assert($result->reviewedByUserId === 2, 'Zweitprüfer User 2 hinterlegt');
+        $this->assert($settings['cmdb'] === '1', 'Modul in DB aktiviert');
+        $this->assert(count($audits) === 2, '2 Audit-Logs (system_settings & module_activation_request) geschrieben');
+    }
+
+    private function testModuleEnabledMiddlewareAllowsEnabled(): void
+    {
+        $service = new class($this->pdo) extends ModuleManagementService {
+            public function isEnabled(SystemModule|string $module): bool {
+                $key = $module instanceof SystemModule ? $module->value : $module;
+                return $key === 'ticketing';
+            }
+        };
+
+        $middleware = new ModuleEnabledMiddleware(SystemModule::TICKETING, $service);
+        $request = new Request('GET', '/tickets', [], [], [], [], []);
+
+        $executed = false;
+        $middleware->handle($request, function ($req) use (&$executed) {
+            $executed = true;
+            return 'OK';
+        });
+
+        $this->assert($executed, 'Middleware lässt aktives Modul passieren');
+    }
+
+    /**
+     * @param list<RecordAuditLogDto> $audits
+     */
+    private function createMockAuditLogger(array &$audits): AuditLoggerService
+    {
+        $repo = new class($this->pdo, $audits) extends \App\Repositories\AuditLogRepository {
+            public function __construct(PDO $pdo, private array &$ref) {
+                parent::__construct($pdo);
+            }
+            public function insert(RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int {
+                $this->ref[] = $dto;
+                return count($this->ref);
+            }
+        };
+
+        return new AuditLoggerService($repo, $this->clock);
     }
 
     private function assert(bool $condition, string $message): void

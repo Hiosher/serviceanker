@@ -108,6 +108,12 @@ final class Router
             return new RbacMiddleware($permission);
         }
 
+        // Kurzschreibweise für Modul-Schutz: 'module:ticketing' -> ModuleEnabledMiddleware('ticketing')
+        if (str_starts_with($middleware, 'module:')) {
+            $moduleKey = substr($middleware, 7);
+            return new \App\Middleware\ModuleEnabledMiddleware($moduleKey);
+        }
+
         return new $middleware();
     }
 }

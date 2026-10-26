@@ -66,6 +66,7 @@ final readonly class ImapIngestService
         private ?TicketEmailRepository $ticketEmailRepository = null,
         private ?EventDispatcher $eventDispatcher = null,
         private ?AuditLogRepository $auditLogRepository = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     /**
@@ -460,6 +461,11 @@ final readonly class ImapIngestService
     public function pollAllActiveMailboxes(): array
     {
         $totals = ['polled' => 0, 'created' => 0, 'commented' => 0, 'suppressed' => 0];
+
+        $moduleService = $this->moduleService ?? new ModuleManagementService();
+        if (!$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)) {
+            return $totals;
+        }
 
         $accounts = $this->mailAccountRepository?->findAllActiveForIngest() ?? [];
         foreach ($accounts as $account) {

@@ -1,0 +1,331 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\Database;
+use App\Core\Env;
+use App\Core\SystemClock;
+use App\DTOs\Module\ModuleStatusInfoDto;
+use App\DTOs\Module\RequestModuleStateChangeDto;
+use App\DTOs\Module\ReviewModuleStateChangeDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\ModuleRequestStatus;
+use App\Enums\SystemModule;
+use App\Exceptions\ValidationException;
+use App\Models\ModuleActivationRequest;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\ModuleRepository;
+use DateTimeImmutable;
+use DomainException;
+use PDO;
+use Throwable;
+
+class ModuleManagementService
+{
+    /** @var array<string, bool> In-Memory Cache für die aktuelle Request-Lebensdauer */
+    private static array $statusCache = [];
+
+    private ?PDO $pdo;
+    private ?ModuleRepository $repository;
+    private ?AuditLoggerService $auditLogger;
+    private ClockInterface $clock;
+
+    public function __construct(
+        ?PDO $pdo = null,
+        ?ModuleRepository $repository = null,
+        ?AuditLoggerService $auditLogger = null,
+        ?ClockInterface $clock = null
+    ) {
+        $resolvedPdo = $pdo;
+        if ($resolvedPdo === null) {
+            try {
+                $resolvedPdo = Database::getConnection();
+            } catch (Throwable) {
+                $resolvedPdo = null;
+            }
+        }
+        $this->pdo         = $resolvedPdo;
+        $this->repository  = $repository ?? ($this->pdo !== null ? new ModuleRepository($this->pdo) : null);
+        $this->clock       = $clock ?? new SystemClock();
+        $this->auditLogger = $auditLogger ?? ($this->pdo !== null ? new AuditLoggerService(new AuditLogRepository($this->pdo), $this->clock) : null);
+    }
+
+    public static function clearCache(): void
+    {
+        self::$statusCache = [];
+    }
+
+    /**
+     * Prüft, ob ein Modul aktiv ist.
+     * Priorität: 1. Umgebungsvariable (.env) -> 2. Datenbank (system_settings) -> 3. Standardwert (true)
+     */
+    public function isEnabled(SystemModule|string $module): bool
+    {
+        $enum = $module instanceof SystemModule ? $module : SystemModule::tryFrom($module);
+        if ($enum === null) {
+            // Unbekanntes Modul: Standardmäßig nicht blockieren
+            return true;
+        }
+
+        $key = $enum->value;
+        if (isset(self::$statusCache[$key])) {
+            return self::$statusCache[$key];
+        }
+
+        // 1. .env prüfen
+        $envVal = $this->getEnvOverride($enum);
+        if ($envVal !== null) {
+            self::$statusCache[$key] = $envVal;
+            return $envVal;
+        }
+
+        // 2. Datenbank prüfen
+        if ($this->repository !== null) {
+            $dbVal = $this->repository->getModuleSetting($key);
+            if ($dbVal !== null) {
+                $enabled = in_array(strtolower(trim($dbVal)), ['1', 'true', 'yes', 'on'], true);
+                self::$statusCache[$key] = $enabled;
+                return $enabled;
+            }
+        }
+
+        // 3. Fallback: Standardmäßig aktiv
+        self::$statusCache[$key] = true;
+        return true;
+    }
+
+    /**
+     * Liefert detaillierte Statusinformationen für ein einzelnes Modul.
+     */
+    public function getModuleStatus(SystemModule $module): ModuleStatusInfoDto
+    {
+        $envVal = $this->getEnvOverride($module);
+        $isEnvOverridden = ($envVal !== null);
+
+        $dbRaw = $this->repository?->getModuleSetting($module->value);
+        $dbVal = ($dbRaw !== null) ? in_array(strtolower(trim($dbRaw)), ['1', 'true', 'yes', 'on'], true) : true;
+
+        $isEnabled = $isEnvOverridden ? (bool) $envVal : $dbVal;
+
+        $pendingReq = $this->repository?->findPendingRequestForModule($module->value);
+
+        return new ModuleStatusInfoDto(
+            module: $module,
+            isEnabled: $isEnabled,
+            isEnvOverridden: $isEnvOverridden,
+            envValue: $envVal,
+            dbValue: $dbVal,
+            hasPendingRequest: ($pendingReq !== null),
+            pendingRequestId: $pendingReq?->id,
+            pendingRequestedState: $pendingReq?->requestedState,
+            pendingRequestedByName: $pendingReq?->requesterName
+        );
+    }
+
+    /**
+     * @return array<string, ModuleStatusInfoDto>
+     */
+    public function getAllModuleStatuses(): array
+    {
+        $statuses = [];
+        foreach (SystemModule::cases() as $module) {
+            $statuses[$module->value] = $this->getModuleStatus($module);
+        }
+        return $statuses;
+    }
+
+    /**
+     * Stellt einen Freigabeantrag zur Aktivierung oder Deaktivierung eines Moduls (Erstes Auge).
+     */
+    public function requestStateChange(RequestModuleStateChangeDto $dto): ModuleActivationRequest
+    {
+        $module = $dto->module;
+
+        // Prüfen auf .env-Override
+        if ($this->getEnvOverride($module) !== null) {
+            throw new ValidationException(
+                "Das Modul '{$module->label()}' ist per Server-Konfiguration (.env) fixiert und kann nicht geändert werden.",
+                ['module' => "Das Modul '{$module->label()}' ist per Server-Konfiguration (.env) fixiert."]
+            );
+        }
+
+        // Begründung prüfen
+        $reason = trim($dto->reason);
+        if (strlen($reason) < 5) {
+            throw new ValidationException(
+                'Bitte geben Sie eine aussagekräftige Begründung (mindestens 5 Zeichen) an.',
+                ['reason' => 'Bitte geben Sie eine aussagekräftige Begründung (mindestens 5 Zeichen) an.']
+            );
+        }
+
+        // Aktuellen DB-Zustand prüfen
+        $dbRaw = $this->repository?->getModuleSetting($module->value);
+        $currentDbState = ($dbRaw !== null) ? in_array(strtolower(trim($dbRaw)), ['1', 'true', 'yes', 'on'], true) : true;
+
+        if ($dto->requestedState === $currentDbState) {
+            $stateLabel = $dto->requestedState ? 'aktiviert' : 'deaktiviert';
+            throw new ValidationException(
+                "Das Modul '{$module->label()}' ist in der Datenbank bereits {$stateLabel}.",
+                ['state' => "Das Modul '{$module->label()}' ist in der Datenbank bereits {$stateLabel}."]
+            );
+        }
+
+        // Prüfen, ob bereits ein offener Antrag vorliegt
+        $existing = $this->repository?->findPendingRequestForModule($module->value);
+        if ($existing !== null) {
+            throw new ValidationException(
+                "Für das Modul '{$module->label()}' liegt bereits ein offener Freigabeantrag vor.",
+                ['module' => "Für das Modul '{$module->label()}' liegt bereits ein offener Freigabeantrag vor."]
+            );
+        }
+
+        $now = $this->clock->now();
+        $this->pdo->beginTransaction();
+        try {
+            $requestId = $this->repository->insertRequest($dto, $now);
+
+            // Audit-Log schreiben
+            $this->auditLogger->log(new RecordAuditLogDto(
+                actorUserId: $dto->requestedByUserId,
+                entityType:  'module_activation_request',
+                entityId:    $requestId,
+                action:      'module_state_change_requested',
+                oldValues:   ['module' => $module->value, 'state' => $currentDbState],
+                newValues:   ['module' => $module->value, 'requested_state' => $dto->requestedState, 'reason' => $reason],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->repository->findRequestById($requestId)
+            ?? throw new DomainException("Erstellter Freigabeantrag ID #{$requestId} konnte nicht geladen werden.");
+    }
+
+    /**
+     * Entscheidet über einen offenen Freigabeantrag (Zweites Auge).
+     */
+    public function reviewStateChange(ReviewModuleStateChangeDto $dto): ModuleActivationRequest
+    {
+        $request = $this->repository->findRequestById($dto->requestId);
+        if ($request === null) {
+            throw new DomainException("Freigabeantrag ID #{$dto->requestId} nicht gefunden.");
+        }
+
+        if ($request->status !== ModuleRequestStatus::PENDING) {
+            throw new DomainException("Der Freigabeantrag ID #{$dto->requestId} wurde bereits bearbeitet.");
+        }
+
+        // Striktes technisches Vier-Augen-Prinzip (Dual Control)
+        if ($request->requestedByUserId === $dto->reviewerUserId) {
+            throw new DomainException(
+                'Vier-Augen-Prinzip verletzt: Der Antragsteller kann seinen eigenen Freigabeantrag nicht selbst genehmigen oder ablehnen.'
+            );
+        }
+
+        if ($dto->decision === ModuleRequestStatus::PENDING) {
+            throw new ValidationException(
+                'Bitte wählen Sie Genehmigen oder Ablehnen.',
+                ['decision' => 'Bitte wählen Sie Genehmigen oder Ablehnen.']
+            );
+        }
+
+        $now = $this->clock->now();
+        $this->pdo->beginTransaction();
+        try {
+            if ($dto->decision === ModuleRequestStatus::APPROVED) {
+                // Modul-Setting in system_settings persistieren
+                $this->repository->setModuleSetting($request->module->value, $request->requestedState, $now);
+
+                $this->auditLogger->log(new RecordAuditLogDto(
+                    actorUserId: $dto->reviewerUserId,
+                    entityType:  'system_settings',
+                    entityId:    $request->id,
+                    action:      'module_state_changed',
+                    oldValues:   ['module' => $request->module->value, 'enabled' => !$request->requestedState],
+                    newValues:   ['module' => $request->module->value, 'enabled' => $request->requestedState, 'approved_by' => $dto->reviewerUserId],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+            }
+
+            // Antrag aktualisieren
+            $this->repository->updateRequestDecision(
+                requestId:      $request->id,
+                decision:       $dto->decision,
+                reviewerUserId: $dto->reviewerUserId,
+                comment:        $dto->comment,
+                nowUtc:         $now
+            );
+
+            // Audit-Log für die Entscheidung
+            $this->auditLogger->log(new RecordAuditLogDto(
+                actorUserId: $dto->reviewerUserId,
+                entityType:  'module_activation_request',
+                entityId:    $request->id,
+                action:      $dto->decision === ModuleRequestStatus::APPROVED ? 'module_state_change_approved' : 'module_state_change_rejected',
+                oldValues:   ['status' => ModuleRequestStatus::PENDING->value],
+                newValues:   ['status' => $dto->decision->value, 'review_comment' => $dto->comment],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+            self::clearCache();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->repository->findRequestById($request->id)
+            ?? throw new DomainException("Freigabeantrag ID #{$request->id} konnte nicht geladen werden.");
+    }
+
+    /**
+     * @return array<ModuleActivationRequest>
+     */
+    public function getPendingRequests(): array
+    {
+        return $this->repository->getPendingRequests();
+    }
+
+    /**
+     * @return array<ModuleActivationRequest>
+     */
+    public function getAllRequests(int $limit = 50): array
+    {
+        return $this->repository->getAllRequests($limit);
+    }
+
+    private function getEnvOverride(SystemModule $module): ?bool
+    {
+        $val = Env::get($module->envKey());
+        if ($val === null || $val === '') {
+            return null;
+        }
+
+        if (is_bool($val)) {
+            return $val;
+        }
+
+        $str = strtolower(trim((string) $val));
+        if (in_array($str, ['1', 'true', 'yes', 'on'], true)) {
+            return true;
+        }
+        if (in_array($str, ['0', 'false', 'no', 'off'], true)) {
+            return false;
+        }
+
+        return null;
+    }
+}

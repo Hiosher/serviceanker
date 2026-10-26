@@ -57,6 +57,17 @@ try {
         static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
     );
 
+    /** @var \App\Services\ModuleManagementService $moduleService */
+    $moduleService = new \App\Services\ModuleManagementService($container->get(PDO::class));
+    if (!$moduleService->isEnabled(\App\Enums\SystemModule::TICKETING)) {
+        echo sprintf(
+            "[%s UTC] [INFO] cron_mail_ingest: Modul 'ticketing' ist deaktiviert. E-Mail-Ingest pausiert.%s",
+            gmdate('Y-m-d H:i:s'),
+            PHP_EOL
+        );
+        exit(0);
+    }
+
     /** @var ImapIngestService $ingestService */
     $ingestService = $container->get(ImapIngestService::class);
     $result        = $ingestService->pollAllActiveMailboxes();
