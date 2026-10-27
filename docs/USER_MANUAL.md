@@ -219,8 +219,11 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
 * **Fokus auf der Tabelle & Einklappbare Filter:**
   * Die Detail-Filterkarte ist standardmäßig eingeklappt, sodass die Tabelle ohne Scrollen direkt im sichtbaren Bereich liegt.
   * Aktive Filter werden durch ein Badge (z. B. *„2 aktiv“*) und einen Link *„Filter zurücksetzen“* direkt in der Kopfzeile signalisiert.
-* **Inline-Schnellsuche direkt über der Tabelle:**
+* **Inline-Schnellsuche direkt über der Tabelle (mit Such-Historie & Session-Persistence):**
   * Über das Schnellsuche-Feld rechts neben den Ansichts-Buttons kann sofort nach Ticketnummer oder Betreff gefiltert werden.
+  * **Session-Persistence:** Der zuletzt eingegebene Suchbegriff bleibt während der gesamten Arbeitssitzung gemerkt (z. B. beim Öffnen eines Tickets und anschließendem Zurückkehren zur Liste).
+  * **Historie & Vorschläge:** Kürzliche Suchanfragen werden browserseitig hinterlegt und per Klick im Suchfeld automatisch vorgeschlagen.
+  * **Schnelles Zurücksetzen:** Über den `×`-Button direkt im Suchfeld oder „Filter zurücksetzen“ wird die Suche sofort aufgehoben.
   * Tastatur-Shortcut: Drücken von `/` oder `Strg+K` fokussiert das Suchfeld automatisch.
 * **Sortierbare Spaltenköpfe (Click-to-Sort):**
   * Spaltenköpfe (*Nummer & Center*, *Priorität*, *Status & Aktivität*, *Frist*, *Aktualisiert*) können direkt per Klick aufsteigend und absteigend sortiert werden.
@@ -228,8 +231,9 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
   * Ein Klick auf eine beliebige Stelle der Tabellenzeile öffnet direkt das Ticket (barrierefrei mit Tastatur-Navigation).
   * Ein 3,5px breiter Farbstreifen am linken Zeilenrand signalisiert sofort die Dringlichkeit (Rot = Frist überschritten / Notfall, Gelb/Orange = Warnung vor Fristablauf / Pausiert).
 * **Standardsortierung nach letzter Aktivität (`updated_at`):** Tickets mit kürzlichen Änderungen, neuen Kundenantworten oder internen Updates stehen automatisch ganz oben.
-* **Aktivitäts-Schnellfilter:**
-  * **Alle Tickets:** Gesamter Arbeitsvorrat Ihres Service-Centers.
+* **Aktivitäts-Schnellfilter (Ansichts-Buttons mit Session-Persistence):**
+  * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn Sie ein Ticket öffnen, bearbeiten und über die Navigation oder Zurück-Funktion zur Liste zurückkehren.
+  * **Alle Tickets:** Gesamter Arbeitsvorrat Ihres Service-Centers (hebt die Ansichtsbeschränkung wieder auf).
   * **Aktion erforderlich:** Hebt alle Tickets hervor, bei denen eine neue Kundenrückmeldung eingegangen ist oder ungelesene Änderungen vorliegen.
   * **Warten auf Rückmeldung:** Zeigt Tickets im Status *„Warten auf Kunde“* oder *„Warten auf Drittanbieter“*, bei denen der Ball noch beim Anfragenden liegt.
   * **Ungelesen:** Filtert auf Vorgänge mit seit Ihrem letzten Aufruf ungesehenen Updates.

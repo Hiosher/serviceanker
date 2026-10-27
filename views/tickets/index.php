@@ -30,7 +30,7 @@ if (!empty($selectedCenterId)) $activeFiltersCount++;
 if (!empty($filter->sortBy) && $filter->sortBy !== 'updated_at') $activeFiltersCount++;
 
 $baseCenterParams = !empty($selectedCenterId) ? ['center_id' => $selectedCenterId] : [];
-$drillAllUrl = '/tickets' . (!empty($baseCenterParams) ? '?' . http_build_query($baseCenterParams) : '');
+$drillAllUrl = '/tickets?' . http_build_query(array_merge(['reset' => 1], $baseCenterParams));
 $drillIncidentsUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, ['type' => TicketType::INCIDENT->value]));
 $drillRequestsUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, ['type' => TicketType::SERVICE_REQUEST->value]));
 $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams, ['activity' => 'waiting_on_others']));
@@ -85,7 +85,7 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
         </div>
         <div class="card-summary-right" onclick="event.stopPropagation();">
             <?php if ($hasActiveFilters): ?>
-                <a href="/tickets" class="btn btn-outline btn-sm" style="font-size:0.8rem;margin-right:0.5rem;" title="Alle Filter zurücksetzen">Filter zurücksetzen</a>
+                <a href="/tickets?reset=1" class="btn btn-outline btn-sm" style="font-size:0.8rem;margin-right:0.5rem;" title="Alle Filter zurücksetzen">Filter zurücksetzen</a>
             <?php endif; ?>
             <?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
                 <div class="filter-actions" style="display:inline-flex;gap:0.5rem;">
@@ -172,7 +172,7 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
 
             <div class="filter-actions">
                 <button type="submit" class="btn btn-primary">Filtern</button>
-                <a href="/tickets" class="btn btn-outline">Zurücksetzen</a>
+                <a href="/tickets?reset=1" class="btn btn-outline">Zurücksetzen</a>
             </div>
         </form>
     </div>
@@ -214,8 +214,9 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
 <div class="activity-quick-filters mb-md" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
     <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
         <span class="text-muted" style="font-size:0.85rem;font-weight:600;margin-right:0.25rem;">Ansicht:</span>
-        <a href="/tickets<?= !empty($currentParamsWithoutActivity) ? '?' . http_build_query($currentParamsWithoutActivity) : '' ?>" 
-           class="btn btn-sm <?= empty($filter->activityFilter) ? 'btn-primary' : 'btn-outline' ?>">
+        <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => ''])) ?>" 
+           class="btn btn-sm <?= empty($filter->activityFilter) ? 'btn-primary' : 'btn-outline' ?>"
+           title="Alle Tickets anzeigen (Ansichtsfilter aufheben)">
             Alle Tickets
         </a>
         <a href="/tickets?<?= http_build_query(array_merge($currentParamsWithoutActivity, ['activity' => 'needs_attention'])) ?>" 
@@ -246,9 +247,11 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
             </span>
             <input type="text" name="q" id="table-quick-search-input" class="inline-search-input"
                    placeholder="Schnellsuche ( / )" value="<?= e($filter->searchQuery ?? '') ?>"
-                   autocomplete="off" aria-label="Schnellsuche nach Nummer oder Betreff">
+                   autocomplete="off" aria-label="Schnellsuche nach Nummer oder Betreff"
+                   list="recent-ticket-searches">
+            <datalist id="recent-ticket-searches"></datalist>
             <?php if (!empty($filter->searchQuery)): ?>
-                <a href="/tickets<?= !empty($searchBaseParams) ? '?' . http_build_query($searchBaseParams) : '' ?>"
+                <a href="/tickets?<?= http_build_query(array_merge($searchBaseParams, ['q' => ''])) ?>"
                    class="inline-search-clear" title="Suche zurücksetzen">&times;</a>
             <?php endif; ?>
         </div>
@@ -258,12 +261,16 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
 <!-- 3. Haupt-Tabelle mit Click-to-Sort, Zeilen-Navigation & Dringlichkeitsindikator -->
 <section class="card">
     <div class="card-header flex-between">
-        <h2>Tickets (<?= e(count($tickets)) ?>)</h2>
-        <?php if (!empty($filter->searchQuery)): ?>
-            <span class="text-muted" style="font-size:0.85rem;">
-                Suchtreffer für: <strong>&ldquo;<?= e($filter->searchQuery) ?>&rdquo;</strong>
-            </span>
-        <?php endif; ?>
+        <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <h2>Tickets (<?= e(count($tickets)) ?>)</h2>
+            <?php if (!empty($filter->searchQuery)): ?>
+                <span class="text-muted" style="font-size:0.85rem;display:inline-flex;align-items:center;gap:0.4rem;">
+                    Suche: <strong>&ldquo;<?= e($filter->searchQuery) ?>&rdquo;</strong>
+                    <a href="/tickets?<?= http_build_query(array_merge($searchBaseParams, ['q' => ''])) ?>"
+                       class="inline-search-clear" style="position:static;font-size:1.05rem;" title="Suche leeren">&times;</a>
+                </span>
+            <?php endif; ?>
+        </div>
     </div>
 
     <div class="table-responsive">
@@ -432,7 +439,7 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
     </div>
 </section>
 
-<!-- Interaktive Skripte: Schnellsuche-Shortcut & Zeilen-Klick-Navigation -->
+<!-- Interaktive Skripte: Schnellsuche-Shortcut, Such-Historie & Zeilen-Klick-Navigation -->
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     // 1. Tastatur-Shortcut '/' oder 'Ctrl+K' / 'Cmd+K' für Schnellsuche
@@ -447,7 +454,84 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // 2. Ganze Zeile klickbar (ausgenommen Text-Markierung oder Klick auf Buttons/Links)
+    // 2. Zuletzt gewählte Inline-Schnellsuche im Browser merken (LocalStorage & Datalist)
+    const RECENT_KEY = 'serviceanker_recent_ticket_searches';
+    const LAST_SEARCH_KEY = 'serviceanker_last_ticket_search';
+    const searchInput = document.getElementById('table-quick-search-input');
+    const datalist = document.getElementById('recent-ticket-searches');
+
+    function loadRecentSearches() {
+        try {
+            return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        } catch {
+            return [];
+        }
+    }
+
+    function saveSearchTerm(term) {
+        if (!term || !term.trim()) {
+            localStorage.removeItem(LAST_SEARCH_KEY);
+            return;
+        }
+        term = term.trim();
+        localStorage.setItem(LAST_SEARCH_KEY, term);
+        let list = loadRecentSearches().filter(s => s.toLowerCase() !== term.toLowerCase());
+        list.unshift(term);
+        if (list.length > 6) list = list.slice(0, 6);
+        try {
+            localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+        } catch {}
+    }
+
+    function renderDatalist() {
+        if (!datalist) return;
+        datalist.innerHTML = '';
+        const list = loadRecentSearches();
+        list.forEach(term => {
+            const opt = document.createElement('option');
+            opt.value = term;
+            datalist.appendChild(opt);
+        });
+    }
+
+    renderDatalist();
+
+    if (searchInput) {
+        if (searchInput.value && searchInput.value.trim()) {
+            saveSearchTerm(searchInput.value.trim());
+            renderDatalist();
+        }
+
+        searchInput.form?.addEventListener('submit', () => {
+            saveSearchTerm(searchInput.value);
+        });
+    }
+
+    // Wenn der Nutzer auf "Suche leeren" (x) oder "Zurücksetzen" klickt, LocalStorage bereinigen
+    const LAST_ACTIVITY_KEY = 'serviceanker_last_ticket_activity';
+    document.querySelectorAll('.inline-search-clear, a[href*="reset=1"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            localStorage.removeItem(LAST_SEARCH_KEY);
+            if (btn.matches('a[href*="reset=1"]')) {
+                localStorage.removeItem(LAST_ACTIVITY_KEY);
+            }
+        });
+    });
+
+    // Klick auf Ansichts-Buttons merkt Auswahl im Browser
+    document.querySelectorAll('.activity-quick-filters a[href*="activity="]').forEach(link => {
+        link.addEventListener('click', () => {
+            const url = new URL(link.href, window.location.origin);
+            const act = url.searchParams.get('activity') || '';
+            if (act) {
+                localStorage.setItem(LAST_ACTIVITY_KEY, act);
+            } else {
+                localStorage.removeItem(LAST_ACTIVITY_KEY);
+            }
+        });
+    });
+
+    // 3. Ganze Zeile klickbar (ausgenommen Text-Markierung oder Klick auf Buttons/Links)
     const table = document.querySelector('.ticket-table-main');
     if (table) {
         table.addEventListener('click', (e) => {

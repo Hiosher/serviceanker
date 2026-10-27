@@ -72,7 +72,26 @@ final readonly class TicketController
         $typeRaw     = trim((string) $request->input('type', ''));
         $statusRaw   = trim((string) $request->input('status', ''));
         $priorityRaw = trim((string) $request->input('priority', ''));
-        $searchQuery = trim((string) $request->input('q', ''));
+
+        // Zuletzt gewählte Inline-Schnellsuche merken (Session-Persistence)
+        $isReset = $request->input('reset') !== null;
+        if ($isReset) {
+            Session::remove('ticket_last_quick_search');
+        }
+
+        if ($request->has('q')) {
+            $searchQuery = trim((string) $request->input('q', ''));
+            if ($searchQuery !== '') {
+                Session::set('ticket_last_quick_search', $searchQuery);
+            } else {
+                Session::remove('ticket_last_quick_search');
+            }
+        } elseif (!$isReset && Session::has('ticket_last_quick_search')) {
+            $searchQuery = trim((string) Session::get('ticket_last_quick_search', ''));
+        } else {
+            $searchQuery = '';
+        }
+
         $selectedCenterId = $request->input('center_id') !== null && is_numeric($request->input('center_id')) && (int) $request->input('center_id') > 0
             ? (int) $request->input('center_id')
             : null;
@@ -84,7 +103,27 @@ final readonly class TicketController
                 : $this->serviceCenterService->getCentersForUser($userId);
         }
 
-        $activityFilterRaw = trim((string) $request->input('activity', ''));
+        // Zuletzt gewählte Ansicht merken (Activity-Filter Persistence)
+        if ($isReset) {
+            Session::remove('ticket_last_activity_filter');
+        }
+
+        if ($request->has('activity')) {
+            $activityFilterRaw = trim((string) $request->input('activity', ''));
+            if ($activityFilterRaw === 'all') {
+                $activityFilterRaw = '';
+            }
+            if ($activityFilterRaw !== '' && in_array($activityFilterRaw, ['needs_attention', 'waiting_on_others', 'unread'], true)) {
+                Session::set('ticket_last_activity_filter', $activityFilterRaw);
+            } else {
+                Session::remove('ticket_last_activity_filter');
+            }
+        } elseif (!$isReset && Session::has('ticket_last_activity_filter')) {
+            $activityFilterRaw = trim((string) Session::get('ticket_last_activity_filter', ''));
+        } else {
+            $activityFilterRaw = '';
+        }
+
         $sortByRaw         = trim((string) $request->input('sort_by', 'updated_at'));
         $sortOrderRaw      = trim((string) $request->input('sort_order', 'desc'));
 
