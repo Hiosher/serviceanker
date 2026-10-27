@@ -140,7 +140,14 @@ Eine Störung liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fe
    * Beschreiben Sie das Problem im Feld **Beschreibung**.
    * Wählen Sie **Auswirkung** (*Betrifft nur mich* bis *Ganze Abteilung*) und **Dringlichkeit**.
    * Hängen Sie Screenshots oder Fehlermeldungen an.
-6. Klicken Sie auf **„Störung absenden“**. Sie erhalten umgehend eine Ticketnummer (z. B. `INC-2026-0042`).
+6. Klicken Sie auf **„Störung absenden“**. Sie erhalten umgehend eine standardisierte Ticketnummer (z. B. `INC#2026-10-27-0001`).
+
+### 2.1.1 Einheitliches Ticketnummern-Format
+In ServiceAnker werden Vorgangsnummern nach einem einheitlichen ITIL-Schema geführt:
+* **Service Requests (Anfragen):** `SRQ#YYYY-MM-DD-lfd.Nummer` (z. B. `SRQ#2026-10-27-0001`)
+* **Incidents (Störungen):** `INC#YYYY-MM-DD-lfd.Nummer` (z. B. `INC#2026-10-27-0001`)
+* **Changes (Änderungen):** `CHG#YYYY-MM-DD-lfd.Nummer` (z. B. `CHG#2026-10-27-0001`)
+* **IRM-Aufträge (Berechtigungen):** `IRM#YYYY-MM-DD-lfd.Nummer` (z. B. `IRM#2026-10-27-0001`)
 
 ### 2.2 Serviceanfrage stellen (Service Request über Katalog)
 Eine Serviceanfrage liegt vor, wenn Sie etwas Neues bestellen oder anfordern möchten (z. B. neuer Monitor, Softwarelizenz, Gast-WLAN-Zugang).
@@ -266,7 +273,7 @@ Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
 * **Allgemeine E-Mail verfassen:** Verfassen Sie E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
 * **Auf eingegangene E-Mails antworten (Reply):**
   * Klicken Sie bei einer eingegangenen E-Mail im Verlauf oder in der Ticket-Erstanfragebox auf **„Antworten“**.
-  * Das System wechselt automatisch zum E-Mail-Formular, wählt den korrekten Empfänger (Melder oder externer Dritter) aus, ergänzt den Betreff um `Re:` (unter Beibehaltung des Ticket-Tags `[INC-...]`) und zitiert den ursprünglichen E-Mail-Text sauber mit Absender- und Datumszeile.
+  * Das System wechselt automatisch zum E-Mail-Formular, wählt den korrekten Empfänger (Melder oder externer Dritter) aus, ergänzt den Betreff um `Re:` (unter Beibehaltung des Ticket-Tags z. B. `[INC#2026-10-27-0001]`) und zitiert den ursprünglichen E-Mail-Text sauber mit Absender- und Datumszeile.
   * Der Cursor wird sofort am Textanfang positioniert, und die RFC-5322-Threading-Header (`In-Reply-To`, `References`) verknüpfen Ihre Antwort nahtlos im E-Mail-Programm des Empfängers.
 * **Eingegangene E-Mails weiterleiten (Forward):**
   * Klicken Sie auf **„Weiterleiten“**, um eine E-Mail an Kollegen oder externe Partner (z. B. 2nd-Level-Support, Hersteller-Techniker) weiterzusenden.

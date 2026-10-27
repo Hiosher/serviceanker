@@ -257,7 +257,7 @@ final readonly class IrmProvisioningService
             serviceCenterId: 1,
         );
 
-        $ticketNumber = sprintf('REQ-%s-%04d', $now->format('Y'), $ticketId);
+        $ticketNumber = $this->ticketRepository->nextTicketNumber('IRM', $now);
         $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
         // Falls das CI einen expliziten Berechtigungsmanager besitzt, Ticket direkt zuweisen

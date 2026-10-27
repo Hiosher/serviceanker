@@ -370,7 +370,7 @@ final readonly class ChangeManagementService
                 serviceCenterId: $dto->serviceCenterId > 0 ? $dto->serviceCenterId : ($catalogItem?->defaultServiceCenterId ?? 1),
             );
 
-            $ticketNumber = sprintf('%s-%s-%05d', TicketType::CHANGE->prefix(), $now->format('Y'), $ticketId);
+            $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::CHANGE->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
             $cleanCiIds = $this->linkChangeTargetAssets(

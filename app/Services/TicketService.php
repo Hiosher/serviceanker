@@ -299,7 +299,7 @@ final readonly class TicketService
                 serviceCenterId: $serviceCenterId,
             );
 
-            $ticketNumber = sprintf('%s-%s-%05d', TicketType::INCIDENT->prefix(), $now->format('Y'), $ticketId);
+            $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::INCIDENT->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
             $requesterName = null;
@@ -432,7 +432,7 @@ final readonly class TicketService
                 serviceCenterId: $serviceCenterId,
             );
 
-            $ticketNumber = sprintf('%s-%s-%05d', TicketType::SERVICE_REQUEST->prefix(), $now->format('Y'), $ticketId);
+            $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::SERVICE_REQUEST->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
             $requesterName = null;
@@ -1207,7 +1207,7 @@ final readonly class TicketService
                 serviceCenterId: $serviceCenterId,
             );
 
-            $ticketNumber = sprintf('%s-%s-%05d', $dto->type->prefix(), $now->format('Y'), $ticketId);
+            $ticketNumber = $this->ticketRepository->nextTicketNumber($dto->type->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
             $this->auditLogger->record(new RecordAuditLogDto(

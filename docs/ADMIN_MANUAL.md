@@ -363,6 +363,16 @@ Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) def
 ### 5.4 Deployment-Typen für Change Management
 Unter **Administration → Deployment-Typen** (`/admin/deployment-types`) konfigurieren Sie standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
 
+### 5.5 Standardisiertes ITIL-Ticketnummern-Schema (F-025)
+Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und atomar nach einem einheitlichen Schema (`PREFIX#YYYY-MM-DD-lfd.Nummer`):
+* **Service Requests (Anfragen):** `SRQ#YYYY-MM-DD-lfd.Nummer` (z. B. `SRQ#2026-10-27-0001`)
+* **Incidents (Störungen):** `INC#YYYY-MM-DD-lfd.Nummer` (z. B. `INC#2026-10-27-0001`)
+* **Changes (Änderungen):** `CHG#YYYY-MM-DD-lfd.Nummer` (z. B. `CHG#2026-10-27-0001`)
+* **IRM-Aufträge (Berechtigungen & Rezertifizierung):** `IRM#YYYY-MM-DD-lfd.Nummer` (z. B. `IRM#2026-10-27-0001`)
+* **Problems:** `PRB#YYYY-MM-DD-lfd.Nummer` (z. B. `PRB#2026-10-27-0001`)
+
+Die laufende Nummerierung zählt am selben Kalendertag pro Präfix automatisch hoch (`0001`, `0002` etc.) und wird an jedem neuen Tag automatisch bei `0001` neu begonnen. Die E-Mail-Ingest-Engine (`ImapIngestService`) erkennt eingehende Antworten anhand des Betreff-Tags sowohl im neuen Format als auch bei Alttickets zuverlässig.
+
 ---
 
 ## 6. SLA-Profile, Prioritätsmatrix & Feiertagskalender

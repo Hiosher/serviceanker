@@ -771,7 +771,7 @@ final class WebhookEventAutomationTest
 
         $this->assertSame('created', $result['action'], 'Action is created');
         $this->assertTrue($result['ticket_id'] > 0, 'Ticket ID assigned');
-        $this->assertStringContains('INC-', $result['ticket_number'], 'Ticket number formatted correctly');
+        $this->assertStringContains('INC#', $result['ticket_number'], 'Ticket number formatted correctly');
         $this->assertSame(42, $result['ci_id'], 'CI was matched to srv-db-01');
         $this->assertTrue($eventDispatched, 'TicketCreatedEvent was dispatched');
     }

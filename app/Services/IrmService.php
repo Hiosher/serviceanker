@@ -881,7 +881,7 @@ final readonly class IrmService
                 serviceCenterId: 1,
             );
 
-            $ticketNumber = sprintf('REQ-%s-%04d', $this->clock->now()->format('Y'), $ticketId);
+            $ticketNumber = $this->ticketRepository->nextTicketNumber('IRM', $this->clock->now());
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
@@ -1070,7 +1070,7 @@ final readonly class IrmService
                 serviceCenterId: 1,
             );
 
-            $ticketNumber = sprintf('REQ-%s-%04d', $this->clock->now()->format('Y'), $ticketId);
+            $ticketNumber = $this->ticketRepository->nextTicketNumber('IRM', $this->clock->now());
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
@@ -1525,7 +1525,7 @@ final readonly class IrmService
                         serviceCenterId: 1,
                     );
 
-                    $realNumber = sprintf('REQ-%s-%04d', $now->format('Y'), $ticketId);
+                    $realNumber = $this->ticketRepository->nextTicketNumber('IRM', $now);
                     $this->ticketRepository->updateTicketNumber($ticketId, $realNumber);
 
                     $this->auditLogger->record(new RecordAuditLogDto(

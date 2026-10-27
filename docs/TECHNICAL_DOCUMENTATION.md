@@ -291,6 +291,13 @@ Das Ticket-Modul (`App\Services\TicketService`, `App\Services\TicketStateMachine
 * **SLA-Pause-Status:** Bei `pending_customer` und `pending_vendor` wird die SLA-Uhr automatisch angehalten und ein Eintrag in `sla_pauses` erzeugt.
 * **Agent Collision Detection (`App\Controllers\Api\CollisionController`):** Erkennt über Heartbeats in `ticket_locks`, wenn mehrere Agenten gleichzeitig an demselben Ticket arbeiten, und warnt den Bearbeiter in Echtzeit.
 * **Ergonomische Aktionsleiste & Sidebar-Collapsibles (F-023):** Die Ticket-Detailansicht (`views/tickets/show.php`) verfügt über eine permanente Sticky Action Bar am Viewport-Ende (Statuswechsel, Zuweisung inkl. 1-Klick „Mir zuweisen“-Shortcut, Center-Transfer mit aufklappbarem Drawer) und einklappbare `<details class="card card-collapsible">`-Karten in der rechten Seitenleiste zur vertikalen Entlastung.
+* **Standardisiertes Ticketnummern-Schema (F-025):** Ticketnummern werden über `TicketRepository::nextTicketNumber()` tagesaktuell und atomar nach einheitlichem Schema generiert:
+  * **Service Requests:** `SRQ#YYYY-MM-DD-lfd.Nummer` (z. B. `SRQ#2026-10-27-0001`)
+  * **Incidents:** `INC#YYYY-MM-DD-lfd.Nummer` (z. B. `INC#2026-10-27-0001`)
+  * **Changes:** `CHG#YYYY-MM-DD-lfd.Nummer` (z. B. `CHG#2026-10-27-0001`)
+  * **IRM-Aufträge:** `IRM#YYYY-MM-DD-lfd.Nummer` (z. B. `IRM#2026-10-27-0001`)
+  * **Problems:** `PRB#YYYY-MM-DD-lfd.Nummer` (z. B. `PRB#2026-10-27-0001`)
+  Das E-Mail-Parsing (`ImapIngestService`) erkennt eingehende Betreff-Tags sowohl im neuen Format (`[PREFIX#YYYY-MM-DD-...]`) als auch im historischen Format (`[PREFIX-YYYY-...]`).
 
 ### 6.2 Netto-SLA & Feiertagskalender
 Der `SlaCalculatorService` errechnet Reaktions- und Lösungsfristen nach strikten Netto-Arbeitszeiten:

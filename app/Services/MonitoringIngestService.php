@@ -349,7 +349,7 @@ final readonly class MonitoringIngestService
             $ticketDescription .= "\n\n---\nBetroffenes Configuration Item: {$matchedCi->name} ({$matchedCi->ciNumber})";
         }
 
-        $ticketNumber = sprintf('INC-%s-%05d', $now->format('Y'), mt_rand(1, 99999));
+        $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::INCIDENT->prefix(), $now);
 
         $this->pdo->beginTransaction();
         try {

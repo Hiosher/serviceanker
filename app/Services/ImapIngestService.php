@@ -159,11 +159,11 @@ final readonly class ImapIngestService
     }
 
     /**
-     * Extrahiert eine Ticket-Referenznummer (z.B. INC-2026-00001 oder SRQ-2026-00002) aus dem Betreff.
+     * Extrahiert eine Ticket-Referenznummer (z. B. SRQ#2026-10-27-0001, INC#2026-10-27-0001 oder Altreferenzen) aus dem Betreff.
      */
     public function extractTicketNumberFromSubject(string $subject): ?string
     {
-        if (preg_match('/\b((?:INC|SRQ|CHG|PRB)-\d{4}-\d{5})\b/i', $subject, $matches) === 1) {
+        if (preg_match('/\b((?:INC|SRQ|CHG|PRB|IRM)#\d{4}-\d{2}-\d{2}-\d+|(?:INC|SRQ|CHG|PRB|REQ)-\d{4}-\d+)\b/i', $subject, $matches) === 1) {
             return strtoupper($matches[1]);
         }
 

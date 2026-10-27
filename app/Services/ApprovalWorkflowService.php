@@ -428,7 +428,7 @@ final class ApprovalWorkflowService
                     serviceCenterId: $childCatalog->defaultServiceCenterId ?? $ticket->serviceCenterId,
                 );
 
-                $childNumber = sprintf('%s-%s-%05d', TicketType::SERVICE_REQUEST->prefix(), $now->format('Y'), $childId);
+                $childNumber = $this->ticketRepository->nextTicketNumber(TicketType::SERVICE_REQUEST->prefix(), $now);
                 $this->ticketRepository->updateTicketNumber($childId, $childNumber);
                 $this->ticketRepository->updateMasterTicketId($childId, $ticket->id);
 
