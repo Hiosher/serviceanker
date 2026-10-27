@@ -185,10 +185,12 @@ class TicketRepository
 
         $sortBy = $filter->sortBy ?? 'updated_at';
         $orderCol = match ($sortBy) {
-            'created_at' => 't.`created_at`',
-            'priority'   => 't.`priority`',
-            'status'     => 't.`status`',
-            default      => 'COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`)',
+            'number', 'ticket_number'       => 't.`ticket_number`',
+            'created_at'                    => 't.`created_at`',
+            'priority'                      => 't.`priority`',
+            'status'                        => 't.`status`',
+            'due_date', 'resolution_due_at' => 't.`resolution_due_at`',
+            default                         => 'COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`)',
         };
         $sortOrder = strtolower($filter->sortOrder) === 'asc' ? 'ASC' : 'DESC';
 

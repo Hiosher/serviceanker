@@ -211,8 +211,22 @@ Unter **IRM → Zugriffsantrag** (`/irm/access-requests`):
 
 ## 3. Für Bearbeiter & Support-Teams (Agents & Teamleads)
 
-### 3.1 Ticket-Warteschlangen, Aktivitätstracking & Arbeitsvorrat
+### 3.1 Ticket-Warteschlangen, Aktivitätstracking & Ergonomie der Ticket-Übersicht
 In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transparenz über aktuelle Aktivitäten und ausstehende Rückmeldungen:
+* **Einzeilige Kennzahlenleiste mit Direkt-Drilldown:**
+  * Kompakte Kennzahlen (*Tickets gesamt*, *Offene Störungen*, *Offene Anfragen*, *Frist pausiert*) am oberen Rand.
+  * Jeder Bereich ist direkt klickbar und filtert die Tabelle sofort nach den jeweiligen Vorgängen (1-Klick-Drilldown).
+* **Fokus auf der Tabelle & Einklappbare Filter:**
+  * Die Detail-Filterkarte ist standardmäßig eingeklappt, sodass die Tabelle ohne Scrollen direkt im sichtbaren Bereich liegt.
+  * Aktive Filter werden durch ein Badge (z. B. *„2 aktiv“*) und einen Link *„Filter zurücksetzen“* direkt in der Kopfzeile signalisiert.
+* **Inline-Schnellsuche direkt über der Tabelle:**
+  * Über das Schnellsuche-Feld rechts neben den Ansichts-Buttons kann sofort nach Ticketnummer oder Betreff gefiltert werden.
+  * Tastatur-Shortcut: Drücken von `/` oder `Strg+K` fokussiert das Suchfeld automatisch.
+* **Sortierbare Spaltenköpfe (Click-to-Sort):**
+  * Spaltenköpfe (*Nummer & Center*, *Priorität*, *Status & Aktivität*, *Frist*, *Aktualisiert*) können direkt per Klick aufsteigend und absteigend sortiert werden.
+* **Ganze Zeile klickbar & Visueller SLA-Dringlichkeitsstreifen:**
+  * Ein Klick auf eine beliebige Stelle der Tabellenzeile öffnet direkt das Ticket (barrierefrei mit Tastatur-Navigation).
+  * Ein 3,5px breiter Farbstreifen am linken Zeilenrand signalisiert sofort die Dringlichkeit (Rot = Frist überschritten / Notfall, Gelb/Orange = Warnung vor Fristablauf / Pausiert).
 * **Standardsortierung nach letzter Aktivität (`updated_at`):** Tickets mit kürzlichen Änderungen, neuen Kundenantworten oder internen Updates stehen automatisch ganz oben.
 * **Aktivitäts-Schnellfilter:**
   * **Alle Tickets:** Gesamter Arbeitsvorrat Ihres Service-Centers.
