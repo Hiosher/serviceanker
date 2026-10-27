@@ -26,5 +26,6 @@ final readonly class SendTicketEmailDto
         public string $userAgent,
         public ?int $replyToEmailId = null,
         public ?string $actionType = null,
+        public bool $aiAssisted = false,
     ) {}
 }

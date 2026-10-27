@@ -14,6 +14,7 @@ use App\Repositories\AiTaskConfigurationRepository;
 use App\Repositories\KnowledgeBaseRepository;
 use App\Repositories\LlmConfigurationRepository;
 use App\Repositories\ServiceCatalogRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Services\Llm\OllamaClient;
 
 final readonly class SmartSearchService
@@ -25,6 +26,7 @@ final readonly class SmartSearchService
         private OllamaClient $llmClient,
         private ?ModuleManagementService $moduleService = null,
         private ?AiTaskConfigurationRepository $taskRepository = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function search(SmartSearchRequestDto $dto): SmartSearchResponseDto
@@ -42,17 +44,25 @@ final readonly class SmartSearchService
             );
         }
 
-        // 1. LLM Intent & Keyword Extraction prüfen (falls Modul & Task aktiviert)
+        // 1. LLM Intent & Keyword Extraction prüfen (falls Modul & Task aktiviert und Service-Center AI erlaubt)
         $aiModuleActive = $this->moduleService === null || $this->moduleService->isEnabled(SystemModule::AI_ASSISTANT);
         $taskConfig = $this->taskRepository?->findByTask(AiTask::SMART_SEARCH);
         $taskActive = $taskConfig === null || $taskConfig->isEnabled;
+
+        $scAiAllowed = true;
+        if ($dto->serviceCenterId !== null && $this->serviceCenterRepository !== null) {
+            $sc = $this->serviceCenterRepository->findById($dto->serviceCenterId);
+            if ($sc !== null && !$sc->aiEnabled) {
+                $scAiAllowed = false;
+            }
+        }
 
         $config = $this->llmConfigRepository->findConfig();
         $llmEnhanced = false;
         $detectedIntent = null;
         $extractedKeywords = [];
 
-        if ($aiModuleActive && $taskActive && $config !== null && $config->isEnabled) {
+        if ($aiModuleActive && $taskActive && $scAiAllowed && $config !== null && $config->isEnabled) {
             // Falls spezifischer Task-Model/Prompt konfiguriert ist, diese verwenden
             if ($taskConfig !== null) {
                 $mergedConfig = new \App\Models\LlmConfiguration(

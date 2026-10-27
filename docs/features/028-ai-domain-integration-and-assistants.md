@@ -1,6 +1,6 @@
 # [F-028] Einbindung der aufgabenspezifischen KI-Module in die ITSM-Fachbereiche
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Incident Management, Service Request Management, Knowledge Management, Continual Improvement
 * **Verwandte Features:** [`F-012 (Smart Search & Ticket Deflection)`](012-smart-search-ticket-deflection-and-llm.md), [`F-013 & F-022 (Ticket-E-Mail-Kommunikation)`](013-ticket-email-communication-and-replies.md), [`F-019 (Modulare Architektur & Modul-Management)`](019-modular-architecture-and-module-management.md), [`F-027 (Modularer KI-Core & Task-Konfiguration)`](027-modular-ai-core-and-task-configuration.md), [`Leitplanken KI`](../ai_guidelines.md), [`Architekturregel 14`](../architecture_decisions.md#14-ki--llm-integration-leitplanken-datenschutz--human-in-the-loop)
 
@@ -315,11 +315,11 @@ Alle API-Routen geben standardisiertes JSON gemäß Architekturregel 4 zurück:
 
 ## 9. Abnahmekriterien & Testplan
 
-* [ ] **Leitplanke 1 (Human-in-the-Loop):** Keine KI-Funktion führt autonome E-Mail-Versendungen, Schließungen oder Klassifikationsänderungen ohne aktiven Bearbeiterklick aus.
-* [ ] **Leitplanke 2 (Datenschutz):** Lokaler Ollama-Standard; PII-Filterung maskiert personenbezogene Daten vor der Prompt-Übergabe.
-* [ ] **Leitplanke 3 (Graceful Degradation):** Bei deaktiviertem Modul oder unerreichbarem Ollama-Dienst funktionieren Suche, Mailversand und Ticketbearbeitung 100% störungsfrei und ohne Systemfehler.
-* [ ] **Leitplanke 4 (Prompt-Injection-Schutz):** Alle Anwendertexte sind in isolierenden Delimiter-Tags gekapselt; Triage-JSON wird typisiert validiert.
-* [ ] **Leitplanke 5 (Revisionssicherheit):** Jede übernommene KI-Aktion wird im `AuditLogRepository` mit `ai_assisted: true` historisiert.
-* [ ] **Leitplanke 6 (Governance):** Deaktivierung von `service_centers.ai_enabled` blendet alle KI-Trigger für Tickets des betreffenden Centers vollständig aus.
-* [ ] **Code-Qualität:** Strikte Typisierung (`declare(strict_types=1);`), typisierte DTOs, reine Models, Transaktionshoheit im Service-Layer.
-* [ ] **Dokumentation:** `php bin/verify_docs.php` schließt mit `[ERFOLG]` ab.
+* [x] **Leitplanke 1 (Human-in-the-Loop):** Keine KI-Funktion führt autonome E-Mail-Versendungen, Schließungen oder Klassifikationsänderungen ohne aktiven Bearbeiterklick aus.
+* [x] **Leitplanke 2 (Datenschutz):** Lokaler Ollama-Standard; PII-Filterung maskiert personenbezogene Daten vor der Prompt-Übergabe.
+* [x] **Leitplanke 3 (Graceful Degradation):** Bei deaktiviertem Modul oder unerreichbarem Ollama-Dienst funktionieren Suche, Mailversand und Ticketbearbeitung 100% störungsfrei und ohne Systemfehler.
+* [x] **Leitplanke 4 (Prompt-Injection-Schutz):** Alle Anwendertexte sind in isolierenden Delimiter-Tags gekapselt; Triage-JSON wird typisiert validiert.
+* [x] **Leitplanke 5 (Revisionssicherheit):** Jede übernommene KI-Aktion wird im `AuditLogRepository` mit `ai_assisted: true` historisiert.
+* [x] **Leitplanke 6 (Governance):** Deaktivierung von `service_centers.ai_enabled` blendet alle KI-Trigger für Tickets des betreffenden Centers vollständig aus.
+* [x] **Code-Qualität:** Strikte Typisierung (`declare(strict_types=1);`), typisierte DTOs, reine Models, Transaktionshoheit im Service-Layer.
+* [x] **Dokumentation:** `php bin/verify_docs.php` schließt mit `[ERFOLG]` ab.

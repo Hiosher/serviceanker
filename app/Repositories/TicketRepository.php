@@ -1224,6 +1224,10 @@ class TicketRepository
             lastActivityAuthorName: isset($row['last_activity_author_name']) ? (string) $row['last_activity_author_name'] : null,
             lastActivityIsRequester: !empty($row['last_activity_is_requester']),
             hasUnreadUpdate:     !empty($row['has_unread_update']),
+            aiSummary:           isset($row['ai_summary']) && is_string($row['ai_summary']) ? $row['ai_summary'] : null,
+            aiSummaryGeneratedAt: !empty($row['ai_summary_generated_at'])
+                ? new DateTimeImmutable((string) $row['ai_summary_generated_at'], $this->utc)
+                : null,
         );
     }
 
@@ -1265,5 +1269,57 @@ class TicketRepository
             isInternal:         (bool) $row['is_internal'],
             createdAt:          new DateTimeImmutable((string) $row['created_at'], $this->utc),
         );
+    }
+
+    public function updateAiSummary(int $ticketId, ?string $summary, ?DateTimeImmutable $generatedAt): void
+    {
+        $genStr = $generatedAt !== null ? $generatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s') : null;
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `ai_summary` = :ai_summary,
+                `ai_summary_generated_at` = :ai_summary_generated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':id'                      => $ticketId,
+            ':ai_summary'              => $summary,
+            ':ai_summary_generated_at' => $genStr,
+        ]);
+    }
+
+    public function updateTriage(
+        int $ticketId,
+        ?TicketType $type,
+        ?Priority $priority,
+        ?string $category,
+        int $expectedVersion,
+        DateTimeImmutable $nowUtc
+    ): bool {
+        $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $sets = ['`version` = `version` + 1', '`updated_at` = :updated_at'];
+        $params = [
+            ':id'               => $ticketId,
+            ':expected_version' => $expectedVersion,
+            ':updated_at'       => $nowStr,
+        ];
+
+        if ($type !== null) {
+            $sets[] = '`type` = :type';
+            $params[':type'] = $type->value;
+        }
+        if ($priority !== null) {
+            $sets[] = '`priority` = :priority';
+            $params[':priority'] = $priority->value;
+        }
+        if ($category !== null && trim($category) !== '') {
+            $sets[] = '`category` = :category';
+            $params[':category'] = trim($category);
+        }
+
+        $sql = "UPDATE `tickets` SET " . implode(', ', $sets) . " WHERE `id` = :id AND `version` = :expected_version";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->rowCount() > 0;
     }
 }

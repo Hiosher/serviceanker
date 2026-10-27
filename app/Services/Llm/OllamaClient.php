@@ -400,6 +400,8 @@ final class OllamaClient
         $baseUrl = rtrim(trim($config->apiUrl), '/');
         $systemPrompt = $config->systemPrompt ?? 'Du bist ein ITIL-Klassifikationsassistent. Analysiere das Anliegen und gib JSON im Format {"intent":"incident|service_request","keywords":["tag1","tag2"]} zurück.';
 
+        $isolatedUserPrompt = "<user_search_query>\n" . $cleanQuery . "\n</user_search_query>";
+
         try {
             if ($config->provider === LlmProvider::OLLAMA) {
                 $url = $baseUrl . '/api/chat';
@@ -407,7 +409,7 @@ final class OllamaClient
                     'model'    => $config->modelName,
                     'messages' => [
                         ['role' => 'system', 'content' => $systemPrompt],
-                        ['role' => 'user',   'content' => $cleanQuery],
+                        ['role' => 'user',   'content' => $isolatedUserPrompt],
                     ],
                     'stream'   => false,
                     'format'   => 'json',
@@ -440,7 +442,7 @@ final class OllamaClient
                 'model'       => $config->modelName,
                 'messages'    => [
                     ['role' => 'system', 'content' => $systemPrompt],
-                    ['role' => 'user',   'content' => $cleanQuery],
+                    ['role' => 'user',   'content' => $isolatedUserPrompt],
                 ],
                 'temperature' => $config->temperature,
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);

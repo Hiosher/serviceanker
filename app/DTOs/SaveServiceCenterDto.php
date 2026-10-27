@@ -24,6 +24,7 @@ final readonly class SaveServiceCenterDto
         public bool $isConfidential = false,
         public bool $isActive = true,
         public bool $isCsatEnabled = false,
+        public bool $aiEnabled = true,
         public array $agentUserIds = [],
         public ?int $primaryUserId = null,
         public array $customGroupIds = [],

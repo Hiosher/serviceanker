@@ -322,6 +322,7 @@ Für hochsensible Berechtigungen (z. B. administrative Rollenvergabe, Einsicht i
 Unter **Administration → Service Center** (`/admin/service-centers`) unterteilen Sie die Organisation in logische Leistungsbereiche:
 * Beispiele: *IT Service Desk*, *Facility Management*, *Personalabteilung (HR)*, *Finanzwesen / Einkauf*.
 * Jedes Service-Center besitzt ein eigenes Kürzel (z. B. `IT`, `HR`), eine Kennfarbe, ein Icon sowie konfigurierbare Standard-SLA-Profile.
+* **KI-Governance & Mandanten-Schutz (Leitplanke 6):** Über die Option *„KI-Assistenten für dieses Center erlauben“* (`ai_enabled`) können KI-gestützte Funktionen (Antwortvorschläge, Zusammenfassungen, Triage) für datenschutz- und vertraulichkeitskritische Abteilungen (z. B. HR / Personalwesen oder Geschäftsführung) gezielt und vollständig deaktiviert werden.
 * Tickets und Servicekataloge sind an das jeweilige Service-Center gebunden, wodurch sensible Daten (z. B. Personalanträge) vor unbefugtem Zugriff geschützt sind.
 
 ### 4.2 Zuweisungsgruppen & Routing-Teams

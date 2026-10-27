@@ -1,0 +1,164 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Api;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\DTOs\AiReplySuggestionRequestDto;
+use App\Enums\Priority;
+use App\Enums\TicketType;
+use App\Exceptions\ConflictException;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Services\TicketAiAssistantService;
+use Throwable;
+
+/**
+ * Asynchrone REST-API für fachspezifische KI-Assistenten im Ticketsystem (F-028).
+ * Strikte Trennung API vs. Web (Architekturregel 4), einheitlicher JSON-Envelope.
+ */
+final readonly class TicketAiApiController
+{
+    public function __construct(
+        private TicketAiAssistantService $aiAssistantService,
+    ) {}
+
+    /**
+     * Generiert einen lösungsorientierten E-Mail-Antwortvorschlag.
+     */
+    public function suggestReply(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $preset = $request->input('intent_preset') !== null ? (string) $request->input('intent_preset') : null;
+        $customNote = $request->input('custom_note') !== null ? (string) $request->input('custom_note') : null;
+
+        try {
+            $dto = new AiReplySuggestionRequestDto(
+                ticketId:     $ticketId,
+                intentPreset: $preset,
+                customNote:   $customNote,
+            );
+
+            $res = $this->aiAssistantService->suggestReply($dto, $actorUserId);
+
+            if (!$res->success) {
+                Response::jsonError($res->error ?? 'Antwortvorschlag konnte nicht generiert werden.', 422);
+                return;
+            }
+
+            Response::jsonSuccess($res->toArray());
+        } catch (Throwable $e) {
+            Response::jsonError('Interner Fehler bei der KI-Antwortgenerierung: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Erstellt oder liefert die gecachte 3-Punkte-Ticketzusammenfassung.
+     */
+    public function summarize(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $forceRefresh = !empty($request->input('force_refresh'));
+
+        try {
+            $res = $this->aiAssistantService->summarizeTicket($ticketId, $actorUserId, $forceRefresh);
+
+            if (!$res->success) {
+                Response::jsonError($res->error ?? 'Ticket-Zusammenfassung nicht verfügbar.', 422);
+                return;
+            }
+
+            Response::jsonSuccess($res->toArray());
+        } catch (Throwable $e) {
+            Response::jsonError('Interner Fehler bei der Ticketzusammenfassung: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Ermittelt Klassifikations- und Prioritäts-Empfehlungen (Triage).
+     */
+    public function suggestTriage(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        try {
+            $res = $this->aiAssistantService->suggestTriage($ticketId, $actorUserId);
+
+            if (!$res->success) {
+                Response::jsonError($res->error ?? 'Triage-Empfehlung nicht verfügbar.', 422);
+                return;
+            }
+
+            Response::jsonSuccess($res->toArray());
+        } catch (Throwable $e) {
+            Response::jsonError('Interner Fehler bei der Triage-Analyse: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Bestätigt und übernimmt eine Triage-Empfehlung auf das Ticket (Human-in-the-Loop).
+     */
+    public function applyTriage(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $expectedVersion = (int) $request->input('expected_version', 1);
+
+        $typeRaw = $request->input('type');
+        $priorityRaw = $request->input('priority');
+        $category = $request->input('category') !== null ? trim((string) $request->input('category')) : null;
+
+        $type = !empty($typeRaw) ? TicketType::tryFrom((string) $typeRaw) : null;
+        $priority = !empty($priorityRaw) ? Priority::tryFrom((string) $priorityRaw) : null;
+
+        try {
+            $this->aiAssistantService->applyTriage(
+                ticketId:        $ticketId,
+                type:            $type,
+                priority:        $priority,
+                category:        $category,
+                actorUserId:     $actorUserId,
+                expectedVersion: $expectedVersion,
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent()
+            );
+
+            Response::jsonSuccess(['applied' => true]);
+        } catch (NotFoundException $e) {
+            Response::jsonError($e->getMessage(), 404);
+        } catch (ConflictException $e) {
+            Response::jsonError($e->getMessage(), 409);
+        } catch (ValidationException $e) {
+            Response::jsonError($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Response::jsonError('Fehler beim Anwenden der Triage: ' . $e->getMessage(), 500);
+        }
+    }
+
+    /**
+     * Entwirft einen didaktisch gegliederten Wissensdatenbank-Artikel aus einem gelösten Incident.
+     */
+    public function generateKbDraft(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        try {
+            $res = $this->aiAssistantService->draftKnowledgeArticle($ticketId, $actorUserId);
+
+            if (!$res->success) {
+                Response::jsonError($res->error ?? 'KB-Entwurf konnte nicht erstellt werden.', 422);
+                return;
+            }
+
+            Response::jsonSuccess($res->toArray());
+        } catch (Throwable $e) {
+            Response::jsonError('Interner Fehler beim Erstellen des KB-Entwurfs: ' . $e->getMessage(), 500);
+        }
+    }
+}

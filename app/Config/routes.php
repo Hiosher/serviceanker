@@ -300,6 +300,13 @@ $router->post('/api/admin/llm/test-connection', [\App\Controllers\Api\LlmApiCont
 $router->get('/api/admin/llm/models', [\App\Controllers\Api\LlmApiController::class, 'listModels'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/api/admin/llm/test-task', [\App\Controllers\Api\LlmApiController::class, 'testTask'], [AuthMiddleware::class, 'can:system.settings']);
 
+// F-028: Aufgabenspezifische KI-Assistenten in ITSM-Fachbereichen
+$router->post('/api/tickets/{id}/ai/suggest-reply', [\App\Controllers\Api\TicketAiApiController::class, 'suggestReply'], [AuthMiddleware::class, 'can:ticket.email.send', 'module:ticketing']);
+$router->post('/api/tickets/{id}/ai/summarize', [\App\Controllers\Api\TicketAiApiController::class, 'summarize'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/api/tickets/{id}/ai/triage', [\App\Controllers\Api\TicketAiApiController::class, 'suggestTriage'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/api/tickets/{id}/ai/apply-triage', [\App\Controllers\Api\TicketAiApiController::class, 'applyTriage'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/api/tickets/{id}/ai/generate-kb-draft', [\App\Controllers\Api\TicketAiApiController::class, 'generateKbDraft'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+
 // F-008: Customer Satisfaction (CSAT) & Service-Feedback-Loop
 $router->get('/feedback/{token}', [FeedbackController::class, 'show']);
 $router->post('/feedback/{token}', [FeedbackController::class, 'submit']);

@@ -1,0 +1,325 @@
+/**
+ * ServiceAnker – KI-Assistenten für ITSM-Workflows (F-028)
+ * Leitplanke 1: Human-in-the-Loop – Textentwürfe & Empfehlungen bedürfen immer menschlicher Bestätigung.
+ * Leitplanke 3: Graceful Degradation – Resiliente Fehlerbehandlung ohne Systemblockaden.
+ * Leitplanke 5: Revisionssicherheit – Kennzeichnung KI-unterstützter Aktionen.
+ */
+
+function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) return meta.getAttribute('content');
+    const input = document.querySelector('input[name="_csrf_token"]');
+    return input ? input.value : '';
+}
+
+/**
+ * 1. E-Mail-Antwortvorschlag generieren (AiTask::TICKET_REPLY)
+ */
+async function runAiReplySuggestion(ticketId) {
+    const btn = document.getElementById('btn-ai-suggest-reply');
+    const alertBox = document.getElementById('ai-reply-alert');
+    const alertText = document.getElementById('ai-reply-alert-text');
+    const textarea = document.getElementById('email-body');
+    const presetSelect = document.getElementById('ai-reply-preset');
+    const aiAssistedInput = document.getElementById('email-ai-assisted');
+
+    if (!btn || !textarea) return;
+
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="icon spin">&#8635;</span> Generiere...';
+
+    const preset = presetSelect ? presetSelect.value : 'solution';
+
+    try {
+        const response = await fetch(`/api/tickets/${ticketId}/ai/suggest-reply`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            },
+            body: JSON.stringify({
+                intent_preset: preset
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Antwortvorschlag konnte nicht generiert werden.');
+        }
+
+        const data = result.data || {};
+        const draft = data.suggestedText || '';
+
+        // Falls bereits Text (z.B. Zitate) vorhanden ist, den Entwurf davor einsetzen
+        if (textarea.value.trim() !== '') {
+            textarea.value = draft + "\n\n" + textarea.value;
+        } else {
+            textarea.value = draft;
+        }
+
+        if (aiAssistedInput) {
+            aiAssistedInput.value = '1';
+        }
+
+        if (alertBox && alertText) {
+            alertText.innerHTML = `<strong>KI-Antwortentwurf generiert</strong> (Modell: ${escapeHtml(data.modelUsed || 'Lokal')} in ${data.durationMs || 0}ms). Bitte vor dem Versenden sorgfältig prüfen und anpassen.`;
+            alertBox.style.display = 'block';
+        }
+
+        textarea.focus();
+        textarea.setSelectionRange(0, 0);
+    } catch (err) {
+        alert('KI-Assistenz: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    }
+}
+
+/**
+ * 2. 3-Punkte-Ticketzusammenfassung (AiTask::TICKET_SUMMARY)
+ */
+async function runAiSummarize(ticketId, forceRefresh = false) {
+    const btn = document.getElementById('btn-ai-summarize');
+    const btnText = document.getElementById('btn-ai-summarize-text');
+    const content = document.getElementById('ai-summary-content');
+    const textBox = document.getElementById('ai-summary-text');
+    const timeBox = document.getElementById('ai-summary-time');
+    const badgeContainer = document.getElementById('ai-summary-badge-container');
+
+    if (!btn || !textBox) return;
+
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="icon spin">&#8635;</span> Lädt...';
+
+    try {
+        const response = await fetch(`/api/tickets/${ticketId}/ai/summarize`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            },
+            body: JSON.stringify({
+                force_refresh: forceRefresh ? 1 : 0
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Zusammenfassung konnte nicht erstellt werden.');
+        }
+
+        const data = result.data || {};
+        textBox.innerText = data.summary || 'Keine Zusammenfassung verfügbar.';
+
+        if (timeBox && data.generatedAt) {
+            const date = new Date(data.generatedAt);
+            timeBox.innerText = `Stand: ${date.toLocaleString('de-DE')} (${data.modelUsed})`;
+        }
+
+        if (badgeContainer) {
+            if (data.isCached) {
+                badgeContainer.innerHTML = '<span class="badge badge-info" style="font-size:0.75rem;">Gecacht</span>';
+                if (data.isOutdated) {
+                    badgeContainer.innerHTML += ' <span class="badge badge-warning" style="font-size:0.75rem;" title="Neue Aktivitäten vorhanden">Veraltet</span>';
+                }
+            } else {
+                badgeContainer.innerHTML = '<span class="badge badge-success" style="font-size:0.75rem;">Neu generiert</span>';
+            }
+        }
+
+        if (content) {
+            content.style.display = 'block';
+        }
+        if (btnText) {
+            btnText.innerText = 'Aktualisieren';
+        }
+    } catch (err) {
+        alert('KI-Zusammenfassung: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    }
+}
+
+/**
+ * 3. Triage & Klassifikationsvorschlag (AiTask::TICKET_TRIAGE)
+ */
+async function runAiTriage(ticketId) {
+    const btn = document.getElementById('btn-ai-triage');
+    const resultBox = document.getElementById('ai-triage-result');
+    const badgeLine = document.getElementById('ai-triage-badge-line');
+    const reasoningBox = document.getElementById('ai-triage-reasoning');
+    const applyBtn = document.getElementById('btn-apply-ai-triage');
+
+    if (!btn || !resultBox) return;
+
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="icon spin">&#8635;</span> Prüfe...';
+
+    try {
+        const response = await fetch(`/api/tickets/${ticketId}/ai/triage`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Triage-Empfehlung nicht verfügbar.');
+        }
+
+        const data = result.data || {};
+
+        if (badgeLine) {
+            let html = '';
+            if (data.ticketTypeLabel) {
+                html += `<span class="badge badge-primary mr-xs">${escapeHtml(data.ticketTypeLabel)}</span> `;
+            }
+            if (data.priorityLabel) {
+                html += `<span class="badge badge-warning mr-xs">${escapeHtml(data.priorityLabel)}</span> `;
+            }
+            if (data.suggestedCategory) {
+                html += `<span class="badge badge-secondary">${escapeHtml(data.suggestedCategory)}</span>`;
+            }
+            badgeLine.innerHTML = html;
+        }
+
+        if (reasoningBox) {
+            reasoningBox.innerText = data.reasoning || 'Klassifikation anhand von Titel und Beschreibung.';
+        }
+
+        if (applyBtn) {
+            applyBtn.setAttribute('data-type', data.ticketType || '');
+            applyBtn.setAttribute('data-priority', data.priority || '');
+            applyBtn.setAttribute('data-category', data.suggestedCategory || '');
+        }
+
+        resultBox.style.display = 'block';
+    } catch (err) {
+        alert('KI-Triage: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    }
+}
+
+/**
+ * 4. Triage-Empfehlung auf Ticket anwenden (Human-in-the-Loop)
+ */
+async function applyAiTriage(ticketId, version) {
+    const applyBtn = document.getElementById('btn-apply-ai-triage');
+    if (!applyBtn) return;
+
+    const type = applyBtn.getAttribute('data-type') || null;
+    const priority = applyBtn.getAttribute('data-priority') || null;
+    const category = applyBtn.getAttribute('data-category') || null;
+
+    applyBtn.disabled = true;
+    applyBtn.innerText = 'Speichere...';
+
+    try {
+        const response = await fetch(`/api/tickets/${ticketId}/ai/apply-triage`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            },
+            body: JSON.stringify({
+                type: type,
+                priority: priority,
+                category: category,
+                expected_version: version
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Klassifikation konnte nicht übernommen werden.');
+        }
+
+        // Seite neu laden zur Aktualisierung von Badges, Fristen und Audit-Trail
+        window.location.reload();
+    } catch (err) {
+        alert('Fehler beim Übernehmen: ' + err.message);
+        applyBtn.disabled = false;
+        applyBtn.innerText = 'Übernehmen';
+    }
+}
+
+/**
+ * 5. Wissensartikel-Entwurf (AiTask::KB_DRAFT)
+ */
+async function runAiKbDraft(ticketId) {
+    const btn = document.getElementById('btn-ai-kb-draft');
+    const modal = document.getElementById('dialog-ai-kb-draft');
+    const titleInput = document.getElementById('kb-draft-title');
+    const catInput = document.getElementById('kb-draft-category');
+    const contentTextarea = document.getElementById('kb-draft-content');
+
+    if (!btn) return;
+
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="icon spin">&#8635;</span> Entwerfe Artikel...';
+
+    try {
+        const response = await fetch(`/api/tickets/${ticketId}/ai/generate-kb-draft`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': getCsrfToken()
+            }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Wissensartikel-Entwurf konnte nicht generiert werden.');
+        }
+
+        const data = result.data || {};
+
+        if (titleInput) titleInput.value = data.title || '';
+        if (catInput) catInput.value = data.category || 'Allgemein';
+        if (contentTextarea) contentTextarea.value = data.markdownContent || '';
+
+        if (modal) {
+            modal.style.display = 'flex';
+        }
+    } catch (err) {
+        alert('KI-Wissensmanagement: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+    }
+}
+
+function closeAiKbModal() {
+    const modal = document.getElementById('dialog-ai-kb-draft');
+    if (modal) modal.style.display = 'none';
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}

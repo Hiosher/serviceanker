@@ -381,10 +381,10 @@ class ServiceCenterRepository
         $stmt = $this->pdo->prepare("
             INSERT INTO `service_centers` (
                 `slug`, `code_prefix`, `name`, `description`, `contact_email`,
-                `default_sla_profile_id`, `is_confidential`, `is_active`, `is_csat_enabled`, `created_at`, `updated_at`
+                `default_sla_profile_id`, `is_confidential`, `is_active`, `is_csat_enabled`, `ai_enabled`, `created_at`, `updated_at`
             ) VALUES (
                 :slug, :code_prefix, :name, :description, :contact_email,
-                :default_sla_profile_id, :is_confidential, :is_active, :is_csat_enabled, :created_at, :updated_at
+                :default_sla_profile_id, :is_confidential, :is_active, :is_csat_enabled, :ai_enabled, :created_at, :updated_at
             )
         ");
 
@@ -398,6 +398,7 @@ class ServiceCenterRepository
             ':is_confidential'        => $dto->isConfidential ? 1 : 0,
             ':is_active'              => $dto->isActive ? 1 : 0,
             ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
+            ':ai_enabled'              => $dto->aiEnabled ? 1 : 0,
             ':created_at'             => $nowStr,
             ':updated_at'             => $nowStr,
         ]);
@@ -424,6 +425,7 @@ class ServiceCenterRepository
                 `is_confidential`        = :is_confidential,
                 `is_active`              = :is_active,
                 `is_csat_enabled`        = :is_csat_enabled,
+                `ai_enabled`             = :ai_enabled,
                 `updated_at`             = :updated_at
             WHERE `id` = :id
         ");
@@ -439,6 +441,7 @@ class ServiceCenterRepository
             ':is_confidential'        => $dto->isConfidential ? 1 : 0,
             ':is_active'              => $dto->isActive ? 1 : 0,
             ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
+            ':ai_enabled'             => $dto->aiEnabled ? 1 : 0,
             ':updated_at'             => $nowStr,
         ]);
     }
@@ -579,6 +582,7 @@ class ServiceCenterRepository
             decommissionedAt:       !empty($row['decommissioned_at']) ? new DateTimeImmutable((string) $row['decommissioned_at'], $this->utc) : null,
             decommissionedByUserId: !empty($row['decommissioned_by_user_id']) ? (int) $row['decommissioned_by_user_id'] : null,
             decommissionReason:     isset($row['decommission_reason']) && is_string($row['decommission_reason']) ? $row['decommission_reason'] : null,
+            aiEnabled:              isset($row['ai_enabled']) ? (bool) $row['ai_enabled'] : true,
         );
     }
 }

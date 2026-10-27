@@ -513,6 +513,7 @@ final readonly class TicketController
             userAgent:        $request->userAgent(),
             replyToEmailId:   $replyToEmailId,
             actionType:       $actionType,
+            aiAssisted:       !empty($request->input('ai_assisted')),
         );
 
         try {

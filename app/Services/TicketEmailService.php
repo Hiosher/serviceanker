@@ -338,6 +338,7 @@ final readonly class TicketEmailService
                     'mail_account_id'    => $mailAccountId,
                     'reply_to_email_id'  => $dto->replyToEmailId,
                     'action_type'        => $dto->actionType,
+                    'ai_assisted'        => $dto->aiAssisted,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,

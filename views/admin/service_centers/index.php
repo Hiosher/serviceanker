@@ -241,6 +241,18 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                     </label>
                 </div>
 
+                <div class="form-group">
+                    <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                        <input type="checkbox" name="ai_enabled" value="1" checked>
+                        <div>
+                            <strong><?= svg_icon('sparkles') ?> KI-Assistenten für dieses Center erlauben</strong>
+                            <div class="text-muted" style="font-size:0.8rem;">
+                                Ermöglicht E-Mail-Antwortvorschläge, Ticketzusammenfassungen und Triage. Für sensible Bereiche (z. B. HR) abwählbar.
+                            </div>
+                        </div>
+                    </label>
+                </div>
+
                 <!-- Benutzerdefinierte Gruppen zuweisen -->
                 <?php if (!empty($customGroups)): ?>
                     <div class="form-group">
@@ -441,6 +453,18 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                             <strong><?= svg_icon('star') ?> CSAT-Feedback für dieses Center aktivieren</strong>
                             <div class="text-muted" style="font-size:0.8rem;">
                                 Sendet nach Lösung eine Zufriedenheitsumfrage an den Melder.
+                            </div>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label style="display:flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                        <input type="checkbox" name="ai_enabled" value="1" <?= $c->aiEnabled ? 'checked' : '' ?>>
+                        <div>
+                            <strong><?= svg_icon('sparkles') ?> KI-Assistenten für dieses Center erlauben</strong>
+                            <div class="text-muted" style="font-size:0.8rem;">
+                                Ermöglicht E-Mail-Antwortvorschläge, Ticketzusammenfassungen und Triage. Für sensible Bereiche (z. B. HR) abwählbar.
                             </div>
                         </div>
                     </label>

@@ -28,6 +28,7 @@ final readonly class ServiceCenter
         public ?DateTimeImmutable $decommissionedAt = null,
         public ?int $decommissionedByUserId = null,
         public ?string $decommissionReason = null,
+        public bool $aiEnabled = true,
     ) {}
 
     public function isDecommissioned(): bool

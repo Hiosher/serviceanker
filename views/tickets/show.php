@@ -126,6 +126,40 @@ if ($catalogItem !== null) {
                     <?php endif; ?>
                 </div>
 
+                <!-- F-028: KI-Ticket-Zusammenfassung -->
+                <?php if ($currentRole->isStaff()): ?>
+                    <div class="card mt-md mb-md" id="ai-summary-card" style="border-left: 4px solid var(--primary, #0284c7); background: var(--bg-surface, #fff);">
+                        <div class="flex-between" style="padding: 0.6rem 0.85rem; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                <span class="text-primary"><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:15px;height:15px;']) ?></span>
+                                <strong style="font-size: 0.88rem;">KI-Zusammenfassung</strong>
+                                <span id="ai-summary-badge-container">
+                                    <?php if ($ticket->aiSummary !== null): ?>
+                                        <span class="badge badge-info" style="font-size: 0.72rem;">Gecacht</span>
+                                        <?php if ($ticket->effectiveLastActivityAt() > $ticket->aiSummaryGeneratedAt): ?>
+                                            <span class="badge badge-warning" style="font-size: 0.72rem;" title="Seit der letzten Zusammenfassung sind neue Aktivitäten eingegangen">Veraltet</span>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                </span>
+                            </div>
+                            <div style="display: flex; gap: 0.35rem; align-items: center;">
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-ai-summarize" onclick="runAiSummarize(<?= (int) $ticket->id ?>, <?= $ticket->aiSummary !== null ? 'true' : 'false' ?>)" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                    <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:11px;height:11px;']) ?>
+                                    <span id="btn-ai-summarize-text"><?= $ticket->aiSummary !== null ? 'Aktualisieren' : 'Zusammenfassen' ?></span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="ai-summary-content" style="padding: 0 0.85rem 0.6rem; <?= $ticket->aiSummary !== null ? '' : 'display:none;' ?>">
+                            <div id="ai-summary-text" style="font-size: 0.84rem; line-height: 1.5; white-space: pre-wrap; background: var(--bg-subtle, #f8fafc); padding: 0.6rem 0.75rem; border-radius: 4px; border: 1px solid var(--border-color, #e2e8f0);"><?= e($ticket->aiSummary ?? '') ?></div>
+                            <small class="text-muted" id="ai-summary-time" style="font-size: 0.72rem; margin-top: 0.2rem; display: block;">
+                                <?php if ($ticket->aiSummaryGeneratedAt !== null): ?>
+                                    Stand: <?= e(\App\Core\View::formatLocal($ticket->aiSummaryGeneratedAt, 'd.m.Y H:i')) ?> Uhr
+                                <?php endif; ?>
+                            </small>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <?php if (($ticket->isServiceRequest() || $ticket->isChange()) && $ticket->customFields !== null && $ticket->customFields !== []): ?>
                     <div class="mt-lg">
                         <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">
@@ -824,9 +858,29 @@ if ($catalogItem !== null) {
                                        value="[<?= e($ticket->ticketNumber) ?>] <?= e($ticket->title) ?>" required>
                             </div>
 
-                            <!-- E-Mail-Body -->
+                            <!-- E-Mail-Body & F-028 KI-Antwortvorschlag -->
                             <div class="form-group">
-                                <label for="email-body">Nachricht *</label>
+                                <div class="flex-between mb-xs" style="align-items: center;">
+                                    <label for="email-body" style="margin:0;">Nachricht *</label>
+                                    <div style="display: flex; gap: 0.4rem; align-items: center;">
+                                        <select id="ai-reply-preset" class="form-control form-control-sm" style="font-size: 0.78rem; padding: 2px 6px; height: auto;">
+                                            <option value="solution">Lösung / Problemlösung</option>
+                                            <option value="inquiry">Rückfrage nach Details</option>
+                                            <option value="status_update">Zwischenstand / In Bearbeitung</option>
+                                        </select>
+                                        <button type="button" class="btn btn-sm btn-outline" id="btn-ai-suggest-reply" onclick="runAiReplySuggestion(<?= (int) $ticket->id ?>)" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                            <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?>
+                                            <span>Antwort vorschlagen</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="ai-reply-banner" style="display: none; background: var(--bg-subtle, #f0fdf4); border: 1px solid var(--success-border, #bbf7d0); color: var(--success-text, #166534); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.78rem; margin-bottom: 0.4rem;">
+                                    <div class="flex-between" style="align-items: center;">
+                                        <span><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> <strong>KI-Vorschlag eingesetzt.</strong> Bitte vor dem Absenden prüfen und ggf. anpassen.</span>
+                                        <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('ai-reply-banner').style.display='none'" style="padding: 1px 5px; font-size: 0.7rem;">&times;</button>
+                                    </div>
+                                </div>
+                                <input type="hidden" name="ai_assisted" id="email-ai-assisted" value="0">
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
                                           placeholder="Ihre Nachricht..." required></textarea>
                             </div>
@@ -1413,6 +1467,28 @@ if ($catalogItem !== null) {
                             <button type="submit" class="btn btn-outline btn-sm btn-block">Speichern</button>
                         </form>
                     <?php endif; ?>
+
+                    <?php if ($currentRole->isStaff()): ?>
+                        <hr style="border:0;border-top:1px solid var(--border-color);margin:0.8rem 0;">
+                        <div style="font-size:0.82rem;">
+                            <div class="flex-between" style="align-items:center;">
+                                <span style="font-weight:600;display:inline-flex;align-items:center;gap:0.3rem;">
+                                    <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:13px;height:13px;']) ?> KI-Triage
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-ai-triage" onclick="runAiTriage(<?= (int) $ticket->id ?>)" style="padding:2px 7px;font-size:0.75rem;">
+                                    Vorschlag anfordern
+                                </button>
+                            </div>
+                            <div id="ai-triage-result" style="display:none;margin-top:0.5rem;background:var(--bg-subtle, #f8fafc);padding:0.6rem;border-radius:4px;border:1px solid var(--border-color, #e2e8f0);">
+                                <div id="ai-triage-badge-line" style="margin-bottom:0.35rem;"></div>
+                                <div id="ai-triage-reasoning" class="text-muted" style="font-size:0.76rem;margin-bottom:0.5rem;line-height:1.4;"></div>
+                                <div style="display:flex;gap:0.35rem;">
+                                    <button type="button" class="btn btn-sm btn-primary" id="btn-apply-ai-triage" onclick="applyAiTriage(<?= (int) $ticket->id ?>, <?= (int) $ticket->version ?>)" style="padding:2px 8px;font-size:0.75rem;">Übernehmen</button>
+                                    <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('ai-triage-result').style.display='none'" style="padding:2px 8px;font-size:0.75rem;">Verwerfen</button>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </details>
 
@@ -1544,6 +1620,13 @@ if ($catalogItem !== null) {
                             </label>
                             <textarea form="form-sticky-status" id="resolution_summary" name="resolution_summary" rows="2" class="form-control"
                                       placeholder="Beschreibung der Lösung..."><?= e($ticket->resolutionSummary ?? '') ?></textarea>
+                            <?php if ($currentRole->isStaff() && !empty($ticket->resolutionSummary)): ?>
+                                <div style="margin-top:0.35rem;">
+                                    <button type="button" class="btn btn-sm btn-outline" id="btn-ai-kb-draft" onclick="runAiKbDraft(<?= (int) $ticket->id ?>)" style="padding:2px 8px;font-size:0.75rem;display:inline-flex;align-items:center;gap:0.3rem;">
+                                        <?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Wissensartikel entwerfen
+                                    </button>
+                                </div>
+                            <?php endif; ?>
                         </div>
 
                         <div class="form-group" style="margin-bottom:0.75rem;">
@@ -1690,3 +1773,46 @@ if ($catalogItem !== null) {
         </div>
     <?php endif; ?>
 </div>
+
+<!-- F-028: Modal für Wissensartikel-Entwurf (KB) -->
+<div id="dialog-ai-kb-draft" class="dialog-backdrop" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
+    <div class="card" style="max-width:700px;width:90%;max-height:90vh;overflow-y:auto;background:var(--bg-surface,#fff);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);padding:0.85rem 1.25rem;">
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+                <span class="text-primary"><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:16px;height:16px;']) ?></span>
+                <strong style="font-size:1rem;">Wissensdatenbank-Artikelentwurf (KI)</strong>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeAiKbModal()">&times;</button>
+        </div>
+        <form method="post" action="/kb" style="padding:1.25rem;">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <input type="hidden" name="is_public" value="0">
+
+            <div class="alert alert-info" style="font-size:0.82rem;padding:0.5rem 0.75rem;margin-bottom:1rem;">
+                <strong>Leitplanke 1 &amp; 2:</strong> Dieser Artikel wurde aus dem Ticketverlauf generiert und enthält maskierte personenbezogene Daten. Er wird als <strong>nicht-öffentlicher Entwurf</strong> gespeichert und bedarf der redaktionellen Freigabe.
+            </div>
+
+            <div class="form-group mb-md">
+                <label for="kb-draft-title" style="font-weight:600;font-size:0.85rem;">Titel des Artikels *</label>
+                <input type="text" id="kb-draft-title" name="title" class="form-control" required>
+            </div>
+
+            <div class="form-group mb-md">
+                <label for="kb-draft-category" style="font-weight:600;font-size:0.85rem;">Kategorie *</label>
+                <input type="text" id="kb-draft-category" name="category" class="form-control" value="Allgemein" required>
+            </div>
+
+            <div class="form-group mb-md">
+                <label for="kb-draft-content" style="font-weight:600;font-size:0.85rem;">Inhalt (Markdown) *</label>
+                <textarea id="kb-draft-content" name="content" rows="10" class="form-control font-mono" style="font-family:monospace;font-size:0.85rem;" required></textarea>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="closeAiKbModal()">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-sm">Als Entwurf in Wissensdatenbank speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="/assets/js/ticket-ai-assistant.js"></script>

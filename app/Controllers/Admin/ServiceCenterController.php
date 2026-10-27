@@ -119,6 +119,7 @@ final readonly class ServiceCenterController
             isConfidential:      (bool) $request->input('is_confidential', false),
             isActive:            (bool) $request->input('is_active', true),
             isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
+            aiEnabled:           (bool) $request->input('ai_enabled', true),
             agentUserIds:        $agentUserIds,
             primaryUserId:       $primaryUserId,
             customGroupIds:      $customGroupIds,
@@ -159,6 +160,7 @@ final readonly class ServiceCenterController
             isConfidential:      (bool) $request->input('is_confidential', false),
             isActive:            (bool) $request->input('is_active', true),
             isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
+            aiEnabled:           (bool) $request->input('ai_enabled', true),
         );
 
         try {

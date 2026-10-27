@@ -26,17 +26,20 @@
    - 2.9 [Statusseite bei Systemstörungen prüfen](#29-statusseite-bei-systemstörungen-prüfen)
    - 2.10 [Neue Berechtigungen beantragen (IRM)](#210-neue-berechtigungen-beantragen-irm)
 3. [Für Bearbeiter & Support-Teams (Agents & Teamleads)](#3-für-bearbeiter--support-teams-agents--teamleads)
-   - 3.1 [Ticket-Warteschlangen & Arbeitsvorrat](#31-ticket-warteschlangen--arbeitsvorrat)
+   - 3.1 [Ticket-Warteschlangen, Aktivitätstracking & Ergonomie](#31-ticket-warteschlangen-aktivitätstracking--ergonomie-der-ticket-übersicht)
    - 3.2 [Ticket übernehmen & Zuweisung steuern](#32-ticket-übernehmen--zuweisung-steuern)
    - 3.3 [Der ITIL-Ticket-Lebenszyklus & Statusübergänge](#33-der-itil-ticket-lebenszyklus--statusübergänge)
-   - 3.4 [Netto-SLA-Fristen & automatisches Pausieren](#34-netto-sla-fristen--automatisches-pausieren)
-   - 3.5 [Öffentliche Kommentare vs. Interne Notizen](#35-öffentliche-kommentare-vs-interne-notizen)
-   - 3.6 [E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten](#36-e-mails-direkt-aus-dem-ticket-versenden-beantworten--weiterleiten)
-   - 3.7 [Konflikterkennung (Agent Collision Detection)](#37-konflikterkennung-agent-collision-detection)
-   - 3.8 [Teilaufgaben (Subtasks) abhaken & verwalten](#38-teilaufgaben-subtasks-abhaken--verwalten)
-   - 3.9 [Master-/Child-Tickets & Workarounds verknüpfen](#39-master-child-tickets--workarounds-verknüpfen)
-   - 3.10 [Tickets zwischen Service-Centern übergeben (Transfer)](#310-tickets-zwischen-service-centern-übergeben-transfer)
-   - 3.11 [Wissensartikel & Known Errors verfassen](#311-wissensartikel--known-errors-verfassen)
+   - 3.4 [Ergonomische Schnellaktions-Fußzeile & Seitenleiste](#34-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste-f-023)
+   - 3.5 [Netto-SLA-Fristen & automatisches Pausieren](#35-netto-sla-fristen--automatisches-pausieren)
+   - 3.6 [Öffentliche Kommentare vs. Interne Notizen](#36-öffentliche-kommentare-vs-interne-notizen)
+   - 3.7 [Verlauf-Ergonomie](#37-verlauf-ergonomie-einklappbare-einträge--fokus-auf-die-letzte-nachricht-f-026)
+   - 3.8 [E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten](#38-e-mails-direkt-aus-dem-ticket-versenden-beantworten--weiterleiten)
+   - 3.9 [Konflikterkennung (Agent Collision Detection)](#39-konflikterkennung-agent-collision-detection)
+   - 3.10 [Teilaufgaben (Subtasks) abhaken & verwalten](#310-teilaufgaben-subtasks-abhaken--verwalten)
+   - 3.11 [Master-/Child-Tickets & Workarounds verknüpfen](#311-master-child-tickets--workarounds-verknüpfen)
+   - 3.12 [Tickets zwischen Service-Centern übergeben (Transfer)](#312-tickets-zwischen-service-centern-übergeben-transfer)
+   - 3.13 [Wissensartikel & Known Errors verfassen](#313-wissensartikel--known-errors-verfassen)
+   - 3.14 [KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)](#314-ki-assistenzfunktionen-im-bearbeiter-alltag-human-in-the-loop)
 4. [Für Freigabeberechtigte & Manager (Approver / CAB)](#4-für-freigabeberechtigte--manager-approver--cab)
    - 4.1 [Genehmigung von Serviceanfragen](#41-genehmigung-von-serviceanfragen)
    - 4.2 [Change Advisory Board (CAB): Änderungen freigeben](#42-change-advisory-board-cab-änderungen-freigeben)
@@ -333,6 +336,40 @@ Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Ma
 Haben Sie eine wiederkehrende Lösung erarbeitet:
 * Klicken Sie im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
 * Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/knowledge-base`.
+
+### 3.14 KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)
+ServiceAnker stellt Bearbeitern fünf spezialisierte KI-Assistenten zur Verfügung (Features F-027 und F-028). Gemäß den verbindlichen KI-Leitlinien gilt stets das **Human-in-the-Loop-Prinzip**: Die KI führt **niemals** selbstständige Aktionen, Statusänderungen oder E-Mail-Versendungen aus, sondern dient rein als intelligenter Zuarbeiter.
+
+> [!NOTE]
+> **Bereichs-Governance:**  
+> Ist für ein Service-Center die Option *„KI-Unterstützung aktivieren“* durch den Administrator deaktiviert (z. B. in sensiblen Bereichen wie HR oder Legal), werden für dessen Tickets automatisch alle KI-Funktionen ausgeblendet.
+
+* **3.14.1 Intelligente 3-Punkte-Ticketzusammenfassung (`ticket_summary`):**
+  * Oberhalb des Ticketverlaufs finden Sie die Karte **„KI-Zusammenfassung“**.
+  * Ein Klick auf **„Zusammenfassen“** generiert eine prägnante 3-Punkte-Übersicht (1. Kernproblem/Anliegen, 2. Bisheriger Stand/Maßnahmen, 3. Nächster offener Schritt).
+  * Die Zusammenfassung wird am Ticket zwischengespeichert (Caching). Gehen nach der Generierung neue Nachrichten oder Kommentare ein, signalisiert ein Badge *„Veraltet“*, dass die Übersicht per Klick aktualisiert werden kann.
+
+* **3.14.2 Formulierungshilfe & Antwortvorschläge (`ticket_reply`):**
+  * Im Tab **„E-Mail“** steht Ihnen die Leiste **„KI-Formulierungshilfe“** mit Intent-Vorlagen zur Verfügung:
+    * *Lösung erläutern* (erklärt die Behebung verständlich für den Melder)
+    * *Rückfrage stellen* (formuliert gezielte, höfliche Fragen zu fehlenden Informationen)
+    * *Zwischenstand melden* (informiert sachlich über die laufende Analyse)
+  * Nach Klick auf eine Vorlage wird der Entwurf direkt in das Nachrichtenfeld übertragen. Sie können den Text vor dem Absenden beliebig anpassen oder verfeinern.
+  * Beim Versenden wird im Audit-Trail vermerkt, dass die Antwort KI-gestützt verfasst wurde (`ai_assisted: true`).
+
+* **3.14.3 Triage- & Klassifikationsempfehlungen (`ticket_triage`):**
+  * In der rechten Seitenleiste unter **„Klassifizierung“** können Sie über **„KI-Vorschlag laden“** eine Analyse des Tickets anfordern.
+  * Die KI analysiert Titel, Erstanfrage und Service-Center und empfiehlt:
+    * Vorgangstyp (Störung vs. Serviceanfrage)
+    * Priorität (P1 bis P4)
+    * Fachkategorie
+    * Nachvollziehbare Begründung
+  * Über **„1-Klick Anwenden“** werden die vorgeschlagenen Werte direkt übernommen und revisionssicher im Audit-Log dokumentiert.
+
+* **3.14.4 Wissensartikel aus gelösten Tickets entwerfen (`kb_draft`):**
+  * Bei Tickets im Status *Gelöst* oder *Geschlossen* steht im Lösungs-Drawer die Aktion **„Wissensartikel entwerfen (KI)“** bereit.
+  * Das System extrahiert Problembeschreibung und Lösungstext, bereinigt diese automatisch von personenbezogenen Daten (PII-Maskierung von Namen, E-Mails, Telefonnummern und IPs) und erstellt einen strukturierten Entwurf im Wissensdatenbank-Format (Problem, Ursache, Schritt-für-Schritt-Lösung).
+  * Der Entwurf öffnet sich in einem Vorschau-Dialog und kann mit einem Klick als unpublizierter Entwurf (`is_public = 0`) in der Wissensdatenbank gespeichert werden, wo er vor der Veröffentlichung geprüft werden kann.
 
 ---
 
