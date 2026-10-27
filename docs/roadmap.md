@@ -20,6 +20,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **F-007** | **OIDC / OAuth2 Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (MFA)**<br>Anmeldung über Entra ID, Keycloak, Okta via OIDC/PKCE mit JIT-Provisioning sowie RFC-6238 TOTP-MFA für lokale Benutzerkonten mit Recovery-Codes. | Information Security Management, Service Desk | [`007-oidc-sso-and-mfa.md`](features/007-oidc-sso-and-mfa.md) | 📝 Konzeption / Geplant |
+| **F-027** | **Modularer KI-Core & Task-basierte Modell- und Prompt-Konfiguration**<br>Deaktivierbarkeit als System-Modul (`SystemModule::AI_ASSISTANT`) im Modul-Management inkl. Dual Control & `.env`-Override sowie aufgabenspezifische Sprachmodell-, Temperatur- und Prompt-Profile (Suche, Mail-Antworten, Ticket-Zusammenfassung, Triage). | Continual Improvement, Service Desk, Knowledge Management | [`027-modular-ai-core-and-task-configuration.md`](features/027-modular-ai-core-and-task-configuration.md) | 📝 Konzeption / Geplant |
 
 ---
 
