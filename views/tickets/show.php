@@ -572,21 +572,33 @@ if ($catalogItem !== null) {
                 </section>
             <?php endif; ?>
 
-            <!-- Kommunikations-Stream: Öffentliche Kundenkommunikation vs. Interne Agenten-Notizen -->
+            <!-- Kommunikations-Stream: Öffentliche Kundenkommunikation vs. Interne Agenten-Notizen (Einklappbar, F-026) -->
             <section class="card">
                 <div class="card-header flex-between">
                     <div>
                         <h2>Verlauf (<?= e(count($comments)) ?>)</h2>
                     </div>
+                    <?php if (count($comments) > 1): ?>
+                        <div class="stream-actions" style="display:flex;gap:0.4rem;align-items:center;">
+                            <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-all-comments" onclick="toggleAllTicketComments()" style="padding:3px 9px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.35rem;" title="Alle Verlaufseinträge auf- oder einklappen">
+                                <span id="toggle-all-comments-icon"><?= svg_icon('chevron-down', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?></span>
+                                <span id="toggle-all-comments-text">Alle aufklappen</span>
+                            </button>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
-                <div class="comment-stream">
+                <div class="comment-stream" id="ticket-comment-stream">
                     <?php if ($comments === []): ?>
                         <p class="text-muted text-center" style="padding:1rem 0;">
                             Noch keine Nachrichten vorhanden.
                         </p>
                     <?php else: ?>
-                        <?php foreach ($comments as $comment): ?>
+                        <?php
+                        $totalComments = count($comments);
+                        foreach ($comments as $commentIndex => $comment):
+                            $isLastComment = ($commentIndex === $totalComments - 1);
+                        ?>
                             <?php
                             $commentEmail = ($emailsByCommentId ?? [])[$comment->id] ?? null;
                             if ($commentEmail === null && $comment->emailId !== null && isset($threadEmails)) {
@@ -613,10 +625,18 @@ if ($catalogItem !== null) {
                                     $authorRoleBadge = 'Extern';
                                 }
                             }
+
+                            $cleanedBody = trim(preg_replace('/\s+/', ' ', strip_tags($comment->body)));
+                            $commentSnippet = function_exists('mb_substr') ? mb_substr($cleanedBody, 0, 90) : substr($cleanedBody, 0, 90);
+                            $bodyLen = function_exists('mb_strlen') ? mb_strlen($cleanedBody) : strlen($cleanedBody);
+                            if ($bodyLen > 90) {
+                                $commentSnippet .= '…';
+                            }
                             ?>
-                            <article class="comment-card <?= $comment->isInternal ? 'comment-internal' : ($comment->isEmail ? 'comment-email' : 'comment-public') ?>" style="<?= $comment->isEmail ? 'border-left: 3px solid var(--color-primary, #2563eb);' : '' ?>">
-                                <header class="comment-header flex-between">
-                                    <div>
+                            <details id="comment-<?= (int) $comment->id ?>" class="comment-card comment-collapsible <?= $comment->isInternal ? 'comment-internal' : ($comment->isEmail ? 'comment-email' : 'comment-public') ?>" style="<?= $comment->isEmail ? 'border-left: 3px solid var(--color-primary, #2563eb);' : '' ?>" <?= $isLastComment ? 'open' : '' ?>>
+                                <summary class="comment-header flex-between cursor-pointer">
+                                    <div class="comment-summary-left">
+                                        <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
                                         <strong><?= e($authorDisplayName) ?></strong>
                                         <span class="badge"><?= e($authorRoleBadge) ?></span>
                                         <?php if ($comment->isEmail): ?>
@@ -632,8 +652,11 @@ if ($catalogItem !== null) {
                                         <?php else: ?>
                                             <span class="badge badge-permission">Öffentlich</span>
                                         <?php endif; ?>
+                                        <?php if ($commentSnippet !== ''): ?>
+                                            <span class="comment-collapsed-preview">– <?= e($commentSnippet) ?></span>
+                                        <?php endif; ?>
                                     </div>
-                                    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                                    <div class="comment-summary-right">
                                         <time class="text-mono text-muted">
                                             <?= e(\App\Core\View::formatLocal($comment->createdAt, 'd.m.Y H:i:s')) ?>
                                         </time>
@@ -641,48 +664,50 @@ if ($catalogItem !== null) {
                                             <?php if ($commentEmail !== null): ?>
                                                 <?php if ($commentEmail->direction->isInbound()): ?>
                                                     <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                            onclick="prepareEmailReply(<?= (int) $commentEmail->id ?>)"
+                                                            onclick="event.stopPropagation(); prepareEmailReply(<?= (int) $commentEmail->id ?>)"
                                                             title="Auf diese E-Mail antworten">
                                                         <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
                                                     </button>
                                                 <?php endif; ?>
                                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                        onclick="prepareEmailForward(<?= (int) $commentEmail->id ?>)"
+                                                        onclick="event.stopPropagation(); prepareEmailForward(<?= (int) $commentEmail->id ?>)"
                                                         title="Diese E-Mail weiterleiten">
                                                     <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
                                                 </button>
                                             <?php elseif ($comment->isEmail): ?>
                                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                        onclick="prepareCommentReply(<?= (int) $comment->id ?>)"
+                                                        onclick="event.stopPropagation(); prepareCommentReply(<?= (int) $comment->id ?>)"
                                                         title="Auf diese E-Mail antworten">
                                                     <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
                                                 </button>
                                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                        onclick="prepareCommentForward(<?= (int) $comment->id ?>)"
+                                                        onclick="event.stopPropagation(); prepareCommentForward(<?= (int) $comment->id ?>)"
                                                         title="Diese E-Mail weiterleiten">
                                                     <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
                                                 </button>
                                             <?php endif; ?>
                                         <?php endif; ?>
                                     </div>
-                                </header>
-                                <div class="comment-body"><?= nl2br(e($comment->body)) ?></div>
-                                <?php if ($commentEmail !== null): ?>
-                                    <details style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted, #64748b);">
-                                        <summary style="cursor:pointer;user-select:none;">E-Mail-Details</summary>
-                                        <div style="padding:0.4rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;margin-top:0.25rem;">
-                                            <div><strong>Message-ID:</strong> <code><?= e($commentEmail->messageId) ?></code></div>
-                                            <?php if ($commentEmail->inReplyTo !== null): ?>
-                                                <div><strong>In-Reply-To:</strong> <code><?= e($commentEmail->inReplyTo) ?></code></div>
-                                            <?php endif; ?>
-                                            <?php if ($commentEmail->ccEmails !== null): ?>
-                                                <div><strong>CC:</strong> <?= e($commentEmail->ccEmails) ?></div>
-                                            <?php endif; ?>
-                                            <div><strong>Betreff:</strong> <?= e($commentEmail->subject) ?></div>
-                                        </div>
-                                    </details>
-                                <?php endif; ?>
-                            </article>
+                                </summary>
+                                <div class="comment-collapsible-content">
+                                    <div class="comment-body"><?= nl2br(e($comment->body)) ?></div>
+                                    <?php if ($commentEmail !== null): ?>
+                                        <details style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted, #64748b);">
+                                            <summary style="cursor:pointer;user-select:none;">E-Mail-Details</summary>
+                                            <div style="padding:0.4rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;margin-top:0.25rem;">
+                                                <div><strong>Message-ID:</strong> <code><?= e($commentEmail->messageId) ?></code></div>
+                                                <?php if ($commentEmail->inReplyTo !== null): ?>
+                                                    <div><strong>In-Reply-To:</strong> <code><?= e($commentEmail->inReplyTo) ?></code></div>
+                                                <?php endif; ?>
+                                                <?php if ($commentEmail->ccEmails !== null): ?>
+                                                    <div><strong>CC:</strong> <?= e($commentEmail->ccEmails) ?></div>
+                                                <?php endif; ?>
+                                                <div><strong>Betreff:</strong> <?= e($commentEmail->subject) ?></div>
+                                            </div>
+                                        </details>
+                                    <?php endif; ?>
+                                </div>
+                            </details>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </div>

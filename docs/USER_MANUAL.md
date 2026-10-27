@@ -286,7 +286,15 @@ Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
 * **Öffentlicher Kommentar:** Für den Kunden im Portal sichtbar und wird per E-Mail an den Kunden versendet.
 * **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutzen Sie interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
 
-### 3.7 E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten
+### 3.7 Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht (F-026)
+Für maximale Übersichtlichkeit in langen Kommunikationsverläufen ist der Ticket-Verlauf als intelligentes Akkordeon aufgebaut:
+* **Standard-Ansicht:** Beim Aufrufen eines Tickets sind ältere Verlaufseinträge im Standard eingeklappt. Lediglich der **letzte (aktuellste) Eintrag** ist standardmäßig geöffnet, sodass sofort ersichtlich ist, was zuletzt besprochen wurde.
+* **Kompakte Textvorschau (Snippet):** Eingeklappte Karten zeigen direkt im Kopfbereich neben Absender, Rolle, Badge (*Öffentlich*, *Intern* oder *E-Mail*) und Uhrzeit eine dezent gekürzte Textvorschau des Nachrichteninhalts.
+* **Individuelles Auf- & Zuklappen:** Ein Klick auf die Kopfzeile eines beliebigen Eintrags klappt diesen auf bzw. zu.
+* **Zentraler Schalter „Alle aufklappen“ / „Alle einklappen“:** Bei mehr als einem Eintrag steht im Kopfbereich des Verlaufs ein Button zur Verfügung, mit dem sich der gesamte Verlauf mit einem Klick vollständig öffnen oder minimieren lässt.
+* **Aktionssicherheit:** Klicks auf Schnellaktionen wie *Antworten* oder *Weiterleiten* lösen direkt die entsprechende E-Mail-Aktion aus, ohne den Einklappzustand der Karte ungewollt zu verändern.
+
+### 3.8 E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten
 Über den Tab **„E-Mail“** bzw. die Schnellaktionen im Ticketverlauf (`/tickets/{id}`):
 * **Allgemeine E-Mail verfassen:** Verfassen Sie E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
 * **Auf eingegangene E-Mails antworten (Reply):**
@@ -299,29 +307,29 @@ Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
 * **Kontext-Banner & Zurücksetzen:** Ein Hinweisbanner oberhalb des Formulars zeigt den aktiven Antwort- oder Weiterleitungs-Kontext an. Über *„Zurücksetzen“* kann das Formular jederzeit wieder in den Standardmodus zurückgeführt werden.
 * **Absender-Zuordnung im Verlauf:** Antworten vom Melder erscheinen unter dessen Namen mit dem Badge `Melder`. Weicht die eingehende E-Mail-Adresse vom Melder ab (z. B. Antwort eines externen Dritten oder Herstellers), wird der Verlaufseintrag automatisch mit dem Absendernamen der E-Mail (bzw. der E-Mail-Adresse) und dem Badge `Extern` gekennzeichnet. Ausgehende Antworten und Weiterleitungen werden im Verlauf explizit als `[E-Mail-Antwort an ...]` bzw. `[E-Mail-Weiterleitung an ...]` protokolliert.
 
-### 3.7 Konflikterkennung (Agent Collision Detection)
+### 3.9 Konflikterkennung (Agent Collision Detection)
 Öffnen zwei Agenten gleichzeitig dasselbe Ticket im Browser, erscheint ein Warnhinweis:
 > *„Achtung: Kollege Max Mustermann betrachtet/bearbeitet dieses Ticket ebenfalls gerade.“*
 Dies verhindert, dass Agenten versehentlich an derselben Störung arbeiten oder sich gegenseitig Änderungen überschreiben.
 
-### 3.8 Teilaufgaben (Subtasks) abhaken & verwalten
+### 3.10 Teilaufgaben (Subtasks) abhaken & verwalten
 Für komplexe Tickets können strukturierte Teilaufgaben hinterlegt sein:
 * Haken Sie erledigte Schritte per Checkbox ab.
 * Das Ticket kann erst gelöst werden, wenn alle obligatorischen Subtasks abgeschlossen sind.
 
-### 3.9 Master-/Child-Tickets & Workarounds verknüpfen
+### 3.11 Master-/Child-Tickets & Workarounds verknüpfen
 Bei Großstörungen (z. B. Ausfall des Firmennetzwerks mit 50 gleichartigen Kunden-Tickets):
 1. Bestimmen Sie das primäre Ticket als **Master-Ticket**.
 2. Verknüpfen Sie die übrigen Tickets als **Child-Tickets**.
 3. **Lösungsvererbung:** Wird das Master-Ticket gelöst, werden alle verknüpften Child-Tickets automatisch mit demselben Lösungstext geschlossen.
 4. **Workarounds:** Existiert ein temporärer Workaround, kann dieser mit einem Klick auf alle verknüpften Vorfälle angewendet werden.
 
-### 3.10 Tickets zwischen Service-Centern übergeben (Transfer)
+### 3.12 Tickets zwischen Service-Centern übergeben (Transfer)
 Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Management):
 * Nutzen Sie die Funktion **„In anderes Service-Center übergeben“**.
 * Wählen Sie das Ziel-Center und tragen Sie eine Übergabebegründung ein. Das Ticket wird umgebucht und im Audit-Log dokumentiert.
 
-### 3.11 Wissensartikel & Known Errors verfassen
+### 3.13 Wissensartikel & Known Errors verfassen
 Haben Sie eine wiederkehrende Lösung erarbeitet:
 * Klicken Sie im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
 * Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/knowledge-base`.

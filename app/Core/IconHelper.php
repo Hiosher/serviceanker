@@ -196,6 +196,9 @@ final class IconHelper
         'chevron-down' => [
             'body' => '<polyline points="6 9 12 15 18 9"/>',
         ],
+        'chevron-up' => [
+            'body' => '<polyline points="18 15 12 9 6 15"/>',
+        ],
         'chevron-left' => [
             'body' => '<polyline points="15 18 9 12 15 6"/>',
         ],

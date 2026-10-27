@@ -1,9 +1,71 @@
 /**
- * Ticket-Aktionen & Ergonomie (F-023)
+ * Ticket-Aktionen & Ergonomie (F-023, F-026)
  * Steuerung der fixen Aktions-Fußzeile, Drawers für Folgeangaben & Zuweisung-Shortcuts
+ * sowie einklappbare Verlaufseinträge (Collapsible Comment Stream).
  */
 
+export function initCommentCollapsibles() {
+    const stream = document.getElementById('ticket-comment-stream');
+    if (!stream) {
+        return;
+    }
+
+    const comments = Array.from(stream.querySelectorAll('details.comment-collapsible'));
+    if (comments.length === 0) {
+        return;
+    }
+
+    const btnToggleAll = document.getElementById('btn-toggle-all-comments');
+    const textToggleAll = document.getElementById('toggle-all-comments-text');
+    const iconToggleAll = document.getElementById('toggle-all-comments-icon');
+
+    function areAllExpanded() {
+        return comments.every(c => c.open);
+    }
+
+    function updateToggleAllButton() {
+        if (!btnToggleAll || !textToggleAll) return;
+        const allOpen = areAllExpanded();
+        textToggleAll.textContent = allOpen ? 'Alle einklappen' : 'Alle aufklappen';
+        if (iconToggleAll) {
+            iconToggleAll.innerHTML = allOpen
+                ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;"><polyline points="18 15 12 9 6 15"/></svg>'
+                : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;"><polyline points="6 9 12 15 18 9"/></svg>';
+        }
+    }
+
+    window.toggleAllTicketComments = function() {
+        const targetState = !areAllExpanded();
+        comments.forEach(c => {
+            c.open = targetState;
+        });
+        updateToggleAllButton();
+    };
+
+    comments.forEach(c => {
+        c.addEventListener('toggle', () => {
+            updateToggleAllButton();
+        });
+    });
+
+    if (window.location.hash) {
+        try {
+            const targetComment = document.querySelector(window.location.hash);
+            if (targetComment && targetComment.tagName === 'DETAILS') {
+                targetComment.open = true;
+                targetComment.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } catch (_) {
+            // Ungültiger Hash-Selektor ignoriert
+        }
+    }
+
+    updateToggleAllButton();
+}
+
 export function initTicketActions() {
+    initCommentCollapsibles();
+
     const wrap = document.getElementById('ticket-action-bar-wrap');
     if (!wrap) {
         return;

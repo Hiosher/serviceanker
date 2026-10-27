@@ -787,6 +787,108 @@ textarea.input {
     background: #ffffff;
 }
 
+/* Einklappbare Verlaufs-Einträge */
+details.comment-card.comment-collapsible {
+    padding: 0;
+    overflow: hidden;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+details.comment-card.comment-collapsible > summary.comment-header {
+    margin-bottom: 0;
+    padding: 0.65rem 0.95rem;
+    border-bottom: none;
+    cursor: pointer;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+    outline: none;
+    transition: background-color 0.15s ease;
+}
+
+details.comment-card.comment-collapsible > summary.comment-header::-webkit-details-marker {
+    display: none;
+}
+
+details.comment-card.comment-collapsible > summary.comment-header::marker {
+    display: none;
+    content: "";
+}
+
+details.comment-card.comment-collapsible > summary.comment-header:hover {
+    filter: brightness(0.97);
+}
+
+details.comment-card.comment-collapsible[open] > summary.comment-header {
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+details.comment-card.comment-collapsible .comment-collapsible-content {
+    padding: 0.85rem 1rem;
+}
+
+details.comment-card.comment-collapsible .collapse-chevron {
+    width: 0.95rem;
+    height: 0.95rem;
+    transition: transform 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    margin-right: 0.25rem;
+}
+
+details.comment-card.comment-collapsible .collapse-chevron svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    display: block;
+}
+
+details.comment-card.comment-collapsible[open] .collapse-chevron {
+    transform: rotate(90deg);
+}
+
+.comment-summary-left {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.comment-summary-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.comment-collapsed-preview {
+    font-size: 0.82rem;
+    color: var(--text-muted, #64748b);
+    font-weight: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 360px;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+details.comment-card.comment-collapsible[open] .comment-collapsed-preview {
+    display: none;
+}
+
+@media (max-width: 840px) {
+    .comment-collapsed-preview {
+        display: none !important;
+    }
+}
+
 .comment-internal {
     background: #fffbeb;
     border-color: #fde68a;
