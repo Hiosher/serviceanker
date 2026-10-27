@@ -203,6 +203,20 @@ Um ServiceAnker in Organisationen schrittweise einführen zu können (z. B. Star
 * **Vorrang der Serverkonfiguration (`.env`-Override):**
   In Server- oder Multi-Tenant-Umgebungen gesetzte Umgebungsvariablen (z. B. `MODULE_TICKETING_ENABLED=false`) besitzen strikten Vorrang vor Datenbank-Einstellungen und sperren die entsprechenden Steuerelemente in der Web-GUI gegen Manipulation.
 
+---
+
+## 14. KI- & LLM-Integration: Leitplanken, Datenschutz & Human-in-the-Loop
+
+Für alle bestehenden und zukünftigen KI- und Large-Language-Model-(LLM)-Funktionalitäten in ServiceAnker gelten die verbindlichen Governance- und Architekturvorgaben aus [`docs/ai_guidelines.md`](ai_guidelines.md):
+
+* **Human-in-the-Loop-Doktrin (Human Primacy):** KI agiert im System ausschließlich als beratender Assistent. Es ist strikt verboten, dass KI-Modelle ohne menschliche Freigabe E-Mails an Melder versenden oder Tickets schließen, eskalieren oder genehmigen. Sämtliche generierten Texte werden als editierbare Entwürfe (*Drafts*) vorgelegt.
+* **On-Premise-First & DSGVO-Konformität:** Primärer Provider ist die lokale Ausführung via Ollama (z. B. `llama3.2`, `mistral`). Bei optionaler Anbindung externer Cloud-APIs müssen personenbezogene Daten (PII) vor der Übertragung zwingend pseudonymisiert oder maskiert werden. Externe Schnittstellen erfordern vertragliche No-Training-Garantien.
+* **Resilienz & Graceful Degradation (Zero-Dependency):** Das Gesamtsystem muss bei deaktiviertem, überlastetem oder ausgefallenem LLM ohne Funktionsverlust oder Fehlermeldungen auf Standardverfahren (heuristische Suche, manuelle Formulare) zurückfallen. Synchrone Aufrufe unterliegen einem strikten Timeout von maximal 2–3 Sekunden.
+* **Schutz vor Prompt Injection & Untrusted Input:** Ticket-Texte und Melder-E-Mails gelten als unvertrauenswürdig und müssen im Prompt-Assembly strikt durch Delimiter von Steuerbefehlen getrennt sein. KI-Ausgaben dürfen niemals ungeprüft in Shells, Dateisysteme oder dynamische SQL-Statements geleitet werden.
+* **Kennzeichnung & Revisionssicherheit:** KI-generierte Inhalte müssen in der WebGUI optisch eindeutig deklariert sein (*„KI-Entwurf“*). Werden Vorschläge vom Bearbeiter übernommen, wird dies im Revisions-Log (`audit_logs`) festgehalten.
+* **Granulare Steuerbarkeit & Bereichs-Governance:** Jede KI-Funktion muss global einzeln schaltbar sein. Service-Center (z. B. HR bei sensiblen Personaldaten) können KI-Funktionen für ihren Bereich mandantenspezifisch deaktivieren.
+
+
 
 
 

@@ -339,7 +339,7 @@ Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`,
 * **Knowledge-Base Artikel:** FAQ- und Lösungsartikel mit Freigabeprozess und Schlagwortindex unter `/kb`.
 * **Integrierte System-Handbücher im Knowledge-Management (/kb):** Über `KnowledgeBaseController::userManual()` und `KnowledgeBaseController::adminManual()` werden die Versionskontroll-Dokumente [`docs/USER_MANUAL.md`](USER_MANUAL.md) und [`docs/ADMIN_MANUAL.md`](ADMIN_MANUAL.md) via [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt als formatierte System-Handbücher unter `/kb/manual/user` und `/kb/manual/admin` (RBAC-geschützt via `can:system.settings`) in der Web-Oberfläche bereitgestellt.
 * **Smart Search Deflection (`App\Services\SmartSearchService`, `App\Services\TicketDeflectionService`):** Schlägt dem Anwender während der Ticketerstellung automatisch relevante Artikel vor, um die Neuerstellung redundanter Tickets zu verhindern.
-* **LLM-Integration (`App\Services\LlmConfigurationService`, `App\Services\Llm\OllamaClient`):** Optionale Anbindung lokaler (Ollama) oder cloudbasierter Sprachmodelle zur Generierung intelligenter Ticket-Zusammenfassungen und Lösungsansätze.
+* **LLM-Integration (`App\Services\LlmConfigurationService`, `App\Services\Llm\OllamaClient`):** Optionale Anbindung lokaler (Ollama) oder cloudbasierter Sprachmodelle zur Generierung intelligenter Ticket-Zusammenfassungen und Lösungsansätze unter strikter Einhaltung der KI-Governance-Richtlinien ([`docs/ai_guidelines.md`](ai_guidelines.md)).
 
 ### 6.8 Customer Satisfaction (CSAT)
 * Nach Abschluss eines Tickets erhält der Requester einen kryptografisch gehashten Einmal-Link (`App\Services\CsatService`).
