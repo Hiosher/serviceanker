@@ -288,12 +288,17 @@ $router->post('/admin/webhooks/queue/{id}/retry', [\App\Controllers\Admin\Webhoo
 // F-011 API: Inbound Monitoring Alert REST-Trigger (Zabbix, Checkmk, Prometheus, Grafana)
 $router->post('/api/v1/inbound/monitoring-alert', [\App\Controllers\Api\MonitoringAlertApiController::class, 'handle']);
 
-// F-012: Intelligenter Melder-Einstieg, Ticket-Deflection (KB & Services) & Optionale LLM-Anbindung (Ollama)
+// F-012 & F-027: Intelligenter Melder-Einstieg, Ticket-Deflection & Modularer KI-Core
 $router->get('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'update'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/llm/task', [\App\Controllers\Admin\LlmController::class, 'updateTask'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/llm/task/reset-prompt', [\App\Controllers\Admin\LlmController::class, 'resetTaskPrompt'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/settings/ai', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/api/smart-search', [\App\Controllers\Api\SmartSearchApiController::class, 'search'], [AuthMiddleware::class]);
 $router->post('/api/deflection/track', [DeflectionController::class, 'track'], [AuthMiddleware::class]);
 $router->post('/api/admin/llm/test-connection', [\App\Controllers\Api\LlmApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/api/admin/llm/models', [\App\Controllers\Api\LlmApiController::class, 'listModels'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/api/admin/llm/test-task', [\App\Controllers\Api\LlmApiController::class, 'testTask'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-008: Customer Satisfaction (CSAT) & Service-Feedback-Loop
 $router->get('/feedback/{token}', [FeedbackController::class, 'show']);
