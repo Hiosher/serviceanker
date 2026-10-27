@@ -145,7 +145,8 @@ class ModuleRepository
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
             return $row ? $this->hydrate($row) : null;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            error_log('ModuleRepository::findRequestById error: ' . $e->getMessage());
             return null;
         }
     }
@@ -163,7 +164,8 @@ class ModuleRepository
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
             return $row ? $this->hydrate($row) : null;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            error_log('ModuleRepository::findPendingRequestForModule error: ' . $e->getMessage());
             return null;
         }
     }
@@ -184,7 +186,8 @@ class ModuleRepository
                 $results[] = $this->hydrate($row);
             }
             return $results;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            error_log('ModuleRepository::getPendingRequests error: ' . $e->getMessage());
             return [];
         }
     }
@@ -206,7 +209,8 @@ class ModuleRepository
                 $results[] = $this->hydrate($row);
             }
             return $results;
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            error_log('ModuleRepository::getAllRequests error: ' . $e->getMessage());
             return [];
         }
     }
@@ -245,8 +249,8 @@ class ModuleRepository
     {
         return "SELECT
                     mar.*,
-                    u_req.`full_name` AS requester_name,
-                    u_rev.`full_name` AS reviewer_name
+                    CASE WHEN u_req.`id` IS NOT NULL THEN CONCAT(u_req.`first_name`, ' ', u_req.`last_name`) ELSE NULL END AS requester_name,
+                    CASE WHEN u_rev.`id` IS NOT NULL THEN CONCAT(u_rev.`first_name`, ' ', u_rev.`last_name`) ELSE NULL END AS reviewer_name
                 FROM `module_activation_requests` mar
                 LEFT JOIN `users` u_req ON u_req.`id` = mar.`requested_by_user_id`
                 LEFT JOIN `users` u_rev ON u_rev.`id` = mar.`reviewed_by_user_id`";

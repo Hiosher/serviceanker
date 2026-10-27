@@ -503,7 +503,7 @@ $maint = $maintenanceStatus ?? [
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        Benutzer #<?= e((string)$req->requestedByUserId) ?>
+                                        <?= e($req->requesterName ?? ('Benutzer #' . $req->requestedByUserId)) ?>
                                         <?php if ($isSelf): ?>
                                             <span class="badge badge-secondary" style="font-size:0.7rem;margin-left:0.25rem;">Ihr Antrag</span>
                                         <?php endif; ?>
@@ -698,7 +698,7 @@ $maint = $maintenanceStatus ?? [
                                     <td>
                                         <?= $h->requestedState ? '<span class="badge badge-success">Aktivieren</span>' : '<span class="badge badge-danger">Deaktivieren</span>' ?>
                                     </td>
-                                    <td>Benutzer #<?= e((string)$h->requestedByUserId) ?></td>
+                                    <td><?= e($h->requesterName ?? ('Benutzer #' . $h->requestedByUserId)) ?></td>
                                     <td style="max-width:200px;"><?= e($h->reason) ?></td>
                                     <td>
                                         <?php if ($h->status === \App\Enums\ModuleRequestStatus::PENDING): ?>
@@ -709,7 +709,7 @@ $maint = $maintenanceStatus ?? [
                                             <span class="badge badge-danger">Abgelehnt</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td><?= $h->reviewedByUserId ? 'Benutzer #' . e((string)$h->reviewedByUserId) : '&ndash;' ?></td>
+                                    <td><?= $h->reviewerName ? e($h->reviewerName) : ($h->reviewedByUserId ? 'Benutzer #' . e((string)$h->reviewedByUserId) : '&ndash;') ?></td>
                                     <td class="text-mono"><?= $h->reviewedAt ? e($h->reviewedAt->format('d.m.Y H:i')) : '&ndash;' ?></td>
                                     <td style="max-width:180px;"><?= ($h->reviewComment ?? $h->reviewNote) ? e($h->reviewComment ?? $h->reviewNote) : '&ndash;' ?></td>
                                 </tr>

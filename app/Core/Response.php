@@ -82,8 +82,15 @@ final class Response
         exit;
     }
 
+    /** @var (\Closure(string, int): never)|null */
+    public static ?\Closure $redirectHandler = null;
+
     public static function redirect(string $url, int $statusCode = 302): never
     {
+        if (self::$redirectHandler !== null) {
+            (self::$redirectHandler)($url, $statusCode);
+        }
+
         http_response_code($statusCode);
         header("Location: {$url}");
         exit;

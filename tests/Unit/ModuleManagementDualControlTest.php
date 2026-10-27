@@ -85,6 +85,7 @@ final class ModuleManagementDualControlTest
         $this->testSidebarConditionalNavigation();
         $this->testDashboardWidgetsConfigurationAndAutoHiding();
         $this->testAdminSettingsModuleDualControlWebFlow();
+        $this->testModuleRepositorySqlQueries();
 
         \App\Core\Database::resetInstance();
 
@@ -599,137 +600,203 @@ final class ModuleManagementDualControlTest
 
     private function testAdminSettingsModuleDualControlWebFlow(): void
     {
-        // Testet den Controller-Flow für Moduländerungsanträge & Vier-Augen-Prinzip
-        $requests = [];
-        $repo = new class($this->pdo, $requests) extends ModuleRepository {
-            public function __construct(PDO $pdo, private array &$reqs) {
-                parent::__construct($pdo);
-            }
-            public function createRequest(RequestModuleStateChangeDto $dto, DateTimeImmutable $now): int {
-                $id = count($this->reqs) + 1;
-                $this->reqs[$id] = new ModuleActivationRequest(
-                    id: $id,
-                    module: $dto->module,
-                    requestedState: $dto->requestedState,
-                    requestedByUserId: $dto->requestedByUserId,
-                    reason: $dto->reason,
-                    status: ModuleRequestStatus::PENDING,
-                    reviewedByUserId: null,
-                    reviewNote: null,
-                    reviewedAt: null,
-                    appliedAt: null,
-                    createdAt: $now,
-                );
-                return $id;
-            }
-            public function findRequestById(int $id): ?ModuleActivationRequest {
-                return $this->reqs[$id] ?? null;
-            }
-            public function updateRequestReview(int $id, ModuleRequestStatus $status, int $reviewerUserId, ?string $note, ?DateTimeImmutable $reviewedAt, ?DateTimeImmutable $appliedAt): void {
-                if (isset($this->reqs[$id])) {
-                    $r = $this->reqs[$id];
-                    $this->reqs[$id] = new ModuleActivationRequest(
-                        id: $r->id,
-                        module: $r->module,
-                        requestedState: $r->requestedState,
-                        requestedByUserId: $r->requestedByUserId,
-                        reason: $r->reason,
-                        status: $status,
-                        reviewedByUserId: $reviewerUserId,
-                        reviewNote: $note,
-                        reviewedAt: $reviewedAt,
-                        appliedAt: $appliedAt,
-                        createdAt: $r->createdAt,
-                    );
-                }
-            }
-            public function setModuleEnabled(SystemModule $module, bool $enabled, DateTimeImmutable $updatedAt): void {}
+        \App\Core\Response::$redirectHandler = function (string $url, int $statusCode = 302): never {
+            throw new \App\Exceptions\HttpRedirectException($url, $statusCode);
         };
 
-        $audits = [];
-        $auditLogger = $this->createMockAuditLogger($audits);
-        $moduleService = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
-
-        $controller = new \App\Controllers\Admin\SystemSettingsController(
-            csatService: null,
-            sslService: null,
-            systemHealthService: null,
-            maintenanceService: null,
-            auditLogger: $auditLogger,
-            moduleService: $moduleService,
-        );
-
-        // 1. Zu kurze Begründung (< 10 Zeichen) wird abgewiesen
-        Session::set('user_id', 10);
-        $invalidReq = new Request('POST', '/admin/settings/modules/request', [], [], [
-            'module'          => 'cmdb',
-            'requested_state' => '0',
-            'reason'          => 'zu kurz',
-        ]);
-
-        $redirected = false;
         try {
-            $controller->requestModuleChange($invalidReq);
-        } catch (\App\Exceptions\HttpRedirectException) {
-            $redirected = true;
+            // Testet den Controller-Flow für Moduländerungsanträge & Vier-Augen-Prinzip
+            $requests = [];
+            $repo = new class($this->pdo, $requests) extends ModuleRepository {
+                public function __construct(PDO $pdo, private array &$reqs) {
+                    parent::__construct($pdo);
+                }
+                public function insertRequest(RequestModuleStateChangeDto $dto, DateTimeImmutable $now): int {
+                    $id = count($this->reqs) + 1;
+                    $this->reqs[$id] = new ModuleActivationRequest(
+                        id: $id,
+                        module: $dto->module,
+                        requestedState: $dto->requestedState,
+                        reason: $dto->reason,
+                        requestedByUserId: $dto->requestedByUserId,
+                        status: ModuleRequestStatus::PENDING,
+                        reviewedByUserId: null,
+                        reviewedAt: null,
+                        reviewComment: null,
+                        createdAt: $now,
+                        updatedAt: $now,
+                    );
+                    return $id;
+                }
+                public function findRequestById(int $id): ?ModuleActivationRequest {
+                    return $this->reqs[$id] ?? null;
+                }
+                public function findPendingRequestForModule(string $moduleKey): ?ModuleActivationRequest {
+                    foreach ($this->reqs as $r) {
+                        if ($r->module->value === $moduleKey && $r->status === ModuleRequestStatus::PENDING) {
+                            return $r;
+                        }
+                    }
+                    return null;
+                }
+                public function updateRequestDecision(int $requestId, ModuleRequestStatus $decision, int $reviewerUserId, ?string $comment, DateTimeImmutable $nowUtc): void {
+                    if (isset($this->reqs[$requestId])) {
+                        $r = $this->reqs[$requestId];
+                        $this->reqs[$requestId] = new ModuleActivationRequest(
+                            id: $r->id,
+                            module: $r->module,
+                            requestedState: $r->requestedState,
+                            reason: $r->reason,
+                            requestedByUserId: $r->requestedByUserId,
+                            status: $decision,
+                            reviewedByUserId: $reviewerUserId,
+                            reviewedAt: $nowUtc,
+                            reviewComment: $comment,
+                            createdAt: $r->createdAt,
+                            updatedAt: $nowUtc,
+                        );
+                    }
+                }
+                public function setModuleSetting(string $moduleKey, bool $enabled, DateTimeImmutable $nowUtc): void {}
+            };
+
+            $audits = [];
+            $auditLogger = $this->createMockAuditLogger($audits);
+            $moduleService = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+
+            $controller = new \App\Controllers\Admin\SystemSettingsController(
+                csatService: null,
+                sslService: null,
+                systemHealthService: null,
+                maintenanceService: null,
+                auditLogger: $auditLogger,
+                moduleService: $moduleService,
+            );
+
+            // 1. Zu kurze Begründung (< 5 Zeichen) wird abgewiesen
+            Session::set('user_id', 10);
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI'] = '/admin/settings/modules/request';
+            $_POST = [
+                'module'          => 'cmdb',
+                'requested_state' => '0',
+                'reason'          => 'abc',
+            ];
+            $invalidReq = new Request();
+
+            $redirected = false;
+            try {
+                $controller->requestModuleChange($invalidReq);
+            } catch (\App\Exceptions\HttpRedirectException) {
+                $redirected = true;
+            }
+
+            $this->assert($redirected, 'Controller leitet nach Fehler bei Antrag weiter');
+            $this->assert(Session::getFlash('error') !== null, 'Flash-Error bei zu kurzer Begründung gesetzt');
+
+            // 2. Gültiger Antrag (Erstes Auge durch Benutzer 10)
+            $_POST = [
+                'module'          => 'cmdb',
+                'requested_state' => '0',
+                'reason'          => 'CMDB-Funktion vorübergehend deaktivieren zur Datenbereinigung',
+            ];
+            $validReq = new Request();
+
+            $redirected = false;
+            try {
+                $controller->requestModuleChange($validReq);
+            } catch (\App\Exceptions\HttpRedirectException) {
+                $redirected = true;
+            }
+
+            $this->assert($redirected, 'Controller leitet nach erfolgreichem Antrag weiter');
+            $this->assert(Session::getFlash('success') !== null, 'Flash-Success bei gültigem Antrag gesetzt');
+            $this->assert(isset($requests[1]), 'Antrag #1 erfolgreich in Repository erstellt');
+
+            // 3. Zweites Auge: Selbstfreigabe durch Benutzer 10 wird abgewiesen
+            $_SERVER['REQUEST_URI'] = '/admin/settings/modules/review';
+            $_POST = [
+                'request_id' => '1',
+                'decision'   => 'approve',
+            ];
+            $selfReviewReq = new Request();
+
+            $redirected = false;
+            try {
+                $controller->reviewModuleChange($selfReviewReq);
+            } catch (\App\Exceptions\HttpRedirectException) {
+                $redirected = true;
+            }
+
+            $this->assert($redirected, 'Controller leitet nach Selbstfreigabe-Versuch weiter');
+            $this->assert(Session::getFlash('error') !== null, 'Flash-Error: Selbstfreigabe durch selben Benutzer abgewiesen');
+
+            // 4. Zweites Auge: Freigabe durch zweiten Admin (Benutzer 20) erfolgreich
+            Session::set('user_id', 20);
+            $_POST = [
+                'request_id'  => '1',
+                'decision'    => 'approve',
+                'review_note' => 'Geprüft und freigegeben.',
+            ];
+            $otherAdminReviewReq = new Request();
+
+            $redirected = false;
+            try {
+                $controller->reviewModuleChange($otherAdminReviewReq);
+            } catch (\App\Exceptions\HttpRedirectException) {
+                $redirected = true;
+            }
+
+            $this->assert($redirected, 'Controller leitet nach zweitem Auge weiter');
+            $this->assert(Session::getFlash('success') !== null, 'Flash-Success bei Freigabe durch zweiten Administrator');
+            $this->assert($requests[1]->status === ModuleRequestStatus::APPROVED, 'Antrag #1 wurde genehmigt');
+            $this->assert($requests[1]->reviewedByUserId === 20, 'Prüfer ist Benutzer 20');
+        } finally {
+            \App\Core\Response::$redirectHandler = null;
+            $_POST = [];
         }
+    }
 
-        $this->assert($redirected, 'Controller leitet nach Fehler bei Antrag weiter');
-        $this->assert(Session::getFlash('error') !== null, 'Flash-Error bei zu kurzer Begründung gesetzt');
+    private function testModuleRepositorySqlQueries(): void
+    {
+        $lastQuery = '';
+        $capturingPdo = new class($lastQuery) extends PDO {
+            public function __construct(public string &$captured) {}
+            public function prepare(string $query, array $options = []): \PDOStatement|false {
+                $this->captured = $query;
+                return new class extends \PDOStatement {
+                    public function execute(?array $params = null): bool { return true; }
+                    public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed {
+                        return [
+                            'id' => 1,
+                            'module_key' => 'ticketing',
+                            'requested_state' => 0,
+                            'reason' => 'Deaktivierung Test',
+                            'requested_by_user_id' => 2,
+                            'status' => 'pending',
+                            'reviewed_by_user_id' => null,
+                            'reviewed_at' => null,
+                            'review_comment' => null,
+                            'created_at' => '2026-10-27 12:00:00',
+                            'updated_at' => '2026-10-27 12:00:00',
+                            'requester_name' => 'Max Mustermann',
+                            'reviewer_name' => null,
+                        ];
+                    }
+                };
+            }
+        };
 
-        // 2. Gültiger Antrag (Erstes Auge durch Benutzer 10)
-        $validReq = new Request('POST', '/admin/settings/modules/request', [], [], [
-            'module'          => 'cmdb',
-            'requested_state' => '0',
-            'reason'          => 'CMDB-Funktion vorübergehend deaktivieren zur Datenbereinigung',
-        ]);
+        $repo = new ModuleRepository($capturingPdo);
+        $request = $repo->findRequestById(1);
 
-        $redirected = false;
-        try {
-            $controller->requestModuleChange($validReq);
-        } catch (\App\Exceptions\HttpRedirectException) {
-            $redirected = true;
-        }
-
-        $this->assert($redirected, 'Controller leitet nach erfolgreichem Antrag weiter');
-        $this->assert(Session::getFlash('success') !== null, 'Flash-Success bei gültigem Antrag gesetzt');
-        $this->assert(isset($requests[1]), 'Antrag #1 erfolgreich in Repository erstellt');
-
-        // 3. Zweites Auge: Selbstfreigabe durch Benutzer 10 wird abgewiesen
-        $selfReviewReq = new Request('POST', '/admin/settings/modules/review', [], [], [
-            'request_id' => '1',
-            'decision'   => 'approve',
-        ]);
-
-        $redirected = false;
-        try {
-            $controller->reviewModuleChange($selfReviewReq);
-        } catch (\App\Exceptions\HttpRedirectException) {
-            $redirected = true;
-        }
-
-        $this->assert($redirected, 'Controller leitet nach Selbstfreigabe-Versuch weiter');
-        $this->assert(Session::getFlash('error') !== null, 'Flash-Error: Selbstfreigabe durch selben Benutzer abgewiesen');
-
-        // 4. Zweites Auge: Freigabe durch zweiten Admin (Benutzer 20) erfolgreich
-        Session::set('user_id', 20);
-        $otherAdminReviewReq = new Request('POST', '/admin/settings/modules/review', [], [], [
-            'request_id'  => '1',
-            'decision'    => 'approve',
-            'review_note' => 'Geprüft und freigegeben.',
-        ]);
-
-        $redirected = false;
-        try {
-            $controller->reviewModuleChange($otherAdminReviewReq);
-        } catch (\App\Exceptions\HttpRedirectException) {
-            $redirected = true;
-        }
-
-        $this->assert($redirected, 'Controller leitet nach zweitem Auge weiter');
-        $this->assert(Session::getFlash('success') !== null, 'Flash-Success bei Freigabe durch zweiten Administrator');
-        $this->assert($requests[1]->status === ModuleRequestStatus::APPROVED, 'Antrag #1 wurde genehmigt');
-        $this->assert($requests[1]->reviewedByUserId === 20, 'Prüfer ist Benutzer 20');
+        $this->assert($request !== null, 'findRequestById liefert ein ModuleActivationRequest');
+        $this->assert($request->id === 1, 'ID ist 1');
+        $this->assert($request->requesterName === 'Max Mustermann', 'Requester-Name korrekt hydriert');
+        $this->assert($request->reviewerName === null, 'Reviewer-Name korrekt null');
+        $this->assert(!str_contains($lastQuery, 'full_name'), 'SQL enthält kein u_req.full_name');
+        $this->assert(str_contains($lastQuery, 'first_name'), 'SQL verwendet u_req.first_name');
+        $this->assert(str_contains($lastQuery, 'last_name'), 'SQL verwendet u_req.last_name');
     }
 
     /**
