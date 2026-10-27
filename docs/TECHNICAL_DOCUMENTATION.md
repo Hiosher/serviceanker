@@ -289,6 +289,7 @@ Das Ticket-Modul (`App\Services\TicketService`, `App\Services\TicketStateMachine
 * **Pflichtfeldprüfung bei Schließung:** Der Übergang zu `resolved` oder `closed` erzwingt die Angabe eines substanziellen Lösungstextes (`resolution_summary`).
 * **SLA-Pause-Status:** Bei `pending_customer` und `pending_vendor` wird die SLA-Uhr automatisch angehalten und ein Eintrag in `sla_pauses` erzeugt.
 * **Agent Collision Detection (`App\Controllers\Api\CollisionController`):** Erkennt über Heartbeats in `ticket_locks`, wenn mehrere Agenten gleichzeitig an demselben Ticket arbeiten, und warnt den Bearbeiter in Echtzeit.
+* **Ergonomische Aktionsleiste & Sidebar-Collapsibles (F-023):** Die Ticket-Detailansicht (`views/tickets/show.php`) verfügt über eine permanente Sticky Action Bar am Viewport-Ende (Statuswechsel, Zuweisung inkl. 1-Klick „Mir zuweisen“-Shortcut, Center-Transfer mit aufklappbarem Drawer) und einklappbare `<details class="card card-collapsible">`-Karten in der rechten Seitenleiste zur vertikalen Entlastung.
 
 ### 6.2 Netto-SLA & Feiertagskalender
 Der `SlaCalculatorService` errechnet Reaktions- und Lösungsfristen nach strikten Netto-Arbeitszeiten:

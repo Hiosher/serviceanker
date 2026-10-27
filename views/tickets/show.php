@@ -1196,242 +1196,446 @@ if ($catalogItem !== null) {
             </section>
         </div>
 
-        <!-- Rechte Seitenleiste: Netto-SLA-Monitor, Sub-Tasks, Metadaten, State-Machine-Aktionen, Zuweisung & Dateianhänge -->
+        <!-- Rechte Seitenleiste: Netto-SLA-Monitor, Sub-Tasks, Metadaten, Dateianhänge (Einklappbar, F-023) -->
         <aside class="form-stack">
             <?php if (isset($slaMetrics)): ?>
-                <section class="card">
-                    <div class="card-header flex-between">
-                        <div>
-                            <h2>Fristen</h2>
-                            <p class="text-muted"><?= e($slaMetrics->profile !== null ? $slaMetrics->profile->name : ($ticket->slaProfileName ?? 'Standard')) ?></p>
+                <details class="card card-collapsible">
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong>Fristen</strong>
+                            <span class="text-muted" style="font-size:0.8rem;">(<?= e($slaMetrics->profile !== null ? $slaMetrics->profile->name : ($ticket->slaProfileName ?? 'Standard')) ?>)</span>
                         </div>
-                        <span class="badge <?= e($slaMetrics->status->badgeClass()) ?>">
-                            <?= e($slaMetrics->status->label()) ?>
-                        </span>
+                        <div class="card-summary-right">
+                            <span class="badge <?= e($slaMetrics->status->badgeClass()) ?>">
+                                <?= e($slaMetrics->status->label()) ?> (<?= e($slaMetrics->consumedPercentage) ?>%)
+                            </span>
+                        </div>
+                    </summary>
+
+                    <div class="card-collapsible-content">
+                        <div style="margin-bottom:0.8rem;">
+                            <div class="flex-between" style="font-size:0.82rem;margin-bottom:0.25rem;">
+                                <span>Bearbeitungszeit verbraucht</span>
+                                <strong class="text-mono"><?= e($slaMetrics->consumedPercentage) ?>%</strong>
+                            </div>
+                            <div style="background:var(--border-color);border-radius:999px;height:8px;overflow:hidden;">
+                                <div style="width:<?= e(min(100, (int) round($slaMetrics->consumedPercentage))) ?>%;height:100%;background:<?= $slaMetrics->status === \App\Enums\SlaStatus::BREACHED ? 'var(--danger)' : ($slaMetrics->status === \App\Enums\SlaStatus::WARNING ? 'var(--warning)' : 'var(--primary)') ?>;"></div>
+                            </div>
+                        </div>
+
+                        <dl class="meta-list">
+                            <dt>Erste Reaktion bis</dt>
+                            <dd class="text-mono">
+                                <?= $slaMetrics->firstResponseDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->firstResponseDueAt, 'd.m.Y H:i')) : '–' ?>
+                            </dd>
+
+                            <dt>Lösung bis</dt>
+                            <dd class="text-mono">
+                                <strong><?= $slaMetrics->resolutionDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->resolutionDueAt, 'd.m.Y H:i')) : '–' ?></strong>
+                            </dd>
+
+                            <dt>Verstrichene Zeit</dt>
+                            <dd class="text-mono"><?= e($slaMetrics->formattedElapsedBusinessTime()) ?></dd>
+
+                            <dt>Verbleibende Zeit</dt>
+                            <dd class="text-mono"><?= e($slaMetrics->formattedRemainingBusinessTime()) ?></dd>
+
+                            <dt>Pausierte Zeit</dt>
+                            <dd class="text-mono"><?= e($slaMetrics->formattedTotalPausedTime()) ?> <?= $slaMetrics->isPaused ? '(aktiv)' : '' ?></dd>
+                        </dl>
+
+                        <?php if (!empty($slaPauses)): ?>
+                            <hr style="border:0;border-top:1px solid var(--border-color);margin:0.8rem 0;">
+                            <div style="font-size:0.8rem;">
+                                <strong>Pausenzeiten:</strong>
+                                <ul style="margin:0.35rem 0 0 1rem;padding:0;">
+                                    <?php foreach ($slaPauses as $pause): ?>
+                                        <li>
+                                            <code><?= e($pause->pauseStatus->value) ?></code>:
+                                            <?= e(\App\Core\View::formatLocal($pause->startedAt, 'd.m. H:i')) ?>
+                                            &rarr;
+                                            <?= $pause->endedAt !== null ? e(\App\Core\View::formatLocal($pause->endedAt, 'd.m. H:i')) . ' (' . e($pause->formattedNetDuration()) . ')' : '<em>läuft</em>' ?>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </div>
+                        <?php endif; ?>
                     </div>
-
-                    <div style="margin-bottom:0.8rem;">
-                        <div class="flex-between" style="font-size:0.82rem;margin-bottom:0.25rem;">
-                            <span>Bearbeitungszeit verbraucht</span>
-                            <strong class="text-mono"><?= e($slaMetrics->consumedPercentage) ?>%</strong>
-                        </div>
-                        <div style="background:var(--border-color);border-radius:999px;height:8px;overflow:hidden;">
-                            <div style="width:<?= e(min(100, (int) round($slaMetrics->consumedPercentage))) ?>%;height:100%;background:<?= $slaMetrics->status === \App\Enums\SlaStatus::BREACHED ? 'var(--danger)' : ($slaMetrics->status === \App\Enums\SlaStatus::WARNING ? 'var(--warning)' : 'var(--primary)') ?>;"></div>
-                        </div>
-                    </div>
-
-                    <dl class="meta-list">
-                        <dt>Erste Reaktion bis</dt>
-                        <dd class="text-mono">
-                            <?= $slaMetrics->firstResponseDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->firstResponseDueAt, 'd.m.Y H:i')) : '–' ?>
-                        </dd>
-
-                        <dt>Lösung bis</dt>
-                        <dd class="text-mono">
-                            <strong><?= $slaMetrics->resolutionDueAt !== null ? e(\App\Core\View::formatLocal($slaMetrics->resolutionDueAt, 'd.m.Y H:i')) : '–' ?></strong>
-                        </dd>
-
-                        <dt>Verstrichene Zeit</dt>
-                        <dd class="text-mono"><?= e($slaMetrics->formattedElapsedBusinessTime()) ?></dd>
-
-                        <dt>Verbleibende Zeit</dt>
-                        <dd class="text-mono"><?= e($slaMetrics->formattedRemainingBusinessTime()) ?></dd>
-
-                        <dt>Pausierte Zeit</dt>
-                        <dd class="text-mono"><?= e($slaMetrics->formattedTotalPausedTime()) ?> <?= $slaMetrics->isPaused ? '(aktiv)' : '' ?></dd>
-                    </dl>
-
-                    <?php if (!empty($slaPauses)): ?>
-                        <hr style="border:0;border-top:1px solid var(--border-color);margin:0.8rem 0;">
-                        <div style="font-size:0.8rem;">
-                            <strong>Pausenzeiten:</strong>
-                            <ul style="margin:0.35rem 0 0 1rem;padding:0;">
-                                <?php foreach ($slaPauses as $pause): ?>
-                                    <li>
-                                        <code><?= e($pause->pauseStatus->value) ?></code>:
-                                        <?= e(\App\Core\View::formatLocal($pause->startedAt, 'd.m. H:i')) ?>
-                                        &rarr;
-                                        <?= $pause->endedAt !== null ? e(\App\Core\View::formatLocal($pause->endedAt, 'd.m. H:i')) . ' (' . e($pause->formattedNetDuration()) . ')' : '<em>läuft</em>' ?>
-                                    </li>
-                                <?php endforeach; ?>
-                            </ul>
-                        </div>
-                    <?php endif; ?>
-                </section>
+                </details>
             <?php endif; ?>
 
             <?php if (!empty($subtasks)): ?>
-                <section class="card">
-                    <div class="card-header">
-                        <h2>Teilaufgaben (<?= e(count($subtasks)) ?>)</h2>
-                    </div>
-                    <div class="form-stack" style="gap:0.5rem;">
-                        <?php foreach ($subtasks as $subtask): ?>
-                            <div class="custom-field-item flex-between" style="align-items:center;">
-                                <div>
-                                    <div style="<?= $subtask->isCompleted ? 'text-decoration:line-through;opacity:0.75;' : 'font-weight:600;' ?>">
-                                        <?= $subtask->isCompleted ? svg_icon('check-square', ['class' => 'icon text-success']) : svg_icon('square', ['class' => 'icon text-muted']) ?> <?= e($subtask->title) ?>
+                <details class="card card-collapsible">
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong>Teilaufgaben</strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <span class="badge"><?= e(count($subtasks)) ?></span>
+                        </div>
+                    </summary>
+                    <div class="card-collapsible-content">
+                        <div class="form-stack" style="gap:0.5rem;">
+                            <?php foreach ($subtasks as $subtask): ?>
+                                <div class="custom-field-item flex-between" style="align-items:center;">
+                                    <div>
+                                        <div style="<?= $subtask->isCompleted ? 'text-decoration:line-through;opacity:0.75;' : 'font-weight:600;' ?>">
+                                            <?= $subtask->isCompleted ? svg_icon('check-square', ['class' => 'icon text-success']) : svg_icon('square', ['class' => 'icon text-muted']) ?> <?= e($subtask->title) ?>
+                                        </div>
+                                        <div class="text-muted" style="font-size:0.75rem;">
+                                            Team: <strong><?= e($subtask->assignedGroup) ?></strong>
+                                            <?php if ($subtask->completedByUserName !== null): ?>
+                                                &bull; Erledigt von <?= e($subtask->completedByUserName) ?>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
-                                    <div class="text-muted" style="font-size:0.75rem;">
-                                        Team: <strong><?= e($subtask->assignedGroup) ?></strong>
-                                        <?php if ($subtask->completedByUserName !== null): ?>
-                                            &bull; Erledigt von <?= e($subtask->completedByUserName) ?>
-                                        <?php endif; ?>
-                                    </div>
+                                    <?php if ($currentRole->isStaff()): ?>
+                                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/subtasks/<?= e($subtask->id) ?>/toggle">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <button type="submit" class="btn btn-outline btn-sm">
+                                                <?= $subtask->isCompleted ? 'Öffnen' : 'Erledigen' ?>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                 </div>
-                                <?php if ($currentRole->isStaff()): ?>
-                                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/subtasks/<?= e($subtask->id) ?>/toggle">
-                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-outline btn-sm">
-                                            <?= $subtask->isCompleted ? 'Öffnen' : 'Erledigen' ?>
-                                        </button>
-                                    </form>
-                                <?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
-                </section>
+                </details>
             <?php endif; ?>
 
-            <section class="card">
-                <div class="card-header">
-                    <h2>Klassifizierung</h2>
-                </div>
-                <dl class="meta-list">
-                    <dt>Nummer</dt>
-                    <dd class="text-mono"><?= e($ticket->ticketNumber) ?></dd>
-
-                    <dt>Typ</dt>
-                    <dd><?= e($ticket->type->label()) ?></dd>
-
-                    <dt>Service-Center</dt>
-                    <dd>
-                        <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;">
-                            <?= e($ticket->serviceCenterName ?? 'IT') ?>
-                        </span>
-                    </dd>
-
-                    <dt>Kategorie</dt>
-                    <dd><?= e($ticket->category) ?></dd>
-
-                    <dt>Auswirkung</dt>
-                    <dd><?= e($ticket->impact->label()) ?></dd>
-
-                    <dt>Dringlichkeit</dt>
-                    <dd><?= e($ticket->urgency->label()) ?></dd>
-
-                    <dt>Priorität</dt>
-                    <dd><span class="badge <?= e($ticket->priority->badgeClass()) ?>"><?= e($ticket->priority->label()) ?></span></dd>
-
-                    <dt>Bearbeiter</dt>
-                    <dd><strong><?= e($ticket->assignedAgentName ?? '– Nicht zugewiesen –') ?></strong></dd>
-
-                    <dt>Letzte Aktualisierung</dt>
-                    <dd class="text-mono"><?= e(\App\Core\View::formatLocal($ticket->updatedAt, 'd.m.Y H:i:s')) ?></dd>
-                </dl>
-
-                <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
-                    <hr style="border:0;border-top:1px solid var(--border-color);margin:1rem 0;">
-                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/priority" class="form-stack">
-                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
-                        <h3 style="font-size:0.9rem;margin:0;">Priorität anpassen</h3>
-
-                        <div class="form-group">
-                            <label for="override-impact">Auswirkung</label>
-                            <select id="override-impact" name="impact" class="form-control">
-                                <?php foreach ($impacts as $imp): ?>
-                                    <option value="<?= e($imp->value) ?>" <?= $ticket->impact === $imp ? 'selected' : '' ?>>
-                                        <?= e($imp->label()) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="override-urgency">Dringlichkeit</label>
-                            <select id="override-urgency" name="urgency" class="form-control">
-                                <?php foreach ($urgencies as $urg): ?>
-                                    <option value="<?= e($urg->value) ?>" <?= $ticket->urgency === $urg ? 'selected' : '' ?>>
-                                        <?= e($urg->label()) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="override-reason">Begründung *</label>
-                            <input type="text" id="override-reason" name="reason" class="form-control"
-                                   placeholder="Grund der Änderung..." required minlength="5">
-                        </div>
-
-                        <button type="submit" class="btn btn-outline btn-sm btn-block">Speichern</button>
-                    </form>
-                <?php endif; ?>
-            </section>
-
-            <?php if (!$currentRole->isReadOnly() && $allowedNextStatuses !== []): ?>
-                <section class="card">
-                    <div class="card-header">
-                        <h2>Statuswechsel</h2>
+            <details class="card card-collapsible">
+                <summary class="card-header cursor-pointer flex-between">
+                    <div class="card-summary-left">
+                        <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                        <strong>Klassifizierung</strong>
                     </div>
+                    <div class="card-summary-right">
+                        <span class="badge <?= e($ticket->priority->badgeClass()) ?>"><?= e($ticket->priority->label()) ?></span>
+                    </div>
+                </summary>
+                <div class="card-collapsible-content">
+                    <dl class="meta-list">
+                        <dt>Nummer</dt>
+                        <dd class="text-mono"><?= e($ticket->ticketNumber) ?></dd>
 
-                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" class="form-stack" data-collision-watch="true">
-                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                        <dt>Typ</dt>
+                        <dd><?= e($ticket->type->label()) ?></dd>
 
-                        <div class="form-group">
-                            <label for="next-status">Neuer Status *</label>
-                            <select id="next-status" name="status" class="form-control" required>
-                                <?php foreach ($allowedNextStatuses as $nextStatus): ?>
-                                    <option value="<?= e($nextStatus->value) ?>"
-                                            data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
-                                            data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
-                                        &rarr; <?= e($nextStatus->label()) ?>
-                                        <?= $nextStatus->pausesSla() ? ' (pausiert Frist)' : '' ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                        <dt>Service-Center</dt>
+                        <dd>
+                            <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;">
+                                <?= e($ticket->serviceCenterName ?? 'IT') ?>
+                            </span>
+                        </dd>
+
+                        <dt>Kategorie</dt>
+                        <dd><?= e($ticket->category) ?></dd>
+
+                        <dt>Auswirkung</dt>
+                        <dd><?= e($ticket->impact->label()) ?></dd>
+
+                        <dt>Dringlichkeit</dt>
+                        <dd><?= e($ticket->urgency->label()) ?></dd>
+
+                        <dt>Priorität</dt>
+                        <dd><span class="badge <?= e($ticket->priority->badgeClass()) ?>"><?= e($ticket->priority->label()) ?></span></dd>
+
+                        <dt>Bearbeiter</dt>
+                        <dd><strong><?= e($ticket->assignedAgentName ?? '– Nicht zugewiesen –') ?></strong></dd>
+
+                        <dt>Letzte Aktualisierung</dt>
+                        <dd class="text-mono"><?= e(\App\Core\View::formatLocal($ticket->updatedAt, 'd.m.Y H:i:s')) ?></dd>
+                    </dl>
+
+                    <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
+                        <hr style="border:0;border-top:1px solid var(--border-color);margin:1rem 0;">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/priority" class="form-stack">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                            <h3 style="font-size:0.9rem;margin:0;">Priorität anpassen</h3>
+
+                            <div class="form-group">
+                                <label for="override-impact">Auswirkung</label>
+                                <select id="override-impact" name="impact" class="form-control">
+                                    <?php foreach ($impacts as $imp): ?>
+                                        <option value="<?= e($imp->value) ?>" <?= $ticket->impact === $imp ? 'selected' : '' ?>>
+                                            <?= e($imp->label()) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="override-urgency">Dringlichkeit</label>
+                                <select id="override-urgency" name="urgency" class="form-control">
+                                    <?php foreach ($urgencies as $urg): ?>
+                                        <option value="<?= e($urg->value) ?>" <?= $ticket->urgency === $urg ? 'selected' : '' ?>>
+                                            <?= e($urg->label()) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="override-reason">Begründung *</label>
+                                <input type="text" id="override-reason" name="reason" class="form-control"
+                                       placeholder="Grund der Änderung..." required minlength="5">
+                            </div>
+
+                            <button type="submit" class="btn btn-outline btn-sm btn-block">Speichern</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </details>
+
+            <!-- Großstörungen & Wartungsfenster (F-009) -->
+            <?php
+            $linkedBroadcasts = $linkedBroadcasts ?? [];
+            $activeBroadcasts = $activeBroadcasts ?? [];
+            ?>
+            <details class="card card-collapsible">
+                <summary class="card-header cursor-pointer flex-between">
+                    <div class="card-summary-left">
+                        <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                        <strong>Großstörungen &amp; Wartung</strong>
+                    </div>
+                    <div class="card-summary-right">
+                        <?php if ($linkedBroadcasts !== []): ?>
+                            <span class="badge badge-warning"><?= e(count($linkedBroadcasts)) ?> verknüpft</span>
+                        <?php endif; ?>
+                    </div>
+                </summary>
+
+                <div class="card-collapsible-content">
+                    <?php if ($linkedBroadcasts !== []): ?>
+                        <div class="form-stack mb-md">
+                            <?php foreach ($linkedBroadcasts as $lbc): ?>
+                                <div style="background:var(--bg-subtle, #f8fafc);border:1px solid var(--border-color, #e2e8f0);padding:0.75rem;border-radius:6px;">
+                                    <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
+                                        <span class="badge <?= e($lbc->severity->badgeClass()) ?>"><?= e($lbc->severity->label()) ?></span>
+                                        <span class="badge <?= e($lbc->status->badgeClass()) ?>"><?= e($lbc->status->label()) ?></span>
+                                        <?php if ($lbc->pauseSla): ?>
+                                            <span class="badge badge-info" title="Frist pausiert">Frist pausiert</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <strong><?= e($lbc->title) ?></strong>
+                                    <?php if ($lbc->serviceName !== null): ?>
+                                        <div class="text-muted" style="font-size:0.78rem;">Service: <?= e($lbc->serviceName) ?></div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <p class="text-muted" style="font-size:0.85rem;margin:0 0 0.75rem;">Keine aktiven Großstörungen verknüpft.</p>
+                    <?php endif; ?>
+
+                    <?php if ($currentRole->isStaff() && $activeBroadcasts !== []): ?>
+                        <form method="post" action="/admin/services/broadcast/placeholder/link-ticket" class="form-stack"
+                              onsubmit="this.action = '/admin/services/broadcast/' + this.broadcast_select.value + '/link-ticket'; return true;">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="ticket_id" value="<?= e($ticket->id) ?>">
+                            <input type="hidden" name="redirect_to" value="/tickets/<?= e($ticket->id) ?>">
+
+                            <div class="form-group" style="margin-bottom:0.5rem;">
+                                <label for="broadcast_select" style="font-size:0.82rem;font-weight:600;">Störung verknüpfen:</label>
+                                <select id="broadcast_select" name="broadcast_select" class="form-control form-control-sm" required>
+                                    <option value="">– Bitte wählen –</option>
+                                    <?php foreach ($activeBroadcasts as $abc): ?>
+                                        <option value="<?= e($abc->id) ?>"><?= e($abc->title) ?> (<?= e($abc->severity->label()) ?>)</option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-outline btn-sm btn-block">Verknüpfen</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            </details>
+
+            <!-- Sichere Dateianhänge (Außerhalb von public/ mit nosniff-Download) -->
+            <details class="card card-collapsible">
+                <summary class="card-header cursor-pointer flex-between">
+                    <div class="card-summary-left">
+                        <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                        <strong>Dateianhänge</strong>
+                    </div>
+                    <div class="card-summary-right">
+                        <span class="badge"><?= e(count($attachments)) ?></span>
+                    </div>
+                </summary>
+
+                <div class="card-collapsible-content">
+                    <?php if ($attachments === []): ?>
+                        <p class="text-muted" style="font-size:0.85rem;margin:0;">Keine Dateianhänge vorhanden.</p>
+                    <?php else: ?>
+                        <ul class="attachment-list">
+                            <?php foreach ($attachments as $att): ?>
+                                <li class="attachment-item">
+                                    <div>
+                                        <a href="/tickets/<?= e($ticket->id) ?>/attachments/<?= e($att->id) ?>" class="attachment-link">
+                                            <?= svg_icon('paperclip') ?> <?= e($att->originalFilename) ?>
+                                        </a>
+                                        <?php if ($att->isInternal): ?>
+                                            <span class="badge badge-internal">Intern</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="text-muted" style="font-size:0.75rem;">
+                                        <?= e($att->formattedSize()) ?>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
+            </details>
+        </aside>
+    </div>
+
+    <!-- Fixe Aktions-Fußzeile (Sticky Action Bar - F-023) -->
+    <?php
+    $canChangeStatus = !$currentRole->isReadOnly() && $allowedNextStatuses !== [];
+    $canAssign = $currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.assign');
+    $canTransferSc = $currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
+    $currentUserId = (int) (\App\Core\Session::get('user_id') ?? (\App\Core\Session::get('user')['id'] ?? 0));
+    ?>
+    <?php if ($canChangeStatus || $canAssign || $canTransferSc): ?>
+        <div class="ticket-sticky-footer-wrap" id="ticket-action-bar-wrap">
+            <!-- Ausklappbarer Drawer für erweiterte Eingaben (Lösungstext, Begründung, Service-Center) -->
+            <div class="ticket-sticky-footer-drawer" id="ticket-action-drawer">
+                <?php if ($canChangeStatus): ?>
+                    <div id="drawer-panel-status" style="display:none;">
+                        <div class="flex-between mb-sm" style="align-items:center;">
+                            <h4 style="margin:0;font-size:0.95rem;display:flex;align-items:center;gap:0.4rem;">
+                                <?= svg_icon('edit') ?> Status-Details &amp; Begründung
+                            </h4>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-close-status-drawer" title="Schließen">&times; Schließen</button>
                         </div>
 
-                        <div class="form-group" id="resolution-summary-group">
-                            <label for="resolution_summary">Lösungstext *</label>
-                            <textarea id="resolution_summary" name="resolution_summary" rows="3" class="form-control"
+                        <div class="form-group" id="resolution-summary-group" style="margin-bottom:0.75rem;">
+                            <label for="resolution_summary" style="font-weight:600;font-size:0.85rem;">
+                                Lösungstext <span id="resolution-required-asterisk" class="text-danger" style="display:none;">*</span>
+                            </label>
+                            <textarea form="form-sticky-status" id="resolution_summary" name="resolution_summary" rows="2" class="form-control"
                                       placeholder="Beschreibung der Lösung..."><?= e($ticket->resolutionSummary ?? '') ?></textarea>
                         </div>
 
-                        <div class="form-group">
-                            <label for="status_comment">Kommentar</label>
-                            <textarea id="status_comment" name="comment" rows="2" class="form-control"
-                                      placeholder="Begründung oder Rückfrage..."></textarea>
+                        <div class="form-group" style="margin-bottom:0.75rem;">
+                            <label for="status_comment" style="font-weight:600;font-size:0.85rem;">
+                                Kommentar / Rückfrage <span id="comment-required-asterisk" class="text-danger" style="display:none;">*</span>
+                            </label>
+                            <textarea form="form-sticky-status" id="status_comment" name="comment" rows="2" class="form-control"
+                                      placeholder="Optionale Begründung oder Nachricht an den Melder..."></textarea>
                         </div>
 
                         <?php if ($currentRole->isStaff()): ?>
-                            <div class="form-group">
-                                <label style="font-weight:normal;display:flex;align-items:center;gap:0.4rem;">
-                                    <input type="checkbox" name="is_internal_comment" value="1">
+                            <div class="form-group" style="margin-bottom:0.75rem;">
+                                <label style="font-weight:normal;display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;">
+                                    <input form="form-sticky-status" type="checkbox" name="is_internal_comment" value="1">
                                     Kommentar als interne Notiz speichern
                                 </label>
                             </div>
                         <?php endif; ?>
 
-                        <button type="submit" class="btn btn-primary btn-block">Status ändern</button>
-                    </form>
-                </section>
-            <?php endif; ?>
-
-            <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.assign')): ?>
-                <section class="card">
-                    <div class="card-header">
-                        <h2>Zuweisung</h2>
+                        <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-status-drawer">Abbrechen</button>
+                            <button type="submit" form="form-sticky-status" class="btn btn-primary btn-sm">Status jetzt ändern</button>
+                        </div>
                     </div>
-                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/assign" class="form-stack">
-                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                <?php endif; ?>
 
-                        <div class="form-group">
-                            <label for="assigned_agent_id">Bearbeiter</label>
-                            <select id="assigned_agent_id" name="assigned_agent_id" class="form-control">
+                <?php if ($canTransferSc): ?>
+                    <div id="drawer-panel-transfer" style="display:none;">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/transfer-center" id="form-sticky-transfer" class="form-stack">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+
+                            <div class="flex-between mb-sm" style="align-items:center;">
+                                <h4 style="margin:0;font-size:0.95rem;display:flex;align-items:center;gap:0.4rem;">
+                                    <?= svg_icon('corner-up-right') ?> Ticket an anderes Service-Center übergeben
+                                </h4>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-transfer-drawer" title="Schließen">&times; Schließen</button>
+                            </div>
+
+                            <div style="display:grid;grid-template-columns:1fr 2fr;gap:1rem;align-items:start;">
+                                <div class="form-group" style="margin:0;">
+                                    <label for="target_service_center_id" style="font-weight:600;font-size:0.85rem;">Neues Service-Center *</label>
+                                    <select id="target_service_center_id" name="target_service_center_id" class="form-control" required>
+                                        <option value="">– Bitte wählen –</option>
+                                        <?php foreach ($serviceCenters as $sc): ?>
+                                            <?php if ($sc->id !== $ticket->serviceCenterId): ?>
+                                                <option value="<?= e($sc->id) ?>">
+                                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
+                                                </option>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+
+                                <div class="form-group" style="margin:0;">
+                                    <label for="transfer_reason" style="font-weight:600;font-size:0.85rem;">Begründung *</label>
+                                    <textarea id="transfer_reason" name="transfer_reason" rows="2" class="form-control" required minlength="5"
+                                              placeholder="Grund für die Übergabe an das andere Service-Center..."></textarea>
+                                </div>
+                            </div>
+
+                            <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-transfer-drawer">Abbrechen</button>
+                                <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Ticket wirklich an das gewählte Service-Center übergeben?');">
+                                    Übergeben
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Haupt-Aktionsleiste: Immer sichtbar am Bildschirmrand -->
+            <div class="ticket-sticky-footer">
+                <div class="ticket-sticky-actions-group">
+                    <?php if ($canChangeStatus): ?>
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" id="form-sticky-status" class="ticket-sticky-actions-group" data-collision-watch="true">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+
+                            <div class="ticket-sticky-label">
+                                <?= svg_icon('rotate-ccw') ?> Status:
+                            </div>
+
+                            <select id="next-status" name="status" class="form-control form-control-sm" required style="width:auto;min-width:170px;">
+                                <?php foreach ($allowedNextStatuses as $nextStatus): ?>
+                                    <option value="<?= e($nextStatus->value) ?>"
+                                            data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
+                                            data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
+                                        &rarr; <?= e($nextStatus->label()) ?>
+                                        <?= $nextStatus->pausesSla() ? ' (pausiert)' : '' ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+
+                            <button type="button" id="btn-toggle-status-details" class="btn btn-outline btn-sm" title="Lösungstext oder Kommentar ergänzen">
+                                <?= svg_icon('edit') ?> Details ▾
+                            </button>
+
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                Status ändern
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+
+                <div class="ticket-sticky-actions-group">
+                    <?php if ($canAssign): ?>
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/assign" id="form-sticky-assign" class="ticket-sticky-actions-group">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+
+                            <div class="ticket-sticky-label">
+                                <?= svg_icon('user') ?> Zuweisung:
+                            </div>
+
+                            <select id="assigned_agent_id" name="assigned_agent_id" class="form-control form-control-sm" style="width:auto;min-width:170px;">
                                 <option value="">– Nicht zugewiesen –</option>
                                 <?php foreach ($assignableStaff as $staffUser): ?>
                                     <option value="<?= e($staffUser->id) ?>" <?= $ticket->assignedAgentId === $staffUser->id ? 'selected' : '' ?>>
@@ -1439,130 +1643,25 @@ if ($catalogItem !== null) {
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                        </div>
 
-                        <button type="submit" class="btn btn-outline btn-block">Zuweisen</button>
-                    </form>
-                </section>
-            <?php endif; ?>
+                            <button type="submit" class="btn btn-outline btn-sm">Zuweisen</button>
 
-            <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters)): ?>
-                <section class="card">
-                    <div class="card-header">
-                        <h2>Service-Center wechseln</h2>
-                    </div>
-                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/transfer-center" class="form-stack">
-                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                            <?php if ($ticket->assignedAgentId !== $currentUserId && $currentUserId > 0): ?>
+                                <button type="button" id="btn-assign-to-me" class="btn btn-outline btn-sm" title="Mir selbst zuweisen" data-user-id="<?= e($currentUserId) ?>">
+                                    <?= svg_icon('check') ?> Mir zuweisen
+                                </button>
+                            <?php endif; ?>
+                        </form>
+                    <?php endif; ?>
 
-                        <div class="form-group">
-                            <label for="target_service_center_id">Neues Service-Center *</label>
-                            <select id="target_service_center_id" name="target_service_center_id" class="form-control" required>
-                                <option value="">– Bitte wählen –</option>
-                                <?php foreach ($serviceCenters as $sc): ?>
-                                    <?php if ($sc->id !== $ticket->serviceCenterId): ?>
-                                        <option value="<?= e($sc->id) ?>">
-                                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
-                                        </option>
-                                    <?php endif; ?>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="transfer_reason">Begründung *</label>
-                            <textarea id="transfer_reason" name="transfer_reason" rows="3" class="form-control" required minlength="5"
-                                      placeholder="Grund für den Wechsel..."></textarea>
-                        </div>
-
-                        <button type="submit" class="btn btn-warning btn-block" onclick="return confirm('Ticket wirklich an das gewählte Service-Center übergeben?');">
-                            Übergeben
+                    <?php if ($canTransferSc): ?>
+                        <div class="ticket-sticky-divider"></div>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-transfer-sc" title="Ticket an ein anderes Service-Center übergeben">
+                            <?= svg_icon('corner-up-right') ?> Center wechseln ▾
                         </button>
-                    </form>
-                </section>
-            <?php endif; ?>
-
-            <!-- Großstörungen & Wartungsfenster (F-009) -->
-            <?php
-            $linkedBroadcasts = $linkedBroadcasts ?? [];
-            $activeBroadcasts = $activeBroadcasts ?? [];
-            ?>
-            <section class="card">
-                <div class="card-header">
-                    <h2>Großstörungen &amp; Wartung</h2>
+                    <?php endif; ?>
                 </div>
-
-                <?php if ($linkedBroadcasts !== []): ?>
-                    <div class="form-stack mb-md">
-                        <?php foreach ($linkedBroadcasts as $lbc): ?>
-                            <div style="background:var(--bg-subtle, #f8fafc);border:1px solid var(--border-color, #e2e8f0);padding:0.75rem;border-radius:6px;">
-                                <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
-                                    <span class="badge <?= e($lbc->severity->badgeClass()) ?>"><?= e($lbc->severity->label()) ?></span>
-                                    <span class="badge <?= e($lbc->status->badgeClass()) ?>"><?= e($lbc->status->label()) ?></span>
-                                    <?php if ($lbc->pauseSla): ?>
-                                        <span class="badge badge-info" title="Frist pausiert">Frist pausiert</span>
-                                    <?php endif; ?>
-                                </div>
-                                <strong><?= e($lbc->title) ?></strong>
-                                <?php if ($lbc->serviceName !== null): ?>
-                                    <div class="text-muted" style="font-size:0.78rem;">Service: <?= e($lbc->serviceName) ?></div>
-                                <?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php else: ?>
-                    <p class="text-muted" style="font-size:0.85rem;margin:0 0 0.75rem;">Keine aktiven Großstörungen verknüpft.</p>
-                <?php endif; ?>
-
-                <?php if ($currentRole->isStaff() && $activeBroadcasts !== []): ?>
-                    <form method="post" action="/admin/services/broadcast/placeholder/link-ticket" class="form-stack"
-                          onsubmit="this.action = '/admin/services/broadcast/' + this.broadcast_select.value + '/link-ticket'; return true;">
-                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <input type="hidden" name="ticket_id" value="<?= e($ticket->id) ?>">
-                        <input type="hidden" name="redirect_to" value="/tickets/<?= e($ticket->id) ?>">
-
-                        <div class="form-group" style="margin-bottom:0.5rem;">
-                            <label for="broadcast_select" style="font-size:0.82rem;font-weight:600;">Störung verknüpfen:</label>
-                            <select id="broadcast_select" name="broadcast_select" class="form-control form-control-sm" required>
-                                <option value="">– Bitte wählen –</option>
-                                <?php foreach ($activeBroadcasts as $abc): ?>
-                                    <option value="<?= e($abc->id) ?>"><?= e($abc->title) ?> (<?= e($abc->severity->label()) ?>)</option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-outline btn-sm btn-block">Verknüpfen</button>
-                    </form>
-                <?php endif; ?>
-            </section>
-
-            <!-- Sichere Dateianhänge (Außerhalb von public/ mit nosniff-Download) -->
-            <section class="card">
-                <div class="card-header">
-                    <h2>Dateianhänge (<?= e(count($attachments)) ?>)</h2>
-                </div>
-
-                <?php if ($attachments === []): ?>
-                    <p class="text-muted" style="font-size:0.85rem;margin:0;">Keine Dateianhänge vorhanden.</p>
-                <?php else: ?>
-                    <ul class="attachment-list">
-                        <?php foreach ($attachments as $att): ?>
-                            <li class="attachment-item">
-                                <div>
-                                    <a href="/tickets/<?= e($ticket->id) ?>/attachments/<?= e($att->id) ?>" class="attachment-link">
-                                        <?= svg_icon('paperclip') ?> <?= e($att->originalFilename) ?>
-                                    </a>
-                                    <?php if ($att->isInternal): ?>
-                                        <span class="badge badge-internal">Intern</span>
-                                    <?php endif; ?>
-                                </div>
-                                <div class="text-muted" style="font-size:0.75rem;">
-                                    <?= e($att->formattedSize()) ?>
-                                </div>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-            </section>
-        </aside>
-    </div>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>

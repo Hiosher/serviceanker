@@ -7,6 +7,7 @@ import { initSearchableSelect } from './modules/searchable_select.js';
 import { initSidebar } from './modules/sidebar.js';
 import { initSmartSearch } from './modules/smart_search.js';
 import { initTicketDeflection } from './modules/deflection.js';
+import { initTicketActions } from './modules/ticket_actions.js';
 import { initUserMenu } from './modules/user_menu.js';
 
 window.ServiceAnker = {
@@ -19,6 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initUserMenu();
     initRequiredLabels();
     initCollisionDetection();
+    initTicketActions();
     initLdapAdmin();
     initSmartSearch();
     initTicketDeflection();

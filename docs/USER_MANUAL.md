@@ -212,8 +212,9 @@ In der Ticket-Übersicht (`/tickets`) stehen spezialisierte Filter zur Verfügun
 * **Filter:** Filtern Sie nach Status, Priorität (P1–P4), Service-Center oder Ticket-Typ.
 
 ### 3.2 Ticket übernehmen & Zuweisung steuern
-* **Ticket übernehmen:** Öffnen Sie ein unzugewiesenes Ticket und klicken Sie auf **„Mir zuweisen“**. Das Ticket wechselt automatisch in Ihren persönlichen Arbeitsvorrat.
-* **Weiterleiten:** Wählen Sie im Kasten *Zuweisung* einen Kollegen oder eine andere Fachgruppe aus und klicken Sie auf **„Zuweisen“**.
+* **Ticket übernehmen:** In der fixen Schnellaktions-Fußzeile am unteren Bildschirmrand genügt ein Klick auf **„Mir zuweisen“**. Das Ticket wird sofort atomar auf Ihr Benutzerkonto gebucht.
+* **Weiterleiten:** Wählen Sie in der Fußzeile unter *Zuweisung* den gewünschten Kollegen aus und klicken Sie auf **„Zuweisen“**.
+* **Service-Center wechseln:** Über die Schaltfläche **„Center wechseln ▾“** in der Fußzeile öffnet sich das Transfer-Panel. Nach Auswahl des Ziel-Centers und Eingabe einer Begründung wird das Ticket an den zuständigen Fachbereich übergeben.
 
 ### 3.3 Der ITIL-Ticket-Lebenszyklus & Statusübergänge
 ServiceAnker erzwingt die Einhaltung des ITIL-Lebenszyklus über die [`TicketStateMachine`](../app/Services/TicketStateMachine.php):
@@ -235,19 +236,25 @@ stateDiagram-v2
 
 > [!IMPORTANT]
 > **Pflichtfeld bei Lösungsabschluss:**  
-> Ein Statuswechsel zu **Gelöst (Resolved)** erfordert zwingend das Ausfüllen des Feldes **Lösungstext (Resolution Summary)**. Beschreiben Sie nachvollziehbar, wie die Störung behoben wurde, damit Kollegen bei ähnlichen Vorfällen darauf zurückgreifen können.
+> Ein Statuswechsel zu **Gelöst (Resolved)** erfordert zwingend das Ausfüllen des Feldes **Lösungstext (Resolution Summary)**. Beschreiben Sie nachvollziehbar, wie die Störung behoben wurde, damit Kollegen bei ähnlichen Vorfällen darauf zurückgreifen können. Bei Auswahl von *Gelöst* in der fixen Fußzeile öffnet sich das Eingabefeld automatisch im Aktions-Drawer.
 
-### 3.4 Netto-SLA-Fristen & automatisches Pausieren
+### 3.4 Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)
+Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
+* **Permanente Schnellaktions-Fußzeile (Sticky Action Bar):** Bleibt beim Scrollen immer am unteren Bildschirmrand fixiert. Ermöglicht sofortigen Zugriff auf **Statuswechsel**, **Zuweisung** inkl. 1-Klick-Button **„Mir zuweisen“** sowie **Service-Center-Transfer**.
+* **Aktions-Drawer für Folgeangaben:** Über die Schaltfläche *„Details ▾“* bzw. automatisch bei Statusübergängen mit Pflichtfeldern (z. B. Lösungstext bei *Gelöst* oder Pausierungsbegründung) öffnet sich oberhalb der Fußzeile ein kompakter Drawer für erweiterte Eingaben und interne Notiz-Optionen.
+* **Einklappbare Seitenleisten-Karten (Collapsible Cards):** Die Informationskarten in der rechten Leiste (*Fristen*, *Teilaufgaben*, *Klassifizierung*, *Großstörungen*, *Dateianhänge*) sind im Standard eingeklappt. Kompakte Badges in den Kopfzeilen (z. B. SLA-Verbrauch in %, Anzahl offener Teilaufgaben oder Anhänge) liefern sofort Orientierung; per Klick klappt die Karte auf.
+
+### 3.5 Netto-SLA-Fristen & automatisches Pausieren
 * Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
 * **Automatisches Pausieren:** Setzen Sie den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
 * **Wiederaufnahme:** Sobald der Kunde antwortet oder Sie den Status zurück auf `in_progress` setzen, läuft die SLA-Uhr weiter.
 
-### 3.5 Öffentliche Kommentare vs. Interne Notizen
+### 3.6 Öffentliche Kommentare vs. Interne Notizen
 Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
 * **Öffentlicher Kommentar:** Für den Kunden im Portal sichtbar und wird per E-Mail an den Kunden versendet.
 * **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutzen Sie interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
 
-### 3.6 E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten
+### 3.7 E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten
 Über den Tab **„E-Mail“** bzw. die Schnellaktionen im Ticketverlauf (`/tickets/{id}`):
 * **Allgemeine E-Mail verfassen:** Verfassen Sie E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
 * **Auf eingegangene E-Mails antworten (Reply):**
