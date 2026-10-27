@@ -20,6 +20,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **F-007** | **OIDC / OAuth2 Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (MFA)**<br>Anmeldung über Entra ID, Keycloak, Okta via OIDC/PKCE mit JIT-Provisioning sowie RFC-6238 TOTP-MFA für lokale Benutzerkonten mit Recovery-Codes. | Information Security Management, Service Desk | [`007-oidc-sso-and-mfa.md`](features/007-oidc-sso-and-mfa.md) | 📝 Konzeption / Geplant |
+| **F-028** | **Einbindung der aufgabenspezifischen KI-Module in die ITSM-Fachbereiche**<br>Fachliche Integration der fünf modularen KI-Profile (Suche & Deflection, E-Mail- & Antwortvorschläge, 3-Punkte-Ticketzusammenfassung, Triage-Klassifikation & KB-Artikelentwurf) unter strikter Einhaltung der 6 KI-Leitplanken (Human-in-the-Loop, Resilienz, PII-Filterung & Governance). | Service Desk, Incident Management, Service Request Management, Knowledge Management, Continual Improvement | [`028-ai-domain-integration-and-assistants.md`](features/028-ai-domain-integration-and-assistants.md) | 📝 Konzeption / Geplant |
 
 ---
 
