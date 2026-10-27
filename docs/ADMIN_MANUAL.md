@@ -543,12 +543,18 @@ Tippt ein Anwender einen Störungstitel ein, sucht das System live via Fetch-API
 * Klickt der Anwender auf *„Problem gelöst (kein Ticket erforderlich)“*, wird dies im `ticket_deflection_logs` protokolliert.
 * Unter `/admin/reports` können Administratoren die Ticket-Vermeidungsquote auswerten.
 
-### 12.3 LLM-Assistent (Ollama / Cloud-APIs) & Prompt-Tuning
-Unter **Administration → LLM-Konfiguration** (`/admin/llm`):
-* **Modellanbieter:** Lokales Modell via **Ollama** (vollständige Datensouveränität) oder Cloud-API.
-* **Endpunkt & Model:** z. B. `http://ollama:11434` mit Modell `llama3` oder `mistral`.
-* **System-Prompt:** Definition von Tonalität und Struktur für KI-generierte Ticketzusammenfassungen und Lösungsvorschläge.
-* **Verbindungstest:** Validierung der Erreichbarkeit und Latenz des LLM-Servers.
+### 12.3 LLM-Assistent (Ollama / Cloud-APIs) & Task-basierte Prompt-Konfiguration
+Unter **Administration → KI & Sprachmodelle** (`/admin/llm` bzw. `/admin/settings/ai`):
+* **Modul-Steuerung (`SystemModule::AI_ASSISTANT`):** Das KI-Subsystem kann im Modul-Management (`/admin/modules`) global deaktiviert werden. Bei Deaktivierung greift sofort Graceful Degradation (keine Fehlermeldungen, sauberes Ausblenden aller KI-Buttons).
+* **Globale Provider-Basis:** Lokaler Betrieb via **Ollama** (Datensouveränität) oder OpenAI-kompatible APIs. Über die Schaltfläche *„Modelle abrufen“* liest ServiceAnker installierte Modelle live via `GET /api/tags` aus und stellt sie im Auswahldropdown bereit.
+* **Aufgabenspezifische Profile (`ai_task_configurations`):** Jede Fachaufgabe kann separat parametrisiert werden:
+  * **Suche & Ticket-Deflection (`smart_search`):** Schnelles Modell (z. B. `llama3.2:1b`), niedrige Temperatur (0.05).
+  * **E-Mail- & Antwortvorschläge (`ticket_reply`):** Sprachgewandtes Modell (z. B. `mistral:7b`), moderate Temperatur (0.35) für empathische Support-Antworten.
+  * **Ticket-Zusammenfassung (`ticket_summary`):** Strukturierte 3-Punkte-Kompaktansicht für Bearbeiter.
+  * **Triage & Auto-Klassifikation (`ticket_triage`):** Deterministische Klassifikation von Incident vs. Service Request.
+  * **Wissensartikel-Entwurf (`kb_draft`):** Redaktionelle Aufbereitung gelöster Tickets für die Knowledge Base.
+* **Prompt-Editor mit Variablen:** Klickbare Badges (z. B. `{{ticket_title}}`, `{{customer_name}}`, `{{history}}`) fügen Kontextvariablen direkt in den Prompt ein. 1-Klick-Reset auf praxiserprobte Werkseinstellungen jederzeit möglich.
+* **Inline-Test-Simulator:** Direkter Probelauf eines Prompts mit Beispieltexten zur sofortigen Qualitätskontrolle.
 
 ### 12.4 System-Handbücher im Knowledge-Management (/kb)
 Um Dokumentation nahtlos im Arbeitsfluss bereitzustellen, sind das **Administrator-Handbuch** und das **Benutzer-Handbuch** direkt in die Knowledge-Management-Funktion (`/kb`) eingebunden:

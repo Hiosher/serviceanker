@@ -6,8 +6,11 @@ namespace App\Services;
 use App\DTOs\DeflectionSuggestionDto;
 use App\DTOs\SmartSearchRequestDto;
 use App\DTOs\SmartSearchResponseDto;
+use App\Enums\AiTask;
 use App\Enums\DeflectionResultType;
+use App\Enums\SystemModule;
 use App\Enums\TicketType;
+use App\Repositories\AiTaskConfigurationRepository;
 use App\Repositories\KnowledgeBaseRepository;
 use App\Repositories\LlmConfigurationRepository;
 use App\Repositories\ServiceCatalogRepository;
@@ -20,6 +23,8 @@ final readonly class SmartSearchService
         private ServiceCatalogRepository $catalogRepository,
         private LlmConfigurationRepository $llmConfigRepository,
         private OllamaClient $llmClient,
+        private ?ModuleManagementService $moduleService = null,
+        private ?AiTaskConfigurationRepository $taskRepository = null,
     ) {}
 
     public function search(SmartSearchRequestDto $dto): SmartSearchResponseDto
@@ -37,14 +42,40 @@ final readonly class SmartSearchService
             );
         }
 
-        // 1. LLM Intent & Keyword Extraction prüfen (falls aktiviert)
+        // 1. LLM Intent & Keyword Extraction prüfen (falls Modul & Task aktiviert)
+        $aiModuleActive = $this->moduleService === null || $this->moduleService->isEnabled(SystemModule::AI_ASSISTANT);
+        $taskConfig = $this->taskRepository?->findByTask(AiTask::SMART_SEARCH);
+        $taskActive = $taskConfig === null || $taskConfig->isEnabled;
+
         $config = $this->llmConfigRepository->findConfig();
         $llmEnhanced = false;
         $detectedIntent = null;
         $extractedKeywords = [];
 
-        if ($config !== null && $config->isEnabled) {
-            $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $config);
+        if ($aiModuleActive && $taskActive && $config !== null && $config->isEnabled) {
+            // Falls spezifischer Task-Model/Prompt konfiguriert ist, diese verwenden
+            if ($taskConfig !== null) {
+                $mergedConfig = new \App\Models\LlmConfiguration(
+                    id:              $config->id,
+                    isEnabled:       $config->isEnabled,
+                    provider:        $taskConfig->provider,
+                    apiUrl:          $taskConfig->apiUrl ?? $config->apiUrl,
+                    modelName:       $taskConfig->modelName,
+                    apiKey:          $config->apiKey,
+                    timeoutSeconds:  $taskConfig->timeoutSeconds,
+                    temperature:     $taskConfig->temperature,
+                    systemPrompt:    $taskConfig->systemPrompt,
+                    lastTestedAt:    $config->lastTestedAt,
+                    lastTestStatus:  $config->lastTestStatus,
+                    lastTestMessage: $config->lastTestMessage,
+                    createdAt:       $config->createdAt,
+                    updatedAt:       $config->updatedAt,
+                );
+                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $mergedConfig);
+            } else {
+                $analysis = $this->llmClient->analyzeIntentAndKeywords($query, $config);
+            }
+
             $detectedIntent = $analysis['intent'];
             $extractedKeywords = $analysis['keywords'];
             if ($detectedIntent !== null || !empty($extractedKeywords)) {

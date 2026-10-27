@@ -12,6 +12,7 @@ enum SystemModule: string
     case KNOWLEDGE_BASE    = 'knowledge_base';
     case REPORTING_CSAT    = 'reporting_csat';
     case STATUS_PAGE       = 'status_page';
+    case AI_ASSISTANT      = 'ai_assistant';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum SystemModule: string
             self::KNOWLEDGE_BASE    => 'Wissensdatenbank (Knowledge Base)',
             self::REPORTING_CSAT    => 'Berichte, Kennzahlen & CSAT',
             self::STATUS_PAGE       => 'Systemstatus & Dienstüberwachung',
+            self::AI_ASSISTANT      => 'Künstliche Intelligenz & LLM-Assistenz',
         };
     }
 
@@ -36,6 +38,7 @@ enum SystemModule: string
             self::KNOWLEDGE_BASE    => 'Artikel- und FAQ-Verwaltung zur Lösungsfindung und Ticket-Deflection.',
             self::REPORTING_CSAT    => 'Statistische Kennzahlen, Kundenzufriedenheitsbefragungen und Revisions-Cockpit.',
             self::STATUS_PAGE       => 'Öffentliche und interne Dienststatusanzeige für IT-Services und Wartungsfenster.',
+            self::AI_ASSISTANT      => 'Task-basierte Sprachmodelle für Suche, Mail-Antworten, Ticket-Zusammenfassungen und Triage.',
         };
     }
 
@@ -49,6 +52,7 @@ enum SystemModule: string
             self::KNOWLEDGE_BASE    => 'book-open',
             self::REPORTING_CSAT    => 'bar-chart',
             self::STATUS_PAGE       => 'activity',
+            self::AI_ASSISTANT      => 'sparkles',
         };
     }
 

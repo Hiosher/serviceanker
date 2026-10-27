@@ -1,6 +1,6 @@
 # [F-027] Modularer KI-Core & Task-basierte Modell- und Prompt-Konfiguration
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Continual Improvement, Service Desk, Incident Management, Knowledge Management
 * **Verwandte Features:** [`F-012 (Smart Search & Ticket Deflection)`](012-smart-search-ticket-deflection-and-llm.md), [`F-019 (Modulare Architektur & Modul-Management)`](019-modular-architecture-and-module-management.md), [`Leitplanken KI`](../ai_guidelines.md), [`Architekturregel 14`](../architecture_decisions.md#14-ki--llm-integration-leitplanken-datenschutz--human-in-the-loop)
 
@@ -77,7 +77,7 @@ flowchart TD
 
 ## 3. Datenbank-Design & Migrationen
 
-### Geplante Migration: `database/migrations/036_create_ai_task_configurations.sql`
+### Migration: `database/migrations/037_create_ai_task_configurations.sql`
 
 ```sql
 -- ----------------------------------------------------------------------------

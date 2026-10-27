@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services\Llm;
 
+use App\DTOs\AiModelDto;
+use App\DTOs\AiTaskExecutionResultDto;
 use App\Enums\LlmProvider;
 use App\Models\LlmConfiguration;
 use Throwable;
@@ -146,6 +148,239 @@ final class OllamaClient
                 'status'  => 'connection_failed',
                 'message' => 'Ausnahmefehler beim Verbindungstest: ' . $e->getMessage(),
             ];
+        }
+    }
+
+    /**
+     * Ruft die Liste der verfügbaren Modelle vom LLM-Provider ab.
+     *
+     * @return list<AiModelDto>
+     */
+    public function listAvailableModels(
+        string $apiUrl,
+        ?string $apiKey = null,
+        int $timeoutSeconds = 3,
+        LlmProvider $provider = LlmProvider::OLLAMA
+    ): array {
+        $baseUrl = rtrim(trim($apiUrl), '/');
+        if ($baseUrl === '') {
+            return [];
+        }
+
+        try {
+            if ($provider === LlmProvider::OLLAMA) {
+                $url = $baseUrl . '/api/tags';
+                $headers = ['Accept: application/json'];
+                if ($apiKey !== null && $apiKey !== '') {
+                    $headers[] = 'Authorization: Bearer ' . $apiKey;
+                }
+
+                $res = $this->sendRequest('GET', $url, $headers, null, max(1, $timeoutSeconds));
+                if ($res['code'] !== 200 || $res['error'] !== null) {
+                    return [];
+                }
+
+                $data = json_decode($res['body'], true);
+                if (!is_array($data) || !isset($data['models']) || !is_array($data['models'])) {
+                    return [];
+                }
+
+                $models = [];
+                foreach ($data['models'] as $m) {
+                    $name = (string) ($m['name'] ?? $m['model'] ?? '');
+                    if ($name === '') {
+                        continue;
+                    }
+                    $size = null;
+                    if (isset($m['size']) && is_numeric($m['size'])) {
+                        $bytes = (float) $m['size'];
+                        if ($bytes >= 1073741824) {
+                            $size = number_format($bytes / 1073741824, 1) . ' GB';
+                        } elseif ($bytes >= 1048576) {
+                            $size = number_format($bytes / 1048576, 1) . ' MB';
+                        }
+                    }
+                    $modified = isset($m['modified_at']) ? (string) $m['modified_at'] : null;
+                    $models[] = new AiModelDto($name, $size, $modified);
+                }
+                return $models;
+            }
+
+            // OpenAI compatible
+            $modelsUrl = $baseUrl . (str_ends_with($baseUrl, '/v1') ? '/models' : '/v1/models');
+            $headers = ['Accept: application/json'];
+            if ($apiKey !== null && $apiKey !== '') {
+                $headers[] = 'Authorization: Bearer ' . $apiKey;
+            }
+
+            $res = $this->sendRequest('GET', $modelsUrl, $headers, null, max(1, $timeoutSeconds));
+            if ($res['code'] !== 200 || $res['error'] !== null) {
+                return [];
+            }
+
+            $data = json_decode($res['body'], true);
+            if (!is_array($data) || !isset($data['data']) || !is_array($data['data'])) {
+                return [];
+            }
+
+            $models = [];
+            foreach ($data['data'] as $m) {
+                $id = (string) ($m['id'] ?? '');
+                if ($id !== '') {
+                    $models[] = new AiModelDto($id);
+                }
+            }
+            return $models;
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Führt einen anpassbaren Task-Prompt gegen das LLM aus.
+     */
+    public function executePrompt(
+        string $apiUrl,
+        string $modelName,
+        string $systemPrompt,
+        string $userPrompt,
+        float $temperature = 0.2,
+        int $maxTokens = 500,
+        int $timeoutSeconds = 5,
+        ?string $apiKey = null,
+        LlmProvider $provider = LlmProvider::OLLAMA,
+        bool $jsonFormat = false
+    ): AiTaskExecutionResultDto {
+        $startTime = microtime(true);
+        $baseUrl = rtrim(trim($apiUrl), '/');
+        if ($baseUrl === '') {
+            return new AiTaskExecutionResultDto(
+                success: false,
+                textResult: null,
+                structuredData: null,
+                modelUsed: $modelName,
+                durationMs: 0,
+                error: 'Die API-Adresse darf nicht leer sein.'
+            );
+        }
+
+        try {
+            $headers = ['Content-Type: application/json', 'Accept: application/json'];
+            if ($apiKey !== null && $apiKey !== '') {
+                $headers[] = 'Authorization: Bearer ' . $apiKey;
+            }
+
+            if ($provider === LlmProvider::OLLAMA) {
+                $url = $baseUrl . '/api/chat';
+                $payloadArray = [
+                    'model'    => $modelName,
+                    'messages' => [
+                        ['role' => 'system', 'content' => $systemPrompt],
+                        ['role' => 'user',   'content' => $userPrompt],
+                    ],
+                    'stream'   => false,
+                    'options'  => [
+                        'temperature' => $temperature,
+                        'num_predict' => $maxTokens,
+                    ],
+                ];
+                if ($jsonFormat) {
+                    $payloadArray['format'] = 'json';
+                }
+
+                $res = $this->sendRequest('POST', $url, $headers, json_encode($payloadArray, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), max(1, $timeoutSeconds));
+                $durationMs = (int) round((microtime(true) - $startTime) * 1000);
+
+                if ($res['error'] !== null || $res['code'] !== 200) {
+                    return new AiTaskExecutionResultDto(
+                        success: false,
+                        textResult: null,
+                        structuredData: null,
+                        modelUsed: $modelName,
+                        durationMs: $durationMs,
+                        error: $res['error'] ?? "HTTP {$res['code']}"
+                    );
+                }
+
+                $data = json_decode($res['body'], true);
+                $content = (string) ($data['message']['content'] ?? '');
+                $structured = null;
+                if ($jsonFormat) {
+                    $structured = json_decode($content, true);
+                    if (!is_array($structured)) {
+                        if (preg_match('/```(?:json)?\s*(\{.*?\})\s*```/s', $content, $m)) {
+                            $structured = json_decode($m[1], true);
+                        }
+                    }
+                }
+
+                return new AiTaskExecutionResultDto(
+                    success: true,
+                    textResult: $content,
+                    structuredData: is_array($structured) ? $structured : null,
+                    modelUsed: $modelName,
+                    durationMs: $durationMs,
+                );
+            }
+
+            // OpenAI compatible
+            $url = $baseUrl . (str_ends_with($baseUrl, '/v1') ? '/chat/completions' : '/v1/chat/completions');
+            $payloadArray = [
+                'model'       => $modelName,
+                'messages'    => [
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user',   'content' => $userPrompt],
+                ],
+                'temperature' => $temperature,
+                'max_tokens'  => $maxTokens,
+            ];
+            if ($jsonFormat) {
+                $payloadArray['response_format'] = ['type' => 'json_object'];
+            }
+
+            $res = $this->sendRequest('POST', $url, $headers, json_encode($payloadArray, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), max(1, $timeoutSeconds));
+            $durationMs = (int) round((microtime(true) - $startTime) * 1000);
+
+            if ($res['error'] !== null || $res['code'] !== 200) {
+                return new AiTaskExecutionResultDto(
+                    success: false,
+                    textResult: null,
+                    structuredData: null,
+                    modelUsed: $modelName,
+                    durationMs: $durationMs,
+                    error: $res['error'] ?? "HTTP {$res['code']}"
+                );
+            }
+
+            $data = json_decode($res['body'], true);
+            $content = (string) ($data['choices'][0]['message']['content'] ?? '');
+            $structured = null;
+            if ($jsonFormat) {
+                $structured = json_decode($content, true);
+                if (!is_array($structured)) {
+                    if (preg_match('/```(?:json)?\s*(\{.*?\})\s*```/s', $content, $m)) {
+                        $structured = json_decode($m[1], true);
+                    }
+                }
+            }
+
+            return new AiTaskExecutionResultDto(
+                success: true,
+                textResult: $content,
+                structuredData: is_array($structured) ? $structured : null,
+                modelUsed: $modelName,
+                durationMs: $durationMs,
+            );
+        } catch (Throwable $e) {
+            $durationMs = (int) round((microtime(true) - $startTime) * 1000);
+            return new AiTaskExecutionResultDto(
+                success: false,
+                textResult: null,
+                structuredData: null,
+                modelUsed: $modelName,
+                durationMs: $durationMs,
+                error: $e->getMessage()
+            );
         }
     }
 

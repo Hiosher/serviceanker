@@ -310,6 +310,8 @@ $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [
 
 // F-014: Systemeinstellungen, CSAT & SSL/TLS-Zertifikatsverwaltung
 $router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/csat', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);

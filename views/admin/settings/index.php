@@ -560,7 +560,7 @@ $maint = $maintenanceStatus ?? [
                 <div>
                     <h3 style="font-size:1.15rem;margin:0;">Installierte Systemmodule</h3>
                     <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.875rem;">
-                        Übersicht aller 7 Fachmodule, deren aktueller Betriebsstatus und Antragsstellung für Statuswechsel.
+                        Übersicht aller <?= count($moduleStatuses) ?> Fachmodule, deren aktueller Betriebsstatus und Antragsstellung für Statuswechsel.
                     </p>
                 </div>
             </div>

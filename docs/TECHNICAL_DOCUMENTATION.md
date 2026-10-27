@@ -278,6 +278,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `034_add_subtask_templates_to_service_catalog_items.sql` | Ergänzung von `subtask_templates` an Service-Katalog-Vorlagen für automatische Sub-Tasks |
 | `035_create_module_management_and_dual_control.sql` | Tabelle `module_activation_requests` für technisches 4-Augen-Prinzip & Modul-Flags in `system_settings` |
 | `036_ticket_activity_and_user_reads.sql` | Spalten `last_activity_at`, `last_activity_author_name`, `last_activity_is_requester` an `tickets` sowie Tabelle `ticket_user_reads` für Bearbeiter-Ungelesen-Tracking |
+| `037_create_ai_task_configurations.sql` | Tabelle `ai_task_configurations` für aufgabenspezifische KI-Profile (Modell, Prompt, Temperatur, Tokens) |
 
 ---
 
@@ -339,7 +340,7 @@ Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`,
 * **Knowledge-Base Artikel:** FAQ- und Lösungsartikel mit Freigabeprozess und Schlagwortindex unter `/kb`.
 * **Integrierte System-Handbücher im Knowledge-Management (/kb):** Über `KnowledgeBaseController::userManual()` und `KnowledgeBaseController::adminManual()` werden die Versionskontroll-Dokumente [`docs/USER_MANUAL.md`](USER_MANUAL.md) und [`docs/ADMIN_MANUAL.md`](ADMIN_MANUAL.md) via [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt als formatierte System-Handbücher unter `/kb/manual/user` und `/kb/manual/admin` (RBAC-geschützt via `can:system.settings`) in der Web-Oberfläche bereitgestellt.
 * **Smart Search Deflection (`App\Services\SmartSearchService`, `App\Services\TicketDeflectionService`):** Schlägt dem Anwender während der Ticketerstellung automatisch relevante Artikel vor, um die Neuerstellung redundanter Tickets zu verhindern.
-* **LLM-Integration (`App\Services\LlmConfigurationService`, `App\Services\Llm\OllamaClient`):** Optionale Anbindung lokaler (Ollama) oder cloudbasierter Sprachmodelle zur Generierung intelligenter Ticket-Zusammenfassungen und Lösungsansätze unter strikter Einhaltung der KI-Governance-Richtlinien ([`docs/ai_guidelines.md`](ai_guidelines.md)).
+* **LLM-Integration (`App\Services\LlmConfigurationService`, `App\Services\AiConfigurationService`, `App\Services\Llm\OllamaClient`):** Modulare Anbindung lokaler (Ollama) oder cloudbasierter Sprachmodelle mit aufgabenspezifischen Profilen (`ai_task_configurations`) für Suche, Antwortentwürfe, Ticket-Zusammenfassungen und Triage unter strikter Einhaltung der KI-Governance-Richtlinien ([`docs/ai_guidelines.md`](ai_guidelines.md)). Das KI-Subsystem ist über das System-Modul `SystemModule::AI_ASSISTANT` im laufenden Betrieb vollständig und revisionssicher deaktivierbar.
 
 ### 6.8 Customer Satisfaction (CSAT)
 * Nach Abschluss eines Tickets erhält der Requester einen kryptografisch gehashten Einmal-Link (`App\Services\CsatService`).
@@ -517,6 +518,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 
 | Service-Klasse | Domäne / Aufgabe | Verknüpfte Repositories & Modelle |
 | :--- | :--- | :--- |
+| `AiConfigurationService` | Verwaltung granularer KI-Task-Profile (Modell, Prompt, Temperatur) & Modul-Governance | `AiTaskConfigurationRepository`, `LlmConfigurationRepository` |
 | `ApprovalWorkflowService` | Mehrstufige Genehmigungsketten für Changes & Service Requests | `WorkflowRepository`, `TicketApproval` |
 | `AssetLabelService` | Barcode- & QR-Code-Generierung für CMDB-Etiketten | `CmdbRepository`, `cmdb_cis` |
 | `AttachmentService` | Sicheres Speichern & Streamen von Datei-Uploads mit Magic-Byte-Prüfung | `TicketRepository`, `TicketAttachment` |
