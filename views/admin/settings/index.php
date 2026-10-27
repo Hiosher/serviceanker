@@ -230,44 +230,52 @@ $maint = $maintenanceStatus ?? [
                 </div>
             </div>
 
-            <!-- OPcache & Bytecode -->
-            <?php $opcache = $health['opcache'] ?? []; ?>
+            <!-- 5. Dateisystem-Rechte & Storage -->
+            <?php $storage = $health['storage'] ?? []; ?>
             <div class="card" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
                 <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
                     <div style="display:flex;align-items:center;gap:0.5rem;">
-                        <?= svg_icon('refresh', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
-                        <h4 style="margin:0;font-size:1rem;">Bytecode-Cache (Zend OPcache)</h4>
+                        <?= svg_icon('tag', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                        <h3 style="margin:0;font-size:1.1rem;">Dateisystem-Berechtigungen &amp; Speicherplatz</h3>
                     </div>
-                    <?php if ($opcache['enabled'] ?? false): ?>
-                        <span class="badge badge-success">Aktiviert</span>
-                    <?php else: ?>
-                        <span class="badge badge-warning">Deaktiviert</span>
-                    <?php endif; ?>
+                    <div>
+                        <span class="text-muted" style="font-size:0.85rem;">
+                            Frei: <strong><?= e($storage['disk_free_human'] ?? '–') ?></strong> / <?= e($storage['disk_total_human'] ?? '–') ?> (<?= $storage['disk_used_percent'] ?? 0 ?>% belegt)
+                        </span>
+                    </div>
                 </div>
+
                 <div style="padding:1rem;">
-                    <?php if ($opcache['enabled'] ?? false): ?>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:0.75rem;">
-                            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:0.75rem;">
-                                <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Speichernutzung</div>
-                                <div style="font-size:1.1rem;font-weight:700;margin-top:0.25rem;">
-                                    <?= $opcache['used_memory_mb'] !== null ? $opcache['used_memory_mb'] . ' MB' : '–' ?>
-                                </div>
-                                <small class="text-muted">Frei: <?= $opcache['free_memory_mb'] !== null ? $opcache['free_memory_mb'] . ' MB' : '–' ?></small>
-                            </div>
-                            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:0.75rem;">
-                                <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Hit-Rate</div>
-                                <div style="font-size:1.1rem;font-weight:700;color:#16a34a;margin-top:0.25rem;">
-                                    <?= $opcache['hit_rate'] !== null ? $opcache['hit_rate'] . ' %' : '–' ?>
-                                </div>
-                                <small class="text-muted">Gecacht: <?= $opcache['cached_scripts'] ?? 0 ?> Dateien</small>
-                            </div>
-                        </div>
-                        <small class="text-muted">OPcache beschleunigt die Skriptausführung durch Vorkompilierung von PHP-Bytecode im RAM.</small>
-                    <?php else: ?>
-                        <p style="font-size:0.9rem;color:#64748b;margin:0;">
-                            OPcache ist in dieser Umgebung derzeit nicht aktiv. Für Produktivumgebungen wird empfohlen, <code>opcache.enable = 1</code> in der <code>php.ini</code> zu aktivieren.
-                        </p>
-                    <?php endif; ?>
+                    <div style="background:#e2e8f0;border-radius:999px;height:8px;overflow:hidden;margin-bottom:1rem;">
+                        <div style="background:<?= ($storage['disk_used_percent'] ?? 0) > 85 ? 'var(--danger)' : 'var(--primary)' ?>;height:100%;width:<?= min(100, max(0, $storage['disk_used_percent'] ?? 0)) ?>%;"></div>
+                    </div>
+
+                    <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
+                        <thead>
+                            <tr style="border-bottom:1px solid #e2e8f0;text-align:left;color:#64748b;">
+                                <th style="padding:0.4rem 0.5rem;">Speicherpfad</th>
+                                <th style="padding:0.4rem 0.5rem;">Existiert</th>
+                                <th style="padding:0.4rem 0.5rem;text-align:right;">Schreibrechte</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($storage['paths'] ?? [] as $p): ?>
+                                <tr style="border-bottom:1px solid #f1f5f9;">
+                                    <td style="padding:0.45rem 0.5rem;font-family:monospace;"><?= e($p['name']) ?>/</td>
+                                    <td style="padding:0.45rem 0.5rem;">
+                                        <?= $p['exists'] ? '<span class="text-success">Ja</span>' : '<span class="text-danger">Nein</span>' ?>
+                                    </td>
+                                    <td style="padding:0.45rem 0.5rem;text-align:right;">
+                                        <?php if ($p['writable']): ?>
+                                            <span class="badge badge-success" style="font-size:0.75rem;">Beschreibbar</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-danger" style="font-size:0.75rem;">Schreibgeschützt / Fehlt</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -339,52 +347,44 @@ $maint = $maintenanceStatus ?? [
             </div>
         </div>
 
-        <!-- 5. Dateisystem-Rechte & Storage -->
-        <?php $storage = $health['storage'] ?? []; ?>
+        <!-- OPcache & Bytecode -->
+        <?php $opcache = $health['opcache'] ?? []; ?>
         <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);background:var(--bg-subtle,#f8fafc);">
             <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
                 <div style="display:flex;align-items:center;gap:0.5rem;">
-                    <?= svg_icon('tag', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
-                    <h3 style="margin:0;font-size:1.1rem;">Dateisystem-Berechtigungen &amp; Speicherplatz</h3>
+                    <?= svg_icon('refresh', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                    <h4 style="margin:0;font-size:1rem;">Bytecode-Cache (Zend OPcache)</h4>
                 </div>
-                <div>
-                    <span class="text-muted" style="font-size:0.85rem;">
-                        Frei: <strong><?= e($storage['disk_free_human'] ?? '–') ?></strong> / <?= e($storage['disk_total_human'] ?? '–') ?> (<?= $storage['disk_used_percent'] ?? 0 ?>% belegt)
-                    </span>
-                </div>
+                <?php if ($opcache['enabled'] ?? false): ?>
+                    <span class="badge badge-success">Aktiviert</span>
+                <?php else: ?>
+                    <span class="badge badge-warning">Deaktiviert</span>
+                <?php endif; ?>
             </div>
-
             <div style="padding:1rem;">
-                <div style="background:#e2e8f0;border-radius:999px;height:8px;overflow:hidden;margin-bottom:1rem;">
-                    <div style="background:<?= ($storage['disk_used_percent'] ?? 0) > 85 ? 'var(--danger)' : 'var(--primary)' ?>;height:100%;width:<?= min(100, max(0, $storage['disk_used_percent'] ?? 0)) ?>%;"></div>
-                </div>
-
-                <table style="width:100%;font-size:0.85rem;border-collapse:collapse;">
-                    <thead>
-                        <tr style="border-bottom:1px solid #e2e8f0;text-align:left;color:#64748b;">
-                            <th style="padding:0.4rem 0.5rem;">Speicherpfad</th>
-                            <th style="padding:0.4rem 0.5rem;">Existiert</th>
-                            <th style="padding:0.4rem 0.5rem;text-align:right;">Schreibrechte</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($storage['paths'] ?? [] as $p): ?>
-                            <tr style="border-bottom:1px solid #f1f5f9;">
-                                <td style="padding:0.45rem 0.5rem;font-family:monospace;"><?= e($p['name']) ?>/</td>
-                                <td style="padding:0.45rem 0.5rem;">
-                                    <?= $p['exists'] ? '<span class="text-success">Ja</span>' : '<span class="text-danger">Nein</span>' ?>
-                                </td>
-                                <td style="padding:0.45rem 0.5rem;text-align:right;">
-                                    <?php if ($p['writable']): ?>
-                                        <span class="badge badge-success" style="font-size:0.75rem;">Beschreibbar</span>
-                                    <?php else: ?>
-                                        <span class="badge badge-danger" style="font-size:0.75rem;">Schreibgeschützt / Fehlt</span>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
+                <?php if ($opcache['enabled'] ?? false): ?>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:0.75rem;">
+                        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:0.75rem;">
+                            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Speichernutzung</div>
+                            <div style="font-size:1.1rem;font-weight:700;margin-top:0.25rem;">
+                                <?= $opcache['used_memory_mb'] !== null ? $opcache['used_memory_mb'] . ' MB' : '–' ?>
+                            </div>
+                            <small class="text-muted">Frei: <?= $opcache['free_memory_mb'] !== null ? $opcache['free_memory_mb'] . ' MB' : '–' ?></small>
+                        </div>
+                        <div style="background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:0.75rem;">
+                            <div class="text-muted" style="font-size:0.75rem;text-transform:uppercase;">Hit-Rate</div>
+                            <div style="font-size:1.1rem;font-weight:700;color:#16a34a;margin-top:0.25rem;">
+                                <?= $opcache['hit_rate'] !== null ? $opcache['hit_rate'] . ' %' : '–' ?>
+                            </div>
+                            <small class="text-muted">Gecacht: <?= $opcache['cached_scripts'] ?? 0 ?> Dateien</small>
+                        </div>
+                    </div>
+                    <small class="text-muted">OPcache beschleunigt die Skriptausführung durch Vorkompilierung von PHP-Bytecode im RAM.</small>
+                <?php else: ?>
+                    <p style="font-size:0.9rem;color:#64748b;margin:0;">
+                        OPcache ist in dieser Umgebung derzeit nicht aktiv. Für Produktivumgebungen wird empfohlen, <code>opcache.enable = 1</code> in der <code>php.ini</code> zu aktivieren.
+                    </p>
+                <?php endif; ?>
             </div>
         </div>
 
