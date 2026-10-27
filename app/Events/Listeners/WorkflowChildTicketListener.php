@@ -35,6 +35,6 @@ final readonly class WorkflowChildTicketListener implements EventListenerInterfa
             return;
         }
 
-        $this->approvalWorkflowService->handleStepCompletion('child_ticket', $childTicket->id);
+        $this->approvalWorkflowService->handleStepCompletion('child_ticket', $childTicket->id, $event->actorUserId);
     }
 }

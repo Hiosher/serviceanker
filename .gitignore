@@ -7,6 +7,7 @@
 /storage/attachments/*
 !/storage/attachments/.gitkeep
 /storage/exports/*
+/storage/install/*
 !/storage/exports/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep

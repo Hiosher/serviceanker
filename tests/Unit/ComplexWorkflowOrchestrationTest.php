@@ -168,6 +168,7 @@ final class ComplexWorkflowOrchestrationTest
         $this->testChildTicketResolutionAdvancesWorkflow();
         $this->testApprovalRejectionAbortsRemainingWorkflow();
         $this->testRequesterVisibilityMasking();
+        $this->testApprovalDecisionAuditLogActorIdAndRepositorySanitization();
 
         echo "✅ [OK] ComplexWorkflowOrchestrationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -771,11 +772,155 @@ final class ComplexWorkflowOrchestrationTest
         );
     }
 
-    private function createMockAuditLogger(PDO $pdo): AuditLoggerService
+    public function testApprovalDecisionAuditLogActorIdAndRepositorySanitization(): void
     {
-        $repo = new class($pdo) extends AuditLogRepository {
-            public function __construct(PDO $pdo) { parent::__construct($pdo); }
+        echo "  [Test] Audit-Log ActorUserId Bereinigung & Validierung bei Genehmigung..." . PHP_EOL;
+
+        // 1. Test: AuditLogRepository wandelt actorUserId <= 0 oder null in NULL für Foreign Key Sicherheit
+        $capturedParams = [];
+        $mockPdo = new class($capturedParams) extends PDO {
+            public function __construct(public array &$captured) {}
+            public function prepare(string $query, array $options = []): PDOStatement|false {
+                return new class($this, $query) extends PDOStatement {
+                    public function __construct(private $pdoRef, private string $sql) {}
+                    public function execute(?array $params = null): bool {
+                        $this->pdoRef->captured[] = $params;
+                        return true;
+                    }
+                };
+            }
+            public function lastInsertId(?string $name = null): string {
+                return '1';
+            }
+        };
+
+        $auditRepo = new AuditLogRepository($mockPdo);
+        $now = new DateTimeImmutable('2026-10-24 10:00:00');
+
+        // Testfall A: actorUserId = 0 -> muss :actor_user_id => null werden
+        $auditRepo->insert(new RecordAuditLogDto(
+            actorUserId: 0,
+            entityType:  'ticket',
+            entityId:    10,
+            action:      'workflow_step_completed',
+        ), $now);
+        $this->assertSame(null, $capturedParams[0][':actor_user_id'], 'actorUserId=0 wird in SQL NULL umgewandelt (verhindert FK-Constraint 1452)');
+
+        // Testfall B: actorUserId = null -> muss :actor_user_id => null werden
+        $auditRepo->insert(new RecordAuditLogDto(
+            actorUserId: null,
+            entityType:  'ticket',
+            entityId:    10,
+            action:      'system_action',
+        ), $now);
+        $this->assertSame(null, $capturedParams[1][':actor_user_id'], 'actorUserId=null bleibt SQL NULL');
+
+        // Testfall C: actorUserId = 42 -> muss :actor_user_id => 42 werden
+        $auditRepo->insert(new RecordAuditLogDto(
+            actorUserId: 42,
+            entityType:  'ticket',
+            entityId:    10,
+            action:      'user_action',
+        ), $now);
+        $this->assertSame(42, $capturedParams[2][':actor_user_id'], 'actorUserId=42 bleibt int 42');
+
+        // 2. Test: decide() mit Genehmigung (APPROVED) übergibt actorUserId des Genehmigers an den Audit-Trail
+        $pdo = new MockComplexWorkflowPdo();
+        $recordedAudits = [];
+        $auditLogger = $this->createMockAuditLogger($pdo, $recordedAudits);
+        $workflowRepo = new WorkflowRepository($pdo);
+
+        $ticket = $this->createTicket(id: 400, requesterId: 5);
+        $ticketRepo = new class($pdo, $ticket) extends TicketRepository {
+            public function __construct(PDO $pdo, private Ticket $t) { parent::__construct($pdo); }
+            public function findById(int $id): ?Ticket { return $this->t; }
+        };
+
+        $approvals = [
+            1 => [
+                'id' => 1,
+                'ticket_id' => 400,
+                'step_number' => 1,
+                'approver_id' => 12,
+                'role_slug' => 'approver',
+                'status' => ApprovalStatus::PENDING,
+            ],
+        ];
+
+        $cmdbRepo = new class($pdo, $approvals) extends CmdbRepository {
+            public function __construct(PDO $pdo, private array &$approvals) { parent::__construct($pdo); }
+            public function findApprovalById(int $id): ?TicketApproval {
+                if (!isset($this->approvals[$id])) return null;
+                $a = $this->approvals[$id];
+                return new TicketApproval(
+                    id: $a['id'],
+                    ticketId: $a['ticket_id'],
+                    stepNumber: $a['step_number'],
+                    approverId: $a['approver_id'],
+                    approverName: 'Approver 12',
+                    roleSlug: (string) ($a['role_slug'] ?? 'approver'),
+                    status: $a['status'],
+                    comment: null,
+                    decidedAt: null,
+                    createdAt: new DateTimeImmutable('2026-10-24 10:00:00'),
+                );
+            }
+            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, int $approverId, DateTimeImmutable $decidedAtUtc): void {
+                if (isset($this->approvals[$approvalId])) {
+                    $this->approvals[$approvalId]['status'] = $status;
+                }
+            }
+        };
+
+        $workflowService = new ApprovalWorkflowService(
+            pdo:                $pdo,
+            cmdbRepository:     $cmdbRepo,
+            ticketRepository:   $ticketRepo,
+            auditLogger:        $auditLogger,
+            clock:              $this->clock,
+            eventDispatcher:    null,
+            workflowRepository: $workflowRepo,
+        );
+
+        $workflowRepo->insertStep(
+            ticketId: 400,
+            stepKey: 'step_mgr_approval',
+            name: 'Manager-Genehmigung',
+            stepType: WorkflowStepType::APPROVAL,
+            status: WorkflowStepStatus::IN_PROGRESS,
+            dependsOn: [],
+            isVisibleToRequester: true,
+            config: [],
+            linkedEntityType: 'ticket_approval',
+            linkedEntityId: 1,
+        );
+
+        $workflowService->decide(new DecideApprovalDto(
+            approvalId: 1,
+            decision: ApprovalStatus::APPROVED,
+            comment: 'Genehmigt',
+            userId: 12,
+            userRoleSlug: 'approver',
+        ));
+
+        // Verifikation: Alle Audit-Einträge haben gültigen actorUserId (niemals 0)
+        $this->assertTrue(count($recordedAudits) >= 2, 'Mindestens 2 Audit-Einträge erfasst');
+        foreach ($recordedAudits as $audit) {
+            $this->assertTrue($audit->actorUserId !== 0, "Audit-Aktion {$audit->action} darf nicht actorUserId=0 besitzen");
+            if ($audit->action === 'workflow_step_completed') {
+                $this->assertSame(12, $audit->actorUserId, 'workflow_step_completed protokolliert die ID des Genehmigers');
+            }
+        }
+    }
+
+    private function createMockAuditLogger(PDO $pdo, ?array &$recordedDtos = null): AuditLoggerService
+    {
+        $repo = new class($pdo, $recordedDtos) extends AuditLogRepository {
+            public function __construct(PDO $pdo, private ?array &$ref) { parent::__construct($pdo); }
             public function insert(RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int {
+                if ($this->ref !== null) {
+                    $this->ref[] = $dto;
+                }
                 return 1;
             }
         };

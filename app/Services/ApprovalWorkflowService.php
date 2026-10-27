@@ -620,7 +620,7 @@ final class ApprovalWorkflowService
      * Markiert einen Workflow-Schritt als abgeschlossen (z.B. Genehmigung erteilt, Child-Ticket gelöst, Subtask abgehakt)
      * und triggert die Weiterführung abhängiger paralleler Zweige (Fork-Join).
      */
-    public function handleStepCompletion(string $linkedEntityType, int $linkedEntityId): void
+    public function handleStepCompletion(string $linkedEntityType, int $linkedEntityId, ?int $actorUserId = null): void
     {
         $step = $this->workflowRepo->findStepByLinkedEntity($linkedEntityType, $linkedEntityId);
         if ($step === null || $step->status === WorkflowStepStatus::COMPLETED) {
@@ -635,7 +635,7 @@ final class ApprovalWorkflowService
         );
 
         $this->auditLogger->record(new RecordAuditLogDto(
-            actorUserId: 0,
+            actorUserId: ($actorUserId !== null && $actorUserId > 0) ? $actorUserId : null,
             entityType:  'ticket',
             entityId:    $step->ticketId,
             action:      'workflow_step_completed',
@@ -652,7 +652,7 @@ final class ApprovalWorkflowService
      * Behandelt den Abbruch / das Fehlschlagen eines Schritts (z.B. Genehmigung abgelehnt).
      * Bricht alle noch wartenden Schritte ab und markiert den Workflow als gestoppt.
      */
-    public function handleStepFailure(string $linkedEntityType, int $linkedEntityId, string $reason): void
+    public function handleStepFailure(string $linkedEntityType, int $linkedEntityId, string $reason, ?int $actorUserId = null): void
     {
         $step = $this->workflowRepo->findStepByLinkedEntity($linkedEntityType, $linkedEntityId);
         if ($step === null) {
@@ -680,7 +680,7 @@ final class ApprovalWorkflowService
         }
 
         $this->auditLogger->record(new RecordAuditLogDto(
-            actorUserId: 0,
+            actorUserId: ($actorUserId !== null && $actorUserId > 0) ? $actorUserId : null,
             entityType:  'ticket',
             entityId:    $step->ticketId,
             action:      'workflow_aborted',
@@ -744,9 +744,9 @@ final class ApprovalWorkflowService
 
             // Workflow-Fortschritt triggern
             if ($dto->decision === ApprovalStatus::APPROVED) {
-                $this->handleStepCompletion('ticket_approval', $dto->approvalId);
+                $this->handleStepCompletion('ticket_approval', $dto->approvalId, $dto->userId);
             } elseif ($dto->decision === ApprovalStatus::REJECTED) {
-                $this->handleStepFailure('ticket_approval', $dto->approvalId, $dto->comment ?? 'Genehmigung abgelehnt.');
+                $this->handleStepFailure('ticket_approval', $dto->approvalId, $dto->comment ?? 'Genehmigung abgelehnt.', $dto->userId);
             }
 
             if ($this->eventDispatcher !== null) {

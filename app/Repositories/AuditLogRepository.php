@@ -26,6 +26,8 @@ class AuditLogRepository
 
     public function insert(RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int
     {
+        $actorUserId = ($dto->actorUserId !== null && $dto->actorUserId > 0) ? $dto->actorUserId : null;
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `audit_logs` (
                 `actor_user_id`,
@@ -51,7 +53,7 @@ class AuditLogRepository
         ");
 
         $stmt->execute([
-            ':actor_user_id' => $dto->actorUserId,
+            ':actor_user_id' => $actorUserId,
             ':entity_type'   => $dto->entityType,
             ':entity_id'     => $dto->entityId,
             ':action'        => $dto->action,

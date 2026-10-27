@@ -751,7 +751,7 @@ final readonly class TicketService
             $this->pdo->commit();
 
             if ($newCompletedState && $this->approvalWorkflowService !== null) {
-                $this->approvalWorkflowService->handleStepCompletion('ticket_subtask', $subtask->id);
+                $this->approvalWorkflowService->handleStepCompletion('ticket_subtask', $subtask->id, $actorUserId);
             }
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
