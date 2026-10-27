@@ -292,13 +292,20 @@ final class OllamaClient
                 $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 
                 if ($res['error'] !== null || $res['code'] !== 200) {
+                    $errorMsg = $res['error'];
+                    if ($errorMsg === null && $res['body'] !== '') {
+                        $parsed = json_decode($res['body'], true);
+                        if (is_array($parsed) && isset($parsed['error'])) {
+                            $errorMsg = is_string($parsed['error']) ? $parsed['error'] : ($parsed['error']['message'] ?? json_encode($parsed['error']));
+                        }
+                    }
                     return new AiTaskExecutionResultDto(
                         success: false,
                         textResult: null,
                         structuredData: null,
                         modelUsed: $modelName,
                         durationMs: $durationMs,
-                        error: $res['error'] ?? "HTTP {$res['code']}"
+                        error: $errorMsg ?? "HTTP {$res['code']}"
                     );
                 }
 
@@ -342,13 +349,20 @@ final class OllamaClient
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
 
             if ($res['error'] !== null || $res['code'] !== 200) {
+                $errorMsg = $res['error'];
+                if ($errorMsg === null && $res['body'] !== '') {
+                    $parsed = json_decode($res['body'], true);
+                    if (is_array($parsed) && isset($parsed['error'])) {
+                        $errorMsg = is_string($parsed['error']) ? $parsed['error'] : ($parsed['error']['message'] ?? json_encode($parsed['error']));
+                    }
+                }
                 return new AiTaskExecutionResultDto(
                     success: false,
                     textResult: null,
                     structuredData: null,
                     modelUsed: $modelName,
                     durationMs: $durationMs,
-                    error: $res['error'] ?? "HTTP {$res['code']}"
+                    error: $errorMsg ?? "HTTP {$res['code']}"
                 );
             }
 

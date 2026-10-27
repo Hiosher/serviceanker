@@ -123,7 +123,7 @@ final readonly class TicketAiAssistantService
             );
         }
 
-        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id);
+        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
         $historyLines = [];
         foreach ($comments as $c) {
             $author = $c->isEmail ? 'Melder (E-Mail)' : $c->authorName;
@@ -237,7 +237,7 @@ final readonly class TicketAiAssistantService
             );
         }
 
-        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id);
+        $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
         $stream = [];
         $stream[] = "Melder [{$ticket->requesterName}]: " . $this->sanitizeContext($ticket->description);
         foreach ($comments as $c) {

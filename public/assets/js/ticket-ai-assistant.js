@@ -13,12 +13,31 @@ function getCsrfToken() {
 }
 
 /**
+ * Extrahiert eine verständliche Fehlermeldung aus dem standardisierten API-Error-Envelope (Architekturregel 4).
+ */
+function extractErrorMessage(result, fallback) {
+    if (!result) return fallback;
+    if (typeof result.error === 'string' && result.error.trim() !== '') {
+        return result.error;
+    }
+    if (result.error && typeof result.error === 'object') {
+        if (typeof result.error.message === 'string' && result.error.message.trim() !== '') {
+            return result.error.message;
+        }
+        return JSON.stringify(result.error);
+    }
+    if (typeof result.message === 'string' && result.message.trim() !== '') {
+        return result.message;
+    }
+    return fallback;
+}
+
+/**
  * 1. E-Mail-Antwortvorschlag generieren (AiTask::TICKET_REPLY)
  */
 async function runAiReplySuggestion(ticketId) {
     const btn = document.getElementById('btn-ai-suggest-reply');
-    const alertBox = document.getElementById('ai-reply-alert');
-    const alertText = document.getElementById('ai-reply-alert-text');
+    const banner = document.getElementById('ai-reply-banner');
     const textarea = document.getElementById('email-body');
     const presetSelect = document.getElementById('ai-reply-preset');
     const aiAssistedInput = document.getElementById('email-ai-assisted');
@@ -44,10 +63,10 @@ async function runAiReplySuggestion(ticketId) {
             })
         });
 
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
 
-        if (!response.ok || !result.success) {
-            throw new Error(result.error || 'Antwortvorschlag konnte nicht generiert werden.');
+        if (!response.ok || !result || !result.success) {
+            throw new Error(extractErrorMessage(result, 'Antwortvorschlag konnte nicht generiert werden.'));
         }
 
         const data = result.data || {};
@@ -64,9 +83,8 @@ async function runAiReplySuggestion(ticketId) {
             aiAssistedInput.value = '1';
         }
 
-        if (alertBox && alertText) {
-            alertText.innerHTML = `<strong>KI-Antwortentwurf generiert</strong> (Modell: ${escapeHtml(data.modelUsed || 'Lokal')} in ${data.durationMs || 0}ms). Bitte vor dem Versenden sorgfältig prüfen und anpassen.`;
-            alertBox.style.display = 'block';
+        if (banner) {
+            banner.style.display = 'block';
         }
 
         textarea.focus();
@@ -109,10 +127,10 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
             })
         });
 
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
 
-        if (!response.ok || !result.success) {
-            throw new Error(result.error || 'Zusammenfassung konnte nicht erstellt werden.');
+        if (!response.ok || !result || !result.success) {
+            throw new Error(extractErrorMessage(result, 'Zusammenfassung konnte nicht erstellt werden.'));
         }
 
         const data = result.data || {};
@@ -174,10 +192,10 @@ async function runAiTriage(ticketId) {
             }
         });
 
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
 
-        if (!response.ok || !result.success) {
-            throw new Error(result.error || 'Triage-Empfehlung nicht verfügbar.');
+        if (!response.ok || !result || !result.success) {
+            throw new Error(extractErrorMessage(result, 'Triage-Empfehlung nicht verfügbar.'));
         }
 
         const data = result.data || {};
@@ -245,10 +263,10 @@ async function applyAiTriage(ticketId, version) {
             })
         });
 
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
 
-        if (!response.ok || !result.success) {
-            throw new Error(result.error || 'Klassifikation konnte nicht übernommen werden.');
+        if (!response.ok || !result || !result.success) {
+            throw new Error(extractErrorMessage(result, 'Klassifikation konnte nicht übernommen werden.'));
         }
 
         // Seite neu laden zur Aktualisierung von Badges, Fristen und Audit-Trail
@@ -286,10 +304,10 @@ async function runAiKbDraft(ticketId) {
             }
         });
 
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
 
-        if (!response.ok || !result.success) {
-            throw new Error(result.error || 'Wissensartikel-Entwurf konnte nicht generiert werden.');
+        if (!response.ok || !result || !result.success) {
+            throw new Error(extractErrorMessage(result, 'Wissensartikel-Entwurf konnte nicht generiert werden.'));
         }
 
         const data = result.data || {};
