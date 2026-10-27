@@ -4,7 +4,7 @@
  * @var \App\DTOs\SslSettingsDto $sslSettings
  * @var array<string, mixed>|null $systemHealth
  * @var array<string, mixed>|null $maintenanceStatus
- * @var array<string, \App\DTOs\ModuleStatusInfoDto> $moduleStatuses
+ * @var array<string, \App\DTOs\Module\ModuleStatusInfoDto> $moduleStatuses
  * @var list<array<string, mixed>> $dashboardWidgets
  * @var string $activeTab
  */
