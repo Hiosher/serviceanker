@@ -277,6 +277,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `033_create_cmdb_type_templates.sql` | Dynamische Attribut-Vorlagen für CMDB CI-Typen |
 | `034_add_subtask_templates_to_service_catalog_items.sql` | Ergänzung von `subtask_templates` an Service-Katalog-Vorlagen für automatische Sub-Tasks |
 | `035_create_module_management_and_dual_control.sql` | Tabelle `module_activation_requests` für technisches 4-Augen-Prinzip & Modul-Flags in `system_settings` |
+| `036_ticket_activity_and_user_reads.sql` | Spalten `last_activity_at`, `last_activity_author_name`, `last_activity_is_requester` an `tickets` sowie Tabelle `ticket_user_reads` für Bearbeiter-Ungelesen-Tracking |
 
 ---
 

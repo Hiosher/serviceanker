@@ -111,8 +111,12 @@ class TicketRepository
      */
     public function findByFilter(TicketFilterDto $filter): array
     {
-        $sql = $this->baseTicketSelectSql() . " WHERE 1 = 1";
+        $sql = $this->baseTicketSelectSql($filter->viewerUserId) . " WHERE 1 = 1";
         $params = [];
+
+        if ($filter->viewerUserId !== null) {
+            $params[':viewer_user_id'] = $filter->viewerUserId;
+        }
 
         if ($filter->type !== null) {
             $sql .= " AND t.`type` = :type";
@@ -164,9 +168,31 @@ class TicketRepository
             $params[':q3'] = $q;
         }
 
+        if ($filter->activityFilter === 'needs_attention') {
+            if ($filter->viewerUserId !== null) {
+                $sql .= " AND (t.`last_activity_is_requester` = 1 OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+            } else {
+                $sql .= " AND t.`last_activity_is_requester` = 1";
+            }
+        } elseif ($filter->activityFilter === 'waiting_on_others') {
+            $sql .= " AND t.`status` IN ('pending_customer', 'pending_vendor') AND t.`last_activity_is_requester` = 0";
+        } elseif ($filter->activityFilter === 'unread' && $filter->viewerUserId !== null) {
+            $sql .= " AND (tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+        }
+
         $limit = max(1, min(500, $filter->limit));
         $offset = max(0, $filter->offset);
-        $sql .= " ORDER BY t.`created_at` DESC, t.`id` DESC OFFSET {$offset} ROWS FETCH NEXT {$limit} ROWS ONLY";
+
+        $sortBy = $filter->sortBy ?? 'updated_at';
+        $orderCol = match ($sortBy) {
+            'created_at' => 't.`created_at`',
+            'priority'   => 't.`priority`',
+            'status'     => 't.`status`',
+            default      => 'COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`)',
+        };
+        $sortOrder = strtolower($filter->sortOrder) === 'asc' ? 'ASC' : 'DESC';
+
+        $sql .= " ORDER BY {$orderCol} {$sortOrder}, t.`id` DESC OFFSET {$offset} ROWS FETCH NEXT {$limit} ROWS ONLY";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -413,7 +439,68 @@ class TicketRepository
             ':created_at'  => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
 
-        return (int) $this->pdo->lastInsertId();
+        $insertedId = (int) $this->pdo->lastInsertId();
+
+        $upd = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `updated_at` = :updated_at,
+                `last_activity_at` = :last_activity_at
+            WHERE `id` = :ticket_id
+        ");
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $upd->execute([
+            ':ticket_id'        => $ticketId,
+            ':updated_at'       => $timestamp,
+            ':last_activity_at' => $timestamp,
+        ]);
+
+        return $insertedId;
+    }
+
+    public function recordTicketActivity(
+        int $ticketId,
+        DateTimeImmutable $nowUtc,
+        ?string $authorName = null,
+        bool $isRequester = false
+    ): void {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `updated_at` = :updated_at,
+                `last_activity_at` = :last_activity_at,
+                `last_activity_author_name` = :author_name,
+                `last_activity_is_requester` = :is_requester
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':id'                        => $ticketId,
+            ':updated_at'                => $timestamp,
+            ':last_activity_at'          => $timestamp,
+            ':author_name'               => $authorName,
+            ':is_requester'              => $isRequester ? 1 : 0,
+        ]);
+    }
+
+    public function markTicketReadByUser(int $ticketId, int $userId, DateTimeImmutable $nowUtc): void
+    {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $check = $this->pdo->prepare("SELECT 1 FROM `ticket_user_reads` WHERE `ticket_id` = :t_id AND `user_id` = :u_id LIMIT 1");
+        $check->execute([':t_id' => $ticketId, ':u_id' => $userId]);
+        if ($check->fetchColumn()) {
+            $stmt = $this->pdo->prepare("UPDATE `ticket_user_reads` SET `last_read_at` = :last_read_at WHERE `ticket_id` = :t_id AND `user_id` = :u_id");
+            $stmt->execute([
+                ':last_read_at' => $timestamp,
+                ':t_id'         => $ticketId,
+                ':u_id'         => $userId,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("INSERT INTO `ticket_user_reads` (`ticket_id`, `user_id`, `last_read_at`) VALUES (:t_id, :u_id, :last_read_at)");
+            $stmt->execute([
+                ':t_id'         => $ticketId,
+                ':u_id'         => $userId,
+                ':last_read_at' => $timestamp,
+            ]);
+        }
     }
 
     public function updateCommentEmailId(int $commentId, int $emailId): void
@@ -925,8 +1012,15 @@ class TicketRepository
         return $row ? $this->hydrateTicket($row) : null;
     }
 
-    private function baseTicketSelectSql(): string
+    private function baseTicketSelectSql(?int $viewerUserId = null): string
     {
+        $turSelect = $viewerUserId !== null
+            ? "CASE WHEN tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at` THEN 1 ELSE 0 END AS `has_unread_update`,"
+            : "0 AS `has_unread_update`,";
+        $turJoin = $viewerUserId !== null
+            ? "LEFT JOIN `ticket_user_reads` tur ON tur.`ticket_id` = t.`id` AND tur.`user_id` = :viewer_user_id"
+            : "";
+
         return "
             SELECT
                 t.*,
@@ -939,13 +1033,16 @@ class TicketRepository
                 CASE
                     WHEN ag.`id` IS NOT NULL THEN CONCAT(ag.`first_name`, ' ', ag.`last_name`)
                     ELSE NULL
-                END AS `assigned_agent_name`
+                END AS `assigned_agent_name`,
+                {$turSelect}
+                COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`) AS `effective_last_activity_at`
             FROM `tickets` t
             INNER JOIN `users` req ON req.`id` = t.`requester_id`
             LEFT JOIN `users` ag ON ag.`id` = t.`assigned_agent_id`
             LEFT JOIN `service_catalog_items` sci ON sci.`id` = t.`catalog_item_id`
             LEFT JOIN `sla_profiles` sp ON sp.`id` = t.`sla_profile_id`
             LEFT JOIN `service_centers` sc ON sc.`id` = t.`service_center_id`
+            {$turJoin}
         ";
     }
 
@@ -1077,6 +1174,14 @@ class TicketRepository
             serviceCenterName:   isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
             externalAlarmId:     isset($row['external_alarm_id']) ? (string) $row['external_alarm_id'] : null,
             requesterEmail:      isset($row['requester_email']) ? (string) $row['requester_email'] : null,
+            lastActivityAt:      !empty($row['last_activity_at'])
+                ? new DateTimeImmutable((string) $row['last_activity_at'], $this->utc)
+                : (!empty($row['effective_last_activity_at'])
+                    ? new DateTimeImmutable((string) $row['effective_last_activity_at'], $this->utc)
+                    : (!empty($row['updated_at']) ? new DateTimeImmutable((string) $row['updated_at'], $this->utc) : null)),
+            lastActivityAuthorName: isset($row['last_activity_author_name']) ? (string) $row['last_activity_author_name'] : null,
+            lastActivityIsRequester: !empty($row['last_activity_is_requester']),
+            hasUnreadUpdate:     !empty($row['has_unread_update']),
         );
     }
 

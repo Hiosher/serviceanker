@@ -150,6 +150,11 @@ final readonly class TicketService
                 limit:                   $filter->limit,
                 serviceCenterId:         $filter->serviceCenterId,
                 allowedServiceCenterIds: $allowedCenterIds,
+                offset:                  $filter->offset,
+                sortBy:                  $filter->sortBy,
+                sortOrder:               $filter->sortOrder,
+                activityFilter:          $filter->activityFilter,
+                viewerUserId:            $viewerUserId,
             )
             : new TicketFilterDto(
                 type:                    $filter->type,
@@ -160,6 +165,11 @@ final readonly class TicketService
                 searchQuery:             $filter->searchQuery,
                 limit:                   $filter->limit,
                 serviceCenterId:         $filter->serviceCenterId,
+                offset:                  $filter->offset,
+                sortBy:                  $filter->sortBy,
+                sortOrder:               $filter->sortOrder,
+                activityFilter:          $filter->activityFilter,
+                viewerUserId:            $viewerUserId,
             );
 
         return $this->ticketRepository->findByFilter($effectiveFilter);
@@ -292,6 +302,22 @@ final readonly class TicketService
             $ticketNumber = sprintf('%s-%s-%05d', TicketType::INCIDENT->prefix(), $now->format('Y'), $ticketId);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
+            $requesterName = null;
+            try {
+                $requester = $this->userRepository->findById($dto->requesterId);
+                $requesterName = $requester?->fullName();
+            } catch (Throwable) {}
+
+            try {
+                $this->ticketRepository->recordTicketActivity(
+                    ticketId:    $ticketId,
+                    nowUtc:      $now,
+                    authorName:  $requesterName,
+                    isRequester: true,
+                );
+                $this->ticketRepository->markTicketReadByUser($ticketId, $dto->requesterId, $now);
+            } catch (Throwable) {}
+
             if ($dto->attachment !== null && !$dto->attachment->isEmptyUpload()) {
                 $storedAttachment = $this->attachmentService->storeUploadedAttachment(
                     ticketId:         $ticketId,
@@ -408,6 +434,22 @@ final readonly class TicketService
 
             $ticketNumber = sprintf('%s-%s-%05d', TicketType::SERVICE_REQUEST->prefix(), $now->format('Y'), $ticketId);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+
+            $requesterName = null;
+            try {
+                $requester = $this->userRepository->findById($dto->requesterId);
+                $requesterName = $requester?->fullName();
+            } catch (Throwable) {}
+
+            try {
+                $this->ticketRepository->recordTicketActivity(
+                    ticketId:    $ticketId,
+                    nowUtc:      $now,
+                    authorName:  $requesterName,
+                    isRequester: true,
+                );
+                $this->ticketRepository->markTicketReadByUser($ticketId, $dto->requesterId, $now);
+            } catch (Throwable) {}
 
             if ($dto->attachment !== null && !$dto->attachment->isEmptyUpload()) {
                 $storedAttachment = $this->attachmentService->storeUploadedAttachment(
@@ -560,6 +602,23 @@ final readonly class TicketService
                     nowUtc:     $now,
                 );
             }
+
+            $actorName = null;
+            try {
+                $actorUser = $this->userRepository->findById($dto->actorUserId);
+                $actorName = $actorUser?->fullName();
+            } catch (Throwable) {}
+
+            $isRequesterAction = ($dto->actorUserId === $ticket->requesterId);
+            try {
+                $this->ticketRepository->recordTicketActivity(
+                    ticketId:    $ticket->id,
+                    nowUtc:      $now,
+                    authorName:  $actorName,
+                    isRequester: $isRequesterAction,
+                );
+                $this->ticketRepository->markTicketReadByUser($ticket->id, $dto->actorUserId, $now);
+            } catch (Throwable) {}
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->actorUserId,
@@ -811,6 +870,22 @@ final readonly class TicketService
                 $this->ticketRepository->markFirstResponded($ticket->id, $now);
             }
 
+            $actorName = null;
+            try {
+                $actorUser = $this->userRepository->findById($dto->actorUserId);
+                $actorName = $actorUser?->fullName();
+            } catch (Throwable) {}
+
+            try {
+                $this->ticketRepository->recordTicketActivity(
+                    ticketId:    $ticket->id,
+                    nowUtc:      $now,
+                    authorName:  $actorName,
+                    isRequester: false,
+                );
+                $this->ticketRepository->markTicketReadByUser($ticket->id, $dto->actorUserId, $now);
+            } catch (Throwable) {}
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->actorUserId,
                 entityType:  'ticket',
@@ -923,6 +998,32 @@ final readonly class TicketService
                 );
                 $autoResumed = true;
             }
+
+            $isStaffAuthor = $dto->authorRole->isStaff();
+            $isRequesterAction = !$isStaffAuthor || $dto->isEmail || ($dto->authorId === $ticket->requesterId);
+            $authorName = null;
+            if ($dto->authorId > 0) {
+                try {
+                    $authorUser = $this->userRepository->findById($dto->authorId);
+                    $authorName = $authorUser?->fullName();
+                } catch (Throwable) {}
+            }
+            if ($authorName === null) {
+                $authorName = $isRequesterAction ? $ticket->requesterName : 'Support-Team';
+            }
+
+            try {
+                $this->ticketRepository->recordTicketActivity(
+                    ticketId:    $ticket->id,
+                    nowUtc:      $now,
+                    authorName:  $authorName,
+                    isRequester: $isRequesterAction,
+                );
+
+                if ($dto->authorId > 0) {
+                    $this->ticketRepository->markTicketReadByUser($ticket->id, $dto->authorId, $now);
+                }
+            } catch (Throwable) {}
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->authorId,
@@ -1288,6 +1389,17 @@ final readonly class TicketService
         }
 
         return $candidateId;
+    }
+
+    /**
+     * Markiert ein Ticket für den angegebenen Benutzer atomar als gelesen.
+     */
+    public function markTicketRead(int $ticketId, int $userId): void
+    {
+        if ($ticketId <= 0 || $userId <= 0) {
+            return;
+        }
+        $this->ticketRepository->markTicketReadByUser($ticketId, $userId, $this->clock->now());
     }
 }
 

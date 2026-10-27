@@ -84,6 +84,10 @@ final readonly class TicketController
                 : $this->serviceCenterService->getCentersForUser($userId);
         }
 
+        $activityFilterRaw = trim((string) $request->input('activity', ''));
+        $sortByRaw         = trim((string) $request->input('sort_by', 'updated_at'));
+        $sortOrderRaw      = trim((string) $request->input('sort_order', 'desc'));
+
         $filter = new TicketFilterDto(
             type:            $typeRaw !== '' ? TicketType::tryFrom($typeRaw) : null,
             status:          $statusRaw !== '' ? TicketStatus::tryFrom($statusRaw) : null,
@@ -91,6 +95,10 @@ final readonly class TicketController
             searchQuery:     $searchQuery !== '' ? $searchQuery : null,
             limit:           100,
             serviceCenterId: $selectedCenterId,
+            sortBy:          $sortByRaw !== '' ? $sortByRaw : 'updated_at',
+            sortOrder:       $sortOrderRaw === 'asc' ? 'asc' : 'desc',
+            activityFilter:  $activityFilterRaw !== '' ? $activityFilterRaw : null,
+            viewerUserId:    $userId > 0 ? $userId : null,
         );
 
         $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll);
@@ -330,6 +338,9 @@ final readonly class TicketController
 
         try {
             $details = $this->ticketService->getTicketDetailsForUser($ticketId, $userId, $role, $canViewAll);
+            if ($userId > 0) {
+                $this->ticketService->markTicketRead($ticketId, $userId);
+            }
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
         } catch (AuthorizationException $e) {

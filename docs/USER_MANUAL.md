@@ -204,12 +204,19 @@ Unter **IRM → Zugriffsantrag** (`/irm/access-requests`):
 
 ## 3. Für Bearbeiter & Support-Teams (Agents & Teamleads)
 
-### 3.1 Ticket-Warteschlangen & Arbeitsvorrat
-In der Ticket-Übersicht (`/tickets`) stehen spezialisierte Filter zur Verfügung:
-* **Meine offenen Tickets:** Alle Ihnen persönlich zugewiesenen Tickets.
-* **Meine Gruppen:** Tickets in Ihren Fachgruppen, die noch keinem Bearbeiter zugewiesen sind.
-* **Dringend / SLA-Gefahr:** Tickets, deren SLA-Reaktions- oder Lösungszeit bald abläuft.
-* **Filter:** Filtern Sie nach Status, Priorität (P1–P4), Service-Center oder Ticket-Typ.
+### 3.1 Ticket-Warteschlangen, Aktivitätstracking & Arbeitsvorrat
+In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transparenz über aktuelle Aktivitäten und ausstehende Rückmeldungen:
+* **Standardsortierung nach letzter Aktivität (`updated_at`):** Tickets mit kürzlichen Änderungen, neuen Kundenantworten oder internen Updates stehen automatisch ganz oben.
+* **Aktivitäts-Schnellfilter:**
+  * **Alle Tickets:** Gesamter Arbeitsvorrat Ihres Service-Centers.
+  * **Aktion erforderlich:** Hebt alle Tickets hervor, bei denen eine neue Kundenrückmeldung eingegangen ist oder ungelesene Änderungen vorliegen.
+  * **Warten auf Rückmeldung:** Zeigt Tickets im Status *„Warten auf Kunde“* oder *„Warten auf Drittanbieter“*, bei denen der Ball noch beim Anfragenden liegt.
+  * **Ungelesen:** Filtert auf Vorgänge mit seit Ihrem letzten Aufruf ungesehenen Updates.
+* **Visuelle Antwort- & Ungelesen-Indikatoren:**
+  * **Blauer Punkt:** Kennzeichnet Tickets mit neuen, von Ihnen noch nicht geöffneten Aktivitäten.
+  * **Badge `Kundenantwort`:** Signalisiert sofort, dass der Melder auf eine Rückfrage geantwortet hat – ideal, um aus mehreren pausierten Tickets sofort diejenigen mit neuem Klärungsstand zu erfassen.
+  * **Badge `Warten auf Antwort`:** Signalisiert, dass das Ticket auf die Zuarbeit des Melders wartet.
+* **Erweiterte Filter:** Filtern Sie nach Status, Priorität (P1–P4), Service-Center, Typ sowie Sortierung nach Erstelldatum oder Priorität.
 
 ### 3.2 Ticket übernehmen & Zuweisung steuern
 * **Ticket übernehmen:** In der fixen Schnellaktions-Fußzeile am unteren Bildschirmrand genügt ein Klick auf **„Mir zuweisen“**. Das Ticket wird sofort atomar auf Ihr Benutzerkonto gebucht.

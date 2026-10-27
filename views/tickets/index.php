@@ -108,12 +108,59 @@ $selectedCenterId = $selectedCenterId ?? null;
                    placeholder="Suchbegriff oder Nummer...">
         </div>
 
+        <div class="form-group">
+            <label for="filter-sort">Sortierung</label>
+            <select id="filter-sort" name="sort_by" class="form-control">
+                <option value="updated_at" <?= ($filter->sortBy ?? 'updated_at') === 'updated_at' ? 'selected' : '' ?>>Zuletzt aktualisiert</option>
+                <option value="created_at" <?= ($filter->sortBy ?? '') === 'created_at' ? 'selected' : '' ?>>Erstelldatum</option>
+                <option value="priority" <?= ($filter->sortBy ?? '') === 'priority' ? 'selected' : '' ?>>Priorität</option>
+            </select>
+        </div>
+
+        <?php if (!empty($filter->activityFilter)): ?>
+            <input type="hidden" name="activity" value="<?= e($filter->activityFilter) ?>">
+        <?php endif; ?>
+
         <div class="filter-actions">
             <button type="submit" class="btn btn-primary">Filtern</button>
             <a href="/tickets" class="btn btn-outline">Zurücksetzen</a>
         </div>
     </form>
 </section>
+
+<?php
+$currentParams = [];
+if (!empty($selectedCenterId)) $currentParams['center_id'] = $selectedCenterId;
+if (!empty($filter->type)) $currentParams['type'] = $filter->type->value;
+if (!empty($filter->status)) $currentParams['status'] = $filter->status->value;
+if (!empty($filter->priority)) $currentParams['priority'] = $filter->priority->value;
+if (!empty($filter->searchQuery)) $currentParams['q'] = $filter->searchQuery;
+if (!empty($filter->sortBy)) $currentParams['sort_by'] = $filter->sortBy;
+if (!empty($filter->sortOrder)) $currentParams['sort_order'] = $filter->sortOrder;
+?>
+
+<div class="activity-quick-filters mb-md" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+    <span class="text-muted" style="font-size:0.85rem;font-weight:600;margin-right:0.25rem;">Ansicht:</span>
+    <a href="/tickets<?= !empty($currentParams) ? '?' . http_build_query($currentParams) : '' ?>" 
+       class="btn btn-sm <?= empty($filter->activityFilter) ? 'btn-primary' : 'btn-outline' ?>">
+        Alle Tickets
+    </a>
+    <a href="/tickets?<?= http_build_query(array_merge($currentParams, ['activity' => 'needs_attention'])) ?>" 
+       class="btn btn-sm <?= $filter->activityFilter === 'needs_attention' ? 'btn-primary' : 'btn-outline' ?>"
+       title="Tickets mit neuen Antworten oder ungelesenen Aktivitäten">
+        <?= \App\Core\IconHelper::render('zap', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?>Aktion erforderlich
+    </a>
+    <a href="/tickets?<?= http_build_query(array_merge($currentParams, ['activity' => 'waiting_on_others'])) ?>" 
+       class="btn btn-sm <?= $filter->activityFilter === 'waiting_on_others' ? 'btn-primary' : 'btn-outline' ?>"
+       title="Tickets im Status Warten auf... ohne neue Kundenantwort">
+        <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?>Warten auf Rückmeldung
+    </a>
+    <a href="/tickets?<?= http_build_query(array_merge($currentParams, ['activity' => 'unread'])) ?>" 
+       class="btn btn-sm <?= $filter->activityFilter === 'unread' ? 'btn-primary' : 'btn-outline' ?>"
+       title="Vom Bearbeiter noch ungelesene Änderungen">
+        <?= \App\Core\IconHelper::render('inbox', ['style' => 'width:13px;height:13px;vertical-align:-2px;margin-right:4px;']) ?>Ungelesen
+    </a>
+</div>
 
 <section class="card">
     <div class="card-header flex-between">
@@ -129,11 +176,11 @@ $selectedCenterId = $selectedCenterId ?? null;
                     <th>Typ</th>
                     <th>Betreff &amp; Kategorie</th>
                     <th>Priorität</th>
-                    <th>Status</th>
+                    <th>Status &amp; Aktivität</th>
                     <th>Frist</th>
                     <th>Melder</th>
                     <th>Bearbeiter</th>
-                    <th>Erstellt</th>
+                    <th>Aktualisiert</th>
                     <th>Aktion</th>
                 </tr>
             </thead>
@@ -146,11 +193,16 @@ $selectedCenterId = $selectedCenterId ?? null;
                     </tr>
                 <?php else: ?>
                     <?php foreach ($tickets as $ticket): ?>
-                        <tr>
+                        <tr class="<?= $ticket->hasUnreadUpdate ? 'ticket-row-unread' : '' ?>" style="<?= $ticket->hasUnreadUpdate ? 'background-color:rgba(2,132,199,0.03);' : '' ?>">
                             <td class="text-mono">
-                                <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
-                                    <strong><?= e($ticket->ticketNumber) ?></strong>
-                                </a>
+                                <div style="display:flex;align-items:center;gap:6px;">
+                                    <?php if ($ticket->hasUnreadUpdate): ?>
+                                        <span class="unread-dot" title="Ungelesene neue Aktivität" style="width:8px;height:8px;border-radius:50%;background:#0284c7;display:inline-block;flex-shrink:0;"></span>
+                                    <?php endif; ?>
+                                    <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
+                                        <strong><?= e($ticket->ticketNumber) ?></strong>
+                                    </a>
+                                </div>
                             </td>
                             <td>
                                 <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;" title="Zuständiges Service-Center">
@@ -163,7 +215,7 @@ $selectedCenterId = $selectedCenterId ?? null;
                                 </span>
                             </td>
                             <td>
-                                <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-title-link">
+                                <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-title-link" style="<?= $ticket->hasUnreadUpdate ? 'font-weight:600;' : '' ?>">
                                     <?= e($ticket->title) ?>
                                 </a>
                                 <div class="text-muted" style="font-size:0.78rem;">
@@ -180,6 +232,19 @@ $selectedCenterId = $selectedCenterId ?? null;
                             </td>
                             <td>
                                 <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
+                                <?php if ($ticket->hasCustomerResponse()): ?>
+                                    <div style="margin-top:4px;">
+                                        <span class="badge badge-success" style="font-size:0.70rem;letter-spacing:0.02em;" title="Letzte Rückmeldung vom Melder oder extern per E-Mail">
+                                            <?= \App\Core\IconHelper::render('check', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?>Kundenantwort
+                                        </span>
+                                    </div>
+                                <?php elseif ($ticket->isWaitingForResponse()): ?>
+                                    <div style="margin-top:4px;">
+                                        <span class="badge badge-warning" style="font-size:0.70rem;letter-spacing:0.02em;" title="Warten auf Rückmeldung des Melders">
+                                            <?= \App\Core\IconHelper::render('hourglass', ['style' => 'width:11px;height:11px;vertical-align:-1px;margin-right:2px;']) ?>Warten auf Antwort
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td class="text-mono" style="font-size:0.78rem;">
                                 <?php if ($ticket->slaBreachedAt !== null): ?>
@@ -201,7 +266,18 @@ $selectedCenterId = $selectedCenterId ?? null;
                                 <?php endif; ?>
                             </td>
                             <td><?= e($ticket->assignedAgentName ?? '– Offen –') ?></td>
-                            <td class="text-mono"><?= e(\App\Core\View::formatLocal($ticket->createdAt, 'd.m.Y H:i')) ?></td>
+                            <td class="text-mono" style="font-size:0.78rem;">
+                                <div><?= e(\App\Core\View::formatLocal($ticket->effectiveLastActivityAt(), 'd.m.Y H:i')) ?></div>
+                                <?php if ($ticket->lastActivityAuthorName !== null): ?>
+                                    <div class="text-muted" style="font-size:0.72rem;">
+                                        <?= $ticket->lastActivityIsRequester ? 'Melder' : 'Support' ?>: <?= e($ticket->lastActivityAuthorName) ?>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="text-muted" style="font-size:0.72rem;">
+                                        Erstellt: <?= e(\App\Core\View::formatLocal($ticket->createdAt, 'd.m.Y')) ?>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm">Öffnen</a>
                             </td>

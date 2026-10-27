@@ -54,7 +54,26 @@ final readonly class Ticket
         public ?string $serviceCenterName = null,
         public ?string $externalAlarmId = null,
         public ?string $requesterEmail = null,
+        public ?DateTimeImmutable $lastActivityAt = null,
+        public ?string $lastActivityAuthorName = null,
+        public bool $lastActivityIsRequester = false,
+        public bool $hasUnreadUpdate = false,
     ) {}
+
+    public function effectiveLastActivityAt(): DateTimeImmutable
+    {
+        return $this->lastActivityAt ?? $this->updatedAt;
+    }
+
+    public function hasCustomerResponse(): bool
+    {
+        return $this->lastActivityIsRequester && $this->status->isOpen();
+    }
+
+    public function isWaitingForResponse(): bool
+    {
+        return $this->isSlaPaused() && !$this->lastActivityIsRequester;
+    }
 
     public function isIncident(): bool
     {

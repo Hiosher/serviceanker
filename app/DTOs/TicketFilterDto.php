@@ -21,5 +21,9 @@ final readonly class TicketFilterDto
         /** @var list<int>|null */
         public ?array $allowedServiceCenterIds = null,
         public int $offset = 0,
+        public ?string $sortBy = 'updated_at',
+        public string $sortOrder = 'desc',
+        public ?string $activityFilter = null,
+        public ?int $viewerUserId = null,
     ) {}
 }
