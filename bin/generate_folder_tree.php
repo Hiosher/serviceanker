@@ -1,0 +1,298 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * ServiceAnker – FolderTree Generator
+ *
+ * Generiert die vollständige, strukturierte und annotierte Verzeichnis- und
+ * Dateistruktur des Repositories in docs/FolderTree.md.
+ *
+ * Verwendung:
+ *   php bin/generate_folder_tree.php          # Aktualisiert docs/FolderTree.md
+ *   php bin/generate_folder_tree.php --check  # Prüft, ob docs/FolderTree.md aktuell ist (Exit 0 oder 1)
+ *   php bin/generate_folder_tree.php --print  # Gibt den generierten Baum auf stdout aus
+ */
+
+final class FolderTreeGenerator
+{
+    private string $rootDir;
+    private string $targetFile;
+
+    /**
+     * @var array<string, string> Semantische Beschreibungen für Verzeichnisse und wichtige Dateien
+     */
+    private array $annotations = [
+        '' => 'Repository-Root',
+        '.agents' => 'Regeln und Definitionen für KI-Coding-Agenten',
+        '.agents/rules' => 'Verbindliche Richtlinien für LLM-Agenten',
+        '.dockerignore' => 'Ausschlussregeln für Docker-Build-Kontexte',
+        '.env.example' => 'Vorlage für Umgebungsvariablen (im Git)',
+        '.gitattributes' => 'Git-Attribute (Line-Endings, Diff-Verhalten)',
+        '.githooks' => 'Automatisierte Git-Hooks (Pre-Commit-Validierung)',
+        '.githooks/pre-commit' => 'Pre-Commit-Hook: Prüft und synchronisiert Dokumentation',
+        '.github' => 'GitHub-Workflows und CI/CD-Pipelines',
+        '.github/workflows' => 'CI-Automatisierungen (Testing, Doku-Prüfung)',
+        '.gitignore' => 'Ausschlussregeln für Git (Secrets, Runtime-Logs)',
+        'AGENTS.md' => 'Richtlinien für KI-Agenten & Entwickler',
+        'Dockerfile' => 'Multi-Stage Container-Build (PHP 8.4, Apache, Extensions)',
+        'GEMINI.md' => 'Projekt- und Architekturregeln (Gemini & Antigravity)',
+        'README.md' => 'Projektüberblick & Schnellstartanleitung',
+        'deploy.bat' => 'Deployment-Hilfsskript für Windows-Umgebungen',
+        'deploy.ps1' => 'PowerShell-basiertes Deployment-Skript',
+        'deploy.sh' => 'Produktions-Deployment-Skript für Linux/Unix',
+        'docker-compose.yml' => 'Lokale Entwicklungsumgebung (App, MySQL 8.4, Mailpit)',
+        'docker-compose.prod.yml' => 'Produktions-Compose-Setup mit Härtung',
+
+        'app' => 'Gesamter PHP-Anwendungscode (Namespace: App\\)',
+        'app/Config' => 'Konfigurationsdateien (App, Datenbank, Routen)',
+        'app/Config/app.php' => 'App-Name, Zeitzone, Debug-Flags',
+        'app/Config/database.php' => 'PDO-Datenbankkonfiguration aus .env',
+        'app/Config/routes.php' => 'Zentrale Definition aller HTTP- & API-Routen',
+        'app/Controllers' => 'Controller (Request-Handling, Service-Aufrufe, HTML/JSON)',
+        'app/Controllers/Admin' => 'Admin-spezifische Controller für Systemverwaltung',
+        'app/Controllers/Api' => 'API- & Fetch-Endpunkte (JSON-Responses)',
+        'app/Controllers/Irm' => 'Identity & Role Management (IRM) Controller',
+        'app/Core' => 'Mini-Framework / Infrastruktur (Container, Router, View, DB)',
+        'app/DTOs' => 'Typisierte Datentransferobjekte (readonly classes)',
+        'app/Enums' => 'PHP 8.2+ Native Backed Enums (Domänenzustände)',
+        'app/Events' => 'Event-Klassen für Observer-Pattern',
+        'app/Events/Contracts' => 'Event-Interfaces',
+        'app/Events/Listeners' => 'Synchrone & asynchrone Event-Listener',
+        'app/Exceptions' => 'Domänenspezifische Fehlerklassen',
+        'app/Middleware' => 'HTTP-Middleware (Auth, Csrf, Rbac, Maintenance)',
+        'app/Models' => 'Fachdatenobjekte & Entitäten (kein SQL, kein PDO)',
+        'app/Repositories' => 'PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)',
+        'app/Services' => 'ITIL-Geschäftslogik & Transaktionshoheit (Services)',
+        'app/Services/Contracts' => 'Service-Interfaces & Verträge',
+        'app/Services/ImportExport' => 'Domänen-spezifische Import/Export-Handler',
+        'app/Services/Llm' => 'LLM-Clients & KI-Integration (Ollama)',
+
+        'bin' => 'Wartungs-, Test- & Dokumentationsskripte',
+        'bin/generate_folder_tree.php' => 'Automatisierter FolderTree-Generator',
+        'bin/install-hooks.sh' => 'Aktiviert Git-Pre-Commit-Hooks lokal',
+        'bin/test.php' => 'CLI-Test-Runner für PHP-Unit-Tests',
+        'bin/verify_docs.php' => 'Documentation-as-Code Integritätsprüfer',
+        'bin/worker.php' => 'Hintergrund-Worker für asynchrone Tasks',
+
+        'cli' => 'Konsolenskripte & Cronjob-Worker (CLI-Ausführung)',
+        'cli/migrate.php' => 'Führt neue SQL-Migrationen transaktional aus',
+        'cli/seed.php' => 'Spielt Basis-Rollen und Test-User ein',
+
+        'database' => 'Datenbank-Versionierung & Seeds',
+        'database/migrations' => 'Chronologisch nummerierte SQL-Migrationen',
+        'database/seeds' => 'Initiale Stammdaten & Entwicklungs-Testdaten',
+
+        'docker' => 'Docker-Konfigurationen (Nginx, PHP, MariaDB)',
+
+        'docs' => 'Projektdokumentation im Repository',
+        'docs/ADMIN_MANUAL.md' => 'Administrator-Handbuch für Betrieb & Konfiguration',
+        'docs/FolderTree.md' => 'Automatisierte Projekt- und Verzeichnisstruktur',
+        'docs/TECHNICAL_DOCUMENTATION.md' => 'Technische Gesamtdokumentation (Master-Referenz)',
+        'docs/USER_MANUAL.md' => 'Benutzer-Handbuch für Endanwender, Bearbeiter & Genehmigende',
+        'docs/ai_guidelines.md' => 'KI- & LLM-Governance-Leitplanken',
+        'docs/architecture_decisions.md' => 'Architecture Decision Records (ADRs)',
+        'docs/features' => 'Modulare Feature-Spezifikationen (F-001 bis F-028)',
+        'docs/gui_guidelines.md' => 'GUI Design- & Gestaltungsrichtlinien',
+        'docs/hardening.md' => 'Sicherheits- & Produktionshärtungsleitfaden',
+        'docs/roadmap.md' => 'Produkt-Roadmap & Status geplanter Features',
+        'docs/specifications_v3.md' => 'Historische V3-Basis-Spezifikation',
+
+        'public' => 'DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)',
+        'public/.htaccess' => 'Apache URL-Rewriting auf index.php',
+        'public/index.php' => 'Front-Controller (Einstiegspunkt für HTTP-Requests)',
+        'public/assets' => 'Statische Web-Assets (CSS, JS, Icons)',
+
+        'storage' => 'Dateispeicher (außerhalb des Document Roots)',
+        'storage/attachments' => 'Sichere Ticket-Dateianhänge (nicht öffentlich)',
+        'storage/exports' => 'Temporäre CSV/PDF-Exporte',
+        'storage/logs' => 'Applikations- & Cronjob-Logs',
+
+        'tests' => 'Automatisierte Tests',
+        'tests/Unit' => 'Unit-Tests für ITIL-Logik & Dokumentationsintegrität',
+
+        'views' => 'Serverseitige HTML-Templates (PHP Views)',
+        'views/admin' => 'Admin-Oberflächen & Verwaltungstemplates',
+        'views/layouts' => 'Basis-Layouts (App, Guest, Portal)',
+        'views/partials' => 'Wiederverwendbare UI-Komponenten & Partials',
+    ];
+
+    /**
+     * @var list<string> Auszuschließende Verzeichnisse oder Dateinamen
+     */
+    private array $ignoredNames = [
+        '.git',
+        '.env', // Enthält Secrets
+        '.vscode',
+        'var',
+        'storage_nobody',
+        'vendor',
+        'node_modules',
+    ];
+
+    public function __construct(string $rootDir)
+    {
+        $this->rootDir = rtrim($rootDir, '/');
+        $this->targetFile = $this->rootDir . '/docs/FolderTree.md';
+    }
+
+    public function generate(): string
+    {
+        $lines = [];
+        $lines[] = '# ServiceAnker – Projekt- und Verzeichnisstruktur (FolderTree)';
+        $lines[] = '';
+        $lines[] = '> [!NOTE] Automatisch generierte Dokumentation';
+        $lines[] = '> Diese Datei bildet die vollständige Verzeichnis- und Dateistruktur des Repositories ab.';
+        $lines[] = '> Sie wird automatisiert über `php bin/generate_folder_tree.php` gepflegt und über `php bin/verify_docs.php` sowie Pre-Commit-Hooks auf Konsistenz geprüft.';
+        $lines[] = '';
+        $lines[] = '```text';
+        $lines[] = 'serviceanker/                       # Repository-Root';
+        $lines[] = '│';
+
+        $treeLines = $this->scanDirectory($this->rootDir, '');
+        foreach ($treeLines as $treeLine) {
+            $lines[] = $treeLine;
+        }
+
+        $lines[] = '```';
+        $lines[] = '';
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function scanDirectory(string $dir, string $prefix): array
+    {
+        $entries = scandir($dir);
+        if ($entries === false) {
+            return [];
+        }
+
+        $items = [];
+        $relParent = trim(substr($dir, strlen($this->rootDir)), '/');
+        $isStorageSubdir = ($relParent === 'storage' || str_starts_with($relParent, 'storage/'));
+
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            if (in_array($entry, $this->ignoredNames, true)) {
+                continue;
+            }
+
+            // In storage nur Verzeichnisse und .gitkeep auflisten, keine Runtime-Logs/Locks/Uploads
+            if ($isStorageSubdir && !is_dir($dir . '/' . $entry) && $entry !== '.gitkeep') {
+                continue;
+            }
+
+            $items[] = $entry;
+        }
+
+        // Natürliche Sortierung (Ordner und Dateien harmonisch alphabetisch)
+        natcasesort($items);
+
+        $result = [];
+        $count = count($items);
+        $idx = 0;
+
+        foreach ($items as $item) {
+            $idx++;
+            $isLast = ($idx === $count);
+            $fullPath = $dir . '/' . $item;
+            $relPath = trim(substr($fullPath, strlen($this->rootDir)), '/');
+            $isDir = is_dir($fullPath);
+
+            $connector = $isLast ? '└── ' : '├── ';
+            $subPrefix = $isLast ? '    ' : '│   ';
+
+            $itemDisplay = $item . ($isDir ? '/' : '');
+            $rawLine = $prefix . $connector . $itemDisplay;
+
+            // Annotation anfügen falls vorhanden
+            $comment = $this->annotations[$relPath] ?? null;
+            if ($comment !== null) {
+                $rawLine = $this->padWithComment($rawLine, $comment);
+            }
+
+            $result[] = $rawLine;
+
+            if ($isDir) {
+                $subLines = $this->scanDirectory($fullPath, $prefix . $subPrefix);
+                foreach ($subLines as $subLine) {
+                    $result[] = $subLine;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    private function padWithComment(string $line, string $comment): string
+    {
+        // Visuelle Zeichenbreite für UTF-8 berechnen
+        $charCount = preg_match_all('/./u', $line);
+        if ($charCount === false) {
+            $charCount = strlen($line);
+        }
+
+        $targetCol = 44;
+        $padding = max(2, $targetCol - $charCount);
+
+        return $line . str_repeat(' ', $padding) . '# ' . $comment;
+    }
+
+    public function write(): bool
+    {
+        $content = $this->generate();
+        return file_put_contents($this->targetFile, $content) !== false;
+    }
+
+    public function isUpToDate(): bool
+    {
+        if (!file_exists($this->targetFile)) {
+            return false;
+        }
+
+        $current = (string) file_get_contents($this->targetFile);
+        $generated = $this->generate();
+
+        // Normalisiere Zeilenenden für verlässlichen Vergleich
+        $normalize = static fn(string $s) => str_replace("\r\n", "\n", trim($s));
+
+        return $normalize($current) === $normalize($generated);
+    }
+}
+
+// CLI Execution
+if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '')) {
+    $rootDir = dirname(__DIR__);
+    $generator = new FolderTreeGenerator($rootDir);
+
+    $action = $argv[1] ?? '--write';
+
+    if ($action === '--check') {
+        if ($generator->isUpToDate()) {
+            echo "[OK] docs/FolderTree.md ist auf dem neuesten Stand." . PHP_EOL;
+            exit(0);
+        } else {
+            echo "[FAIL] docs/FolderTree.md ist veraltet! Führe 'php bin/generate_folder_tree.php' aus." . PHP_EOL;
+            exit(1);
+        }
+    }
+
+    if ($action === '--print') {
+        echo $generator->generate();
+        exit(0);
+    }
+
+    // Default: Schreiben
+    if ($generator->write()) {
+        echo "[OK] docs/FolderTree.md wurde erfolgreich aktualisiert!" . PHP_EOL;
+        exit(0);
+    } else {
+        echo "[FAIL] Fehler beim Schreiben von docs/FolderTree.md!" . PHP_EOL;
+        exit(1);
+    }
+}

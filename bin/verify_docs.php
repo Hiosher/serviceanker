@@ -18,6 +18,7 @@ declare(strict_types=1);
  * 6. Existenz & vollständige Erfassung aller Admin-Controller in docs/ADMIN_MANUAL.md
  * 7. Existenz & vollständige Erfassung aller Fach-Controller in docs/USER_MANUAL.md
  * 8. Vollständige Erfassung aller Feature-Spezifikationen (docs/features/*.md) in docs/roadmap.md
+ * 9. Konsistenz & Aktualität der Verzeichnisstruktur (docs/FolderTree.md) via bin/generate_folder_tree.php
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -208,6 +209,21 @@ if (!file_exists($roadmapPath)) {
         echo "[OK] Roadmap vorhanden (" . number_format(strlen($roadmapContent), 0, ',', '.') . " Bytes) und alle {$featureCount} Feature-Spezifikationen sind in docs/roadmap.md erfasst." . PHP_EOL;
         $checksPassed++;
     }
+}
+
+// 9. Prüfe Projekt- und Verzeichnisstruktur (docs/FolderTree.md)
+$treePath = $rootDir . '/docs/FolderTree.md';
+require_once __DIR__ . '/generate_folder_tree.php';
+$treeGenerator = new FolderTreeGenerator($rootDir);
+
+if (!file_exists($treePath)) {
+    $errors[] = "docs/FolderTree.md wurde nicht gefunden! Bitte führen Sie 'php bin/generate_folder_tree.php' aus.";
+} elseif (!$treeGenerator->isUpToDate()) {
+    $errors[] = "docs/FolderTree.md ist nicht aktuell! Bitte führen Sie 'php bin/generate_folder_tree.php' aus.";
+} else {
+    $treeSize = filesize($treePath) ?: 0;
+    echo "[OK] Verzeichnisstruktur (docs/FolderTree.md) vorhanden (" . number_format($treeSize, 0, ',', '.') . " Bytes) und auf dem neuesten Stand." . PHP_EOL;
+    $checksPassed++;
 }
 
 echo PHP_EOL;

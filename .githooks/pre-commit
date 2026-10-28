@@ -10,14 +10,21 @@ echo "==> [Pre-Commit] Überprüfe Dokumentations-Integrität..."
 CHANGED_FILES=$(git diff --cached --name-only)
 
 # Wenn relevante Code-Bereiche geändert wurden, führe die vollständige Integritätsprüfung aus
-if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|\.env\.example)'; then
-    echo "==> Änderungen an App-, Datenbank- oder CLI-Dateien erkannt."
+if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|bin/|\.env\.example)'; then
+    echo "==> Relevante Änderungen erkannt. Synchronisiere ggf. FolderTree..."
     
+    # Prüfe und aktualisiere docs/FolderTree.md automatisch
+    if ! php bin/generate_folder_tree.php --check >/dev/null 2>&1; then
+        echo "==> Aktualisiere docs/FolderTree.md automatisch..."
+        php bin/generate_folder_tree.php
+        git add docs/FolderTree.md
+    fi
+
     if ! php bin/verify_docs.php; then
         echo ""
         echo "=========================================================================="
-        echo " [ABBRUCH] Commit verweigert: Die technische Dokumentation ist nicht synchron!"
-        echo " Bitte aktualisieren Sie docs/TECHNICAL_DOCUMENTATION.md entsprechend."
+        echo " [ABBRUCH] Commit verweigert: Die Dokumentation ist nicht synchron!"
+        echo " Bitte aktualisieren Sie die Dokumente gemäß Prüfprotokoll."
         echo "=========================================================================="
         exit 1
     fi

@@ -13,12 +13,15 @@ Bei jeder Änderung an Code- oder Konfigurationsdateien in ServiceAnker gilt:
 2. **Feature-Erfassung & Roadmap-Pflicht:**
    Jedes neue funktionale Feature **muss** vorab anhand der Vorlage `docs/features/_template.md` unter `docs/features/XXX-feature-name.md` konzipiert und sofort in `docs/roadmap.md` registriert werden (nach Fertigstellung als `✅ Abgeschlossen`).
 
-3. **Automatisierte Verifikation:**
+3. **Verzeichnisstruktur-Synchronisation:**
+   Bei neuen oder gelöschten Dateien/Verzeichnissen muss `docs/FolderTree.md` über `php bin/generate_folder_tree.php` aktualisiert werden.
+
+4. **Automatisierte Verifikation:**
    Führe vor Beendigung der Arbeit den Verifikations-Befehl aus:
    ```bash
    php bin/verify_docs.php
    ```
-   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller sowie Feature-Dokumente in der Roadmap erfasst sind.
+   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente sowie die Verzeichnisstruktur synchronisiert sind.
 
-4. **Akzeptanzkriterium:**
+5. **Akzeptanzkriterium:**
    Der Task ist erst abgeschlossen, wenn `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG]` terminiert.

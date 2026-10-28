@@ -626,11 +626,16 @@ Die technische Dokumentation ist integraler Bestandteil des Quellcodes (**Docume
 > Bei jeder Code-Änderung an Controllern, Services, Repositories, Modellen, Migrationen, CLI-Skripten oder Umgebungsvariablen **muss** die vorliegende Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`) im selben Commit bzw. Turn aktualisiert werden!
 
 #### Automatisierte Verifikation der Dokumentationsintegrität
-Das Skript `bin/verify_docs.php` prüft automatisiert, ob alle Klassen, CLI-Worker, Migrationen und Konfigurationsparameter in der Dokumentation erfasst sind:
+Das Skript `bin/verify_docs.php` prüft automatisiert über 9 Kriterien, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features und die Projektstruktur (`docs/FolderTree.md`) synchron gehalten sind:
 ```bash
 php bin/verify_docs.php
 ```
-Dieser Check ist im Git Pre-Commit Hook und in der CI/CD Pipeline verankert. Commits oder Pull Requests mit undokumentierten Komponenten schlagen automatisch fehl.
+Die vollständige Verzeichnis- und Dateistruktur wird automatisiert über den Generator gepflegt:
+```bash
+php bin/generate_folder_tree.php          # Regeneriert docs/FolderTree.md
+php bin/generate_folder_tree.php --check  # Verifiziert Aktualität (Exit 0 oder 1)
+```
+Dieser Check ist im Git Pre-Commit Hook und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
 
 #### Verfügbarkeit in der Benutzeroberfläche
 Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen und Leitfäden aus `/docs` stehen berechtigten Systemadministratoren jederzeit direkt in der Web-Oberfläche als eigener Hauptmenüpunkt im Dokumentations-Center unter **Administration → Dokumentation** (`/admin/documentation`), als Vollbild- und Druckansicht (`/admin/settings/documentation`) sowie im Einstellungen-Tab (`/admin/settings?tab=documentation`) mit interaktivem Dokumenten-Katalog zur Verfügung.

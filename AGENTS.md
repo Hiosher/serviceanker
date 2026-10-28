@@ -33,7 +33,8 @@ Jedes neue funktionale Feature **MUSS**:
 5. Wurden neue oder geänderte Admin-Funktionen/Controller in `docs/ADMIN_MANUAL.md` beschrieben?
 6. Wurden neue oder geänderte Endanwender-/Bearbeiterfunktionen in `docs/USER_MANUAL.md` beschrieben?
 7. Wurden neue Features per `docs/features/_template.md` erfasst und in `docs/roadmap.md` eingetragen?
-8. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 8 Prüfungen bestanden!`)?
+8. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
+9. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 9 Prüfungen bestanden!`)?
 
 Führe vor Abschluss immer folgenden Befehl aus:
 ```bash

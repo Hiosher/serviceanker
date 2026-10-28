@@ -37,8 +37,25 @@ final class DocumentationIntegrityTest
         $this->testAdminManualExistsAndCoversAllAdminControllers();
         $this->testUserManualExistsAndCoversAllCoreControllers();
         $this->testRoadmapExistsAndCoversAllFeatureDocuments();
+        $this->testFolderTreeIsUpToDate();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function testFolderTreeIsUpToDate(): void
+    {
+        $treePath = $this->rootDir . '/docs/FolderTree.md';
+        if (!file_exists($treePath)) {
+            throw new RuntimeException("docs/FolderTree.md existiert nicht.");
+        }
+        $this->assertions++;
+
+        require_once $this->rootDir . '/bin/generate_folder_tree.php';
+        $generator = new \FolderTreeGenerator($this->rootDir);
+        if (!$generator->isUpToDate()) {
+            throw new RuntimeException("docs/FolderTree.md ist veraltet. Bitte 'php bin/generate_folder_tree.php' ausführen.");
+        }
+        $this->assertions++;
     }
 
     private function testTechnicalDocumentationFileExistsAndIsComprehensive(): void

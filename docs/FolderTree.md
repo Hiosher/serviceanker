@@ -1,320 +1,962 @@
+# ServiceAnker – Projekt- und Verzeichnisstruktur (FolderTree)
+
+> [!NOTE] Automatisch generierte Dokumentation
+> Diese Datei bildet die vollständige Verzeichnis- und Dateistruktur des Repositories ab.
+> Sie wird automatisiert über `php bin/generate_folder_tree.php` gepflegt und über `php bin/verify_docs.php` sowie Pre-Commit-Hooks auf Konsistenz geprüft.
+
+```text
 serviceanker/                       # Repository-Root
 │
-├── app/                            # Gesamter PHP-Anwendungscode (Namespace: App\)
-│   ├── Config/                     # Konfigurationsdateien
-│   │   ├── app.php                 # App-Name, Zeitzone, Debug-Flags
-│   │   ├── database.php            # PDO-Konfiguration aus .env
-│   │   └── routes.php              # Zentrale Definition aller HTTP-/API-Routen
-│   │
-│   ├── Controllers/                # Nehmen Requests an, rufen Services, geben Views/JSON zurück
-│   │   ├── Api/                    # Endpunkte für Fetch-API (JSON-Responses)
-│   │   │   ├── CollisionController.php
-│   │   │   └── DeflectionController.php
-│   │   ├── Admin/                  # Admin-spezifische Controller
+├── .agents/                                # Regeln und Definitionen für KI-Coding-Agenten
+│   └── rules/                              # Verbindliche Richtlinien für LLM-Agenten
+│       └── documentation_maintenance.md
+├── .dockerignore                           # Ausschlussregeln für Docker-Build-Kontexte
+├── .env.example                            # Vorlage für Umgebungsvariablen (im Git)
+├── .gitattributes                          # Git-Attribute (Line-Endings, Diff-Verhalten)
+├── .githooks/                              # Automatisierte Git-Hooks (Pre-Commit-Validierung)
+│   └── pre-commit                          # Pre-Commit-Hook: Prüft und synchronisiert Dokumentation
+├── .github/                                # GitHub-Workflows und CI/CD-Pipelines
+│   └── workflows/                          # CI-Automatisierungen (Testing, Doku-Prüfung)
+│       └── documentation-check.yml
+├── .gitignore                              # Ausschlussregeln für Git (Secrets, Runtime-Logs)
+├── AGENTS.md                               # Richtlinien für KI-Agenten & Entwickler
+├── app/                                    # Gesamter PHP-Anwendungscode (Namespace: App\)
+│   ├── Config/                             # Konfigurationsdateien (App, Datenbank, Routen)
+│   │   ├── app.php                         # App-Name, Zeitzone, Debug-Flags
+│   │   ├── database.php                    # PDO-Datenbankkonfiguration aus .env
+│   │   └── routes.php                      # Zentrale Definition aller HTTP- & API-Routen
+│   ├── Controllers/                        # Controller (Request-Handling, Service-Aufrufe, HTML/JSON)
+│   │   ├── Admin/                          # Admin-spezifische Controller für Systemverwaltung
+│   │   │   ├── CmdbApiKeyController.php
+│   │   │   ├── CmdbTemplateController.php
+│   │   │   ├── CsatController.php
+│   │   │   ├── DeploymentTypeController.php
+│   │   │   ├── GdprController.php
+│   │   │   ├── LdapController.php
+│   │   │   ├── LlmController.php
+│   │   │   ├── MailAccountController.php
+│   │   │   ├── MailAdministrationController.php
+│   │   │   ├── MailMonitorController.php
+│   │   │   ├── RoleController.php
+│   │   │   ├── RoutingRuleController.php
+│   │   │   ├── ServiceCenterController.php
+│   │   │   ├── SlaProfileController.php
+│   │   │   ├── StatusController.php
+│   │   │   ├── SystemSettingsController.php
+│   │   │   ├── TemplateController.php
 │   │   │   ├── UserController.php
-│   │   │   └── SlaProfileController.php
+│   │   │   └── WebhookController.php
+│   │   ├── Api/                            # API- & Fetch-Endpunkte (JSON-Responses)
+│   │   │   ├── ChangeApiController.php
+│   │   │   ├── CmdbDiscoveryApiController.php
+│   │   │   ├── CollisionController.php
+│   │   │   ├── DatabaseMigrationApiController.php
+│   │   │   ├── DataManagementApiController.php
+│   │   │   ├── DeflectionController.php
+│   │   │   ├── KpiController.php
+│   │   │   ├── LdapApiController.php
+│   │   │   ├── LlmApiController.php
+│   │   │   ├── MailAccountApiController.php
+│   │   │   ├── MailMonitorApiController.php
+│   │   │   ├── MaintenanceModeApiController.php
+│   │   │   ├── MonitoringAlertApiController.php
+│   │   │   ├── SmartSearchApiController.php
+│   │   │   ├── StatusApiController.php
+│   │   │   ├── TemplateApiController.php
+│   │   │   ├── TicketAiApiController.php
+│   │   │   └── TicketApiController.php
+│   │   ├── AuditLogController.php
 │   │   ├── AuthController.php
+│   │   ├── ChangeController.php
+│   │   ├── CmdbController.php
 │   │   ├── DashboardController.php
-│   │   ├── TicketController.php
-│   │   └── AuditLogController.php
-│   │
-│   ├── Core/                       # Das eigene Mini-Framework (Infrastruktur-Code)
-│   │   ├── Autoloader.php          # PSR-4 Klassenlader (falls kein Composer genutzt wird)
-│   │   ├── Container.php           # Einfacher Dependency-Injection-Container
-│   │   ├── Database.php            # PDO-Singleton / Connection-Wrapper
-│   │   ├── Env.php                 # .env-Datei-Parser
-│   │   ├── EventDispatcher.php     # Observer-Pattern Kern
-│   │   ├── Request.php             # Kapselt $_GET, $_POST, JSON-Body, Header
-│   │   ├── Response.php            # HTML- & JSON-Antworten, Redirects, Status-Codes
-│   │   ├── Router.php              # URL-Matching & Middleware-Ausführung
-│   │   ├── Session.php             # Sicheres Session-Handling & Flash-Messages
-│   │   └── View.php                # Template-Renderer inkl. XSS-Escaping-Helper
-│   │
-│   ├── Enums/                      # PHP 8.1+ Native Enums (Strikte Typisierung!)
-│   │   ├── TicketType.php          # INCIDENT, SERVICE_REQUEST, CHANGE, PROBLEM
-│   │   ├── TicketStatus.php        # NEW, ASSIGNED, IN_PROGRESS, PENDING_CUSTOMER, RESOLVED, CLOSED
-│   │   ├── Priority.php            # P1_CRITICAL bis P4_LOW
-│   │   └── UserRole.php            # REQUESTER, AGENT, TEAMLEAD, APPROVER, REVISOR, ADMIN
-│   │
-│   ├── Events/                     # Event-Objekte & zugehörige Listener (Meilenstein 3)
-│   │   ├── Contracts/
+│   │   ├── DataManagementController.php
+│   │   ├── FeedbackController.php
+│   │   ├── Irm/                            # Identity & Role Management (IRM) Controller
+│   │   │   ├── AccessRequestController.php
+│   │   │   ├── CertificationController.php
+│   │   │   ├── EntitlementController.php
+│   │   │   ├── PositionController.php
+│   │   │   ├── ProvisioningQueueController.php
+│   │   │   └── TargetSystemImportController.php
+│   │   ├── KnowledgeBaseController.php
+│   │   ├── OrderController.php
+│   │   ├── PasswordResetController.php
+│   │   ├── ProfileController.php
+│   │   ├── ReportController.php
+│   │   ├── StatusPageController.php
+│   │   └── TicketController.php
+│   ├── Core/                               # Mini-Framework / Infrastruktur (Container, Router, View, DB)
+│   │   ├── Autoloader.php
+│   │   ├── ClockInterface.php
+│   │   ├── Container.php
+│   │   ├── Crypto.php
+│   │   ├── Csrf.php
+│   │   ├── Database.php
+│   │   ├── DatabaseConnection.php
+│   │   ├── Env.php
+│   │   ├── EventDispatcher.php
+│   │   ├── IconHelper.php
+│   │   ├── MarkdownHelper.php
+│   │   ├── NativeDiagramRenderer.php
+│   │   ├── QueryNormalizer.php
+│   │   ├── Request.php
+│   │   ├── Response.php
+│   │   ├── Router.php
+│   │   ├── Session.php
+│   │   ├── SystemClock.php
+│   │   └── View.php
+│   ├── DTOs/                               # Typisierte Datentransferobjekte (readonly classes)
+│   │   ├── AddTicketCommentDto.php
+│   │   ├── AdvanceChangePhaseDto.php
+│   │   ├── AiKbDraftResponseDto.php
+│   │   ├── AiModelDto.php
+│   │   ├── AiReplySuggestionRequestDto.php
+│   │   ├── AiReplySuggestionResponseDto.php
+│   │   ├── AiSummaryResponseDto.php
+│   │   ├── AiTaskExecutionResultDto.php
+│   │   ├── AiTriageResponseDto.php
+│   │   ├── ApplyWorkaroundDto.php
+│   │   ├── AssignTicketDto.php
+│   │   ├── AssignUserPositionDto.php
+│   │   ├── AuditLogFilterDto.php
+│   │   ├── BareMetalPreFlightResultDto.php
+│   │   ├── BareMetalSetupConfigDto.php
+│   │   ├── CancelMailQueueItemDto.php
+│   │   ├── ChangePasswordDto.php
+│   │   ├── ChangeTicketStatusDto.php
+│   │   ├── CmdbDiscoveryPayloadDto.php
+│   │   ├── CreateCertificationCampaignDto.php
+│   │   ├── CreateChangeRequestDto.php
+│   │   ├── CreateCiRelationshipDto.php
+│   │   ├── CreateCmdbApiKeyDto.php
+│   │   ├── CreateConfigurationItemDto.php
+│   │   ├── CreateHolidayDto.php
+│   │   ├── CreateIncidentDto.php
+│   │   ├── CreateIrmEntitlementDto.php
+│   │   ├── CreateKbArticleDto.php
+│   │   ├── CreateKnownErrorDto.php
+│   │   ├── CreateMonitoringTokenDto.php
+│   │   ├── CreateOrgPositionDto.php
+│   │   ├── CreateProblemOrChangeDto.php
+│   │   ├── CreateRoleDto.php
+│   │   ├── CreateRoutingRuleDto.php
+│   │   ├── CreateServiceRequestDto.php
+│   │   ├── CreateTargetImportTemplateDto.php
+│   │   ├── CreateTargetSystemSnapshotDto.php
+│   │   ├── CreateUserRequestDto.php
+│   │   ├── CreateWebhookSubscriptionDto.php
+│   │   ├── Csat/
+│   │   │   ├── CsatConfigurationDto.php
+│   │   │   ├── CsatMetricsDto.php
+│   │   │   ├── CsatReportFilterDto.php
+│   │   │   └── SubmitFeedbackDto.php
+│   │   ├── CustomFieldDefinitionDto.php
+│   │   ├── DeactivateUserDto.php
+│   │   ├── DecideApprovalDto.php
+│   │   ├── DecideCertificationItemDto.php
+│   │   ├── DecidePermissionGrantDto.php
+│   │   ├── DecommissionServiceCenterDto.php
+│   │   ├── DeflectionSuggestionDto.php
+│   │   ├── EnqueueMailDto.php
+│   │   ├── EnqueueWebhookDto.php
+│   │   ├── ExportDocumentDto.php
+│   │   ├── ExportExecutionRequestDto.php
+│   │   ├── FieldMappingItemDto.php
+│   │   ├── GdprAnonymizationRequestDto.php
+│   │   ├── GdprAnonymizationResultDto.php
+│   │   ├── GeneratedConfigFilesDto.php
+│   │   ├── ImportExecutionRequestDto.php
+│   │   ├── ImportExecutionResultDto.php
+│   │   ├── ImportPreviewRequestDto.php
+│   │   ├── ImportPreviewResultDto.php
+│   │   ├── ImportRowPreviewDto.php
+│   │   ├── InboundEmailAttachmentDto.php
+│   │   ├── InboundEmailDto.php
+│   │   ├── InstallationReportDto.php
+│   │   ├── IrmDeltaResultDto.php
+│   │   ├── KpiDashboardDto.php
+│   │   ├── LdapSyncResultDto.php
+│   │   ├── LinkBroadcastTicketDto.php
+│   │   ├── LinkMasterTicketDto.php
+│   │   ├── LinkTicketAssetDto.php
+│   │   ├── LoginRequestDto.php
+│   │   ├── MailMonitorStatsDto.php
+│   │   ├── Module/
+│   │   │   ├── ModuleStatusInfoDto.php
+│   │   │   ├── RequestModuleStateChangeDto.php
+│   │   │   └── ReviewModuleStateChangeDto.php
+│   │   ├── MonitoringAlertDto.php
+│   │   ├── MsGraphTokenResponseDto.php
+│   │   ├── OverrideTicketPriorityDto.php
+│   │   ├── PriorityCalculationResultDto.php
+│   │   ├── RecordAuditLogDto.php
+│   │   ├── RegularizeCertificationItemDto.php
+│   │   ├── ReportExportRequestDto.php
+│   │   ├── ReprocessIngestLogDto.php
+│   │   ├── RequestEntitlementDto.php
+│   │   ├── RequestPermissionGrantDto.php
+│   │   ├── RetryMailQueueBatchDto.php
+│   │   ├── SaveBroadcastDto.php
+│   │   ├── SaveCustomGroupDto.php
+│   │   ├── SaveDeploymentTypeDto.php
+│   │   ├── SaveGlobalMailSettingsDto.php
+│   │   ├── SaveHttpsEnforcementDto.php
+│   │   ├── SaveImportExportTemplateDto.php
+│   │   ├── SaveLdapConfigDto.php
+│   │   ├── SaveLdapGroupMappingDto.php
+│   │   ├── SaveMailAccountDto.php
+│   │   ├── SaveMailCenterProfileDto.php
+│   │   ├── SaveMonitoredServiceDto.php
+│   │   ├── SaveServiceCenterDto.php
+│   │   ├── SaveSslCertificateDto.php
+│   │   ├── SaveTicketTemplateDto.php
+│   │   ├── SendTicketEmailDto.php
+│   │   ├── SlaMetricsDto.php
+│   │   ├── SmartSearchRequestDto.php
+│   │   ├── SmartSearchResponseDto.php
+│   │   ├── SslCertificateDetailsDto.php
+│   │   ├── SslSettingsDto.php
+│   │   ├── SubscribeBroadcastDto.php
+│   │   ├── TestLdapBindDto.php
+│   │   ├── TestLdapConnectionDto.php
+│   │   ├── TestLdapQueryDto.php
+│   │   ├── TestMsGraphConnectionDto.php
+│   │   ├── TicketFilterDto.php
+│   │   ├── TicketHeartbeatDto.php
+│   │   ├── TrackDeflectionEventDto.php
+│   │   ├── TransferTicketServiceCenterDto.php
+│   │   ├── UpdateAiTaskConfigDto.php
+│   │   ├── UpdateCmdbApiKeyDto.php
+│   │   ├── UpdateConfigurationItemDto.php
+│   │   ├── UpdateConfigurationItemStatusDto.php
+│   │   ├── UpdateHolidayDto.php
+│   │   ├── UpdateIrmEntitlementDto.php
+│   │   ├── UpdateLlmConfigDto.php
+│   │   ├── UpdateOrgPositionDto.php
+│   │   ├── UpdateRoleDto.php
+│   │   ├── UpdateRolePermissionsDto.php
+│   │   ├── UpdateRoutingRuleDto.php
+│   │   ├── UpdateSlaProfileDto.php
+│   │   ├── UpdateTargetImportTemplateDto.php
+│   │   ├── UpdateUserDto.php
+│   │   ├── UpdateWebhookSubscriptionDto.php
+│   │   ├── UploadedFileDto.php
+│   │   └── WorkflowStepDefinitionDto.php
+│   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
+│   │   ├── AiTask.php
+│   │   ├── ApprovalStatus.php
+│   │   ├── AuthSource.php
+│   │   ├── BroadcastSeverity.php
+│   │   ├── BroadcastStatus.php
+│   │   ├── ChangeCategory.php
+│   │   ├── ChangeOutcome.php
+│   │   ├── ChangePhase.php
+│   │   ├── ChangeRiskLevel.php
+│   │   ├── ChangeTargetType.php
+│   │   ├── CiRelationType.php
+│   │   ├── CiStatus.php
+│   │   ├── CiType.php
+│   │   ├── CollisionMode.php
+│   │   ├── CustomFieldType.php
+│   │   ├── DeflectionAction.php
+│   │   ├── DeflectionResultType.php
+│   │   ├── EmailDirection.php
+│   │   ├── EmailRecipientType.php
+│   │   ├── ExportFormat.php
+│   │   ├── Impact.php
+│   │   ├── ImportExportDomain.php
+│   │   ├── ImportExportType.php
+│   │   ├── ImportJobStatus.php
+│   │   ├── ImportMode.php
+│   │   ├── ImportTransactionMode.php
+│   │   ├── IngestFilterReason.php
+│   │   ├── IrmAssignmentType.php
+│   │   ├── IrmCampaignStatus.php
+│   │   ├── IrmCampaignType.php
+│   │   ├── IrmDecision.php
+│   │   ├── IrmDeltaStatus.php
+│   │   ├── IrmEntitlementMappingField.php
+│   │   ├── IrmEntitlementStatus.php
+│   │   ├── IrmProvisioningType.php
+│   │   ├── IrmQueueAction.php
+│   │   ├── IrmQueueStatus.php
+│   │   ├── IrmRiskLevel.php
+│   │   ├── IrmUserMappingField.php
+│   │   ├── KedbStatus.php
+│   │   ├── LdapEncryption.php
+│   │   ├── LdapSyncStatus.php
+│   │   ├── LlmProvider.php
+│   │   ├── MailPostProcessAction.php
+│   │   ├── MailProviderType.php
+│   │   ├── MailQueueStatus.php
+│   │   ├── MailSyncStatus.php
+│   │   ├── ModuleRequestStatus.php
+│   │   ├── PermissionGrantStatus.php
+│   │   ├── Priority.php
+│   │   ├── ReportType.php
+│   │   ├── ServiceHealthStatus.php
+│   │   ├── SlaStatus.php
+│   │   ├── SystemModule.php
+│   │   ├── TicketStatus.php
+│   │   ├── TicketType.php
+│   │   ├── Urgency.php
+│   │   ├── UserRole.php
+│   │   ├── WebhookPayloadFormat.php
+│   │   ├── WebhookStatus.php
+│   │   ├── WorkflowApproverSource.php
+│   │   ├── WorkflowConditionOperator.php
+│   │   ├── WorkflowStepStatus.php
+│   │   └── WorkflowStepType.php
+│   ├── Events/                             # Event-Klassen für Observer-Pattern
+│   │   ├── ApprovalRequestedEvent.php
+│   │   ├── Contracts/                      # Event-Interfaces
 │   │   │   └── EventListenerInterface.php
+│   │   ├── Listeners/                      # Synchrone & asynchrone Event-Listener
+│   │   │   ├── ChangeTicketApprovalListener.php
+│   │   │   ├── CloseChildTicketsListener.php
+│   │   │   ├── IrmTicketApprovalListener.php
+│   │   │   ├── PauseSlaOnPendingListener.php
+│   │   │   ├── QueueCsatFeedbackListener.php
+│   │   │   ├── QueueNotificationMailListener.php
+│   │   │   ├── QueueWebhookEventListener.php
+│   │   │   ├── StartSlaTimerListener.php
+│   │   │   └── WorkflowChildTicketListener.php
+│   │   ├── SlaBreachedEvent.php
+│   │   ├── TicketApprovalRejectedEvent.php
 │   │   ├── TicketCreatedEvent.php
+│   │   ├── TicketEmailReceivedEvent.php
+│   │   ├── TicketEmailSentEvent.php
+│   │   ├── TicketFullyApprovedEvent.php
 │   │   ├── TicketStatusChangedEvent.php
-│   │   └── Listeners/
-│   │       ├── StartSlaTimerListener.php
-│   │       ├── PauseSlaOnPendingListener.php
-│   │       ├── CloseChildTicketsListener.php
-│   │       └── QueueNotificationMailListener.php
-│   │
-│   ├── Exceptions/                 # Eigene Fehlerklassen für sauberes Error-Handling
+│   │   └── TicketTransferredEvent.php
+│   ├── Exceptions/                         # Domänenspezifische Fehlerklassen
 │   │   ├── AuthorizationException.php
+│   │   ├── ConflictException.php
+│   │   ├── HttpRedirectException.php
 │   │   ├── InvalidStateTransitionException.php
+│   │   ├── NotFoundException.php
 │   │   └── ValidationException.php
-│   │
-│   ├── Middleware/                 # Türsteher vor den Controllern
-│   │   ├── AuthMiddleware.php              # Prüft ob eingeloggt
-│   │   ├── CsrfMiddleware.php              # Prüft POST & Fetch-Header auf CSRF-Token
-│   │   ├── RbacMiddleware.php              # Prüft Rollenberechtigung für Route
-│   │   └── RevisorReadOnlyMiddleware.php   # Blockiert Schreibzugriffe für Revisoren
-│   │
-│   ├── Models/                     # Reine Datenobjekte / Entitäten (typsicher)
-│   │   ├── User.php
-│   │   ├── Ticket.php
+│   ├── Middleware/                         # HTTP-Middleware (Auth, Csrf, Rbac, Maintenance)
+│   │   ├── AuthMiddleware.php
+│   │   ├── CsrfMiddleware.php
+│   │   ├── HttpsEnforcementMiddleware.php
+│   │   ├── MaintenanceModeMiddleware.php
+│   │   ├── MiddlewareInterface.php
+│   │   ├── ModuleEnabledMiddleware.php
+│   │   ├── RbacMiddleware.php
+│   │   └── RevisorReadOnlyMiddleware.php
+│   ├── Models/                             # Fachdatenobjekte & Entitäten (kein SQL, kein PDO)
+│   │   ├── AiTaskConfiguration.php
+│   │   ├── AuditLog.php
+│   │   ├── BroadcastSubscriber.php
+│   │   ├── ChangeDeploymentType.php
+│   │   ├── ChangeRequestDetail.php
+│   │   ├── CiRelationship.php
+│   │   ├── CmdbApiKey.php
+│   │   ├── CmdbTypeTemplate.php
 │   │   ├── ConfigurationItem.php
-│   │   └── AuditLog.php
-│   │
-│   ├── Repositories/               # EINZIGER Ort mit SQL-Queries (PDO Prepared Statements)
-│   │   ├── UserRepository.php
-│   │   ├── TicketRepository.php
-│   │   ├── SlaRepository.php
+│   │   ├── CustomGroup.php
+│   │   ├── GdprCleanupLog.php
+│   │   ├── Holiday.php
+│   │   ├── ImportExportTemplate.php
+│   │   ├── ImportJob.php
+│   │   ├── IrmCertificationCampaign.php
+│   │   ├── IrmCertificationItem.php
+│   │   ├── IrmEntitlement.php
+│   │   ├── IrmProvisioningQueueItem.php
+│   │   ├── IrmTargetImportTemplate.php
+│   │   ├── IrmTargetSystemSnapshot.php
+│   │   ├── IrmTargetSystemSnapshotItem.php
+│   │   ├── IrmUserEntitlement.php
+│   │   ├── KbArticle.php
+│   │   ├── KnownError.php
+│   │   ├── LdapConfig.php
+│   │   ├── LdapGroupMapping.php
+│   │   ├── LdapUserRecord.php
+│   │   ├── LlmConfiguration.php
+│   │   ├── MailAccount.php
+│   │   ├── MailCenterProfile.php
+│   │   ├── MailIngestLog.php
+│   │   ├── MailQueueItem.php
+│   │   ├── ModuleActivationRequest.php
+│   │   ├── MonitoredService.php
+│   │   ├── MonitoringApiToken.php
+│   │   ├── OrgPosition.php
+│   │   ├── PasswordReset.php
+│   │   ├── Permission.php
+│   │   ├── PermissionGrantRequest.php
+│   │   ├── Role.php
+│   │   ├── RoutingRule.php
+│   │   ├── ServiceCatalogItem.php
+│   │   ├── ServiceCenter.php
+│   │   ├── ServiceCenterGroup.php
+│   │   ├── ServiceIncidentBroadcast.php
+│   │   ├── SlaPause.php
+│   │   ├── SlaProfile.php
+│   │   ├── Ticket.php
+│   │   ├── TicketApproval.php
+│   │   ├── TicketAssetLink.php
+│   │   ├── TicketAttachment.php
+│   │   ├── TicketComment.php
+│   │   ├── TicketDeflectionLog.php
+│   │   ├── TicketEmail.php
+│   │   ├── TicketFeedback.php
+│   │   ├── TicketLock.php
+│   │   ├── TicketSubtask.php
+│   │   ├── TicketWorkflowStep.php
+│   │   ├── User.php
+│   │   ├── UserPosition.php
+│   │   ├── WebhookQueueItem.php
+│   │   └── WebhookSubscription.php
+│   ├── Repositories/                       # PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)
+│   │   ├── AiTaskConfigurationRepository.php
+│   │   ├── AuditLogRepository.php
+│   │   ├── ChangeManagementRepository.php
+│   │   ├── CmdbApiKeyRepository.php
 │   │   ├── CmdbRepository.php
-│   │   └── AuditLogRepository.php  # Hat nur insert() und find(), kein update()/delete()!
-│   │
-│   └── Services/                   # Die eigentliche ITIL-Geschäftslogik
-│       ├── AuthService.php
-│       ├── AuditLoggerService.php
-│       ├── PriorityMatrixService.php
-│       ├── SlaCalculatorService.php
-│       ├── TicketStateMachine.php
+│   │   ├── CmdbTypeTemplateRepository.php
+│   │   ├── CsatRepository.php
+│   │   ├── CustomGroupRepository.php
+│   │   ├── ImportExportTemplateRepository.php
+│   │   ├── ImportJobRepository.php
+│   │   ├── IrmRepository.php
+│   │   ├── IrmTargetSystemRepository.php
+│   │   ├── KnowledgeBaseRepository.php
+│   │   ├── LdapConfigRepository.php
+│   │   ├── LdapGroupMappingRepository.php
+│   │   ├── LlmConfigurationRepository.php
+│   │   ├── MailAccountRepository.php
+│   │   ├── MailCenterProfileRepository.php
+│   │   ├── MailMonitorRepository.php
+│   │   ├── MailSettingsRepository.php
+│   │   ├── ModuleRepository.php
+│   │   ├── MonitoringTokenRepository.php
+│   │   ├── PasswordResetRepository.php
+│   │   ├── PermissionGrantRequestRepository.php
+│   │   ├── PermissionRepository.php
+│   │   ├── ReportingRepository.php
+│   │   ├── RoleRepository.php
+│   │   ├── ServiceCatalogRepository.php
+│   │   ├── ServiceCenterRepository.php
+│   │   ├── SlaRepository.php
+│   │   ├── SslSettingsRepository.php
+│   │   ├── StatusPageRepository.php
+│   │   ├── TicketDeflectionLogRepository.php
+│   │   ├── TicketEmailRepository.php
+│   │   ├── TicketRepository.php
+│   │   ├── UserRepository.php
+│   │   ├── WebhookRepository.php
+│   │   └── WorkflowRepository.php
+│   └── Services/                           # ITIL-Geschäftslogik & Transaktionshoheit (Services)
+│       ├── AiConfigurationService.php
 │       ├── ApprovalWorkflowService.php
-│       └── GdprAnonymizerService.php
-│
-├── cli/                            # Konsolenskripte & Cronjob-Worker (nur per CLI ausführbar)
-│   ├── migrate.php                 # Führt neue SQL-Migrationen aus
-│   ├── seed.php                    # Spielt Basis-Rollen und Test-User ein
-│   ├── cron_sla_check.php          # Prüft zyklisch auf SLA-Breaches (Meilenstein 3)
-│   ├── cron_mail_ingest.php        # IMAP-Abruf inkl. Loop-Schutz (Meilenstein 3)
-│   ├── cron_mail_queue.php         # Versendet ausgehende Mails via SMTP (Meilenstein 3)
-│   └── cron_gdpr_cleanup.php       # Pseudonymisiert Altdaten (Meilenstein 5)
-│
-├── database/                       # Datenbank-Versionierung (wird komplett ins Git gepusht)
-│   ├── migrations/                 # Streng chronologisch nummerierte SQL-Dateien
+│       ├── AssetLabelService.php
+│       ├── AttachmentService.php
+│       ├── AuditLoggerService.php
+│       ├── AuthService.php
+│       ├── BareMetalSetupService.php
+│       ├── ChangeManagementService.php
+│       ├── CmdbDiscoveryService.php
+│       ├── CmdbService.php
+│       ├── Contracts/                      # Service-Interfaces & Verträge
+│       │   ├── LdapClientInterface.php
+│       │   └── MsGraphClientInterface.php
+│       ├── CsatService.php
+│       ├── CustomGroupService.php
+│       ├── DatabaseMigrationService.php
+│       ├── ExportService.php
+│       ├── GdprAnonymizerService.php
+│       ├── ImapIngestService.php
+│       ├── ImportExport/                   # Domänen-spezifische Import/Export-Handler
+│       │   ├── CmdbImportExportHandler.php
+│       │   ├── CsvParser.php
+│       │   ├── DomainImportExportHandlerInterface.php
+│       │   ├── ImportExportRegistry.php
+│       │   ├── IrmImportExportHandler.php
+│       │   ├── JsonParser.php
+│       │   └── ValidationResultDto.php
+│       ├── ImportExportTemplateService.php
+│       ├── ImportService.php
+│       ├── IrmLifecycleService.php
+│       ├── IrmProvisioningService.php
+│       ├── IrmService.php
+│       ├── IrmTargetSystemService.php
+│       ├── KnowledgeBaseService.php
+│       ├── LdapAuthService.php
+│       ├── LdapClientService.php
+│       ├── LdapSyncService.php
+│       ├── Llm/                            # LLM-Clients & KI-Integration (Ollama)
+│       │   └── OllamaClient.php
+│       ├── LlmConfigurationService.php
+│       ├── MailAccountService.php
+│       ├── MailAdministrationService.php
+│       ├── MailMonitorService.php
+│       ├── MaintenanceModeService.php
+│       ├── ModuleManagementService.php
+│       ├── MonitoringIngestService.php
+│       ├── MsGraphClientService.php
+│       ├── PasswordResetService.php
+│       ├── PriorityMatrixService.php
+│       ├── ReportingService.php
+│       ├── RoleService.php
+│       ├── RoutingRuleService.php
+│       ├── ServiceCatalogValidator.php
+│       ├── ServiceCenterService.php
+│       ├── SlaCalculatorService.php
+│       ├── SmartSearchService.php
+│       ├── SmtpQueueService.php
+│       ├── SslCertificateService.php
+│       ├── StatusPageService.php
+│       ├── SystemHealthService.php
+│       ├── TemplateManagementService.php
+│       ├── TicketAiAssistantService.php
+│       ├── TicketDeflectionService.php
+│       ├── TicketEmailService.php
+│       ├── TicketService.php
+│       ├── TicketStateMachine.php
+│       ├── TicketTransferService.php
+│       ├── UserService.php
+│       └── WebhookQueueService.php
+├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
+│   ├── generate_folder_tree.php            # Automatisierter FolderTree-Generator
+│   ├── install-hooks.sh                    # Aktiviert Git-Pre-Commit-Hooks lokal
+│   ├── test.php                            # CLI-Test-Runner für PHP-Unit-Tests
+│   ├── verify_docs.php                     # Documentation-as-Code Integritätsprüfer
+│   └── worker.php                          # Hintergrund-Worker für asynchrone Tasks
+├── cli/                                    # Konsolenskripte & Cronjob-Worker (CLI-Ausführung)
+│   ├── bootstrap_cli.php
+│   ├── cron_gdpr_cleanup.php
+│   ├── cron_irm_lifecycle.php
+│   ├── cron_irm_provision.php
+│   ├── cron_mail_ingest.php
+│   ├── cron_mail_queue.php
+│   ├── cron_sla_check.php
+│   ├── cron_webhook_queue.php
+│   ├── generate_install_report.php
+│   ├── ldap_sync.php
+│   ├── migrate.php                         # Führt neue SQL-Migrationen transaktional aus
+│   ├── seed.php                            # Spielt Basis-Rollen und Test-User ein
+│   ├── seed_irm.php
+│   └── setup_baremetal.php
+├── database/                               # Datenbank-Versionierung & Seeds
+│   ├── migrations/                         # Chronologisch nummerierte SQL-Migrationen
+│   │   ├── .gitkeep
 │   │   ├── 001_init_core_rbac_audit.sql
 │   │   ├── 002_create_tickets_and_comments.sql
 │   │   ├── 003_create_sla_and_holidays.sql
-│   │   └── 004_create_cmdb_and_approvals.sql
-│   └── seeds/                      # Initiale Stammdaten & Entwicklungs-Testdaten
-│       ├── 01_roles_and_permissions.sql
-│       └── 02_dev_users_and_sample_tickets.sql
-│
-├── docs/                           # Projektdokumentation im Repo
-│   ├── TECHNICAL_DOCUMENTATION.md  # Vollständige technische Gesamtdokumentation (Master-Referenz)
-│   ├── ADMIN_MANUAL.md             # Umfassendes Administrator-Handbuch für Betrieb & Konfiguration
-│   ├── USER_MANUAL.md              # Benutzer-Handbuch für Endanwender, Bearbeiter & Genehmigende
-│   ├── specifications_v3.md        # Detailliertes ITIL-v4-Pflichtenheft
-│   ├── architecture_decisions.md   # Verbindliche Architektur-, Coding- & Sicherheitsregeln
-│   ├── gui_guidelines.md           # GUI Design- & Gestaltungsrichtlinien
-│   ├── roadmap.md                  # Produkt-Roadmap & Übersicht geplanter Features
-│   └── features/                   # Modulare Feature-Spezifikationen
-│       ├── _template.md            # Standard-Vorlage für neue Feature-Konzepte
-│       ├── 001-ticket-templates-webgui.md # F-001: Vorlagen-Verwaltung über WebGUI
-│       ├── 002-service-centers-esm.md     # F-002: Multi-Service-Center (ESM)
-│       ├── 003-ldap-integration-webgui.md # F-003: LDAP(S)-Integration & WebGUI-Administration
-│       └── 004-user-role-permission-management.md # F-004: Erweiterte Benutzer- & Rollenverwaltung (RBAC)
-│
-├── public/                         # DOCUMENT ROOT des Webservers (einziger öffentlicher Ordner!)
-│   ├── assets/
+│   │   ├── 004_create_cmdb_and_approvals.sql
+│   │   ├── 005_enterprise_reporting_and_gdpr.sql
+│   │   ├── 006_extend_templates_and_catalog.sql
+│   │   ├── 007_create_service_centers.sql
+│   │   ├── 008_create_ldap_configuration.sql
+│   │   ├── 009_extend_rbac_and_user_management.sql
+│   │   ├── 010_create_mail_accounts_ms_graph.sql
+│   │   ├── 011_create_mail_administration_and_monitor.sql
+│   │   ├── 012_create_status_page_and_maintenance.sql
+│   │   ├── 013_create_cmdb_qr_and_discovery.sql
+│   │   ├── 014_create_webhooks.sql
+│   │   ├── 015_add_keywords_and_llm_deflection.sql
+│   │   ├── 017_ticket_email_communication.sql
+│   │   ├── 018_assign_deflection_use_to_all_roles.sql
+│   │   ├── 019_create_csat_feedback_and_options.sql
+│   │   ├── 020_sla_matrix_and_rules_enhancements.sql
+│   │   ├── 021_service_center_decommission_and_groups.sql
+│   │   ├── 022_create_password_resets.sql
+│   │   ├── 023_create_ssl_settings.sql
+│   │   ├── 024_extend_catalog_templates_and_workflows.sql
+│   │   ├── 025_create_identity_and_rights_management_irm.sql
+│   │   ├── 026_create_external_database_permissions.sql
+│   │   ├── 027_create_import_export_module.sql
+│   │   ├── 028_complex_workflows_and_orchestration.sql
+│   │   ├── 029_create_audit_view_ip_permission_and_dual_control.sql
+│   │   ├── 030_create_enterprise_change_management.sql
+│   │   ├── 031_add_positions_to_cmdb_cis.sql
+│   │   ├── 032_create_irm_target_system_imports_and_reconciliation.sql
+│   │   ├── 033_create_cmdb_type_templates.sql
+│   │   ├── 034_add_subtask_templates_to_service_catalog_items.sql
+│   │   ├── 035_create_module_management_and_dual_control.sql
+│   │   ├── 036_ticket_activity_and_user_reads.sql
+│   │   ├── 037_create_ai_task_configurations.sql
+│   │   ├── 038_integrate_ai_domain_assistants.sql
+│   │   ├── mysql/
+│   │   │   ├── 001_init_core_rbac_audit.sql
+│   │   │   ├── 002_create_tickets_and_comments.sql
+│   │   │   ├── 003_create_sla_and_holidays.sql
+│   │   │   ├── 004_create_cmdb_and_approvals.sql
+│   │   │   ├── 005_enterprise_reporting_and_gdpr.sql
+│   │   │   ├── 006_extend_templates_and_catalog.sql
+│   │   │   ├── 007_create_service_centers.sql
+│   │   │   ├── 008_create_ldap_configuration.sql
+│   │   │   ├── 009_extend_rbac_and_user_management.sql
+│   │   │   ├── 010_create_mail_accounts_ms_graph.sql
+│   │   │   ├── 011_create_mail_administration_and_monitor.sql
+│   │   │   ├── 012_create_status_page_and_maintenance.sql
+│   │   │   ├── 013_create_cmdb_qr_and_discovery.sql
+│   │   │   ├── 014_create_webhooks.sql
+│   │   │   ├── 015_add_keywords_and_llm_deflection.sql
+│   │   │   ├── 017_ticket_email_communication.sql
+│   │   │   ├── 018_assign_deflection_use_to_all_roles.sql
+│   │   │   ├── 019_create_csat_feedback_and_options.sql
+│   │   │   ├── 020_sla_matrix_and_rules_enhancements.sql
+│   │   │   ├── 021_service_center_decommission_and_groups.sql
+│   │   │   ├── 022_create_password_resets.sql
+│   │   │   ├── 023_create_ssl_settings.sql
+│   │   │   ├── 024_extend_catalog_templates_and_workflows.sql
+│   │   │   ├── 025_create_identity_and_rights_management_irm.sql
+│   │   │   ├── 026_create_external_database_permissions.sql
+│   │   │   ├── 027_create_import_export_module.sql
+│   │   │   ├── 028_complex_workflows_and_orchestration.sql
+│   │   │   ├── 029_create_audit_view_ip_permission_and_dual_control.sql
+│   │   │   ├── 030_create_enterprise_change_management.sql
+│   │   │   ├── 031_add_positions_to_cmdb_cis.sql
+│   │   │   ├── 032_create_irm_target_system_imports_and_reconciliation.sql
+│   │   │   ├── 033_create_cmdb_type_templates.sql
+│   │   │   ├── 034_add_subtask_templates_to_service_catalog_items.sql
+│   │   │   ├── 035_create_module_management_and_dual_control.sql
+│   │   │   ├── 036_ticket_activity_and_user_reads.sql
+│   │   │   ├── 037_create_ai_task_configurations.sql
+│   │   │   └── 038_integrate_ai_domain_assistants.sql
+│   │   ├── pgsql/
+│   │   │   ├── 001_init_core_rbac_audit.sql
+│   │   │   ├── 002_create_tickets_and_comments.sql
+│   │   │   ├── 003_create_sla_and_holidays.sql
+│   │   │   ├── 004_create_cmdb_and_approvals.sql
+│   │   │   ├── 005_enterprise_reporting_and_gdpr.sql
+│   │   │   ├── 006_extend_templates_and_catalog.sql
+│   │   │   ├── 007_create_service_centers.sql
+│   │   │   ├── 008_create_ldap_configuration.sql
+│   │   │   ├── 009_extend_rbac_and_user_management.sql
+│   │   │   ├── 010_create_mail_accounts_ms_graph.sql
+│   │   │   ├── 011_create_mail_administration_and_monitor.sql
+│   │   │   ├── 012_create_status_page_and_maintenance.sql
+│   │   │   ├── 013_create_cmdb_qr_and_discovery.sql
+│   │   │   ├── 014_create_webhooks.sql
+│   │   │   ├── 015_add_keywords_and_llm_deflection.sql
+│   │   │   ├── 017_ticket_email_communication.sql
+│   │   │   ├── 018_assign_deflection_use_to_all_roles.sql
+│   │   │   ├── 019_create_csat_feedback_and_options.sql
+│   │   │   ├── 020_sla_matrix_and_rules_enhancements.sql
+│   │   │   ├── 021_service_center_decommission_and_groups.sql
+│   │   │   ├── 022_create_password_resets.sql
+│   │   │   ├── 023_create_ssl_settings.sql
+│   │   │   ├── 024_extend_catalog_templates_and_workflows.sql
+│   │   │   ├── 025_create_identity_and_rights_management_irm.sql
+│   │   │   ├── 026_create_external_database_permissions.sql
+│   │   │   ├── 027_create_import_export_module.sql
+│   │   │   ├── 028_complex_workflows_and_orchestration.sql
+│   │   │   ├── 029_create_audit_view_ip_permission_and_dual_control.sql
+│   │   │   ├── 030_create_enterprise_change_management.sql
+│   │   │   ├── 031_add_positions_to_cmdb_cis.sql
+│   │   │   ├── 032_create_irm_target_system_imports_and_reconciliation.sql
+│   │   │   ├── 033_create_cmdb_type_templates.sql
+│   │   │   ├── 034_add_subtask_templates_to_service_catalog_items.sql
+│   │   │   ├── 035_create_module_management_and_dual_control.sql
+│   │   │   ├── 036_ticket_activity_and_user_reads.sql
+│   │   │   ├── 037_create_ai_task_configurations.sql
+│   │   │   └── 038_integrate_ai_domain_assistants.sql
+│   │   └── sqlsrv/
+│   │       ├── 001_init_core_rbac_audit.sql
+│   │       ├── 002_create_tickets_and_comments.sql
+│   │       ├── 003_create_sla_and_holidays.sql
+│   │       ├── 004_create_cmdb_and_approvals.sql
+│   │       ├── 005_enterprise_reporting_and_gdpr.sql
+│   │       ├── 006_extend_templates_and_catalog.sql
+│   │       ├── 007_create_service_centers.sql
+│   │       ├── 008_create_ldap_configuration.sql
+│   │       ├── 009_extend_rbac_and_user_management.sql
+│   │       ├── 010_create_mail_accounts_ms_graph.sql
+│   │       ├── 011_create_mail_administration_and_monitor.sql
+│   │       ├── 012_create_status_page_and_maintenance.sql
+│   │       ├── 013_create_cmdb_qr_and_discovery.sql
+│   │       ├── 014_create_webhooks.sql
+│   │       ├── 015_add_keywords_and_llm_deflection.sql
+│   │       ├── 017_ticket_email_communication.sql
+│   │       ├── 018_assign_deflection_use_to_all_roles.sql
+│   │       ├── 019_create_csat_feedback_and_options.sql
+│   │       ├── 020_sla_matrix_and_rules_enhancements.sql
+│   │       ├── 021_service_center_decommission_and_groups.sql
+│   │       ├── 022_create_password_resets.sql
+│   │       ├── 023_create_ssl_settings.sql
+│   │       ├── 024_extend_catalog_templates_and_workflows.sql
+│   │       ├── 025_create_identity_and_rights_management_irm.sql
+│   │       ├── 026_create_external_database_permissions.sql
+│   │       ├── 027_create_import_export_module.sql
+│   │       ├── 028_complex_workflows_and_orchestration.sql
+│   │       ├── 029_create_audit_view_ip_permission_and_dual_control.sql
+│   │       ├── 030_create_enterprise_change_management.sql
+│   │       ├── 031_add_positions_to_cmdb_cis.sql
+│   │       ├── 032_create_irm_target_system_imports_and_reconciliation.sql
+│   │       ├── 033_create_cmdb_type_templates.sql
+│   │       ├── 034_add_subtask_templates_to_service_catalog_items.sql
+│   │       ├── 035_create_module_management_and_dual_control.sql
+│   │       ├── 036_ticket_activity_and_user_reads.sql
+│   │       ├── 037_create_ai_task_configurations.sql
+│   │       └── 038_integrate_ai_domain_assistants.sql
+│   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
+│       ├── .gitkeep
+│       ├── DatabaseSeeder.php
+│       ├── IrmSeeder.php
+│       └── seed.php
+├── deploy.bat                              # Deployment-Hilfsskript für Windows-Umgebungen
+├── deploy.ps1                              # PowerShell-basiertes Deployment-Skript
+├── deploy.sh                               # Produktions-Deployment-Skript für Linux/Unix
+├── docker/                                 # Docker-Konfigurationen (Nginx, PHP, MariaDB)
+│   ├── apache-security.conf
+│   └── php-security.ini
+├── docker-compose.prod.yml                 # Produktions-Compose-Setup mit Härtung
+├── docker-compose.yml                      # Lokale Entwicklungsumgebung (App, MySQL 8.4, Mailpit)
+├── Dockerfile                              # Multi-Stage Container-Build (PHP 8.4, Apache, Extensions)
+├── docs/                                   # Projektdokumentation im Repository
+│   ├── ADMIN_MANUAL.md                     # Administrator-Handbuch für Betrieb & Konfiguration
+│   ├── ai_guidelines.md                    # KI- & LLM-Governance-Leitplanken
+│   ├── architecture_decisions.md           # Architecture Decision Records (ADRs)
+│   ├── features/                           # Modulare Feature-Spezifikationen (F-001 bis F-028)
+│   │   ├── 001-ticket-templates-webgui.md
+│   │   ├── 002-service-centers-esm.md
+│   │   ├── 003-ldap-integration-webgui.md
+│   │   ├── 004-user-role-permission-management.md
+│   │   ├── 005-ms-graph-mail-integration.md
+│   │   ├── 006-mail-administration-and-monitor.md
+│   │   ├── 007-oidc-sso-and-mfa.md
+│   │   ├── 008-csat-feedback-loop.md
+│   │   ├── 009-maintenance-and-status-page.md
+│   │   ├── 010-asset-tracking-and-cmdb-discovery.md
+│   │   ├── 011-webhook-event-automation.md
+│   │   ├── 012-smart-search-ticket-deflection-and-llm.md
+│   │   ├── 013-ticket-email-communication-and-replies.md
+│   │   ├── 014-identity-and-rights-management-irm.md
+│   │   ├── 015-dynamic-templates-cmdb-workflows.md
+│   │   ├── 016-external-database-support.md
+│   │   ├── 017-configurable-import-export-module.md
+│   │   ├── 018-enterprise-change-management.md
+│   │   ├── 019-modular-architecture-and-module-management.md
+│   │   ├── 020-native-bare-metal-setup-assistant.md
+│   │   ├── 021-selective-deployment-seeding.md
+│   │   ├── 022-ticket-email-reply-and-forward.md
+│   │   ├── 023-ticket-ergonomics-sticky-actions-and-collapsible-sidebar.md
+│   │   ├── 024-ticket-activity-tracking-and-response-indicators.md
+│   │   ├── 025-ticket-numbering-scheme.md
+│   │   ├── 026-collapsible-ticket-history-stream.md
+│   │   ├── 027-modular-ai-core-and-task-configuration.md
+│   │   ├── 028-ai-domain-integration-and-assistants.md
+│   │   └── _template.md
+│   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
+│   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
+│   ├── hardening.md                        # Sicherheits- & Produktionshärtungsleitfaden
+│   ├── roadmap.md                          # Produkt-Roadmap & Status geplanter Features
+│   ├── specifications_v3.md                # Historische V3-Basis-Spezifikation
+│   ├── TECHNICAL_DOCUMENTATION.md          # Technische Gesamtdokumentation (Master-Referenz)
+│   └── USER_MANUAL.md                      # Benutzer-Handbuch für Endanwender, Bearbeiter & Genehmigende
+├── GEMINI.md                               # Projekt- und Architekturregeln (Gemini & Antigravity)
+├── public/                                 # DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)
+│   ├── .htaccess                           # Apache URL-Rewriting auf index.php
+│   ├── assets/                             # Statische Web-Assets (CSS, JS, Icons)
 │   │   ├── css/
-│   │   │   ├── main.css            # Variablen, Reset, Layout-Grid
-│   │   │   └── components.css      # Badges, Tabellen, Formulare, Modals
+│   │   │   ├── components.css
+│   │   │   └── main.css
+│   │   ├── favicon.svg
 │   │   └── js/
-│   │       ├── app.js              # Initialisierung
+│   │       ├── admin-mail-accounts.js
+│   │       ├── app.js
 │   │       ├── modules/
-│   │       │   ├── api.js          # Fetch-Wrapper inkl. CSRF-Header
-│   │       │   ├── collision.js    # Heartbeat für Agent Collision Detection
-│   │       │   └── deflection.js   # Live-Suche in Knowledge Base beim Tippen
-│   ├── .htaccess                   # Leitet alles auf index.php um
-│   └── index.php                   # Front-Controller (Einstiegspunkt für Web-Requests)
-│
-├── storage/                        # Laufzeitdaten (Inhalte werden von Git ignoriert!)
-│   ├── attachments/                # Hochgeladene Ticket-Dateien (sicher außerhalb von public/)
+│   │       │   ├── api.js
+│   │       │   ├── catalog.js
+│   │       │   ├── collision.js
+│   │       │   ├── deflection.js
+│   │       │   ├── docs.js
+│   │       │   ├── forms.js
+│   │       │   ├── ldap.js
+│   │       │   ├── searchable_select.js
+│   │       │   ├── sidebar.js
+│   │       │   ├── smart_search.js
+│   │       │   ├── ticket_actions.js
+│   │       │   └── user_menu.js
+│   │       └── ticket-ai-assistant.js
+│   ├── favicon.svg
+│   └── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
+├── README.md                               # Projektüberblick & Schnellstartanleitung
+├── storage/                                # Dateispeicher (außerhalb des Document Roots)
+│   ├── .gitkeep
+│   ├── attachments/                        # Sichere Ticket-Dateianhänge (nicht öffentlich)
 │   │   └── .gitkeep
-│   ├── exports/                    # Temporäre CSV/PDF-Exporte
+│   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
-│   └── logs/                       # Applikations- & Cronjob-Logs
-│       └── .gitkeep
-│
-├── tests/                          # Automatisierte Unit-Tests für kritische ITIL-Logik
-│   ├── Unit/
-│   │   ├── SlaCalculatorTest.php   # Testet Feiertage, Wochenenden & Pending-Pausen
-│   │   ├── PriorityMatrixTest.php  # Testet Impact x Urgency Berechnung
-│   │   └── StateMachineTest.php    # Testet erlaubte/verbotene Status-Übergänge
-│
-├── views/                          # Serverseitige HTML-Templates
-│   ├── layouts/
-│   │   ├── app.php                 # Hauptlayout für eingeloggte User (Sidebar + Topbar)
-│   │   └── guest.php               # Schlankes Layout für Login-Seite
-│   ├── partials/                   # Wiederverwendbare UI-Bausteine
-│   │   ├── sidebar.php
-│   │   ├── flash_messages.php
-│   │   └── status_badge.php
-│   ├── auth/
-│   │   └── login.php
-│   ├── tickets/
-│   │   ├── index.php
-│   │   ├── create_incident.php
-│   │   ├── create_request.php
-│   │   └── show.php
-│   └── audit/
-│       └── index.php
-│
-├── .env.example                    # Vorlage für Umgebungsvariablen (im Git!)
-├── .gitignore                      # Schließt .env, storage/* etc. aus (im Git!)
-├── Dockerfile                      # Bauplan für den PHP/Apache-Container
-├── docker-compose.yml              # Startet App, MySQL 8 & Mailpit
-└── README.md                       # Schnellstart-Anleitung für deine Rechnerserviceanker/                       # Repository-Root
-│
-├── app/                            # Gesamter PHP-Anwendungscode (Namespace: App\)
-│   ├── Config/                     # Konfigurationsdateien
-│   │   ├── app.php                 # App-Name, Zeitzone, Debug-Flags
-│   │   ├── database.php            # PDO-Konfiguration aus .env
-│   │   └── routes.php              # Zentrale Definition aller HTTP-/API-Routen
-│   │
-│   ├── Controllers/                # Nehmen Requests an, rufen Services, geben Views/JSON zurück
-│   │   ├── Api/                    # Endpunkte für Fetch-API (JSON-Responses)
-│   │   │   ├── CollisionController.php
-│   │   │   └── DeflectionController.php
-│   │   ├── Admin/                  # Admin-spezifische Controller
-│   │   │   ├── UserController.php
-│   │   │   └── SlaProfileController.php
-│   │   ├── AuthController.php
-│   │   ├── DashboardController.php
-│   │   ├── TicketController.php
-│   │   └── AuditLogController.php
-│   │
-│   ├── Core/                       # Das eigene Mini-Framework (Infrastruktur-Code)
-│   │   ├── Autoloader.php          # PSR-4 Klassenlader (falls kein Composer genutzt wird)
-│   │   ├── Container.php           # Einfacher Dependency-Injection-Container
-│   │   ├── Database.php            # PDO-Singleton / Connection-Wrapper
-│   │   ├── Env.php                 # .env-Datei-Parser
-│   │   ├── EventDispatcher.php     # Observer-Pattern Kern
-│   │   ├── Request.php             # Kapselt $_GET, $_POST, JSON-Body, Header
-│   │   ├── Response.php            # HTML- & JSON-Antworten, Redirects, Status-Codes
-│   │   ├── Router.php              # URL-Matching & Middleware-Ausführung
-│   │   ├── Session.php             # Sicheres Session-Handling & Flash-Messages
-│   │   └── View.php                # Template-Renderer inkl. XSS-Escaping-Helper
-│   │
-│   ├── Enums/                      # PHP 8.1+ Native Enums (Strikte Typisierung!)
-│   │   ├── TicketType.php          # INCIDENT, SERVICE_REQUEST, CHANGE, PROBLEM
-│   │   ├── TicketStatus.php        # NEW, ASSIGNED, IN_PROGRESS, PENDING_CUSTOMER, RESOLVED, CLOSED
-│   │   ├── Priority.php            # P1_CRITICAL bis P4_LOW
-│   │   └── UserRole.php            # REQUESTER, AGENT, TEAMLEAD, APPROVER, REVISOR, ADMIN
-│   │
-│   ├── Events/                     # Event-Objekte & zugehörige Listener (Meilenstein 3)
-│   │   ├── Contracts/
-│   │   │   └── EventListenerInterface.php
-│   │   ├── TicketCreatedEvent.php
-│   │   ├── TicketStatusChangedEvent.php
-│   │   └── Listeners/
-│   │       ├── StartSlaTimerListener.php
-│   │       ├── PauseSlaOnPendingListener.php
-│   │       ├── CloseChildTicketsListener.php
-│   │       └── QueueNotificationMailListener.php
-│   │
-│   ├── Exceptions/                 # Eigene Fehlerklassen für sauberes Error-Handling
-│   │   ├── AuthorizationException.php
-│   │   ├── InvalidStateTransitionException.php
-│   │   └── ValidationException.php
-│   │
-│   ├── Middleware/                 # Türsteher vor den Controllern
-│   │   ├── AuthMiddleware.php              # Prüft ob eingeloggt
-│   │   ├── CsrfMiddleware.php              # Prüft POST & Fetch-Header auf CSRF-Token
-│   │   ├── RbacMiddleware.php              # Prüft Rollenberechtigung für Route
-│   │   └── RevisorReadOnlyMiddleware.php   # Blockiert Schreibzugriffe für Revisoren
-│   │
-│   ├── Models/                     # Reine Datenobjekte / Entitäten (typsicher)
-│   │   ├── User.php
-│   │   ├── Ticket.php
-│   │   ├── ConfigurationItem.php
-│   │   └── AuditLog.php
-│   │
-│   ├── Repositories/               # EINZIGER Ort mit SQL-Queries (PDO Prepared Statements)
-│   │   ├── UserRepository.php
-│   │   ├── TicketRepository.php
-│   │   ├── SlaRepository.php
-│   │   ├── CmdbRepository.php
-│   │   └── AuditLogRepository.php  # Hat nur insert() und find(), kein update()/delete()!
-│   │
-│   └── Services/                   # Die eigentliche ITIL-Geschäftslogik
-│       ├── AuthService.php
-│       ├── AuditLoggerService.php
-│       ├── PriorityMatrixService.php
-│       ├── SlaCalculatorService.php
-│       ├── TicketStateMachine.php
-│       ├── ApprovalWorkflowService.php
-│       └── GdprAnonymizerService.php
-│
-├── cli/                            # Konsolenskripte & Cronjob-Worker (nur per CLI ausführbar)
-│   ├── migrate.php                 # Führt neue SQL-Migrationen aus
-│   ├── seed.php                    # Spielt Basis-Rollen und Test-User ein
-│   ├── cron_sla_check.php          # Prüft zyklisch auf SLA-Breaches (Meilenstein 3)
-│   ├── cron_mail_ingest.php        # IMAP-Abruf inkl. Loop-Schutz (Meilenstein 3)
-│   ├── cron_mail_queue.php         # Versendet ausgehende Mails via SMTP (Meilenstein 3)
-│   └── cron_gdpr_cleanup.php       # Pseudonymisiert Altdaten (Meilenstein 5)
-│
-├── database/                       # Datenbank-Versionierung (wird komplett ins Git gepusht)
-│   ├── migrations/                 # Streng chronologisch nummerierte SQL-Dateien
-│   │   ├── 001_init_core_rbac_audit.sql
-│   │   ├── 002_create_tickets_and_comments.sql
-│   │   ├── 003_create_sla_and_holidays.sql
-│   │   └── 004_create_cmdb_and_approvals.sql
-│   └── seeds/                      # Initiale Stammdaten & Entwicklungs-Testdaten
-│       ├── 01_roles_and_permissions.sql
-│       └── 02_dev_users_and_sample_tickets.sql
-│
-├── docs/                           # Projektdokumentation im Repo
-│   ├── pflichtenheft_v3.md         # Dein erweitertes Konzept
-│   └── architecture_decisions.md   # Kurze Notizen zu Design-Entscheidungen
-│
-├── public/                         # DOCUMENT ROOT des Webservers (einziger öffentlicher Ordner!)
-│   ├── assets/
-│   │   ├── css/
-│   │   │   ├── main.css            # Variablen, Reset, Layout-Grid
-│   │   │   └── components.css      # Badges, Tabellen, Formulare, Modals
-│   │   └── js/
-│   │       ├── app.js              # Initialisierung
-│   │       ├── modules/
-│   │       │   ├── api.js          # Fetch-Wrapper inkl. CSRF-Header
-│   │       │   ├── collision.js    # Heartbeat für Agent Collision Detection
-│   │       │   └── deflection.js   # Live-Suche in Knowledge Base beim Tippen
-│   ├── .htaccess                   # Leitet alles auf index.php um
-│   └── index.php                   # Front-Controller (Einstiegspunkt für Web-Requests)
-│
-├── storage/                        # Laufzeitdaten (Inhalte werden von Git ignoriert!)
-│   ├── attachments/                # Hochgeladene Ticket-Dateien (sicher außerhalb von public/)
+│   ├── imports/
+│   ├── install/
+│   ├── locks/
 │   │   └── .gitkeep
-│   ├── exports/                    # Temporäre CSV/PDF-Exporte
+│   ├── logs/                               # Applikations- & Cronjob-Logs
 │   │   └── .gitkeep
-│   └── logs/                       # Applikations- & Cronjob-Logs
-│       └── .gitkeep
-│
-├── tests/                          # Automatisierte Unit-Tests für kritische ITIL-Logik
-│   ├── Unit/
-│   │   ├── SlaCalculatorTest.php   # Testet Feiertage, Wochenenden & Pending-Pausen
-│   │   ├── PriorityMatrixTest.php  # Testet Impact x Urgency Berechnung
-│   │   └── StateMachineTest.php    # Testet erlaubte/verbotene Status-Übergänge
-│
-├── views/                          # Serverseitige HTML-Templates
-│   ├── layouts/
-│   │   ├── app.php                 # Hauptlayout für eingeloggte User (Sidebar + Topbar)
-│   │   └── guest.php               # Schlankes Layout für Login-Seite
-│   ├── partials/                   # Wiederverwendbare UI-Bausteine
-│   │   ├── sidebar.php
-│   │   ├── flash_messages.php
-│   │   └── status_badge.php
-│   ├── auth/
-│   │   └── login.php
-│   ├── tickets/
-│   │   ├── index.php
-│   │   ├── create_incident.php
-│   │   ├── create_request.php
-│   │   └── show.php
-│   └── audit/
-│       └── index.php
-│
-├── .env.example                    # Vorlage für Umgebungsvariablen (im Git!)
-├── .gitignore                      # Schließt .env, storage/* etc. aus (im Git!)
-├── Dockerfile                      # Bauplan für den PHP/Apache-Container
-├── docker-compose.yml              # Startet App, MySQL 8 & Mailpit
-└── README.md                       # Schnellstart-Anleitung für deine Rechner
+│   ├── ssl/
+│   │   └── .gitkeep
+│   └── templates/
+├── tests/                                  # Automatisierte Tests
+│   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
+│       ├── AiDomainIntegrationAndAssistantsTest.php
+│       ├── AuditViewIpAndDualControlTest.php
+│       ├── BareMetalSetupServiceTest.php
+│       ├── CmdbAssetTrackingAndDiscoveryTest.php
+│       ├── CmdbPositionResponsibilitiesAndEditTest.php
+│       ├── CmdbTypeTemplatesTest.php
+│       ├── CollapsibleTicketHistoryTest.php
+│       ├── ComplexWorkflowOrchestrationTest.php
+│       ├── ConfigurableImportExportModuleTest.php
+│       ├── CsatFeedbackLoopTest.php
+│       ├── DocumentationIntegrityTest.php
+│       ├── DynamicTemplatesCmdbWorkflowsTest.php
+│       ├── EnterpriseChangeManagementTest.php
+│       ├── ExternalDatabaseSupportTest.php
+│       ├── IdentityAndRightsManagementIrmTest.php
+│       ├── IrmSollIstReconciliationTest.php
+│       ├── KnowledgeBaseManualIntegrationTest.php
+│       ├── LdapIntegrationTest.php
+│       ├── MailAccountIntegrationTest.php
+│       ├── MailAdministrationAndMonitorTest.php
+│       ├── MaintenanceModeTest.php
+│       ├── Milestone4Test.php
+│       ├── Milestone5Test.php
+│       ├── ModularAiCoreAndTaskConfigurationTest.php
+│       ├── ModuleManagementDualControlTest.php
+│       ├── PasswordResetTest.php
+│       ├── PriorityMatrixTest.php
+│       ├── ProfilePasswordChangeTest.php
+│       ├── RequestTest.php
+│       ├── RoutingRuleServiceTest.php
+│       ├── SecurityHardeningTest.php
+│       ├── SelectiveSeedingTest.php
+│       ├── ServiceCatalogViewAndSearchTest.php
+│       ├── ServiceCenterTest.php
+│       ├── SlaCalculatorTest.php
+│       ├── SlaRulesAndCustomMatrixTest.php
+│       ├── SmartSearchAndDeflectionTest.php
+│       ├── SslCertificateManagementTest.php
+│       ├── StateMachineTest.php
+│       ├── StatusPageTest.php
+│       ├── SystemHealthServiceTest.php
+│       ├── SystemSettingsDocumentationIntegrationTest.php
+│       ├── TemplateManagementTest.php
+│       ├── TicketActivityTrackingTest.php
+│       ├── TicketEmailCommunicationTest.php
+│       ├── TicketNumberingSchemeTest.php
+│       ├── UserRoleManagementTest.php
+│       ├── ViewTimezoneFormatTest.php
+│       └── WebhookEventAutomationTest.php
+└── views/                                  # Serverseitige HTML-Templates (PHP Views)
+    ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
+    │   ├── change_deployment_types/
+    │   │   └── index.php
+    │   ├── cmdb_api_keys.php
+    │   ├── cmdb_templates/
+    │   │   ├── form.php
+    │   │   └── index.php
+    │   ├── csat/
+    │   │   └── index.php
+    │   ├── gdpr.php
+    │   ├── ldap.php
+    │   ├── llm/
+    │   │   └── index.php
+    │   ├── mail/
+    │   │   ├── center_profiles.php
+    │   │   ├── center_profile_edit.php
+    │   │   ├── index.php
+    │   │   ├── monitor.php
+    │   │   └── settings.php
+    │   ├── mail_accounts/
+    │   │   ├── form.php
+    │   │   └── index.php
+    │   ├── roles.php
+    │   ├── role_permissions.php
+    │   ├── routing_rules.php
+    │   ├── services/
+    │   │   └── index.php
+    │   ├── service_centers/
+    │   │   └── index.php
+    │   ├── settings/
+    │   │   ├── documentation.php
+    │   │   └── index.php
+    │   ├── sla_profiles.php
+    │   ├── templates/
+    │   │   ├── form.php
+    │   │   └── index.php
+    │   ├── users.php
+    │   ├── user_edit.php
+    │   └── webhooks.php
+    ├── audit/
+    │   └── index.php
+    ├── auth/
+    │   ├── forgot_password.php
+    │   ├── login.php
+    │   ├── reset_invalid.php
+    │   └── reset_password.php
+    ├── changes/
+    │   ├── calendar.php
+    │   └── index.php
+    ├── cmdb/
+    │   ├── edit.php
+    │   ├── index.php
+    │   ├── label.php
+    │   ├── mobile_scan.php
+    │   └── show.php
+    ├── dashboard/
+    │   └── index.php
+    ├── data/
+    │   ├── export_index.php
+    │   ├── history.php
+    │   ├── import_wizard.php
+    │   ├── partials/
+    │   │   └── tabs.php
+    │   ├── templates_export.php
+    │   ├── templates_import.php
+    │   └── template_form.php
+    ├── errors/
+    │   └── module_disabled.php
+    ├── feedback/
+    │   ├── invalid.php
+    │   ├── show.php
+    │   └── success.php
+    ├── irm/
+    │   ├── actual_entitlements_index.php
+    │   ├── actual_entitlements_show.php
+    │   ├── actual_entitlements_templates.php
+    │   ├── certification_index.php
+    │   ├── certification_show.php
+    │   ├── entitlements_index.php
+    │   ├── my_access.php
+    │   ├── positions_index.php
+    │   ├── positions_show.php
+    │   ├── queue_index.php
+    │   ├── request_index.php
+    │   └── team_access.php
+    ├── kb/
+    │   ├── index.php
+    │   ├── manual.php
+    │   └── show.php
+    ├── layouts/                            # Basis-Layouts (App, Guest, Portal)
+    │   ├── app.php
+    │   └── guest.php
+    ├── maintenance.php
+    ├── orders/
+    │   └── index.php
+    ├── partials/                           # Wiederverwendbare UI-Komponenten & Partials
+    │   ├── broadcast_banner.php
+    │   ├── flash_messages.php
+    │   ├── sidebar.php
+    │   └── status_badge.php
+    ├── profile/
+    │   └── index.php
+    ├── reports/
+    │   └── index.php
+    ├── requester/
+    │   └── dashboard.php
+    ├── revisor/
+    │   └── index.php
+    ├── status/
+    │   └── index.php
+    └── tickets/
+        ├── create_change.php
+        ├── create_incident.php
+        ├── create_request.php
+        ├── index.php
+        └── show.php
+```
