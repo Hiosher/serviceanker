@@ -1,5 +1,9 @@
 # Projektkonzeption: ServiceAnker (Pflichtenheft V3)
 
+> [!NOTE] Historische Basis-Spezifikation (V3 Baseline)
+> Dieses Dokument beschreibt das ursprüngliche V3-Pflichtenheft und die architektonische Ausgangsbasis von ServiceAnker.
+> Alle fortlaufenden und modularen Feature-Spezifikationen werden verbindlich unter [`docs/features/`](features/) gepflegt und über die [`docs/roadmap.md`](roadmap.md) gesteuert.
+
 **ServiceAnker** ist ein privat entwickeltes, schlankes und webbasiertes IT Service Management (ITSM) System. Es orientiert sich konsequent an den Best Practices von **ITIL v4** und bietet IT-Organisationen eine strukturierte, revisionssichere Plattform zur Steuerung von Störungen, Service-Anfragen, Infrastruktur-Änderungen und IT-Assets – ohne den administrativen Overhead überladener Enterprise-Suiten.
 
 ---

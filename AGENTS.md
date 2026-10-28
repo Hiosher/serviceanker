@@ -54,3 +54,7 @@ Schlägt die Verifikation fehl, darf die Aufgabe nicht als abgeschlossen gemelde
 - **Audit-Trail Zwang:** Zustandsänderungen müssen in derselben Transaktion im `AuditLogRepository` historisiert werden.
 - **XSS & CSRF:** Jede HTML-Ausgabe wird über `e($value)` escaped; Formulardaten sind CSRF-geschützt.
 - **Zero-Dependency Core:** Keine Einführung externer Frameworks im Core; bestehende Container- und Router-Strukturen nutzen.
+- **Design & UI-Konsistenz:** Änderungen an Views, HTML und CSS müssen strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) befolgen (Design-System, CSS-Variablen, semantische Komponenten).
+- **KI- & LLM-Entwicklung:** Neue KI-Features müssen ausnahmslos die 6 Leitplanken aus [`docs/ai_guidelines.md`](docs/ai_guidelines.md) einhalten (Human-in-the-Loop, Assistenz-Doktrin/Drafts, Prompt-Delimiter-Isolation, On-Premise/Ollama-First, Resilienz & Timeouts, Revisionssicherheit).
+- **Architektur-Entscheidungen (ADR):** Bei architektonischen Grundsatzfragen sind die bestehenden Architecture Decision Records in [`docs/architecture_decisions.md`](docs/architecture_decisions.md) verbindlich.
+- **Produktions-Härtung:** Sicherheitsrelevante Konfigurationen und Betriebsaspekte orientieren sich an [`docs/hardening.md`](docs/hardening.md).
