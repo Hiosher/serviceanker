@@ -31,16 +31,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # 2. Apache-Module für MVC-Routing und Security-Header aktivieren
 RUN a2enmod rewrite headers
 
-# 3. DocumentRoot strikt auf das /public Verzeichnis setzen & AllowOverride aktivieren
+# 3. DocumentRoot strikt auf das /public Verzeichnis setzen & Apache auf Port 8080 für Non-Root-Betrieb konfigurieren
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf \
     && sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/Options Indexes FollowSymLinks/Options -Indexes +FollowSymLinks/' /etc/apache2/apache2.conf \
     && sed -ri -e 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \
-    && sed -ri -e 's!/var/www/!/var/www/html/public/!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+    && sed -ri -e 's!/var/www/!/var/www/html/public/!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
+    && sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf \
+    && sed -ri -e 's!*:80>!*:8080>!g' /etc/apache2/sites-available/*.conf \
+    && mkdir -p /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chown -R www-data:www-data /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
+    && chmod -R 775 /var/run/apache2 /var/lock/apache2 /var/log/apache2
 
 # 4. PHP-Konfiguration (UTC als Standard gemäß Architekturregel 6, display_errors standardmäßig Off)
 RUN printf "date.timezone = UTC\ndisplay_errors = Off\nerror_reporting = E_ALL\nupload_max_filesize = 20M\npost_max_size = 25M\n" \
-    > /usr/local/etc/php/conf.d/serviceanker.ini
+    > /usr/local/etc/php/conf.d/serviceanker.ini \
+    && chown www-data:www-data /usr/local/etc/php/conf.d/serviceanker.ini
 
 # 4a. Sicherheits-Härtung: Produktions-php.ini als Basis, zusätzliche PHP-/Apache-Hardening-Konfiguration
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
@@ -95,13 +101,15 @@ if [ -z "$PHP_DISP" ]; then
 fi
 sed -i "s/^display_errors = .*/display_errors = ${PHP_DISP}/" /usr/local/etc/php/conf.d/serviceanker.ini 2>/dev/null || true
 
-# Storage-Ordner sicherstellen & Schreibrechte für www-data vergeben
+# Storage-Ordner sicherstellen & Schreibrechte vergeben
 mkdir -p /var/www/html/storage/attachments \
          /var/www/html/storage/exports \
          /var/www/html/storage/logs \
-         /var/www/html/storage/ssl
-chown -R www-data:www-data /var/www/html/storage || true
-chmod -R 775 /var/www/html/storage || true
+         /var/www/html/storage/ssl 2>/dev/null || true
+if [ "$(id -u)" = "0" ]; then
+    chown -R www-data:www-data /var/www/html/storage 2>/dev/null || true
+    chmod -R 775 /var/www/html/storage 2>/dev/null || true
+fi
 
 # Socket-Check für konfigurierte Datenbank (DB_HOST:DB_PORT)
 DB_H="${DB_HOST:-db}"
@@ -176,6 +184,10 @@ RUN chmod -R u=rwX,g=rX,o= /var/www/html \
     && mkdir -p storage/attachments storage/exports storage/logs storage/ssl \
     && chown -R www-data:www-data storage \
     && chmod -R 770 storage
+
+EXPOSE 8080
+
+USER www-data
 
 ENTRYPOINT ["/usr/local/bin/serviceanker-entrypoint.sh"]
 CMD ["apache2-foreground"]

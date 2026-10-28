@@ -78,8 +78,9 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 - Das Image enthält kein `git` und kein `unzip` mehr, damit weniger Werkzeuge für Angreifer verfügbar sind.
 - Der Anwendungscode wird ins Image kopiert (`COPY --chown=root:www-data`). Er gehört root und ist für `www-data` nur lesbar (`u=rwX,g=rX,o=`).
 - Schreibbar ist ausschließlich `storage/` (Owner `www-data`, Modus `770`).
+- Der Container läuft standardmäßig vollständig als Nicht-Root-Benutzer (`USER www-data`). Apache lauscht auf Port `8080` (kein `NET_BIND_SERVICE` erforderlich).
 - `.dockerignore` hält `.env`, `.git`, `docs/`, `tests/` und Laufzeitdaten aus dem Image.
-- Der Entrypoint warnt, wenn in Produktion die Standard-Datenbankpasswörter aktiv sind.
+- Der Entrypoint warnt, wenn in Produktion die Standard-Datenbankpasswörter aktiv sind, und überspringt `chown`-Aufrufe im unprivilegierten Modus.
 - Das Basis-Image regelmäßig neu bauen (`docker compose build --pull --no-cache`) und scannen, z. B. mit Trivy.
 
 ---
@@ -90,13 +91,13 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 
 | Maßnahme | Wirkung |
 |---|---|
-| `security_opt: no-new-privileges` | Kein Rechtegewinn über setuid-Binaries |
-| `cap_drop: ALL` + `CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, NET_BIND_SERVICE` | Nur die für Apache und Entrypoint nötigen Capabilities |
+| `security_opt: no-new-privileges:true` | Kein Rechtegewinn über setuid-Binaries |
+| `cap_drop: ALL` | Vollständiger Entzug aller Linux-Capabilities (App läuft auf Port 8080 als `www-data`) |
 | `pids_limit: 256` | Schutz gegen Fork-Bombs |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD` ohne Fallback (`:?`) | Start bricht ab, wenn kein Passwort in `.env` steht |
 | Datenbank-Port an `127.0.0.1` gebunden (`DB_BIND_IP`) | DB nicht von außen erreichbar |
-| Mailpit nur im Profil `dev` | Kein Mailpit in Produktion |
-| Healthcheck für die App | Erkennt ausgefallene Container |
+| Mailpit nur im Profil `dev` & gepinnt (`v1.22`) | Kein Mailpit in Produktion; reproduzierbare Builds ohne Breaking Changes |
+| Healthcheck für die App | Erkennt ausgefallene Container (Port 8080 `/login`) |
 
 ### Produktion (`docker-compose.prod.yml`)
 
@@ -110,8 +111,8 @@ Voraussetzung ist Docker Compose ab Version 2.24 (wegen `!override` und `!reset`
 |---|---|
 | Kein Bind-Mount, Code aus dem Image | Quellcode im Container nicht veränderbar |
 | `storage` als benanntes Volume | Nur Laufzeitdaten sind persistent und schreibbar |
-| `read_only: true` + `tmpfs` für `/tmp`, `/var/run/apache2`, `/var/lock/apache2` | Unveränderbares Root-Dateisystem |
-| App-Port nur an `127.0.0.1` | Zugriff nur über den Reverse Proxy |
+| `read_only: true` + `tmpfs` für `/tmp`, `/var/run/apache2`, `/var/lock/apache2` | Unveränderbares Root-Dateisystem mit berechtigten Runtime-Verzeichnissen (`uid=33,gid=33,mode=0775`) |
+| App-Port nur an `127.0.0.1` | Zugriff nur über den Reverse Proxy (`127.0.0.1:${APP_PORT:-8080}:8080`) |
 | DB-Port wird nicht veröffentlicht | Datenbank nur im Docker-Netz erreichbar |
 | `AUTO_MIGRATE` und `AUTO_SEED` standardmäßig `false` | Migrationen nur kontrolliert (`docker compose exec app php cli/migrate.php`) |
 | `mem_limit: 512m` | Ressourcenbegrenzung |
@@ -124,10 +125,10 @@ Voraussetzung ist Docker Compose ab Version 2.24 (wegen `!override` und `!reset`
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `DISPLAY_ERRORS=Off`, `COMPOSE_PROFILES` leer.
 - [ ] Reverse Proxy (Traefik, Caddy oder nginx) mit TLS vorschalten und `X-Forwarded-Proto` setzen. `APP_URL=https://…` setzen, damit das `secure`-Cookie-Flag greift.
 - [ ] HTTPS-Erzwingung und HSTS in den Systemeinstellungen aktivieren, sobald TLS stabil läuft.
-- [ ] API-Endpunkte (`X-API-Key`) per IP-Allowlist am Proxy einschränken.
-- [ ] Rate-Limiting für `/login` und `/forgot-password` am Proxy ergänzen.
-- [ ] Backups von `db_data` und `app_storage` einrichten.
-- [ ] Images regelmäßig aktualisieren und scannen.
+- [ ] API-Endpunkte (`X-API-Key`) per IP-Allowlist am Proxy einschränken (z. B. auf interne Monitoring-/ERP-Netze).
+- [ ] Rate-Limiting für `/login` und `/forgot-password` am Proxy ergänzen (Schutz vor DoS/Brute-Force vor dem DB-Zugriff).
+- [ ] Backups von `db_data` (via `mysqldump --single-transaction`) und `app_storage` einrichten.
+- [ ] Images regelmäßig aktualisieren und scannen (z. B. via Trivy).
 
 ### Verifikation
 
@@ -138,13 +139,14 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/.env         # er
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/icons/       # erwartet 404
 docker compose exec app php -i | grep -E "expose_php|disable_functions|open_basedir"
 docker compose exec app apache2ctl -M | grep -E "autoindex|status|negotiation"   # keine Treffer
+docker compose exec app whoami   # erwartet: www-data
 ```
 
 ---
 
-## 6. Offene Punkte
+## 6. Offene Punkte & Roadmap
 
-- Strikte CSP ohne `'unsafe-inline'` (Umbau der Views mit Inline-Handlern und Inline-Styles).
-- Container als Nicht-root betreiben (Apache auf Port 8080, `USER www-data`). Das ist derzeit nicht umgesetzt, weil der Entrypoint `chown` ausführt.
-- Optional: ModSecurity mit OWASP Core Rule Set am Proxy oder im Container.
-- Mailpit-Image auf eine feste Version pinnen.
+- **Strikte CSP ohne `'unsafe-inline'`:** Umbau der Views mit Inline-Handlern (`onclick`) und Inline-Styles auf modulare JS-Event-Listener oder Nonce-basierte CSP (`<script nonce="...">`). Aufgrund der View-Menge als separates Refaktorisierungs-Projekt eingeplant.
+- **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.
+- [x] **Container als Nicht-Root betreiben:** Vollständig umgesetzt (`USER www-data`, Apache `Listen 8080`, `cap_drop: ALL`).
+- [x] **Mailpit-Image auf feste Version pinnen:** Umgesetzt (`axllent/mailpit:v1.22`).

@@ -7,7 +7,7 @@ services:
   app:
     # Nur lokal an Reverse Proxy binden; der Proxy macht TLS nach außen
     ports: !override
-      - "127.0.0.1:${APP_PORT:-8080}:80"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     volumes: !override
       - app_storage:/var/www/html/storage
     environment:
@@ -20,8 +20,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /var/run/apache2
-      - /var/lock/apache2
+      - /var/run/apache2:uid=33,gid=33,mode=0775
+      - /var/lock/apache2:uid=33,gid=33,mode=0775
     mem_limit: 512m
 
   worker:
