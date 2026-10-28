@@ -9,6 +9,7 @@ import { initSmartSearch } from './modules/smart_search.js';
 import { initTicketDeflection } from './modules/deflection.js';
 import { initTicketActions } from './modules/ticket_actions.js';
 import { initUserMenu } from './modules/user_menu.js';
+import { initMarkdownDocs } from './modules/docs.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -26,4 +27,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initTicketDeflection();
     initCatalog();
     initSearchableSelect();
+    initMarkdownDocs();
 });

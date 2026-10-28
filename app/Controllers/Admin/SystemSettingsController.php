@@ -101,9 +101,11 @@ final class SystemSettingsController
         $activeTab        = (string) $request->query('tab', 'system');
         $migrationService = new \App\Services\DatabaseMigrationService();
 
-        $techDocPath = dirname(__DIR__, 3) . '/docs/TECHNICAL_DOCUMENTATION.md';
-        $techDocContent = file_exists($techDocPath) ? (string) file_get_contents($techDocPath) : '';
-        $techDocHtml = \App\Core\MarkdownHelper::render($techDocContent);
+        $requestedDoc = (string) $request->query('doc', 'TECHNICAL_DOCUMENTATION.md');
+        $docCatalog = $this->getDocumentationCatalog();
+        [$selectedDoc, $targetPath, $docContent, $selectedDocTitle] = $this->resolveDocPath($requestedDoc);
+        $techDocHtml = \App\Core\MarkdownHelper::render($docContent);
+        $techDocSize = strlen($docContent);
 
         try {
             $moduleStatuses        = $this->moduleService->getAllModuleStatuses();
@@ -129,7 +131,10 @@ final class SystemSettingsController
             'activeTab'              => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
             'dbInfo'                 => $migrationService->getMaskedActiveDatabaseInfo(),
             'techDocHtml'            => $techDocHtml,
-            'techDocSize'            => strlen($techDocContent),
+            'techDocSize'            => $techDocSize,
+            'docCatalog'             => $docCatalog,
+            'selectedDoc'            => $selectedDoc,
+            'selectedDocTitle'       => $selectedDocTitle,
             'moduleStatuses'         => $moduleStatuses,
             'pendingModuleRequests'  => $pendingModuleRequests,
             'moduleRequestsHistory'  => $moduleRequestsHistory,
@@ -314,26 +319,147 @@ final class SystemSettingsController
     }
 
     /**
-     * Zeigt die vollständige technische Dokumentation in einer fokussierten Lese- und Druckansicht an.
+     * Zeigt eine Dokumentations-Datei in einer fokussierten Lese- und Druckansicht an.
      */
     public function documentation(Request $request): void
     {
-        $techDocPath = dirname(__DIR__, 3) . '/docs/TECHNICAL_DOCUMENTATION.md';
-        if (!file_exists($techDocPath)) {
-            Session::flash('error', 'Die technische Dokumentation (docs/TECHNICAL_DOCUMENTATION.md) wurde nicht gefunden.');
-            Response::redirect('/admin/settings');
+        $requestedDoc = (string) $request->query('doc', 'TECHNICAL_DOCUMENTATION.md');
+        $docCatalog = $this->getDocumentationCatalog();
+        [$selectedDoc, $targetPath, $rawMarkdown, $selectedDocTitle] = $this->resolveDocPath($requestedDoc);
+
+        if (!file_exists($targetPath)) {
+            Session::flash('error', 'Die angeforderte Dokumentation wurde nicht gefunden.');
+            Response::redirect('/admin/settings?tab=documentation');
             return;
         }
 
-        $rawMarkdown = (string) file_get_contents($techDocPath);
         $htmlContent = \App\Core\MarkdownHelper::render($rawMarkdown);
 
         View::render('admin/settings/documentation', [
-            'pageTitle'   => 'Technische Dokumentation & Architektur – ServiceAnker',
-            'htmlContent' => $htmlContent,
-            'rawMarkdown' => $rawMarkdown,
-            'docSize'     => strlen($rawMarkdown),
+            'pageTitle'        => $selectedDocTitle . ' – ServiceAnker',
+            'htmlContent'      => $htmlContent,
+            'rawMarkdown'      => $rawMarkdown,
+            'docSize'          => strlen($rawMarkdown),
+            'docCatalog'       => $docCatalog,
+            'selectedDoc'      => $selectedDoc,
+            'selectedDocTitle' => $selectedDocTitle,
         ]);
+    }
+
+    /**
+     * Ermittelt den strukturierten Dokumentationskatalog aus /docs.
+     *
+     * @return array<string, array<int, array{path: string, filename: string, title: string, size: int}>>
+     */
+    private function getDocumentationCatalog(): array
+    {
+        $docsDir = dirname(__DIR__, 3) . '/docs';
+        if (!is_dir($docsDir)) {
+            return [];
+        }
+
+        $masterDocs = [
+            'TECHNICAL_DOCUMENTATION.md',
+            'ADMIN_MANUAL.md',
+            'USER_MANUAL.md',
+            'roadmap.md',
+        ];
+
+        $architectureDocs = [
+            'architecture_decisions.md',
+            'specifications_v3.md',
+            'gui_guidelines.md',
+            'ai_guidelines.md',
+            'hardening.md',
+            'FolderTree.md',
+        ];
+
+        $catalog = [
+            'master'       => [],
+            'architecture' => [],
+            'features'     => [],
+        ];
+
+        foreach ($masterDocs as $file) {
+            $path = $docsDir . '/' . $file;
+            if (file_exists($path)) {
+                $catalog['master'][] = [
+                    'path'     => $file,
+                    'filename' => $file,
+                    'title'    => $this->extractDocTitle($path),
+                    'size'     => filesize($path) ?: 0,
+                ];
+            }
+        }
+
+        foreach ($architectureDocs as $file) {
+            $path = $docsDir . '/' . $file;
+            if (file_exists($path)) {
+                $catalog['architecture'][] = [
+                    'path'     => $file,
+                    'filename' => $file,
+                    'title'    => $this->extractDocTitle($path),
+                    'size'     => filesize($path) ?: 0,
+                ];
+            }
+        }
+
+        $featureFiles = glob($docsDir . '/features/*.md') ?: [];
+        sort($featureFiles);
+        foreach ($featureFiles as $filePath) {
+            $filename = basename($filePath);
+            if ($filename === '_template.md') {
+                continue;
+            }
+            $relPath = 'features/' . $filename;
+            $catalog['features'][] = [
+                'path'     => $relPath,
+                'filename' => $filename,
+                'title'    => $this->extractDocTitle($filePath),
+                'size'     => filesize($filePath) ?: 0,
+            ];
+        }
+
+        return $catalog;
+    }
+
+    private function extractDocTitle(string $filepath): string
+    {
+        $content = (string) @file_get_contents($filepath);
+        if (preg_match('/^#\s+(.+)$/m', $content, $m)) {
+            $title = trim(strip_tags($m[1]));
+            return preg_replace('/^ServiceAnker\s*–\s*/u', '', $title) ?: $title;
+        }
+        return basename($filepath, '.md');
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    private function resolveDocPath(string $requestedDoc): array
+    {
+        $docsDir = realpath(dirname(__DIR__, 3) . '/docs');
+        if ($docsDir === false) {
+            return ['', '', '', ''];
+        }
+
+        $cleanDoc = str_replace(["\0", '..'], '', trim($requestedDoc));
+        if ($cleanDoc === '') {
+            $cleanDoc = 'TECHNICAL_DOCUMENTATION.md';
+        }
+
+        $targetPath = $docsDir . '/' . ltrim($cleanDoc, '/');
+        $realTarget = realpath($targetPath);
+
+        if ($realTarget === false || !str_starts_with($realTarget, $docsDir . DIRECTORY_SEPARATOR) || !str_ends_with($realTarget, '.md')) {
+            $realTarget = $docsDir . '/TECHNICAL_DOCUMENTATION.md';
+            $cleanDoc = 'TECHNICAL_DOCUMENTATION.md';
+        }
+
+        $content = file_exists($realTarget) ? (string) file_get_contents($realTarget) : '';
+        $title = $this->extractDocTitle($realTarget);
+
+        return [$cleanDoc, $realTarget, $content, $title];
     }
 
     /**

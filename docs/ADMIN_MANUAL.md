@@ -10,14 +10,17 @@
 
 1. [Einleitung & Erste Schritte](#1-einleitung--erste-schritte)
    - 1.1 [Zweck des Handbuchs & Sicherheitsphilosophie](#11-zweck-des-handbuchs--sicherheitsphilosophie)
-   - 1.2 [Erstanmeldung & Standard-Zugangsdaten](#12-erstanmeldung--standard-zugangsdaten)
+   - 1.2 [Erstanmeldung, Zugangsdaten & Seeding-Auswahl](#12-erstanmeldung-zugangsdaten--seeding-auswahl)
    - 1.3 [Übersicht der Administrations-Bereiche](#13-übersicht-der-administrations-bereiche)
 2. [System-Setup & Basis-Konfiguration](#2-system-setup--basis-konfiguration)
    - 2.1 [Umgebungskonfiguration (.env)](#21-umgebungskonfiguration-env)
    - 2.2 [Kryptografischer Schlüssel (APP_KEY)](#22-kryptografischer-schlüssel-app_key)
    - 2.3 [SSL/TLS-Zertifikate & HTTPS-Erzwingung (HSTS)](#23-ssltls-zertifikate--https-erzwingung-hsts)
    - 2.4 [Wartungsmodus & Worker-Drain-Guard](#24-wartungsmodus--worker-drain-guard)
-   - 2.5 [Einsicht in die Technische Gesamtdokumentation](#25-einsicht-in-die-technische-gesamtdokumentation)
+   - 2.5 [Nativer Bare-Metal- & On-Premises-Setup-Assistent (CLI)](#25-nativer-bare-metal---on-premises-setup-assistent-cli)
+   - 2.6 [Dokumentations-Center & Master-Katalog (/docs)](#26-dokumentations-center--master-katalog-docs)
+   - 2.7 [Modulare Architektur & Steuerung einzelner Fachmodule (F-019)](#27-modulare-architektur--steuerung-einzelner-fachmodule-f-019)
+   - 2.8 [Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)](#28-startseiten---dashboard-personalisierung-widget-steuerung)
 3. [Benutzer-, Rollen- & Rechteverwaltung (RBAC)](#3-benutzer--rollen---rechteverwaltung-rbac)
    - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
    - 3.2 [Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-6-itil-standardrollen--benutzerdefinierte-rollen)
@@ -29,15 +32,16 @@
    - 4.2 [Zuweisungsgruppen & Routing-Teams](#42-zuweisungsgruppen--routing-teams)
    - 4.3 [Stilllegung & Decommissioning von Service-Centern](#43-stilllegung--decommissioning-von-service-centern)
 5. [Servicekatalog- & Vorlagenverwaltung](#5-servicekatalog---vorlagenverwaltung)
-   - 5.1 [Ticket-Vorlagen für Incidents & Standard-Anfragen](#51-ticket-vorlagen-für-incidents--standard-anfragen)
+   - 5.1 [Ticket-Vorlagen für Incidents, Service Requests & Changes](#51-ticket-vorlagen-für-incidents-service-requests--changes)
    - 5.2 [Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung](#52-dynamische-servicekatalog-formulare--json-schema-validierung)
    - 5.3 [CMDB CI-Typ-Vorlagen & Attributdefinitionen](#53-cmdb-ci-typ-vorlagen--attributdefinitionen)
    - 5.4 [Deployment-Typen für Change Management](#54-deployment-typen-für-change-management)
+   - 5.5 [Standardisiertes ITIL-Ticketnummern-Schema (F-025)](#55-standardisiertes-itil-ticketnummern-schema-f-025)
 6. [SLA-Profile, Prioritätsmatrix & Feiertagskalender](#6-sla-profile-prioritätsmatrix--feiertagskalender)
-   - 6.1 [Netto-SLA-Profile & Geschäftszeiten (Mo–Fr)](#61-netto-sla-profile--geschäftszeiten-mofr)
+   - 6.1 [Netto-SLA-Profile & Geschäftszeiten (Mo-Fr)](#61-netto-sla-profile--geschäftszeiten-mo-fr)
    - 6.2 [Berechnung der Prioritätsmatrix (Impact × Urgency)](#62-berechnung-der-prioritätsmatrix-impact--urgency)
    - 6.3 [Feiertagskalender & Pausenkompensation](#63-feiertagskalender--pausenkompensation)
-   - 6.4 [Dynamische Eskalations- & Routing-Regeln](#64-dynamische-eskalations---routing-regeln)
+   - 6.4 [Dynamische Routing- & Dispatching-Regeln](#64-dynamische-routing---dispatching-regeln)
 7. [CMDB- & Asset-Administration](#7-cmdb---asset-administration)
    - 7.1 [Konfiguration von CI-Klassen & Attributen](#71-konfiguration-von-ci-klassen--attributen)
    - 7.2 [Asset-Etiketten & QR-Code-Druck](#72-asset-etiketten--qr-code-druck)
@@ -58,13 +62,13 @@
     - 10.3 [Postfach-Monitor, Ingest-Logs & Fehlerbehebung](#103-postfach-monitor-ingest-logs--fehlerbehebung)
     - 10.4 [SMTP-Versand & E-Mail-Templates](#104-smtp-versand--e-mail-templates)
 11. [LDAP / Active Directory Integration](#11-ldap--active-directory-integration)
-    - 11.1 [LDAP-Verbindungsparameter & Transportverschlüsselung (LDAPS / StartTLS)](#111-ldap-verbindungsparameter--transportverschlüsselung-ldaps--starttls)
+    - 11.1 [LDAP-Verbindungsparameter & Transportverschlüsselung](#111-ldap-verbindungsparameter--transportverschlüsselung)
     - 11.2 [Gruppen-Mapping auf ServiceAnker-Rollen](#112-gruppen-mapping-auf-serviceanker-rollen)
     - 11.3 [Synchronisations-Diagnose & CLI-Lauf](#113-synchronisations-diagnose--cli-lauf)
 12. [Wissensdatenbank, Ticket-Deflection & LLM](#12-wissensdatenbank-ticket-deflection--llm)
     - 12.1 [Pflege der Wissensartikel & Schlagworte](#121-pflege-der-wissensartikel--schlagworte)
     - 12.2 [Ticket Deflection (Self-Service Vermeidungsrate)](#122-ticket-deflection-self-service-vermeidungsrate)
-    - 12.3 [LLM-Assistent (Ollama / Cloud-APIs) & Prompt-Tuning](#123-llm-assistent-ollama--cloud-apis--prompt-tuning)
+    - 12.3 [LLM-Assistent (Ollama / Cloud-APIs) & Task-basierte Prompt-Konfiguration](#123-llm-assistent-ollama--cloud-apis--task-basierte-prompt-konfiguration)
     - 12.4 [System-Handbücher im Knowledge-Management (/kb)](#124-system-handbücher-im-knowledge-management-kb)
 13. [Customer Satisfaction (CSAT)](#13-customer-satisfaction-csat)
     - 13.1 [Konfiguration des CSAT-Feedback-Loops](#131-konfiguration-des-csat-feedback-loops)
@@ -76,7 +80,7 @@
     - 15.1 [Konfigurierbarer CSV/JSON-Import mit Feld-Mapping](#151-konfigurierbarer-csvjson-import-mit-feld-mapping)
     - 15.2 [Sichere Exporte & Schutz vor Formula Injection](#152-sichere-exporte--schutz-vor-formula-injection)
     - 15.3 [DSGVO / GDPR Pseudonymisierung von Altdaten](#153-dsgvo--gdpr-pseudonymisierung-von-altdaten)
-    - 15.4 [Externe Multi-Datenbank-Migration (MySQL ↔ PostgreSQL ↔ SQL Server)](#154-externe-multi-datenbank-migration-mysql--postgresql--sql-server)
+    - 15.4 [Externe Multi-Datenbank-Migration](#154-externe-multi-datenbank-migration)
 16. [Webhooks & Externe Monitoring-Alarme](#16-webhooks--externe-monitoring-alarme)
     - 16.1 [Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)](#161-inbound-monitoring-tokens-nagios-zabbix-prometheus)
     - 16.2 [Outbound Webhooks, Retry-Queue & SSRF-Schutz](#162-outbound-webhooks-retry-queue--ssrf-schutz)
@@ -128,6 +132,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | Bereich | URL-Pfad | Zuständiger Controller | Benötigtes Recht |
 | :--- | :--- | :--- | :--- |
 | **System-Einstellungen & SSL** | `/admin/settings` | `SystemSettingsController` | `can:system.settings` |
+| **Dokumentations-Center (/docs)** | `/admin/documentation` | `SystemSettingsController` | `can:system.settings` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
 | **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
@@ -214,7 +219,7 @@ Für den Betrieb auf dedizierten Linux-Servern oder VMs ohne Docker (z. B. Debia
   ```
 
 * **Wichtige CLI-Flags:**
-  * `--check`: Führt ausschließlich die Pre-Flight-Prüfung aus (PHP $\ge$ 8.2, Treiber `pdo_mysql`/`pdo_pgsql`/`pdo_sqlsrv`, `intl`, `imap`, `zip`, `openssl`, Schreibrechte) und beendet mit Exit-Code 0 bzw. 1.
+  * `--check`: Führt ausschließlich die Pre-Flight-Prüfung aus (PHP ≥ 8.2, Treiber `pdo_mysql`/`pdo_pgsql`/`pdo_sqlsrv`, `intl`, `imap`, `zip`, `openssl`, Schreibrechte) und beendet mit Exit-Code 0 bzw. 1.
   * `--generate-only`: Generiert Konfigurationsdateien aus der vorhandenen `.env` in `storage/install/`, ohne Änderungen am System vorzunehmen.
 
 * **Generierte Konfigurationsdateien in `storage/install/`:**
@@ -230,13 +235,17 @@ Für den Betrieb auf dedizierten Linux-Servern oder VMs ohne Docker (z. B. Debia
   * `storage/logs/installation_report_<zeitstempel>.md`: Historisiertes, revisionssicheres Logfile im Storage-Archiv.
   * **Inhalt:** PHP-SAPI & Modulprüfung, Datenbankverbindung, Serverversion, Anzahl ausgeführter Migrationen, Verzeichnisberechtigungen, Sicherheits-Check (maskierter `APP_KEY`, Debug-Status) und konkrete Aktivierungsbefehle.
 
-### 2.5 Einsicht in die Technische Gesamtdokumentation
-Die vollständige System- und Architekturreferenz ([`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md)) ist direkt in die Systemeinstellungen eingebunden:
-* **Integrierter Tab:** Unter **Administration → Einstellungen → Technische Dokumentation** (`/admin/settings?tab=documentation`) können Administratoren die gesamte technische Dokumentation direkt im Arbeitsfenster einsehen.
-* **Fokussierte Vollbild- & Druckansicht:** Über den Button *„Vollbild / Drucken“* bzw. direkt unter `/admin/settings/documentation` steht das Dokument optimiert für Lese- und PDF-Exportansichten zur Verfügung.
-* **Inhaltlicher Nutzen:** Schneller Zugriff auf das Multi-DB-Schema, alle SQL-Migrationen, API-Schnittstellen, Hintergrund-Worker-Intervalle und Umgebungsvariablen direkt im operativen Administrationsbetrieb.
+### 2.6 Dokumentations-Center & Master-Katalog (/docs)
+Die vollständige System-, Architektur- und Feature-Dokumentation ist als eigenständiger Menüpunkt direkt in die Hauptnavigation der Administration eingebunden:
+* **Eigener Sidebar-Menüpunkt:** Unter **Administration → Dokumentation** (`/admin/documentation`) steht das vollständige Dokumentations-Center mit voller Fensterhöhe zur Verfügung (ohne vertikale Einschränkung durch Einstellungen-Tabs). Administratoren können über einen Live-Suchfilter zwischen allen 39 Dokumenten aus dem `/docs`-Verzeichnis wechseln:
+  * **Master-Dokumentation:** Technische Gesamtdokumentation, Administrator-Handbuch, Benutzer-Handbuch, Roadmap.
+  * **Architektur & Richtlinien:** Architekturentscheidungen (ADRs), Spezifikationen v3, GUI-Guidelines, KI-Governance (`ai_guidelines.md`), Hardening-Leitfaden, Verzeichnisstruktur.
+  * **Feature-Spezifikationen:** Alle 28 detaillierten Spezifikationsdokumente (F-001 bis F-028) zum direkten Nachschlagen.
+* **Integrierter Einstellungen-Tab:** Unter `/admin/settings?tab=documentation` steht ein kompakter Vorab-Einblick mit Direktlink zum Vollbild-Dokumentations-Center bereit.
+* **Fokussierte Vollbild- & Druckansicht:** Jedes Dokument kann direkt unter `/admin/documentation?doc=<Dateipfad>` adressiert werden und bietet einen 1-Klick Druck- und PDF-Export.
+* **Inhaltlicher Nutzen:** Schneller Zugriff auf das Multi-DB-Schema, alle SQL-Migrationen, API-Schnittstellen, Hintergrund-Worker-Intervalle, Feature-Konzepte und Umgebungsvariablen direkt im operativen Administrationsbetrieb.
 
-### 2.6 Modulare Architektur & Steuerung einzelner Fachmodule (F-019)
+### 2.7 Modulare Architektur & Steuerung einzelner Fachmodule (F-019)
 ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das System schrittweise einführen (z. B. zunächst reines Berechtigungs- und Rollenmanagement via IRM, bevor Ticketing oder CMDB freigeschaltet werden):
 
 * **Verwaltungsoberfläche:** Unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) werden alle 7 Kernmodule gelistet:
@@ -260,7 +269,7 @@ ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das Sys
   * Ist das Ticketing deaktiviert, pausiert der E-Mail-Ingest (`cli/cron_mail_ingest.php`) kontrolliert mit Log-Hinweis und in der Mail-Administration erscheint ein Warnbanner.
   * In der Sidebar wird das Menü *„Tickets“* bei inaktivem Ticketing durch den schlanken Menüpunkt *„Aufträge“* (`/orders`) ersetzt, falls IRM aktiv ist.
 
-### 2.7 Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)
+### 2.8 Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)
 Unter **Administration → Einstellungen → Startseite & Widgets** (`/admin/settings?tab=dashboard`) kann der Administrator die zentrale Startseite für alle Benutzer konfigurieren:
 
 * **Widget-Auswahl:**
@@ -378,7 +387,7 @@ Die laufende Nummerierung zählt am selben Kalendertag pro Präfix automatisch h
 
 ## 6. SLA-Profile, Prioritätsmatrix & Feiertagskalender
 
-### 6.1 Netto-SLA-Profile & Geschäftszeiten (Mo–Fr)
+### 6.1 Netto-SLA-Profile & Geschäftszeiten (Mo-Fr)
 Unter **Administration → SLA-Profile** (`/admin/sla`) verwalten Sie Service Level Agreements:
 * **Fristen je Priorität:** Festlegung von maximaler Reaktionszeit (*First Response*) und Lösungszeit (*Resolution Time*) in Minuten für P1 (Kritisch) bis P4 (Niedrig).
 * **Geschäftszeiten-Kalender:** Definieren Sie die Arbeitszeiten (z. B. Mo–Fr 08:00–17:00). SLA-Zeiten laufen außerhalb dieser Geschäftszeiten nicht weiter.
@@ -456,7 +465,7 @@ Unter `/irm/provisioning-queue` sehen Administratoren den Status ausstehender Be
 ## 9. Enterprise Change Management & CAB-Administration
 
 ### 9.1 Change-Klassifizierung: Standard, Normal, Emergency
-ServiceAnker unterscheidet 3 ITIL-Change-Typen ([`App\Enums\ChangeType`](../app/Enums/ChangeType.php)):
+ServiceAnker unterscheidet 3 ITIL-Change-Typen (unterteilt in fachliche Kategorien via [`App\Enums\ChangeCategory`](../app/Enums/ChangeCategory.php)):
 * **Standard-Change:** Vorab genehmigte Routine-Änderungen mit geringem Risiko (z. B. Standard-Patching). Benötigt keine gesonderte CAB-Genehmigung.
 * **Normaler Change:** Erfordert eine vollständige Risikoanalyse, Implementierungs- und Rollback-Planung sowie die Freigabe durch das Change Advisory Board.
 * **Emergency Change (Notfall-Änderung):** Dringliche Behebung eines schweren Ausfalls (P1). Durchläuft einen verkürzten Genehmigungsprozess durch das Emergency CAB (ECAB).
@@ -518,9 +527,9 @@ Unter **Administration → LDAP** (`/admin/ldap`) binden Sie Ihr Unternehmens-Ve
 
 ### 11.2 Gruppen-Mapping auf ServiceAnker-Rollen
 Unter `/admin/ldap/mappings` mappen Sie Active Directory Sicherheitsgruppen auf ServiceAnker-Rollen:
-* `CN=IT-Admins,OU=Gruppen...` $\rightarrow$ Rolle `Admin`
-* `CN=IT-Support,OU=Gruppen...` $\rightarrow$ Rolle `Agent`
-* `CN=Alle-Mitarbeiter,OU=Gruppen...` $\rightarrow$ Rolle `Requester`
+* `CN=IT-Admins,OU=Gruppen...` → Rolle `Admin`
+* `CN=IT-Support,OU=Gruppen...` → Rolle `Agent`
+* `CN=Alle-Mitarbeiter,OU=Gruppen...` → Rolle `Requester`
 
 ### 11.3 Synchronisations-Diagnose & CLI-Lauf
 * **Verbindungstest:** Klicken Sie auf *„Verbindung testen“*, um BIND und Zertifikatsvalidierung zu prüfen.
@@ -562,7 +571,7 @@ Um Dokumentation nahtlos im Arbeitsfluss bereitzustellen, sind das **Administrat
 * **Administrator-Handbuch aufrufen:** Unter `/kb/manual/admin` steht das vollständige Admin-Handbuch formatiert mit Inhaltsverzeichnis, Code-Highlighter und Druckfunktion bereit.
 * **Zugriffsschutz:** Der Aufruf von `/kb/manual/admin` ist rollenbasiert geschützt (`can:system.settings` oder Rolle `admin`). Unbefugte Aufrufe werden mit einer Sicherheitsmeldung auf `/kb` umgeleitet.
 * **Benutzer-Handbuch:** Steht unter `/kb/manual/user` allen angemeldeten Benutzern direkt zur Verfügung.
-* **Rendering-Engine:** Die Dokumente werden über [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt aus den Versionskontroll-Dateien (`docs/ADMIN_MANUAL.md` und `docs/USER_MANUAL.md`) generiert, sodass Änderungen am Markdown-Code ohne Verzögerung im Web-Portal sichtbar sind.
+* **Rendering-Engine:** Die Dokumente werden über [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt aus den Versionskontroll-Dateien (`docs/ADMIN_MANUAL.md` und `docs/USER_MANUAL.md`) generiert, sodass Änderungen am Markdown-Code ohne Verzögerung im Web-Portal sichtbar sind. Enthaltene Architektur- und Zustandsdiagramme werden serverseitig über den [`App\Core\NativeDiagramRenderer`](../app/Core/NativeDiagramRenderer.php) vollständig offline-fähig als Vektor-SVG gerendert (Zero-Dependency & Zero-JS).
 
 ---
 
@@ -601,7 +610,7 @@ Unter **Administration → Statusseite** (`/admin/status-page`) definieren Sie �
 ### 15.1 Konfigurierbarer CSV/JSON-Import mit Feld-Mapping
 Unter **Datenverwaltung** (`/data-management`):
 1. Datei hochladen (CSV oder JSON).
-2. **Feld-Mapping:** Weisen Sie die Spalten der Datei den ServiceAnker-Feldern zu (z. B. Spalte `Serien_Nr` $\rightarrow$ Attribut `serial_number`).
+2. **Feld-Mapping:** Weisen Sie die Spalten der Datei den ServiceAnker-Feldern zu (z. B. Spalte `Serien_Nr` → Attribut `serial_number`).
 3. **Validierungsvorschau:** Das System prüft Datentypen und referenzielle Integrität vor dem Import.
 4. **Konfliktbehandlung:** Auswahl zwischen *Bestehende überschreiben* oder *Überspringen*.
 

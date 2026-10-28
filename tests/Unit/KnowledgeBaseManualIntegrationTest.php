@@ -28,12 +28,87 @@ final class KnowledgeBaseManualIntegrationTest
     {
         $this->testMarkdownHelperTransformsBasicElements();
         $this->testMarkdownHelperHandlesAlertsAndCodeBlocks();
+        $this->testMarkdownHelperRendersTablesAndMermaidDiagrams();
+        $this->testMarkdownHelperRendersLatexMathFormulas();
+        $this->testMarkdownHelperReplacesUrlsDynamically();
+        $this->testMarkdownHelperGeneratesAccurateAnchorSlugs();
         $this->testUserManualCanBeRenderedAsHtml();
         $this->testAdminManualCanBeRenderedAsHtml();
         $this->testKnowledgeBaseControllerHasManualMethods();
         $this->testManualRoutesAreConfiguredInRouter();
 
         echo "[OK] KnowledgeBaseManualIntegrationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function testMarkdownHelperRendersLatexMathFormulas(): void
+    {
+        $md = "Bedingung: PHP $\\ge$ 8.2\n\n$$\\text{Priorität} = f(\\text{Auswirkung / Impact}, \\text{Dringlichkeit / Urgency})$$";
+        $html = MarkdownHelper::render($md);
+
+        if (!str_contains($html, 'math-inline') || !str_contains($html, '≥')) {
+            throw new RuntimeException("Inline-Math mit LaTeX-Symbol $\\ge$ wurde nicht zu ≥ transformiert.");
+        }
+        $this->assertions++;
+
+        if (!str_contains($html, 'math-formula-card') || !str_contains($html, 'Priorität = f(Auswirkung / Impact, Dringlichkeit / Urgency)')) {
+            throw new RuntimeException("Display-Math Formel wurde nicht korrekt als Formelkarte formatiert.");
+        }
+        $this->assertions++;
+    }
+
+    private function testMarkdownHelperRendersTablesAndMermaidDiagrams(): void
+    {
+        $md = "| Spalte 1 | Spalte 2 |\n| :--- | :---: |\n| Wert A | Wert B |\n\n```mermaid\ngraph TD\nA --> B\n```";
+        $html = MarkdownHelper::render($md);
+
+        if (!str_contains($html, '<table') || !str_contains($html, 'table-responsive') || !str_contains($html, 'Wert A')) {
+            throw new RuntimeException("Tabelle wurde nicht korrekt als responsive HTML-Tabelle gerendert.");
+        }
+        $this->assertions++;
+
+        if (!str_contains($html, 'native-diagram-card') || !str_contains($html, '<svg')) {
+            throw new RuntimeException("Mermaid-Diagramm wurde nicht in ein natives SVG-Vektordiagramm transformiert.");
+        }
+        $this->assertions++;
+    }
+
+    private function testMarkdownHelperReplacesUrlsDynamically(): void
+    {
+        $md = "Hier ist die URL: http://localhost:8080/login oder https://itsm.ihre-domain.de/api.";
+        $html = MarkdownHelper::render($md);
+
+        $configuredAppUrl = rtrim((string) \App\Core\Env::get('APP_URL', 'http://localhost:8080'), '/');
+        if (str_contains($html, 'https://itsm.ihre-domain.de')) {
+            throw new RuntimeException("Platzhalter-Domain https://itsm.ihre-domain.de wurde nicht durch APP_URL ersetzt.");
+        }
+        $this->assertions++;
+
+        if (!str_contains($html, $configuredAppUrl)) {
+            throw new RuntimeException("APP_URL wurde nicht im gerenderten Text gefunden.");
+        }
+        $this->assertions++;
+    }
+
+    private function testMarkdownHelperGeneratesAccurateAnchorSlugs(): void
+    {
+        $slug1 = MarkdownHelper::slugify("1. Einleitung & Erste Schritte");
+        $slug2 = MarkdownHelper::slugify("2.10 Neue Berechtigungen beantragen (IRM)");
+        $slug3 = MarkdownHelper::slugify("6. SLA-Profile, Prioritätsmatrix & Feiertagskalender");
+
+        if ($slug1 !== '1-einleitung--erste-schritte') {
+            throw new RuntimeException("Slug 1 ungültig: '{$slug1}'");
+        }
+        $this->assertions++;
+
+        if ($slug2 !== '210-neue-berechtigungen-beantragen-irm') {
+            throw new RuntimeException("Slug 2 ungültig: '{$slug2}'");
+        }
+        $this->assertions++;
+
+        if ($slug3 !== '6-sla-profile-prioritätsmatrix--feiertagskalender') {
+            throw new RuntimeException("Slug 3 ungültig: '{$slug3}'");
+        }
+        $this->assertions++;
     }
 
     private function testMarkdownHelperTransformsBasicElements(): void

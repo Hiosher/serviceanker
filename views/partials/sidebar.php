@@ -276,7 +276,8 @@ $isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/gdpr" class="nav-link <?= str_starts_with($currentPath, '/admin/gdpr') ? 'active' : '' ?>">Datenschutz &amp; Bereinigung</a>
-                        <a href="/admin/settings" class="nav-link <?= str_starts_with($currentPath, '/admin/settings') ? 'active' : '' ?>">Systemeinstellungen</a>
+                        <a href="/admin/documentation" class="nav-link <?= str_starts_with($currentPath, '/admin/documentation') || str_starts_with($currentPath, '/admin/settings/documentation') ? 'active' : '' ?>">Dokumentation</a>
+                        <a href="/admin/settings" class="nav-link <?= $currentPath === '/admin/settings' ? 'active' : '' ?>">Systemeinstellungen</a>
                     <?php endif; ?>
                 </div>
             </details>

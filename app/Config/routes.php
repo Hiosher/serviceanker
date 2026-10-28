@@ -320,6 +320,7 @@ $router->get('/admin/settings', [SystemSettingsController::class, 'index'], [Aut
 $router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/csat', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCertificate'], [AuthMiddleware::class, 'can:system.settings']);

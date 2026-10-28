@@ -1518,44 +1518,124 @@ $maint = $maintenanceStatus ?? [
     </div>
 
     <!-- ======================================================================= -->
-    <!-- TAB 6: TECHNISCHE GESAMTDOKUMENTATION & ARCHITEKTUR                     -->
+    <!-- TAB 6: DOKUMENTATIONS-CENTER & ARCHITEKTUR-KATALOG                      -->
     <!-- ======================================================================= -->
     <div id="tab-documentation" class="tab-content <?= $activeTab === 'documentation' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
         
         <!-- Header Banner mit Aktionen -->
-        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1.25rem;margin-bottom:1.5rem;">
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:1.25rem;margin-bottom:1.25rem;">
             <div class="flex-between" style="flex-wrap:wrap;gap:1rem;">
                 <div>
-                    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem;">
+                    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem;flex-wrap:wrap;">
                         <span class="badge badge-info" style="font-size:0.75rem;">Documentation-as-Code</span>
                         <span class="badge badge-success" style="font-size:0.75rem;">Integrität synchron</span>
+                        <span class="badge badge-secondary" style="font-size:0.75rem;"><?= e($selectedDoc ?? 'docs/TECHNICAL_DOCUMENTATION.md') ?></span>
                         <span class="text-muted small">Dateigröße: <?= number_format($techDocSize ?? 0, 0, ',', '.') ?> Bytes</span>
                     </div>
-                    <h3 style="margin:0 0 0.25rem 0;font-size:1.15rem;color:#0f172a;">Technische Gesamtdokumentation</h3>
+                    <h3 style="margin:0 0 0.25rem 0;font-size:1.2rem;color:#0f172a;"><?= e($selectedDocTitle ?? 'Dokumentation') ?></h3>
                     <p class="text-muted small" style="margin:0;">
-                        Vollständige Master-Referenz für Backend-Architektur, Multi-DB-Normalisierung, Schnittstellen, Worker und Sicherheit.
+                        Vollständige Master-Dokumentation, Spezifikationen und Handbücher direkt aus dem Repository (/docs).
                     </p>
                 </div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-                    <a href="/admin/settings/documentation" class="btn btn-primary btn-sm" target="_blank">
-                        <?= svg_icon('file-text', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Vollbild / Drucken
-                    </a>
-                    <a href="/kb/manual/admin" class="btn btn-outline-danger btn-sm">
-                        <?= svg_icon('tool', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Admin-Handbuch
-                    </a>
-                    <a href="/kb/manual/user" class="btn btn-outline-primary btn-sm">
-                        <?= svg_icon('book-open', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> User-Handbuch
+                    <a href="/admin/documentation?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-primary btn-sm">
+                        <?= svg_icon('file-text', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Im Dokumentations-Center öffnen (Volle Höhe)
                     </a>
                 </div>
             </div>
         </div>
 
-        <!-- Gerendertes Dokument -->
-        <div class="card p-4 markdown-body" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;max-height:850px;overflow-y:auto;font-size:0.95rem;line-height:1.7;">
-            <?= $techDocHtml ?? '' ?>
+        <!-- Hinweis für maximale Lesehöhe -->
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:0.75rem 1.25rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+                <span style="font-size:1.1rem;">💡</span>
+                <span style="font-size:0.88rem;color:#1e40af;">
+                    <strong>Mehr vertikaler Platz zum Lesen:</strong> Die gesamte Dokumentation steht ab sofort als eigenes <strong>Dokumentations-Center</strong> mit voller Fensterhöhe direkt in der linken Seitenleiste zur Verfügung.
+                </span>
+            </div>
+            <a href="/admin/documentation?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-outline-primary btn-sm" style="font-size:0.8rem;">
+                Zur Vollansicht wechseln &rarr;
+            </a>
+        </div>
+
+        <!-- 2-Spalten Layout: Dokumenten-Katalog (Links) & Markdown-Viewer (Rechts) -->
+        <div class="doc-explorer-container">
+            <!-- Linke Spalte: Dokumenten-Katalog -->
+            <div class="doc-explorer-sidebar shadow-sm">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
+                    <strong style="font-size:0.9rem;color:#0f172a;">📚 Dokumente (/docs)</strong>
+                    <span class="badge badge-secondary" style="font-size:0.7rem;">
+                        <?= (count($docCatalog['master'] ?? []) + count($docCatalog['architecture'] ?? []) + count($docCatalog['features'] ?? [])) ?> Dateien
+                    </span>
+                </div>
+                <input type="search" id="doc-filter-input" class="form-control form-control-sm mb-2" placeholder="Dokument filtern..." oninput="filterDocCatalog(this.value)" style="font-size:0.82rem;padding:0.35rem 0.6rem;">
+
+                <div class="doc-explorer-list" id="doc-catalog-list">
+                    <?php if (!empty($docCatalog['master'])): ?>
+                        <div class="doc-category-title">📘 Master-Dokumentation</div>
+                        <?php foreach ($docCatalog['master'] as $doc): ?>
+                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= ($selectedDoc ?? '') === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
+                                <span class="doc-item-title"><?= e($doc['title']) ?></span>
+                                <div class="doc-item-meta">
+                                    <span><?= e($doc['filename']) ?></span>
+                                    <span><?= number_format($doc['size'] / 1024, 1, ',', '.') ?> KB</span>
+                                </div>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
+                    <?php if (!empty($docCatalog['architecture'])): ?>
+                        <div class="doc-category-title">🏛️ Architektur &amp; Richtlinien</div>
+                        <?php foreach ($docCatalog['architecture'] as $doc): ?>
+                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= ($selectedDoc ?? '') === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
+                                <span class="doc-item-title"><?= e($doc['title']) ?></span>
+                                <div class="doc-item-meta">
+                                    <span><?= e($doc['filename']) ?></span>
+                                    <span><?= number_format($doc['size'] / 1024, 1, ',', '.') ?> KB</span>
+                                </div>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
+                    <?php if (!empty($docCatalog['features'])): ?>
+                        <div class="doc-category-title">✨ Feature-Spezifikationen</div>
+                        <?php foreach ($docCatalog['features'] as $doc): ?>
+                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= ($selectedDoc ?? '') === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
+                                <span class="doc-item-title"><?= e($doc['title']) ?></span>
+                                <div class="doc-item-meta">
+                                    <span><?= e($doc['filename']) ?></span>
+                                    <span><?= number_format($doc['size'] / 1024, 1, ',', '.') ?> KB</span>
+                                </div>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Rechte Spalte: Gerendertes Dokument -->
+            <div class="doc-viewer-wrapper">
+                <div id="techdoc-viewer" class="card p-4 markdown-body shadow-sm" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;max-height:850px;overflow-y:auto;font-size:0.95rem;line-height:1.7;">
+                    <div id="top"></div>
+                    <?= $techDocHtml ?? '' ?>
+                    <div class="border-top pt-4 mt-5 text-center text-muted small">
+                        <p class="mb-2">ServiceAnker Documentation-as-Code &bull; Stand: <?= date('Y-m-d') ?></p>
+                        <a href="#top" class="btn btn-outline btn-sm">&uarr; Nach oben</a>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
+
+<script>
+function filterDocCatalog(query) {
+    const q = query.toLowerCase().trim();
+    document.querySelectorAll('#doc-catalog-list .doc-item-link').forEach(item => {
+        const name = item.getAttribute('data-name') || '';
+        item.style.display = name.includes(q) ? 'block' : 'none';
+    });
+}
+</script>
 
 <script>
 function updateDriverDefaults(driver) {

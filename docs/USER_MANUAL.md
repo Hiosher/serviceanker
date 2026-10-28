@@ -13,9 +13,12 @@
    - 1.2 [Kennwort vergessen & Kennwort zurücksetzen](#12-kennwort-vergessen--kennwort-zurücksetzen)
    - 1.3 [Eigenes Profil & Passwort ändern](#13-eigenes-profil--passwort-ändern)
    - 1.4 [Das Dashboard im Überblick](#14-das-dashboard-im-überblick)
-   - 1.5 [Das Rollen- und Berechtigungskonzept](#15-das-rollen-und-berechtigungskonzept)
+   - 1.5 [Das Rollen- und Berechtigungskonzept](#15-das-rollen--und-berechtigungskonzept)
+   - 1.6 [Übersicht der Anwendungsbereiche und Controller](#16-übersicht-der-anwendungsbereiche-und-controller)
 2. [Für Endanwender & Kunden (Requester)](#2-für-endanwender--kunden-requester)
+   - 2.0 [Universelle Auftrags- & Antragsverwaltung (/orders)](#20-universelle-auftrags---antragsverwaltung-orders)
    - 2.1 [Störung melden (Incident) mit Live-Lösungssuche](#21-störung-melden-incident-mit-live-lösungssuche)
+     - 2.1.1 [Einheitliches Ticketnummern-Format](#211-einheitliches-ticketnummern-format)
    - 2.2 [Serviceanfrage stellen (Service Request über Katalog)](#22-serviceanfrage-stellen-service-request-über-katalog)
    - 2.3 [Eigene Tickets einsehen & verfolgen](#23-eigene-tickets-einsehen--verfolgen)
    - 2.4 [Mit dem Support kommunizieren (Kommentare & E-Mail)](#24-mit-dem-support-kommunizieren-kommentare--e-mail)
@@ -26,13 +29,13 @@
    - 2.9 [Statusseite bei Systemstörungen prüfen](#29-statusseite-bei-systemstörungen-prüfen)
    - 2.10 [Neue Berechtigungen beantragen (IRM)](#210-neue-berechtigungen-beantragen-irm)
 3. [Für Bearbeiter & Support-Teams (Agents & Teamleads)](#3-für-bearbeiter--support-teams-agents--teamleads)
-   - 3.1 [Ticket-Warteschlangen, Aktivitätstracking & Ergonomie](#31-ticket-warteschlangen-aktivitätstracking--ergonomie-der-ticket-übersicht)
+   - 3.1 [Ticket-Warteschlangen, Aktivitätstracking & Ergonomie der Ticket-Übersicht](#31-ticket-warteschlangen-aktivitätstracking--ergonomie-der-ticket-übersicht)
    - 3.2 [Ticket übernehmen & Zuweisung steuern](#32-ticket-übernehmen--zuweisung-steuern)
    - 3.3 [Der ITIL-Ticket-Lebenszyklus & Statusübergänge](#33-der-itil-ticket-lebenszyklus--statusübergänge)
-   - 3.4 [Ergonomische Schnellaktions-Fußzeile & Seitenleiste](#34-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste-f-023)
+   - 3.4 [Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)](#34-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste-f-023)
    - 3.5 [Netto-SLA-Fristen & automatisches Pausieren](#35-netto-sla-fristen--automatisches-pausieren)
    - 3.6 [Öffentliche Kommentare vs. Interne Notizen](#36-öffentliche-kommentare-vs-interne-notizen)
-   - 3.7 [Verlauf-Ergonomie](#37-verlauf-ergonomie-einklappbare-einträge--fokus-auf-die-letzte-nachricht-f-026)
+   - 3.7 [Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht (F-026)](#37-verlauf-ergonomie-einklappbare-einträge--fokus-auf-die-letzte-nachricht-f-026)
    - 3.8 [E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten](#38-e-mails-direkt-aus-dem-ticket-versenden-beantworten--weiterleiten)
    - 3.9 [Konflikterkennung (Agent Collision Detection)](#39-konflikterkennung-agent-collision-detection)
    - 3.10 [Teilaufgaben (Subtasks) abhaken & verwalten](#310-teilaufgaben-subtasks-abhaken--verwalten)
@@ -62,6 +65,11 @@
    - 8.1 [Daten exportieren (CSV & JSON)](#81-daten-exportieren-csv--json)
    - 8.2 [Geführter Import-Assistent](#82-geführter-import-assistent)
 9. [Häufige Fragen & Fehlerbehebung (FAQ)](#9-häufige-fragen--fehlerbehebung-faq)
+   - 9.1 [Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?](#91-warum-kann-ein-ticket-nicht-auf-gelöst-oder-geschlossen-gesetzt-werden)
+   - 9.2 [Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?](#92-warum-läuft-die-sla-zeit-bei-manchen-tickets-nicht-weiter)
+   - 9.3 [Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?](#93-warum-erscheint-eine-warnung-dass-ein-kollege-das-ticket-bearbeitet)
+   - 9.4 [Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?](#94-warum-sehe-ich-den-hinweis-wartungsmodus-aktiv-http-503)
+   - 9.5 [Wo finde ich meine bisher geschlossenen Tickets?](#95-wo-finde-ich-meine-bisher-geschlossenen-tickets)
 
 ---
 
@@ -500,17 +508,17 @@ Unter **Datenverwaltung → Import** (`/data/import`):
 
 ## 9. Häufige Fragen & Fehlerbehebung (FAQ)
 
-### F: Ich kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ setzen. Warum?
-**A:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** ausgefüllt haben. Gemäß ITIL-Standard ist die Angabe eines Lösungstextes ein Pflichtfeld. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
+### 9.1 Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?
+**Antwort:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** ausgefüllt haben. Gemäß ITIL-Standard ist die Angabe eines Lösungstextes ein Pflichtfeld. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
 
-### F: Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
-**A:** Das Ticket befindet sich vermutlich im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter). In diesen Status pausiert die SLA-Uhr automatisch.
+### 9.2 Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
+**Antwort:** Das Ticket befindet sich vermutlich im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter). In diesen Status pausiert die SLA-Uhr automatisch.
 
-### F: Beim Öffnen eines Tickets erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet.
-**A:** Dies ist die **Agent Collision Detection**. Sie verhindert, dass zwei Bearbeiter versehentlich gleichzeitig Änderungen speichern. Stimmen Sie sich kurz mit dem Kollegen ab.
+### 9.3 Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?
+**Antwort:** Dies ist die **Agent Collision Detection**. Sie verhindert, dass zwei Bearbeiter versehentlich gleichzeitig Änderungen speichern. Stimmen Sie sich kurz mit dem Kollegen ab.
 
-### F: Warum sehe ich eine Seite mit dem Hinweis „Wartungsmodus aktiv (HTTP 503)“?
-**A:** Das System führt aktuell planmäßige Wartungsarbeiten oder Datenbank-Updates durch. Sobald der Administrator die Wartung beendet hat, steht das System wieder uneingeschränkt zur Verfügung.
+### 9.4 Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?
+**Antwort:** Das System führt aktuell planmäßige Wartungsarbeiten oder Datenbank-Updates durch. Sobald der Administrator die Wartung beendet hat, steht das System wieder uneingeschränkt zur Verfügung.
 
-### F: Wo finde ich meine bisher geschlossenen Tickets?
-**A:** Gehen Sie auf **Tickets** (`/tickets`), öffnen Sie den Filter **Status** und wählen Sie *„Geschlossen“* oder *„Alle Status“* aus.
+### 9.5 Wo finde ich meine bisher geschlossenen Tickets?
+**Antwort:** Gehen Sie auf **Tickets** (`/tickets`), öffnen Sie den Filter **Status** und wählen Sie *„Geschlossen“* oder *„Alle Status“* aus.

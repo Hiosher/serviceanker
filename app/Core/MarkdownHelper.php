@@ -6,6 +6,14 @@ namespace App\Core;
 /**
  * Leichtgewichtiger, sicherer Markdown-nach-HTML Konverter
  * zur Darstellung von Handbüchern und Wissensartikeln im ServiceAnker-Design.
+ *
+ * Unterstützt:
+ * - Dynamische Ersetzung von System-URLs durch APP_URL (.env)
+ * - Mermaid.js Architektur- und State-Diagramme
+ * - Exakte GFM-Anker (Sprungmarken / Inhaltsverzeichnis) mit Fallback
+ * - Erweiterte Tabellen mit Ausrichtung und responsivem Wrapper
+ * - GitHub-Style Alerts (> [!NOTE], [!IMPORTANT], etc.)
+ * - Codeblöcke mit Sprachanzeige
  */
 final class MarkdownHelper
 {
@@ -14,18 +22,38 @@ final class MarkdownHelper
         // 1. Zeilenenden normalisieren
         $text = str_replace(["\r\n", "\r"], "\n", $markdown);
 
-        // 2. Fenced Code Blocks schützen
+        // 2. Dynamische URL-Ersetzung: APP_URL aus .env
+        $appUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
+        if ($appUrl !== '' && $appUrl !== 'http://localhost:8080') {
+            $text = str_replace('http://localhost:8080', $appUrl, $text);
+        }
+        if ($appUrl !== '') {
+            $text = str_replace('https://itsm.ihre-domain.de', $appUrl, $text);
+        }
+
+        // 3. Fenced Code Blocks & Mermaid schützen
         $codeBlocks = [];
         $text = preg_replace_callback('/```([a-zA-Z0-9_-]*)\n(.*?)```/s', function ($matches) use (&$codeBlocks): string {
-            $lang = htmlspecialchars(trim($matches[1]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $rawLang = trim($matches[1]);
+            $lang = htmlspecialchars($rawLang, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $code = htmlspecialchars($matches[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $key = '___CODEBLOCK_' . count($codeBlocks) . '___';
+
+            if (strtolower($rawLang) === 'mermaid') {
+                $codeBlocks[$key] = NativeDiagramRenderer::render($matches[2]);
+                return $key;
+            }
+
             $class = $lang !== '' ? ' class="language-' . $lang . '"' : '';
-            $codeBlocks[$key] = '<pre class="bg-dark text-light p-3 rounded my-3" style="overflow-x:auto;"><code' . $class . '>' . $code . '</code></pre>';
+            $langBadge = $lang !== '' ? '<span class="badge bg-secondary position-absolute top-0 end-0 m-2 text-uppercase" style="font-size:0.65rem; opacity:0.8;">' . $lang . '</span>' : '';
+            $codeBlocks[$key] = '<div class="code-block-wrapper position-relative my-3">'
+                . $langBadge
+                . '<pre class="bg-dark text-light p-3 rounded mb-0" style="overflow-x:auto;"><code' . $class . '>' . $code . '</code></pre>'
+                . '</div>';
             return $key;
         }, $text) ?? $text;
 
-        // 3. Inline Code schützen
+        // 4. Inline Code schützen
         $inlineCodes = [];
         $text = preg_replace_callback('/`([^`]+)`/', function ($matches) use (&$inlineCodes): string {
             $code = htmlspecialchars($matches[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -34,7 +62,16 @@ final class MarkdownHelper
             return $key;
         }, $text) ?? $text;
 
-        // 4. GitHub-Style Alerts verarbeiten (> [!NOTE], > [!IMPORTANT], > [!WARNING], > [!CAUTION], > [!TIP])
+        // 4.5 Mathematische Formeln & LaTeX-Symbole ($$display$$ und $inline$)
+        $text = preg_replace_callback('/\$\$(.+?)\$\$/s', function ($matches): string {
+            return self::renderMath($matches[1], true);
+        }, $text) ?? $text;
+
+        $text = preg_replace_callback('/\$([^\$\n]+?)\$/', function ($matches): string {
+            return self::renderMath($matches[1], false);
+        }, $text) ?? $text;
+
+        // 5. GitHub-Style Alerts verarbeiten (> [!NOTE], > [!IMPORTANT], > [!WARNING], > [!CAUTION], > [!TIP])
         $text = preg_replace_callback('/>\s*\[!(NOTE|IMPORTANT|WARNING|CAUTION|TIP)\]\s*\n((?:>.*\n?)*)/i', function ($matches): string {
             $type = strtoupper($matches[1]);
             $bodyLines = explode("\n", $matches[2]);
@@ -66,7 +103,7 @@ final class MarkdownHelper
                  . '</div>';
         }, $text) ?? $text;
 
-        // 5. Reguläre Blockquotes
+        // 6. Reguläre Blockquotes
         $text = preg_replace_callback('/(?:^>.*(?:\n|$))+/m', function ($matches): string {
             $lines = explode("\n", trim($matches[0]));
             $clean = [];
@@ -76,15 +113,17 @@ final class MarkdownHelper
             return '<blockquote class="border-start border-3 ps-3 text-muted my-3">' . implode('<br>', $clean) . '</blockquote>';
         }, $text) ?? $text;
 
-        // 6. Überschriften (# bis ####) mit Anker-IDs
+        // 7. Überschriften (# bis ####) mit exakten Slugs und Anker-IDs
         $text = preg_replace_callback('/^(#{1,4})\s+(.+)$/m', function ($matches): string {
             $level = strlen($matches[1]);
             $title = trim($matches[2]);
-            
-            // Slug für Anchor-Links berechnen
-            $slug = strtolower(strip_tags($title));
-            $slug = preg_replace('/[^a-z0-9_-]+/u', '-', $slug);
-            $slug = trim((string) $slug, '-');
+            $slug = self::slugify($title);
+
+            $sectionAttr = '';
+            if (preg_match('/^(\d+(?:\.\d+)*)/', $title, $secMatches)) {
+                $cleanSec = str_replace('.', '', $secMatches[1]);
+                $sectionAttr = ' data-section="' . $cleanSec . '"';
+            }
 
             $classes = match ($level) {
                 1 => 'h2 mt-4 mb-3 border-bottom pb-2',
@@ -94,41 +133,57 @@ final class MarkdownHelper
                 default => '',
             };
 
-            return "<h{$level} id=\"{$slug}\" class=\"{$classes}\">{$title}</h{$level}>";
+            $anchorLink = '<a href="#' . $slug . '" class="heading-anchor text-muted ms-2" title="Direktlink zu diesem Abschnitt" style="text-decoration:none;font-size:0.8em;opacity:0.35;">#</a>';
+
+            return "<h{$level} id=\"{$slug}\"{$sectionAttr} class=\"{$classes} doc-heading\">{$title}{$anchorLink}</h{$level}>";
         }, $text) ?? $text;
 
-        // 7. Tabellen verarbeiten
-        $text = preg_replace_callback('/((?:\|.+?\|\n?)+)/s', function ($matches): string {
-            $lines = array_filter(array_map('trim', explode("\n", trim($matches[1]))));
+        // 8. Tabellen sicher zeilenweise verarbeiten (/m)
+        $text = preg_replace_callback('/(?:^[ \t]*\|.+?\|[ \t]*(?:\n|$))+/m', function ($matches): string {
+            $rawTable = trim($matches[0]);
+            $lines = array_filter(array_map('trim', explode("\n", $rawTable)));
             if (count($lines) < 2) {
-                return $matches[1];
+                return $rawTable;
             }
 
-            $html = '<div class="table-responsive my-3"><table class="table table-bordered table-striped table-hover">';
+            $html = '<div class="table-responsive my-3 shadow-sm border rounded"><table class="table table-bordered table-striped table-hover mb-0">';
             $isHeader = true;
+            $alignments = [];
 
             foreach ($lines as $line) {
-                // Trennzeile (| :--- | :--- |) überspringen
+                // Trennzeile (| :--- | :---: | ---: |) erkennen und Spaltenausrichtung extrahieren
                 if (preg_match('/^\|[\s\:\-\|]+$/', $line)) {
                     $isHeader = false;
+                    $alignCols = explode('|', trim($line, '|'));
+                    foreach ($alignCols as $idx => $col) {
+                        $c = trim($col);
+                        if (str_starts_with($c, ':') && str_ends_with($c, ':')) {
+                            $alignments[$idx] = 'center';
+                        } elseif (str_ends_with($c, ':')) {
+                            $alignments[$idx] = 'right';
+                        } else {
+                            $alignments[$idx] = 'left';
+                        }
+                    }
                     continue;
                 }
 
-                $cells = array_values(array_filter(explode('|', $line), fn($c) => $c !== ''));
-                if (empty($cells)) {
-                    continue;
-                }
+                // Normale Tabellenzeile parsen
+                $stripped = preg_replace('/^\||\|$/', '', $line);
+                $cells = explode('|', (string) $stripped);
 
                 if ($isHeader) {
-                    $html .= '<thead><tr>';
-                    foreach ($cells as $cell) {
-                        $html .= '<th class="bg-light">' . trim($cell) . '</th>';
+                    $html .= '<thead class="table-light"><tr>';
+                    foreach ($cells as $idx => $cell) {
+                        $alignStyle = isset($alignments[$idx]) ? ' style="text-align:' . $alignments[$idx] . ';"' : '';
+                        $html .= '<th' . $alignStyle . ' class="bg-light fw-bold py-2 px-3">' . trim($cell) . '</th>';
                     }
                     $html .= '</tr></thead><tbody>';
                 } else {
                     $html .= '<tr>';
-                    foreach ($cells as $cell) {
-                        $html .= '<td>' . trim($cell) . '</td>';
+                    foreach ($cells as $idx => $cell) {
+                        $alignStyle = isset($alignments[$idx]) ? ' style="text-align:' . $alignments[$idx] . ';"' : '';
+                        $html .= '<td' . $alignStyle . ' class="py-2 px-3 align-top">' . trim($cell) . '</td>';
                     }
                     $html .= '</tr>';
                 }
@@ -138,21 +193,37 @@ final class MarkdownHelper
             return $html;
         }, $text) ?? $text;
 
-        // 8. Horizontale Trennlinien
+        // 9. Horizontale Trennlinien
         $text = preg_replace('/^---$/m', '<hr class="my-4">', $text) ?? $text;
 
-        // 9. Textauszeichnungen (Fett, Kursiv)
+        // 10. Textauszeichnungen (Fett, Kursiv)
         $text = preg_replace('/\*\*(.*?)\*\*/s', '<strong>$1</strong>', $text) ?? $text;
         $text = preg_replace('/\*([^\*]+)\*/', '<em>$1</em>', $text) ?? $text;
 
-        // 10. Links [Text](URL)
+        // 11. Links [Text](URL) & Interne Handbuch-Verlinkungen
         $text = preg_replace_callback('/\[([^\]]+)\]\(([^)]+)\)/', function ($matches): string {
             $label = $matches[1];
-            $url = htmlspecialchars($matches[2], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            return "<a href=\"{$url}\" class=\"text-primary text-decoration-none\">{$label}</a>";
+            $url = $matches[2];
+
+            // Interne Dokumentations-Links auflösen
+            if (str_ends_with($url, 'ADMIN_MANUAL.md') || str_contains($url, 'ADMIN_MANUAL.md#')) {
+                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
+                $url = '/kb/manual/admin' . $hash;
+            } elseif (str_ends_with($url, 'USER_MANUAL.md') || str_contains($url, 'USER_MANUAL.md#')) {
+                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
+                $url = '/kb/manual/user' . $hash;
+            } elseif (str_ends_with($url, 'TECHNICAL_DOCUMENTATION.md') || str_contains($url, 'TECHNICAL_DOCUMENTATION.md#')) {
+                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
+                $url = '/admin/settings/documentation' . $hash;
+            }
+
+            $escapedUrl = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $isExternal = str_starts_with($url, 'http://') || str_starts_with($url, 'https://');
+            $target = $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+            return "<a href=\"{$escapedUrl}\"{$target} class=\"text-primary text-decoration-none\">{$label}</a>";
         }, $text) ?? $text;
 
-        // 11. Ungeordnete Listen (- oder *)
+        // 12. Ungeordnete Listen (- oder *)
         $text = preg_replace_callback('/(?:^[ \t]*[\-\*]\s+.+(?:\n|$))+/m', function ($matches): string {
             $items = explode("\n", trim($matches[0]));
             $html = '<ul class="my-2">';
@@ -166,7 +237,7 @@ final class MarkdownHelper
             return $html;
         }, $text) ?? $text;
 
-        // 12. Absätze formatieren (Leerzeilen)
+        // 13. Absätze formatieren (Leerzeilen)
         $paragraphs = explode("\n\n", $text);
         $finalParts = [];
         foreach ($paragraphs as $p) {
@@ -183,16 +254,98 @@ final class MarkdownHelper
         }
         $text = implode("\n", $finalParts);
 
-        // 13. Inline-Codes wieder einsetzen
+        // 14. Inline-Codes wieder einsetzen
         foreach ($inlineCodes as $key => $html) {
             $text = str_replace($key, $html, $text);
         }
 
-        // 14. Code-Blöcke wieder einsetzen
+        // 15. Code-Blöcke & Mermaid wieder einsetzen
         foreach ($codeBlocks as $key => $html) {
             $text = str_replace($key, $html, $text);
         }
 
         return $text;
+    }
+
+    /**
+     * Erzeugt GitHub-kompatible Slugs für Überschriften-Anker.
+     */
+    public static function slugify(string $title): string
+    {
+        $clean = strip_tags($title);
+        $clean = preg_replace('/`([^`]+)`/', '$1', $clean);
+        $clean = preg_replace('/\*\*([^*]+)\*\*/', '$1', $clean);
+        $clean = preg_replace('/\*([^*]+)\*/', '$1', $clean);
+        $clean = preg_replace('/\[([^\]]+)\]\([^)]+\)/', '$1', $clean);
+        $lower = self::toLowerUtf8(trim($clean));
+        // Behalte Buchstaben (inkl. Umlauten), Ziffern, Bindestriche, Unterstriche und Leerzeichen
+        $noPunct = preg_replace('/[^\p{L}\p{N}\p{Pd}\s_]+/u', '', $lower);
+        // Jedes Leerzeichen wird zu einem Bindestrich
+        $slug = preg_replace('/\s/u', '-', (string) $noPunct);
+        return trim((string) $slug, '-');
+    }
+
+    /**
+     * Rendert mathematische Ausdrücke (LaTeX-Stil) sauber in HTML und lesbare Unicode-Symbole.
+     */
+    public static function renderMath(string $math, bool $isDisplay = false): string
+    {
+        $text = trim($math);
+
+        // \text{...} -> ...
+        $text = preg_replace('/\\\\text\{([^}]+)\}/u', '$1', $text) ?? $text;
+
+        // Typische mathematische Operatoren und Symbole umwandeln
+        $replacements = [
+            '\\ge'         => '≥',
+            '\\geq'        => '≥',
+            '\\le'         => '≤',
+            '\\leq'        => '≤',
+            '\\rightarrow' => '→',
+            '\\to'         => '→',
+            '\\leftarrow'  => '←',
+            '\\times'      => '×',
+            '\\cdot'       => '·',
+            '\\approx'     => '≈',
+            '\\ne'         => '≠',
+            '\\neq'        => '≠',
+            '\\pm'         => '±',
+            '\\dots'       => '…',
+            '\\quad'       => '  ',
+            '\\qquad'      => '    ',
+        ];
+        $text = strtr($text, $replacements);
+        $escaped = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        if ($isDisplay) {
+            return '<div class="math-formula-card my-3 py-2 px-3 bg-light border rounded text-center shadow-sm">'
+                . '<span class="math-formula" style="font-family:\'Cambria Math\', \'Latin Modern Math\', Georgia, serif; font-size:1.1rem; color:#1e40af; font-weight:600; letter-spacing:0.02em;">'
+                . $escaped
+                . '</span>'
+                . '</div>';
+        }
+
+        return '<span class="math-inline" style="font-family:\'Cambria Math\', \'Latin Modern Math\', Georgia, serif; font-weight:600; color:#1e40af;">' . $escaped . '</span>';
+    }
+
+    /**
+     * Konvertiert Text zuverlässig in Kleinbuchstaben inklusive UTF-8 Umlauten,
+     * auch wenn mbstring in minimalistischen PHP-Umgebungen nicht geladen ist.
+     */
+    private static function toLowerUtf8(string $string): string
+    {
+        if (function_exists('mb_strtolower')) {
+            return mb_strtolower($string, 'UTF-8');
+        }
+
+        $map = [
+            'Ä' => 'ä', 'Ö' => 'ö', 'Ü' => 'ü',
+            'À' => 'à', 'Á' => 'á', 'Â' => 'â', 'Ã' => 'ã', 'Å' => 'å', 'Æ' => 'æ',
+            'Ç' => 'ç', 'È' => 'è', 'É' => 'é', 'Ê' => 'ê', 'Ë' => 'ë',
+            'Ì' => 'ì', 'Í' => 'í', 'Î' => 'î', 'Ï' => 'ï', 'Ð' => 'ð', 'Ñ' => 'ñ',
+            'Ò' => 'ò', 'Ó' => 'ó', 'Ô' => 'ô', 'Õ' => 'õ', 'Ø' => 'ø',
+            'Ù' => 'ù', 'Ú' => 'ú', 'Û' => 'û', 'Ý' => 'ý', 'Þ' => 'þ',
+        ];
+        return strtolower(strtr($string, $map));
     }
 }
