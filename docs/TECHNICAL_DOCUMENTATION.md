@@ -207,6 +207,14 @@ Entkoppelt Kerndomänenprozesse von Folgeaktionen:
 * Alle Zeitangaben werden ausnahmslos als `DateTimeImmutable` und in der Zeitzone **UTC** geführt.
 * Services erhalten Zeitstempel über das injizierte `ClockInterface`, was deterministische Tests von SLA-Eskalationen und Feiertagsgrenzen ermöglicht.
 
+### 4.9 Dokumentations- & Markdown-Engine (`App\Core\MarkdownHelper`, `App\Core\NativeDiagramRenderer`)
+* **MarkdownHelper (`App\Core\MarkdownHelper`):** Leichtgewichtiger Zero-Dependency Markdown-zu-HTML Konverter für die Systemhandbücher (`/kb/manual/user`, `/kb/manual/admin`) und den Dokumenten-Explorer (`/admin/documentation`).
+  * **Listen- & Aufzählungsverarbeitung:** Unterstützt geordnete (`1. `, `2. `) und ungeordnete (`- `, `* `, `+ `) Listen, mehrstufige hierarchische Schachtelungen, Listenfortsetzungen sowie Checklisten (`- [ ]`, `- [x]`).
+  * **GitHub-Style Alerts:** Wandelt `> [!NOTE]`, `> [!IMPORTANT]`, `> [!TIP]`, `> [!WARNING]` und `> [!CAUTION]` in semantische Alert-Boxen um.
+  * **Mathematische Formeln:** Konvertiert LaTeX-Formeln (`$$...$$` und `$...$`) in lesbare Unicode-Ausdrücke und Formelkarten.
+  * **Dynamische URL-Ersetzung:** Ersetzt statische Host-URIs zur Laufzeit durch `APP_URL`.
+* **NativeDiagramRenderer (`App\Core\NativeDiagramRenderer`):** Wandelt Mermaid-Architektur- und Flussdiagramme offline und ohne Node.js/JavaScript in performante, skalierbare SVG-Vektorgrafiken um.
+
 ---
 
 ## 5. Datenbankschicht & Multi-DB-Unterstützung

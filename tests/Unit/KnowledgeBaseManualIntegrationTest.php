@@ -113,16 +113,26 @@ final class KnowledgeBaseManualIntegrationTest
 
     private function testMarkdownHelperTransformsBasicElements(): void
     {
-        $md = "# Haupttitel\n\nEin einfacher Absatz mit **fettem** und *kursivem* Text.\n\n- Punkt 1\n- Punkt 2\n\n---";
+        $md = "# Haupttitel\n\nEin einfacher Absatz mit **fettem** und *kursivem* Text.\n\n- Punkt 1\n- Punkt 2\n\n---\n\n1. Schritt 1\n2. Schritt 2\n   * Unterpunkt 2.1\n\n- [ ] Offene Aufgabe\n- [x] Erledigte Aufgabe";
         $html = MarkdownHelper::render($md);
 
-        if (!str_contains($html, '<h1 id="haupttitel"') || !str_contains($html, '<strong>fettem</strong>')) {
-            throw new RuntimeException("MarkdownHelper hat Überschrift oder Fettdruck nicht korrekt transformiert.");
+        if (!str_contains($html, '<h1 id="haupttitel"') || !str_contains($html, '<strong>fettem</strong>') || !str_contains($html, '<em>kursivem</em>')) {
+            throw new RuntimeException("MarkdownHelper hat Überschrift, Fettdruck oder Kursivtext nicht korrekt transformiert.");
         }
         $this->assertions++;
 
         if (!str_contains($html, '<li>Punkt 1</li>') || !str_contains($html, '<hr class="my-4">')) {
             throw new RuntimeException("MarkdownHelper hat Liste oder Trennlinie nicht korrekt transformiert.");
+        }
+        $this->assertions++;
+
+        if (!str_contains($html, '<ol class="my-2">') || !str_contains($html, '<li>Schritt 1</li>') || !str_contains($html, '<li>Unterpunkt 2.1</li>')) {
+            throw new RuntimeException("MarkdownHelper hat nummerierte oder verschachtelte Listen nicht korrekt transformiert.");
+        }
+        $this->assertions++;
+
+        if (!str_contains($html, 'task-list-item') || !str_contains($html, 'type="checkbox"') || !str_contains($html, 'checked')) {
+            throw new RuntimeException("MarkdownHelper hat Checklisten / Task-Lists nicht korrekt transformiert.");
         }
         $this->assertions++;
     }

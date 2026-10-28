@@ -135,7 +135,7 @@ final class MarkdownHelper
 
             $anchorLink = '<a href="#' . $slug . '" class="heading-anchor text-muted ms-2" title="Direktlink zu diesem Abschnitt" style="text-decoration:none;font-size:0.8em;opacity:0.35;">#</a>';
 
-            return "<h{$level} id=\"{$slug}\"{$sectionAttr} class=\"{$classes} doc-heading\">{$title}{$anchorLink}</h{$level}>";
+            return "\n\n<h{$level} id=\"{$slug}\"{$sectionAttr} class=\"{$classes} doc-heading\">{$title}{$anchorLink}</h{$level}>\n\n";
         }, $text) ?? $text;
 
         // 8. Tabellen sicher zeilenweise verarbeiten (/m)
@@ -194,13 +194,9 @@ final class MarkdownHelper
         }, $text) ?? $text;
 
         // 9. Horizontale Trennlinien
-        $text = preg_replace('/^---$/m', '<hr class="my-4">', $text) ?? $text;
+        $text = preg_replace('/^---$/m', "\n\n<hr class=\"my-4\">\n\n", $text) ?? $text;
 
-        // 10. Textauszeichnungen (Fett, Kursiv)
-        $text = preg_replace('/\*\*(.*?)\*\*/s', '<strong>$1</strong>', $text) ?? $text;
-        $text = preg_replace('/\*([^\*]+)\*/', '<em>$1</em>', $text) ?? $text;
-
-        // 11. Links [Text](URL) & Interne Handbuch-Verlinkungen
+        // 10. Links [Text](URL) & Interne Handbuch-Verlinkungen
         $text = preg_replace_callback('/\[([^\]]+)\]\(([^)]+)\)/', function ($matches): string {
             $label = $matches[1];
             $url = $matches[2];
@@ -223,21 +219,16 @@ final class MarkdownHelper
             return "<a href=\"{$escapedUrl}\"{$target} class=\"text-primary text-decoration-none\">{$label}</a>";
         }, $text) ?? $text;
 
-        // 12. Ungeordnete Listen (- oder *)
-        $text = preg_replace_callback('/(?:^[ \t]*[\-\*]\s+.+(?:\n|$))+/m', function ($matches): string {
-            $items = explode("\n", trim($matches[0]));
-            $html = '<ul class="my-2">';
-            foreach ($items as $item) {
-                $cleaned = preg_replace('/^[ \t]*[\-\*]\s+/', '', trim($item));
-                if ($cleaned !== '') {
-                    $html .= '<li>' . $cleaned . '</li>';
-                }
-            }
-            $html .= '</ul>';
-            return $html;
-        }, $text) ?? $text;
+        // 11. Fettdruck (**Text**)
+        $text = preg_replace('/\*\*(.*?)\*\*/s', '<strong>$1</strong>', $text) ?? $text;
 
-        // 13. Absätze formatieren (Leerzeilen)
+        // 12. Listen (Geordnet, Ungeordnet, Geschachtelt, Checklisten)
+        $text = self::parseLists($text);
+
+        // 13. Kursivschrift (*Text*) - sicher nach Listen, um Bullet-Marker nicht zu beschädigen
+        $text = preg_replace('/(?<![\*\w])\*(?!\s)([^\*\n]+?)(?<!\s)\*(?![\*\w])/', '<em>$1</em>', $text) ?? $text;
+
+        // 14. Absätze formatieren (Leerzeilen)
         $paragraphs = explode("\n\n", $text);
         $finalParts = [];
         foreach ($paragraphs as $p) {
@@ -254,12 +245,12 @@ final class MarkdownHelper
         }
         $text = implode("\n", $finalParts);
 
-        // 14. Inline-Codes wieder einsetzen
+        // 15. Inline-Codes wieder einsetzen
         foreach ($inlineCodes as $key => $html) {
             $text = str_replace($key, $html, $text);
         }
 
-        // 15. Code-Blöcke & Mermaid wieder einsetzen
+        // 16. Code-Blöcke & Mermaid wieder einsetzen
         foreach ($codeBlocks as $key => $html) {
             $text = str_replace($key, $html, $text);
         }
@@ -347,5 +338,224 @@ final class MarkdownHelper
             'Ù' => 'ù', 'Ú' => 'ú', 'Û' => 'û', 'Ý' => 'ý', 'Þ' => 'þ',
         ];
         return strtolower(strtr($string, $map));
+    }
+
+    /**
+     * Parst nummerierte und unnummerierte Listen inklusive Schachtelung, Fortsetzungszeilen und Checklisten.
+     */
+    private static function parseLists(string $text): string
+    {
+        $lines = explode("\n", $text);
+        $total = count($lines);
+        $result = [];
+        $i = 0;
+
+        while ($i < $total) {
+            $line = $lines[$i];
+
+            if (self::isListItem($line)) {
+                $listLines = [];
+                while ($i < $total) {
+                    $cur = $lines[$i];
+                    if (self::isListItem($cur) || self::isListContinuation($cur)) {
+                        $listLines[] = $cur;
+                        $i++;
+                    } elseif (trim($cur) === '' && ($i + 1 < $total) && (self::isListItem($lines[$i + 1]) || self::isListContinuation($lines[$i + 1]))) {
+                        // Leere Zeile innerhalb einer lockeren Liste
+                        $listLines[] = $cur;
+                        $i++;
+                    } else {
+                        break;
+                    }
+                }
+
+                $html = self::renderListHierarchy($listLines);
+                $result[] = "\n\n" . $html . "\n\n";
+            } else {
+                $result[] = $line;
+                $i++;
+            }
+        }
+
+        return implode("\n", $result);
+    }
+
+    private static function isListItem(string $line): bool
+    {
+        return (bool) preg_match('/^[ \t]*([*\-+]|\d+\.)\s+\S.*/', $line);
+    }
+
+    private static function isListContinuation(string $line): bool
+    {
+        return (bool) preg_match('/^[ \t]{2,}\S.*/', $line);
+    }
+
+    /**
+     * @param array<int, string> $lines
+     */
+    private static function renderListHierarchy(array $lines): string
+    {
+        while (!empty($lines) && trim(end($lines)) === '') {
+            array_pop($lines);
+        }
+
+        if (empty($lines)) {
+            return '';
+        }
+
+        $items = [];
+        $lastIdx = -1;
+
+        foreach ($lines as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+
+            if (preg_match('/^([ \t]*)([*\-+]|\d+\.)\s+(.*)$/', $line, $m)) {
+                $indentSpaces = strlen(str_replace("\t", '    ', $m[1]));
+                $marker = $m[2];
+                $content = trim($m[3]);
+                $type = preg_match('/^\d+\.$/', $marker) ? 'ol' : 'ul';
+
+                $isTask = false;
+                $isChecked = false;
+                if (preg_match('/^\[([ xX])\]\s+(.*)$/', $content, $taskMatch)) {
+                    $isTask = true;
+                    $isChecked = strtolower($taskMatch[1]) === 'x';
+                    $content = $taskMatch[2];
+                }
+
+                $items[] = [
+                    'indent'    => $indentSpaces,
+                    'type'      => $type,
+                    'content'   => $content,
+                    'isTask'    => $isTask,
+                    'isChecked' => $isChecked,
+                    'children'  => [],
+                ];
+                $lastIdx = count($items) - 1;
+            } else {
+                if ($lastIdx >= 0) {
+                    $trimmed = trim($line);
+                    if (str_starts_with($trimmed, '___CODEBLOCK_')) {
+                        $items[$lastIdx]['content'] .= "\n" . $trimmed;
+                    } else {
+                        $items[$lastIdx]['content'] .= ' ' . $trimmed;
+                    }
+                }
+            }
+        }
+
+        if (empty($items)) {
+            return '';
+        }
+
+        $tree = self::buildTree($items);
+        return self::renderTree($tree);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $items
+     * @return array<int, array<string, mixed>>
+     */
+    private static function buildTree(array $items): array
+    {
+        $root = [];
+        $stack = [];
+
+        foreach ($items as $item) {
+            $itemIndent = (int) $item['indent'];
+
+            while (!empty($stack)) {
+                $top = end($stack);
+                if ($top['indent'] >= $itemIndent) {
+                    array_pop($stack);
+                } else {
+                    break;
+                }
+            }
+
+            if (empty($stack)) {
+                $root[] = $item;
+                $idx = count($root) - 1;
+                $stack[] = &$root[$idx];
+            } else {
+                $parent = &$stack[count($stack) - 1];
+                $parent['children'][] = $item;
+                $childIdx = count($parent['children']) - 1;
+                $stack[] = &$parent['children'][$childIdx];
+            }
+            unset($parent);
+        }
+
+        return $root;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $nodes
+     */
+    private static function renderTree(array $nodes, int $depth = 0): string
+    {
+        if (empty($nodes)) {
+            return '';
+        }
+
+        $groups = [];
+        $currentGroup = [];
+        $currentType = null;
+
+        foreach ($nodes as $node) {
+            $type = $node['type'] ?? 'ul';
+            if ($currentType === null || $currentType === $type) {
+                $currentGroup[] = $node;
+                $currentType = $type;
+            } else {
+                $groups[] = ['type' => $currentType, 'nodes' => $currentGroup];
+                $currentGroup = [$node];
+                $currentType = $type;
+            }
+        }
+        if (!empty($currentGroup)) {
+            $groups[] = ['type' => $currentType, 'nodes' => $currentGroup];
+        }
+
+        $html = '';
+        foreach ($groups as $group) {
+            $type = $group['type'];
+            $groupNodes = $group['nodes'];
+
+            $hasTask = false;
+            foreach ($groupNodes as $n) {
+                if (!empty($n['isTask'])) {
+                    $hasTask = true;
+                    break;
+                }
+            }
+
+            $classAttr = $depth === 0
+                ? ' class="my-2' . ($hasTask ? ' task-list' : '') . '"'
+                : ' class="my-1' . ($hasTask ? ' task-list' : '') . '"';
+
+            $html .= "<{$type}{$classAttr}>\n";
+            foreach ($groupNodes as $node) {
+                $liClass = !empty($node['isTask']) ? ' class="task-list-item"' : '';
+                $checkboxHtml = '';
+                if (!empty($node['isTask'])) {
+                    $checkedAttr = !empty($node['isChecked']) ? ' checked' : '';
+                    $checkboxHtml = '<input type="checkbox" disabled class="task-list-checkbox"' . $checkedAttr . '> ';
+                }
+
+                $content = $checkboxHtml . $node['content'];
+                $childrenHtml = '';
+                if (!empty($node['children'])) {
+                    $childrenHtml = "\n" . self::renderTree($node['children'], $depth + 1);
+                }
+
+                $html .= "<li{$liClass}>" . $content . $childrenHtml . "</li>\n";
+            }
+            $html .= "</{$type}>\n";
+        }
+
+        return trim($html);
     }
 }
