@@ -38,7 +38,7 @@ RUN sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/Allo
     && sed -ri -e 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/*.conf \
     && sed -ri -e 's!/var/www/!/var/www/html/public/!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
     && sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf \
-    && sed -ri -e 's!*:80>!*:8080>!g' /etc/apache2/sites-available/*.conf \
+    && sed -i 's/:80>/:8080>/g' /etc/apache2/sites-available/*.conf \
     && mkdir -p /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
     && chown -R www-data:www-data /var/run/apache2 /var/lock/apache2 /var/log/apache2 \
     && chmod -R 775 /var/run/apache2 /var/lock/apache2 /var/log/apache2
