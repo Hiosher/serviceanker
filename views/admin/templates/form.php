@@ -173,6 +173,15 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
                         <small class="text-muted" style="display:block;font-size:0.8rem;">Sendet nach Lösungsbestätigung dieses Tickets automatisch eine Zufriedenheitsumfrage an den Melder.</small>
                     </span>
                 </label>
+
+                <label style="display:inline-flex;align-items:flex-start;gap:0.5rem;cursor:pointer;">
+                    <input type="hidden" name="is_sla_enabled_present" value="1">
+                    <input type="checkbox" name="is_sla_enabled" value="1" <?= ($item?->isSlaEnabled ?? true) ? 'checked' : '' ?> style="margin-top:0.2rem;">
+                    <span>
+                        <strong>Fristen &amp; SLA-Überwachung aktivieren</strong>
+                        <small class="text-muted" style="display:block;font-size:0.8rem;">Wenn deaktiviert, werden für Tickets dieser Vorlage keine Reaktions- und Lösungsfristen berechnet. Es erfolgen keine Eskalationen oder SLA-Warnungen.</small>
+                    </span>
+                </label>
             </div>
         </fieldset>
 

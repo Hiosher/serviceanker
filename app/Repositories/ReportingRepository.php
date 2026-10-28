@@ -70,14 +70,19 @@ class ReportingRepository
      */
     public function calculateSlaComplianceRate(): float
     {
-        $stmt = $this->pdo->query("
-            SELECT
-                COUNT(*) as total_resolved,
-                SUM(CASE WHEN `sla_breached_at` IS NULL THEN 1 ELSE 0 END) as met_count
-            FROM `tickets`
-            WHERE `status` IN ('resolved', 'closed')
-        ");
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->pdo->query("
+                SELECT
+                    COUNT(*) as total_resolved,
+                    SUM(CASE WHEN `sla_breached_at` IS NULL THEN 1 ELSE 0 END) as met_count
+                FROM `tickets`
+                WHERE `status` IN ('resolved', 'closed')
+                  AND (`is_sla_exempt` = 0 AND `sla_profile_id` IS NOT NULL)
+            ");
+            $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : null;
+        } catch (\Throwable) {
+            $row = null;
+        }
 
         $total = (int) ($row['total_resolved'] ?? 0);
         $met   = (int) ($row['met_count'] ?? 0);
@@ -87,6 +92,36 @@ class ReportingRepository
         }
 
         return round(($met / $total) * 100, 1);
+    }
+
+    /**
+     * Ermittelt Kennzahlen zu fristfreien Vorgängen (F-029).
+     *
+     * @return array{totalTickets: int, exemptTickets: int, exemptPercentage: float}
+     */
+    public function getSlaExemptStats(): array
+    {
+        try {
+            $stmt = $this->pdo->query("
+                SELECT
+                    COUNT(*) as total_tickets,
+                    SUM(CASE WHEN `is_sla_exempt` = 1 OR `sla_profile_id` IS NULL THEN 1 ELSE 0 END) as exempt_count
+                FROM `tickets`
+            ");
+            $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : null;
+        } catch (\Throwable) {
+            $row = null;
+        }
+
+        $total  = (int) ($row['total_tickets'] ?? 0);
+        $exempt = (int) ($row['exempt_count'] ?? 0);
+        $pct    = $total > 0 ? round(($exempt / $total) * 100, 1) : 0.0;
+
+        return [
+            'totalTickets'     => $total,
+            'exemptTickets'    => $exempt,
+            'exemptPercentage' => $pct,
+        ];
     }
 
     /**

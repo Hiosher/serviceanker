@@ -42,5 +42,6 @@ final readonly class SaveTicketTemplateDto
         public ?string $defaultTestPlanTemplate = null,
         /** @var list<array{title: string, assigned_group: string}> */
         public array $subtaskTemplates = [],
+        public bool $isSlaEnabled = true,
     ) {}
 }

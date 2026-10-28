@@ -134,6 +134,7 @@ final readonly class TemplateManagementService
             defaultRollbackTemplate:    $dto->defaultRollbackTemplate !== null && trim($dto->defaultRollbackTemplate) !== '' ? trim($dto->defaultRollbackTemplate) : null,
             defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
             subtaskTemplates:           $dto->subtaskTemplates,
+            isSlaEnabled:               $dto->isSlaEnabled,
         );
 
         $this->pdo->beginTransaction();
@@ -170,6 +171,7 @@ final readonly class TemplateManagementService
                 defaultRollbackTemplate:    $itemToInsert->defaultRollbackTemplate,
                 defaultTestPlanTemplate:    $itemToInsert->defaultTestPlanTemplate,
                 subtaskTemplates:           $itemToInsert->subtaskTemplates,
+                isSlaEnabled:               $itemToInsert->isSlaEnabled,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -253,6 +255,7 @@ final readonly class TemplateManagementService
             defaultRollbackTemplate:    $dto->defaultRollbackTemplate !== null && trim($dto->defaultRollbackTemplate) !== '' ? trim($dto->defaultRollbackTemplate) : null,
             defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
             subtaskTemplates:           $dto->subtaskTemplates,
+            isSlaEnabled:               $dto->isSlaEnabled,
         );
 
         $this->pdo->beginTransaction();
@@ -513,6 +516,7 @@ final readonly class TemplateManagementService
             'default_rollback_template'    => $item->defaultRollbackTemplate,
             'default_test_plan_template'   => $item->defaultTestPlanTemplate,
             'subtask_templates'            => $item->subtaskTemplates,
+            'is_sla_enabled'               => $item->isSlaEnabled,
         ];
     }
 }

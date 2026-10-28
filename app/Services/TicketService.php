@@ -680,21 +680,40 @@ final readonly class TicketService
 
         $ticket      = $this->requireTicketById($dto->ticketId);
         $now         = $this->clock->now();
-        $calculation = $this->priorityMatrix->determinePriorityAndSla(
-            impact:           $dto->impact,
-            urgency:          $dto->urgency,
-            referenceTimeUtc: $ticket->createdAt,
-        );
 
-        $newResolutionDueAt = $calculation->resolutionDueAt;
-        if ($newResolutionDueAt !== null && $calculation->slaProfile !== null && $ticket->slaPausedSeconds > 0) {
-            $holidays = $this->slaRepository->findHolidaysByCalendar($calculation->slaProfile->calendarCode);
-            $newResolutionDueAt = $this->slaCalculator->addNetBusinessSeconds(
-                startUtc:        $newResolutionDueAt,
-                netSecondsToAdd: $ticket->slaPausedSeconds,
-                profile:         $calculation->slaProfile,
-                holidays:        $holidays,
+        // Fristfrei-Logik (F-029): Im Standard fristfrei bleiben, auf Wunsch per enableSla reaktivierbar
+        $isExempt = $ticket->isSlaExempt;
+        if ($isExempt && $dto->enableSla === true) {
+            $isExempt = false;
+        }
+
+        if ($isExempt) {
+            $calculationPriority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
+            $newSlaProfileId     = null;
+            $newSlaProfileName   = null;
+            $firstResponseDueAt  = null;
+            $newResolutionDueAt  = null;
+        } else {
+            $calculation = $this->priorityMatrix->determinePriorityAndSla(
+                impact:           $dto->impact,
+                urgency:          $dto->urgency,
+                referenceTimeUtc: $ticket->createdAt,
             );
+            $calculationPriority = $calculation->priority;
+            $newSlaProfileId     = $calculation->slaProfile?->id;
+            $newSlaProfileName   = $calculation->slaProfile?->name;
+            $firstResponseDueAt  = $calculation->firstResponseDueAt;
+            $newResolutionDueAt  = $calculation->resolutionDueAt;
+
+            if ($newResolutionDueAt !== null && $calculation->slaProfile !== null && $ticket->slaPausedSeconds > 0) {
+                $holidays = $this->slaRepository->findHolidaysByCalendar($calculation->slaProfile->calendarCode);
+                $newResolutionDueAt = $this->slaCalculator->addNetBusinessSeconds(
+                    startUtc:        $newResolutionDueAt,
+                    netSecondsToAdd: $ticket->slaPausedSeconds,
+                    profile:         $calculation->slaProfile,
+                    holidays:        $holidays,
+                );
+            }
         }
 
         $this->pdo->beginTransaction();
@@ -703,12 +722,13 @@ final readonly class TicketService
                 ticketId:             $ticket->id,
                 impact:               $dto->impact,
                 urgency:              $dto->urgency,
-                priority:             $calculation->priority,
-                slaProfileId:         $calculation->slaProfile?->id,
-                firstResponseDueAtUtc: $calculation->firstResponseDueAt,
+                priority:             $calculationPriority,
+                slaProfileId:         $newSlaProfileId,
+                firstResponseDueAtUtc: $firstResponseDueAt,
                 resolutionDueAtUtc:   $newResolutionDueAt,
                 expectedVersion:      $dto->expectedVersion,
                 nowUtc:               $now,
+                isSlaExempt:          $isExempt,
             );
 
             if (!$updated) {
@@ -727,15 +747,17 @@ final readonly class TicketService
                     'urgency'           => $ticket->urgency->value,
                     'priority'          => $ticket->priority->value,
                     'sla_profile_id'    => $ticket->slaProfileId,
+                    'is_sla_exempt'     => $ticket->isSlaExempt,
                     'resolution_due_at' => $ticket->resolutionDueAt?->format('Y-m-d H:i:s'),
                     'version'           => $ticket->version,
                 ],
                 newValues:   [
                     'impact'            => $dto->impact->value,
                     'urgency'           => $dto->urgency->value,
-                    'priority'          => $calculation->priority->value,
-                    'sla_profile_id'    => $calculation->slaProfile?->id,
-                    'sla_profile_name'  => $calculation->slaProfile?->name,
+                    'priority'          => $calculationPriority->value,
+                    'sla_profile_id'    => $newSlaProfileId,
+                    'sla_profile_name'  => $newSlaProfileName,
+                    'is_sla_exempt'     => $isExempt,
                     'resolution_due_at' => $newResolutionDueAt?->format('Y-m-d H:i:s'),
                     'reason'            => $reason,
                     'version'           => $ticket->version + 1,

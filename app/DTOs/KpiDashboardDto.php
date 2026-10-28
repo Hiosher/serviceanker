@@ -21,5 +21,7 @@ final readonly class KpiDashboardDto
         public array $backlogByPriority,
         public array $backlogByStatus,
         public array $volumeByType,
+        public int $slaExemptTickets = 0,
+        public float $slaExemptPercentage = 0.0,
     ) {}
 }

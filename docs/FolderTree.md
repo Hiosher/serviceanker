@@ -579,6 +579,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 036_ticket_activity_and_user_reads.sql
 │   │   ├── 037_create_ai_task_configurations.sql
 │   │   ├── 038_integrate_ai_domain_assistants.sql
+│   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -616,7 +617,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 035_create_module_management_and_dual_control.sql
 │   │   │   ├── 036_ticket_activity_and_user_reads.sql
 │   │   │   ├── 037_create_ai_task_configurations.sql
-│   │   │   └── 038_integrate_ai_domain_assistants.sql
+│   │   │   ├── 038_integrate_ai_domain_assistants.sql
+│   │   │   └── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -654,7 +656,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 035_create_module_management_and_dual_control.sql
 │   │   │   ├── 036_ticket_activity_and_user_reads.sql
 │   │   │   ├── 037_create_ai_task_configurations.sql
-│   │   │   └── 038_integrate_ai_domain_assistants.sql
+│   │   │   ├── 038_integrate_ai_domain_assistants.sql
+│   │   │   └── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -692,7 +695,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 035_create_module_management_and_dual_control.sql
 │   │       ├── 036_ticket_activity_and_user_reads.sql
 │   │       ├── 037_create_ai_task_configurations.sql
-│   │       └── 038_integrate_ai_domain_assistants.sql
+│   │       ├── 038_integrate_ai_domain_assistants.sql
+│   │       └── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -822,6 +826,7 @@ serviceanker/                       # Repository-Root
 │       ├── Milestone5Test.php
 │       ├── ModularAiCoreAndTaskConfigurationTest.php
 │       ├── ModuleManagementDualControlTest.php
+│       ├── OptionalTemplateSlaDeactivationTest.php
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
 │       ├── ProfilePasswordChangeTest.php

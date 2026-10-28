@@ -397,7 +397,9 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                                 <?php endif; ?>
                             </td>
                             <td class="text-mono" style="font-size:0.78rem;">
-                                <?php if ($ticket->slaBreachedAt !== null): ?>
+                                <?php if ($ticket->isSlaExempt): ?>
+                                    <span class="text-muted" title="Fristfrei (keine SLA-Frist)">–</span>
+                                <?php elseif ($ticket->slaBreachedAt !== null): ?>
                                     <span class="badge badge-danger">Frist überschritten</span>
                                 <?php elseif ($ticket->isSlaPaused()): ?>
                                     <span class="badge badge-warning">Pausiert</span>

@@ -291,6 +291,8 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 * Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
 * **Automatisches Pausieren:** Setzen Sie den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
 * **Wiederaufnahme:** Sobald der Kunde antwortet oder Sie den Status zurück auf `in_progress` setzen, läuft die SLA-Uhr weiter.
+* **Fristfreie Vorgänge (F-029):** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
+* **Optionale SLA-Reaktivierung bei Prioritätsänderung:** Bearbeiter mit der Berechtigung `sla.override` können bei einer manuellen Prioritätsanpassung über die Checkbox *„Fristen & SLA für dieses Ticket aktivieren“* dem Vorgang bei Bedarf begründet ein reguläres SLA-Profil zuweisen. Im Standard bleibt ein fristfreies Ticket jedoch auch bei Prioritätsänderungen fristfrei.
 
 ### 3.6 Öffentliche Kommentare vs. Interne Notizen
 Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:

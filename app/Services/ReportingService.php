@@ -32,6 +32,7 @@ final readonly class ReportingService
         $byPriority  = $this->reportingRepository->getBacklogByPriority();
         $byStatus    = $this->reportingRepository->getBacklogByStatus();
         $byType      = $this->reportingRepository->getVolumeByType();
+        $exemptStats = $this->reportingRepository->getSlaExemptStats();
 
         return new KpiDashboardDto(
             mttrHours:                        $mttrHours,
@@ -44,6 +45,8 @@ final readonly class ReportingService
             backlogByPriority:                $byPriority,
             backlogByStatus:                  $byStatus,
             volumeByType:                     $byType,
+            slaExemptTickets:                 $exemptStats['exemptTickets'],
+            slaExemptPercentage:              $exemptStats['exemptPercentage'],
         );
     }
 

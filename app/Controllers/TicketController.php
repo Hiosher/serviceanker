@@ -602,13 +602,15 @@ final readonly class TicketController
             actorRole:       $role,
             ipAddress:       $request->ip(),
             userAgent:       $request->userAgent(),
+            enableSla:       $request->input('enable_sla') !== null ? !empty($request->input('enable_sla')) : null,
         );
 
         try {
             $updated = $this->ticketService->overridePriorityAndSla($dto);
+            $slaLabel = $updated->isSlaExempt ? 'Fristfrei' : ($updated->slaProfileName ?? 'Standard-SLA');
             Session::flash(
                 'success',
-                "Priorität auf '{$updated->priority->label()}' ({$updated->slaProfileName}) übersteuert (Version {$updated->version})."
+                "Priorität auf '{$updated->priority->label()}' ({$slaLabel}) übersteuert (Version {$updated->version})."
             );
         } catch (ValidationException|ConflictException $e) {
             Session::flash('error', $e->getMessage());

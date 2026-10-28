@@ -229,6 +229,14 @@ class TicketRepository
     ): int {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
+        $isSlaExempt = 0;
+        if ($catalogItemId !== null) {
+            $cat = $this->findCatalogItemById($catalogItemId);
+            if ($cat !== null && !$cat->isSlaEnabled) {
+                $isSlaExempt = 1;
+            }
+        }
+
         $stmt = $this->pdo->prepare("
             INSERT INTO `tickets` (
                 `ticket_number`,
@@ -245,6 +253,7 @@ class TicketRepository
                 `urgency`,
                 `priority`,
                 `custom_fields`,
+                `is_sla_exempt`,
                 `version`,
                 `created_at`,
                 `updated_at`
@@ -263,6 +272,7 @@ class TicketRepository
                 :urgency,
                 :priority,
                 :custom_fields,
+                :is_sla_exempt,
                 1,
                 :created_at,
                 :updated_at
@@ -286,6 +296,7 @@ class TicketRepository
             ':custom_fields'     => $customFields !== null
                 ? json_encode($customFields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
                 : null,
+            ':is_sla_exempt'     => $isSlaExempt,
             ':created_at'        => $timestamp,
             ':updated_at'        => $timestamp,
         ]);
@@ -825,12 +836,14 @@ class TicketRepository
         ?DateTimeImmutable $firstResponseDueAtUtc,
         ?DateTimeImmutable $resolutionDueAtUtc,
         DateTimeImmutable $nowUtc,
+        bool $isSlaExempt = false,
     ): void {
         $stmt = $this->pdo->prepare("
             UPDATE `tickets`
             SET `sla_profile_id`        = :sla_profile_id,
                 `first_response_due_at` = :first_response_due_at,
                 `resolution_due_at`     = :resolution_due_at,
+                `is_sla_exempt`         = :is_sla_exempt,
                 `updated_at`            = :updated_at
             WHERE `id` = :id
         ");
@@ -839,6 +852,7 @@ class TicketRepository
             ':sla_profile_id'        => $slaProfileId,
             ':first_response_due_at' => $firstResponseDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':resolution_due_at'     => $resolutionDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':is_sla_exempt'         => $isSlaExempt ? 1 : 0,
             ':updated_at'            => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':id'                    => $ticketId,
         ]);
@@ -956,6 +970,7 @@ class TicketRepository
         ?DateTimeImmutable $resolutionDueAtUtc,
         int $expectedVersion,
         DateTimeImmutable $nowUtc,
+        bool $isSlaExempt = false,
     ): bool {
         $stmt = $this->pdo->prepare("
             UPDATE `tickets`
@@ -965,6 +980,7 @@ class TicketRepository
                 `sla_profile_id`        = :sla_profile_id,
                 `first_response_due_at` = :first_response_due_at,
                 `resolution_due_at`     = :resolution_due_at,
+                `is_sla_exempt`         = :is_sla_exempt,
                 `version`               = `version` + 1,
                 `updated_at`            = :updated_at
             WHERE `id` = :id
@@ -978,6 +994,7 @@ class TicketRepository
             ':sla_profile_id'        => $slaProfileId,
             ':first_response_due_at' => $firstResponseDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':resolution_due_at'     => $resolutionDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':is_sla_exempt'         => $isSlaExempt ? 1 : 0,
             ':updated_at'            => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':id'                    => $ticketId,
             ':expected_version'      => $expectedVersion,
@@ -995,7 +1012,7 @@ class TicketRepository
     {
         $stmt = $this->pdo->query(
             $this->baseTicketSelectSql()
-            . " WHERE t.`status` NOT IN ('resolved', 'closed') ORDER BY t.`resolution_due_at` ASC, t.`id` ASC"
+            . " WHERE t.`status` NOT IN ('resolved', 'closed') AND t.`is_sla_exempt` = 0 AND t.`sla_profile_id` IS NOT NULL ORDER BY t.`resolution_due_at` ASC, t.`id` ASC"
         );
 
         $tickets = [];
@@ -1151,6 +1168,7 @@ class TicketRepository
                 ? $row['default_test_plan_template']
                 : null,
             subtaskTemplates:           is_array($subtaskTemplates) ? $subtaskTemplates : [],
+            isSlaEnabled:               isset($row['is_sla_enabled']) ? (bool) $row['is_sla_enabled'] : true,
         );
     }
 
@@ -1211,6 +1229,7 @@ class TicketRepository
             slaBreachedAt:       !empty($row['sla_breached_at'])
                 ? new DateTimeImmutable((string) $row['sla_breached_at'], $this->utc)
                 : null,
+            isSlaExempt:         !empty($row['is_sla_exempt']),
             externalMessageId:   isset($row['external_message_id']) ? (string) $row['external_message_id'] : null,
             serviceCenterId:     isset($row['service_center_id']) ? (int) $row['service_center_id'] : 1,
             serviceCenterName:   isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,

@@ -19,5 +19,6 @@ final readonly class OverrideTicketPriorityDto
         public UserRole $actorRole,
         public ?string $ipAddress = null,
         public ?string $userAgent = null,
+        public ?bool $enableSla = null,
     ) {}
 }

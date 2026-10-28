@@ -38,56 +38,87 @@ final readonly class StartSlaTimerListener implements EventListenerInterface
 
         $ticket = $event->ticket;
 
-        // 1. SLA-Profil & Netto-Fristen auf Basis von Impact x Urgency berechnen
-        $calculation = $this->priorityMatrix->determinePriorityAndSla(
-            impact:           $ticket->impact,
-            urgency:          $ticket->urgency,
-            referenceTimeUtc: $ticket->createdAt,
-        );
-
-        $this->ticketRepository->updateSlaTimers(
-            ticketId:             $ticket->id,
-            slaProfileId:         $calculation->slaProfile?->id,
-            firstResponseDueAtUtc: $calculation->firstResponseDueAt,
-            resolutionDueAtUtc:   $calculation->resolutionDueAt,
-            nowUtc:               $event->occurredAt,
-        );
-
-        // 2. Vorlagenspezifische Sub-Task-Generierung prüfen (Option C)
-        $catalogSlug = null;
+        // Vorlage prüfen, um festzustellen, ob Fristen deaktiviert sind (F-029)
+        $catalogItem = null;
         if ($ticket->catalogItemId !== null) {
             $catalogItem = $this->ticketRepository->findCatalogItemById($ticket->catalogItemId);
-            $catalogSlug = $catalogItem?->slug;
+        }
 
-            if ($catalogItem !== null && $catalogItem->subtaskTemplates !== []) {
-                $templateSubtasks = [];
-                foreach ($catalogItem->subtaskTemplates as $tpl) {
-                    if (!empty($tpl['title'])) {
-                        $assignedGroup = !empty($tpl['assigned_group']) ? (string) $tpl['assigned_group'] : '1st-Level Support';
-                        $this->slaRepository->insertSubtask(
-                            ticketId:      $ticket->id,
-                            title:         (string) $tpl['title'],
-                            assignedGroup: $assignedGroup,
-                            nowUtc:        $event->occurredAt,
-                        );
-                        $templateSubtasks[] = $tpl['title'] . ' (' . $assignedGroup . ')';
-                    }
+        $isExempt = $ticket->isSlaExempt || ($catalogItem !== null && !$catalogItem->isSlaEnabled);
+
+        if ($isExempt) {
+            // Fristen per Vorlage deaktiviert (F-029)
+            $this->ticketRepository->updateSlaTimers(
+                ticketId:             $ticket->id,
+                slaProfileId:         null,
+                firstResponseDueAtUtc: null,
+                resolutionDueAtUtc:   null,
+                nowUtc:               $event->occurredAt,
+                isSlaExempt:          true,
+            );
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $event->actorUserId,
+                entityType:  'ticket',
+                entityId:    $ticket->id,
+                action:      'sla_timers_disabled_by_template',
+                oldValues:   null,
+                newValues:   [
+                    'template_id'   => $catalogItem?->id,
+                    'template_name' => $catalogItem?->name,
+                    'is_sla_exempt' => true,
+                ],
+                ipAddress:   $event->ipAddress,
+                userAgent:   $event->userAgent,
+            ));
+        } else {
+            // 1. SLA-Profil & Netto-Fristen auf Basis von Impact x Urgency berechnen
+            $calculation = $this->priorityMatrix->determinePriorityAndSla(
+                impact:           $ticket->impact,
+                urgency:          $ticket->urgency,
+                referenceTimeUtc: $ticket->createdAt,
+            );
+
+            $this->ticketRepository->updateSlaTimers(
+                ticketId:             $ticket->id,
+                slaProfileId:         $calculation->slaProfile?->id,
+                firstResponseDueAtUtc: $calculation->firstResponseDueAt,
+                resolutionDueAtUtc:   $calculation->resolutionDueAt,
+                nowUtc:               $event->occurredAt,
+                isSlaExempt:          false,
+            );
+        }
+
+        // 2. Vorlagenspezifische Sub-Task-Generierung prüfen (Option C)
+        $catalogSlug = $catalogItem?->slug;
+        if ($catalogItem !== null && $catalogItem->subtaskTemplates !== []) {
+            $templateSubtasks = [];
+            foreach ($catalogItem->subtaskTemplates as $tpl) {
+                if (!empty($tpl['title'])) {
+                    $assignedGroup = !empty($tpl['assigned_group']) ? (string) $tpl['assigned_group'] : '1st-Level Support';
+                    $this->slaRepository->insertSubtask(
+                        ticketId:      $ticket->id,
+                        title:         (string) $tpl['title'],
+                        assignedGroup: $assignedGroup,
+                        nowUtc:        $event->occurredAt,
+                    );
+                    $templateSubtasks[] = $tpl['title'] . ' (' . $assignedGroup . ')';
                 }
-                if ($templateSubtasks !== []) {
-                    $this->auditLogger->record(new RecordAuditLogDto(
-                        actorUserId: $event->actorUserId,
-                        entityType:  'ticket',
-                        entityId:    $ticket->id,
-                        action:      'template_subtasks_spawned',
-                        oldValues:   null,
-                        newValues:   [
-                            'template_name'      => $catalogItem->name,
-                            'generated_subtasks' => $templateSubtasks,
-                        ],
-                        ipAddress:   $event->ipAddress,
-                        userAgent:   $event->userAgent,
-                    ));
-                }
+            }
+            if ($templateSubtasks !== []) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $event->actorUserId,
+                    entityType:  'ticket',
+                    entityId:    $ticket->id,
+                    action:      'template_subtasks_spawned',
+                    oldValues:   null,
+                    newValues:   [
+                        'template_name'      => $catalogItem->name,
+                        'generated_subtasks' => $templateSubtasks,
+                    ],
+                    ipAddress:   $event->ipAddress,
+                    userAgent:   $event->userAgent,
+                ));
             }
         }
 

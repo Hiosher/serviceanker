@@ -757,6 +757,24 @@ final readonly class SlaCalculatorService
         ?array $holidays = null,
         ?array $maintenanceWindows = null,
     ): SlaMetricsDto {
+        if ($ticket->isSlaExempt) {
+            return new SlaMetricsDto(
+                status:                     SlaStatus::ON_TRACK,
+                profile:                    null,
+                elapsedBusinessSeconds:     0,
+                remainingBusinessSeconds:   0,
+                targetResolutionSeconds:    0,
+                consumedPercentage:         0.0,
+                isPaused:                   false,
+                isBreached:                 false,
+                isWarning:                  false,
+                firstResponseDueAt:         null,
+                firstRespondedAt:           $ticket->firstRespondedAt,
+                resolutionDueAt:            null,
+                totalPausedBusinessSeconds: 0,
+            );
+        }
+
         if ($profile === null && $this->slaRepository !== null) {
             $profile = $ticket->slaProfileId !== null
                 ? $this->slaRepository->findProfileById($ticket->slaProfileId)
@@ -937,6 +955,11 @@ final readonly class SlaCalculatorService
 
         foreach ($openTickets as $ticket) {
             $checked++;
+
+            // Fristfreie Tickets ignorieren (F-029)
+            if ($ticket->isSlaExempt) {
+                continue;
+            }
 
             // Pausierte Tickets lösen während der aktiven Pause keine neuen Eskalationen aus
             if ($ticket->isSlaPaused()) {

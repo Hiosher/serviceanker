@@ -1,6 +1,6 @@
 # [F-029] Optionale Deaktivierung von Fristen (SLA) auf Vorlagen-Ebene
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Level Management, Service Request Management, Incident Management, Change Enablement
 * **Verwandte Features:** F-001 (WebGUI-Verwaltung für Vorlagen), M3 (Netto-SLA, Routing & Mail-Queue), F-015 (Dynamische Vorlagen & Workflows), F-023 (Ticket-Ergonomie)
 
@@ -44,11 +44,11 @@ Die Konfiguration erfolgt im Rahmen der bestehenden Vorlagenverwaltung über die
 
 ## 3. Datenbank-Design & Migrationen
 
-Geplante Migration: `database/migrations/038_add_is_sla_enabled_to_service_catalog_items.sql` (sowie die äquivalenten PostgreSQL- und MS-SQL-Dialekte).
+Geplante Migration: `database/migrations/039_add_is_sla_enabled_to_service_catalog_items.sql` (sowie die äquivalenten PostgreSQL- und MS-SQL-Dialekte).
 
 ```sql
 -- ----------------------------------------------------------------------------
--- Migration: 038_add_is_sla_enabled_to_service_catalog_items.sql
+-- Migration: 039_add_is_sla_enabled_to_service_catalog_items.sql
 -- Vorlagen-Ebene: Optionale Deaktivierung von Fristen und SLA-Überwachung
 -- ----------------------------------------------------------------------------
 
@@ -165,10 +165,10 @@ Folgende Grundsatzentscheidungen wurden verbindlich für die Konzeption und Umse
 
 ## 8. Abnahmekriterien & Testfälle
 
-- [ ] Migration `038_add_is_sla_enabled_to_service_catalog_items.sql` für MySQL, PostgreSQL und MS-SQL fehlerfrei ausführbar.
-- [ ] Vorlagen-Verwaltung in der WebGUI erlaubt das Aktivieren/Deaktivieren des Feldes `is_sla_enabled`.
-- [ ] Ticket-Erstellung auf Basis einer Vorlage mit `is_sla_enabled = 0` erzeugt ein Ticket mit `is_sla_exempt = 1`, `first_response_due_at = NULL` und `resolution_due_at = NULL`.
-- [ ] Ticket-Erstellung erzeugt einen revisionssicheren Audit-Log-Eintrag (`sla_timers_disabled_by_template`).
-- [ ] `cli/sla_monitor.php` erfasst keine Tickets mit `is_sla_exempt = 1`.
-- [ ] GUI-Ansichten (Detailansicht, Listenansicht) zeigen saubere, neutrale Indikatoren ohne Emojis gemäß `docs/gui_guidelines.md`.
-- [ ] `php bin/verify_docs.php` schließt mit Exit-Code 0 ab.
+- [x] Migration `039_add_is_sla_enabled_to_service_catalog_items.sql` für MySQL, PostgreSQL und MS-SQL fehlerfrei ausführbar.
+- [x] Vorlagen-Verwaltung in der WebGUI erlaubt das Aktivieren/Deaktivieren des Feldes `is_sla_enabled`.
+- [x] Ticket-Erstellung auf Basis einer Vorlage mit `is_sla_enabled = 0` erzeugt ein Ticket mit `is_sla_exempt = 1`, `first_response_due_at = NULL` und `resolution_due_at = NULL`.
+- [x] Ticket-Erstellung erzeugt einen revisionssicheren Audit-Log-Eintrag (`sla_timers_disabled_by_template`).
+- [x] `cli/sla_monitor.php` erfasst keine Tickets mit `is_sla_exempt = 1`.
+- [x] GUI-Ansichten (Detailansicht, Listenansicht) zeigen saubere, neutrale Indikatoren ohne Emojis gemäß `docs/gui_guidelines.md`.
+- [x] `php bin/verify_docs.php` schließt mit Exit-Code 0 ab.

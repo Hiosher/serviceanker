@@ -288,6 +288,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `036_ticket_activity_and_user_reads.sql` | Spalten `last_activity_at`, `last_activity_author_name`, `last_activity_is_requester` an `tickets` sowie Tabelle `ticket_user_reads` für Bearbeiter-Ungelesen-Tracking |
 | `037_create_ai_task_configurations.sql` | Tabelle `ai_task_configurations` für aufgabenspezifische KI-Profile (Modell, Prompt, Temperatur, Tokens) |
 | `038_integrate_ai_domain_assistants.sql` | Ergänzung von `ai_enabled` an `service_centers` (Center-Governance) sowie `ai_summary` und `ai_summary_generated_at` an `tickets` (3-Punkte-Kondensations-Cache) |
+| `039_add_is_sla_enabled_to_service_catalog_items.sql` | Optionale Deaktivierung von Fristen (SLA) auf Vorlagen-Ebene (`is_sla_enabled` an `service_catalog_items` und `is_sla_exempt` an `tickets`) |
 
 ---
 

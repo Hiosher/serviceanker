@@ -58,6 +58,7 @@ final readonly class ServiceCatalogItem
         public ?string $defaultRollbackTemplate = null,
         public ?string $defaultTestPlanTemplate = null,
         public array $subtaskTemplates = [],
+        public bool $isSlaEnabled = true,
     ) {}
 
     /**

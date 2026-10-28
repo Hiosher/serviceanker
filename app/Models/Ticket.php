@@ -49,6 +49,7 @@ final readonly class Ticket
         public int $slaPausedSeconds = 0,
         public ?DateTimeImmutable $slaWarningSentAt = null,
         public ?DateTimeImmutable $slaBreachedAt = null,
+        public bool $isSlaExempt = false,
         public ?string $externalMessageId = null,
         public int $serviceCenterId = 1,
         public ?string $serviceCenterName = null,
@@ -95,5 +96,10 @@ final readonly class Ticket
     public function isSlaPaused(): bool
     {
         return $this->status->pausesSla();
+    }
+
+    public function isSlaExempt(): bool
+    {
+        return $this->isSlaExempt || $this->slaProfileId === null;
     }
 }

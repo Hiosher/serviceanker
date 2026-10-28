@@ -295,6 +295,10 @@ final readonly class TemplateController
             }
         }
 
+        $isSlaEnabled = $request->input('is_sla_enabled_present') !== null
+            ? !empty($request->input('is_sla_enabled'))
+            : ($request->input('is_sla_enabled') !== null ? !empty($request->input('is_sla_enabled')) : true);
+
         return new SaveTicketTemplateDto(
             name:                       (string) $request->input('name', ''),
             slug:                       (string) $request->input('slug', ''),
@@ -320,6 +324,7 @@ final readonly class TemplateController
             defaultRollbackTemplate:    $templateType === TicketType::CHANGE && is_string($defaultRollbackRaw) && trim($defaultRollbackRaw) !== '' ? trim($defaultRollbackRaw) : null,
             defaultTestPlanTemplate:    $templateType === TicketType::CHANGE && is_string($defaultTestPlanRaw) && trim($defaultTestPlanRaw) !== '' ? trim($defaultTestPlanRaw) : null,
             subtaskTemplates:           $subtaskTemplates,
+            isSlaEnabled:               $isSlaEnabled,
         );
     }
 }

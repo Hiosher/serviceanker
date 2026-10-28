@@ -1277,7 +1277,25 @@ if ($catalogItem !== null) {
 
         <!-- Rechte Seitenleiste: Netto-SLA-Monitor, Sub-Tasks, Metadaten, Dateianhänge (Einklappbar, F-023) -->
         <aside class="form-stack">
-            <?php if (isset($slaMetrics)): ?>
+            <?php if ($ticket->isSlaExempt): ?>
+                <details class="card card-collapsible" open>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong>Fristen</strong>
+                            <span class="text-muted" style="font-size:0.8rem;">(Fristfrei)</span>
+                        </div>
+                        <div class="card-summary-right">
+                            <span class="badge badge-neutral">Keine Frist vereinbart</span>
+                        </div>
+                    </summary>
+                    <div class="card-collapsible-content">
+                        <p class="text-muted" style="margin:0;font-size:0.85rem;">
+                            Für diesen Vorgang gelten keine zeitlichen Zusicherungen (SLA). Es werden keine Eskalationswarnungen erzeugt.
+                        </p>
+                    </div>
+                </details>
+            <?php elseif (isset($slaMetrics)): ?>
                 <details class="card card-collapsible">
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
@@ -1463,6 +1481,16 @@ if ($catalogItem !== null) {
                                 <input type="text" id="override-reason" name="reason" class="form-control"
                                        placeholder="Grund der Änderung..." required minlength="5">
                             </div>
+
+                            <?php if ($ticket->isSlaExempt): ?>
+                                <div class="form-group" style="margin-top:0.5rem;">
+                                    <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.85rem;cursor:pointer;">
+                                        <input type="checkbox" name="enable_sla" value="1">
+                                        <span>Fristen &amp; SLA für dieses Ticket aktivieren</span>
+                                    </label>
+                                    <small class="text-muted" style="display:block;font-size:0.75rem;">Im Standard bleibt der Vorgang fristfrei. Bei Aktivierung wird das passende SLA-Profil berechnet.</small>
+                                </div>
+                            <?php endif; ?>
 
                             <button type="submit" class="btn btn-outline btn-sm btn-block">Speichern</button>
                         </form>

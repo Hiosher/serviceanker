@@ -38,6 +38,11 @@
         <div class="stat-value text-warning"><?= e($kpis->totalOpenBacklog) ?></div>
         <div class="stat-meta">In Bearbeitung oder wartend</div>
     </div>
+    <div class="card stat-card">
+        <div class="stat-label">Fristfreie Vorgänge</div>
+        <div class="stat-value text-muted"><?= e($kpis->slaExemptTickets) ?> <span style="font-size:0.9rem;">(<?= e($kpis->slaExemptPercentage) ?>%)</span></div>
+        <div class="stat-meta">Ohne SLA-Überwachung</div>
+    </div>
 </div>
 
 <div class="grid-two-col mb-4">
