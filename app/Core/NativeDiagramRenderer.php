@@ -24,6 +24,10 @@ final class NativeDiagramRenderer
             return self::renderArchitectureDiagram($trimmed);
         }
 
+        if (str_starts_with($trimmed, 'sequenceDiagram')) {
+            return self::renderSequenceDiagram($trimmed);
+        }
+
         return self::renderGenericDiagram($trimmed);
     }
 
@@ -293,6 +297,258 @@ final class NativeDiagramRenderer
             <rect x="610" y="680" width="240" height="34" rx="4" fill="#ffffff" stroke="#d97706" />
             <text x="730" y="702" text-anchor="middle" font-size="10.5" font-weight="500">mail_queue &amp; webhook_queue</text>
         </g>
+    </svg>
+</div>
+        <?php
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Rendert Mermaid Sequenzdiagramme als natives, responsives Vektor-SVG.
+     */
+    public static function renderSequenceDiagram(string $code): string
+    {
+        $lines = array_map('trim', explode("\n", trim($code)));
+
+        $participants = [];
+        $events = [];
+        $autonumber = false;
+        $counter = 1;
+
+        foreach ($lines as $line) {
+            if ($line === '' || str_starts_with($line, '%%')) {
+                continue;
+            }
+            if ($line === 'sequenceDiagram') {
+                continue;
+            }
+            if ($line === 'autonumber') {
+                $autonumber = true;
+                continue;
+            }
+
+            // Participant / Actor Definition
+            if (preg_match('/^(actor|participant)\s+([a-zA-Z0-9_]+)(?:\s+as\s+(.*))?$/i', $line, $m)) {
+                $type = strtolower($m[1]);
+                $id = $m[2];
+                $label = isset($m[3]) && trim($m[3]) !== '' ? trim($m[3], '"\' ') : $id;
+                $participants[$id] = [
+                    'id'    => $id,
+                    'type'  => $type,
+                    'label' => $label,
+                ];
+                continue;
+            }
+
+            // Alt / Else / End Verzweigungen
+            if (preg_match('/^alt(?:\s+(.*))?$/i', $line, $m)) {
+                $events[] = ['type' => 'alt_start', 'label' => trim($m[1] ?? '')];
+                continue;
+            }
+            if (preg_match('/^else(?:\s+(.*))?$/i', $line, $m)) {
+                $events[] = ['type' => 'alt_else', 'label' => trim($m[1] ?? '')];
+                continue;
+            }
+            if (preg_match('/^end$/i', $line)) {
+                $events[] = ['type' => 'alt_end'];
+                continue;
+            }
+
+            // Nachrichten: A->>B: text, A-->>B: text, A->B: text, A-->B: text
+            if (preg_match('/^([a-zA-Z0-9_]+)\s*(-->>|->>|-->|->)\s*([a-zA-Z0-9_]+)\s*:\s*(.*)$/', $line, $m)) {
+                $from = $m[1];
+                $arrow = $m[2];
+                $to = $m[3];
+                $text = trim($m[4]);
+
+                if (!isset($participants[$from])) {
+                    $participants[$from] = ['id' => $from, 'type' => 'participant', 'label' => $from];
+                }
+                if (!isset($participants[$to])) {
+                    $participants[$to] = ['id' => $to, 'type' => 'participant', 'label' => $to];
+                }
+
+                $numPrefix = $autonumber ? ($counter++ . '. ') : '';
+
+                $events[] = [
+                    'type'     => 'message',
+                    'from'     => $from,
+                    'to'       => $to,
+                    'arrow'    => $arrow,
+                    'isDashed' => str_contains($arrow, '--'),
+                    'text'     => $numPrefix . $text,
+                ];
+                continue;
+            }
+        }
+
+        if (empty($participants)) {
+            return self::renderGenericDiagram($code);
+        }
+
+        // Layout-Berechnung
+        $partCount = count($participants);
+        $colWidth = 170;
+        $sideMargin = 60;
+        $width = max(900, ($partCount * $colWidth) + ($sideMargin * 2));
+        $spacing = ($width - ($sideMargin * 2)) / max(1, $partCount - 1);
+
+        $partKeys = array_keys($participants);
+        $partX = [];
+        foreach ($partKeys as $idx => $id) {
+            $partX[$id] = (int) round($sideMargin + ($idx * $spacing));
+        }
+
+        // Y-Höhen für Events und Alt-Blöcke berechnen
+        $currentY = 90;
+        $eventY = [];
+        $altStack = [];
+        $altBlocks = [];
+
+        foreach ($events as $eIdx => $ev) {
+            if ($ev['type'] === 'alt_start') {
+                $currentY += 20;
+                $altStack[] = [
+                    'startY'   => $currentY - 15,
+                    'label'    => $ev['label'],
+                    'sections' => [
+                        ['label' => $ev['label'], 'startY' => $currentY - 15],
+                    ],
+                ];
+            } elseif ($ev['type'] === 'alt_else') {
+                $currentY += 15;
+                if (!empty($altStack)) {
+                    $topIdx = count($altStack) - 1;
+                    $altStack[$topIdx]['sections'][] = [
+                        'label'  => $ev['label'],
+                        'startY' => $currentY,
+                    ];
+                }
+            } elseif ($ev['type'] === 'alt_end') {
+                $currentY += 15;
+                if (!empty($altStack)) {
+                    $block = array_pop($altStack);
+                    $block['endY'] = $currentY;
+                    $altBlocks[] = $block;
+                }
+            } elseif ($ev['type'] === 'message') {
+                $isSelf = $ev['from'] === $ev['to'];
+                $currentY += $isSelf ? 48 : 42;
+                $eventY[$eIdx] = $currentY;
+            }
+        }
+
+        $bottomY = $currentY + 45;
+        $totalHeight = $bottomY + 70;
+
+        ob_start();
+        ?>
+<div class="native-diagram-card my-4 p-3 bg-white border rounded shadow-sm text-center" style="overflow-x:auto;">
+    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom text-muted small px-2">
+        <span style="font-weight:600;"><span class="me-1">⚡</span> ITIL Sequenzdiagramm (Interaktionsmuster)</span>
+        <span class="badge bg-success text-white border" style="font-size:0.7rem;">Natives Vektor-SVG</span>
+    </div>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 <?= $width ?> <?= $totalHeight ?>" style="width:100%; max-width:<?= $width ?>px; height:auto; display:block; margin:0 auto; font-family:system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;">
+        <defs>
+            <marker id="seq-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+            </marker>
+            <marker id="seq-arrow-dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+            </marker>
+            <filter id="seq-shadow" x="-5%" y="-5%" width="110%" height="115%">
+                <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.06"/>
+            </filter>
+        </defs>
+
+        <!-- Vertikale Lebenslinien (Lifelines) -->
+        <?php foreach ($participants as $id => $p): 
+            $x = $partX[$id];
+        ?>
+            <line x1="<?= $x ?>" y1="65" x2="<?= $x ?>" y2="<?= $bottomY ?>" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4" />
+        <?php endforeach; ?>
+
+        <!-- Alt / Else / Fallback Blöcke -->
+        <?php 
+        $altMinX = min($partX) - 35;
+        $altMaxX = max($partX) + 35;
+        $altWidth = $altMaxX - $altMinX;
+        foreach ($altBlocks as $block): 
+            $blockStartY = $block['startY'];
+            $blockEndY = $block['endY'];
+            $blockHeight = $blockEndY - $blockStartY;
+        ?>
+            <g>
+                <rect x="<?= $altMinX ?>" y="<?= $blockStartY ?>" width="<?= $altWidth ?>" height="<?= $blockHeight ?>" rx="6" fill="#f8fafc" fill-opacity="0.75" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3 3"/>
+                <?php foreach ($block['sections'] as $sIdx => $sec): 
+                    $secY = $sec['startY'];
+                    $badgeText = $sIdx === 0 ? ('alt ' . ($sec['label'] !== '' ? '[' . $sec['label'] . ']' : '')) : ('else ' . ($sec['label'] !== '' ? '[' . $sec['label'] . ']' : ''));
+                ?>
+                    <?php if ($sIdx > 0): ?>
+                        <line x1="<?= $altMinX ?>" y1="<?= $secY ?>" x2="<?= $altMaxX ?>" y2="<?= $secY ?>" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="3 3"/>
+                    <?php endif; ?>
+                    <rect x="<?= $altMinX ?>" y="<?= $secY ?>" width="<?= min(320, strlen($badgeText) * 7.5 + 16) ?>" height="20" rx="3" fill="#e2e8f0" />
+                    <text x="<?= $altMinX + 8 ?>" y="<?= $secY + 14 ?>" font-size="10" font-weight="bold" fill="#475569"><?= htmlspecialchars($badgeText, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></text>
+                <?php endforeach; ?>
+            </g>
+        <?php endforeach; ?>
+
+        <!-- Nachrichten / Pfeile -->
+        <?php foreach ($events as $eIdx => $ev): 
+            if ($ev['type'] !== 'message') continue;
+            $y = $eventY[$eIdx];
+            $fromX = $partX[$ev['from']];
+            $toX = $partX[$ev['to']];
+            $isSelf = $ev['from'] === $ev['to'];
+            $isDashed = $ev['isDashed'];
+            $strokeColor = $isDashed ? '#64748b' : '#2563eb';
+            $markerId = $isDashed ? 'url(#seq-arrow-dashed)' : 'url(#seq-arrow)';
+            $text = htmlspecialchars($ev['text'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        ?>
+            <?php if ($isSelf): ?>
+                <!-- Self-Call Loop -->
+                <path d="M <?= $fromX ?> <?= $y - 12 ?> L <?= $fromX + 32 ?> <?= $y - 12 ?> L <?= $fromX + 32 ?> <?= $y + 10 ?> L <?= $fromX + 3 ?> <?= $y + 10 ?>" fill="none" stroke="<?= $strokeColor ?>" stroke-width="1.8" marker-end="<?= $markerId ?>"/>
+                <rect x="<?= $fromX + 38 ?>" y="<?= $y - 10 ?>" width="<?= min(380, strlen($text) * 6.5 + 12) ?>" height="18" rx="3" fill="#ffffff" fill-opacity="0.9" stroke="#e2e8f0" stroke-width="0.8"/>
+                <text x="<?= $fromX + 44 ?>" y="<?= $y + 3 ?>" font-size="10" font-weight="500" fill="#1e293b"><?= $text ?></text>
+            <?php else: ?>
+                <!-- Horizontal Call -->
+                <?php
+                $dirRight = $toX > $fromX;
+                $startX = $dirRight ? $fromX : $fromX;
+                $targetX = $dirRight ? ($toX - 2) : ($toX + 2);
+                $midX = ($fromX + $toX) / 2;
+                $textWidth = min(380, strlen($text) * 6.5 + 14);
+                ?>
+                <line x1="<?= $startX ?>" y1="<?= $y ?>" x2="<?= $targetX ?>" y2="<?= $y ?>" stroke="<?= $strokeColor ?>" stroke-width="1.8" stroke-dasharray="<?= $isDashed ? '5 3' : 'none' ?>" marker-end="<?= $markerId ?>" />
+                <rect x="<?= $midX - ($textWidth / 2) ?>" y="<?= $y - 17 ?>" width="<?= $textWidth ?>" height="16" rx="3" fill="#ffffff" fill-opacity="0.95" stroke="#e2e8f0" stroke-width="0.8"/>
+                <text x="<?= $midX ?>" y="<?= $y - 5 ?>" text-anchor="middle" font-size="10.2" font-weight="500" fill="#0f172a"><?= $text ?></text>
+            <?php endif; ?>
+        <?php endforeach; ?>
+
+        <!-- Teilnehmer-Köpfe (Oben & Unten) -->
+        <?php foreach (['top' => 15, 'bottom' => $bottomY] as $pos => $boxY): ?>
+            <?php foreach ($participants as $id => $p): 
+                $x = $partX[$id];
+                $boxWidth = 140;
+                $boxHeight = 44;
+                $rectX = $x - ($boxWidth / 2);
+                $isActor = $p['type'] === 'actor';
+                $fillColor = $isActor ? '#eff6ff' : '#f8fafc';
+                $strokeColor = $isActor ? '#3b82f6' : '#cbd5e1';
+                $textColor = $isActor ? '#1e40af' : '#1e293b';
+                $label = htmlspecialchars($p['label'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            ?>
+                <g filter="url(#seq-shadow)">
+                    <rect x="<?= $rectX ?>" y="<?= $boxY ?>" width="<?= $boxWidth ?>" height="<?= $boxHeight ?>" rx="6" fill="<?= $fillColor ?>" stroke="<?= $strokeColor ?>" stroke-width="1.5"/>
+                    <?php if ($isActor): ?>
+                        <text x="<?= $x ?>" y="<?= $boxY + 20 ?>" text-anchor="middle" font-size="11" font-weight="bold" fill="<?= $textColor ?>">👤 <?= $label ?></text>
+                    <?php else: ?>
+                        <text x="<?= $x ?>" y="<?= $boxY + 22 ?>" text-anchor="middle" font-size="10.5" font-weight="600" fill="<?= $textColor ?>"><?= $label ?></text>
+                    <?php endif; ?>
+                    <text x="<?= $x ?>" y="<?= $boxY + 36 ?>" text-anchor="middle" font-size="8.5" fill="#64748b"><?= htmlspecialchars($id, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></text>
+                </g>
+            <?php endforeach; ?>
+        <?php endforeach; ?>
     </svg>
 </div>
         <?php

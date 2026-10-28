@@ -783,15 +783,14 @@ serviceanker/                       # Repository-Root
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/
-│   │   ├── archive/
-│   │   ├── errors/
-│   │   └── staging/
+│   ├── install/
 │   ├── locks/
 │   │   └── .gitkeep
 │   ├── logs/                               # Applikations- & Cronjob-Logs
 │   │   └── .gitkeep
-│   └── ssl/
-│       └── .gitkeep
+│   ├── ssl/
+│   │   └── .gitkeep
+│   └── templates/
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php

@@ -58,7 +58,7 @@ final class KnowledgeBaseManualIntegrationTest
 
     private function testMarkdownHelperRendersTablesAndMermaidDiagrams(): void
     {
-        $md = "| Spalte 1 | Spalte 2 |\n| :--- | :---: |\n| Wert A | Wert B |\n\n```mermaid\ngraph TD\nA --> B\n```";
+        $md = "| Spalte 1 | Spalte 2 |\n| :--- | :---: |\n| Wert A | Wert B |\n\n```mermaid\ngraph TD\nA --> B\n```\n\n```mermaid\nsequenceDiagram\nactor User\nparticipant Svc\nUser->>Svc: Request\nSvc-->>User: Response\n```";
         $html = MarkdownHelper::render($md);
 
         if (!str_contains($html, '<table') || !str_contains($html, 'table-responsive') || !str_contains($html, 'Wert A')) {
@@ -68,6 +68,11 @@ final class KnowledgeBaseManualIntegrationTest
 
         if (!str_contains($html, 'native-diagram-card') || !str_contains($html, '<svg')) {
             throw new RuntimeException("Mermaid-Diagramm wurde nicht in ein natives SVG-Vektordiagramm transformiert.");
+        }
+        $this->assertions++;
+
+        if (!str_contains($html, 'ITIL Sequenzdiagramm') || !str_contains($html, 'seq-arrow')) {
+            throw new RuntimeException("Mermaid-Sequenzdiagramm wurde nicht als natives SVG transformiert.");
         }
         $this->assertions++;
     }
