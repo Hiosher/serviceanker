@@ -35,7 +35,6 @@ final class FolderTreeGenerator
         '.gitignore' => 'Ausschlussregeln für Git (Secrets, Runtime-Logs)',
         'AGENTS.md' => 'Richtlinien für KI-Agenten & Entwickler',
         'Dockerfile' => 'Multi-Stage Container-Build (PHP 8.4, Apache, Extensions)',
-        'GEMINI.md' => 'Projekt- und Architekturregeln (Gemini & Antigravity)',
         'README.md' => 'Projektüberblick & Schnellstartanleitung',
         'deploy.bat' => 'Deployment-Hilfsskript für Windows-Umgebungen',
         'deploy.ps1' => 'PowerShell-basiertes Deployment-Skript',
@@ -123,10 +122,14 @@ final class FolderTreeGenerator
         '.git',
         '.env', // Enthält Secrets
         '.vscode',
+        '.idea',
+        '.phpunit.cache',
+        '.phpunit.result.cache',
         'var',
         'storage_nobody',
         'vendor',
         'node_modules',
+        'GEMINI.md',
     ];
 
     public function __construct(string $rootDir)

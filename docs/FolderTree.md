@@ -753,7 +753,6 @@ serviceanker/                       # Repository-Root
 │   ├── specifications_v3.md                # Historische V3-Basis-Spezifikation
 │   ├── TECHNICAL_DOCUMENTATION.md          # Technische Gesamtdokumentation (Master-Referenz)
 │   └── USER_MANUAL.md                      # Benutzer-Handbuch für Endanwender, Bearbeiter & Genehmigende
-├── GEMINI.md                               # Projekt- und Architekturregeln (Gemini & Antigravity)
 ├── public/                                 # DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)
 │   ├── .htaccess                           # Apache URL-Rewriting auf index.php
 │   ├── assets/                             # Statische Web-Assets (CSS, JS, Icons)
