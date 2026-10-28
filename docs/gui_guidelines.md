@@ -186,6 +186,12 @@ Karten strukturieren die Arbeitsfläche in logische Einheiten.
 #### 5.2.1 Suchbare Auswahllisten & Dropdowns (`.searchable-select`)
 Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Benutzer/Zuweisung, Vorlagen, Services) zu vereinfachen, setzt ServiceAnker auf eine schlanke, **vollständig abhängigkeitsfreie Vanilla-JS-Komponente** (`public/assets/js/modules/searchable_select.js`).
 
+* **Einheitliches Grunddesign (Native & Suchbare Selects):**
+  * Sowohl native Browser-Auswahllisten (`select.form-control`) als auch suchbare Listen (`.searchable-select-control`) teilen dasselbe Grunddesign: identische Mindesthöhe (42px bzw. 32px bei `-sm`), identische Zeilenhöhe (`1.5`), dieselbe Typografie (`0.92rem`), Rahmen, Innenabstände und dasselbe 16px-Chevron-Icon auf exakt gleicher Position (`0.75rem` vom rechten Rand).
+  * Filterleisten und Formulare wirken dadurch pixelgenau harmonisch, unabhängig davon, ob ein Feld nativ oder suchbar ist.
+* **Karten-Überlauf & Herausklappen:**
+  * Eingeklappte Karten (`details.card-collapsible`) nutzen `overflow: hidden`, öffnen sich im aufgeklappten Zustand (`[open]`) jedoch mit `overflow: visible` und einem übergeordneten Z-Index.
+  * Dadurch klappen Auswahllisten mit Suche genau wie native Browser-Selects barrierefrei aus der Filterkarte heraus und überlagern nachfolgende Tabellen und Inhalte sauber, ohne abgeschnitten zu werden.
 * **Progressive Enhancement:**
   * In PHP-Views werden standardmäßige, semantische `<select>`-Elemente gerendert.
   * Das JavaScript-Modul synchronisiert Auswahlen in beide Richtungen mit dem nativen Element. Formular-Submissions, HTML5-Validierung (`required`) und bestehende Event-Handler (`change`, `onTemplateSelect`) funktionieren ohne Sonderlogik im Backend.

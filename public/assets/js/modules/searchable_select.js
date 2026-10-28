@@ -81,6 +81,15 @@ export class SearchableSelect {
         if (this.select.id) {
             this.control.id = `${this.select.id}-searchable-control`;
             this.control.setAttribute('aria-labelledby', `${this.select.id}-label ${this.control.id}`);
+            const label = document.querySelector(`label[for="${this.select.id}"]`);
+            if (label) {
+                this._onLabelClick = (e) => {
+                    e.preventDefault();
+                    this.control.focus();
+                };
+                label.addEventListener('click', this._onLabelClick);
+                this._labelRef = label;
+            }
         }
         if (this.select.disabled) {
             this.control.disabled = true;
@@ -105,7 +114,7 @@ export class SearchableSelect {
 
         const caretEl = document.createElement('span');
         caretEl.className = 'searchable-select-caret';
-        caretEl.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+        caretEl.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
         actionsEl.appendChild(caretEl);
 
         this.control.appendChild(actionsEl);
@@ -482,7 +491,13 @@ export class SearchableSelect {
             }
         } else {
             this.displayEl.textContent = selectedOpt ? selectedOpt.text : placeholder;
-            this.displayEl.classList.add('is-placeholder');
+            const text = selectedOpt ? selectedOpt.text.trim() : '';
+            const isPlaceholderText = !selectedOpt || !text || selectedOpt.disabled || text.startsWith('–') || text.toLowerCase().includes('wählen');
+            if (isPlaceholderText) {
+                this.displayEl.classList.add('is-placeholder');
+            } else {
+                this.displayEl.classList.remove('is-placeholder');
+            }
             this.clearBtn.style.display = 'none';
         }
     }
@@ -565,6 +580,16 @@ export class SearchableSelect {
             this.wrapper.classList.remove('is-dropup');
         }
 
+        // Horizontal: Menü rechtsbündig ausrichten falls es rechts über den Viewport ragen würde
+        const expectedWidth = Math.max(this.wrapper.offsetWidth, 240);
+        if (rect.left + expectedWidth > window.innerWidth - 16 && rect.right >= expectedWidth) {
+            this.dropdown.style.left = 'auto';
+            this.dropdown.style.right = '0';
+        } else {
+            this.dropdown.style.left = '0';
+            this.dropdown.style.right = 'auto';
+        }
+
         // Ausgewähltes Element in den sichtbaren Bereich scrollen
         const selectedItem = this.visibleItems.find((el) => el.classList.contains('is-selected'));
         if (selectedItem) {
@@ -587,6 +612,8 @@ export class SearchableSelect {
         this.wrapper.classList.remove('is-open', 'is-dropup');
         this.control.setAttribute('aria-expanded', 'false');
         this.dropdown.style.display = 'none';
+        this.dropdown.style.left = '';
+        this.dropdown.style.right = '';
     }
 
     toggle() {
@@ -599,6 +626,9 @@ export class SearchableSelect {
 
     destroy() {
         document.removeEventListener('pointerdown', this._onDocumentClick);
+        if (this._labelRef && this._onLabelClick) {
+            this._labelRef.removeEventListener('click', this._onLabelClick);
+        }
         this.select.classList.remove('searchable-select-native');
         delete this.select.dataset.searchableInitialized;
         if (this.wrapper.parentNode) {
