@@ -20,6 +20,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **F-007** | **OIDC / OAuth2 Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (MFA)**<br>Anmeldung über Entra ID, Keycloak, Okta via OIDC/PKCE mit JIT-Provisioning sowie RFC-6238 TOTP-MFA für lokale Benutzerkonten mit Recovery-Codes. | Information Security Management, Service Desk | [`007-oidc-sso-and-mfa.md`](features/007-oidc-sso-and-mfa.md) | 📝 Konzeption / Geplant |
+| **F-029** | **Optionale Deaktivierung von Fristen (SLA) auf Vorlagen-Ebene**<br>Möglichkeit, für einzelne Incident-, Service-Request- oder Change-Vorlagen die Netto-SLA- und Fristenberechnung vollständig zu deaktivieren, inkl. Kennzeichnung als fristfrei (`is_sla_exempt`), Ausklammerung aus dem CLI-SLA-Monitor und neutraler KPI-Behandlung. | Service Level Management, Service Request Management, Incident Management | [`029-optional-template-sla-deactivation.md`](features/029-optional-template-sla-deactivation.md) | 📝 Konzeption / Geplant |
 
 ---
 
