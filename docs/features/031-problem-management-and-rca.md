@@ -1,6 +1,6 @@
 # [F-031] Problem Management & Ursachenanalyse (RCA / Root Cause Analysis)
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Problem Management, Incident Management, Knowledge Management, Change Enablement, Continual Improvement
 * **Verwandte Features:** [`F-001 (Ticket-Vorlagen)`](001-ticket-templates-webgui.md), [`F-015 (Dynamische Vorlagen & Workflows)`](015-dynamic-templates-cmdb-workflows.md), [`F-018 (Change Management)`](018-enterprise-change-management.md), [`F-019 (Modulverwaltung)`](019-modular-architecture-and-module-management.md), [`F-025 (Ticketnummern-Schema)`](025-ticket-numbering-scheme.md)
 
@@ -168,10 +168,10 @@ CREATE TABLE IF NOT EXISTS `problem_asset_links` (
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
-- [ ] Bei inaktivem Modul werden Menüpunkte und Verknüpfungs-Buttons im Incident sauber ausgeblendet.
-- [ ] Problem-Nummern folgen strikt dem Format `PRB#YYYY-MM-DD-xxxx`.
-- [ ] Verknüpfung von 1..n Incidents zu einem Problem funktioniert konsistent in derselben DB-Transaktion.
-- [ ] Das Ausrollen eines Workarounds aktualisiert auf Wunsch alle verknüpften Incidents und erzeugt revisionssichere Audit-Log-Einträge.
-- [ ] Vollständige Multi-DB-Kompatibilität (MySQL, PostgreSQL, MS SQL).
-- [ ] Unit- und Integrationstests unter `tests/Unit/ProblemManagementTest.php` laufen fehlerfrei durch.
+- [x] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
+- [x] Bei inaktivem Modul werden Menüpunkte und Verknüpfungs-Buttons im Incident sauber ausgeblendet.
+- [x] Problem-Nummern folgen strikt dem Format `PRB#YYYY-MM-DD-xxxx`.
+- [x] Verknüpfung von 1..n Incidents zu einem Problem funktioniert konsistent in derselben DB-Transaktion.
+- [x] Das Ausrollen eines Workarounds aktualisiert auf Wunsch alle verknüpften Incidents und erzeugt revisionssichere Audit-Log-Einträge.
+- [x] Vollständige Multi-DB-Kompatibilität (MySQL, PostgreSQL, MS SQL).
+- [x] Unit- und Integrationstests unter `tests/Unit/ProblemManagementTest.php` laufen fehlerfrei durch.

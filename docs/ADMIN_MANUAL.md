@@ -248,14 +248,16 @@ Die vollständige System-, Architektur- und Feature-Dokumentation ist als eigens
 ### 2.7 Modulare Architektur & Steuerung einzelner Fachmodule (F-019)
 ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das System schrittweise einführen (z. B. zunächst reines Berechtigungs- und Rollenmanagement via IRM, bevor Ticketing oder CMDB freigeschaltet werden):
 
-* **Verwaltungsoberfläche:** Unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) werden alle 7 Kernmodule gelistet:
+* **Verwaltungsoberfläche:** Unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) werden die konfigurierbaren Fachmodule verwaltet:
   * `ticketing` (Störungen, Service Requests, Zuweisungen, Mail-Ingest)
   * `change_management` (RFCs, Genehmigungsketten, Phasenübergänge)
+  * `problem_management` (Problem Management, Ursachenanalyse / RCA, 5-Why, Workaround-Broadcasting, KEDB)
   * `cmdb` (Configuration Items, Beziehungen, Asset-Tracking)
   * `irm` (Identity & Rights Management, Berechtigungskatalog, Rezertifizierung)
   * `knowledge_base` (Wissensdatenbank, Lösungsartikel, Deflection)
   * `reporting_csat` (Enterprise Reporting, CSAT-Zufriedenheitsanalysen, DSGVO)
   * `status_page` (Öffentliche Service-Statusseite, Incident-Broadcasts)
+  * `ai_assistant` (KI-Assistenten, automatische Triage, 3-Punkte-Zusammenfassungen, Antwortentwürfe)
 * **Technisches Vier-Augen-Prinzip (Dual Control):**
   * Jede Statusänderung (sowohl Deaktivierung als auch Reaktivierung) erfordert zwingend zwei unabhängige Administratoren.
   * **Erstes Auge (Antragsteller):** Ein Administrator stellt unter Angabe einer sachlichen Begründung (mindestens 10 Zeichen) einen Freigabeantrag (`POST /admin/settings/modules/request`).

@@ -1,0 +1,338 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Repositories;
+
+use App\DTOs\Problem\CreateProblemDto;
+use App\Enums\Priority;
+use App\Enums\ProblemStatus;
+use App\Models\Problem;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+
+class ProblemRepository
+{
+    private DateTimeZone $utc;
+
+    public function __construct(
+        protected PDO $pdo
+    ) {
+        $this->utc = new DateTimeZone('UTC');
+    }
+
+    public function nextProblemNumber(DateTimeImmutable $date): string
+    {
+        $dayStr = $date->setTimezone($this->utc)->format('Y-m-d');
+        $pattern = 'PRB#' . $dayStr . '-%';
+
+        $maxSeq = 0;
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT `problem_number`
+                FROM `problems`
+                WHERE `problem_number` LIKE :pattern
+                ORDER BY `id` DESC
+            ");
+            if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
+                $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                if (is_array($rows)) {
+                    foreach ($rows as $num) {
+                        if (preg_match('/-(\d+)$/', (string) $num, $matches)) {
+                            $val = (int) $matches[1];
+                            if ($val > $maxSeq) {
+                                $maxSeq = $val;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Toleranter Fallback
+        }
+
+        $nextSeq = $maxSeq + 1;
+        return sprintf('PRB#%s-%04d', $dayStr, $nextSeq);
+    }
+
+    public function insert(CreateProblemDto $dto, string $problemNumber, DateTimeImmutable $now): int
+    {
+        $nowStr = $now->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $fiveWhysJson = null;
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `problems` (
+                `problem_number`,
+                `service_center_id`,
+                `title`,
+                `description`,
+                `status`,
+                `priority`,
+                `assigned_user_id`,
+                `root_cause`,
+                `five_whys`,
+                `workaround`,
+                `created_by_user_id`,
+                `created_at`,
+                `updated_at`
+            ) VALUES (
+                :problem_number,
+                :service_center_id,
+                :title,
+                :description,
+                :status,
+                :priority,
+                :assigned_user_id,
+                :root_cause,
+                :five_whys,
+                :workaround,
+                :created_by_user_id,
+                :created_at,
+                :updated_at
+            )
+        ");
+
+        $stmt->execute([
+            ':problem_number'     => $problemNumber,
+            ':service_center_id'  => $dto->serviceCenterId,
+            ':title'              => $dto->title,
+            ':description'        => $dto->description,
+            ':status'             => ProblemStatus::DRAFT->value,
+            ':priority'           => $dto->priority->value,
+            ':assigned_user_id'   => $dto->assignedUserId,
+            ':root_cause'         => $dto->rootCause,
+            ':five_whys'          => $fiveWhysJson,
+            ':workaround'         => $dto->workaround,
+            ':created_by_user_id' => $dto->createdByUserId,
+            ':created_at'         => $nowStr,
+            ':updated_at'         => $nowStr,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     */
+    public function update(int $id, array $fields, DateTimeImmutable $now): bool
+    {
+        if (empty($fields)) {
+            return false;
+        }
+
+        $fields['updated_at'] = $now->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $sets = [];
+        $params = [':id' => $id];
+
+        foreach ($fields as $col => $val) {
+            $paramName = ':' . $col;
+            $sets[] = "`{$col}` = {$paramName}";
+            $params[$paramName] = $val;
+        }
+
+        $sql = "UPDATE `problems` SET " . implode(', ', $sets) . " WHERE `id` = :id";
+        $stmt = $this->pdo->prepare($sql);
+        return $stmt->execute($params);
+    }
+
+    public function delete(int $id): bool
+    {
+        $stmt = $this->pdo->prepare("DELETE FROM `problems` WHERE `id` = :id");
+        return $stmt->execute([':id' => $id]);
+    }
+
+    public function findById(int $id): ?Problem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT p.*,
+                   sc.name AS service_center_name,
+                   CONCAT(u_assign.first_name, ' ', u_assign.last_name) AS assigned_user_name,
+                   CONCAT(u_create.first_name, ' ', u_create.last_name) AS created_by_user_name,
+                   ke.kedb_number,
+                   t_chg.ticket_number AS change_ticket_number,
+                   (SELECT COUNT(*) FROM problem_incident_links pil WHERE pil.problem_id = p.id) AS linked_incidents_count,
+                   (SELECT COUNT(*) FROM problem_asset_links pal WHERE pal.problem_id = p.id) AS linked_assets_count
+            FROM `problems` p
+            LEFT JOIN `service_centers` sc ON sc.id = p.service_center_id
+            LEFT JOIN `users` u_assign ON u_assign.id = p.assigned_user_id
+            LEFT JOIN `users` u_create ON u_create.id = p.created_by_user_id
+            LEFT JOIN `known_errors` ke ON ke.id = p.kedb_article_id
+            LEFT JOIN `tickets` t_chg ON t_chg.id = p.change_ticket_id
+            WHERE p.`id` = :id
+            LIMIT 1
+        ");
+
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? Problem::fromDatabaseRow($row) : null;
+    }
+
+    public function findByNumber(string $problemNumber): ?Problem
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT p.*,
+                   sc.name AS service_center_name,
+                   CONCAT(u_assign.first_name, ' ', u_assign.last_name) AS assigned_user_name,
+                   CONCAT(u_create.first_name, ' ', u_create.last_name) AS created_by_user_name,
+                   ke.kedb_number,
+                   t_chg.ticket_number AS change_ticket_number,
+                   (SELECT COUNT(*) FROM problem_incident_links pil WHERE pil.problem_id = p.id) AS linked_incidents_count,
+                   (SELECT COUNT(*) FROM problem_asset_links pal WHERE pal.problem_id = p.id) AS linked_assets_count
+            FROM `problems` p
+            LEFT JOIN `service_centers` sc ON sc.id = p.service_center_id
+            LEFT JOIN `users` u_assign ON u_assign.id = p.assigned_user_id
+            LEFT JOIN `users` u_create ON u_create.id = p.created_by_user_id
+            LEFT JOIN `known_errors` ke ON ke.id = p.kedb_article_id
+            LEFT JOIN `tickets` t_chg ON t_chg.id = p.change_ticket_id
+            WHERE p.`problem_number` = :num
+            LIMIT 1
+        ");
+
+        $stmt->execute([':num' => $problemNumber]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? Problem::fromDatabaseRow($row) : null;
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     * @return list<Problem>
+     */
+    public function findAll(array $filters = [], int $limit = 50, int $offset = 0): array
+    {
+        [$whereSql, $params] = $this->buildFilterWhere($filters);
+
+        $sql = "
+            SELECT p.*,
+                   sc.name AS service_center_name,
+                   CONCAT(u_assign.first_name, ' ', u_assign.last_name) AS assigned_user_name,
+                   CONCAT(u_create.first_name, ' ', u_create.last_name) AS created_by_user_name,
+                   ke.kedb_number,
+                   t_chg.ticket_number AS change_ticket_number,
+                   (SELECT COUNT(*) FROM problem_incident_links pil WHERE pil.problem_id = p.id) AS linked_incidents_count,
+                   (SELECT COUNT(*) FROM problem_asset_links pal WHERE pal.problem_id = p.id) AS linked_assets_count
+            FROM `problems` p
+            LEFT JOIN `service_centers` sc ON sc.id = p.service_center_id
+            LEFT JOIN `users` u_assign ON u_assign.id = p.assigned_user_id
+            LEFT JOIN `users` u_create ON u_create.id = p.created_by_user_id
+            LEFT JOIN `known_errors` ke ON ke.id = p.kedb_article_id
+            LEFT JOIN `tickets` t_chg ON t_chg.id = p.change_ticket_id
+            {$whereSql}
+            ORDER BY p.`id` DESC
+            LIMIT " . (int) $limit . " OFFSET " . (int) $offset;
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = Problem::fromDatabaseRow($row);
+        }
+        return $results;
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     */
+    public function count(array $filters = []): int
+    {
+        [$whereSql, $params] = $this->buildFilterWhere($filters);
+
+        $sql = "
+            SELECT COUNT(*)
+            FROM `problems` p
+            {$whereSql}
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function getStatusCounts(): array
+    {
+        $counts = [
+            'all'                  => 0,
+            'draft'                => 0,
+            'under_investigation'  => 0,
+            'workaround_found'     => 0,
+            'known_error'          => 0,
+            'resolved'             => 0,
+            'closed'               => 0,
+            'open_total'           => 0,
+        ];
+
+        try {
+            $stmt = $this->pdo->query("
+                SELECT `status`, COUNT(*) as cnt
+                FROM `problems`
+                GROUP BY `status`
+            ");
+            if ($stmt !== false) {
+                while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                    $st = (string) $row['status'];
+                    $c = (int) $row['cnt'];
+                    if (isset($counts[$st])) {
+                        $counts[$st] = $c;
+                    }
+                    $counts['all'] += $c;
+                    if (!in_array($st, ['resolved', 'closed'], true)) {
+                        $counts['open_total'] += $c;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Toleranter Fallback
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function buildFilterWhere(array $filters): array
+    {
+        $conditions = [];
+        $params = [];
+
+        if (!empty($filters['status'])) {
+            $statusVal = $filters['status'] instanceof ProblemStatus ? $filters['status']->value : (string) $filters['status'];
+            if ($statusVal === 'open') {
+                $conditions[] = "p.`status` NOT IN ('resolved', 'closed')";
+            } elseif ($statusVal !== 'all') {
+                $conditions[] = "p.`status` = :status";
+                $params[':status'] = $statusVal;
+            }
+        }
+
+        if (!empty($filters['service_center_id'])) {
+            $conditions[] = "p.`service_center_id` = :sc_id";
+            $params[':sc_id'] = (int) $filters['service_center_id'];
+        }
+
+        if (!empty($filters['priority'])) {
+            $prioVal = $filters['priority'] instanceof Priority ? $filters['priority']->value : (string) $filters['priority'];
+            $conditions[] = "p.`priority` = :priority";
+            $params[':priority'] = $prioVal;
+        }
+
+        if (!empty($filters['assigned_user_id'])) {
+            $conditions[] = "p.`assigned_user_id` = :assignee_id";
+            $params[':assignee_id'] = (int) $filters['assigned_user_id'];
+        }
+
+        if (!empty($filters['search'])) {
+            $search = '%' . trim((string) $filters['search']) . '%';
+            $conditions[] = "(p.`problem_number` LIKE :search OR p.`title` LIKE :search OR p.`description` LIKE :search OR p.`root_cause` LIKE :search)";
+            $params[':search'] = $search;
+        }
+
+        $whereSql = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
+        return [$whereSql, $params];
+    }
+}

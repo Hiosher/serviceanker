@@ -1,0 +1,490 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\AuditLogFilterDto;
+use App\DTOs\Problem\CreateProblemDto;
+use App\DTOs\Problem\LinkIncidentDto;
+use App\DTOs\Problem\PublishWorkaroundDto;
+use App\DTOs\Problem\ResolveProblemDto;
+use App\DTOs\Problem\UnlinkIncidentDto;
+use App\DTOs\Problem\UpdateProblemRcaDto;
+use App\Enums\Priority;
+use App\Enums\ProblemStatus;
+use App\Enums\UserRole;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CmdbRepository;
+use App\Repositories\ProblemLinkRepository;
+use App\Repositories\ProblemRepository;
+use App\Repositories\ServiceCenterRepository;
+use App\Repositories\TicketRepository;
+use App\Repositories\UserRepository;
+use App\Services\ProblemService;
+use Throwable;
+
+final readonly class ProblemController
+{
+    public function __construct(
+        private ProblemService $problemService,
+        private ProblemRepository $problemRepository,
+        private ProblemLinkRepository $problemLinkRepository,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?TicketRepository $ticketRepository = null,
+        private ?CmdbRepository $cmdbRepository = null,
+        private ?AuditLogRepository $auditLogRepository = null,
+        private ?UserRepository $userRepository = null,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $statusRaw = trim((string) $request->input('status', 'open'));
+        $scId = (int) $request->input('service_center_id', 0);
+        $prioRaw = trim((string) $request->input('priority', ''));
+        $search = trim((string) $request->input('q', ''));
+        $page = max(1, (int) $request->input('page', 1));
+        $limit = 25;
+        $offset = ($page - 1) * $limit;
+
+        $filters = [];
+        if ($statusRaw !== '') {
+            $filters['status'] = $statusRaw;
+        }
+        if ($scId > 0) {
+            $filters['service_center_id'] = $scId;
+        }
+        if ($prioRaw !== '') {
+            $filters['priority'] = $prioRaw;
+        }
+        if ($search !== '') {
+            $filters['search'] = $search;
+        }
+
+        $problems = $this->problemService->listProblems($filters, $limit, $offset);
+        $totalCount = $this->problemService->countProblems($filters);
+        $statusCounts = $this->problemService->getStatusCounts();
+
+        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+
+        View::render('problems/index', [
+            'pageTitle'      => 'Problem Management & Ursachenanalyse – ServiceAnker ITSM',
+            'problems'       => $problems,
+            'totalCount'     => $totalCount,
+            'statusCounts'   => $statusCounts,
+            'statusFilter'   => $statusRaw,
+            'scFilter'       => $scId,
+            'prioFilter'     => $prioRaw,
+            'searchQuery'    => $search,
+            'currentPage'    => $page,
+            'totalPages'     => max(1, (int) ceil($totalCount / $limit)),
+            'serviceCenters' => $serviceCenters,
+            'priorities'     => Priority::cases(),
+        ]);
+    }
+
+    public function create(Request $request): void
+    {
+        $prefilledIncidentId = (int) $request->input('incident_id', 0);
+        $prefilledIncident = null;
+        if ($prefilledIncidentId > 0 && $this->ticketRepository !== null) {
+            $prefilledIncident = $this->ticketRepository->findById($prefilledIncidentId);
+        }
+
+        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $assignableStaff = $this->userRepository?->findAllStaff() ?? [];
+        $assets = $this->cmdbRepository?->findAll() ?? [];
+
+        View::render('problems/create', [
+            'pageTitle'         => 'Neues Problem-Ticket erfassen – ServiceAnker ITSM',
+            'prefilledIncident' => $prefilledIncident,
+            'serviceCenters'    => $serviceCenters,
+            'assignableStaff'   => $assignableStaff,
+            'assets'            => $assets,
+            'priorities'        => Priority::cases(),
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $this->verifyCsrf($request);
+
+        $userId = (int) Session::get('user_id', 0);
+        $title = trim((string) $request->input('title', ''));
+        $description = trim((string) $request->input('description', ''));
+        $serviceCenterId = (int) $request->input('service_center_id', 0);
+        $assignedUserId = (int) $request->input('assigned_user_id', 0);
+        $prioValue = (string) $request->input('priority', Priority::P3_MEDIUM->value);
+        $priority = Priority::tryFrom($prioValue) ?? Priority::P3_MEDIUM;
+        $incidentId = (int) $request->input('incident_id', 0);
+        $rootCause = trim((string) $request->input('root_cause', ''));
+        $workaround = trim((string) $request->input('workaround', ''));
+
+        $incidentIds = [];
+        if ($incidentId > 0) {
+            $incidentIds[] = $incidentId;
+        }
+
+        $ciItemIds = [];
+        $rawCis = $request->input('ci_item_ids', []);
+        if (is_array($rawCis)) {
+            foreach ($rawCis as $cid) {
+                $cIdInt = (int) $cid;
+                if ($cIdInt > 0) {
+                    $ciItemIds[] = $cIdInt;
+                }
+            }
+        }
+
+        try {
+            $dto = new CreateProblemDto(
+                serviceCenterId:  $serviceCenterId,
+                title:            $title,
+                description:      $description,
+                priority:         $priority,
+                assignedUserId:   $assignedUserId > 0 ? $assignedUserId : null,
+                createdByUserId:  $userId,
+                incidentIds:      $incidentIds,
+                ciItemIds:        $ciItemIds,
+                rootCause:        $rootCause !== '' ? $rootCause : null,
+                workaround:       $workaround !== '' ? $workaround : null,
+            );
+
+            $problem = $this->problemService->createProblem($dto, $request->ip(), $request->userAgent());
+            Session::flash('success', "Problem-Ticket {$problem->problemNumber} wurde erfolgreich angelegt.");
+            Response::redirect('/problems/' . $problem->id);
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/problems/create' . ($incidentId > 0 ? '?incident_id=' . $incidentId : ''));
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Erstellen des Problems: ' . $e->getMessage());
+            Response::redirect('/problems/create');
+        }
+    }
+
+    public function show(Request $request, string $id): void
+    {
+        $problemId = (int) $id;
+        $problem = $this->problemService->getProblemById($problemId);
+        if ($problem === null) {
+            Response::abort($request, 404, "Problem #{$problemId} wurde nicht gefunden.");
+        }
+
+        $activeTab = trim((string) $request->input('tab', 'rca'));
+        if (!in_array($activeTab, ['rca', 'incidents', 'assets', 'audit'], true)) {
+            $activeTab = 'rca';
+        }
+
+        $linkedIncidents = $this->problemLinkRepository->getLinkedIncidents($problem->id);
+        $linkedAssets = $this->problemLinkRepository->getLinkedAssets($problem->id);
+
+        $auditLogs = [];
+        if ($this->auditLogRepository !== null) {
+            $auditLogs = $this->auditLogRepository->findByFilter(new AuditLogFilterDto(
+                entityType: 'problem',
+                entityId:   $problem->id,
+                limit:      50,
+            ));
+        }
+
+        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $assignableStaff = $this->userRepository?->findAllStaff() ?? [];
+        $allAssets = $this->cmdbRepository?->findAll() ?? [];
+
+        View::render('problems/show', [
+            'pageTitle'        => $problem->problemNumber . ' – ' . $problem->title,
+            'problem'          => $problem,
+            'activeTab'        => $activeTab,
+            'linkedIncidents'  => $linkedIncidents,
+            'linkedAssets'     => $linkedAssets,
+            'auditLogs'        => $auditLogs,
+            'serviceCenters'   => $serviceCenters,
+            'assignableStaff'  => $assignableStaff,
+            'allAssets'        => $allAssets,
+            'statuses'         => ProblemStatus::cases(),
+            'priorities'       => Priority::cases(),
+        ]);
+    }
+
+    public function updateRca(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        $title = $request->input('title');
+        $description = $request->input('description');
+        $priorityRaw = $request->input('priority');
+        $priority = is_string($priorityRaw) && $priorityRaw !== '' ? Priority::tryFrom($priorityRaw) : null;
+        $assignedUserId = $request->input('assigned_user_id') !== null ? (int) $request->input('assigned_user_id') : null;
+        $rootCause = $request->input('root_cause');
+        $workaround = $request->input('workaround');
+        $resolution = $request->input('resolution');
+
+        $fiveWhysInput = $request->input('five_whys');
+        $fiveWhys = null;
+        if (is_array($fiveWhysInput)) {
+            $fiveWhys = [];
+            foreach ($fiveWhysInput as $val) {
+                $str = trim((string) $val);
+                if ($str !== '') {
+                    $fiveWhys[] = $str;
+                }
+            }
+        }
+
+        try {
+            $dto = new UpdateProblemRcaDto(
+                problemId:      $problemId,
+                title:          is_string($title) ? trim($title) : null,
+                description:    is_string($description) ? trim($description) : null,
+                priority:       $priority,
+                assignedUserId: $assignedUserId,
+                rootCause:      is_string($rootCause) ? trim($rootCause) : null,
+                fiveWhys:       $fiveWhys,
+                workaround:     is_string($workaround) ? trim($workaround) : null,
+                resolution:     is_string($resolution) ? trim($resolution) : null,
+            );
+
+            $this->problemService->updateRca($dto, $userId, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Ursachenanalyse (RCA) und Problemdaten erfolgreich aktualisiert.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern der RCA: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=rca');
+    }
+
+    public function updateStatus(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        $statusRaw = (string) $request->input('status', '');
+        $status = ProblemStatus::tryFrom($statusRaw);
+        $comment = trim((string) $request->input('comment', ''));
+
+        if ($status === null) {
+            Session::flash('error', 'Ungültiger Status übermittelt.');
+            Response::redirect('/problems/' . $problemId);
+        }
+
+        try {
+            $this->problemService->changeStatus($problemId, $status, $userId, $comment !== '' ? $comment : null, $request->ip(), $request->userAgent());
+            Session::flash('success', "Status des Problems auf '{$status->label()}' aktualisiert.");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Statuswechsel: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId);
+    }
+
+    public function broadcastWorkaround(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        $workaround = (string) $request->input('workaround', '');
+        $notify = (bool) $request->input('notify_incidents', false);
+
+        try {
+            $dto = new PublishWorkaroundDto(
+                problemId:       $problemId,
+                workaround:      $workaround,
+                notifyIncidents: $notify,
+                actorUserId:     $userId,
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent(),
+            );
+
+            $this->problemService->publishWorkaround($dto);
+            Session::flash('success', 'Workaround erfolgreich veröffentlicht' . ($notify ? ' und an alle verknüpften Incidents verteilt.' : '.'));
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Veröffentlichen des Workarounds: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=rca');
+    }
+
+    public function resolve(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        $resolution = (string) $request->input('resolution', '');
+        $closeIncidents = (bool) $request->input('close_linked_incidents', false);
+
+        try {
+            $dto = new ResolveProblemDto(
+                problemId:            $problemId,
+                resolution:           $resolution,
+                closeLinkedIncidents: $closeIncidents,
+                actorUserId:          $userId,
+                ipAddress:            $request->ip(),
+                userAgent:            $request->userAgent(),
+            );
+
+            $this->problemService->resolveProblem($dto);
+            Session::flash('success', 'Problem als gelöst markiert' . ($closeIncidents ? ' und offene Incidents geschlossen.' : '.'));
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Lösen des Problems: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=rca');
+    }
+
+    public function close(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        $comment = trim((string) $request->input('comment', ''));
+
+        try {
+            $this->problemService->closeProblem($problemId, $userId, $comment !== '' ? $comment : null, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Problem-Ticket wurde formal geschlossen.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Schließen des Problems: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId);
+    }
+
+    public function linkIncident(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        $incidentId = (int) $request->input('incident_id', 0);
+        $ticketNumber = trim((string) $request->input('ticket_number', ''));
+
+        if ($incidentId <= 0 && $ticketNumber !== '' && $this->ticketRepository !== null) {
+            $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
+            if ($ticket !== null) {
+                $incidentId = $ticket->id;
+            }
+        }
+
+        if ($incidentId <= 0) {
+            Session::flash('error', 'Bitte wählen Sie eine gültige Störung (Incident) aus.');
+            Response::redirect('/problems/' . $problemId . '?tab=incidents');
+        }
+
+        try {
+            $this->problemService->linkIncident(new LinkIncidentDto($problemId, $incidentId, $userId), $request->ip(), $request->userAgent());
+            Session::flash('success', 'Incident erfolgreich verknüpft.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Verknüpfen: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=incidents');
+    }
+
+    public function unlinkIncident(Request $request, string $id, string $incidentId): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $incId = (int) $incidentId;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->problemService->unlinkIncident(new UnlinkIncidentDto($problemId, $incId, $userId), $request->ip(), $request->userAgent());
+            Session::flash('success', 'Incident-Verknüpfung aufgehoben.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=incidents');
+    }
+
+    public function linkAsset(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $ciItemId = (int) $request->input('ci_item_id', 0);
+        $userId = (int) Session::get('user_id', 0);
+
+        if ($ciItemId <= 0) {
+            Session::flash('error', 'Bitte wählen Sie ein gültiges CMDB-Asset aus.');
+            Response::redirect('/problems/' . $problemId . '?tab=assets');
+        }
+
+        try {
+            $this->problemService->linkAsset($problemId, $ciItemId, $userId, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Asset erfolgreich mit Problem verknüpft.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=assets');
+    }
+
+    public function unlinkAsset(Request $request, string $id, string $assetId): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $ciItemId = (int) $assetId;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->problemService->unlinkAsset($problemId, $ciItemId, $userId, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Asset-Verknüpfung entfernt.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=assets');
+    }
+
+    public function publishKedb(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $kedbId = $this->problemService->publishToKedb($problemId, $userId, $request->ip(), $request->userAgent());
+            Session::flash('success', "Problem erfolgreich als Known Error in der KEDB erfasst (Artikel-ID #{$kedbId}).");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler bei der KEDB-Veröffentlichung: ' . $e->getMessage());
+        }
+
+        Response::redirect('/problems/' . $problemId . '?tab=rca');
+    }
+
+    public function createChange(Request $request, string $id): void
+    {
+        $problemId = (int) $id;
+        Response::redirect('/changes/create?problem_id=' . $problemId);
+    }
+
+    public function delete(Request $request, string $id): void
+    {
+        $this->verifyCsrf($request);
+        $problemId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->problemService->deleteProblem($problemId, $userId, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Problem-Ticket wurde unwiderruflich gelöscht.');
+            Response::redirect('/problems');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Löschen: ' . $e->getMessage());
+            Response::redirect('/problems/' . $problemId);
+        }
+    }
+
+    private function verifyCsrf(Request $request): void
+    {
+        $token = (string) $request->input('_csrf_token', '');
+        if (!Session::verifyCsrfToken($token)) {
+            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF). Bitte versuchen Sie es erneut.');
+            Response::redirect('/problems');
+        }
+    }
+}

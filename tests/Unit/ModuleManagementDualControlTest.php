@@ -95,7 +95,7 @@ final class ModuleManagementDualControlTest
     private function testSystemModuleEnumProperties(): void
     {
         $modules = SystemModule::cases();
-        $this->assert(count($modules) === 8, 'Exakt 8 SystemModule definiert.');
+        $this->assert(count($modules) === 9, 'Exakt 9 SystemModule definiert.');
 
         $expectedKeys = [
             'ticketing',
@@ -106,6 +106,7 @@ final class ModuleManagementDualControlTest
             'reporting_csat',
             'status_page',
             'ai_assistant',
+            'problem_management',
         ];
 
         foreach ($modules as $module) {

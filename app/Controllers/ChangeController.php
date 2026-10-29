@@ -140,18 +140,21 @@ final readonly class ChangeController
             limit: 50,
         ));
 
+        $prefilledProblemId = (int) $request->input('problem_id', 0);
+
         View::render('tickets/create_change', [
-            'pageTitle'        => 'Neue Änderung (Change Request) planen – ServiceAnker ITSM',
-            'changeTemplates'  => $changeTemplates,
-            'selectedTemplate' => $selectedTemplate,
-            'deploymentTypes'  => $this->changeService->listDeploymentTypes(onlyActive: true),
-            'assets'           => $this->cmdbRepository->findAll(),
-            'services'         => $this->statusPageRepository?->findAllServices(publicOnly: false) ?? [],
-            'problemTickets'   => $problemTickets,
-            'knownErrors'      => $this->cmdbRepository->findAllKnownErrors(),
-            'serviceCenters'   => $this->serviceCenterRepository?->findAllActive() ?? [],
-            'impacts'          => Impact::cases(),
-            'urgencies'        => Urgency::cases(),
+            'pageTitle'          => 'Neue Änderung (Change Request) planen – ServiceAnker ITSM',
+            'changeTemplates'    => $changeTemplates,
+            'selectedTemplate'   => $selectedTemplate,
+            'deploymentTypes'    => $this->changeService->listDeploymentTypes(onlyActive: true),
+            'assets'             => $this->cmdbRepository->findAll(),
+            'services'           => $this->statusPageRepository?->findAllServices(publicOnly: false) ?? [],
+            'problemTickets'     => $problemTickets,
+            'prefilledProblemId' => $prefilledProblemId,
+            'knownErrors'        => $this->cmdbRepository->findAllKnownErrors(),
+            'serviceCenters'     => $this->serviceCenterRepository?->findAllActive() ?? [],
+            'impacts'            => Impact::cases(),
+            'urgencies'          => Urgency::cases(),
         ]);
     }
 
@@ -241,6 +244,14 @@ final readonly class ChangeController
             $ticket = $result['ticket'];
             $detail = $result['detail'];
             $conflictCount = count($result['conflicts']);
+
+            if ($problemTicketId > 0) {
+                try {
+                    $db = \App\Core\Database::getConnection();
+                    $st = $db->prepare("UPDATE `problems` SET `change_ticket_id` = :cid WHERE `id` = :pid");
+                    $st->execute([':cid' => $ticket->id, ':pid' => $problemTicketId]);
+                } catch (\Throwable) {}
+            }
 
             $msg = sprintf(
                 'Change Request %s (%s – Phase: %s) wurde erfolgreich angelegt.',

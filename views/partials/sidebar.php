@@ -9,6 +9,7 @@ $isIrmEnabled       = is_module_enabled(\App\Enums\SystemModule::IRM);
 $isKbEnabled        = is_module_enabled(\App\Enums\SystemModule::KNOWLEDGE_BASE);
 $isReportingEnabled = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT);
 $isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
+$isProblemEnabled   = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT);
 ?>
 <aside class="app-sidebar" id="app-sidebar">
     <div class="sidebar-brand">
@@ -105,6 +106,24 @@ $isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
                     </div>
                 </details>
             <?php endif; ?>
+        <?php endif; ?>
+
+        <?php if ($isProblemEnabled && (\App\Core\Session::hasPermission('problem.view') || $roleSlug === 'admin')): ?>
+            <details class="nav-group" data-nav-id="problems" <?= str_starts_with($currentPath, '/problems') ? 'open' : '' ?>>
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('alert-octagon') ?></span>
+                        <span>Problem Management</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <a href="/problems" class="nav-link <?= $currentPath === '/problems' ? 'active' : '' ?>">Problem-Übersicht</a>
+                    <?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
+                        <a href="/problems/create" class="nav-link <?= $currentPath === '/problems/create' ? 'active' : '' ?>">Problem erfassen</a>
+                    <?php endif; ?>
+                </div>
+            </details>
         <?php endif; ?>
 
         <?php if ($isKbEnabled || $isCmdbEnabled): ?>

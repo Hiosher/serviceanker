@@ -60,6 +60,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── MailMonitorApiController.php
 │   │   │   ├── MaintenanceModeApiController.php
 │   │   │   ├── MonitoringAlertApiController.php
+│   │   │   ├── ProblemApiController.php
 │   │   │   ├── SmartSearchApiController.php
 │   │   │   ├── StatusApiController.php
 │   │   │   ├── TemplateApiController.php
@@ -82,6 +83,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── KnowledgeBaseController.php
 │   │   ├── OrderController.php
 │   │   ├── PasswordResetController.php
+│   │   ├── ProblemController.php
 │   │   ├── ProfileController.php
 │   │   ├── ReportController.php
 │   │   ├── StatusPageController.php
@@ -190,6 +192,13 @@ serviceanker/                       # Repository-Root
 │   │   ├── MsGraphTokenResponseDto.php
 │   │   ├── OverrideTicketPriorityDto.php
 │   │   ├── PriorityCalculationResultDto.php
+│   │   ├── Problem/
+│   │   │   ├── CreateProblemDto.php
+│   │   │   ├── LinkIncidentDto.php
+│   │   │   ├── PublishWorkaroundDto.php
+│   │   │   ├── ResolveProblemDto.php
+│   │   │   ├── UnlinkIncidentDto.php
+│   │   │   └── UpdateProblemRcaDto.php
 │   │   ├── RecordAuditLogDto.php
 │   │   ├── RegularizeCertificationItemDto.php
 │   │   ├── ReportExportRequestDto.php
@@ -294,6 +303,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ModuleRequestStatus.php
 │   │   ├── PermissionGrantStatus.php
 │   │   ├── Priority.php
+│   │   ├── ProblemStatus.php
 │   │   ├── ReportType.php
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
@@ -386,6 +396,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── PasswordReset.php
 │   │   ├── Permission.php
 │   │   ├── PermissionGrantRequest.php
+│   │   ├── Problem.php
+│   │   ├── ProblemAssetLink.php
+│   │   ├── ProblemIncidentLink.php
 │   │   ├── Role.php
 │   │   ├── RoutingRule.php
 │   │   ├── ServiceCatalogItem.php
@@ -435,6 +448,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── PasswordResetRepository.php
 │   │   ├── PermissionGrantRequestRepository.php
 │   │   ├── PermissionRepository.php
+│   │   ├── ProblemLinkRepository.php
+│   │   ├── ProblemRepository.php
 │   │   ├── ReportingRepository.php
 │   │   ├── RoleRepository.php
 │   │   ├── ServiceCatalogRepository.php
@@ -498,6 +513,7 @@ serviceanker/                       # Repository-Root
 │       ├── MsGraphClientService.php
 │       ├── PasswordResetService.php
 │       ├── PriorityMatrixService.php
+│       ├── ProblemService.php
 │       ├── ReportingService.php
 │       ├── RoleService.php
 │       ├── RoutingRuleService.php
@@ -580,6 +596,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 037_create_ai_task_configurations.sql
 │   │   ├── 038_integrate_ai_domain_assistants.sql
 │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
+│   │   ├── 040_create_problem_management.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -618,7 +635,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 036_ticket_activity_and_user_reads.sql
 │   │   │   ├── 037_create_ai_task_configurations.sql
 │   │   │   ├── 038_integrate_ai_domain_assistants.sql
-│   │   │   └── 039_add_is_sla_enabled_to_service_catalog_items.sql
+│   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
+│   │   │   └── 040_create_problem_management.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -657,7 +675,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 036_ticket_activity_and_user_reads.sql
 │   │   │   ├── 037_create_ai_task_configurations.sql
 │   │   │   ├── 038_integrate_ai_domain_assistants.sql
-│   │   │   └── 039_add_is_sla_enabled_to_service_catalog_items.sql
+│   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
+│   │   │   └── 040_create_problem_management.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -696,7 +715,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 036_ticket_activity_and_user_reads.sql
 │   │       ├── 037_create_ai_task_configurations.sql
 │   │       ├── 038_integrate_ai_domain_assistants.sql
-│   │       └── 039_add_is_sla_enabled_to_service_catalog_items.sql
+│   │       ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
+│   │       └── 040_create_problem_management.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -831,6 +851,7 @@ serviceanker/                       # Repository-Root
 │       ├── OptionalTemplateSlaDeactivationTest.php
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
+│       ├── ProblemManagementTest.php
 │       ├── ProfilePasswordChangeTest.php
 │       ├── RequestTest.php
 │       ├── RoutingRuleServiceTest.php
@@ -954,6 +975,10 @@ serviceanker/                       # Repository-Root
     │   ├── flash_messages.php
     │   ├── sidebar.php
     │   └── status_badge.php
+    ├── problems/
+    │   ├── create.php
+    │   ├── index.php
+    │   └── show.php
     ├── profile/
     │   └── index.php
     ├── reports/

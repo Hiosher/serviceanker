@@ -1583,6 +1583,74 @@ if ($catalogItem !== null) {
                 </div>
             </details>
 
+            <?php if (is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT)): ?>
+                <!-- Problem Management & Ursachenanalyse (F-031) -->
+                <details class="card card-collapsible" <?= ($linkedProblem ?? null) !== null ? 'open' : '' ?>>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong>Problem Management (RCA)</strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <?php if (($linkedProblem ?? null) !== null): ?>
+                                <span class="badge <?= e($linkedProblem->status->badgeClass()) ?>"><?= e($linkedProblem->problemNumber) ?></span>
+                            <?php else: ?>
+                                <span class="badge badge-neutral" style="font-size:0.75rem;">Kein Problem</span>
+                            <?php endif; ?>
+                        </div>
+                    </summary>
+
+                    <div class="card-collapsible-content">
+                        <?php if (($linkedProblem ?? null) !== null): ?>
+                            <div style="font-size:0.85rem;margin-bottom:0.6rem;">
+                                <strong><a href="/problems/<?= e($linkedProblem->id) ?>" class="text-primary"><?= e($linkedProblem->problemNumber) ?></a></strong>: <?= e($linkedProblem->title) ?>
+                            </div>
+                            <div style="display:flex;gap:0.4rem;align-items:center;margin-bottom:0.6rem;">
+                                <span class="badge <?= e($linkedProblem->status->badgeClass()) ?>"><?= e($linkedProblem->status->label()) ?></span>
+                                <span class="badge <?= e($linkedProblem->priority->badgeClass()) ?>"><?= e($linkedProblem->priority->label()) ?></span>
+                            </div>
+                            <?php if (!empty($linkedProblem->workaround)): ?>
+                                <div style="background:var(--bg-body);padding:0.5rem;border-radius:var(--radius);font-size:0.8rem;margin-bottom:0.6rem;border-left:3px solid var(--warning);">
+                                    <strong>Workaround:</strong>
+                                    <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($linkedProblem->workaround) ?></div>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('problem.link_incident')): ?>
+                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/unlink-problem" onsubmit="return confirm('Verknüpfung zu diesem Problem wirklich aufheben?');">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="problem_id" value="<?= e($linkedProblem->id) ?>">
+                                    <button type="submit" class="btn btn-outline btn-xs text-danger" style="width:100%;">
+                                        <?= svg_icon('x') ?> Verknüpfung trennen
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
+                                Dieser Vorgang ist keinem Problem-Ticket zur Ursachenanalyse zugeordnet.
+                            </p>
+                            <?php if ($currentRole->isStaff() && (\App\Core\Session::hasPermission('problem.create') || \App\Core\Session::hasPermission('problem.link_incident'))): ?>
+                                <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                                    <?php if (\App\Core\Session::hasPermission('problem.create')): ?>
+                                        <a href="/problems/create?incident_id=<?= e($ticket->id) ?>" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                            <?= svg_icon('plus') ?> Problem aus Incident erstellen
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if (\App\Core\Session::hasPermission('problem.link_incident')): ?>
+                                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/link-problem" style="display:flex;gap:0.3rem;margin-top:0.2rem;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="text" name="problem_number" placeholder="PRB#... oder ID" class="form-control form-control-sm" style="font-size:0.75rem;padding:0.2rem 0.4rem;" required>
+                                            <button type="submit" class="btn btn-secondary btn-xs" title="Verknüpfen">
+                                                <?= svg_icon('check') ?>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
+
             <!-- Sichere Dateianhänge (Außerhalb von public/ mit nosniff-Download) -->
             <details class="card card-collapsible">
                 <summary class="card-header cursor-pointer flex-between">

@@ -1,0 +1,838 @@
+<?php
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use App\Core\Autoloader;
+use App\Core\ClockInterface;
+use App\DTOs\CreateKnownErrorDto;
+use App\DTOs\Problem\CreateProblemDto;
+use App\DTOs\Problem\LinkIncidentDto;
+use App\DTOs\Problem\PublishWorkaroundDto;
+use App\DTOs\Problem\ResolveProblemDto;
+use App\DTOs\Problem\UnlinkIncidentDto;
+use App\DTOs\Problem\UpdateProblemRcaDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\KedbStatus;
+use App\Enums\Priority;
+use App\Enums\ProblemStatus;
+use App\Enums\SystemModule;
+use App\Enums\TicketStatus;
+use App\Enums\TicketType;
+use App\Exceptions\ValidationException;
+use App\Models\KnownError;
+use App\Models\Problem;
+use App\Models\ProblemAssetLink;
+use App\Models\ProblemIncidentLink;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CmdbRepository;
+use App\Repositories\ProblemLinkRepository;
+use App\Repositories\ProblemRepository;
+use App\Repositories\TicketRepository;
+use App\Services\CmdbService;
+use App\Services\ModuleManagementService;
+use App\Services\ProblemService;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+use RuntimeException;
+
+require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
+Autoloader::register(dirname(__DIR__, 2));
+
+if (!class_exists('Tests\Unit\MockProblemPdo')) {
+    final class MockProblemPdo extends PDO
+    {
+        public int $beginTransactionCalls = 0;
+        public int $commitCalls = 0;
+        public int $rollBackCalls = 0;
+        public bool $inTx = false;
+
+        public function __construct() {}
+
+        public function beginTransaction(): bool
+        {
+            $this->beginTransactionCalls++;
+            $this->inTx = true;
+            return true;
+        }
+
+        public function commit(): bool
+        {
+            $this->commitCalls++;
+            $this->inTx = false;
+            return true;
+        }
+
+        public function rollBack(): bool
+        {
+            $this->rollBackCalls++;
+            $this->inTx = false;
+            return true;
+        }
+
+        public function inTransaction(): bool
+        {
+            return $this->inTx;
+        }
+
+        public function lastInsertId(?string $name = null): string|false
+        {
+            return '101';
+        }
+    }
+}
+
+final class ProblemManagementTest
+{
+    private int $assertions = 0;
+    private ClockInterface $clock;
+    private DateTimeImmutable $now;
+
+    public function __construct()
+    {
+        $this->now = new DateTimeImmutable('2026-10-29 10:00:00', new DateTimeZone('UTC'));
+        $this->clock = new class($this->now) implements ClockInterface {
+            public function __construct(private DateTimeImmutable $time) {}
+            public function now(): DateTimeImmutable { return $this->time; }
+        };
+    }
+
+    public function runAll(): void
+    {
+        $this->testProblemStatusEnumPropertiesAndLabels();
+        $this->testSystemModuleProblemManagementEnumAndToggles();
+        $this->testProblemModelInstantiationAndFromDatabaseRow();
+        $this->testProblemIncidentLinkAndProblemAssetLinkModels();
+        $this->testCreateProblemValidationAndSuccess();
+        $this->testUpdateProblemRcaAndFiveWhysPreservation();
+        $this->testWorkaroundBroadcastingToLinkedIncidents();
+        $this->testResolveProblemAndCloseLinkedIncidents();
+        $this->testCloseProblem();
+        $this->testLinkAndUnlinkIncidentAndAsset();
+        $this->testPublishToKedb();
+        $this->testDeleteProblem();
+
+        echo "✅ [OK] ProblemManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function assertTrue(bool $condition, string $msg = 'Assertion failed'): void
+    {
+        if (!$condition) {
+            throw new RuntimeException($msg);
+        }
+        $this->assertions++;
+    }
+
+    private function assertFalse(bool $condition, string $msg = 'Expected false, got true'): void
+    {
+        $this->assertTrue(!$condition, $msg);
+    }
+
+    private function assertSame(mixed $expected, mixed $actual, string $msg = ''): void
+    {
+        if ($expected !== $actual) {
+            $eStr = is_scalar($expected) ? (string) $expected : json_encode($expected);
+            $aStr = is_scalar($actual) ? (string) $actual : json_encode($actual);
+            throw new RuntimeException($msg ?: "Expected {$eStr}, got {$aStr}");
+        }
+        $this->assertions++;
+    }
+
+    public function testProblemStatusEnumPropertiesAndLabels(): void
+    {
+        $this->assertSame('draft', ProblemStatus::DRAFT->value);
+        $this->assertSame('under_investigation', ProblemStatus::UNDER_INVESTIGATION->value);
+        $this->assertSame('workaround_found', ProblemStatus::WORKAROUND_FOUND->value);
+        $this->assertSame('known_error', ProblemStatus::KNOWN_ERROR->value);
+        $this->assertSame('resolved', ProblemStatus::RESOLVED->value);
+        $this->assertSame('closed', ProblemStatus::CLOSED->value);
+
+        $this->assertSame('Entwurf', ProblemStatus::DRAFT->label());
+        $this->assertSame('In Untersuchung', ProblemStatus::UNDER_INVESTIGATION->label());
+        $this->assertSame('Workaround gefunden', ProblemStatus::WORKAROUND_FOUND->label());
+        $this->assertSame('Bekannter Fehler (KEDB)', ProblemStatus::KNOWN_ERROR->label());
+        $this->assertSame('Gelöst', ProblemStatus::RESOLVED->label());
+        $this->assertSame('Geschlossen', ProblemStatus::CLOSED->label());
+
+        $this->assertTrue(ProblemStatus::RESOLVED->isClosed());
+        $this->assertTrue(ProblemStatus::CLOSED->isClosed());
+        $this->assertFalse(ProblemStatus::UNDER_INVESTIGATION->isClosed());
+        $this->assertTrue(ProblemStatus::UNDER_INVESTIGATION->isOpen());
+
+        $this->assertSame('badge-warning', ProblemStatus::WORKAROUND_FOUND->badgeClass());
+        $this->assertSame('badge-info', ProblemStatus::KNOWN_ERROR->badgeClass());
+    }
+
+    public function testSystemModuleProblemManagementEnumAndToggles(): void
+    {
+        $module = SystemModule::PROBLEM_MANAGEMENT;
+        $this->assertSame('problem_management', $module->value);
+        $this->assertSame('module.problem_management.enabled', $module->settingKey());
+        $this->assertSame('MODULE_PROBLEM_MANAGEMENT_ENABLED', $module->envKey());
+        $this->assertSame('alert-octagon', $module->icon());
+
+        ModuleManagementService::clearCache();
+        $moduleService = new ModuleManagementService();
+        $this->assertTrue($moduleService->isEnabled($module));
+
+        // Test widget presence
+        $widgets = $moduleService->getDashboardWidgets();
+        $this->assertTrue(is_array($widgets));
+    }
+
+    public function testProblemModelInstantiationAndFromDatabaseRow(): void
+    {
+        $row = [
+            'id'                      => '42',
+            'problem_number'          => 'PRB#2026-10-29-0001',
+            'service_center_id'       => '2',
+            'title'                   => 'VPN Gateway Deadlock',
+            'description'             => 'Wiederholte Timeouts bei IPsec Verbindungen.',
+            'status'                  => 'workaround_found',
+            'priority'                => 'p1_critical',
+            'assigned_user_id'        => '5',
+            'root_cause'              => 'Deadlock in Kernel-Modul crypto_engine',
+            'five_whys'               => '["Warum 1: Tunnel bricht ab","Warum 2: Crypto Modul blockiert"]',
+            'workaround'              => 'Neustart des Dienstes ipsec-daemon',
+            'workaround_published_at' => '2026-10-29 10:15:00',
+            'resolution'              => null,
+            'resolved_at'             => null,
+            'closed_at'               => null,
+            'kedb_article_id'         => '12',
+            'change_ticket_id'        => '88',
+            'created_by_user_id'      => '1',
+            'created_at'              => '2026-10-29 09:00:00',
+            'updated_at'              => '2026-10-29 10:15:00',
+            'service_center_name'     => 'IT Infrastructure',
+            'assigned_user_name'      => 'Max Mustermann',
+            'created_by_user_name'    => 'Admin User',
+            'kedb_number'             => 'KEDB-2026-0004',
+            'change_ticket_number'    => 'CHG#2026-10-29-0001',
+            'linked_incidents_count'  => '4',
+            'linked_assets_count'     => '1',
+        ];
+
+        $p = Problem::fromDatabaseRow($row);
+        $this->assertSame(42, $p->id);
+        $this->assertSame('PRB#2026-10-29-0001', $p->problemNumber);
+        $this->assertSame(2, $p->serviceCenterId);
+        $this->assertSame('VPN Gateway Deadlock', $p->title);
+        $this->assertSame(ProblemStatus::WORKAROUND_FOUND, $p->status);
+        $this->assertSame(Priority::P1_CRITICAL, $p->priority);
+        $this->assertSame('Deadlock in Kernel-Modul crypto_engine', $p->rootCause);
+        $this->assertSame(['Warum 1: Tunnel bricht ab', 'Warum 2: Crypto Modul blockiert'], $p->fiveWhys);
+        $this->assertSame('Neustart des Dienstes ipsec-daemon', $p->workaround);
+        $this->assertSame(12, $p->kedbArticleId);
+        $this->assertSame(88, $p->changeTicketId);
+        $this->assertSame('KEDB-2026-0004', $p->kedbNumber);
+        $this->assertSame('CHG#2026-10-29-0001', $p->changeTicketNumber);
+        $this->assertSame(4, $p->linkedIncidentsCount);
+        $this->assertSame(1, $p->linkedAssetsCount);
+    }
+
+    public function testProblemIncidentLinkAndProblemAssetLinkModels(): void
+    {
+        $pilRow = [
+            'id'                   => '7',
+            'problem_id'           => '42',
+            'incident_id'          => '105',
+            'linked_by_user_id'    => '1',
+            'created_at'           => '2026-10-29 09:30:00',
+            'ticket_number'        => 'INC#2026-10-29-0002',
+            'ticket_title'         => 'VPN Abbrüche Standort Nord',
+            'ticket_status'        => 'in_progress',
+            'ticket_priority'      => 'p2_high',
+            'requester_first_name' => 'Anna',
+            'requester_last_name'  => 'Schmidt',
+            'linked_by_first_name' => 'Admin',
+            'linked_by_last_name'  => 'User',
+        ];
+
+        $link = ProblemIncidentLink::fromDatabaseRow($pilRow);
+        $this->assertSame(7, $link->id);
+        $this->assertSame(42, $link->problemId);
+        $this->assertSame(105, $link->incidentId);
+        $this->assertSame('INC#2026-10-29-0002', $link->ticketNumber);
+        $this->assertSame('Anna Schmidt', $link->requesterName);
+        $this->assertSame(TicketStatus::IN_PROGRESS, $link->ticketStatus);
+        $this->assertSame(Priority::P2_HIGH, $link->ticketPriority);
+
+        $palRow = [
+            'id'         => '3',
+            'problem_id' => '42',
+            'ci_item_id' => '15',
+            'created_at' => '2026-10-29 09:30:00',
+            'ci_name'    => 'Firewall-Cluster-01',
+            'ci_type'    => 'network',
+            'ci_status'  => 'active',
+            'asset_tag'  => 'NET-FW-001',
+        ];
+
+        $assetLink = ProblemAssetLink::fromDatabaseRow($palRow);
+        $this->assertSame(3, $assetLink->id);
+        $this->assertSame('Firewall-Cluster-01', $assetLink->ciName);
+        $this->assertSame('NET-FW-001', $assetLink->assetTag);
+    }
+
+    /**
+     * @return array{
+     *     service: ProblemService,
+     *     problems: array<int, Problem>,
+     *     links: array<int, list<int>>,
+     *     assetLinks: array<int, list<int>>,
+     *     auditLogs: list<RecordAuditLogDto>,
+     *     ticketComments: list<array{ticketId: int, body: string}>,
+     *     resolvedTickets: list<int>
+     * }
+     */
+    private function createMockEnvironment(): array
+    {
+        $pdo = new MockProblemPdo();
+        $problems = [];
+        $links = [];
+        $assetLinks = [];
+        $auditLogs = [];
+        $ticketComments = [];
+        $resolvedTickets = [];
+
+        $problemRepo = new class($pdo, $problems) extends ProblemRepository {
+            /** @param array<int, Problem> $problemsRef */
+            public function __construct(PDO $pdo, private array &$problemsRef)
+            {
+                parent::__construct($pdo);
+            }
+
+            public function nextProblemNumber(DateTimeImmutable $date): string
+            {
+                return 'PRB#' . $date->format('Y-m-d') . '-0001';
+            }
+
+            public function insert(CreateProblemDto $dto, string $problemNumber, DateTimeImmutable $now): int
+            {
+                $id = count($this->problemsRef) + 1;
+                $this->problemsRef[$id] = new Problem(
+                    id:                    $id,
+                    problemNumber:         $problemNumber,
+                    serviceCenterId:       $dto->serviceCenterId,
+                    title:                 $dto->title,
+                    description:           $dto->description,
+                    status:                ProblemStatus::DRAFT,
+                    priority:              $dto->priority,
+                    assignedUserId:        $dto->assignedUserId,
+                    rootCause:             $dto->rootCause,
+                    fiveWhys:              null,
+                    workaround:            $dto->workaround,
+                    workaroundPublishedAt: null,
+                    resolution:            null,
+                    resolvedAt:            null,
+                    closedAt:              null,
+                    kedbArticleId:         null,
+                    changeTicketId:        null,
+                    createdByUserId:       $dto->createdByUserId,
+                    createdAt:             $now,
+                    updatedAt:             $now,
+                );
+                return $id;
+            }
+
+            public function update(int $id, array $fields, DateTimeImmutable $now): bool
+            {
+                if (!isset($this->problemsRef[$id])) {
+                    return false;
+                }
+                $cur = $this->problemsRef[$id];
+
+                $status = isset($fields['status']) ? ProblemStatus::from($fields['status']) : $cur->status;
+                $priority = isset($fields['priority']) ? Priority::from($fields['priority']) : $cur->priority;
+                $rootCause = array_key_exists('root_cause', $fields) ? $fields['root_cause'] : $cur->rootCause;
+                $workaround = array_key_exists('workaround', $fields) ? $fields['workaround'] : $cur->workaround;
+                $workaroundPublishedAt = array_key_exists('workaround_published_at', $fields)
+                    ? ($fields['workaround_published_at'] !== null ? new DateTimeImmutable($fields['workaround_published_at']) : null)
+                    : $cur->workaroundPublishedAt;
+                $resolution = array_key_exists('resolution', $fields) ? $fields['resolution'] : $cur->resolution;
+                $resolvedAt = array_key_exists('resolved_at', $fields)
+                    ? ($fields['resolved_at'] !== null ? new DateTimeImmutable($fields['resolved_at']) : null)
+                    : $cur->resolvedAt;
+                $closedAt = array_key_exists('closed_at', $fields)
+                    ? ($fields['closed_at'] !== null ? new DateTimeImmutable($fields['closed_at']) : null)
+                    : $cur->closedAt;
+                $kedbArticleId = array_key_exists('kedb_article_id', $fields) ? $fields['kedb_article_id'] : $cur->kedbArticleId;
+                $changeTicketId = array_key_exists('change_ticket_id', $fields) ? $fields['change_ticket_id'] : $cur->changeTicketId;
+
+                $fiveWhys = $cur->fiveWhys;
+                if (array_key_exists('five_whys', $fields)) {
+                    $fiveWhys = is_string($fields['five_whys']) ? json_decode($fields['five_whys'], true) : $fields['five_whys'];
+                }
+
+                $this->problemsRef[$id] = new Problem(
+                    id:                    $id,
+                    problemNumber:         $cur->problemNumber,
+                    serviceCenterId:       $cur->serviceCenterId,
+                    title:                 $fields['title'] ?? $cur->title,
+                    description:           $fields['description'] ?? $cur->description,
+                    status:                $status,
+                    priority:              $priority,
+                    assignedUserId:        array_key_exists('assigned_user_id', $fields) ? $fields['assigned_user_id'] : $cur->assignedUserId,
+                    rootCause:             $rootCause,
+                    fiveWhys:              $fiveWhys,
+                    workaround:            $workaround,
+                    workaroundPublishedAt: $workaroundPublishedAt,
+                    resolution:            $resolution,
+                    resolvedAt:            $resolvedAt,
+                    closedAt:              $closedAt,
+                    kedbArticleId:         $kedbArticleId,
+                    changeTicketId:        $changeTicketId,
+                    createdByUserId:       $cur->createdByUserId,
+                    createdAt:             $cur->createdAt,
+                    updatedAt:             $now,
+                );
+                return true;
+            }
+
+            public function findById(int $id): ?Problem
+            {
+                return $this->problemsRef[$id] ?? null;
+            }
+
+            public function delete(int $id): bool
+            {
+                unset($this->problemsRef[$id]);
+                return true;
+            }
+        };
+
+        $linkRepo = new class($pdo, $links, $assetLinks, $problems) extends ProblemLinkRepository {
+            /**
+             * @param array<int, list<int>> $linksRef
+             * @param array<int, list<int>> $assetLinksRef
+             * @param array<int, Problem> $problemsRef
+             */
+            public function __construct(
+                PDO $pdo,
+                private array &$linksRef,
+                private array &$assetLinksRef,
+                private array &$problemsRef
+            ) {
+                parent::__construct($pdo);
+            }
+
+            public function linkIncident(int $problemId, int $incidentId, int $userId, DateTimeImmutable $now): bool
+            {
+                $this->linksRef[$problemId][] = $incidentId;
+                $this->linksRef[$problemId] = array_values(array_unique($this->linksRef[$problemId]));
+                return true;
+            }
+
+            public function unlinkIncident(int $problemId, int $incidentId): bool
+            {
+                if (isset($this->linksRef[$problemId])) {
+                    $this->linksRef[$problemId] = array_values(array_filter(
+                        $this->linksRef[$problemId],
+                        static fn(int $id) => $id !== $incidentId
+                    ));
+                }
+                return true;
+            }
+
+            public function resolveLinkedIncidents(int $problemId, string $resolution, DateTimeImmutable $now): int
+            {
+                return count($this->linksRef[$problemId] ?? []);
+            }
+
+            public function getLinkedIncidents(int $problemId): array
+            {
+                $incIds = $this->linksRef[$problemId] ?? [];
+                $res = [];
+                foreach ($incIds as $idx => $incId) {
+                    $res[] = new ProblemIncidentLink(
+                        id:              $idx + 1,
+                        problemId:       $problemId,
+                        incidentId:      $incId,
+                        linkedByUserId:  1,
+                        createdAt:       new DateTimeImmutable('2026-10-29 09:00:00'),
+                        ticketNumber:    'INC#2026-10-29-' . sprintf('%04d', $incId),
+                        ticketTitle:     'Incident #' . $incId,
+                        ticketStatus:    TicketStatus::IN_PROGRESS,
+                        ticketPriority:  Priority::P2_HIGH,
+                    );
+                }
+                return $res;
+            }
+
+            public function getLinkedProblemForIncident(int $incidentId): ?Problem
+            {
+                foreach ($this->linksRef as $probId => $incIds) {
+                    if (in_array($incidentId, $incIds, true)) {
+                        return $this->problemsRef[$probId] ?? null;
+                    }
+                }
+                return null;
+            }
+
+            public function linkAsset(int $problemId, int $ciItemId, DateTimeImmutable $now): bool
+            {
+                $this->assetLinksRef[$problemId][] = $ciItemId;
+                $this->assetLinksRef[$problemId] = array_values(array_unique($this->assetLinksRef[$problemId]));
+                return true;
+            }
+
+            public function unlinkAsset(int $problemId, int $ciItemId): bool
+            {
+                if (isset($this->assetLinksRef[$problemId])) {
+                    $this->assetLinksRef[$problemId] = array_values(array_filter(
+                        $this->assetLinksRef[$problemId],
+                        static fn(int $id) => $id !== $ciItemId
+                    ));
+                }
+                return true;
+            }
+
+            public function getLinkedAssets(int $problemId): array
+            {
+                $ciIds = $this->assetLinksRef[$problemId] ?? [];
+                $res = [];
+                foreach ($ciIds as $idx => $ciId) {
+                    $res[] = new ProblemAssetLink(
+                        id:        $idx + 1,
+                        problemId: $problemId,
+                        ciItemId:  $ciId,
+                        createdAt: new DateTimeImmutable('2026-10-29 09:00:00'),
+                        ciName:    'Server-' . $ciId,
+                    );
+                }
+                return $res;
+            }
+        };
+
+        $auditRepo = new class($auditLogs) extends AuditLogRepository {
+            /** @param list<RecordAuditLogDto> $auditLogsRef */
+            public function __construct(private array &$auditLogsRef) {}
+            public function insert(RecordAuditLogDto $dto, DateTimeImmutable $now): int
+            {
+                $this->auditLogsRef[] = $dto;
+                return count($this->auditLogsRef);
+            }
+        };
+
+        $ticketRepo = new class($pdo, $ticketComments) extends TicketRepository {
+            /** @param list<array{ticketId: int, body: string}> $commentsRef */
+            public function __construct(PDO $pdo, private array &$commentsRef)
+            {
+                parent::__construct($pdo);
+            }
+
+            public function insertComment(int $ticketId, int $authorId, string $body, bool $isInternal, DateTimeImmutable $nowUtc): int
+            {
+                $this->commentsRef[] = ['ticketId' => $ticketId, 'body' => $body];
+                return count($this->commentsRef);
+            }
+        };
+
+        $cmdbRepo = new class($pdo) extends CmdbRepository {
+            public int $nextKedbId = 10;
+            public function __construct(PDO $pdo) { parent::__construct($pdo); }
+            public function findAllKnownErrors(?KedbStatus $status = null): array { return []; }
+            public function insertKnownError(string $kedbNumber, ?int $problemTicketId, string $title, string $rootCause, string $workaround, KedbStatus $status, int $createdBy): int {
+                return ++$this->nextKedbId;
+            }
+        };
+
+        $service = new ProblemService(
+            pdo:                   $pdo,
+            problemRepository:     $problemRepo,
+            problemLinkRepository: $linkRepo,
+            auditLogRepository:    $auditRepo,
+            ticketRepository:      $ticketRepo,
+            cmdbRepository:        $cmdbRepo,
+            cmdbService:           null,
+            clock:                 $this->clock,
+        );
+
+        return [
+            'service'         => $service,
+            'problems'        => &$problems,
+            'links'           => &$links,
+            'assetLinks'      => &$assetLinks,
+            'auditLogs'       => &$auditLogs,
+            'ticketComments'  => &$ticketComments,
+            'resolvedTickets' => &$resolvedTickets,
+        ];
+    }
+
+    public function testCreateProblemValidationAndSuccess(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        // Title validation
+        try {
+            $service->createProblem(new CreateProblemDto(
+                serviceCenterId: 1,
+                title: 'No',
+                description: 'Valid description text',
+                priority: Priority::P3_MEDIUM,
+                assignedUserId: null,
+                createdByUserId: 1,
+            ));
+            $this->assertTrue(false, 'Should throw ValidationException for short title');
+        } catch (ValidationException $e) {
+            $this->assertTrue(str_contains($e->getMessage(), 'mindestens 3 Zeichen'));
+        }
+
+        // Description validation
+        try {
+            $service->createProblem(new CreateProblemDto(
+                serviceCenterId: 1,
+                title: 'Valid Problem Title',
+                description: 'Kurz',
+                priority: Priority::P3_MEDIUM,
+                assignedUserId: null,
+                createdByUserId: 1,
+            ));
+            $this->assertTrue(false, 'Should throw ValidationException for short description');
+        } catch (ValidationException $e) {
+            $this->assertTrue(str_contains($e->getMessage(), 'mindestens 5 Zeichen'));
+        }
+
+        // Successful creation
+        $dto = new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Wiederkehrende VPN-Abbrüche',
+            description:     'Seit dem Upgrade auf Version 12.4 brechen IPsec-Tunnel nach 60 Minuten ab.',
+            priority:        Priority::P2_HIGH,
+            assignedUserId:  2,
+            createdByUserId: 1,
+            incidentIds:     [10, 11],
+            ciItemIds:       [5],
+        );
+
+        $problem = $service->createProblem($dto, '127.0.0.1', 'PHPUnit');
+        $this->assertSame(1, $problem->id);
+        $this->assertSame('PRB#2026-10-29-0001', $problem->problemNumber);
+        $this->assertSame(ProblemStatus::DRAFT, $problem->status);
+        $this->assertSame(Priority::P2_HIGH, $problem->priority);
+
+        // Check linked incidents & assets
+        $this->assertSame([10, 11], $env['links'][1]);
+        $this->assertSame([5], $env['assetLinks'][1]);
+
+        // Check audit log
+        $lastLog = end($env['auditLogs']);
+        $this->assertSame('problem_created', $lastLog->action);
+        $this->assertSame('problem', $lastLog->entityType);
+    }
+
+    public function testUpdateProblemRcaAndFiveWhysPreservation(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        $problem = $service->createProblem(new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Datenbank Deadlocks',
+            description:     'Transaktionen blockieren sich gegenseitig im Warenkorb.',
+            priority:        Priority::P1_CRITICAL,
+            assignedUserId:  null,
+            createdByUserId: 1,
+        ));
+
+        $whys = [
+            'Warum 1: Warenkorb lädt nicht.',
+            'Warum 2: Tabelle orders ist exklusiv gesperrt.',
+            'Warum 3: Fehlender Index auf payment_status.',
+            'Warum 4: Migration wurde beim Release ausgelassen.',
+            'Warum 5: DDL-Prüfung in der Pipeline war deaktiviert.',
+        ];
+
+        $updated = $service->updateRca(new UpdateProblemRcaDto(
+            problemId: $problem->id,
+            rootCause: 'Fehlender Index auf orders.payment_status führt zu Table Locks.',
+            fiveWhys:  $whys,
+        ), 1);
+
+        $this->assertSame('Fehlender Index auf orders.payment_status führt zu Table Locks.', $updated->rootCause);
+        $this->assertSame($whys, $updated->fiveWhys);
+
+        $lastLog = end($env['auditLogs']);
+        $this->assertSame('problem_rca_updated', $lastLog->action);
+    }
+
+    public function testWorkaroundBroadcastingToLinkedIncidents(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        $problem = $service->createProblem(new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Drucker-Warteschlange hängt',
+            description:     'Spooler blockiert bei großen PDF-Dateien.',
+            priority:        Priority::P3_MEDIUM,
+            assignedUserId:  2,
+            createdByUserId: 1,
+            incidentIds:     [201, 202, 203],
+        ));
+
+        $broadcastDto = new PublishWorkaroundDto(
+            problemId:       $problem->id,
+            workaround:      'Dienst "Druckwarteschlange" in services.msc neu starten.',
+            notifyIncidents: true,
+            actorUserId:     1,
+        );
+
+        $updated = $service->publishWorkaround($broadcastDto);
+        $this->assertSame(ProblemStatus::WORKAROUND_FOUND, $updated->status);
+        $this->assertSame('Dienst "Druckwarteschlange" in services.msc neu starten.', $updated->workaround);
+
+        // Verify comments were broadcasted to all 3 linked incidents
+        $this->assertSame(3, count($env['ticketComments']));
+        foreach ($env['ticketComments'] as $comment) {
+            $this->assertTrue(str_contains($comment['body'], 'Workaround zu Problem PRB#2026-10-29-0001'));
+            $this->assertTrue(str_contains($comment['body'], 'Dienst "Druckwarteschlange" in services.msc neu starten.'));
+        }
+
+        // Verify audit log
+        $publishedLogFound = false;
+        foreach ($env['auditLogs'] as $log) {
+            if ($log->action === 'problem_workaround_published') {
+                $publishedLogFound = true;
+                break;
+            }
+        }
+        $this->assertTrue($publishedLogFound);
+    }
+
+    public function testResolveProblemAndCloseLinkedIncidents(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        $problem = $service->createProblem(new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Mailserver Speicher voll',
+            description:     'Log-Partition ist zu 100% belegt.',
+            priority:        Priority::P1_CRITICAL,
+            assignedUserId:  1,
+            createdByUserId: 1,
+            incidentIds:     [301, 302],
+        ));
+
+        $resolveDto = new ResolveProblemDto(
+            problemId:            $problem->id,
+            resolution:           'Alte Logfiles archiviert und logrotate-Regel korrigiert.',
+            closeLinkedIncidents: true,
+            actorUserId:          1,
+        );
+
+        $resolved = $service->resolveProblem($resolveDto);
+        $this->assertSame(ProblemStatus::RESOLVED, $resolved->status);
+        $this->assertSame('Alte Logfiles archiviert und logrotate-Regel korrigiert.', $resolved->resolution);
+        $this->assertTrue($resolved->resolvedAt !== null);
+
+        // Verify comments on resolved incidents
+        $this->assertSame(2, count($env['ticketComments']));
+        $this->assertTrue(str_contains($env['ticketComments'][0]['body'], 'Behoben durch Problem PRB#2026-10-29-0001'));
+    }
+
+    public function testCloseProblem(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        $problem = $service->createProblem(new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Problem zum Schließen',
+            description:     'Testbeschreibung für Statuswechsel auf geschlossen.',
+            priority:        Priority::P4_LOW,
+            assignedUserId:  null,
+            createdByUserId: 1,
+        ));
+
+        $closed = $service->closeProblem($problem->id, 1, 'Formal abgeschlossen nach Review');
+        $this->assertSame(ProblemStatus::CLOSED, $closed->status);
+        $this->assertTrue($closed->closedAt !== null);
+
+        $lastLog = end($env['auditLogs']);
+        $this->assertSame('problem_status_changed', $lastLog->action);
+    }
+
+    public function testLinkAndUnlinkIncidentAndAsset(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        $problem = $service->createProblem(new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Problem mit Verknüpfungen',
+            description:     'Test zum dynamischen Hinzufügen und Trennen.',
+            priority:        Priority::P3_MEDIUM,
+            assignedUserId:  null,
+            createdByUserId: 1,
+        ));
+
+        // Link incident
+        $service->linkIncident(new LinkIncidentDto($problem->id, 999, 1));
+        $this->assertSame([999], $env['links'][$problem->id]);
+
+        // Unlink incident
+        $service->unlinkIncident(new UnlinkIncidentDto($problem->id, 999, 1));
+        $this->assertSame([], $env['links'][$problem->id]);
+
+        // Link asset
+        $service->linkAsset($problem->id, 50, 1);
+        $this->assertSame([50], $env['assetLinks'][$problem->id]);
+
+        // Unlink asset
+        $service->unlinkAsset($problem->id, 50, 1);
+        $this->assertSame([], $env['assetLinks'][$problem->id]);
+    }
+
+    public function testPublishToKedb(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        $problem = $service->createProblem(new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Bekannter Bug in Exchange Connector',
+            description:     'Synchronisation stoppt alle 24 Stunden.',
+            priority:        Priority::P2_HIGH,
+            assignedUserId:  1,
+            createdByUserId: 1,
+        ));
+
+        $service->updateRca(new UpdateProblemRcaDto(
+            problemId:  $problem->id,
+            rootCause:  'Token-Ablauf nach 24h ohne Auto-Refresh.',
+            workaround: 'Dienst um 03:00 Uhr nachts per Cronjob neustarten.',
+        ), 1);
+
+        $kedbId = $service->publishToKedb($problem->id, 1);
+        $this->assertTrue($kedbId > 0);
+
+        $reloaded = $service->getProblemById($problem->id);
+        $this->assertSame(ProblemStatus::KNOWN_ERROR, $reloaded->status);
+        $this->assertSame($kedbId, $reloaded->kedbArticleId);
+    }
+
+    public function testDeleteProblem(): void
+    {
+        $env = $this->createMockEnvironment();
+        $service = $env['service'];
+
+        $problem = $service->createProblem(new CreateProblemDto(
+            serviceCenterId: 1,
+            title:           'Problem zum Löschen',
+            description:     'Wird gleich wieder gelöscht.',
+            priority:        Priority::P4_LOW,
+            assignedUserId:  null,
+            createdByUserId: 1,
+        ));
+
+        $service->deleteProblem($problem->id, 1);
+        $this->assertSame(null, $service->getProblemById($problem->id));
+
+        $lastLog = end($env['auditLogs']);
+        $this->assertSame('problem_deleted', $lastLog->action);
+    }
+}

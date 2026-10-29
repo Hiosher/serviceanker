@@ -62,6 +62,7 @@ final readonly class TicketController
         private ?TicketEmailService $ticketEmailService = null,
         private ?\App\Repositories\TicketRepository $ticketRepository = null,
         private ?ChangeManagementService $changeManagementService = null,
+        private ?\App\Services\ProblemService $problemService = null,
     ) {}
 
     public function index(Request $request): void
@@ -434,11 +435,16 @@ final readonly class TicketController
             ? $this->changeManagementService->getChangeDetailForTicket($ticketId)
             : null;
 
+        $linkedProblem = $this->problemService !== null
+            ? $this->problemService->getLinkedProblemForIncident($ticketId)
+            : null;
+
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'              => $details['ticket'],
             'catalogItem'         => $details['catalogItem'],
             'changeDetail'        => $changeDetail,
+            'linkedProblem'       => $linkedProblem,
             'comments'            => $details['comments'],
             'attachments'         => $details['attachments'],
             'allowedNextStatuses' => $details['allowedNextStatuses'],
@@ -939,6 +945,81 @@ final readonly class TicketController
             Session::flash('success', "Workaround aus {$kedb->kedbNumber} erfolgreich als Notiz hinzugefügt.");
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function linkProblem(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $token    = (string) $request->input('_csrf_token', '');
+        if (!Session::verifyCsrfToken($token)) {
+            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF).');
+            Response::redirect('/tickets/' . $ticketId);
+        }
+
+        $numOrId = trim((string) $request->input('problem_number', ''));
+        if ($numOrId === '') {
+            Session::flash('error', 'Bitte geben Sie eine Problem-Nummer oder ID an.');
+            Response::redirect('/tickets/' . $ticketId);
+        }
+
+        $problem = null;
+        if (is_numeric($numOrId)) {
+            $problem = $this->problemService?->getProblemById((int) $numOrId);
+        }
+        if ($problem === null) {
+            $problem = $this->problemService?->getProblemByNumber($numOrId);
+        }
+
+        if ($problem === null) {
+            Session::flash('error', "Problem-Ticket '{$numOrId}' wurde nicht gefunden.");
+            Response::redirect('/tickets/' . $ticketId);
+        }
+
+        try {
+            $this->problemService?->linkIncident(new \App\DTOs\Problem\LinkIncidentDto(
+                problemId:   $problem->id,
+                incidentId:  $ticketId,
+                actorUserId: $userId,
+            ), $request->ip(), $request->userAgent());
+            Session::flash('success', "Ticket erfolgreich mit Problem {$problem->problemNumber} verknüpft.");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Verknüpfen: ' . $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    public function unlinkProblem(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $token    = (string) $request->input('_csrf_token', '');
+        if (!Session::verifyCsrfToken($token)) {
+            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF).');
+            Response::redirect('/tickets/' . $ticketId);
+        }
+
+        $problemId = (int) $request->input('problem_id', 0);
+        if ($problemId <= 0) {
+            $p = $this->problemService?->getLinkedProblemForIncident($ticketId);
+            $problemId = $p?->id ?? 0;
+        }
+
+        if ($problemId > 0) {
+            try {
+                $this->problemService?->unlinkIncident(new \App\DTOs\Problem\UnlinkIncidentDto(
+                    problemId:   $problemId,
+                    incidentId:  $ticketId,
+                    actorUserId: $userId,
+                ), $request->ip(), $request->userAgent());
+                Session::flash('success', 'Verknüpfung zum Problem-Ticket erfolgreich aufgehoben.');
+            } catch (Throwable $e) {
+                Session::flash('error', 'Fehler beim Trennen der Verknüpfung: ' . $e->getMessage());
+            }
         }
 
         Response::redirect('/tickets/' . $ticketId);

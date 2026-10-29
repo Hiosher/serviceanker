@@ -102,6 +102,11 @@ class AuditLogRepository
             $params[':entity_type'] = $filter->entityType;
         }
 
+        if ($filter->entityId !== null) {
+            $sql .= " AND al.`entity_id` = :entity_id";
+            $params[':entity_id'] = $filter->entityId;
+        }
+
         if ($filter->action !== null && $filter->action !== '') {
             $sql .= " AND al.`action` = :action";
             $params[':action'] = $filter->action;

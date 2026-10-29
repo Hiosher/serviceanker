@@ -289,6 +289,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `037_create_ai_task_configurations.sql` | Tabelle `ai_task_configurations` für aufgabenspezifische KI-Profile (Modell, Prompt, Temperatur, Tokens) |
 | `038_integrate_ai_domain_assistants.sql` | Ergänzung von `ai_enabled` an `service_centers` (Center-Governance) sowie `ai_summary` und `ai_summary_generated_at` an `tickets` (3-Punkte-Kondensations-Cache) |
 | `039_add_is_sla_enabled_to_service_catalog_items.sql` | Optionale Deaktivierung von Fristen (SLA) auf Vorlagen-Ebene (`is_sla_enabled` an `service_catalog_items` und `is_sla_exempt` an `tickets`) |
+| `040_create_problem_management.sql` | Tabellen `problems`, `problem_incident_links`, `problem_asset_links`, System-Einstellung `module.problem_management.enabled` sowie RBAC-Rechte (`problem.view`, `problem.create`, `problem.update`, `problem.delete`, `problem.resolve`) |
 
 ---
 
@@ -367,6 +368,16 @@ Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`,
 ### 6.10 Konfigurierbares Import-/Export-Modul
 * **Export (`App\Services\ExportService`):** Export von Tickets, CIs und IRM-Daten als CSV oder JSON mit Schutz vor CSV Formula Injection.
 * **Import (`App\Services\ImportService`, `App\Services\ImportExport\ImportExportRegistry`):** CSV- und JSON-Importe mit Validierungs-Preview, konfigurierbarem Feld-Mapping und Konfliktlösungs-Strategien (`skip`, `overwrite`).
+
+### 6.11 Problem Management & Ursachenanalyse (RCA) (F-031)
+Das Problem-Management (`App\Services\ProblemService`, `App\Controllers\ProblemController`) implementiert den ITIL-v4-Standard zur nachhaltigen Vermeidung wiederkehrender Störungen und Ursachenbehebung:
+* **Nummernschema & Lebenszyklus:** Generierung atomarer Nummern im Format `PRB#YYYY-MM-DD-xxxx`. Verwaltung über den `ProblemStatus`-Enum (`draft`, `under_investigation`, `workaround_found`, `known_error`, `resolved`, `closed`).
+* **Root Cause Analysis (RCA) & 5-Why-Methodik:** Strukturierte Erfassung von Ursachenkategorie, Root-Cause-Beschreibung und 5-Why-Kausalketten (gespeichert als valides JSON-Array `five_whys`).
+* **Workaround-Broadcasting:** Gefundene Umgehungslösungen können mit einem Klick an alle verknüpften aktiven Incidents verteilt werden (als interne oder öffentliche Notiz, optional mit Statuswechsel auf `pending_customer`).
+* **Sammel-Lösung (Auto-Closing):** Bei Lösung des Problems (`resolve`) können alle verknüpften offenen Incidents atomar in derselben Transaktion mit dem finalen Lösungstext auf `resolved` gesetzt werden.
+* **KEDB & Change-Verknüpfung:** 1-Klick-Überführung in die Known Error Database (KEDB) als Wissensartikel sowie Vorbelegung und Verknüpfung von Change Requests (`CHG#`) zur permanenten Störungsbeseitigung.
+* **Incident- & CI-Verknüpfungen:** Bidirektionale Assoziationen zwischen Problems und Incidents (`problem_incident_links`) sowie betroffenen CIs aus der CMDB (`problem_asset_links`).
+* **Modul-Governance:** Vollständige Kapselung als optionales Systemmodul (`SystemModule::PROBLEM_MANAGEMENT`), steuerbar über Admin-Dual-Control (`module.problem_management.enabled`) und `.env` (`MODULE_PROBLEM_MANAGEMENT_ENABLED`).
 
 ---
 
@@ -519,6 +530,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **MODULE_KNOWLEDGE_BASE_ENABLED** | bool | `true` | Fester Feature-Toggle für Wissensdatenbank (FAQ, KB-Artikel, Deflection). |
 | **MODULE_REPORTING_ENABLED** | bool | `true` | Fester Feature-Toggle für Reporting, CSAT-Auswertungen & DSGVO. |
 | **MODULE_STATUS_PAGE_ENABLED** | bool | `true` | Fester Feature-Toggle für Service-Statusseite & Incident-Broadcasts. |
+| **MODULE_PROBLEM_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für das Problem Management Modul (RCA, Known Errors, Workarounds; übersteuert Admin-DB). |
 
 ---
 
@@ -563,6 +575,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |
 | `MsGraphClientService` | Microsoft 365 Graph API Client via OAuth2 Client Credentials | `MsGraphClientInterface` |
 | `PasswordResetService` | Sichere Kennwort-Zurücksetzen-Workflows mit SHA-256 Tokens | `PasswordResetRepository`, `PasswordReset` |
+| `ProblemService` | ITIL v4 Problem Management (Ursachenanalyse, 5-Why-Methodik, Workaround-Broadcasting an Incidents, Auto-Closing verknüpfter Störungen, KEDB-Drafts & Change-Request-Verknüpfung) | `ProblemRepository`, `ProblemLinkRepository`, `CmdbRepository`, `AuditLogRepository`, `TicketRepository`, `KnowledgeBaseRepository`, `ChangeRepository` |
 | `PriorityMatrixService` | Berechnung von Prioritäten aus Impact und Urgency | `SlaRepository` |
 | `ReportingService` | Aggregation von ITSM-KPIs (MTTR, First Contact Resolution) | `ReportingRepository` |
 | `RoleService` | Verwaltung von RBAC-Rollen, Rechten & Dual Control (4-Augen) | `RoleRepository`, `PermissionRepository` |

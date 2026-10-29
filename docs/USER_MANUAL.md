@@ -52,24 +52,31 @@
    - 5.2 [Der 7-Phasen-Lebenszyklus eines Changes](#52-der-7-phasen-lebenszyklus-eines-changes)
    - 5.3 [Change-Kalender & Kollisionsprüfung](#53-change-kalender--kollisionsprüfung)
    - 5.4 [Post-Implementation Review (PIR) abschließen](#54-post-implementation-review-pir-abschließen)
-6. [CMDB & Asset-Verwaltung im Alltag](#6-cmdb--asset-verwaltung-im-alltag)
-   - 6.1 [Assets suchen & Detailansicht verstehen](#61-assets-suchen--detailansicht-verstehen)
-   - 6.2 [Assets mit Tickets verknüpfen](#62-assets-mit-tickets-verknüpfen)
-   - 6.3 [Beziehungen & Auswirkungsanalyse visualisieren](#63-beziehungen--auswirkungsanalyse-visualisieren)
-   - 6.4 [Mobiler Inventur-Scan via QR-Code](#64-mobiler-inventur-scan-via-qr-code)
-7. [Für Revisoren & Auditoren (Revisor)](#7-für-revisoren--auditoren-revisor)
-   - 7.1 [Das Read-Only-Verhalten des Systems](#71-das-read-only-verhalten-des-systems)
-   - 7.2 [Revisionssicheres Audit-Log durchsuchen & filtern](#72-revisionssicheres-audit-log-durchsuchen--filtern)
-   - 7.3 [Export von Revisionsberichten](#73-export-von-revisionsberichten)
-8. [Datenverwaltung (Import & Export)](#8-datenverwaltung-import--export)
-   - 8.1 [Daten exportieren (CSV & JSON)](#81-daten-exportieren-csv--json)
-   - 8.2 [Geführter Import-Assistent](#82-geführter-import-assistent)
-9. [Häufige Fragen & Fehlerbehebung (FAQ)](#9-häufige-fragen--fehlerbehebung-faq)
-   - 9.1 [Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?](#91-warum-kann-ein-ticket-nicht-auf-gelöst-oder-geschlossen-gesetzt-werden)
-   - 9.2 [Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?](#92-warum-läuft-die-sla-zeit-bei-manchen-tickets-nicht-weiter)
-   - 9.3 [Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?](#93-warum-erscheint-eine-warnung-dass-ein-kollege-das-ticket-bearbeitet)
-   - 9.4 [Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?](#94-warum-sehe-ich-den-hinweis-wartungsmodus-aktiv-http-503)
-   - 9.5 [Wo finde ich meine bisher geschlossenen Tickets?](#95-wo-finde-ich-meine-bisher-geschlossenen-tickets)
+6. [Problem Management & Ursachenanalyse (RCA / KEDB)](#6-problem-management--ursachenanalyse-rca--kedb)
+   - 6.1 [Übersicht & Lebenszyklus eines Problems](#61-übersicht--lebenszyklus-eines-problems)
+   - 6.2 [Problem erfassen & Störungen (Incidents) verknüpfen](#62-problem-erfassen--störungen-incidents-verknüpfen)
+   - 6.3 [Ursachenanalyse (RCA) & 5-Why-Methodik](#63-ursachenanalyse-rca--5-why-methodik)
+   - 6.4 [Workaround broadcasten & Störungen aktualisieren](#64-workaround-broadcasten--störungen-aktualisieren)
+   - 6.5 [Problem lösen & Auto-Closing verknüpfter Incidents](#65-problem-lösen--auto-closing-verknüpfter-incidents)
+   - 6.6 [Known Error Database (KEDB) & Change Request (RFC) erstellen](#66-known-error-database-kedb--change-request-rfc-erstellen)
+7. [CMDB & Asset-Verwaltung im Alltag](#7-cmdb--asset-verwaltung-im-alltag)
+   - 7.1 [Assets suchen & Detailansicht verstehen](#71-assets-suchen--detailansicht-verstehen)
+   - 7.2 [Assets mit Tickets verknüpfen](#72-assets-mit-tickets-verknüpfen)
+   - 7.3 [Beziehungen & Auswirkungsanalyse visualisieren](#73-beziehungen--auswirkungsanalyse-visualisieren)
+   - 7.4 [Mobiler Inventur-Scan via QR-Code](#74-mobiler-inventur-scan-via-qr-code)
+8. [Für Revisoren & Auditoren (Revisor)](#8-für-revisoren--auditoren-revisor)
+   - 8.1 [Das Read-Only-Verhalten des Systems](#81-das-read-only-verhalten-des-systems)
+   - 8.2 [Revisionssicheres Audit-Log durchsuchen & filtern](#82-revisionssicheres-audit-log-durchsuchen--filtern)
+   - 8.3 [Export von Revisionsberichten](#83-export-von-revisionsberichten)
+9. [Datenverwaltung (Import & Export)](#9-datenverwaltung-import--export)
+   - 9.1 [Daten exportieren (CSV & JSON)](#91-daten-exportieren-csv--json)
+   - 9.2 [Geführter Import-Assistent](#92-geführter-import-assistent)
+10. [Häufige Fragen & Fehlerbehebung (FAQ)](#10-häufige-fragen--fehlerbehebung-faq)
+    - 10.1 [Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?](#101-warum-kann-ein-ticket-nicht-auf-gelöst-oder-geschlossen-gesetzt-werden)
+    - 10.2 [Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?](#102-warum-läuft-die-sla-zeit-bei-manchen-tickets-nicht-weiter)
+    - 10.3 [Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?](#103-warum-erscheint-eine-warnung-dass-ein-kollege-das-ticket-bearbeitet)
+    - 10.4 [Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?](#104-warum-sehe-ich-den-hinweis-wartungsmodus-aktiv-http-503)
+    - 10.5 [Wo finde ich meine bisher geschlossenen Tickets?](#105-wo-finde-ich-meine-bisher-geschlossenen-tickets)
 
 ---
 
@@ -118,6 +125,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
 | **Aufträge & Anträge (Schlanke Ansicht)** | `/orders` | `OrderController` | Requester, Approver, Agent |
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
+| **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
 | **Wissensdatenbank & Handbücher** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
@@ -445,39 +453,89 @@ Vor dem Schließen eines Changes muss der Change-Owner eine Nachbetrachtung erfa
 
 ---
 
-## 6. CMDB & Asset-Verwaltung im Alltag
+## 6. Problem Management & Ursachenanalyse (RCA / KEDB)
 
-### 6.1 Assets suchen & Detailansicht verstehen
+Das Problem-Management (`App\Controllers\ProblemController`, `/problems`) richtet sich nach dem ITIL-v4-Standard und dient der nachhaltigen Ursachenanalyse (Root Cause Analysis, RCA) und dauerhaften Behebung wiederkehrender Störungen.
+
+### 6.1 Übersicht & Lebenszyklus eines Problems
+In der Problem-Übersicht (`/problems`) finden Problem Manager und Support-Teams:
+* **KPI-Karten:** Schneller Überblick über *Offene Probleme*, *In Untersuchung*, *Workaround gefunden*, *Known Error (KEDB)* und *Gelöst*.
+* **Filterleiste:** Filter nach Status, Priorität (P1–P4), Service-Center und Volltextsuche über Titel, PRB-Nummer und Root-Cause-Inhalte.
+* **Lebenszyklus:**
+  1. **Entwurf (Draft):** Initiales Anlegen des Problem-Vorgangs.
+  2. **In Untersuchung (Under Investigation):** Aktive Ursachenforschung und Auswertung von Log-Dateien.
+  3. **Workaround gefunden (Workaround Found):** Eine temporäre Umgehungslösung ist dokumentiert und einsatzbereit.
+  4. **Bekannter Fehler (Known Error):** Die Grundursache ist identifiziert und im Known Error Record (KEDB) festgehalten.
+  5. **Gelöst (Resolved):** Die nachhaltige Lösung wurde erarbeitet und implementiert (z. B. via Change).
+  6. **Geschlossen (Closed):** Finaler Abschluss des Problem-Vorgangs nach erfolgreicher Verifikation.
+
+### 6.2 Problem erfassen & Störungen (Incidents) verknüpfen
+Ein neues Problem kann auf zwei Wegen angelegt werden:
+1. **Über das Problem-Menü:** Klick auf **Probleme → Problem anlegen** (`/problems/create`).
+2. **Direkt aus einem Störungsticket (Incident):** In der Ticket-Detailansicht (`/tickets/{id}`) befindet sich in der rechten Seitenleiste die Karte **„Problem Management“**. Über den Button *„Neues Problem aus Störung erstellen“* wird das Problem-Formular aufgerufen und die Störung direkt vorausgewählt.
+* Nach dem Anlegen können in der Tab-Ansicht **„Verknüpfte Störungen“** weitere Incidents über ein Inline-Suchfeld mit 1 Klick hinzugefügt oder getrennt werden.
+* In der Tab-Ansicht **„Betroffene CIs“** lassen sich Configuration Items aus der CMDB direkt zuweisen.
+
+### 6.3 Ursachenanalyse (RCA) & 5-Why-Methodik
+Im Tab **„Ursachenanalyse (RCA)“** erfassen Bearbeiter:
+* **Ursachenkategorie (Root Cause Category):** Softwarefehler, Hardwaredefekt, Konfigurationsfehler, Netzwerk/Infrastruktur, Menschlicher Fehler oder Drittanbieter/Lieferant.
+* **Detaillierte Ursachenanalyse:** Ausführliche technische Beschreibung der festgestellten Schwachstelle.
+* **5-Why-Kausalkette:** Bis zu fünf aufeinander aufbauende Kausalfragen (*„Warum ist der Vorfall eingetreten?“* bis *„Warum hat der Sicherheitsmechanismus nicht gegriffen?“*), um von der primären Auswirkung bis zur organisatorischen oder technischen Wurzelursache vorzudringen.
+
+### 6.4 Workaround broadcasten & Störungen aktualisieren
+Wird während der Untersuchung eine funktionierende Umgehungslösung gefunden:
+1. Erfassen Sie den Workaround im Tab **„Workaround & Lösung“**.
+2. Klicken Sie auf **„Workaround an verknüpfte Störungen verteilen (Broadcast)“**.
+3. Wählen Sie im Dialog:
+   - **Sichtbarkeit:** Als *Öffentlicher Kommentar* (für Endanwender im Portal sichtbar) oder als *Interne Notiz* (nur für Bearbeiter).
+   - **Statuswechsel:** Optional können alle noch offenen verknüpften Störungen automatisch auf den Status *„Warten auf Kunde“ (Pending Customer)* gesetzt werden.
+4. Alle verknüpften Incidents erhalten sofort den Workaround-Text im Verlauf und verweisen transparent auf die PRB-Nummer.
+
+### 6.5 Problem lösen & Auto-Closing verknüpfter Incidents
+Sobald eine permanente Lösung implementiert wurde:
+1. Tragen Sie im Lösungs-Drawer die **Dauerhafte Lösung (Resolution Summary)** ein.
+2. Aktivieren Sie bei Bedarf die Checkbox **„Alle verknüpften offenen Störungen automatisch auf Gelöst setzen“**.
+3. Das System schließt in einer atomaren Datenbanktransaktion alle verbundenen Incidents ab, hinterlegt die Lösungsbeschreibung und benachrichtigt die betroffenen Melder.
+
+### 6.6 Known Error Database (KEDB) & Change Request (RFC) erstellen
+* **In KEDB publizieren:** Über die Aktion **„In KEDB publizieren“** wird aus Problembeschreibung, Ursache und Workaround automatisch ein veröffentlichungsreifer Wissensartikel im Service-Center erstellt.
+* **Change Request (RFC) erstellen:** Über **„Change Request erstellen“** wechselt der Bearbeiter in das Change-Formular (`/changes/create?problem_id={id}`). Die Problem-Referenz wird automatisch übergeben und nach dem Speichern bidirektional im Problem hinterlegt.
+
+---
+
+## 7. CMDB & Asset-Verwaltung im Alltag
+
+### 7.1 Assets suchen & Detailansicht verstehen
 Unter **CMDB** (`/cmdb`):
 * Durchsuchen Sie die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
 * Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
 
-### 6.2 Assets mit Tickets verknüpfen
+### 7.2 Assets mit Tickets verknüpfen
 * Beim Erstellen oder Bearbeiten eines Tickets können Sie betroffene CIs im Feld **Asset / CI** auswählen.
 * Dadurch sehen Techniker sofort die Historie aller vergangenen Störungen an diesem Gerät.
 
-### 6.3 Beziehungen & Auswirkungsanalyse visualisieren
+### 7.3 Beziehungen & Auswirkungsanalyse visualisieren
 * In der CI-Detailansicht visualisiert der Beziehungs-Graph alle Abhängigkeiten:
   * Welcher Server betreibt welche Datenbank?
   * Welche Anwendung hängt von diesem Switch ab?
 * Ideal zur Abschätzung von Ausfallrisiken vor Wartungsarbeiten.
 
-### 6.4 Mobiler Inventur-Scan via QR-Code
+### 7.4 Mobiler Inventur-Scan via QR-Code
 1. Scannen Sie den QR-Code auf dem Geräte-Etikett mit Ihrem Smartphone oder Tablet.
 2. Sie werden direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
 3. Sie können vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
 
 ---
 
-## 7. Für Revisoren & Auditoren (Revisor)
+## 8. Für Revisoren & Auditoren (Revisor)
 
-### 7.1 Das Read-Only-Verhalten des Systems
+### 8.1 Das Read-Only-Verhalten des Systems
 Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
 * Sie haben systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Kunden und Logs.
 * Sämtliche Erstellungs-, Bearbeitungs- und Löschschaltflächen sind ausgeblendet.
 * Jeder Manipulationsversuch wird auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
-### 7.2 Revisionssicheres Audit-Log durchsuchen & filtern
+### 8.2 Revisionssicheres Audit-Log durchsuchen & filtern
 Unter **Audit-Log** (`/audit-log`):
 * Vollständiges, manipulationssicheres Verzeichnis aller Aktionen im System.
 * Filterbar nach:
@@ -487,19 +545,19 @@ Unter **Audit-Log** (`/audit-log`):
   * **Zeitraum:** Von / Bis Datum.
 * **Detail-Vergleich:** Klick auf einen Eintrag zeigt exakt die alten Werte (`old_values`) und neuen Werte (`new_values`). Passwörter und kryptografische Schlüssel werden automatisch maskiert (`[GEÄNDERT]`).
 
-### 7.3 Export von Revisionsberichten
+### 8.3 Export von Revisionsberichten
 Audit-Logs und Ticket-Listen können für externe Wirtschaftsprüfer oder BSI-Audits als CSV- oder PDF-Berichte exportiert werden.
 
 ---
 
-## 8. Datenverwaltung (Import & Export)
+## 9. Datenverwaltung (Import & Export)
 
-### 8.1 Daten exportieren (CSV & JSON)
+### 9.1 Daten exportieren (CSV & JSON)
 Unter **Datenverwaltung → Export** (`/data/export`):
 * Exportieren Sie Tickets, CMDB-Assets oder IRM-Rollen.
 * Alle Exporte sind durch Neutralisierung führender Sonderzeichen vor CSV Formula Injection geschützt.
 
-### 8.2 Geführter Import-Assistent
+### 9.2 Geführter Import-Assistent
 Unter **Datenverwaltung → Import** (`/data/import`):
 1. **Datei hochladen:** Wählen Sie eine CSV- oder JSON-Datei.
 2. **Vorschau & Feld-Mapping:** Weisen Sie die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
@@ -508,19 +566,19 @@ Unter **Datenverwaltung → Import** (`/data/import`):
 
 ---
 
-## 9. Häufige Fragen & Fehlerbehebung (FAQ)
+## 10. Häufige Fragen & Fehlerbehebung (FAQ)
 
-### 9.1 Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?
+### 10.1 Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?
 **Antwort:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** ausgefüllt haben. Gemäß ITIL-Standard ist die Angabe eines Lösungstextes ein Pflichtfeld. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
 
-### 9.2 Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
+### 10.2 Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
 **Antwort:** Das Ticket befindet sich vermutlich im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter). In diesen Status pausiert die SLA-Uhr automatisch.
 
-### 9.3 Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?
+### 10.3 Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?
 **Antwort:** Dies ist die **Agent Collision Detection**. Sie verhindert, dass zwei Bearbeiter versehentlich gleichzeitig Änderungen speichern. Stimmen Sie sich kurz mit dem Kollegen ab.
 
-### 9.4 Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?
+### 10.4 Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?
 **Antwort:** Das System führt aktuell planmäßige Wartungsarbeiten oder Datenbank-Updates durch. Sobald der Administrator die Wartung beendet hat, steht das System wieder uneingeschränkt zur Verfügung.
 
-### 9.5 Wo finde ich meine bisher geschlossenen Tickets?
+### 10.5 Wo finde ich meine bisher geschlossenen Tickets?
 **Antwort:** Gehen Sie auf **Tickets** (`/tickets`), öffnen Sie den Filter **Status** und wählen Sie *„Geschlossen“* oder *„Alle Status“* aus.

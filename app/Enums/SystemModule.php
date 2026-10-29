@@ -13,46 +13,50 @@ enum SystemModule: string
     case REPORTING_CSAT    = 'reporting_csat';
     case STATUS_PAGE       = 'status_page';
     case AI_ASSISTANT      = 'ai_assistant';
+    case PROBLEM_MANAGEMENT = 'problem_management';
 
     public function label(): string
     {
         return match ($this) {
-            self::TICKETING         => 'Incident- & Request-Management',
-            self::CHANGE_MANAGEMENT => 'Enterprise Change Management',
-            self::CMDB              => 'CMDB & Inventarverwaltung',
-            self::IRM               => 'Identity & Rights Management (IRM)',
-            self::KNOWLEDGE_BASE    => 'Wissensdatenbank (Knowledge Base)',
-            self::REPORTING_CSAT    => 'Berichte, Kennzahlen & CSAT',
-            self::STATUS_PAGE       => 'Systemstatus & Dienstüberwachung',
-            self::AI_ASSISTANT      => 'Künstliche Intelligenz & LLM-Assistenz',
+            self::TICKETING          => 'Incident- & Request-Management',
+            self::CHANGE_MANAGEMENT  => 'Enterprise Change Management',
+            self::CMDB               => 'CMDB & Inventarverwaltung',
+            self::IRM                => 'Identity & Rights Management (IRM)',
+            self::KNOWLEDGE_BASE     => 'Wissensdatenbank (Knowledge Base)',
+            self::REPORTING_CSAT     => 'Berichte, Kennzahlen & CSAT',
+            self::STATUS_PAGE        => 'Systemstatus & Dienstüberwachung',
+            self::AI_ASSISTANT       => 'Künstliche Intelligenz & LLM-Assistenz',
+            self::PROBLEM_MANAGEMENT => 'Problem Management & Ursachenanalyse (RCA)',
         };
     }
 
     public function description(): string
     {
         return match ($this) {
-            self::TICKETING         => 'Erfassung und Bearbeitung von Störungen, Serviceanfragen, SLAs und E-Mail-Postfächern.',
-            self::CHANGE_MANAGEMENT => 'Planung, CAB-Genehmigungen und Ausbringung von Changes inkl. Change-Kalender.',
-            self::CMDB              => 'Verwaltung von Configuration Items (CIs), Beziehungen, QR-Codes und Discovery.',
-            self::IRM               => 'Soll-Berechtigungskonzepte, Rezertifizierung, Ist-Imports und Provisionierungs-Queue.',
-            self::KNOWLEDGE_BASE    => 'Artikel- und FAQ-Verwaltung zur Lösungsfindung und Ticket-Deflection.',
-            self::REPORTING_CSAT    => 'Statistische Kennzahlen, Kundenzufriedenheitsbefragungen und Revisions-Cockpit.',
-            self::STATUS_PAGE       => 'Öffentliche und interne Dienststatusanzeige für IT-Services und Wartungsfenster.',
-            self::AI_ASSISTANT      => 'Task-basierte Sprachmodelle für Suche, Mail-Antworten, Ticket-Zusammenfassungen und Triage.',
+            self::TICKETING          => 'Erfassung und Bearbeitung von Störungen, Serviceanfragen, SLAs und E-Mail-Postfächern.',
+            self::CHANGE_MANAGEMENT  => 'Planung, CAB-Genehmigungen und Ausbringung von Changes inkl. Change-Kalender.',
+            self::CMDB               => 'Verwaltung von Configuration Items (CIs), Beziehungen, QR-Codes und Discovery.',
+            self::IRM                => 'Soll-Berechtigungskonzepte, Rezertifizierung, Ist-Imports und Provisionierungs-Queue.',
+            self::KNOWLEDGE_BASE     => 'Artikel- und FAQ-Verwaltung zur Lösungsfindung und Ticket-Deflection.',
+            self::REPORTING_CSAT     => 'Statistische Kennzahlen, Kundenzufriedenheitsbefragungen und Revisions-Cockpit.',
+            self::STATUS_PAGE        => 'Öffentliche und interne Dienststatusanzeige für IT-Services und Wartungsfenster.',
+            self::AI_ASSISTANT       => 'Task-basierte Sprachmodelle für Suche, Mail-Antworten, Ticket-Zusammenfassungen und Triage.',
+            self::PROBLEM_MANAGEMENT => 'Bündelung wiederkehrender Incidents, strukturierte 5-Why-Ursachenanalyse, KEDB-Kopplung und Workaround-Broadcasting.',
         };
     }
 
     public function icon(): string
     {
         return match ($this) {
-            self::TICKETING         => 'ticket',
-            self::CHANGE_MANAGEMENT => 'calendar',
-            self::CMDB              => 'database',
-            self::IRM               => 'shield',
-            self::KNOWLEDGE_BASE    => 'book-open',
-            self::REPORTING_CSAT    => 'bar-chart',
-            self::STATUS_PAGE       => 'activity',
-            self::AI_ASSISTANT      => 'sparkles',
+            self::TICKETING          => 'ticket',
+            self::CHANGE_MANAGEMENT  => 'calendar',
+            self::CMDB               => 'database',
+            self::IRM                => 'shield',
+            self::KNOWLEDGE_BASE     => 'book-open',
+            self::REPORTING_CSAT     => 'bar-chart',
+            self::STATUS_PAGE        => 'activity',
+            self::AI_ASSISTANT       => 'sparkles',
+            self::PROBLEM_MANAGEMENT => 'alert-octagon',
         };
     }
 

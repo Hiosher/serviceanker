@@ -7,6 +7,7 @@ final readonly class AuditLogFilterDto
 {
     public function __construct(
         public ?string $entityType = null,
+        public ?int $entityId = null,
         public ?string $action = null,
         public ?int $actorUserId = null,
         public int $limit = 100,

@@ -83,6 +83,28 @@ $router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::clas
 $router->post('/tickets/{id}/approvals/decide', [TicketController::class, 'decideApproval'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/link-master', [TicketController::class, 'linkMaster'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'applyWorkaround'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/tickets/{id}/link-problem', [TicketController::class, 'linkProblem'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
+$router->post('/tickets/{id}/unlink-problem', [TicketController::class, 'unlinkProblem'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
+
+// Feature F-031: Problem Management & Ursachenanalyse (RCA)
+$router->get('/problems', [\App\Controllers\ProblemController::class, 'index'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
+$router->get('/problems/create', [\App\Controllers\ProblemController::class, 'create'], [AuthMiddleware::class, 'can:problem.create', 'module:problem_management']);
+$router->post('/problems', [\App\Controllers\ProblemController::class, 'store'], [AuthMiddleware::class, 'can:problem.create', 'module:problem_management']);
+$router->get('/problems/{id}', [\App\Controllers\ProblemController::class, 'show'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
+$router->post('/problems/{id}/rca', [\App\Controllers\ProblemController::class, 'updateRca'], [AuthMiddleware::class, 'can:problem.edit', 'module:problem_management']);
+$router->post('/problems/{id}/status', [\App\Controllers\ProblemController::class, 'updateStatus'], [AuthMiddleware::class, 'can:problem.edit', 'module:problem_management']);
+$router->post('/problems/{id}/broadcast-workaround', [\App\Controllers\ProblemController::class, 'broadcastWorkaround'], [AuthMiddleware::class, 'can:problem.broadcast', 'module:problem_management']);
+$router->post('/problems/{id}/resolve', [\App\Controllers\ProblemController::class, 'resolve'], [AuthMiddleware::class, 'can:problem.close', 'module:problem_management']);
+$router->post('/problems/{id}/close', [\App\Controllers\ProblemController::class, 'close'], [AuthMiddleware::class, 'can:problem.close', 'module:problem_management']);
+$router->post('/problems/{id}/link-incident', [\App\Controllers\ProblemController::class, 'linkIncident'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
+$router->post('/problems/{id}/unlink-incident/{incidentId}', [\App\Controllers\ProblemController::class, 'unlinkIncident'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
+$router->post('/problems/{id}/link-asset', [\App\Controllers\ProblemController::class, 'linkAsset'], [AuthMiddleware::class, 'can:problem.edit', 'module:problem_management']);
+$router->post('/problems/{id}/unlink-asset/{assetId}', [\App\Controllers\ProblemController::class, 'unlinkAsset'], [AuthMiddleware::class, 'can:problem.edit', 'module:problem_management']);
+$router->post('/problems/{id}/publish-kedb', [\App\Controllers\ProblemController::class, 'publishKedb'], [AuthMiddleware::class, 'can:problem.edit', 'module:problem_management']);
+$router->post('/problems/{id}/create-change', [\App\Controllers\ProblemController::class, 'createChange'], [AuthMiddleware::class, 'can:problem.edit', 'module:problem_management']);
+$router->post('/problems/{id}/delete', [\App\Controllers\ProblemController::class, 'delete'], [AuthMiddleware::class, 'can:problem.delete', 'module:problem_management']);
+$router->get('/api/problems/search', [\App\Controllers\Api\ProblemApiController::class, 'search'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
+$router->get('/api/problems/search-incidents', [\App\Controllers\Api\ProblemApiController::class, 'searchIncidents'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
 
 // Meilenstein 4: CMDB & Configuration Items
 $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'module:cmdb']);

@@ -312,7 +312,7 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     <select id="related_problem_ticket_id" name="related_problem_ticket_id" class="form-control">
                         <option value="">– Kein Problem-Ticket –</option>
                         <?php foreach ($problemTickets as $pt): ?>
-                            <option value="<?= e($pt->id) ?>"><?= e($pt->ticketNumber) ?> – <?= e($pt->title) ?></option>
+                            <option value="<?= e($pt->id) ?>" <?= (isset($prefilledProblemId) && (int)$prefilledProblemId === $pt->id) ? 'selected' : '' ?>><?= e($pt->ticketNumber) ?> – <?= e($pt->title) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
