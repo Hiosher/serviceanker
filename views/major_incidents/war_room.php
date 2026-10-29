@@ -303,7 +303,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                     <option value="">– Bearbeiter wählen –</option>
                                     <?php foreach ($availableStaff as $staff): ?>
                                         <option value="<?= e($staff->id) ?>">
-                                            <?= e($staff->getFullName()) ?> (<?= e($staff->role->label()) ?>)
+                                            <?= e($staff->fullName()) ?> (<?= e($staff->role->label()) ?>)
                                         </option>
                                     <?php endforeach; ?>
                                 </select>

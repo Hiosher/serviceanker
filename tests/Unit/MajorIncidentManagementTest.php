@@ -122,8 +122,59 @@ final class MajorIncidentManagementTest
         $this->testSwarmRespondersManagement();
         $this->testCloseMajorIncidentAndPir();
         $this->testModuleManagementDualControlIntegration();
+        $this->testWarRoomViewRendersCompletely();
 
         echo "[OK] MajorIncidentManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    /**
+     * Regressionstest: Die War-Room-View muss mit Bearbeiterliste, Respondern und Timeline
+     * vollständig rendern (vorher brach ein Aufruf von User::getFullName() das Rendering ab,
+     * wodurch die Seite ohne Layout/CSS ausgeliefert wurde).
+     */
+    public function testWarRoomViewRendersCompletely(): void
+    {
+        require_once dirname(__DIR__, 2) . '/app/Core/View.php';
+
+        $now = new DateTimeImmutable('2026-10-29 07:00:00');
+        $previousSession = $_SESSION ?? [];
+        $_SESSION = ['user_id' => 1, 'role_slug' => 'admin', 'permissions' => []];
+
+        $incident = new MajorIncident(
+            1, 1, 1, 'https://teams.example/bridge', 'Alle Standorte betroffen',
+            MajorIncidentStatus::ACTIVE, $now, null, null, $now->modify('+30 minutes'),
+            null, $now, $now, 'INC#2026-10-29-1', 'ERP-Ausfall'
+        );
+        $timeline = [new MajorIncidentTimelineEntry(1, 1, 1, MajorIncidentEventType::STATUS_UPDATE, 'Krise ausgerufen', true, $now, 'Commander')];
+        $responders = [new MajorIncidentResponder(1, 1, 7, MIMResponderRole::TECH_LEAD, $now, 'Max Muster')];
+        $ticket = null;
+        $availableStaff = [new \App\Models\User(
+            7, 2, \App\Enums\UserRole::AGENT, 'Agent', 'mmuster', 'm@example.org', 'hash',
+            'Max', 'Muster', null, null, true, false, null, 0, null, null, $now, $now
+        )];
+        $eventTypes = MajorIncidentEventType::cases();
+        $responderRoles = MIMResponderRole::cases();
+        $statuses = MajorIncidentStatus::cases();
+
+        $level = ob_get_level();
+        ob_start();
+        $error = null;
+        try {
+            require dirname(__DIR__, 2) . '/views/major_incidents/war_room.php';
+        } catch (\Throwable $e) {
+            $error = $e;
+        }
+        $html = (string) ob_get_clean();
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+        $_SESSION = $previousSession;
+
+        $this->assert($error === null, 'War-Room-View rendert ohne Exception: ' . ($error?->getMessage() ?? ''));
+        $this->assert(str_contains($html, 'Swarm-Krisenteam'), 'War-Room-View enthält Swarm-Team-Bereich');
+        $this->assert(str_contains($html, 'Max Muster (Bearbeiter)'), 'Bearbeiterliste nutzt User::fullName()');
+        $this->assert(str_contains($html, 'Krise ausgerufen'), 'Timeline-Eintrag wird gerendert');
+        $this->assert(str_contains($html, '</script>'), 'War-Room-View wird bis zum Ende gerendert');
     }
 
     private function assert(bool $condition, string $message): void
