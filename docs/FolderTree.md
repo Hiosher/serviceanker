@@ -746,6 +746,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── 028-ai-domain-integration-and-assistants.md
 │   │   ├── 029-optional-template-sla-deactivation.md
 │   │   ├── 030-database-privilege-separation-and-audit-hardening.md
+│   │   ├── 031-problem-management-and-rca.md
+│   │   ├── 032-canned-responses-and-macros.md
+│   │   ├── 033-major-incident-management-and-war-room.md
+│   │   ├── 034-scim-identity-provisioning-api.md
+│   │   ├── 035-contract-and-license-management-sam.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
