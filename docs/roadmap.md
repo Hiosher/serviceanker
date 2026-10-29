@@ -20,6 +20,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **F-007** | **OIDC / OAuth2 Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (MFA)**<br>Anmeldung über Entra ID, Keycloak, Okta via OIDC/PKCE mit JIT-Provisioning sowie RFC-6238 TOTP-MFA für lokale Benutzerkonten mit Recovery-Codes. | Information Security Management, Service Desk | [`007-oidc-sso-and-mfa.md`](features/007-oidc-sso-and-mfa.md) | 📝 Konzeption / Geplant |
+| **F-030** | **Datenbank-Privilegien-Trennung & RDBMS-seitige Härtung des Audit-Trails (Principle of Least Privilege)**<br>3-User-Rollenmodell auf Datenbankebene (Migration/DDL, Runtime/DML mit striktem Append-Only Schutz für `audit_logs`, Revisor Read-Only) inkl. atomarer Transaktionserhaltung und optionaler `.env`-Trennung. | Information Security Management, Continual Improvement, Service Design | [`030-database-privilege-separation-and-audit-hardening.md`](features/030-database-privilege-separation-and-audit-hardening.md) | 📝 Konzeption / Geplant |
 
 ---
 

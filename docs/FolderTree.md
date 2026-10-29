@@ -745,6 +745,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 027-modular-ai-core-and-task-configuration.md
 │   │   ├── 028-ai-domain-integration-and-assistants.md
 │   │   ├── 029-optional-template-sla-deactivation.md
+│   │   ├── 030-database-privilege-separation-and-audit-hardening.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -787,9 +788,6 @@ serviceanker/                       # Repository-Root
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/
-│   │   ├── archive/
-│   │   ├── errors/
-│   │   └── staging/
 │   ├── install/
 │   ├── locks/
 │   │   └── .gitkeep
