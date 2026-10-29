@@ -97,7 +97,7 @@ final readonly class ProblemController
         }
 
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
-        $assignableStaff = $this->userRepository?->findAllStaff() ?? [];
+        $assignableStaff = $this->userRepository?->findAssignableStaff() ?? [];
         $assets = $this->cmdbRepository?->findAll() ?? [];
 
         View::render('problems/create', [
@@ -193,7 +193,7 @@ final readonly class ProblemController
         }
 
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
-        $assignableStaff = $this->userRepository?->findAllStaff() ?? [];
+        $assignableStaff = $this->userRepository?->findAssignableStaff() ?? [];
         $allAssets = $this->cmdbRepository?->findAll() ?? [];
 
         View::render('problems/show', [
