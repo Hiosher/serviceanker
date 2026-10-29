@@ -29,6 +29,7 @@ use App\Controllers\DataManagementController;
 use App\Controllers\Api\DataManagementApiController;
 use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
+use App\Controllers\MajorIncidentController;
 use App\Controllers\OrderController;
 use App\Controllers\PasswordResetController;
 use App\Controllers\ProfileController;
@@ -85,6 +86,7 @@ $router->post('/tickets/{id}/link-master', [TicketController::class, 'linkMaster
 $router->post('/tickets/{id}/apply-workaround', [TicketController::class, 'applyWorkaround'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/link-problem', [TicketController::class, 'linkProblem'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
 $router->post('/tickets/{id}/unlink-problem', [TicketController::class, 'unlinkProblem'], [AuthMiddleware::class, 'can:problem.link_incident', 'module:problem_management']);
+$router->post('/tickets/{id}/declare-major', [MajorIncidentController::class, 'declareMajor'], [AuthMiddleware::class, 'can:major_incident.declare', 'module:major_incidents']);
 
 // Feature F-031: Problem Management & Ursachenanalyse (RCA)
 $router->get('/problems', [\App\Controllers\ProblemController::class, 'index'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
@@ -105,6 +107,20 @@ $router->post('/problems/{id}/create-change', [\App\Controllers\ProblemControlle
 $router->post('/problems/{id}/delete', [\App\Controllers\ProblemController::class, 'delete'], [AuthMiddleware::class, 'can:problem.delete', 'module:problem_management']);
 $router->get('/api/problems/search', [\App\Controllers\Api\ProblemApiController::class, 'search'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
 $router->get('/api/problems/search-incidents', [\App\Controllers\Api\ProblemApiController::class, 'searchIncidents'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
+
+// Feature F-033: Major Incident Management (MIM) & Live-War-Room
+$router->get('/major-incidents', [MajorIncidentController::class, 'index'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
+$router->get('/major-incidents/{id}/war-room', [MajorIncidentController::class, 'warRoom'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
+$router->post('/major-incidents/{id}/timeline', [MajorIncidentController::class, 'addTimeline'], [AuthMiddleware::class, 'can:major_incident.contribute', 'module:major_incidents']);
+$router->post('/major-incidents/{id}/timeline/{entryId}/pin', [MajorIncidentController::class, 'togglePin'], [AuthMiddleware::class, 'can:major_incident.manage', 'module:major_incidents']);
+$router->post('/major-incidents/{id}/broadcast', [MajorIncidentController::class, 'broadcast'], [AuthMiddleware::class, 'can:major_incident.broadcast', 'module:major_incidents']);
+$router->post('/major-incidents/{id}/status', [MajorIncidentController::class, 'updateStatus'], [AuthMiddleware::class, 'can:major_incident.manage', 'module:major_incidents']);
+$router->post('/major-incidents/{id}/responders', [MajorIncidentController::class, 'addResponder'], [AuthMiddleware::class, 'can:major_incident.manage', 'module:major_incidents']);
+$router->post('/major-incidents/{id}/responders/{userId}/delete', [MajorIncidentController::class, 'removeResponder'], [AuthMiddleware::class, 'can:major_incident.manage', 'module:major_incidents']);
+$router->get('/major-incidents/{id}/pir', [MajorIncidentController::class, 'pir'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
+$router->post('/major-incidents/{id}/pir', [MajorIncidentController::class, 'savePir'], [AuthMiddleware::class, 'can:major_incident.close', 'module:major_incidents']);
+$router->get('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'timeline'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
+$router->post('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'addTimelineEntry'], [AuthMiddleware::class, 'can:major_incident.contribute', 'module:major_incidents']);
 
 // Meilenstein 4: CMDB & Configuration Items
 $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'module:cmdb']);

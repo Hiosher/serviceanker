@@ -69,6 +69,29 @@ if ($catalogItem !== null) {
         <a href="/tickets/<?= e($ticket->id) ?>" class="btn btn-outline btn-sm" style="margin-left:0.5rem;">Aktualisieren</a>
     </div>
 
+    <?php if (($majorIncident ?? null) !== null): ?>
+        <div class="alert alert-danger mb-lg" style="background:#fee2e2;border:2px solid #ef4444;border-radius:var(--radius);padding:1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:0.75rem;">
+                <span style="font-size:1.75rem;line-height:1;"><?= svg_icon('zap', ['style' => 'width:28px;height:28px;color:#dc2626;']) ?></span>
+                <div>
+                    <strong style="color:#b91c1c;font-size:1.05rem;">DIESER VORGANG IST ALS MAJOR INCIDENT DEKLARIERT!</strong>
+                    <div style="font-size:0.85rem;color:#7f1d1d;margin-top:0.2rem;">
+                        Status: <strong><?= e($majorIncident->currentStatus->label()) ?></strong> |
+                        Krisenleitung: <strong><?= e($majorIncident->commanderName ?? 'User #' . $majorIncident->commanderUserId) ?></strong>
+                        <?php if (!empty($majorIncident->bridgeUrl)): ?>
+                            | <a href="<?= e($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" style="font-weight:600;color:#991b1b;text-decoration:underline;">Zur Konferenz-Bridge &rarr;</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;">
+                <a href="/major-incidents/<?= e($majorIncident->id) ?>/war-room" class="btn btn-danger btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
+                    <?= svg_icon('zap') ?> Zum Live-War-Room
+                </a>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <div class="grid-ticket-detail">
         <!-- Linke Hauptspalte: Ticket-Details, Dynamische Katalogfelder & Kommunikations-Timeline -->
         <div class="form-stack">
@@ -1645,6 +1668,85 @@ if ($catalogItem !== null) {
                                         </form>
                                     <?php endif; ?>
                                 </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
+
+            <?php if (is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS)): ?>
+                <!-- Major Incident Management (F-033) -->
+                <details class="card card-collapsible" <?= ($majorIncident ?? null) !== null ? 'open' : '' ?>>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong>Major Incident (MIM)</strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <?php if (($majorIncident ?? null) !== null): ?>
+                                <span class="badge <?= e($majorIncident->currentStatus->badgeClass()) ?>"><?= e($majorIncident->currentStatus->label()) ?></span>
+                            <?php else: ?>
+                                <span class="badge badge-neutral" style="font-size:0.75rem;">Keine Großstörung</span>
+                            <?php endif; ?>
+                        </div>
+                    </summary>
+
+                    <div class="card-collapsible-content">
+                        <?php if (($majorIncident ?? null) !== null): ?>
+                            <div style="font-size:0.85rem;margin-bottom:0.6rem;">
+                                <strong>Auswirkung:</strong>
+                                <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($majorIncident->businessImpact) ?></div>
+                            </div>
+                            <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.6rem;">
+                                Leitung: <strong><?= e($majorIncident->commanderName ?? 'User #' . $majorIncident->commanderUserId) ?></strong><br>
+                                Beginn: <?= e(\App\Core\View::formatLocal($majorIncident->startedAt, 'd.m.Y H:i')) ?> Uhr
+                            </div>
+                            <div style="display:flex;gap:0.4rem;flex-direction:column;">
+                                <a href="/major-incidents/<?= e($majorIncident->id) ?>/war-room" class="btn btn-danger btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                    <?= svg_icon('zap') ?> Zum Live-War-Room
+                                </a>
+                                <a href="/major-incidents/<?= e($majorIncident->id) ?>/pir" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                    <?= svg_icon('file-text') ?> Post-Incident Review (PIR)
+                                </a>
+                            </div>
+                        <?php else: ?>
+                            <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
+                                Dieser Vorgang ist nicht als Major Incident deklariert.
+                            </p>
+                            <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('major_incident.declare')): ?>
+                                <button type="button" class="btn btn-danger btn-xs btn-block" onclick="document.getElementById('declare-major-form').style.display = document.getElementById('declare-major-form').style.display === 'none' ? 'block' : 'none';" style="display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                    <?= svg_icon('zap') ?> Als Major Incident ausrufen
+                                </button>
+                                <form id="declare-major-form" method="post" action="/tickets/<?= e($ticket->id) ?>/declare-major" style="display:none;margin-top:0.6rem;background:var(--bg-body);padding:0.6rem;border-radius:var(--radius);border:1px solid var(--danger);">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <div class="form-group mb-sm">
+                                        <label style="font-size:0.75rem;font-weight:600;">Fachliche Auswirkung (Business Impact) *</label>
+                                        <textarea name="business_impact" rows="2" class="form-control form-control-sm" style="font-size:0.78rem;" placeholder="z. B. ERP-Ausfall, 500 Mitarbeiter arbeitsunfähig" required></textarea>
+                                    </div>
+                                    <div class="form-group mb-sm">
+                                        <label style="font-size:0.75rem;font-weight:600;">Konferenz-Link (Bridge URL)</label>
+                                        <input type="url" name="bridge_url" class="form-control form-control-sm" style="font-size:0.78rem;" placeholder="https://teams.microsoft.com/...">
+                                    </div>
+                                    <div class="form-group mb-sm">
+                                        <label style="font-size:0.75rem;font-weight:600;">Stakeholder-Takt (Minuten)</label>
+                                        <select name="broadcast_interval_minutes" class="form-control form-control-sm" style="font-size:0.78rem;">
+                                            <option value="15">Alle 15 Minuten</option>
+                                            <option value="30" selected>Alle 30 Minuten</option>
+                                            <option value="60">Alle 60 Minuten</option>
+                                        </select>
+                                    </div>
+                                    <div style="display:flex;flex-direction:column;gap:0.3rem;margin-bottom:0.6rem;font-size:0.75rem;">
+                                        <label style="display:flex;align-items:center;gap:0.3rem;">
+                                            <input type="checkbox" name="sync_status_page" value="1" checked> Status-Page Banner schalten
+                                        </label>
+                                        <label style="display:flex;align-items:center;gap:0.3rem;">
+                                            <input type="checkbox" name="broadcast_webhook" value="1" checked> Krisen-Webhook senden
+                                        </label>
+                                    </div>
+                                    <button type="submit" class="btn btn-danger btn-xs btn-block" onclick="return confirm('Soll dieser Incident wirklich zur P1-Großstörung hochgestuft und der War-Room eröffnet werden?');">
+                                        Krisen-Workflow starten
+                                    </button>
+                                </form>
                             <?php endif; ?>
                         <?php endif; ?>
                     </div>

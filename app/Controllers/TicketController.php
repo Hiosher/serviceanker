@@ -63,6 +63,7 @@ final readonly class TicketController
         private ?\App\Repositories\TicketRepository $ticketRepository = null,
         private ?ChangeManagementService $changeManagementService = null,
         private ?\App\Services\ProblemService $problemService = null,
+        private ?\App\Services\MajorIncidentService $majorIncidentService = null,
     ) {}
 
     public function index(Request $request): void
@@ -439,12 +440,17 @@ final readonly class TicketController
             ? $this->problemService->getLinkedProblemForIncident($ticketId)
             : null;
 
+        $majorIncident = $this->majorIncidentService !== null
+            ? $this->majorIncidentService->findByTicketId($ticketId)
+            : null;
+
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'              => $details['ticket'],
             'catalogItem'         => $details['catalogItem'],
             'changeDetail'        => $changeDetail,
             'linkedProblem'       => $linkedProblem,
+            'majorIncident'       => $majorIncident,
             'comments'            => $details['comments'],
             'attachments'         => $details['attachments'],
             'allowedNextStatuses' => $details['allowedNextStatuses'],

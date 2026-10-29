@@ -290,6 +290,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `038_integrate_ai_domain_assistants.sql` | Ergänzung von `ai_enabled` an `service_centers` (Center-Governance) sowie `ai_summary` und `ai_summary_generated_at` an `tickets` (3-Punkte-Kondensations-Cache) |
 | `039_add_is_sla_enabled_to_service_catalog_items.sql` | Optionale Deaktivierung von Fristen (SLA) auf Vorlagen-Ebene (`is_sla_enabled` an `service_catalog_items` und `is_sla_exempt` an `tickets`) |
 | `040_create_problem_management.sql` | Tabellen `problems`, `problem_incident_links`, `problem_asset_links`, System-Einstellung `module.problem_management.enabled` sowie RBAC-Rechte (`problem.view`, `problem.create`, `problem.update`, `problem.delete`, `problem.resolve`) |
+| `041_create_major_incident_management.sql` | Tabellen `major_incidents`, `major_incident_responders`, `major_incident_timeline`, System-Einstellung `module.major_incidents.enabled` sowie RBAC-Rechte (`major_incident.view`, `major_incident.declare`, `major_incident.contribute`, `major_incident.broadcast`, `major_incident.manage`, `major_incident.close`) |
 
 ---
 
@@ -378,6 +379,15 @@ Das Problem-Management (`App\Services\ProblemService`, `App\Controllers\ProblemC
 * **KEDB & Change-Verknüpfung:** 1-Klick-Überführung in die Known Error Database (KEDB) als Wissensartikel sowie Vorbelegung und Verknüpfung von Change Requests (`CHG#`) zur permanenten Störungsbeseitigung.
 * **Incident- & CI-Verknüpfungen:** Bidirektionale Assoziationen zwischen Problems und Incidents (`problem_incident_links`) sowie betroffenen CIs aus der CMDB (`problem_asset_links`).
 * **Modul-Governance:** Vollständige Kapselung als optionales Systemmodul (`SystemModule::PROBLEM_MANAGEMENT`), steuerbar über Admin-Dual-Control (`module.problem_management.enabled`) und `.env` (`MODULE_PROBLEM_MANAGEMENT_ENABLED`).
+
+### 6.12 Major Incident Management (MIM) & Live-War-Room (F-033)
+Das Major Incident Management (`App\Services\MajorIncidentService`, `App\Controllers\MajorIncidentController`, `App\Controllers\Api\MajorIncidentApiController`) bildet den ITIL-v4-Prozess zur Bewältigung kritischer Großstörungen (P1) ab:
+* **Deklaration & P1-Orchestrierung:** Ein Incident kann mit Angabe von Business Impact, Konferenz-Bridge (MS Teams, Webex, Zoom) und Fälligkeitstakt zum Major Incident erhoben werden. Das Basis-Ticket wird automatisch auf Priorität P1 Critical gesetzt.
+* **Live-War-Room:** Vollbild-Krisen-Dashboard (`/major-incidents/{id}/war-room`) mit sekundengenauer, revisionssicherer Timeline (`major_incident_timeline`), Pinning-Funktion für Meilensteine und Polling-API (`/api/major-incidents/{id}/timeline`).
+* **Swarm-Krisenteam:** Dynamische Zuweisung von Spezialisten über dedizierte Rollen (`MIMResponderRole`: `COMMANDER`, `TECH_LEAD`, `COMMUNICATIONS`, `SCRIBE`) in `major_incident_responders`.
+* **Multichannel-Stakeholder-Broadcast:** Taktung (15/30/60 Minuten) für Statusberichte mit automatischer Kopplung an die Status-Page (`StatusPageService`) und Webhooks an Krisen-Kanäle (`WebhookQueueService`).
+* **Post-Incident Review (PIR):** Strukturierte Nachbereitung (`/major-incidents/{id}/pir`) mit automatischer MTTR- und Mitigationszeit-Berechnung, chronologischem Ablaufprotokoll und revisionssicherem Druck-/PDF-Export.
+* **Modul-Governance:** Optionales Modul (`SystemModule::MAJOR_INCIDENTS`), konfigurierbar über Vier-Augen-Prinzip (`module.major_incidents.enabled`) und `.env` (`MODULE_MAJOR_INCIDENTS_ENABLED`).
 
 ---
 
@@ -531,6 +541,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **MODULE_REPORTING_ENABLED** | bool | `true` | Fester Feature-Toggle für Reporting, CSAT-Auswertungen & DSGVO. |
 | **MODULE_STATUS_PAGE_ENABLED** | bool | `true` | Fester Feature-Toggle für Service-Statusseite & Incident-Broadcasts. |
 | **MODULE_PROBLEM_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für das Problem Management Modul (RCA, Known Errors, Workarounds; übersteuert Admin-DB). |
+| **MODULE_MAJOR_INCIDENTS_ENABLED** | bool | `true` | Fester Feature-Toggle für Major Incident Management & Live-War-Room (übersteuert Admin-DB). |
 
 ---
 
@@ -570,6 +581,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MailAccountService` | Konfiguration & Statusprüfung eingehender Postfächer | `MailAccountRepository` |
 | `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository` |
 | `MailMonitorService` | Überwachung von Ingest-Fehlern, Queue-Status & Logs | `MailMonitorRepository` |
+| `MajorIncidentService` | ITIL v4 Major Incident Management (Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcasts, War-Room-Koordination, PIR-Generierung) | `MajorIncidentRepository`, `MajorIncidentTimelineRepository`, `TicketRepository`, `StatusPageService`, `WebhookQueueService`, `AuditLogRepository` |
 | `ModuleManagementService` | Modulare Architektur, Feature-Toggles & 4-Augen-Freigabe | `ModuleRepository`, `system_settings` |
 | `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |
 | `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |

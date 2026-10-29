@@ -76,6 +76,7 @@
 14. [Statusseite & Vorfallskommunikation](#14-statusseite--vorfallskommunikation)
     - 14.1 [Dienste & Komponenten definieren](#141-dienste--komponenten-definieren)
     - 14.2 [Vorfälle (Incidents) & geplante Wartungsfenster publizieren](#142-vorfälle-incidents--geplante-wartungsfenster-publizieren)
+    - 14.3 [Major Incident Management (MIM) Governance & Berechtigungen](#143-major-incident-management-mim-governance--berechtigungen)
 15. [Datenverwaltung, Import/Export & DSGVO](#15-datenverwaltung-importexport--dsgvo)
     - 15.1 [Konfigurierbarer CSV/JSON-Import mit Feld-Mapping](#151-konfigurierbarer-csvjson-import-mit-feld-mapping)
     - 15.2 [Sichere Exporte & Schutz vor Formula Injection](#152-sichere-exporte--schutz-vor-formula-injection)
@@ -252,6 +253,7 @@ ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das Sys
   * `ticketing` (Störungen, Service Requests, Zuweisungen, Mail-Ingest)
   * `change_management` (RFCs, Genehmigungsketten, Phasenübergänge)
   * `problem_management` (Problem Management, Ursachenanalyse / RCA, 5-Why, Workaround-Broadcasting, KEDB)
+  * `major_incidents` (Major Incident Management, Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcasts, Live-War-Room, PIR)
   * `cmdb` (Configuration Items, Beziehungen, Asset-Tracking)
   * `irm` (Identity & Rights Management, Berechtigungskatalog, Rezertifizierung)
   * `knowledge_base` (Wissensdatenbank, Lösungsartikel, Deflection)
@@ -605,6 +607,18 @@ Unter **Administration → Statusseite** (`/admin/status-page`) definieren Sie �
 ### 14.2 Vorfälle (Incidents) & geplante Wartungsfenster publizieren
 * Bei Großstörungen können Administratoren Vorfallsmeldungen veröffentlichen, die prominent im Self-Service-Portal angezeigt werden.
 * Geplante Wartungsfenster informieren Anwender vorab über Ausfallzeiten.
+
+### 14.3 Major Incident Management (MIM) Governance & Berechtigungen
+Administratoren steuern und überwachen den MIM-Krisenprozess für geschäftskritische Ausfälle (P1 Critical):
+* **Modul-Aktivierung:** Unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) kann das Modul `major_incidents` ein- und ausgeschaltet werden (unterliegt dem technischen 4-Augen-Prinzip bzw. dem `.env`-Schalter `MODULE_MAJOR_INCIDENTS_ENABLED`).
+* **RBAC-Berechtigungen:**
+  - `major_incident.view`: Einsicht in Krisen-Cockpit, Live-War-Rooms und Post-Incident-Reviews (Standard: Revisor, Teamlead, Agent).
+  - `major_incident.declare`: Erhebung regulärer Incidents zu Major Incidents (`/tickets/{id}/declare-major`) (Standard: Admin, Teamlead, Agent).
+  - `major_incident.contribute`: Verfassen von Lagemeldungen im Live-Ticker und Zuweisung von Responder-Rollen (Standard: Admin, Teamlead, Agent).
+  - `major_incident.broadcast`: Veröffentlichung von Stakeholder-Updates auf der Status-Seite und Portal-Banner (Standard: Admin, Teamlead).
+  - `major_incident.manage`: Ernennung von Incident Commandern, Tech Leads, Scribes und Bearbeitung von Konferenz-Bridges (Standard: Admin, Teamlead).
+  - `major_incident.close`: Abschluss von Major Incidents mit Lessons Learned und PIR-Freigabe (Standard: Admin, Teamlead).
+* **Multi-Channel-Integration:** Bei Erhebung eines Major Incidents und Veröffentlichung von Stakeholder-Broadcasts werden automatisch Status-Page-Updates erzeugt und Webhook-Benachrichtigungen (Ereignisse `major_incident.declared`, `major_incident.broadcast`) über die sichere SSRF-geprüfte Webhook-Queue versendet.
 
 ---
 

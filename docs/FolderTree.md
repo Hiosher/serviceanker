@@ -59,6 +59,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── MailAccountApiController.php
 │   │   │   ├── MailMonitorApiController.php
 │   │   │   ├── MaintenanceModeApiController.php
+│   │   │   ├── MajorIncidentApiController.php
 │   │   │   ├── MonitoringAlertApiController.php
 │   │   │   ├── ProblemApiController.php
 │   │   │   ├── SmartSearchApiController.php
@@ -81,6 +82,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ProvisioningQueueController.php
 │   │   │   └── TargetSystemImportController.php
 │   │   ├── KnowledgeBaseController.php
+│   │   ├── MajorIncidentController.php
 │   │   ├── OrderController.php
 │   │   ├── PasswordResetController.php
 │   │   ├── ProblemController.php
@@ -184,6 +186,13 @@ serviceanker/                       # Repository-Root
 │   │   ├── LinkTicketAssetDto.php
 │   │   ├── LoginRequestDto.php
 │   │   ├── MailMonitorStatsDto.php
+│   │   ├── MajorIncident/
+│   │   │   ├── AddTimelineEntryDto.php
+│   │   │   ├── AssignResponderDto.php
+│   │   │   ├── BroadcastStatusUpdateDto.php
+│   │   │   ├── CloseMajorIncidentDto.php
+│   │   │   ├── DeclareMajorIncidentDto.php
+│   │   │   └── UpdateMajorIncidentStatusDto.php
 │   │   ├── Module/
 │   │   │   ├── ModuleStatusInfoDto.php
 │   │   │   ├── RequestModuleStateChangeDto.php
@@ -300,6 +309,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── MailProviderType.php
 │   │   ├── MailQueueStatus.php
 │   │   ├── MailSyncStatus.php
+│   │   ├── MajorIncidentEventType.php
+│   │   ├── MajorIncidentStatus.php
+│   │   ├── MIMResponderRole.php
 │   │   ├── ModuleRequestStatus.php
 │   │   ├── PermissionGrantStatus.php
 │   │   ├── Priority.php
@@ -389,6 +401,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── MailCenterProfile.php
 │   │   ├── MailIngestLog.php
 │   │   ├── MailQueueItem.php
+│   │   ├── MajorIncident.php
+│   │   ├── MajorIncidentResponder.php
+│   │   ├── MajorIncidentTimelineEntry.php
 │   │   ├── ModuleActivationRequest.php
 │   │   ├── MonitoredService.php
 │   │   ├── MonitoringApiToken.php
@@ -443,6 +458,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── MailCenterProfileRepository.php
 │   │   ├── MailMonitorRepository.php
 │   │   ├── MailSettingsRepository.php
+│   │   ├── MajorIncidentRepository.php
+│   │   ├── MajorIncidentTimelineRepository.php
 │   │   ├── ModuleRepository.php
 │   │   ├── MonitoringTokenRepository.php
 │   │   ├── PasswordResetRepository.php
@@ -508,6 +525,7 @@ serviceanker/                       # Repository-Root
 │       ├── MailAdministrationService.php
 │       ├── MailMonitorService.php
 │       ├── MaintenanceModeService.php
+│       ├── MajorIncidentService.php
 │       ├── ModuleManagementService.php
 │       ├── MonitoringIngestService.php
 │       ├── MsGraphClientService.php
@@ -597,6 +615,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 038_integrate_ai_domain_assistants.sql
 │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   ├── 040_create_problem_management.sql
+│   │   ├── 041_create_major_incident_management.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -636,7 +655,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 037_create_ai_task_configurations.sql
 │   │   │   ├── 038_integrate_ai_domain_assistants.sql
 │   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
-│   │   │   └── 040_create_problem_management.sql
+│   │   │   ├── 040_create_problem_management.sql
+│   │   │   └── 041_create_major_incident_management.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -676,7 +696,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 037_create_ai_task_configurations.sql
 │   │   │   ├── 038_integrate_ai_domain_assistants.sql
 │   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
-│   │   │   └── 040_create_problem_management.sql
+│   │   │   ├── 040_create_problem_management.sql
+│   │   │   └── 041_create_major_incident_management.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -716,7 +737,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 037_create_ai_task_configurations.sql
 │   │       ├── 038_integrate_ai_domain_assistants.sql
 │   │       ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
-│   │       └── 040_create_problem_management.sql
+│   │       ├── 040_create_problem_management.sql
+│   │       └── 041_create_major_incident_management.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -844,6 +866,7 @@ serviceanker/                       # Repository-Root
 │       ├── MailAccountIntegrationTest.php
 │       ├── MailAdministrationAndMonitorTest.php
 │       ├── MaintenanceModeTest.php
+│       ├── MajorIncidentManagementTest.php
 │       ├── Milestone4Test.php
 │       ├── Milestone5Test.php
 │       ├── ModularAiCoreAndTaskConfigurationTest.php
@@ -968,6 +991,10 @@ serviceanker/                       # Repository-Root
     │   ├── app.php
     │   └── guest.php
     ├── maintenance.php
+    ├── major_incidents/
+    │   ├── index.php
+    │   ├── pir.php
+    │   └── war_room.php
     ├── orders/
     │   └── index.php
     ├── partials/                           # Wiederverwendbare UI-Komponenten & Partials

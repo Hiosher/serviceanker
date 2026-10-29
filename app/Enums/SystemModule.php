@@ -14,6 +14,7 @@ enum SystemModule: string
     case STATUS_PAGE       = 'status_page';
     case AI_ASSISTANT      = 'ai_assistant';
     case PROBLEM_MANAGEMENT = 'problem_management';
+    case MAJOR_INCIDENTS    = 'major_incidents';
 
     public function label(): string
     {
@@ -27,6 +28,7 @@ enum SystemModule: string
             self::STATUS_PAGE        => 'Systemstatus & Dienstüberwachung',
             self::AI_ASSISTANT       => 'Künstliche Intelligenz & LLM-Assistenz',
             self::PROBLEM_MANAGEMENT => 'Problem Management & Ursachenanalyse (RCA)',
+            self::MAJOR_INCIDENTS    => 'Major Incident Management & Live-War-Room',
         };
     }
 
@@ -42,6 +44,7 @@ enum SystemModule: string
             self::STATUS_PAGE        => 'Öffentliche und interne Dienststatusanzeige für IT-Services und Wartungsfenster.',
             self::AI_ASSISTANT       => 'Task-basierte Sprachmodelle für Suche, Mail-Antworten, Ticket-Zusammenfassungen und Triage.',
             self::PROBLEM_MANAGEMENT => 'Bündelung wiederkehrender Incidents, strukturierte 5-Why-Ursachenanalyse, KEDB-Kopplung und Workaround-Broadcasting.',
+            self::MAJOR_INCIDENTS    => 'Krisen-Workflow für Großstörungen (P1), Incident-Swarming, Stakeholder-Broadcasts und sekundengenauer Live-War-Room.',
         };
     }
 
@@ -57,6 +60,7 @@ enum SystemModule: string
             self::STATUS_PAGE        => 'activity',
             self::AI_ASSISTANT       => 'sparkles',
             self::PROBLEM_MANAGEMENT => 'alert-octagon',
+            self::MAJOR_INCIDENTS    => 'zap',
         };
     }
 

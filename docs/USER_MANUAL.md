@@ -59,24 +59,29 @@
    - 6.4 [Workaround broadcasten & Störungen aktualisieren](#64-workaround-broadcasten--störungen-aktualisieren)
    - 6.5 [Problem lösen & Auto-Closing verknüpfter Incidents](#65-problem-lösen--auto-closing-verknüpfter-incidents)
    - 6.6 [Known Error Database (KEDB) & Change Request (RFC) erstellen](#66-known-error-database-kedb--change-request-rfc-erstellen)
-7. [CMDB & Asset-Verwaltung im Alltag](#7-cmdb--asset-verwaltung-im-alltag)
-   - 7.1 [Assets suchen & Detailansicht verstehen](#71-assets-suchen--detailansicht-verstehen)
-   - 7.2 [Assets mit Tickets verknüpfen](#72-assets-mit-tickets-verknüpfen)
-   - 7.3 [Beziehungen & Auswirkungsanalyse visualisieren](#73-beziehungen--auswirkungsanalyse-visualisieren)
-   - 7.4 [Mobiler Inventur-Scan via QR-Code](#74-mobiler-inventur-scan-via-qr-code)
-8. [Für Revisoren & Auditoren (Revisor)](#8-für-revisoren--auditoren-revisor)
-   - 8.1 [Das Read-Only-Verhalten des Systems](#81-das-read-only-verhalten-des-systems)
-   - 8.2 [Revisionssicheres Audit-Log durchsuchen & filtern](#82-revisionssicheres-audit-log-durchsuchen--filtern)
-   - 8.3 [Export von Revisionsberichten](#83-export-von-revisionsberichten)
-9. [Datenverwaltung (Import & Export)](#9-datenverwaltung-import--export)
-   - 9.1 [Daten exportieren (CSV & JSON)](#91-daten-exportieren-csv--json)
-   - 9.2 [Geführter Import-Assistent](#92-geführter-import-assistent)
-10. [Häufige Fragen & Fehlerbehebung (FAQ)](#10-häufige-fragen--fehlerbehebung-faq)
-    - 10.1 [Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?](#101-warum-kann-ein-ticket-nicht-auf-gelöst-oder-geschlossen-gesetzt-werden)
-    - 10.2 [Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?](#102-warum-läuft-die-sla-zeit-bei-manchen-tickets-nicht-weiter)
-    - 10.3 [Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?](#103-warum-erscheint-eine-warnung-dass-ein-kollege-das-ticket-bearbeitet)
-    - 10.4 [Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?](#104-warum-sehe-ich-den-hinweis-wartungsmodus-aktiv-http-503)
-    - 10.5 [Wo finde ich meine bisher geschlossenen Tickets?](#105-wo-finde-ich-meine-bisher-geschlossenen-tickets)
+7. [Major Incident Management (MIM) & Live-War-Room (F-033)](#7-major-incident-management-mim--live-war-room-f-033)
+   - 7.1 [Krisen-Cockpit (`/major-incidents`)](#71-krisen-cockpit-major-incidents)
+   - 7.2 [Major Incident deklarieren (`/tickets/{id}`)](#72-major-incident-deklarieren-ticketsid)
+   - 7.3 [Der Live-War-Room (`/major-incidents/{id}/war-room`)](#73-der-live-war-room-major-incidentsidwar-room)
+   - 7.4 [Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)](#74-post-incident-review-pir--lessons-learned-major-incidentsidpir)
+8. [CMDB & Asset-Verwaltung im Alltag](#8-cmdb--asset-verwaltung-im-alltag)
+   - 8.1 [Assets suchen & Detailansicht verstehen](#81-assets-suchen--detailansicht-verstehen)
+   - 8.2 [Assets mit Tickets verknüpfen](#82-assets-mit-tickets-verknüpfen)
+   - 8.3 [Beziehungen & Auswirkungsanalyse visualisieren](#83-beziehungen--auswirkungsanalyse-visualisieren)
+   - 8.4 [Mobiler Inventur-Scan via QR-Code](#84-mobiler-inventur-scan-via-qr-code)
+9. [Für Revisoren & Auditoren (Revisor)](#9-für-revisoren--auditoren-revisor)
+   - 9.1 [Das Read-Only-Verhalten des Systems](#91-das-read-only-verhalten-des-systems)
+   - 9.2 [Revisionssicheres Audit-Log durchsuchen & filtern](#92-revisionssicheres-audit-log-durchsuchen--filtern)
+   - 9.3 [Export von Revisionsberichten](#93-export-von-revisionsberichten)
+10. [Datenverwaltung (Import & Export)](#10-datenverwaltung-import--export)
+    - 10.1 [Daten exportieren (CSV & JSON)](#101-daten-exportieren-csv--json)
+    - 10.2 [Geführter Import-Assistent](#102-geführter-import-assistent)
+11. [Häufige Fragen & Fehlerbehebung (FAQ)](#11-häufige-fragen--fehlerbehebung-faq)
+    - 11.1 [Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?](#111-warum-kann-ein-ticket-nicht-auf-gelöst-oder-geschlossen-gesetzt-werden)
+    - 11.2 [Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?](#112-warum-läuft-die-sla-zeit-bei-manchen-tickets-nicht-weiter)
+    - 11.3 [Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?](#113-warum-erscheint-eine-warnung-dass-ein-kollege-das-ticket-bearbeitet)
+    - 11.4 [Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?](#114-warum-sehe-ich-den-hinweis-wartungsmodus-aktiv-http-503)
+    - 11.5 [Wo finde ich meine bisher geschlossenen Tickets?](#115-wo-finde-ich-meine-bisher-geschlossenen-tickets)
 
 ---
 
@@ -125,6 +130,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
 | **Aufträge & Anträge (Schlanke Ansicht)** | `/orders` | `OrderController` | Requester, Approver, Agent |
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |
+| **Major Incident Management & War-Room** | `/major-incidents/*` | `MajorIncidentController` | Agent, Teamlead, Incident Commander |
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
@@ -503,39 +509,77 @@ Sobald eine permanente Lösung implementiert wurde:
 
 ---
 
-## 7. CMDB & Asset-Verwaltung im Alltag
+## 7. Major Incident Management (MIM) & Live-War-Room (F-033)
 
-### 7.1 Assets suchen & Detailansicht verstehen
+Das Modul Major Incident Management unterstützt Support- und IT-Krisenteams bei der strukturierten Bewältigung kritischer Betriebsstörungen (P1) mit schwerwiegenden Auswirkungen auf Geschäftsprozesse.
+
+### 7.1 Krisen-Cockpit (`/major-incidents`)
+Über den Hauptmenüpunkt **Major Incidents** im Bereich Betrieb & ITIL gelangen Bearbeiter und Teamleads zum Krisen-Cockpit:
+* **KPI-Kennzahlen:** Überblick über offene Krisen, aktive Incident Commander, überfällige Stakeholder-Updates und die durchschnittliche Entstörzeit (MTTR).
+* **Krisen-Tabelle:** Auflistung aller deklarierten Großstörungen mit aktuellem Status (`Aktiv`, `Monitoring`, `Eingedämmt`, `Gelöst`, `Geschlossen`), Ticket-Referenz, Business Impact, nächstem geplanten Broadcast und Schnellzugriff auf den War-Room.
+* **Filterung:** Schnelles Umschalten zwischen offenen (`status=open`) und geschlossenen Major Incidents.
+
+### 7.2 Major Incident deklarieren (`/tickets/{id}`)
+Ein berechtigter Bearbeiter (`major_incident.declare`) kann reguläre Incidents direkt aus der Ticket-Detailansicht zu einem Major Incident erheben:
+1. In der Ticket-Detailansicht in der rechten Seitenleiste oder Fußzeile die Aktion **„Als Major Incident deklarieren“** wählen.
+2. Das Ausklappformular ausfüllen:
+   - **Business Impact & Schadensausmaß:** Beschreibung der betroffenen Standorte, Kunden oder Kernprozesse.
+   - **Konferenz-Bridge:** Link zum virtuellen Krisenraum (MS Teams, Webex, Zoom).
+   - **Broadcast-Fälligkeitstakt:** Update-Zyklus für Management- und Stakeholder-Meldungen (z. B. 15, 30 oder 60 Minuten).
+3. Nach Absenden wird das Ticket automatisch auf Priorität `P1 (Critical)` gesetzt, ein Initial-Broadcast auf der Status-Seite veröffentlicht, der Live-War-Room initialisiert und das Incident-Swarm-Team alarmiert.
+
+### 7.3 Der Live-War-Room (`/major-incidents/{id}/war-room`)
+Der Live-War-Room ist die zentrale Kollaborations-Zentrale für das Krisenteam während des aktiven Vorfalls:
+* **Realtime-Lageticker:** Chronologische, millisekundengenaue Dokumentation aller Aktivitäten, getroffenen Entscheidungen, Erkenntnisse und Statusänderungen. Der Ticker aktualisiert sich automatisch im Hintergrund (Polling via API).
+* **Incident-Swarming & Rollen:**
+  - **Incident Commander:** Führt den Krisenstab, trifft Leitentscheidungen und moderiert die Bridge.
+  - **Tech Lead:** Koordiniert technische Analyse, Tracing, Logs und Fehlerbehebung.
+  - **Communications Lead:** Verantwortlich für Stakeholder-Updates, Status-Page-Broadcasts und Kundeninformation.
+  - **Scribe:** Protokolliert technische Details, Testergebnisse und Zeitstempel im Lagemelder.
+* **Stakeholder-Broadcast auslösen:** Das Kommunikationsteam kann direkt aus dem War-Room heraus zeitgesteuerte Lagemeldungen erfassen, die optional auf der öffentlichen Status-Seite publiziert und als Portal-Banner für alle Endanwender eingeblendet werden.
+* **Status-Fortschritt:** Umschalten des Lebenszyklus von `Aktiv` über `Monitoring` und `Eingedämmt` bis hin zu `Gelöst`.
+
+### 7.4 Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)
+Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident ab (`/major-incidents/{id}/close`) und dokumentiert:
+* **Ursachenanalyse & Root Cause:** Detaillierte technische Feststellung des Primärauslösers.
+* **Präventivmaßnahmen (Action Items):** Geplante Korrekturen (z. B. Monitoring-Schwellenwerte, Redundanzen, Code-Fixes) inklusive Verknüpfung zu Change Requests (RFC) oder Problem-Tickets.
+* **Automatisierter PIR-Bericht:** Unter `/major-incidents/{id}/pir` steht ein druckoptimierter ITIL-Post-Incident-Review mit exakter Zeitachse, MTTR-Metrik, Respondern und Lessons Learned zur Verfügung.
+
+---
+
+## 8. CMDB & Asset-Verwaltung im Alltag
+
+### 8.1 Assets suchen & Detailansicht verstehen
 Unter **CMDB** (`/cmdb`):
 * Durchsuchen Sie die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
 * Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
 
-### 7.2 Assets mit Tickets verknüpfen
+### 8.2 Assets mit Tickets verknüpfen
 * Beim Erstellen oder Bearbeiten eines Tickets können Sie betroffene CIs im Feld **Asset / CI** auswählen.
 * Dadurch sehen Techniker sofort die Historie aller vergangenen Störungen an diesem Gerät.
 
-### 7.3 Beziehungen & Auswirkungsanalyse visualisieren
+### 8.3 Beziehungen & Auswirkungsanalyse visualisieren
 * In der CI-Detailansicht visualisiert der Beziehungs-Graph alle Abhängigkeiten:
   * Welcher Server betreibt welche Datenbank?
   * Welche Anwendung hängt von diesem Switch ab?
 * Ideal zur Abschätzung von Ausfallrisiken vor Wartungsarbeiten.
 
-### 7.4 Mobiler Inventur-Scan via QR-Code
+### 8.4 Mobiler Inventur-Scan via QR-Code
 1. Scannen Sie den QR-Code auf dem Geräte-Etikett mit Ihrem Smartphone oder Tablet.
 2. Sie werden direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
 3. Sie können vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
 
 ---
 
-## 8. Für Revisoren & Auditoren (Revisor)
+## 9. Für Revisoren & Auditoren (Revisor)
 
-### 8.1 Das Read-Only-Verhalten des Systems
+### 9.1 Das Read-Only-Verhalten des Systems
 Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
 * Sie haben systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Kunden und Logs.
 * Sämtliche Erstellungs-, Bearbeitungs- und Löschschaltflächen sind ausgeblendet.
 * Jeder Manipulationsversuch wird auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
-### 8.2 Revisionssicheres Audit-Log durchsuchen & filtern
+### 9.2 Revisionssicheres Audit-Log durchsuchen & filtern
 Unter **Audit-Log** (`/audit-log`):
 * Vollständiges, manipulationssicheres Verzeichnis aller Aktionen im System.
 * Filterbar nach:
@@ -545,19 +589,19 @@ Unter **Audit-Log** (`/audit-log`):
   * **Zeitraum:** Von / Bis Datum.
 * **Detail-Vergleich:** Klick auf einen Eintrag zeigt exakt die alten Werte (`old_values`) und neuen Werte (`new_values`). Passwörter und kryptografische Schlüssel werden automatisch maskiert (`[GEÄNDERT]`).
 
-### 8.3 Export von Revisionsberichten
+### 9.3 Export von Revisionsberichten
 Audit-Logs und Ticket-Listen können für externe Wirtschaftsprüfer oder BSI-Audits als CSV- oder PDF-Berichte exportiert werden.
 
 ---
 
-## 9. Datenverwaltung (Import & Export)
+## 10. Datenverwaltung (Import & Export)
 
-### 9.1 Daten exportieren (CSV & JSON)
+### 10.1 Daten exportieren (CSV & JSON)
 Unter **Datenverwaltung → Export** (`/data/export`):
 * Exportieren Sie Tickets, CMDB-Assets oder IRM-Rollen.
 * Alle Exporte sind durch Neutralisierung führender Sonderzeichen vor CSV Formula Injection geschützt.
 
-### 9.2 Geführter Import-Assistent
+### 10.2 Geführter Import-Assistent
 Unter **Datenverwaltung → Import** (`/data/import`):
 1. **Datei hochladen:** Wählen Sie eine CSV- oder JSON-Datei.
 2. **Vorschau & Feld-Mapping:** Weisen Sie die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
@@ -566,19 +610,19 @@ Unter **Datenverwaltung → Import** (`/data/import`):
 
 ---
 
-## 10. Häufige Fragen & Fehlerbehebung (FAQ)
+## 11. Häufige Fragen & Fehlerbehebung (FAQ)
 
-### 10.1 Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?
+### 11.1 Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?
 **Antwort:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** ausgefüllt haben. Gemäß ITIL-Standard ist die Angabe eines Lösungstextes ein Pflichtfeld. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
 
-### 10.2 Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
+### 11.2 Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
 **Antwort:** Das Ticket befindet sich vermutlich im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter). In diesen Status pausiert die SLA-Uhr automatisch.
 
-### 10.3 Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?
+### 11.3 Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?
 **Antwort:** Dies ist die **Agent Collision Detection**. Sie verhindert, dass zwei Bearbeiter versehentlich gleichzeitig Änderungen speichern. Stimmen Sie sich kurz mit dem Kollegen ab.
 
-### 10.4 Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?
+### 11.4 Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?
 **Antwort:** Das System führt aktuell planmäßige Wartungsarbeiten oder Datenbank-Updates durch. Sobald der Administrator die Wartung beendet hat, steht das System wieder uneingeschränkt zur Verfügung.
 
-### 10.5 Wo finde ich meine bisher geschlossenen Tickets?
+### 11.5 Wo finde ich meine bisher geschlossenen Tickets?
 **Antwort:** Gehen Sie auf **Tickets** (`/tickets`), öffnen Sie den Filter **Status** und wählen Sie *„Geschlossen“* oder *„Alle Status“* aus.

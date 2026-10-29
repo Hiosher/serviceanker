@@ -1,6 +1,6 @@
 # [F-033] Major Incident Management (MIM) – Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcast & Live-War-Room
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Incident Management, Service Desk, Information Security Management, Relationship Management, Continual Improvement
 * **Verwandte Features:** [`F-009 (Wartungsfenster & Status-Page)`](009-maintenance-and-status-page.md), [`F-011 (Webhooks & Event-Automation)`](011-webhook-event-automation.md), [`F-013 (Ticket-Mail-Kommunikation)`](013-ticket-email-communication-and-replies.md), [`F-019 (Modulverwaltung)`](019-modular-architecture-and-module-management.md), [`F-025 (Ticketnummern-Schema)`](025-ticket-numbering-scheme.md)
 
@@ -148,9 +148,9 @@ CREATE TABLE IF NOT EXISTS `major_incident_timeline` (
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
-- [ ] Bei Deaktivierung werden alle War-Room-Schaltflächen und Routen zuverlässig maskiert.
-- [ ] Ausrufen eines Major Incidents setzt automatisch den Incident-Status auf P1 und schaltet optional ein Banner auf der Status-Page.
-- [ ] Timeline-Einträge erfassen Millisekunden-Zeitstempel und sind revisionssicher vor nachträglicher Manipulation geschützt.
-- [ ] Post-Incident Review (PIR) aggregiert alle Meilensteine (Ausfallbeginn, Erstdiagnose, Workaround, MTTR) fehlerfrei.
-- [ ] Unit- und Integrationstests unter `tests/Unit/MajorIncidentManagementTest.php` bestehen vollständig.
+- [x] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
+- [x] Bei Deaktivierung werden alle War-Room-Schaltflächen und Routen zuverlässig maskiert.
+- [x] Ausrufen eines Major Incidents setzt automatisch den Incident-Status auf P1 und schaltet optional ein Banner auf der Status-Page.
+- [x] Timeline-Einträge erfassen Millisekunden-Zeitstempel und sind revisionssicher vor nachträglicher Manipulation geschützt.
+- [x] Post-Incident Review (PIR) aggregiert alle Meilensteine (Ausfallbeginn, Erstdiagnose, Workaround, MTTR) fehlerfrei.
+- [x] Unit- und Integrationstests unter `tests/Unit/MajorIncidentManagementTest.php` bestehen vollständig.

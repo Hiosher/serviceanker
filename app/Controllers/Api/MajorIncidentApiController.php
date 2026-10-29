@@ -1,0 +1,102 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Api;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\DTOs\MajorIncident\AddTimelineEntryDto;
+use App\Enums\MajorIncidentEventType;
+use App\Models\MajorIncidentTimelineEntry;
+use App\Services\MajorIncidentService;
+use Throwable;
+
+final readonly class MajorIncidentApiController
+{
+    public function __construct(
+        private MajorIncidentService $majorIncidentService,
+    ) {}
+
+    public function timeline(Request $request, string $id): void
+    {
+        $miId = (int) $id;
+        $pinnedOnly = (bool) $request->input('pinned_only', false);
+
+        $entries = $this->majorIncidentService->getTimeline($miId, $pinnedOnly);
+
+        $data = array_map(static fn(MajorIncidentTimelineEntry $entry) => [
+            'id'         => $entry->id,
+            'event_type' => $entry->eventType->value,
+            'type_label' => $entry->eventType->label(),
+            'icon'       => $entry->eventType->icon(),
+            'badge_class'=> $entry->eventType->badgeClass(),
+            'message'    => $entry->message,
+            'is_pinned'  => $entry->isPinned,
+            'user_name'  => $entry->userName ?? 'System',
+            'created_at' => $entry->createdAt->format('Y-m-d H:i:s'),
+            'time_human' => $entry->createdAt->format('H:i:s'),
+        ], $entries);
+
+        Response::json([
+            'success' => true,
+            'count'   => count($data),
+            'data'    => $data,
+        ]);
+    }
+
+    public function addTimelineEntry(Request $request, string $id): void
+    {
+        $miId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $message = trim((string) $request->input('message', ''));
+        $eventTypeStr = (string) $request->input('event_type', MajorIncidentEventType::STATUS_UPDATE->value);
+        $eventType = MajorIncidentEventType::tryFrom($eventTypeStr) ?? MajorIncidentEventType::STATUS_UPDATE;
+        $isPinned = (bool) $request->input('is_pinned', false);
+
+        if ($message === '') {
+            Response::json([
+                'success' => false,
+                'error'   => 'Nachricht darf nicht leer sein.',
+            ], 422);
+            return;
+        }
+
+        try {
+            $dto = new AddTimelineEntryDto(
+                majorIncidentId: $miId,
+                userId: $actorUserId,
+                eventType: $eventType,
+                message: $message,
+                isPinned: $isPinned
+            );
+
+            $entry = $this->majorIncidentService->addTimelineEntry(
+                dto: $dto,
+                ip: $request->ip(),
+                ua: $request->userAgent()
+            );
+
+            Response::json([
+                'success' => true,
+                'data'    => [
+                    'id'         => $entry->id,
+                    'event_type' => $entry->eventType->value,
+                    'type_label' => $entry->eventType->label(),
+                    'icon'       => $entry->eventType->icon(),
+                    'badge_class'=> $entry->eventType->badgeClass(),
+                    'message'    => $entry->message,
+                    'is_pinned'  => $entry->isPinned,
+                    'user_name'  => $entry->userName ?? 'System',
+                    'created_at' => $entry->createdAt->format('Y-m-d H:i:s'),
+                    'time_human' => $entry->createdAt->format('H:i:s'),
+                ],
+            ]);
+        } catch (Throwable $e) {
+            Response::json([
+                'success' => false,
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    }
+}

@@ -1,0 +1,832 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\Database;
+use App\Core\SystemClock;
+use App\DTOs\MajorIncident\AddTimelineEntryDto;
+use App\DTOs\MajorIncident\AssignResponderDto;
+use App\DTOs\MajorIncident\BroadcastStatusUpdateDto;
+use App\DTOs\MajorIncident\CloseMajorIncidentDto;
+use App\DTOs\MajorIncident\DeclareMajorIncidentDto;
+use App\DTOs\MajorIncident\UpdateMajorIncidentStatusDto;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveBroadcastDto;
+use App\Enums\BroadcastSeverity;
+use App\Enums\BroadcastStatus;
+use App\Enums\Impact;
+use App\Enums\MajorIncidentEventType;
+use App\Enums\MajorIncidentStatus;
+use App\Enums\MIMResponderRole;
+use App\Enums\Priority;
+use App\Enums\TicketStatus;
+use App\Enums\Urgency;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Models\MajorIncident;
+use App\Models\MajorIncidentResponder;
+use App\Models\MajorIncidentTimelineEntry;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\MajorIncidentRepository;
+use App\Repositories\MajorIncidentTimelineRepository;
+use App\Repositories\TicketRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+use Throwable;
+
+class MajorIncidentService
+{
+    private PDO $pdo;
+    private MajorIncidentRepository $majorIncidentRepository;
+    private MajorIncidentTimelineRepository $timelineRepository;
+    private AuditLogRepository $auditLogRepository;
+    private TicketRepository $ticketRepository;
+    private ?StatusPageService $statusPageService;
+    private ?WebhookQueueService $webhookQueueService;
+    private ClockInterface $clock;
+    private DateTimeZone $utc;
+
+    public function __construct(
+        ?PDO $pdo = null,
+        ?MajorIncidentRepository $majorIncidentRepository = null,
+        ?MajorIncidentTimelineRepository $timelineRepository = null,
+        ?AuditLogRepository $auditLogRepository = null,
+        ?TicketRepository $ticketRepository = null,
+        ?StatusPageService $statusPageService = null,
+        ?WebhookQueueService $webhookQueueService = null,
+        ?ClockInterface $clock = null,
+    ) {
+        $resolvedPdo = $pdo;
+        if ($resolvedPdo === null) {
+            try {
+                $resolvedPdo = Database::getConnection();
+            } catch (Throwable) {
+                $resolvedPdo = null;
+            }
+        }
+        $this->pdo                     = $resolvedPdo ?? new PDO('sqlite::memory:');
+        $this->majorIncidentRepository = $majorIncidentRepository ?? new MajorIncidentRepository($this->pdo);
+        $this->timelineRepository      = $timelineRepository ?? new MajorIncidentTimelineRepository($this->pdo);
+        $this->auditLogRepository      = $auditLogRepository ?? new AuditLogRepository($this->pdo);
+        $this->ticketRepository        = $ticketRepository ?? new TicketRepository($this->pdo);
+        $this->statusPageService       = $statusPageService;
+        $this->webhookQueueService     = $webhookQueueService;
+        $this->clock                   = $clock ?? new SystemClock();
+        $this->utc                     = new DateTimeZone('UTC');
+    }
+
+    public function getMajorIncident(int $id): ?MajorIncident
+    {
+        return $this->majorIncidentRepository->findById($id);
+    }
+
+    public function findByTicketId(int $ticketId): ?MajorIncident
+    {
+        return $this->majorIncidentRepository->findByTicketId($ticketId);
+    }
+
+    /**
+     * @return list<MajorIncident>
+     */
+    public function listMajorIncidents(?string $status = null, int $limit = 25, int $offset = 0): array
+    {
+        return $this->majorIncidentRepository->findAll($status, $limit, $offset);
+    }
+
+    public function countMajorIncidents(?string $status = null): int
+    {
+        return $this->majorIncidentRepository->countAll($status);
+    }
+
+    /**
+     * @return list<MajorIncident>
+     */
+    public function getActiveIncidents(): array
+    {
+        return $this->majorIncidentRepository->findActiveIncidents();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function getStatusCounts(): array
+    {
+        return $this->majorIncidentRepository->getStatusCounts();
+    }
+
+    public function getAverageMttrMinutes(): ?float
+    {
+        return $this->majorIncidentRepository->getAverageMttrMinutes();
+    }
+
+    /**
+     * @return list<MajorIncidentTimelineEntry>
+     */
+    public function getTimeline(int $majorIncidentId, bool $pinnedOnly = false): array
+    {
+        return $this->timelineRepository->findByIncidentId($majorIncidentId, $pinnedOnly);
+    }
+
+    /**
+     * @return list<MajorIncidentResponder>
+     */
+    public function getResponders(int $majorIncidentId): array
+    {
+        return $this->majorIncidentRepository->findResponders($majorIncidentId);
+    }
+
+    public function declareMajorIncident(
+        DeclareMajorIncidentDto $dto,
+        int $actorUserId,
+        ?string $ip = null,
+        ?string $ua = null
+    ): MajorIncident {
+        $impact = trim($dto->businessImpact);
+        $impactLen = function_exists('mb_strlen') ? mb_strlen($impact) : strlen($impact);
+        if ($impactLen < 5) {
+            throw new ValidationException('Die Beschreibung der geschäftlichen Auswirkung (Business Impact) muss mindestens 5 Zeichen enthalten.');
+        }
+
+        $ticket = $this->ticketRepository->findById($dto->ticketId);
+        if ($ticket === null) {
+            throw new NotFoundException("Das Ticket #{$dto->ticketId} wurde nicht gefunden.");
+        }
+
+        $existing = $this->majorIncidentRepository->findByTicketId($dto->ticketId);
+        if ($existing !== null) {
+            throw new ValidationException("Das Ticket {$ticket->ticketNumber} ist bereits als Major Incident #{$existing->id} deklariert.");
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $nextDue = ($dto->nextBroadcastMinutes !== null && $dto->nextBroadcastMinutes > 0)
+            ? $now->modify("+{$dto->nextBroadcastMinutes} minutes")
+            : null;
+
+        $this->pdo->beginTransaction();
+        try {
+            // Optionales Hochstufen des Basis-Tickets auf P1 Critical
+            if ($dto->autoSetP1) {
+                try {
+                    $this->ticketRepository->updatePriorityAndSlaWithOptimisticLock(
+                        ticketId: $ticket->id,
+                        impact: Impact::CRITICAL,
+                        urgency: Urgency::CRITICAL,
+                        priority: Priority::P1_CRITICAL,
+                        slaProfileId: $ticket->slaProfileId,
+                        firstResponseDueAtUtc: $ticket->firstResponseDueAt,
+                        resolutionDueAtUtc: $ticket->resolutionDueAt,
+                        expectedVersion: $ticket->version,
+                        nowUtc: $now,
+                        isSlaExempt: false,
+                    );
+                } catch (Throwable) {
+                    // Fallback falls Lock oder keine Änderung
+                }
+            }
+
+            // Major Incident Record anlegen
+            $miId = $this->majorIncidentRepository->insert(
+                ticketId: $ticket->id,
+                commanderUserId: $dto->commanderUserId,
+                businessImpact: $impact,
+                bridgeUrl: $dto->bridgeUrl,
+                nextBroadcastDueAt: $nextDue,
+                now: $now
+            );
+
+            // Commander als Swarm Responder registrieren
+            $this->majorIncidentRepository->addResponder(
+                majorIncidentId: $miId,
+                userId: $dto->commanderUserId,
+                role: MIMResponderRole::COMMANDER,
+                now: $now
+            );
+
+            // Initialen Timeline-Eintrag erfassen
+            $initialMsg = $dto->initialMessage
+                ? trim($dto->initialMessage)
+                : "🚨 Großstörung (Major Incident) ausgerufen. Operative Leitung: User #{$dto->commanderUserId}. Auswirkung: {$impact}";
+
+            $this->timelineRepository->insertEntry(
+                majorIncidentId: $miId,
+                userId: $actorUserId,
+                eventType: MajorIncidentEventType::STATUS_UPDATE,
+                message: $initialMsg,
+                isPinned: true,
+                now: $now
+            );
+
+            // Internen Kommentar im Basis-Ticket hinterlegen
+            $commentMsg = "🚨 Dieses Ticket wurde zum MAJOR INCIDENT deklariert. Ein Live-War-Room wurde eröffnet.";
+            if (!empty($dto->bridgeUrl)) {
+                $commentMsg .= "\nKonferenz-Bridge: " . $dto->bridgeUrl;
+            }
+            $this->ticketRepository->insertComment($ticket->id, $actorUserId, $commentMsg, true, $now);
+
+            // Revisionssicheres Audit-Log
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'major_incident',
+                entityId:    $miId,
+                action:      'major_incident_declared',
+                oldValues:   null,
+                newValues:   [
+                    'ticket_id'          => $ticket->id,
+                    'ticket_number'      => $ticket->ticketNumber,
+                    'commander_user_id'  => $dto->commanderUserId,
+                    'business_impact'    => $impact,
+                    'bridge_url'         => $dto->bridgeUrl,
+                    'next_broadcast_due' => $nextDue?->format('Y-m-d H:i:s'),
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        // Externe Benachrichtigungen nach erfolgreichem Commit (Resilienz)
+        if ($dto->syncStatusPage && $this->statusPageService !== null) {
+            try {
+                $this->statusPageService->createBroadcast(new SaveBroadcastDto(
+                    id: null,
+                    serviceId: null,
+                    title: 'Großstörung: ' . $ticket->title,
+                    message: $impact,
+                    severity: BroadcastSeverity::CRITICAL,
+                    status: BroadcastStatus::INVESTIGATING,
+                    startTime: $now,
+                    endTime: null,
+                    pauseSla: false,
+                    showBannerInPortal: true,
+                    userId: $actorUserId,
+                ), $actorUserId);
+            } catch (Throwable) {
+                // Status-Page Ausfall blockiert den MIM-Prozess nicht
+            }
+        }
+
+        if ($dto->broadcastWebhook && $this->webhookQueueService !== null) {
+            try {
+                $this->webhookQueueService->enqueueEvent('major_incident.declared', [
+                    'major_incident_id' => $miId,
+                    'ticket_id'         => $ticket->id,
+                    'ticket_number'     => $ticket->ticketNumber,
+                    'title'             => $ticket->title,
+                    'commander_user_id' => $dto->commanderUserId,
+                    'business_impact'   => $impact,
+                    'bridge_url'        => $dto->bridgeUrl,
+                    'started_at'        => $now->format('Y-m-d H:i:s'),
+                ], $ticket->serviceCenterId);
+            } catch (Throwable) {
+                // Webhook-Fehler tolerieren
+            }
+        }
+
+        return $this->majorIncidentRepository->findById($miId)
+            ?? throw new NotFoundException("Major Incident #{$miId} konnte nach der Erstellung nicht gefunden werden.");
+    }
+
+    public function addTimelineEntry(
+        AddTimelineEntryDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): MajorIncidentTimelineEntry {
+        $mi = $this->majorIncidentRepository->findById($dto->majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+        }
+
+        $msg = trim($dto->message);
+        if ($msg === '') {
+            throw new ValidationException('Die Nachricht des Timeline-Eintrags darf nicht leer sein.');
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+
+        $this->pdo->beginTransaction();
+        try {
+            $entryId = $this->timelineRepository->insertEntry(
+                majorIncidentId: $dto->majorIncidentId,
+                userId: $dto->userId,
+                eventType: $dto->eventType,
+                message: $msg,
+                isPinned: $dto->isPinned,
+                now: $now
+            );
+
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $dto->userId,
+                entityType:  'major_incident',
+                entityId:    $dto->majorIncidentId,
+                action:      'timeline_entry_added',
+                oldValues:   null,
+                newValues:   [
+                    'entry_id'   => $entryId,
+                    'event_type' => $dto->eventType->value,
+                    'is_pinned'  => $dto->isPinned,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->timelineRepository->findEntryById($entryId)
+            ?? throw new NotFoundException("Timeline-Eintrag #{$entryId} nicht gefunden.");
+    }
+
+    public function togglePinEntry(
+        int $majorIncidentId,
+        int $entryId,
+        bool $isPinned,
+        int $actorUserId,
+        ?string $ip = null,
+        ?string $ua = null
+    ): void {
+        $entry = $this->timelineRepository->findEntryById($entryId);
+        if ($entry === null || $entry->majorIncidentId !== $majorIncidentId) {
+            throw new NotFoundException("Timeline-Eintrag #{$entryId} nicht gefunden.");
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->timelineRepository->togglePin($entryId, $isPinned);
+
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'major_incident',
+                entityId:    $majorIncidentId,
+                action:      'timeline_entry_pin_toggled',
+                oldValues:   ['entry_id' => $entryId, 'is_pinned' => $entry->isPinned],
+                newValues:   ['entry_id' => $entryId, 'is_pinned' => $isPinned],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function broadcastStatus(
+        BroadcastStatusUpdateDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): MajorIncidentTimelineEntry {
+        $mi = $this->majorIncidentRepository->findById($dto->majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+        }
+
+        $msg = trim($dto->message);
+        if ($msg === '') {
+            throw new ValidationException('Die Broadcast-Nachricht darf nicht leer sein.');
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $nextDue = ($dto->nextBroadcastMinutes !== null && $dto->nextBroadcastMinutes > 0)
+            ? $now->modify("+{$dto->nextBroadcastMinutes} minutes")
+            : null;
+
+        $this->pdo->beginTransaction();
+        try {
+            // Nächsten Fälligkeitstermin anpassen
+            $this->majorIncidentRepository->updateNextBroadcastDue($dto->majorIncidentId, $nextDue, $now);
+
+            // Optionaler Statuswechsel
+            if ($dto->statusUpdate !== null && $dto->statusUpdate !== $mi->currentStatus) {
+                $mitigatedAt = ($dto->statusUpdate === MajorIncidentStatus::MITIGATED && $mi->mitigatedAt === null) ? $now : $mi->mitigatedAt;
+                $resolvedAt = ($dto->statusUpdate === MajorIncidentStatus::RESOLVED && $mi->resolvedAt === null) ? $now : $mi->resolvedAt;
+                $this->majorIncidentRepository->updateStatus($dto->majorIncidentId, $dto->statusUpdate, $mitigatedAt, $resolvedAt, $nextDue, $now);
+            }
+
+            // Timeline-Eintrag für den Broadcast erstellen
+            $entryId = $this->timelineRepository->insertEntry(
+                majorIncidentId: $dto->majorIncidentId,
+                userId: $dto->userId,
+                eventType: MajorIncidentEventType::BROADCAST_SENT,
+                message: "📢 [Stakeholder-Broadcast] " . $msg,
+                isPinned: true,
+                now: $now
+            );
+
+            // Auch als öffentlichen Ticket-Kommentar erfassen
+            $this->ticketRepository->insertComment(
+                $mi->ticketId,
+                $dto->userId,
+                "📢 Stakeholder-Broadcast:\n" . $msg,
+                false,
+                $now
+            );
+
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $dto->userId,
+                entityType:  'major_incident',
+                entityId:    $dto->majorIncidentId,
+                action:      'stakeholder_broadcast_sent',
+                oldValues:   ['next_broadcast_due' => $mi->nextBroadcastDueAt?->format('Y-m-d H:i:s')],
+                newValues:   [
+                    'message'            => $msg,
+                    'status_update'      => $dto->statusUpdate?->value,
+                    'next_broadcast_due' => $nextDue?->format('Y-m-d H:i:s'),
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        // Status-Page Broadcast synchronisieren
+        if ($dto->syncStatusPage && $this->statusPageService !== null) {
+            try {
+                $statusPageStatus = match ($dto->statusUpdate ?? $mi->currentStatus) {
+                    MajorIncidentStatus::ACTIVE     => BroadcastStatus::INVESTIGATING,
+                    MajorIncidentStatus::MONITORING => BroadcastStatus::MONITORING,
+                    MajorIncidentStatus::MITIGATED  => BroadcastStatus::IDENTIFIED,
+                    MajorIncidentStatus::RESOLVED,
+                    MajorIncidentStatus::CLOSED     => BroadcastStatus::RESOLVED,
+                };
+
+                $this->statusPageService->createBroadcast(new SaveBroadcastDto(
+                    id: null,
+                    serviceId: null,
+                    title: 'Update Großstörung: ' . ($mi->ticketTitle ?? 'Störung'),
+                    message: $msg,
+                    severity: ($statusPageStatus === BroadcastStatus::RESOLVED) ? BroadcastSeverity::INFO : BroadcastSeverity::CRITICAL,
+                    status: $statusPageStatus,
+                    startTime: $now,
+                    endTime: ($statusPageStatus === BroadcastStatus::RESOLVED) ? $now : null,
+                    pauseSla: false,
+                    showBannerInPortal: true,
+                    userId: $dto->userId,
+                ), $dto->userId);
+            } catch (Throwable) {
+                // Resilient
+            }
+        }
+
+        // Webhook Alarm
+        if ($dto->broadcastWebhook && $this->webhookQueueService !== null) {
+            try {
+                $this->webhookQueueService->enqueueEvent('major_incident.broadcast', [
+                    'major_incident_id' => $dto->majorIncidentId,
+                    'ticket_id'         => $mi->ticketId,
+                    'ticket_number'     => $mi->ticketNumber,
+                    'status'            => ($dto->statusUpdate ?? $mi->currentStatus)->value,
+                    'message'           => $msg,
+                    'broadcast_at'      => $now->format('Y-m-d H:i:s'),
+                    'next_broadcast_at' => $nextDue?->format('Y-m-d H:i:s'),
+                ]);
+            } catch (Throwable) {
+                // Resilient
+            }
+        }
+
+        return $this->timelineRepository->findEntryById($entryId)
+            ?? throw new NotFoundException("Timeline-Eintrag #{$entryId} nicht gefunden.");
+    }
+
+    public function updateStatus(
+        UpdateMajorIncidentStatusDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): MajorIncident {
+        $mi = $this->majorIncidentRepository->findById($dto->majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+        }
+
+        if ($mi->currentStatus === $dto->newStatus) {
+            return $mi;
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $mitigatedAt = ($dto->newStatus === MajorIncidentStatus::MITIGATED && $mi->mitigatedAt === null) ? $now : $mi->mitigatedAt;
+        $resolvedAt = ($dto->newStatus === MajorIncidentStatus::RESOLVED && $mi->resolvedAt === null) ? $now : $mi->resolvedAt;
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->majorIncidentRepository->updateStatus(
+                id: $dto->majorIncidentId,
+                status: $dto->newStatus,
+                mitigatedAt: $mitigatedAt,
+                resolvedAt: $resolvedAt,
+                nextBroadcastDue: $dto->newStatus->isTerminal() ? null : $mi->nextBroadcastDueAt,
+                now: $now
+            );
+
+            $noteStr = $dto->note ? ': ' . trim($dto->note) : '';
+            $this->timelineRepository->insertEntry(
+                majorIncidentId: $dto->majorIncidentId,
+                userId: $dto->userId,
+                eventType: MajorIncidentEventType::STATUS_UPDATE,
+                message: "🔄 Status geändert auf: " . $dto->newStatus->label() . $noteStr,
+                isPinned: true,
+                now: $now
+            );
+
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $dto->userId,
+                entityType:  'major_incident',
+                entityId:    $dto->majorIncidentId,
+                action:      'major_incident_status_changed',
+                oldValues:   ['status' => $mi->currentStatus->value],
+                newValues:   [
+                    'status'       => $dto->newStatus->value,
+                    'note'         => $dto->note,
+                    'mitigated_at' => $mitigatedAt?->format('Y-m-d H:i:s'),
+                    'resolved_at'  => $resolvedAt?->format('Y-m-d H:i:s'),
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        if ($this->webhookQueueService !== null) {
+            try {
+                $this->webhookQueueService->enqueueEvent('major_incident.status_changed', [
+                    'major_incident_id' => $dto->majorIncidentId,
+                    'ticket_id'         => $mi->ticketId,
+                    'ticket_number'     => $mi->ticketNumber,
+                    'old_status'        => $mi->currentStatus->value,
+                    'new_status'        => $dto->newStatus->value,
+                    'changed_at'        => $now->format('Y-m-d H:i:s'),
+                ]);
+            } catch (Throwable) {
+                // Resilient
+            }
+        }
+
+        return $this->majorIncidentRepository->findById($dto->majorIncidentId)
+            ?? throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+    }
+
+    public function addResponder(
+        AssignResponderDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): MajorIncidentResponder {
+        $mi = $this->majorIncidentRepository->findById($dto->majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->majorIncidentRepository->addResponder(
+                majorIncidentId: $dto->majorIncidentId,
+                userId: $dto->userId,
+                role: $dto->role,
+                now: $now
+            );
+
+            $this->timelineRepository->insertEntry(
+                majorIncidentId: $dto->majorIncidentId,
+                userId: $dto->assignedByUserId,
+                eventType: MajorIncidentEventType::ACTION_TAKEN,
+                message: "👥 Swarm-Mitglied User #{$dto->userId} als {$dto->role->label()} zugewiesen.",
+                isPinned: false,
+                now: $now
+            );
+
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $dto->assignedByUserId,
+                entityType:  'major_incident',
+                entityId:    $dto->majorIncidentId,
+                action:      'responder_assigned',
+                oldValues:   null,
+                newValues:   [
+                    'assigned_user_id' => $dto->userId,
+                    'role'             => $dto->role->value,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->majorIncidentRepository->findResponder($dto->majorIncidentId, $dto->userId)
+            ?? throw new NotFoundException("Responder für User #{$dto->userId} nicht gefunden.");
+    }
+
+    public function removeResponder(
+        int $majorIncidentId,
+        int $userId,
+        int $actorUserId,
+        ?string $ip = null,
+        ?string $ua = null
+    ): void {
+        $mi = $this->majorIncidentRepository->findById($majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$majorIncidentId} nicht gefunden.");
+        }
+
+        if ($userId === $mi->commanderUserId) {
+            throw new ValidationException("Der Incident Commander kann nicht aus dem Swarm-Team entfernt werden.");
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->majorIncidentRepository->removeResponder($majorIncidentId, $userId);
+
+            $this->timelineRepository->insertEntry(
+                majorIncidentId: $majorIncidentId,
+                userId: $actorUserId,
+                eventType: MajorIncidentEventType::ACTION_TAKEN,
+                message: "👥 Swarm-Mitglied User #{$userId} aus dem Team entlassen.",
+                isPinned: false,
+                now: $now
+            );
+
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'major_incident',
+                entityId:    $majorIncidentId,
+                action:      'responder_removed',
+                oldValues:   ['removed_user_id' => $userId],
+                newValues:   null,
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function closeMajorIncident(
+        CloseMajorIncidentDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): MajorIncident {
+        $mi = $this->majorIncidentRepository->findById($dto->majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+        }
+
+        $pir = trim($dto->pirSummary);
+        $pirLen = function_exists('mb_strlen') ? mb_strlen($pir) : strlen($pir);
+        if ($pirLen < 10) {
+            throw new ValidationException("Die Post-Incident Review Zusammenfassung muss mindestens 10 Zeichen lang sein.");
+        }
+
+        $now = $this->clock->now()->setTimezone($this->utc);
+        $resolvedAt = $mi->resolvedAt ?? $now;
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->majorIncidentRepository->updatePir($dto->majorIncidentId, $pir, $now);
+            $this->majorIncidentRepository->updateStatus(
+                id: $dto->majorIncidentId,
+                status: MajorIncidentStatus::CLOSED,
+                mitigatedAt: $mi->mitigatedAt ?? $now,
+                resolvedAt: $resolvedAt,
+                nextBroadcastDue: null,
+                now: $now
+            );
+
+            $this->timelineRepository->insertEntry(
+                majorIncidentId: $dto->majorIncidentId,
+                userId: $dto->userId,
+                eventType: MajorIncidentEventType::DECISION,
+                message: "🏁 Major Incident offiziell geschlossen und PIR freigegeben.",
+                isPinned: true,
+                now: $now
+            );
+
+            // Optional Basis-Ticket schließen
+            if ($dto->closeBasisTicket) {
+                try {
+                    $ticket = $this->ticketRepository->findById($mi->ticketId);
+                    if ($ticket !== null && $ticket->status !== TicketStatus::CLOSED && $ticket->status !== TicketStatus::RESOLVED) {
+                        $this->ticketRepository->updateStatusWithOptimisticLock(
+                            ticketId: $ticket->id,
+                            newStatus: TicketStatus::RESOLVED,
+                            resolutionSummary: 'Gelöst im Rahmen des Major Incident #' . $dto->majorIncidentId . ': ' . $pir,
+                            resolvedAtUtc: $resolvedAt,
+                            closedAtUtc: null,
+                            expectedVersion: $ticket->version,
+                            nowUtc: $now
+                        );
+                    }
+                } catch (Throwable) {
+                    // Tolerant
+                }
+            }
+
+            $this->auditLogRepository->insert(new RecordAuditLogDto(
+                actorUserId: $dto->userId,
+                entityType:  'major_incident',
+                entityId:    $dto->majorIncidentId,
+                action:      'major_incident_closed',
+                oldValues:   ['status' => $mi->currentStatus->value],
+                newValues:   [
+                    'status'             => MajorIncidentStatus::CLOSED->value,
+                    'pir_summary'        => $pir,
+                    'close_basis_ticket' => $dto->closeBasisTicket,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ), $now);
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        if ($this->webhookQueueService !== null) {
+            try {
+                $this->webhookQueueService->enqueueEvent('major_incident.closed', [
+                    'major_incident_id' => $dto->majorIncidentId,
+                    'ticket_id'         => $mi->ticketId,
+                    'ticket_number'     => $mi->ticketNumber,
+                    'closed_at'         => $now->format('Y-m-d H:i:s'),
+                    'mttr_minutes'      => $mi->getMttrMinutes() ?? 0,
+                ]);
+            } catch (Throwable) {
+                // Resilient
+            }
+        }
+
+        return $this->majorIncidentRepository->findById($dto->majorIncidentId)
+            ?? throw new NotFoundException("Major Incident #{$dto->majorIncidentId} nicht gefunden.");
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function generatePirReport(int $majorIncidentId): array
+    {
+        $mi = $this->majorIncidentRepository->findById($majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$majorIncidentId} nicht gefunden.");
+        }
+
+        $ticket = $this->ticketRepository->findById($mi->ticketId);
+        $timeline = $this->timelineRepository->findByIncidentId($majorIncidentId);
+        $pinnedEntries = array_filter($timeline, static fn(MajorIncidentTimelineEntry $e) => $e->isPinned);
+        $responders = $this->majorIncidentRepository->findResponders($majorIncidentId);
+
+        return [
+            'majorIncident'  => $mi,
+            'ticket'         => $ticket,
+            'timeline'       => array_reverse($timeline), // chronologisch von alt nach neu
+            'pinnedEntries'  => array_values($pinnedEntries),
+            'responders'     => $responders,
+            'durationMinutes'=> $mi->getDurationMinutes(),
+            'mttrMinutes'    => $mi->getMttrMinutes(),
+            'mitigationMins' => $mi->getMitigationMinutes(),
+        ];
+    }
+}

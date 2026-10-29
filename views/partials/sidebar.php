@@ -10,6 +10,7 @@ $isKbEnabled        = is_module_enabled(\App\Enums\SystemModule::KNOWLEDGE_BASE)
 $isReportingEnabled = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT);
 $isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
 $isProblemEnabled   = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT);
+$isMajorIncidentsEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS);
 ?>
 <aside class="app-sidebar" id="app-sidebar">
     <div class="sidebar-brand">
@@ -122,6 +123,21 @@ $isProblemEnabled   = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEM
                     <?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
                         <a href="/problems/create" class="nav-link <?= $currentPath === '/problems/create' ? 'active' : '' ?>">Problem erfassen</a>
                     <?php endif; ?>
+                </div>
+            </details>
+        <?php endif; ?>
+
+        <?php if ($isMajorIncidentsEnabled && (\App\Core\Session::hasPermission('major_incident.view') || $roleSlug === 'admin')): ?>
+            <details class="nav-group" data-nav-id="major-incidents" <?= str_starts_with($currentPath, '/major-incidents') ? 'open' : '' ?>>
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('zap') ?></span>
+                        <span>Major Incidents</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <a href="/major-incidents" class="nav-link <?= $currentPath === '/major-incidents' ? 'active' : '' ?>">Krisen-Cockpit</a>
                 </div>
             </details>
         <?php endif; ?>
