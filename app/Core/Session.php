@@ -48,6 +48,16 @@ final class Session
         return (string)($_SESSION['csrf_token'] ?? '');
     }
 
+    /**
+     * Timing-sichere Prüfung eines übermittelten CSRF-Tokens gegen das Session-Token.
+     */
+    public static function verifyCsrfToken(string $token): bool
+    {
+        $sessionToken = self::getCsrfToken();
+
+        return $sessionToken !== '' && $token !== '' && hash_equals($sessionToken, $token);
+    }
+
     public static function has(string $key): bool
     {
         return isset($_SESSION[$key]);

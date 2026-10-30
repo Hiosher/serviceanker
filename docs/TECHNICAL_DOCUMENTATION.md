@@ -486,7 +486,7 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 
 ### 9.3 Schutzmechanismen gegen Web-Schwachstellen (OWASP Top 10)
 * **Cross-Site Scripting (XSS):** Konsequentes Output-Escaping aller dynamischen Variablen via `e($val)` (`htmlspecialchars` mit `ENT_QUOTES | ENT_SUBSTITUTE`). Im JavaScript-Kontext wird `json_encode()` mit Hex-Flags verwendet.
-* **Cross-Site Request Forgery (CSRF):** Kryptografische CSRF-Tokens in allen Formularen, serverseitig in `CsrfMiddleware` geprüft.
+* **Cross-Site Request Forgery (CSRF):** Kryptografische CSRF-Tokens in allen Formularen, serverseitig in `CsrfMiddleware` geprüft. Für zusätzliche Prüfungen in Controllern (z. B. `ProblemController`, `TicketController::linkProblem()`) stellt `App\Core\Session::verifyCsrfToken(string $token): bool` einen timing-sicheren Vergleich (`hash_equals`) gegen das Session-Token bereit.
 * **Server-Side Request Forgery (SSRF):** Alle ausgehenden Verbindungen (Webhooks, LLM-APIs) werden validiert. Private Netzwerke (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, Link-Local) werden verworfen.
 * **CSV Formula Injection (CWE-1236):** Exportfelder, die mit `=`, `+`, `-`, `@`, `\t` oder `\r` beginnen, werden durch ein führendes Apostroph (`'`) neutralisiert.
 * **Sicheres Dateimanagement:** Uploads werden via `finfo_file` auf Magic-Bytes geprüft, außerhalb des Webroots (`storage/attachments/`) unter zufälligen UUIDs gespeichert und nur über authentifizierte Controller mit `Content-Disposition: attachment` gestreamt.
