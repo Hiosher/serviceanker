@@ -11,16 +11,16 @@
 $selectedDocKey = $selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md';
 ?>
 
-<div class="doc-explorer-container">
+<div class="doc-explorer-container doc-explorer-viewport">
     <!-- Linke Spalte: Dokumenten-Katalog -->
     <div class="doc-explorer-sidebar shadow-sm">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
-            <strong style="font-size:0.9rem;color:#0f172a;">Dokumente (/docs)</strong>
+        <div class="doc-explorer-sidebar-header">
+            <strong class="doc-explorer-sidebar-title">Dokumente (/docs)</strong>
             <span class="badge badge-secondary" style="font-size:0.7rem;">
                 <?= (count($docCatalog['master'] ?? []) + count($docCatalog['architecture'] ?? []) + count($docCatalog['features'] ?? [])) ?> Dateien
             </span>
         </div>
-        <input type="search" id="doc-filter-input" class="form-control form-control-sm mb-2" placeholder="Dokument suchen..." oninput="filterDocCatalog(this.value)" style="font-size:0.82rem;padding:0.35rem 0.6rem;">
+        <input type="search" id="doc-filter-input" class="form-control form-control-sm doc-explorer-search" placeholder="Dokument suchen..." oninput="filterDocCatalog(this.value)">
 
         <div class="doc-explorer-list" id="doc-catalog-list">
             <?php if (!empty($docCatalog['master'])): ?>
@@ -66,15 +66,15 @@ $selectedDocKey = $selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md';
 
     <!-- Rechte Spalte: Gerendertes Dokument mit voller Lesehöhe -->
     <div class="doc-viewer-wrapper">
-        <div id="top" class="card shadow-sm p-4" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px;">
-            <div class="card-header border-bottom pb-3 mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="card doc-viewer-card shadow-sm">
+            <div class="doc-viewer-header">
                 <div>
                     <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
                         <span class="badge badge-info" style="font-size:0.75rem;">Documentation-as-Code</span>
                         <span class="badge badge-secondary" style="font-size:0.75rem;">docs/<?= e($selectedDocKey) ?></span>
                         <span class="badge badge-success" style="font-size:0.75rem;">Synchron</span>
                     </div>
-                    <h2 class="h3 mb-1" style="color:#0f172a;"><?= e($selectedDocTitle ?? 'Technische Dokumentation') ?></h2>
+                    <h2 class="h3 mb-1" style="color:var(--text-main);"><?= e($selectedDocTitle ?? 'Technische Dokumentation') ?></h2>
                     <p class="text-muted small mb-0">ServiceAnker Enterprise Edition &bull; Stand: <?= date('Y-m-d') ?></p>
                 </div>
                 <div class="d-flex align-items-center gap-3">
@@ -88,13 +88,18 @@ $selectedDocKey = $selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md';
                 </div>
             </div>
 
-            <div class="card-body markdown-body" style="font-size: 1.02rem; color: #2d3748; line-height: 1.7;">
-                <?= $htmlContent ?>
-            </div>
+            <div class="doc-viewer-scroll" id="doc-viewer-scroll">
+                <div id="top"></div>
+                <div class="card-body markdown-body doc-viewer-content">
+                    <?= $htmlContent ?>
+                </div>
 
-            <div class="card-footer border-top pt-4 mt-5 text-center text-muted small">
-                <p class="mb-2">ServiceAnker Dokumentationssystem &bull; Documentation-as-Code</p>
-                <a href="#top" class="btn btn-outline btn-sm">&uarr; Nach oben</a>
+                <div class="doc-viewer-footer">
+                    <p class="mb-2">ServiceAnker Dokumentationssystem &bull; Documentation-as-Code</p>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('doc-viewer-scroll').scrollTo({top: 0, behavior: 'smooth'})">
+                        &uarr; Nach oben
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -111,11 +116,31 @@ function filterDocCatalog(query) {
 </script>
 
 <style>
+@media (min-width: 993px) {
+    .app-scroll-area {
+        overflow-y: hidden !important;
+        display: flex;
+        flex-direction: column;
+    }
+    .app-content {
+        flex: 1 1 0%;
+        min-height: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        padding: 1.25rem 1.75rem;
+        box-sizing: border-box;
+    }
+}
+
 @media print {
     body { background: #fff !important; }
-    .sidebar, .navbar, .btn, .mb-4, .doc-explorer-sidebar { display: none !important; }
-    .doc-explorer-container { display: block !important; }
-    .doc-viewer-wrapper { width: 100% !important; }
-    .card { border: none !important; box-shadow: none !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
+    .sidebar, .navbar, .app-topbar, .btn, .mb-4, .doc-explorer-sidebar { display: none !important; }
+    .app-scroll-area { overflow: visible !important; height: auto !important; display: block !important; }
+    .app-content { padding: 0 !important; height: auto !important; display: block !important; }
+    .doc-explorer-container { display: block !important; height: auto !important; }
+    .doc-viewer-wrapper { width: 100% !important; height: auto !important; display: block !important; }
+    .doc-viewer-card { border: none !important; box-shadow: none !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+    .doc-viewer-scroll { overflow: visible !important; height: auto !important; padding: 0 !important; }
 }
 </style>

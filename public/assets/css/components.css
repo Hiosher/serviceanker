@@ -2124,30 +2124,70 @@ details.card-collapsible[open] .collapse-chevron {
     color: #1e40af;
 }
 
-/* Dokumenten-Katalog Explorer (/admin/settings?tab=documentation) */
+/* Dokumenten-Katalog Explorer & Vollansicht (/admin/documentation) */
 .doc-explorer-container {
     display: flex;
     gap: 1.25rem;
     align-items: flex-start;
 }
 
+.doc-explorer-container.doc-explorer-viewport {
+    height: 100%;
+    min-height: 0;
+    flex: 1 1 0%;
+    align-items: stretch;
+}
+
 .doc-explorer-sidebar {
     width: 320px;
     flex-shrink: 0;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
     padding: 1rem;
     max-height: 850px;
     display: flex;
     flex-direction: column;
 }
 
+.doc-explorer-viewport .doc-explorer-sidebar {
+    height: 100%;
+    max-height: 100%;
+}
+
+.doc-explorer-sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.6rem;
+    flex-shrink: 0;
+}
+
+.doc-explorer-sidebar-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.doc-explorer-search {
+    font-size: 0.82rem;
+    padding: 0.35rem 0.6rem;
+    margin-bottom: 0.5rem;
+    flex-shrink: 0;
+}
+
 .doc-explorer-list {
     overflow-y: auto;
-    flex: 1;
+    flex: 1 1 0%;
+    min-height: 0;
     margin-top: 0.25rem;
     padding-right: 0.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.doc-explorer-list:hover {
+    scrollbar-color: rgba(100, 116, 139, 0.65) transparent;
 }
 
 .doc-category-title {
@@ -2155,7 +2195,7 @@ details.card-collapsible[open] .collapse-chevron {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #64748b;
+    color: var(--text-muted);
     margin: 1rem 0 0.4rem 0.25rem;
 }
 
@@ -2167,7 +2207,7 @@ details.card-collapsible[open] .collapse-chevron {
     display: block;
     padding: 0.45rem 0.65rem;
     border-radius: 5px;
-    color: #1e293b;
+    color: var(--text-main);
     text-decoration: none;
     font-size: 0.85rem;
     margin-bottom: 0.2rem;
@@ -2176,15 +2216,15 @@ details.card-collapsible[open] .collapse-chevron {
 }
 
 .doc-item-link:hover {
-    background: #f1f5f9;
-    color: #0f172a;
+    background: var(--bg-body);
+    color: var(--text-main);
 }
 
 .doc-item-link.active {
     background: #eff6ff;
-    color: #1d4ed8;
+    color: var(--primary-hover);
     font-weight: 600;
-    border-left-color: #2563eb;
+    border-left-color: var(--primary);
 }
 
 .doc-item-title {
@@ -2199,21 +2239,91 @@ details.card-collapsible[open] .collapse-chevron {
     display: flex;
     justify-content: space-between;
     font-size: 0.72rem;
-    color: #64748b;
+    color: var(--text-muted);
     margin-top: 0.15rem;
 }
 
 .doc-viewer-wrapper {
-    flex: 1;
+    flex: 1 1 0%;
     min-width: 0;
+}
+
+.doc-explorer-viewport .doc-viewer-wrapper {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.doc-viewer-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.doc-viewer-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
+.doc-viewer-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 1.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.doc-viewer-scroll:hover {
+    scrollbar-color: rgba(100, 116, 139, 0.65) transparent;
+}
+
+.doc-viewer-content {
+    font-size: 1.02rem;
+    color: #2d3748;
+    line-height: 1.7;
+    padding: 0;
+}
+
+.doc-viewer-footer {
+    border-top: 1px solid var(--border-color);
+    padding-top: 1.5rem;
+    margin-top: 2.5rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
 }
 
 @media (max-width: 992px) {
     .doc-explorer-container {
         flex-direction: column;
     }
+    .doc-explorer-container.doc-explorer-viewport {
+        height: auto;
+    }
     .doc-explorer-sidebar {
         width: 100%;
         max-height: 350px;
+    }
+    .doc-viewer-card {
+        height: auto;
+        overflow: visible;
+    }
+    .doc-viewer-scroll {
+        overflow: visible;
+        height: auto;
     }
 }
