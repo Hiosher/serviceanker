@@ -668,3 +668,77 @@ body {
 .text-muted { color: var(--text-muted); }
 .text-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; }
 .text-center { text-align: center; }
+
+/* Global Print Stylesheet: Re-enables document flow across multiple pages */
+@media print {
+    @page {
+        size: auto;
+        margin: 15mm;
+    }
+
+    html,
+    body,
+    body.layout-app {
+        height: auto !important;
+        min-height: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        display: block !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+    }
+
+    .app-sidebar,
+    .sidebar,
+    .sidebar-backdrop,
+    .app-topbar,
+    #global-maintenance-banner,
+    .no-print,
+    .btn,
+    button.btn {
+        display: none !important;
+    }
+
+    .app-main {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+    }
+
+    .app-scroll-area {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+    }
+
+    .app-content {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+}

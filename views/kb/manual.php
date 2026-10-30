@@ -57,7 +57,7 @@ $canViewAdminManual = \App\Core\Session::hasPermission('system.settings') || \Ap
 .markdown-body table th { background: #edf2f7; font-weight: 600; }
 @media print {
     body { background: #fff !important; }
-    .sidebar, .navbar, .btn, .mb-4 { display: none !important; }
+    .app-sidebar, .sidebar, .sidebar-backdrop, .navbar, .app-topbar, #global-maintenance-banner, .btn, .mb-4, .no-print { display: none !important; }
     .card { border: none !important; box-shadow: none !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
 }
 </style>

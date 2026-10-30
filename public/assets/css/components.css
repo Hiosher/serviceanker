@@ -2327,3 +2327,45 @@ details.card-collapsible[open] .collapse-chevron {
         height: auto;
     }
 }
+
+@media print {
+    .doc-explorer-sidebar {
+        display: none !important;
+    }
+    .doc-explorer-container,
+    .doc-explorer-container.doc-explorer-viewport,
+    .doc-viewer-wrapper,
+    .doc-explorer-viewport .doc-viewer-wrapper {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    .doc-viewer-card {
+        display: block !important;
+        border: none !important;
+        box-shadow: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        background: transparent !important;
+    }
+    .doc-viewer-scroll {
+        display: block !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+}

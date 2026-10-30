@@ -116,7 +116,7 @@ function filterDocCatalog(query) {
 </script>
 
 <style>
-@media (min-width: 993px) {
+@media screen and (min-width: 993px) {
     .app-scroll-area {
         overflow-y: hidden !important;
         display: flex;
@@ -134,13 +134,204 @@ function filterDocCatalog(query) {
 }
 
 @media print {
-    body { background: #fff !important; }
-    .sidebar, .navbar, .app-topbar, .btn, .mb-4, .doc-explorer-sidebar { display: none !important; }
-    .app-scroll-area { overflow: visible !important; height: auto !important; display: block !important; }
-    .app-content { padding: 0 !important; height: auto !important; display: block !important; }
-    .doc-explorer-container { display: block !important; height: auto !important; }
-    .doc-viewer-wrapper { width: 100% !important; height: auto !important; display: block !important; }
-    .doc-viewer-card { border: none !important; box-shadow: none !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
-    .doc-viewer-scroll { overflow: visible !important; height: auto !important; padding: 0 !important; }
+    @page {
+        size: auto;
+        margin: 15mm;
+    }
+
+    html,
+    body,
+    body.layout-app {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        height: auto !important;
+        min-height: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        display: block !important;
+    }
+
+    .app-sidebar,
+    .sidebar,
+    .sidebar-backdrop,
+    .navbar,
+    .app-topbar,
+    #global-maintenance-banner,
+    .btn,
+    .mb-4,
+    .doc-explorer-sidebar,
+    .no-print,
+    .doc-viewer-footer button,
+    .heading-anchor {
+        display: none !important;
+    }
+
+    .app-main {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+    }
+
+    .app-scroll-area {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+    }
+
+    .app-content {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .doc-explorer-container,
+    .doc-explorer-container.doc-explorer-viewport {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+    .doc-viewer-wrapper,
+    .doc-explorer-viewport .doc-viewer-wrapper {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .doc-viewer-card {
+        border: none !important;
+        box-shadow: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        display: block !important;
+        background: transparent !important;
+    }
+
+    .doc-viewer-header {
+        border-bottom: 2px solid #cbd5e1 !important;
+        padding: 0 0 1rem 0 !important;
+        margin-bottom: 1.5rem !important;
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: flex-start !important;
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+
+    .doc-viewer-scroll {
+        display: block !important;
+        overflow: visible !important;
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .doc-viewer-content {
+        display: block !important;
+        overflow: visible !important;
+        height: auto !important;
+        padding: 0 !important;
+    }
+
+    .markdown-body {
+        font-size: 10pt !important;
+        line-height: 1.5 !important;
+        color: #0f172a !important;
+    }
+
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3,
+    .markdown-body h4 {
+        page-break-after: avoid;
+        break-after: avoid;
+        color: #0f172a !important;
+    }
+
+    .markdown-body table,
+    .markdown-body pre,
+    .markdown-body .code-block-wrapper,
+    .markdown-body .alert,
+    .markdown-body blockquote {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .markdown-body .table-responsive {
+        overflow: visible !important;
+    }
+
+    .markdown-body table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+
+    .markdown-body table th,
+    .markdown-body table td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 0.35rem 0.5rem !important;
+        font-size: 8.5pt !important;
+    }
+
+    .markdown-body pre {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border: 1px solid #e2e8f0 !important;
+        overflow: visible !important;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+        font-size: 8.5pt !important;
+    }
+
+    .doc-viewer-footer {
+        border-top: 1px solid #cbd5e1 !important;
+        padding-top: 1rem !important;
+        margin-top: 2rem !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
 }
 </style>
