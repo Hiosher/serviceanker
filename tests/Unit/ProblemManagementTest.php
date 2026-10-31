@@ -886,5 +886,11 @@ final class ProblemManagementTest
         $this->assertFalse(str_contains($query, 'cmdb_items'), 'cmdb_items table must not be queried');
         $this->assertTrue(str_contains($query, 'configuration_items'), 'configuration_items must be joined');
         $this->assertSame([], $assets);
+
+        $incidents = $repo->getLinkedIncidents(42);
+        $incidentQuery = end($mockPdo->preparedQueries);
+        $this->assertFalse(str_contains($incidentQuery, 'requester_user_id'), 'requester_user_id column must not be queried');
+        $this->assertTrue(str_contains($incidentQuery, 't.requester_id'), 't.requester_id must be joined');
+        $this->assertSame([], $incidents);
     }
 }

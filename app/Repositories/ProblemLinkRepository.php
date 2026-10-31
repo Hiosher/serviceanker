@@ -101,7 +101,7 @@ class ProblemLinkRepository
                    CONCAT(u_link.first_name, ' ', u_link.last_name) AS linked_by_name
             FROM `problem_incident_links` pil
             INNER JOIN `tickets` t ON t.id = pil.incident_id
-            LEFT JOIN `users` u_req ON u_req.id = t.requester_user_id
+            LEFT JOIN `users` u_req ON u_req.id = t.requester_id
             LEFT JOIN `users` u_link ON u_link.id = pil.linked_by_user_id
             WHERE pil.`problem_id` = :problem_id
             ORDER BY pil.`id` DESC
