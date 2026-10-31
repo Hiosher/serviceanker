@@ -33,6 +33,8 @@ use App\Models\User;
  * @var ?TicketEmail $initialInboundEmail
  * @var list<TicketEmail> $threadEmails
  * @var array<int, TicketEmail> $emailsByCommentId
+ * @var list<array<string, mixed>> $cannedResponses
+ * @var list<\App\Models\TicketMacro> $availableMacros
  */
 
 $serviceCenters      = $serviceCenters ?? [];
@@ -43,6 +45,9 @@ $approvals           = $approvals ?? [];
 $initialInboundEmail = $initialInboundEmail ?? null;
 $threadEmails        = $threadEmails ?? [];
 $emailsByCommentId   = $emailsByCommentId ?? [];
+$cannedResponses     = $cannedResponses ?? [];
+$availableMacros     = $availableMacros ?? [];
+$isCannedMacrosModuleEnabled = is_module_enabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS);
 
 $schemaFieldLabels = [];
 if ($catalogItem !== null) {
@@ -782,10 +787,26 @@ if ($catalogItem !== null) {
                     <form id="form-ticket-comment" method="post" action="/tickets/<?= e($ticket->id) ?>/comments" enctype="multipart/form-data" class="form-stack" data-collision-watch="true">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-                        <div class="form-group">
-                            <label for="comment-body">Nachricht</label>
+                        <div class="form-group" style="position:relative;">
+                            <div class="flex-between mb-xs" style="align-items:center;">
+                                <label for="comment-body" style="margin:0;">Nachricht</label>
+                                <?php if ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
+                                    <div style="display:flex;align-items:center;gap:0.4rem;">
+                                        <span class="text-muted" style="font-size:0.75rem;">Tipp: <code>/kürzel</code> tippen oder</span>
+                                        <select class="form-control form-control-sm" style="width:auto;max-width:240px;font-size:0.78rem;padding:2px 6px;height:auto;" onchange="insertCannedResponseIntoField(this, 'comment-body')">
+                                            <option value="">+ Textbaustein einfügen...</option>
+                                            <?php foreach ($cannedResponses as $cr): ?>
+                                                <?php $scHint = !empty($cr['shortcut']) ? ' (' . (str_starts_with((string) $cr['shortcut'], '/') ? $cr['shortcut'] : '/' . $cr['shortcut']) . ')' : ''; ?>
+                                                <option value="<?= e($cr['id']) ?>">
+                                                    <?= e($cr['title']) ?><?= e($scHint) ?> [<?= e($cr['category']) ?>]
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
-                                      placeholder="Ihre Nachricht..."></textarea>
+                                      placeholder="Ihre Nachricht...<?= ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? ' (Tipp: / tippen für Textbausteine)' : '' ?>"></textarea>
                         </div>
 
                         <div class="grid-two-col">
@@ -881,11 +902,22 @@ if ($catalogItem !== null) {
                                        value="[<?= e($ticket->ticketNumber) ?>] <?= e($ticket->title) ?>" required>
                             </div>
 
-                            <!-- E-Mail-Body & F-028 KI-Antwortvorschlag -->
-                            <div class="form-group">
-                                <div class="flex-between mb-xs" style="align-items: center;">
+                            <!-- E-Mail-Body & F-028 KI-Antwortvorschlag & F-032 Textbausteine -->
+                            <div class="form-group" style="position:relative;">
+                                <div class="flex-between mb-xs" style="align-items: center; flex-wrap: wrap; gap: 0.4rem;">
                                     <label for="email-body" style="margin:0;">Nachricht *</label>
-                                    <div style="display: flex; gap: 0.4rem; align-items: center;">
+                                    <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+                                        <?php if ($isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
+                                            <select class="form-control form-control-sm" style="width:auto;max-width:220px;font-size:0.78rem;padding:2px 6px;height:auto;" onchange="insertCannedResponseIntoField(this, 'email-body')">
+                                                <option value="">+ Textbaustein einfügen...</option>
+                                                <?php foreach ($cannedResponses as $cr): ?>
+                                                    <?php $scHintEmail = !empty($cr['shortcut']) ? ' (' . (str_starts_with((string) $cr['shortcut'], '/') ? $cr['shortcut'] : '/' . $cr['shortcut']) . ')' : ''; ?>
+                                                    <option value="<?= e($cr['id']) ?>">
+                                                        <?= e($cr['title']) ?><?= e($scHintEmail) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        <?php endif; ?>
                                         <select id="ai-reply-preset" class="form-control form-control-sm" style="font-size: 0.78rem; padding: 2px 6px; height: auto;">
                                             <option value="solution">Lösung / Problemlösung</option>
                                             <option value="inquiry">Rückfrage nach Details</option>
@@ -1792,14 +1824,15 @@ if ($catalogItem !== null) {
         </aside>
     </div>
 
-    <!-- Fixe Aktions-Fußzeile (Sticky Action Bar - F-023) -->
+    <!-- Fixe Aktions-Fußzeile (Sticky Action Bar - F-023 & F-032 1-Klick-Makros) -->
     <?php
     $canChangeStatus = !$currentRole->isReadOnly() && $allowedNextStatuses !== [];
     $canAssign = $currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.assign');
     $canTransferSc = $currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
+    $canExecuteMacro = $currentRole->isStaff() && $isCannedMacrosModuleEnabled && \App\Core\Session::hasPermission('macro.use') && !empty($availableMacros);
     $currentUserId = (int) (\App\Core\Session::get('user_id') ?? (\App\Core\Session::get('user')['id'] ?? 0));
     ?>
-    <?php if ($canChangeStatus || $canAssign || $canTransferSc): ?>
+    <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro): ?>
         <div class="ticket-sticky-footer-wrap" id="ticket-action-bar-wrap">
             <!-- Ausklappbarer Drawer für erweiterte Eingaben (Lösungstext, Begründung, Service-Center) -->
             <div class="ticket-sticky-footer-drawer" id="ticket-action-drawer">
@@ -1966,6 +1999,27 @@ if ($catalogItem !== null) {
                             <?= svg_icon('corner-up-right') ?> Center wechseln ▾
                         </button>
                     <?php endif; ?>
+
+                    <?php if ($canExecuteMacro): ?>
+                        <div class="ticket-sticky-divider"></div>
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="ticket-sticky-actions-group" onsubmit="return confirm('Gewähltes Makro jetzt für dieses Ticket ausführen?');">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <div class="ticket-sticky-label" title="1-Klick-Aktions-Makro ausführen (F-032)">
+                                <?= svg_icon('zap') ?> Makro:
+                            </div>
+                            <select name="macro_id" id="sticky-macro-select" class="form-control form-control-sm" required style="width:auto;min-width:170px;">
+                                <option value="">– Makro wählen –</option>
+                                <?php foreach ($availableMacros as $macroItem): ?>
+                                    <option value="<?= e($macroItem->id) ?>" title="<?= e($macroItem->description ?? '') ?>">
+                                        <?= e($macroItem->name) ?> (<?= count($macroItem->actions) ?> Schritte)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-outline btn-sm">
+                                Makro ausführen
+                            </button>
+                        </form>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -2014,3 +2068,109 @@ if ($catalogItem !== null) {
 </div>
 
 <script src="/assets/js/ticket-ai-assistant.js"></script>
+<?php if ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
+<script>
+(function () {
+    const cannedResponsesData = <?= json_encode($cannedResponses, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+
+    window.insertCannedResponseIntoField = function (selectEl, targetTextareaId) {
+        const selectedId = parseInt(selectEl.value || '0', 10);
+        selectEl.value = '';
+        if (!selectedId) return;
+
+        const item = cannedResponsesData.find(function (cr) { return parseInt(cr.id, 10) === selectedId; });
+        if (!item) return;
+
+        const textarea = document.getElementById(targetTextareaId);
+        if (!textarea) return;
+
+        const textToInsert = String(item.interpolated_content || item.content || '');
+        const start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : textarea.value.length;
+        const end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : textarea.value.length;
+        const before = textarea.value.substring(0, start);
+        const after = textarea.value.substring(end);
+        const prefix = (before.length > 0 && !before.endsWith('\n') && !before.endsWith(' ')) ? '\n\n' : '';
+        textarea.value = before + prefix + textToInsert + after;
+        textarea.focus();
+        const cursor = (before + prefix + textToInsert).length;
+        textarea.setSelectionRange(cursor, cursor);
+    };
+
+    function attachSlashCommandAutocomplete(textareaId) {
+        const textarea = document.getElementById(textareaId);
+        if (!textarea || !textarea.parentElement) return;
+
+        const popup = document.createElement('div');
+        popup.className = 'card';
+        popup.style.cssText = 'display:none;position:absolute;left:0;right:0;bottom:100%;margin-bottom:4px;max-height:220px;overflow-y:auto;z-index:1000;padding:0.25rem;box-shadow:0 8px 20px rgba(0,0,0,0.15);border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#fff);';
+        textarea.parentElement.appendChild(popup);
+
+        textarea.addEventListener('input', function () {
+            const cursorPos = textarea.selectionStart || 0;
+            const textBeforeCursor = textarea.value.substring(0, cursorPos);
+            const match = textBeforeCursor.match(/(?:^|\s)\/([a-zA-Z0-9_-]*)$/);
+
+            if (!match) {
+                popup.style.display = 'none';
+                return;
+            }
+
+            const query = (match[1] || '').toLowerCase();
+            const matches = cannedResponsesData.filter(function (cr) {
+                return String(cr.shortcut || '').toLowerCase().indexOf(query) !== -1 ||
+                       String(cr.title || '').toLowerCase().indexOf(query) !== -1;
+            }).slice(0, 8);
+
+            if (matches.length === 0) {
+                popup.style.display = 'none';
+                return;
+            }
+
+            popup.innerHTML = '';
+            matches.forEach(function (cr) {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:0.4rem 0.6rem;border:none;background:transparent;cursor:pointer;font-size:0.82rem;border-radius:4px;';
+                row.onmouseenter = function () { row.style.background = 'var(--bg-subtle,#f1f5f9)'; };
+                row.onmouseleave = function () { row.style.background = 'transparent'; };
+
+                const leftSpan = document.createElement('span');
+                const normalizedShortcut = String(cr.shortcut || '').replace(/^\/+/, '');
+                leftSpan.innerHTML = (normalizedShortcut ? '<strong>/' + normalizedShortcut.replace(/</g, '&lt;') + '</strong> &ndash; ' : '') + String(cr.title || '').replace(/</g, '&lt;');
+                const rightSpan = document.createElement('span');
+                rightSpan.className = 'badge badge-neutral';
+                rightSpan.style.fontSize = '0.7rem';
+                rightSpan.textContent = String(cr.category || 'Allgemein');
+
+                row.appendChild(leftSpan);
+                row.appendChild(rightSpan);
+
+                row.addEventListener('mousedown', function (ev) {
+                    ev.preventDefault();
+                    const slashIndex = textBeforeCursor.lastIndexOf('/' + match[1]);
+                    const beforeSlash = textarea.value.substring(0, slashIndex);
+                    const afterCursor = textarea.value.substring(cursorPos);
+                    const replacement = String(cr.interpolated_content || cr.content || '');
+                    textarea.value = beforeSlash + replacement + afterCursor;
+                    popup.style.display = 'none';
+                    textarea.focus();
+                    const newPos = (beforeSlash + replacement).length;
+                    textarea.setSelectionRange(newPos, newPos);
+                });
+
+                popup.appendChild(row);
+            });
+
+            popup.style.display = 'block';
+        });
+
+        textarea.addEventListener('blur', function () {
+            setTimeout(function () { popup.style.display = 'none'; }, 150);
+        });
+    }
+
+    attachSlashCommandAutocomplete('comment-body');
+    attachSlashCommandAutocomplete('email-body');
+})();
+</script>
+<?php endif; ?>

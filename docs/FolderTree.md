@@ -27,6 +27,7 @@ serviceanker/                       # Repository-Root
 │   │   └── routes.php                      # Zentrale Definition aller HTTP- & API-Routen
 │   ├── Controllers/                        # Controller (Request-Handling, Service-Aufrufe, HTML/JSON)
 │   │   ├── Admin/                          # Admin-spezifische Controller für Systemverwaltung
+│   │   │   ├── CannedResponseAdminController.php
 │   │   │   ├── CmdbApiKeyController.php
 │   │   │   ├── CmdbTemplateController.php
 │   │   │   ├── CsatController.php
@@ -34,6 +35,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── GdprController.php
 │   │   │   ├── LdapController.php
 │   │   │   ├── LlmController.php
+│   │   │   ├── MacroAdminController.php
 │   │   │   ├── MailAccountController.php
 │   │   │   ├── MailAdministrationController.php
 │   │   │   ├── MailMonitorController.php
@@ -56,6 +58,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── KpiController.php
 │   │   │   ├── LdapApiController.php
 │   │   │   ├── LlmApiController.php
+│   │   │   ├── MacroApiController.php
 │   │   │   ├── MailAccountApiController.php
 │   │   │   ├── MailMonitorApiController.php
 │   │   │   ├── MaintenanceModeApiController.php
@@ -185,6 +188,13 @@ serviceanker/                       # Repository-Root
 │   │   ├── LinkMasterTicketDto.php
 │   │   ├── LinkTicketAssetDto.php
 │   │   ├── LoginRequestDto.php
+│   │   ├── Macro/
+│   │   │   ├── CreateCannedResponseDto.php
+│   │   │   ├── CreateTicketMacroDto.php
+│   │   │   ├── ExecuteMacroDto.php
+│   │   │   ├── MacroActionDefinitionDto.php
+│   │   │   ├── UpdateCannedResponseDto.php
+│   │   │   └── UpdateTicketMacroDto.php
 │   │   ├── MailMonitorStatsDto.php
 │   │   ├── MajorIncident/
 │   │   │   ├── AddTimelineEntryDto.php
@@ -305,6 +315,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── LdapEncryption.php
 │   │   ├── LdapSyncStatus.php
 │   │   ├── LlmProvider.php
+│   │   ├── MacroActionType.php
 │   │   ├── MailPostProcessAction.php
 │   │   ├── MailProviderType.php
 │   │   ├── MailQueueStatus.php
@@ -372,6 +383,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AiTaskConfiguration.php
 │   │   ├── AuditLog.php
 │   │   ├── BroadcastSubscriber.php
+│   │   ├── CannedResponse.php
 │   │   ├── ChangeDeploymentType.php
 │   │   ├── ChangeRequestDetail.php
 │   │   ├── CiRelationship.php
@@ -431,6 +443,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketEmail.php
 │   │   ├── TicketFeedback.php
 │   │   ├── TicketLock.php
+│   │   ├── TicketMacro.php
+│   │   ├── TicketMacroAction.php
 │   │   ├── TicketSubtask.php
 │   │   ├── TicketWorkflowStep.php
 │   │   ├── User.php
@@ -440,6 +454,7 @@ serviceanker/                       # Repository-Root
 │   ├── Repositories/                       # PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)
 │   │   ├── AiTaskConfigurationRepository.php
 │   │   ├── AuditLogRepository.php
+│   │   ├── CannedResponseRepository.php
 │   │   ├── ChangeManagementRepository.php
 │   │   ├── CmdbApiKeyRepository.php
 │   │   ├── CmdbRepository.php
@@ -476,6 +491,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── StatusPageRepository.php
 │   │   ├── TicketDeflectionLogRepository.php
 │   │   ├── TicketEmailRepository.php
+│   │   ├── TicketMacroRepository.php
 │   │   ├── TicketRepository.php
 │   │   ├── UserRepository.php
 │   │   ├── WebhookRepository.php
@@ -488,6 +504,7 @@ serviceanker/                       # Repository-Root
 │       ├── AuditLoggerService.php
 │       ├── AuthService.php
 │       ├── BareMetalSetupService.php
+│       ├── CannedResponseService.php
 │       ├── ChangeManagementService.php
 │       ├── CmdbDiscoveryService.php
 │       ├── CmdbService.php
@@ -521,6 +538,7 @@ serviceanker/                       # Repository-Root
 │       ├── Llm/                            # LLM-Clients & KI-Integration (Ollama)
 │       │   └── OllamaClient.php
 │       ├── LlmConfigurationService.php
+│       ├── MacroExecutionService.php
 │       ├── MailAccountService.php
 │       ├── MailAdministrationService.php
 │       ├── MailMonitorService.php
@@ -616,6 +634,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   ├── 040_create_problem_management.sql
 │   │   ├── 041_create_major_incident_management.sql
+│   │   ├── 042_create_canned_responses_and_macros.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -656,7 +675,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 038_integrate_ai_domain_assistants.sql
 │   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   │   ├── 040_create_problem_management.sql
-│   │   │   └── 041_create_major_incident_management.sql
+│   │   │   ├── 041_create_major_incident_management.sql
+│   │   │   └── 042_create_canned_responses_and_macros.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -697,7 +717,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 038_integrate_ai_domain_assistants.sql
 │   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   │   ├── 040_create_problem_management.sql
-│   │   │   └── 041_create_major_incident_management.sql
+│   │   │   ├── 041_create_major_incident_management.sql
+│   │   │   └── 042_create_canned_responses_and_macros.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -738,7 +759,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 038_integrate_ai_domain_assistants.sql
 │   │       ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │       ├── 040_create_problem_management.sql
-│   │       └── 041_create_major_incident_management.sql
+│   │       ├── 041_create_major_incident_management.sql
+│   │       └── 042_create_canned_responses_and_macros.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -848,6 +870,7 @@ serviceanker/                       # Repository-Root
 │       ├── AiDomainIntegrationAndAssistantsTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
+│       ├── CannedResponsesAndMacrosTest.php
 │       ├── CmdbAssetTrackingAndDiscoveryTest.php
 │       ├── CmdbPositionResponsibilitiesAndEditTest.php
 │       ├── CmdbTypeTemplatesTest.php
@@ -899,6 +922,8 @@ serviceanker/                       # Repository-Root
 │       └── WebhookEventAutomationTest.php
 └── views/                                  # Serverseitige HTML-Templates (PHP Views)
     ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
+    │   ├── canned_responses/
+    │   │   └── index.php
     │   ├── change_deployment_types/
     │   │   └── index.php
     │   ├── cmdb_api_keys.php
@@ -910,6 +935,8 @@ serviceanker/                       # Repository-Root
     │   ├── gdpr.php
     │   ├── ldap.php
     │   ├── llm/
+    │   │   └── index.php
+    │   ├── macros/
     │   │   └── index.php
     │   ├── mail/
     │   │   ├── center_profiles.php

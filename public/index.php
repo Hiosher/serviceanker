@@ -18,9 +18,10 @@ use App\Middleware\RevisorReadOnlyMiddleware;
 
 define('BASE_PATH', dirname(__DIR__));
 
-// 1. Autoloader & Umgebungsvariablen initialisieren
+// 1. Autoloader, View-Helper & Umgebungsvariablen initialisieren
 require_once BASE_PATH . '/app/Core/Autoloader.php';
 Autoloader::register(BASE_PATH);
+require_once BASE_PATH . '/app/Core/View.php';
 
 Env::load(BASE_PATH . '/.env');
 

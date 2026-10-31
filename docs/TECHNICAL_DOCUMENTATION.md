@@ -291,6 +291,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `039_add_is_sla_enabled_to_service_catalog_items.sql` | Optionale Deaktivierung von Fristen (SLA) auf Vorlagen-Ebene (`is_sla_enabled` an `service_catalog_items` und `is_sla_exempt` an `tickets`) |
 | `040_create_problem_management.sql` | Tabellen `problems`, `problem_incident_links`, `problem_asset_links`, System-Einstellung `module.problem_management.enabled` sowie RBAC-Rechte (`problem.view`, `problem.create`, `problem.update`, `problem.delete`, `problem.resolve`) |
 | `041_create_major_incident_management.sql` | Tabellen `major_incidents`, `major_incident_responders`, `major_incident_timeline`, System-Einstellung `module.major_incidents.enabled` sowie RBAC-Rechte (`major_incident.view`, `major_incident.declare`, `major_incident.contribute`, `major_incident.broadcast`, `major_incident.manage`, `major_incident.close`) |
+| `042_create_canned_responses_and_macros.sql` | Tabellen `canned_responses`, `ticket_macros`, `ticket_macro_actions`, System-Einstellung `module.canned_responses_macros.enabled`, RBAC-Rechte (`canned_response.view`, `canned_response.use`, `canned_response.manage`, `macro.view`, `macro.use`, `macro.manage`) sowie initiales Seeding von Standard-Textbausteinen und 1-Klick-Makros |
 
 ---
 
@@ -388,6 +389,13 @@ Das Major Incident Management (`App\Services\MajorIncidentService`, `App\Control
 * **Multichannel-Stakeholder-Broadcast:** Taktung (15/30/60 Minuten) für Statusberichte mit automatischer Kopplung an die Status-Page (`StatusPageService`) und Webhooks an Krisen-Kanäle (`WebhookQueueService`).
 * **Post-Incident Review (PIR):** Strukturierte Nachbereitung (`/major-incidents/{id}/pir`) mit automatischer MTTR- und Mitigationszeit-Berechnung, chronologischem Ablaufprotokoll und revisionssicherem Druck-/PDF-Export.
 * **Modul-Governance:** Optionales Modul (`SystemModule::MAJOR_INCIDENTS`), konfigurierbar über Vier-Augen-Prinzip (`module.major_incidents.enabled`) und `.env` (`MODULE_MAJOR_INCIDENTS_ENABLED`).
+
+### 6.13 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (F-032)
+Das Modul für Textbausteine und Aktions-Makros (`App\Services\CannedResponseService`, `App\Services\MacroExecutionService`, `App\Controllers\Admin\CannedResponseAdminController`, `App\Controllers\Admin\MacroAdminController`, `App\Controllers\Api\MacroApiController`) beschleunigt wiederkehrende Kommunikations- und Bearbeitungsschritte im Service Desk:
+* **Textbausteine (`canned_responses`):** Globale oder Service-Center-spezifische Antwort- und Kommentarvorlagen mit optionalem Slash-Befehl (z. B. `/pwdreset`, `/asklogs`) und dynamischer Platzhalter-Interpolation (`{{requester.name}}`, `{{requester.first_name}}`, `{{ticket.number}}`, `{{ticket.title}}`, `{{agent.name}}`, `{{date.today}}`). Die `PlaceholderEngine` in `CannedResponseService::interpolate()` arbeitet in einem einzigen Durchgang (Single-Pass, kein rekursives Nachauflösen) und bereinigt alle eingesetzten Werte gegen HTML-/Script-Injektionen.
+* **1-Klick-Aktions-Makros (`ticket_macros`, `ticket_macro_actions`):** Konfigurierbare, geordnete Aktionsketten auf Basis des Backed Enums `App\Enums\MacroActionType` (`set_status`, `assign_user`, `set_priority`, `add_comment`, `send_email`, `transfer_service_center`).
+* **Atomare Transaktionsausführung:** `MacroExecutionService::executeMacro()` führt sämtliche Schritte eines Makros in einer einzigen Datenbanktransaktion (`PDO::beginTransaction()`) aus, prüft Statuswechsel strikt gegen die `TicketStateMachine`, reiht ausgehende E-Mails transaktionssicher ein und protokolliert die Gesamtausführung in einem aggregierten `audit_logs`-Eintrag (`action = 'macro_executed'`). Schlägt ein beliebiger Einzelschritt fehl, erfolgt ein vollständiger Rollback aller vorherigen Schritte.
+* **Modul-Governance:** Optionales Systemmodul (`SystemModule::CANNED_RESPONSES_MACROS`), steuerbar über das Vier-Augen-Prinzip (`module.canned_responses_macros.enabled`) und `.env` (`MODULE_CANNED_RESPONSES_MACROS_ENABLED`).
 
 ---
 
@@ -542,6 +550,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **MODULE_STATUS_PAGE_ENABLED** | bool | `true` | Fester Feature-Toggle für Service-Statusseite & Incident-Broadcasts. |
 | **MODULE_PROBLEM_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für das Problem Management Modul (RCA, Known Errors, Workarounds; übersteuert Admin-DB). |
 | **MODULE_MAJOR_INCIDENTS_ENABLED** | bool | `true` | Fester Feature-Toggle für Major Incident Management & Live-War-Room (übersteuert Admin-DB). |
+| **MODULE_CANNED_RESPONSES_MACROS_ENABLED** | bool | `true` | Fester Feature-Toggle für Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (übersteuert Admin-DB). |
 
 ---
 
@@ -558,6 +567,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `AuditLoggerService` | Transaktionssicheres Schreiben des revisionssicheren Audit-Trails | `AuditLogRepository`, `AuditLog` |
 | `AuthService` | Benutzerauthentifizierung, Session-Init & Brute-Force-Schutz | `UserRepository`, `User` |
 | `BareMetalSetupService` | Pre-Flight-Prüfung, .env-Setup & Konfigurations-Generatoren für Bare-Metal (Apache/Nginx/Systemd) | `BareMetalPreFlightResultDto`, `storage/install/` |
+| `CannedResponseService` | Verwaltung wiederverwendbarer Textbausteine (Canned Responses), Shortcut-Validierung & XSS-sichere Single-Pass Platzhalter-Interpolation (`PlaceholderEngine`, F-032) | `CannedResponseRepository`, `ServiceCenterRepository`, `UserRepository`, `AuditLoggerService` |
 | `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `Change` |
 | `CmdbDiscoveryService` | Auto-Discovery-Ingest für Hardwarescans & Netzwerk-Agenten | `CmdbApiKeyRepository`, `CmdbRepository` |
 | `CmdbService` | CI-Inventar, Beziehungen, Lebenszyklen & Verantwortlichkeiten | `CmdbRepository`, `CmdbTypeTemplateRepository` |
@@ -581,6 +591,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MailAccountService` | Konfiguration & Statusprüfung eingehender Postfächer | `MailAccountRepository` |
 | `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository` |
 | `MailMonitorService` | Überwachung von Ingest-Fehlern, Queue-Status & Logs | `MailMonitorRepository` |
+| `MacroExecutionService` | Verwaltung und atomare Transaktionsausführung mehrstufiger 1-Klick-Aktions-Makros auf Tickets inkl. `TicketStateMachine`-Prüfung und aggregiertem Audit-Logging (`macro_executed`, F-032) | `TicketMacroRepository`, `CannedResponseService`, `TicketRepository`, `UserRepository`, `TicketStateMachine`, `PriorityMatrixService`, `SlaCalculatorService`, `AuditLoggerService` |
 | `MajorIncidentService` | ITIL v4 Major Incident Management (Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcasts, War-Room-Koordination, PIR-Generierung) | `MajorIncidentRepository`, `MajorIncidentTimelineRepository`, `TicketRepository`, `StatusPageService`, `WebhookQueueService`, `AuditLogRepository` |
 | `ModuleManagementService` | Modulare Architektur, Feature-Toggles & 4-Augen-Freigabe | `ModuleRepository`, `system_settings` |
 | `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |

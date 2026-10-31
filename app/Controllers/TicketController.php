@@ -64,6 +64,9 @@ final readonly class TicketController
         private ?ChangeManagementService $changeManagementService = null,
         private ?\App\Services\ProblemService $problemService = null,
         private ?\App\Services\MajorIncidentService $majorIncidentService = null,
+        private ?\App\Services\CannedResponseService $cannedResponseService = null,
+        private ?\App\Services\MacroExecutionService $macroExecutionService = null,
+        private ?\App\Repositories\UserRepository $userRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -444,6 +447,33 @@ final readonly class TicketController
             ? $this->majorIncidentService->findByTicketId($ticketId)
             : null;
 
+        $cannedResponsesPayload = [];
+        $availableMacros = [];
+        $isCannedMacrosEnabled = $this->cannedResponseService !== null
+            ? $this->cannedResponseService->isModuleEnabled()
+            : ($this->macroExecutionService !== null
+                ? $this->macroExecutionService->isModuleEnabled()
+                : (new \App\Services\ModuleManagementService())->isEnabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS));
+
+        if ($role->isStaff() && $isCannedMacrosEnabled) {
+            try {
+                $viewerUser = ($userId > 0 && $this->userRepository !== null) ? $this->userRepository->findById($userId) : null;
+                if ($this->cannedResponseService !== null) {
+                    $rawCanned = $this->cannedResponseService->listActiveForServiceCenter($details['ticket']->serviceCenterId);
+                    foreach ($rawCanned as $cr) {
+                        $interpolated = $this->cannedResponseService->interpolate($cr->content, $details['ticket'], $viewerUser);
+                        $cannedResponsesPayload[] = $cr->toArray($interpolated);
+                    }
+                }
+                if ($this->macroExecutionService !== null) {
+                    $availableMacros = $this->macroExecutionService->listActiveForServiceCenter($details['ticket']->serviceCenterId);
+                }
+            } catch (Throwable) {
+                $cannedResponsesPayload = [];
+                $availableMacros = [];
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'              => $details['ticket'],
@@ -451,6 +481,8 @@ final readonly class TicketController
             'changeDetail'        => $changeDetail,
             'linkedProblem'       => $linkedProblem,
             'majorIncident'       => $majorIncident,
+            'cannedResponses'     => $cannedResponsesPayload,
+            'availableMacros'     => $availableMacros,
             'comments'            => $details['comments'],
             'attachments'         => $details['attachments'],
             'allowedNextStatuses' => $details['allowedNextStatuses'],

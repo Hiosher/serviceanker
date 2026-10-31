@@ -1,0 +1,220 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\Macro\CreateCannedResponseDto;
+use App\DTOs\Macro\UpdateCannedResponseDto;
+use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Repositories\ServiceCenterRepository;
+use App\Services\CannedResponseService;
+use Throwable;
+
+/**
+ * Administrations-Controller für Textbausteine (Canned Responses, F-032).
+ */
+final readonly class CannedResponseAdminController
+{
+    public function __construct(
+        private CannedResponseService $cannedResponseService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        try {
+            $this->cannedResponseService->assertModuleEnabled();
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        }
+
+        $scFilterRaw = $request->input('service_center_id');
+        $serviceCenterId = ($scFilterRaw !== null && is_numeric($scFilterRaw) && (int) $scFilterRaw > 0)
+            ? (int) $scFilterRaw
+            : null;
+        $categoryFilter = $request->input('category') !== null && trim((string) $request->input('category')) !== ''
+            ? trim((string) $request->input('category'))
+            : null;
+        $searchQuery = $request->input('q') !== null && trim((string) $request->input('q')) !== ''
+            ? trim((string) $request->input('q'))
+            : null;
+
+        $editItem = null;
+        $editIdRaw = $request->input('edit');
+        if ($editIdRaw !== null && is_numeric($editIdRaw) && (int) $editIdRaw > 0) {
+            $editItem = $this->cannedResponseService->findById((int) $editIdRaw);
+        }
+
+        $serviceCenters = $this->serviceCenterRepository !== null
+            ? $this->serviceCenterRepository->findAllActive()
+            : [];
+
+        $cannedResponses = $this->cannedResponseService->listAll(
+            serviceCenterId: $serviceCenterId,
+            category:        $categoryFilter,
+            searchQuery:     $searchQuery,
+            onlyActive:      false,
+        );
+
+        View::render('admin/canned_responses/index', [
+            'pageTitle'          => 'Textbausteine (Canned Responses) – ServiceAnker',
+            'cannedResponses'    => $cannedResponses,
+            'categories'         => $this->cannedResponseService->listCategories(),
+            'serviceCenters'     => $serviceCenters,
+            'placeholders'       => $this->cannedResponseService->getSupportedPlaceholders(),
+            'editItem'           => $editItem,
+            'selectedCenterId'   => $serviceCenterId,
+            'selectedCategory'   => $categoryFilter,
+            'searchQuery'        => $searchQuery,
+            'canManage'          => Session::hasPermission('canned_response.manage') || Session::get('role_slug') === 'admin',
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+
+        $scRaw = $request->input('service_center_id');
+        $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
+            ? (int) $scRaw
+            : null;
+
+        $dto = new CreateCannedResponseDto(
+            serviceCenterId: $serviceCenterId,
+            category:        (string) $request->input('category', 'Allgemein'),
+            title:           (string) $request->input('title', ''),
+            shortcut:        $request->input('shortcut') !== null && trim((string) $request->input('shortcut')) !== ''
+                ? trim((string) $request->input('shortcut'))
+                : null,
+            content:         (string) $request->input('content', ''),
+            actorUserId:     $actorUserId,
+            actorRole:       $actorRole,
+            isActive:        (bool) $request->input('is_active', true),
+            ipAddress:       $request->ip(),
+            userAgent:       $request->userAgent(),
+        );
+
+        try {
+            $item = $this->cannedResponseService->createCannedResponse($dto);
+            Session::flash('success', "Textbaustein '{$item->title}' wurde erfolgreich angelegt.");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Anlegen des Textbausteins: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/canned-responses');
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        $itemId      = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+
+        $scRaw = $request->input('service_center_id');
+        $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
+            ? (int) $scRaw
+            : null;
+
+        $dto = new UpdateCannedResponseDto(
+            id:              $itemId,
+            serviceCenterId: $serviceCenterId,
+            category:        (string) $request->input('category', 'Allgemein'),
+            title:           (string) $request->input('title', ''),
+            shortcut:        $request->input('shortcut') !== null && trim((string) $request->input('shortcut')) !== ''
+                ? trim((string) $request->input('shortcut'))
+                : null,
+            content:         (string) $request->input('content', ''),
+            actorUserId:     $actorUserId,
+            actorRole:       $actorRole,
+            isActive:        (bool) $request->input('is_active', true),
+            ipAddress:       $request->ip(),
+            userAgent:       $request->userAgent(),
+        );
+
+        try {
+            $item = $this->cannedResponseService->updateCannedResponse($dto);
+            Session::flash('success', "Textbaustein '{$item->title}' wurde erfolgreich aktualisiert.");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/canned-responses?edit=' . $itemId);
+            return;
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Aktualisieren des Textbausteins: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/canned-responses');
+    }
+
+    public function toggle(Request $request, string $id): void
+    {
+        $itemId      = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        try {
+            $existing = $this->cannedResponseService->requireById($itemId);
+            $newState = $request->input('is_active') !== null
+                ? (bool) $request->input('is_active')
+                : !$existing->isActive;
+
+            $updated = $this->cannedResponseService->toggleCannedResponse(
+                id:          $itemId,
+                isActive:    $newState,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+
+            $statusText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
+            Session::flash('success', "Textbaustein '{$updated->title}' wurde {$statusText}.");
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/canned-responses');
+    }
+
+    public function delete(Request $request, string $id): void
+    {
+        $itemId      = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->cannedResponseService->deleteCannedResponse(
+                id:          $itemId,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            Session::flash('success', 'Textbaustein wurde gelöscht.');
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/canned-responses');
+    }
+}
+

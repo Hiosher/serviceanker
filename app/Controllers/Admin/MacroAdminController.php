@@ -1,0 +1,290 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\Macro\CreateTicketMacroDto;
+use App\DTOs\Macro\MacroActionDefinitionDto;
+use App\DTOs\Macro\UpdateTicketMacroDto;
+use App\Enums\Impact;
+use App\Enums\MacroActionType;
+use App\Enums\TicketStatus;
+use App\Enums\Urgency;
+use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Repositories\ServiceCenterRepository;
+use App\Repositories\UserRepository;
+use App\Services\CannedResponseService;
+use App\Services\MacroExecutionService;
+use Throwable;
+
+/**
+ * Administrations-Controller für 1-Klick-Aktions-Makros und deren Aktionsketten (F-032).
+ */
+final readonly class MacroAdminController
+{
+    public function __construct(
+        private MacroExecutionService $macroExecutionService,
+        private CannedResponseService $cannedResponseService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?UserRepository $userRepository = null,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        try {
+            $this->macroExecutionService->assertModuleEnabled();
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        }
+
+        $scFilterRaw = $request->input('service_center_id');
+        $serviceCenterId = ($scFilterRaw !== null && is_numeric($scFilterRaw) && (int) $scFilterRaw > 0)
+            ? (int) $scFilterRaw
+            : null;
+
+        $editMacro = null;
+        $editIdRaw = $request->input('edit');
+        if ($editIdRaw !== null && is_numeric($editIdRaw) && (int) $editIdRaw > 0) {
+            $editMacro = $this->macroExecutionService->findById((int) $editIdRaw);
+        }
+
+        $serviceCenters = $this->serviceCenterRepository !== null
+            ? $this->serviceCenterRepository->findAllActive()
+            : [];
+        $assignableStaff = $this->userRepository !== null
+            ? $this->userRepository->findAssignableStaff()
+            : [];
+
+        View::render('admin/macros/index', [
+            'pageTitle'        => '1-Klick-Aktions-Makros – ServiceAnker',
+            'macros'           => $this->macroExecutionService->listAll($serviceCenterId, false),
+            'cannedResponses'  => $this->cannedResponseService->listAll(null, null, null, true),
+            'serviceCenters'   => $serviceCenters,
+            'assignableStaff'  => $assignableStaff,
+            'actionTypes'      => MacroActionType::cases(),
+            'statuses'         => TicketStatus::cases(),
+            'impacts'          => Impact::cases(),
+            'urgencies'        => Urgency::cases(),
+            'placeholders'     => $this->cannedResponseService->getSupportedPlaceholders(),
+            'editMacro'        => $editMacro,
+            'selectedCenterId' => $serviceCenterId,
+            'canManage'        => Session::hasPermission('macro.manage') || Session::get('role_slug') === 'admin',
+        ]);
+    }
+
+    public function store(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+
+        $scRaw = $request->input('service_center_id');
+        $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
+            ? (int) $scRaw
+            : null;
+
+        try {
+            $actions = $this->parseActionDefinitionsFromRequest($request);
+            $dto = new CreateTicketMacroDto(
+                serviceCenterId: $serviceCenterId,
+                name:            (string) $request->input('name', ''),
+                description:     $request->input('description') !== null ? (string) $request->input('description') : null,
+                actions:         $actions,
+                actorUserId:     $actorUserId,
+                actorRole:       $actorRole,
+                isActive:        (bool) $request->input('is_active', true),
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent(),
+            );
+
+            $macro = $this->macroExecutionService->createMacro($dto);
+            Session::flash('success', "Aktions-Makro '{$macro->name}' wurde mit " . count($macro->actions) . " Schritten angelegt.");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Anlegen des Makros: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/macros');
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        $macroId     = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $actorRole   = UserRole::tryFrom((string) Session::get('role_slug', 'admin')) ?? UserRole::ADMIN;
+
+        $scRaw = $request->input('service_center_id');
+        $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
+            ? (int) $scRaw
+            : null;
+
+        try {
+            $actions = $this->parseActionDefinitionsFromRequest($request);
+            $dto = new UpdateTicketMacroDto(
+                id:              $macroId,
+                serviceCenterId: $serviceCenterId,
+                name:            (string) $request->input('name', ''),
+                description:     $request->input('description') !== null ? (string) $request->input('description') : null,
+                actions:         $actions,
+                actorUserId:     $actorUserId,
+                actorRole:       $actorRole,
+                isActive:        (bool) $request->input('is_active', true),
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent(),
+            );
+
+            $macro = $this->macroExecutionService->updateMacro($dto);
+            Session::flash('success', "Aktions-Makro '{$macro->name}' wurde erfolgreich aktualisiert.");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/macros?edit=' . $macroId);
+            return;
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Aktualisieren des Makros: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/macros');
+    }
+
+    public function toggle(Request $request, string $id): void
+    {
+        $macroId     = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        try {
+            $existing = $this->macroExecutionService->requireById($macroId);
+            $newState = $request->input('is_active') !== null
+                ? (bool) $request->input('is_active')
+                : !$existing->isActive;
+
+            $updated = $this->macroExecutionService->toggleMacro(
+                id:          $macroId,
+                isActive:    $newState,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+
+            $statusText = $updated->isActive ? 'aktiviert' : 'deaktiviert';
+            Session::flash('success', "Aktions-Makro '{$updated->name}' wurde {$statusText}.");
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/macros');
+    }
+
+    public function delete(Request $request, string $id): void
+    {
+        $macroId     = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->macroExecutionService->deleteMacro(
+                id:          $macroId,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            Session::flash('success', 'Aktions-Makro wurde gelöscht.');
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/macros');
+    }
+
+    /**
+     * Parst die vom Formular gesendeten Aktionsschritte (JSON oder Array-Felder).
+     *
+     * @return list<MacroActionDefinitionDto>
+     */
+    private function parseActionDefinitionsFromRequest(Request $request): array
+    {
+        $actionsJson = $request->input('actions_json');
+        if (is_string($actionsJson) && trim($actionsJson) !== '') {
+            $decoded = json_decode($actionsJson, true);
+            if (is_array($decoded)) {
+                $list = [];
+                foreach ($decoded as $idx => $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+                    $type = MacroActionType::tryFrom((string) ($item['action_type'] ?? $item['type'] ?? ''));
+                    if ($type === null) {
+                        continue;
+                    }
+                    $val = is_array($item['action_value'] ?? null) ? $item['action_value'] : $item;
+                    unset($val['action_type'], $val['type'], $val['sort_order']);
+                    $list[] = new MacroActionDefinitionDto(
+                        actionType:  $type,
+                        actionValue: $val,
+                        sortOrder:   isset($item['sort_order']) ? (int) $item['sort_order'] : (int) $idx,
+                    );
+                }
+                if ($list !== []) {
+                    return $list;
+                }
+            }
+        }
+
+        $rawActions = $request->input('actions', []);
+        if (!is_array($rawActions)) {
+            return [];
+        }
+
+        $definitions = [];
+        foreach (array_values($rawActions) as $idx => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $type = MacroActionType::tryFrom((string) ($row['action_type'] ?? $row['type'] ?? ''));
+            if ($type === null) {
+                continue;
+            }
+
+            $value = is_array($row['action_value'] ?? null) ? $row['action_value'] : $row;
+            unset($value['action_type'], $value['type'], $value['sort_order']);
+
+            if (isset($value['is_internal'])) {
+                $value['is_internal'] = (bool) $value['is_internal'];
+            }
+            if (isset($value['canned_response_id']) && $value['canned_response_id'] !== '') {
+                $value['canned_response_id'] = (int) $value['canned_response_id'];
+            }
+            if (isset($value['service_center_id']) && $value['service_center_id'] !== '') {
+                $value['service_center_id'] = (int) $value['service_center_id'];
+            }
+
+            $definitions[] = new MacroActionDefinitionDto(
+                actionType:  $type,
+                actionValue: $value,
+                sortOrder:   isset($row['sort_order']) ? (int) $row['sort_order'] : $idx,
+            );
+        }
+
+        return $definitions;
+    }
+}
+

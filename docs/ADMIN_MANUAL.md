@@ -37,6 +37,7 @@
    - 5.3 [CMDB CI-Typ-Vorlagen & Attributdefinitionen](#53-cmdb-ci-typ-vorlagen--attributdefinitionen)
    - 5.4 [Deployment-Typen für Change Management](#54-deployment-typen-für-change-management)
    - 5.5 [Standardisiertes ITIL-Ticketnummern-Schema (F-025)](#55-standardisiertes-itil-ticketnummern-schema-f-025)
+   - 5.6 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (F-032)](#56-textbausteine-canned-responses--1-klick-aktions-makros-f-032)
 6. [SLA-Profile, Prioritätsmatrix & Feiertagskalender](#6-sla-profile-prioritätsmatrix--feiertagskalender)
    - 6.1 [Netto-SLA-Profile & Geschäftszeiten (Mo-Fr)](#61-netto-sla-profile--geschäftszeiten-mo-fr)
    - 6.2 [Berechnung der Prioritätsmatrix (Impact × Urgency)](#62-berechnung-der-prioritätsmatrix-impact--urgency)
@@ -138,6 +139,8 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
 | **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
 | **Ticket- & Katalog-Vorlagen** | `/admin/templates` | `TemplateController` | `can:template.manage` |
+| **Textbausteine (Canned Responses)** | `/admin/canned-responses` | `CannedResponseAdminController` | `can:canned_response.manage` / `can:canned_response.view` |
+| **1-Klick-Aktions-Makros** | `/admin/macros` | `MacroAdminController` | `can:macro.manage` / `can:macro.view` |
 | **Ticket-Routing & Dispatching** | `/admin/routing` | `RoutingRuleController` | `can:system.settings` |
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
@@ -387,6 +390,22 @@ Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und 
 * **Problems:** `PRB#YYYY-MM-DD-lfd.Nummer` (z. B. `PRB#2026-10-27-0001`)
 
 Die laufende Nummerierung zählt am selben Kalendertag pro Präfix automatisch hoch (`0001`, `0002` etc.) und wird an jedem neuen Tag automatisch bei `0001` neu begonnen. Die E-Mail-Ingest-Engine (`ImapIngestService`) erkennt eingehende Antworten anhand des Betreff-Tags sowohl im neuen Format als auch bei Alttickets zuverlässig.
+
+### 5.6 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (F-032)
+Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt ServiceAnker zwei eng gekoppelte Automatisierungswerkzeuge bereit:
+* **Modul-Steuerung:** Das Modul `canned_responses_macros` (`SystemModule::CANNED_RESPONSES_MACROS`) kann unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) über das Vier-Augen-Prinzip oder per `.env` (`MODULE_CANNED_RESPONSES_MACROS_ENABLED=true|false`) aktiviert bzw. deaktiviert werden.
+* **Verwaltung von Textbausteinen (`CannedResponseAdminController`, `/admin/canned-responses`):**
+  * Administratoren pflegen globale sowie Service-Center-spezifische Textbausteine; Teamleiter (`teamlead`) verwalten Vorlagen für ihre zugewiesenen Service-Center.
+  * Jedem Textbaustein können eine Kategorie, ein optionaler Schnellbefehl (z. B. `/pwdreset`, `/asklogs`) und dynamische Platzhalter (`{{requester.name}}`, `{{requester.first_name}}`, `{{ticket.number}}`, `{{ticket.title}}`, `{{agent.name}}`, `{{date.today}}`) zugewiesen werden.
+* **Verwaltung von 1-Klick-Aktions-Makros (`MacroAdminController`, `/admin/macros`):**
+  * Ein Makro bündelt 1..n geordnete Aktionsschritte (`MacroActionType`):
+    1. `set_status`: Ticket-Status ändern (inkl. Prüfung durch `TicketStateMachine` und optionalem Lösungstext).
+    2. `assign_user`: Ticket dem ausführenden Bearbeiter (`current_user`), einem bestimmten Mitarbeiter zuweisen oder Zuweisung aufheben.
+    3. `set_priority`: Auswirkung/Dringlichkeit bzw. Priorität (`P1`–`P4`) anpassen inkl. Netto-SLA-Neuberechnung.
+    4. `add_comment`: Öffentlichen Kommentar oder interne Notiz (Freitext oder verknüpfter Textbaustein mit Platzhalter-Auflösung) einfügen.
+    5. `send_email`: Ausgehende E-Mail mit aufgelösten Platzhaltern an den Melder oder Dritte senden.
+    6. `transfer_service_center`: Ticket an ein anderes Service-Center übergeben.
+  * Alle Schritte eines Makros werden in einer einzigen atomaren Datenbanktransaktion ausgeführt und im Audit-Log als `macro_executed` dokumentiert.
 
 ---
 

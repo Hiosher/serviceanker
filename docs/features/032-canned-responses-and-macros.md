@@ -1,6 +1,6 @@
 # [F-032] Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros für die Ticketbearbeitung
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Incident Management, Service Request Management, Continual Improvement
 * **Verwandte Features:** [`F-001 (Ticket-Vorlagen)`](001-ticket-templates-webgui.md), [`F-013 (Ticket-Mail-Kommunikation)`](013-ticket-email-communication-and-replies.md), [`F-019 (Modulverwaltung)`](019-modular-architecture-and-module-management.md), [`F-022 (Mail-Antworten & Weiterleiten)`](022-ticket-email-reply-and-forward.md), [`F-023 (Ticket-Ergonomie)`](023-ticket-ergonomics-sticky-actions-and-collapsible-sidebar.md)
 
@@ -65,7 +65,7 @@ flowchart TD
 
 ## 4. Datenbank-Design & Migrationen
 
-Geplante Migration: `database/migrations/040_create_canned_responses_and_macros.sql`:
+Migration: `database/migrations/042_create_canned_responses_and_macros.sql`:
 
 ```sql
 -- 1. Tabelle für Textbausteine (Canned Responses)
@@ -144,8 +144,8 @@ CREATE TABLE IF NOT EXISTS `ticket_macro_actions` (
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Modul kann in `/admin/modules` deaktiviert werden; UI-Elemente und Routen werden bei Inaktivität sofort blockiert.
-- [ ] Platzhalter (`{{requester.name}}`, etc.) werden fehlerfrei und ohne HTML-Injections gerendert.
-- [ ] Makro-Ausführungen laufen in einer atomaren Datenbanktransaktion ab (Rollback bei Validierungsfehlern).
-- [ ] Ein `audit_logs`-Eintrag dokumentiert die Ausführung des Makros inklusive aller modifizierten Felder.
-- [ ] Unit- und Integrationstests unter `tests/Unit/CannedResponsesAndMacrosTest.php` sind erfolgreich.
+- [x] Modul kann in `/admin/modules` deaktiviert werden; UI-Elemente und Routen werden bei Inaktivität sofort blockiert.
+- [x] Platzhalter (`{{requester.name}}`, etc.) werden fehlerfrei und ohne HTML-Injections gerendert.
+- [x] Makro-Ausführungen laufen in einer atomaren Datenbanktransaktion ab (Rollback bei Validierungsfehlern).
+- [x] Ein `audit_logs`-Eintrag dokumentiert die Ausführung des Makros inklusive aller modifizierten Felder.
+- [x] Unit- und Integrationstests unter `tests/Unit/CannedResponsesAndMacrosTest.php` sind erfolgreich.

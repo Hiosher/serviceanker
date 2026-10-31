@@ -545,6 +545,15 @@ Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Maj
 * **Präventivmaßnahmen (Action Items):** Geplante Korrekturen (z. B. Monitoring-Schwellenwerte, Redundanzen, Code-Fixes) inklusive Verknüpfung zu Change Requests (RFC) oder Problem-Tickets.
 * **Automatisierter PIR-Bericht:** Unter `/major-incidents/{id}/pir` steht ein druckoptimierter ITIL-Post-Incident-Review mit exakter Zeitachse, MTTR-Metrik, Respondern und Lessons Learned zur Verfügung.
 
+### 7.5 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung (F-032)
+Ist das Modul **Textbausteine & Aktions-Makros** aktiviert, stehen Service-Desk-Bearbeitern in der Ticket-Detailansicht (`TicketController`, `MacroApiController`) zwei ergonomische Schnellwerkzeuge zur Verfügung:
+* **Textbausteine im Kommentar- & E-Mail-Editor einfügen:**
+  * Über das Auswahl-Dropdown **„+ Textbaustein einfügen...“** oberhalb des Kommentar- oder E-Mail-Textfelds oder durch Eingabe eines Schrägstrichs `/` direkt im Textfeld (z. B. `/pwdreset`, `/asklogs`) lässt sich eine passende Antwortvorlage auswählen.
+  * Alle enthaltenen Platzhalter (`{{requester.name}}`, `{{ticket.number}}`, `{{agent.name}}` usw.) werden bereits beim Einfügen automatisch mit den echten Ticket- und Bearbeiterdaten aufgelöst und können vor dem Absenden frei angepasst werden.
+* **1-Klick-Aktions-Makros in der Sticky Action Bar:**
+  * In der fixierten Fußzeile am unteren Bildschirmrand können Bearbeiter im Bereich **Makro** ein vorkonfiguriertes Aktionsbündel auswählen und per Klick auf **„Makro ausführen“** starten (`/tickets/{id}/apply-macro` bzw. `/api/tickets/{id}/apply-macro`).
+  * Das Makro führt alle hinterlegten Schritte (z. B. Ticket übernehmen + Status auf *Warten auf Kundenrückmeldung* setzen + Rückfrage-Kommentar/E-Mail absenden) in einem einzigen, untrennbaren Arbeitsschritt aus.
+
 ---
 
 ## 8. CMDB & Asset-Verwaltung im Alltag

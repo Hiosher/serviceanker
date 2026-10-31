@@ -122,6 +122,24 @@ $router->post('/major-incidents/{id}/pir', [MajorIncidentController::class, 'sav
 $router->get('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'timeline'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
 $router->post('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'addTimelineEntry'], [AuthMiddleware::class, 'can:major_incident.contribute', 'module:major_incidents']);
 
+// Feature F-032: Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros
+$router->get('/admin/canned-responses', [\App\Controllers\Admin\CannedResponseAdminController::class, 'index'], [AuthMiddleware::class, 'can:canned_response.view,canned_response.manage', 'module:canned_responses_macros']);
+$router->post('/admin/canned-responses', [\App\Controllers\Admin\CannedResponseAdminController::class, 'store'], [AuthMiddleware::class, 'can:canned_response.manage', 'module:canned_responses_macros']);
+$router->post('/admin/canned-responses/{id}', [\App\Controllers\Admin\CannedResponseAdminController::class, 'update'], [AuthMiddleware::class, 'can:canned_response.manage', 'module:canned_responses_macros']);
+$router->post('/admin/canned-responses/{id}/toggle', [\App\Controllers\Admin\CannedResponseAdminController::class, 'toggle'], [AuthMiddleware::class, 'can:canned_response.manage', 'module:canned_responses_macros']);
+$router->post('/admin/canned-responses/{id}/delete', [\App\Controllers\Admin\CannedResponseAdminController::class, 'delete'], [AuthMiddleware::class, 'can:canned_response.manage', 'module:canned_responses_macros']);
+
+$router->get('/admin/macros', [\App\Controllers\Admin\MacroAdminController::class, 'index'], [AuthMiddleware::class, 'can:macro.view,macro.manage', 'module:canned_responses_macros']);
+$router->post('/admin/macros', [\App\Controllers\Admin\MacroAdminController::class, 'store'], [AuthMiddleware::class, 'can:macro.manage', 'module:canned_responses_macros']);
+$router->post('/admin/macros/{id}', [\App\Controllers\Admin\MacroAdminController::class, 'update'], [AuthMiddleware::class, 'can:macro.manage', 'module:canned_responses_macros']);
+$router->post('/admin/macros/{id}/toggle', [\App\Controllers\Admin\MacroAdminController::class, 'toggle'], [AuthMiddleware::class, 'can:macro.manage', 'module:canned_responses_macros']);
+$router->post('/admin/macros/{id}/delete', [\App\Controllers\Admin\MacroAdminController::class, 'delete'], [AuthMiddleware::class, 'can:macro.manage', 'module:canned_responses_macros']);
+
+$router->get('/api/canned-responses', [\App\Controllers\Api\MacroApiController::class, 'listCannedResponses'], [AuthMiddleware::class, 'can:canned_response.use,canned_response.view,canned_response.manage,ticket.work', 'module:canned_responses_macros']);
+$router->get('/api/macros', [\App\Controllers\Api\MacroApiController::class, 'listMacros'], [AuthMiddleware::class, 'can:macro.use,macro.view,macro.manage,ticket.work', 'module:canned_responses_macros']);
+$router->post('/api/tickets/{id}/apply-macro', [\App\Controllers\Api\MacroApiController::class, 'applyMacro'], [AuthMiddleware::class, 'can:macro.use,macro.manage,ticket.work', 'module:canned_responses_macros']);
+$router->post('/tickets/{id}/apply-macro', [\App\Controllers\Api\MacroApiController::class, 'applyMacro'], [AuthMiddleware::class, 'can:macro.use,macro.manage,ticket.work', 'module:canned_responses_macros']);
+
 // Meilenstein 4: CMDB & Configuration Items
 $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'module:cmdb']);
 $router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);

@@ -11,6 +11,7 @@ $isReportingEnabled = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)
 $isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
 $isProblemEnabled   = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT);
 $isMajorIncidentsEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS);
+$isCannedMacrosEnabled   = is_module_enabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS);
 ?>
 <aside class="app-sidebar" id="app-sidebar">
     <div class="sidebar-brand">
@@ -245,8 +246,8 @@ $isMajorIncidentsEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCI
             </details>
         <?php endif; ?>
 
-        <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
-            <details class="nav-group" data-nav-id="itil-automation">
+        <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage') || ($isCannedMacrosEnabled && (\App\Core\Session::hasPermission('canned_response.view') || \App\Core\Session::hasPermission('canned_response.manage') || \App\Core\Session::hasPermission('macro.view') || \App\Core\Session::hasPermission('macro.manage')))): ?>
+            <details class="nav-group" data-nav-id="itil-automation" <?= (str_starts_with($currentPath, '/admin/canned-responses') || str_starts_with($currentPath, '/admin/macros')) ? 'open' : '' ?>>
                 <summary class="nav-section">
                     <span class="nav-section-title">
                         <span class="nav-section-icon"><?= svg_icon('tool') ?></span>
@@ -266,6 +267,12 @@ $isMajorIncidentsEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCI
                         <?php if ($isChangeEnabled): ?>
                             <a href="/admin/change-deployment-types" class="nav-link <?= str_starts_with($currentPath, '/admin/change-deployment-types') ? 'active' : '' ?>">Ausbringungstypen</a>
                         <?php endif; ?>
+                    <?php endif; ?>
+                    <?php if ($isCannedMacrosEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('canned_response.view') || \App\Core\Session::hasPermission('canned_response.manage'))): ?>
+                        <a href="/admin/canned-responses" class="nav-link <?= str_starts_with($currentPath, '/admin/canned-responses') ? 'active' : '' ?>">Textbausteine</a>
+                    <?php endif; ?>
+                    <?php if ($isCannedMacrosEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('macro.view') || \App\Core\Session::hasPermission('macro.manage'))): ?>
+                        <a href="/admin/macros" class="nav-link <?= str_starts_with($currentPath, '/admin/macros') ? 'active' : '' ?>">Aktions-Makros</a>
                     <?php endif; ?>
                     <?php if ($isCmdbEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings'))): ?>
                         <a href="/admin/cmdb/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/cmdb/templates') ? 'active' : '' ?>">CMDB-Vorlagen</a>

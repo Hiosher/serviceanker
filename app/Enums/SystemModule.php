@@ -15,6 +15,7 @@ enum SystemModule: string
     case AI_ASSISTANT      = 'ai_assistant';
     case PROBLEM_MANAGEMENT = 'problem_management';
     case MAJOR_INCIDENTS    = 'major_incidents';
+    case CANNED_RESPONSES_MACROS = 'canned_responses_macros';
 
     public function label(): string
     {
@@ -29,6 +30,7 @@ enum SystemModule: string
             self::AI_ASSISTANT       => 'Künstliche Intelligenz & LLM-Assistenz',
             self::PROBLEM_MANAGEMENT => 'Problem Management & Ursachenanalyse (RCA)',
             self::MAJOR_INCIDENTS    => 'Major Incident Management & Live-War-Room',
+            self::CANNED_RESPONSES_MACROS => 'Textbausteine & Aktions-Makros',
         };
     }
 
@@ -45,6 +47,7 @@ enum SystemModule: string
             self::AI_ASSISTANT       => 'Task-basierte Sprachmodelle für Suche, Mail-Antworten, Ticket-Zusammenfassungen und Triage.',
             self::PROBLEM_MANAGEMENT => 'Bündelung wiederkehrender Incidents, strukturierte 5-Why-Ursachenanalyse, KEDB-Kopplung und Workaround-Broadcasting.',
             self::MAJOR_INCIDENTS    => 'Krisen-Workflow für Großstörungen (P1), Incident-Swarming, Stakeholder-Broadcasts und sekundengenauer Live-War-Room.',
+            self::CANNED_RESPONSES_MACROS => 'Wiederverwendbare Antwortvorlagen mit dynamischen Platzhaltern (/Shortcut) sowie 1-Klick-Aktionsketten für die Ticketbearbeitung.',
         };
     }
 
@@ -61,6 +64,7 @@ enum SystemModule: string
             self::AI_ASSISTANT       => 'sparkles',
             self::PROBLEM_MANAGEMENT => 'alert-octagon',
             self::MAJOR_INCIDENTS    => 'zap',
+            self::CANNED_RESPONSES_MACROS => 'file-text',
         };
     }
 
