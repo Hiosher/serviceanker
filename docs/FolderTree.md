@@ -252,6 +252,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TestMsGraphConnectionDto.php
 │   │   ├── TicketFilterDto.php
 │   │   ├── TicketHeartbeatDto.php
+│   │   ├── TicketStateMachineConfigDto.php
 │   │   ├── TrackDeflectionEventDto.php
 │   │   ├── TransferTicketServiceCenterDto.php
 │   │   ├── UpdateAiTaskConfigDto.php
@@ -330,6 +331,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ReportType.php
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
+│   │   ├── StateMachineMode.php
 │   │   ├── SystemModule.php
 │   │   ├── TicketStatus.php
 │   │   ├── TicketType.php
@@ -815,6 +817,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 033-major-incident-management-and-war-room.md
 │   │   ├── 034-scim-identity-provisioning-api.md
 │   │   ├── 035-contract-and-license-management-sam.md
+│   │   ├── 036-configurable-ticket-state-machine.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien

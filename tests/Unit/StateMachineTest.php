@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Core\Autoloader;
+use App\DTOs\TicketStateMachineConfigDto;
 use App\Enums\Impact;
 use App\Enums\Priority;
+use App\Enums\StateMachineMode;
 use App\Enums\TicketStatus;
 use App\Enums\Urgency;
 use App\Enums\UserRole;
@@ -47,6 +49,9 @@ final class StateMachineTest
         $this->testRequesterOnlyHasCustomerSpecificTransitions();
         $this->testRevisorAndApproverCannotTransitionTickets();
         $this->testClosedStatusIsTerminal();
+        $this->testCustomFlexibleStateMachineAllowsNewToPendingCustomerForAdmin();
+        $this->testCustomStateMachineOptionalMandatoryFields();
+        $this->testSaveAndResetConfigurationInDatabase();
         $this->testServiceCatalogJsonSchemaValidation();
 
         echo "[OK] StateMachineTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
@@ -157,6 +162,145 @@ final class StateMachineTest
             $this->stateMachine->allowedNextStatuses(TicketStatus::CLOSED, UserRole::ADMIN) === [],
             'CLOSED ist ein finaler ITIL-Status ohne Folgeübergänge'
         );
+    }
+
+    private function testCustomFlexibleStateMachineAllowsNewToPendingCustomerForAdmin(): void
+    {
+        // Im strikten ITIL-Modus ist NEW -> PENDING_CUSTOMER nicht erlaubt
+        $this->assertFalse(
+            $this->stateMachine->canTransition(TicketStatus::NEW, TicketStatus::PENDING_CUSTOMER, UserRole::ADMIN),
+            'Im strikten ITIL-Modus darf NEW -> PENDING_CUSTOMER nicht erlaubt sein'
+        );
+
+        // Im individuellen Modus (Praxis/KMU-Preset) ist NEW -> PENDING_CUSTOMER für Admin und Agent erlaubt
+        $customConfig = new TicketStateMachineConfigDto(
+            mode:                     StateMachineMode::CUSTOM,
+            staffTransitions:         TicketStateMachine::getFlexibleDefaultStaffTransitions(),
+            requesterTransitions:     TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
+            requireResolutionSummary: true,
+            requirePendingComment:    true,
+            requireReopenComment:     true,
+        );
+        $customMachine = new TicketStateMachine(explicitConfig: $customConfig);
+
+        $this->assertTrue(
+            $customMachine->canTransition(TicketStatus::NEW, TicketStatus::PENDING_CUSTOMER, UserRole::ADMIN),
+            'Im individuellen Praxis-Modus darf Admin direkt von NEW nach PENDING_CUSTOMER wechseln'
+        );
+        $this->assertTrue(
+            $customMachine->canTransition(TicketStatus::NEW, TicketStatus::PENDING_VENDOR, UserRole::AGENT),
+            'Im individuellen Praxis-Modus darf Agent direkt von NEW nach PENDING_VENDOR wechseln'
+        );
+        $this->assertTrue(
+            $customMachine->canTransition(TicketStatus::CLOSED, TicketStatus::IN_PROGRESS, UserRole::ADMIN),
+            'Im individuellen Praxis-Modus darf Admin ein geschlossenes Ticket wieder öffnen'
+        );
+
+        // Revisor bleibt auch im individuellen Modus zwingend schreibgeschützt
+        $this->assertTrue(
+            $customMachine->allowedNextStatuses(TicketStatus::NEW, UserRole::REVISOR) === [],
+            'Revisor muss auch im individuellen Modus schreibgeschützt bleiben'
+        );
+
+        $customMachine->assertTransitionAllowed(
+            from:    TicketStatus::NEW,
+            to:      TicketStatus::PENDING_CUSTOMER,
+            role:    UserRole::ADMIN,
+            comment: 'Rückfrage per E-Mail an den Kunden gesendet.',
+        );
+        $this->assertions++;
+    }
+
+    private function testCustomStateMachineOptionalMandatoryFields(): void
+    {
+        $relaxedConfig = new TicketStateMachineConfigDto(
+            mode:                     StateMachineMode::CUSTOM,
+            staffTransitions:         TicketStateMachine::getFlexibleDefaultStaffTransitions(),
+            requesterTransitions:     TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
+            requireResolutionSummary: false,
+            requirePendingComment:    false,
+            requireReopenComment:     false,
+        );
+        $relaxedMachine = new TicketStateMachine(explicitConfig: $relaxedConfig);
+
+        // Darf ohne Lösungstext auf RESOLVED und ohne Kommentar auf PENDING_CUSTOMER wechseln
+        $relaxedMachine->assertTransitionAllowed(
+            from:    TicketStatus::NEW,
+            to:      TicketStatus::PENDING_CUSTOMER,
+            role:    UserRole::ADMIN,
+            comment: '',
+        );
+        $relaxedMachine->assertTransitionAllowed(
+            from:              TicketStatus::NEW,
+            to:                TicketStatus::CLOSED,
+            role:              UserRole::ADMIN,
+            resolutionSummary: '',
+        );
+        $this->assertions += 2;
+    }
+
+    private function testSaveAndResetConfigurationInDatabase(): void
+    {
+        if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
+            return;
+        }
+
+        $pdo = new \PDO('sqlite::memory:');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec("
+            CREATE TABLE system_settings (
+                setting_key VARCHAR(120) PRIMARY KEY,
+                setting_value TEXT NULL,
+                created_at TIMESTAMP NULL,
+                updated_at TIMESTAMP NULL
+            );
+            CREATE TABLE audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                actor_user_id INT NULL,
+                entity_type VARCHAR(50) NOT NULL,
+                entity_id INT NOT NULL,
+                action VARCHAR(50) NOT NULL,
+                old_values TEXT NULL,
+                new_values TEXT NULL,
+                ip_address VARCHAR(45) NULL,
+                user_agent VARCHAR(255) NULL,
+                created_at TIMESTAMP NOT NULL
+            );
+        ");
+
+        $machine = new TicketStateMachine($pdo);
+        $initial = $machine->getConfiguration();
+        $this->assertTrue($initial->mode === StateMachineMode::ITIL, 'Initialer Modus ohne DB-Werte muss ITIL sein');
+
+        $customDto = new TicketStateMachineConfigDto(
+            mode:                     StateMachineMode::CUSTOM,
+            staffTransitions:         TicketStateMachine::getFlexibleDefaultStaffTransitions(),
+            requesterTransitions:     TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
+            requireResolutionSummary: true,
+            requirePendingComment:    true,
+            requireReopenComment:     false,
+        );
+
+        $machine->saveConfiguration($customDto, actorUserId: 1, ipAddress: '127.0.0.1', userAgent: 'UnitTest');
+
+        $loaded = $machine->getConfiguration();
+        $this->assertTrue($loaded->mode === StateMachineMode::CUSTOM, 'Gespeicherter Modus muss CUSTOM sein');
+        $this->assertTrue(
+            $machine->canTransition(TicketStatus::NEW, TicketStatus::PENDING_CUSTOMER, UserRole::ADMIN),
+            'Nach Speichern von CUSTOM (Flexibel) muss NEW -> PENDING_CUSTOMER erlaubt sein'
+        );
+        $this->assertFalse($loaded->requireReopenComment, 'requireReopenComment muss als false geladen werden');
+
+        $machine->resetToItilDefaults(actorUserId: 1, ipAddress: '127.0.0.1', userAgent: 'UnitTest');
+        $resetConfig = $machine->getConfiguration();
+        $this->assertTrue($resetConfig->mode === StateMachineMode::ITIL, 'Nach Reset muss Modus wieder ITIL sein');
+        $this->assertFalse(
+            $machine->canTransition(TicketStatus::NEW, TicketStatus::PENDING_CUSTOMER, UserRole::ADMIN),
+            'Nach Reset auf ITIL darf NEW -> PENDING_CUSTOMER nicht mehr erlaubt sein'
+        );
+
+        $auditCount = (int) $pdo->query("SELECT COUNT(*) FROM audit_logs WHERE action = 'ticket_state_machine_updated'")->fetchColumn();
+        $this->assertTrue($auditCount === 2, 'Beide Konfigurationsänderungen müssen im Audit-Log protokolliert sein');
     }
 
     private function testServiceCatalogJsonSchemaValidation(): void

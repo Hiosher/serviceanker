@@ -564,12 +564,14 @@ final readonly class TicketService
 
         if ($dto->targetStatus === TicketStatus::RESOLVED) {
             $resolvedAt = $now;
+            $closedAt   = null;
         } elseif ($dto->targetStatus === TicketStatus::CLOSED) {
             $resolvedAt ??= $now;
             $closedAt   = $now;
-        } elseif ($dto->targetStatus === TicketStatus::IN_PROGRESS && $ticket->status === TicketStatus::RESOLVED) {
-            // Wiedereröffnung nach Lösung setzt resolvedAt zurück
+        } elseif ($dto->targetStatus->isOpen() && in_array($ticket->status, [TicketStatus::RESOLVED, TicketStatus::CLOSED], true)) {
+            // Wiedereröffnung nach Lösung/Schließung setzt resolvedAt und closedAt zurück
             $resolvedAt = null;
+            $closedAt   = null;
         }
 
         $cleanComment = trim((string) $dto->comment);

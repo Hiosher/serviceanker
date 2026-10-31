@@ -12,6 +12,11 @@ $cert = $sslSettings->certificateDetails;
 $health = $systemHealth ?? [];
 $moduleStatuses = $moduleStatuses ?? [];
 $dashboardWidgets = $dashboardWidgets ?? [];
+$smConfig = $stateMachineConfig ?? \App\Services\TicketStateMachine::createItilDefaultConfig();
+$itilStaffMap = $itilStaffTransitions ?? \App\Services\TicketStateMachine::getItilDefaultStaffTransitions();
+$itilReqMap = $itilRequesterTransitions ?? \App\Services\TicketStateMachine::getItilDefaultRequesterTransitions();
+$flexStaffMap = $flexibleStaffTransitions ?? \App\Services\TicketStateMachine::getFlexibleDefaultStaffTransitions();
+$flexReqMap = $flexibleRequesterTransitions ?? \App\Services\TicketStateMachine::getFlexibleDefaultRequesterTransitions();
 $maint = $maintenanceStatus ?? [
     'maintenance_active'    => false,
     'is_quiet'              => true,
@@ -55,6 +60,12 @@ $maint = $maintenanceStatus ?? [
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'dashboard' ? 'active' : '' ?>" data-tab="tab-dashboard">
             <?= svg_icon('grid', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Startseite &amp; Widgets
+        </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'transitions' ? 'active' : '' ?>" data-tab="tab-transitions">
+            <?= svg_icon('git-branch', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Ticket-Statusübergänge
+            <span class="badge <?= $smConfig->mode->isCustom() ? 'badge-primary' : 'badge-neutral' ?>" style="margin-left:0.4rem;font-size:0.7rem;">
+                <?= $smConfig->mode->isCustom() ? 'INDIVIDUELL' : 'ITIL' ?>
+            </span>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'maintenance' ? 'active' : '' ?>" data-tab="tab-maintenance">
             <?= svg_icon('hourglass', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Wartungsmodus
@@ -794,6 +805,347 @@ $maint = $maintenanceStatus ?? [
             </div>
         </form>
 
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB: KONFIGURIERBARE TICKET-STATUSÜBERGÄNGE (F-036)                     -->
+    <!-- ======================================================================= -->
+    <div id="tab-transitions" class="tab-content <?= $activeTab === 'transitions' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+        <?php
+        $allTicketStatuses = \App\Enums\TicketStatus::cases();
+        $isCustomMode = $smConfig->mode === \App\Enums\StateMachineMode::CUSTOM;
+        ?>
+
+        <div style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);border-radius:8px;padding:1.25rem;margin-bottom:1.5rem;">
+            <div class="flex-between" style="flex-wrap:wrap;gap:1rem;">
+                <div>
+                    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.35rem;">
+                        <?= svg_icon('git-branch', ['style' => 'width:20px;height:20px;color:var(--primary,#2563eb);']) ?>
+                        <h3 style="margin:0;font-size:1.1rem;">Steuerung der Ticket-Statusübergänge (State-Machine)</h3>
+                        <span class="badge <?= $isCustomMode ? 'badge-primary' : 'badge-success' ?>">
+                            <?= e($smConfig->mode->label()) ?>
+                        </span>
+                    </div>
+                    <p class="text-muted" style="margin:0;font-size:0.88rem;line-height:1.5;">
+                        Legen Sie fest, ob Ticket-Statuswechsel strikt nach dem mehrstufigen <strong>ITIL-v4-Regelwerk</strong> geprüft werden oder ob Ihr Betrieb eine <strong>individuell angepasste Übergangs-Matrix</strong> nutzt (z. B. um aus dem Status <em>„Neu“</em> direkt auf <em>„Warten auf Kunde“</em> oder <em>„Geschlossen“</em> zu wechseln).
+                    </p>
+                </div>
+                <form method="post" action="/admin/settings/transitions/reset" onsubmit="return confirm('Möchten Sie die Ticket-Statusübergänge wirklich auf das strikte ITIL-v4-Standardregelwerk zurücksetzen?');">
+                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                    <button type="submit" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;">
+                        <?= svg_icon('rotate-ccw', ['style' => 'width:14px;height:14px;']) ?> Auf ITIL-Standard zurücksetzen
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <form method="post" action="/admin/settings/transitions" id="form-state-machine-settings">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <!-- 1. Auswahl des Betriebsmodus -->
+            <div class="grid-two-col mb-lg" style="gap:1rem;">
+                <label class="card cursor-pointer" style="padding:1rem 1.25rem;border:2px solid <?= !$isCustomMode ? 'var(--primary,#2563eb)' : 'var(--border-color,#e2e8f0)' ?>;background:<?= !$isCustomMode ? 'var(--bg-subtle,#f8fafc)' : '#fff' ?>;border-radius:8px;display:flex;align-items:flex-start;gap:0.75rem;" id="card-mode-itil">
+                    <input type="radio" name="mode" value="itil" <?= !$isCustomMode ? 'checked' : '' ?> onchange="toggleStateMachineMode(this.value)" style="margin-top:0.25rem;width:1.1rem;height:1.1rem;">
+                    <div>
+                        <div style="font-weight:700;font-size:0.98rem;color:var(--text,#0f172a);">
+                            Striktes ITIL-v4-Regelwerk (Standard)
+                        </div>
+                        <div class="text-muted" style="font-size:0.84rem;margin-top:0.25rem;line-height:1.45;">
+                            Erzwingt den klassischen ITIL-Lebenszyklus: Neue Tickets (<em>Neu</em>) müssen zuerst <em>Zugewiesen</em> oder <em>In Bearbeitung</em> genommen werden, bevor ein Wechsel in <em>Warten auf Kunde</em>, <em>Warten auf Drittanbieter</em> oder <em>Geschlossen</em> möglich ist.
+                        </div>
+                    </div>
+                </label>
+
+                <label class="card cursor-pointer" style="padding:1rem 1.25rem;border:2px solid <?= $isCustomMode ? 'var(--primary,#2563eb)' : 'var(--border-color,#e2e8f0)' ?>;background:<?= $isCustomMode ? 'var(--bg-subtle,#f8fafc)' : '#fff' ?>;border-radius:8px;display:flex;align-items:flex-start;gap:0.75rem;" id="card-mode-custom">
+                    <input type="radio" name="mode" value="custom" <?= $isCustomMode ? 'checked' : '' ?> onchange="toggleStateMachineMode(this.value)" style="margin-top:0.25rem;width:1.1rem;height:1.1rem;">
+                    <div>
+                        <div style="font-weight:700;font-size:0.98rem;color:var(--text,#0f172a);">
+                            Individuell steuerbare Statusübergänge (Praxis / KMU)
+                        </div>
+                        <div class="text-muted" style="font-size:0.84rem;margin-top:0.25rem;line-height:1.45;">
+                            Erlaubt die freie Konfiguration aller Statusübergänge über die nachfolgende Matrix – ideal für Teams, in denen Bearbeiter und Administratoren direkt aus <em>Neu</em> Rückfragen stellen oder Vorgänge unmittelbar abschließen.
+                        </div>
+                    </div>
+                </label>
+            </div>
+
+            <!-- Schnellvorlagen-Leiste für die Matrix -->
+            <div class="card mb-lg" style="padding:0.85rem 1.25rem;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#e2e8f0);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+                <div style="font-size:0.86rem;">
+                    <strong>Schnellvorlagen für die Übergangs-Matrix:</strong>
+                    <span class="text-muted">Befüllt die Checkboxen unten mit einem Klick (wechselt automatisch in den individuellen Modus).</span>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="applyTransitionPreset('flexible')">
+                        <?= svg_icon('zap', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Vorlage: Praxis / KMU (Flexibel) laden
+                    </button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="applyTransitionPreset('itil')">
+                        <?= svg_icon('check-circle', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Vorlage: ITIL-Standard laden
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Matrix für IT-Personal (Agent, Teamlead, Asset Manager, Admin) -->
+            <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);">
+                <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                    <div>
+                        <h4 style="margin:0;font-size:1rem;">1. Übergangs-Matrix für IT-Personal (Bearbeiter, Teamleitung, Inventarverwaltung &amp; Administrator)</h4>
+                        <div class="text-muted" style="font-size:0.82rem;margin-top:0.15rem;">
+                            Zeile = Aktueller Ticket-Status (Von) &bull; Spalte = Erlaubter Ziel-Status (Nach)
+                        </div>
+                    </div>
+                    <span class="badge badge-info" id="matrix-mode-hint-badge">
+                        <?= $isCustomMode ? 'Individuell editierbar' : 'ITIL-Standard (Klick auf Checkbox aktiviert Individuell)' ?>
+                    </span>
+                </div>
+
+                <div style="overflow-x:auto;padding:1rem;">
+                    <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+                        <thead>
+                            <tr style="border-bottom:2px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);">
+                                <th style="padding:0.6rem 0.75rem;text-align:left;min-width:170px;">Von Status &darr; \ Nach &rarr;</th>
+                                <?php foreach ($allTicketStatuses as $toStatus): ?>
+                                    <th style="padding:0.6rem 0.5rem;text-align:center;min-width:110px;">
+                                        <span class="badge <?= e($toStatus->badgeClass()) ?>" style="font-size:0.73rem;">
+                                            <?= e($toStatus->label()) ?>
+                                        </span>
+                                    </th>
+                                <?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($allTicketStatuses as $fromStatus): ?>
+                                <?php
+                                $fromKey = $fromStatus->value;
+                                $activeTargets = $isCustomMode
+                                    ? ($smConfig->staffTransitions[$fromKey] ?? [])
+                                    : ($itilStaffMap[$fromKey] ?? []);
+                                ?>
+                                <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                                    <td style="padding:0.65rem 0.75rem;font-weight:600;background:var(--bg-subtle,#f8fafc);">
+                                        <span class="badge <?= e($fromStatus->badgeClass()) ?>" style="font-size:0.76rem;">
+                                            <?= e($fromStatus->label()) ?>
+                                        </span>
+                                    </td>
+                                    <?php foreach ($allTicketStatuses as $toStatus): ?>
+                                        <?php
+                                        $toKey = $toStatus->value;
+                                        $isSame = ($fromKey === $toKey);
+                                        $isChecked = !$isSame && in_array($toKey, $activeTargets, true);
+                                        ?>
+                                        <td style="padding:0.65rem 0.5rem;text-align:center;<?= $isSame ? 'background:#f1f5f9;color:#94a3b8;' : '' ?>">
+                                            <?php if ($isSame): ?>
+                                                <span title="Identischer Status">&mdash;</span>
+                                            <?php else: ?>
+                                                <input type="checkbox"
+                                                       class="sm-staff-checkbox"
+                                                       data-from="<?= e($fromKey) ?>"
+                                                       data-to="<?= e($toKey) ?>"
+                                                       name="staff_transitions[<?= e($fromKey) ?>][]"
+                                                       value="<?= e($toKey) ?>"
+                                                       <?= $isChecked ? 'checked' : '' ?>
+                                                       onchange="autoSwitchToCustomMode()"
+                                                       title="Übergang von '<?= e($fromStatus->label()) ?>' nach '<?= e($toStatus->label()) ?>' erlauben"
+                                                       style="width:1.1rem;height:1.1rem;cursor:pointer;">
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3. Matrix für Melder (Requester) -->
+            <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);">
+                <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                    <div>
+                        <h4 style="margin:0;font-size:1rem;">2. Übergangs-Matrix für Melder / Endanwender (Requester – nur eigene Tickets)</h4>
+                        <div class="text-muted" style="font-size:0.82rem;margin-top:0.15rem;">
+                            Steuert, welche Statuswechsel ein Melder an seinen eigenen Tickets im Self-Service durchführen darf (z. B. Lösung bestätigen, wiedereröffnen oder eigene neue Anfrage stornieren/schließen).
+                        </div>
+                    </div>
+                </div>
+
+                <div style="overflow-x:auto;padding:1rem;">
+                    <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+                        <thead>
+                            <tr style="border-bottom:2px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);">
+                                <th style="padding:0.6rem 0.75rem;text-align:left;min-width:170px;">Von Status &darr; \ Nach &rarr;</th>
+                                <?php foreach ($allTicketStatuses as $toStatus): ?>
+                                    <th style="padding:0.6rem 0.5rem;text-align:center;min-width:110px;">
+                                        <span class="badge <?= e($toStatus->badgeClass()) ?>" style="font-size:0.73rem;">
+                                            <?= e($toStatus->label()) ?>
+                                        </span>
+                                    </th>
+                                <?php endforeach; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($allTicketStatuses as $fromStatus): ?>
+                                <?php
+                                $fromKey = $fromStatus->value;
+                                $activeReqTargets = $isCustomMode
+                                    ? ($smConfig->requesterTransitions[$fromKey] ?? [])
+                                    : ($itilReqMap[$fromKey] ?? []);
+                                ?>
+                                <tr style="border-bottom:1px solid var(--border-color,#e2e8f0);">
+                                    <td style="padding:0.65rem 0.75rem;font-weight:600;background:var(--bg-subtle,#f8fafc);">
+                                        <span class="badge <?= e($fromStatus->badgeClass()) ?>" style="font-size:0.76rem;">
+                                            <?= e($fromStatus->label()) ?>
+                                        </span>
+                                    </td>
+                                    <?php foreach ($allTicketStatuses as $toStatus): ?>
+                                        <?php
+                                        $toKey = $toStatus->value;
+                                        $isSame = ($fromKey === $toKey);
+                                        $isChecked = !$isSame && in_array($toKey, $activeReqTargets, true);
+                                        ?>
+                                        <td style="padding:0.65rem 0.5rem;text-align:center;<?= $isSame ? 'background:#f1f5f9;color:#94a3b8;' : '' ?>">
+                                            <?php if ($isSame): ?>
+                                                <span title="Identischer Status">&mdash;</span>
+                                            <?php else: ?>
+                                                <input type="checkbox"
+                                                       class="sm-req-checkbox"
+                                                       data-from="<?= e($fromKey) ?>"
+                                                       data-to="<?= e($toKey) ?>"
+                                                       name="requester_transitions[<?= e($fromKey) ?>][]"
+                                                       value="<?= e($toKey) ?>"
+                                                       <?= $isChecked ? 'checked' : '' ?>
+                                                       onchange="autoSwitchToCustomMode()"
+                                                       title="Melder-Übergang von '<?= e($fromStatus->label()) ?>' nach '<?= e($toStatus->label()) ?>' erlauben"
+                                                       style="width:1.1rem;height:1.1rem;cursor:pointer;">
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endforeach; ?>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4. Pflichtfeld-Regeln & Compliance-Hinweise -->
+            <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);padding:1.25rem;">
+                <h4 style="margin:0 0 0.75rem 0;font-size:1rem;">3. Pflichtfeld-Regeln bei Statusübergängen (im individuellen Modus steuerbar)</h4>
+                <div style="display:flex;flex-direction:column;gap:0.75rem;">
+                    <label style="display:flex;align-items:flex-start;gap:0.6rem;cursor:pointer;font-size:0.88rem;">
+                        <input type="checkbox" id="sm-req-resolution" name="require_resolution_summary" value="1"
+                               <?= $smConfig->requireResolutionSummary ? 'checked' : '' ?>
+                               onchange="autoSwitchToCustomMode()"
+                               style="margin-top:0.2rem;width:1.05rem;height:1.05rem;">
+                        <span>
+                            <strong>Lösungstext-Pflicht bei „Gelöst“ und „Geschlossen“:</strong>
+                            Erfordert eine dokumentierte Lösung (<code>resolution_summary</code>, mind. 10 Zeichen), bevor ein Ticket gelöst oder geschlossen werden kann.
+                        </span>
+                    </label>
+
+                    <label style="display:flex;align-items:flex-start;gap:0.6rem;cursor:pointer;font-size:0.88rem;">
+                        <input type="checkbox" id="sm-req-pending" name="require_pending_comment" value="1"
+                               <?= $smConfig->requirePendingComment ? 'checked' : '' ?>
+                               onchange="autoSwitchToCustomMode()"
+                               style="margin-top:0.2rem;width:1.05rem;height:1.05rem;">
+                        <span>
+                            <strong>Kommentar-/Rückfrage-Pflicht bei „Warten auf Kunde“ und „Warten auf Drittanbieter“:</strong>
+                            Da diese Status die Netto-SLA-Frist pausieren, muss ein Kommentar (oder eine ausgehende E-Mail) den Wartegrund dokumentieren.
+                        </span>
+                    </label>
+
+                    <label style="display:flex;align-items:flex-start;gap:0.6rem;cursor:pointer;font-size:0.88rem;">
+                        <input type="checkbox" id="sm-req-reopen" name="require_reopen_comment" value="1"
+                               <?= $smConfig->requireReopenComment ? 'checked' : '' ?>
+                               onchange="autoSwitchToCustomMode()"
+                               style="margin-top:0.2rem;width:1.05rem;height:1.05rem;">
+                        <span>
+                            <strong>Begründungs-Pflicht beim Wiedereröffnen („Gelöst“ / „Geschlossen“ &rarr; „In Bearbeitung“):</strong>
+                            Erfordert einen Kommentar mit dem Grund für die Wiederaufnahme der Bearbeitung.
+                        </span>
+                    </label>
+                </div>
+
+                <div style="margin-top:1rem;padding:0.75rem 1rem;background:var(--bg-subtle,#f8fafc);border-left:4px solid var(--primary,#2563eb);border-radius:4px;font-size:0.82rem;color:var(--text-muted,#475569);">
+                    <strong>Revisions- &amp; Rollen-Invariante:</strong> Die Rolle <strong>Prüfer (<code>revisor</code>)</strong> ist systemweit schreibgeschützt (Read-Only) und kann unabhängig von dieser Matrix niemals Statuswechsel ausführen. Die Rolle <strong>Genehmiger (<code>approver</code>)</strong> steuert Freigaben gezielt über die Genehmigungsschritte eines Tickets.
+                </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:0.75rem;">
+                <button type="submit" class="btn btn-primary" style="padding:0.6rem 1.5rem;font-size:0.95rem;">
+                    <?= svg_icon('check-circle', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?>
+                    Statusübergänge speichern
+                </button>
+            </div>
+        </form>
+
+        <script>
+        window.SM_PRESET_ITIL_STAFF = <?= json_encode($itilStaffMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        window.SM_PRESET_ITIL_REQ   = <?= json_encode($itilReqMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        window.SM_PRESET_FLEX_STAFF = <?= json_encode($flexStaffMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        window.SM_PRESET_FLEX_REQ   = <?= json_encode($flexReqMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+
+        function toggleStateMachineMode(mode) {
+            const cardItil = document.getElementById('card-mode-itil');
+            const cardCustom = document.getElementById('card-mode-custom');
+            const badge = document.getElementById('matrix-mode-hint-badge');
+
+            if (mode === 'custom') {
+                if (cardCustom) {
+                    cardCustom.style.borderColor = 'var(--primary,#2563eb)';
+                    cardCustom.style.background = 'var(--bg-subtle,#f8fafc)';
+                }
+                if (cardItil) {
+                    cardItil.style.borderColor = 'var(--border-color,#e2e8f0)';
+                    cardItil.style.background = '#fff';
+                }
+                if (badge) {
+                    badge.textContent = 'Individuell editierbar';
+                }
+            } else {
+                if (cardItil) {
+                    cardItil.style.borderColor = 'var(--primary,#2563eb)';
+                    cardItil.style.background = 'var(--bg-subtle,#f8fafc)';
+                }
+                if (cardCustom) {
+                    cardCustom.style.borderColor = 'var(--border-color,#e2e8f0)';
+                    cardCustom.style.background = '#fff';
+                }
+                if (badge) {
+                    badge.textContent = 'ITIL-Standard aktiv';
+                }
+            }
+        }
+
+        function autoSwitchToCustomMode() {
+            const customRadio = document.querySelector('#form-state-machine-settings input[name="mode"][value="custom"]');
+            if (customRadio && !customRadio.checked) {
+                customRadio.checked = true;
+                toggleStateMachineMode('custom');
+            }
+        }
+
+        function applyTransitionPreset(presetName) {
+            const staffMap = presetName === 'flexible' ? window.SM_PRESET_FLEX_STAFF : window.SM_PRESET_ITIL_STAFF;
+            const reqMap   = presetName === 'flexible' ? window.SM_PRESET_FLEX_REQ   : window.SM_PRESET_ITIL_REQ;
+
+            document.querySelectorAll('.sm-staff-checkbox').forEach(function (cb) {
+                const fromKey = cb.getAttribute('data-from') || '';
+                const toKey   = cb.getAttribute('data-to') || '';
+                const allowed = Array.isArray(staffMap[fromKey]) ? staffMap[fromKey] : [];
+                cb.checked = allowed.indexOf(toKey) !== -1;
+            });
+
+            document.querySelectorAll('.sm-req-checkbox').forEach(function (cb) {
+                const fromKey = cb.getAttribute('data-from') || '';
+                const toKey   = cb.getAttribute('data-to') || '';
+                const allowed = Array.isArray(reqMap[fromKey]) ? reqMap[fromKey] : [];
+                cb.checked = allowed.indexOf(toKey) !== -1;
+            });
+
+            if (presetName === 'flexible') {
+                autoSwitchToCustomMode();
+            }
+        }
+        </script>
     </div>
 
     <!-- ======================================================================= -->

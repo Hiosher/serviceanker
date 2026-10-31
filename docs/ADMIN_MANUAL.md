@@ -21,12 +21,14 @@
    - 2.6 [Dokumentations-Center & Master-Katalog (/docs)](#26-dokumentations-center--master-katalog-docs)
    - 2.7 [Modulare Architektur & Steuerung einzelner Fachmodule (F-019)](#27-modulare-architektur--steuerung-einzelner-fachmodule-f-019)
    - 2.8 [Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)](#28-startseiten---dashboard-personalisierung-widget-steuerung)
+   - 2.9 [Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell (F-036)](#29-konfigurierbare-ticket-statusübergänge-itil-regelwerk-vs-individuell-f-036)
 3. [Benutzer-, Rollen- & Rechteverwaltung (RBAC)](#3-benutzer--rollen---rechteverwaltung-rbac)
    - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
    - 3.2 [Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-6-itil-standardrollen--benutzerdefinierte-rollen)
    - 3.3 [Granulare Berechtigungen & Schutz vor Self-Lockout](#33-granulare-berechtigungen--schutz-vor-self-lockout)
    - 3.4 [Vier-Augen-Prinzip (Dual Control) für kritische Rechtevergaben](#34-vier-augen-prinzip-dual-control-für-kritische-rechtevergaben)
    - 3.5 [Passwort-Richtlinien & sichere Reset-Tokens](#35-passwort-richtlinien--sichere-reset-tokens)
+   - 3.6 [Übersicht der Ticket-Berechtigungen & Statusübergänge nach Rolle](#36-übersicht-der-ticket-berechtigungen--statusübergänge-nach-rolle)
 4. [Enterprise Service Management (ESM) & Service-Center](#4-enterprise-service-management-esm--service-center)
    - 4.1 [Mandantenfähigkeit über Service-Center](#41-mandantenfähigkeit-über-service-center)
    - 4.2 [Zuweisungsgruppen & Routing-Teams](#42-zuweisungsgruppen--routing-teams)
@@ -133,7 +135,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 
 | Bereich | URL-Pfad | Zuständiger Controller | Benötigtes Recht |
 | :--- | :--- | :--- | :--- |
-| **System-Einstellungen & SSL** | `/admin/settings` | `SystemSettingsController` | `can:system.settings` |
+| **System-Einstellungen, SSL & Statusübergänge** | `/admin/settings` (inkl. `?tab=transitions`) | `SystemSettingsController` | `can:system.settings` |
 | **Dokumentations-Center (/docs)** | `/admin/documentation` | `SystemSettingsController` | `can:system.settings` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
@@ -290,6 +292,42 @@ Unter **Administration → Einstellungen → Startseite & Widgets** (`/admin/set
   * In der Administration wird der Abhängigkeitsstatus transparent als Warn- oder Erfolgs-Badge angezeigt.
 * **Audit-Protokollierung:** Jede Änderung an der Startseitenkonfiguration wird im Audit-Log revisionssicher unter `dashboard_widget_toggled` festgehalten.
 
+### 2.9 Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell (F-036)
+Unter **Administration → Einstellungen → Ticket-Statusübergänge** (`/admin/settings?tab=transitions`) können Administratoren steuern, nach welchem Regelwerk die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) Statuswechsel für Tickets validiert:
+
+1. **Modus 1: Striktes ITIL-v4-Regelwerk (`itil` – Standard):**
+   * Erzwingt das klassische, mehrstufige ITIL-Phasenmodell.
+   * Ein neues Ticket (`new`) muss zwingend zuerst zugewiesen (`assigned`) oder in Bearbeitung (`in_progress`) genommen werden, bevor eine Rückfrage gestellt (`pending_customer` / `pending_vendor`) oder das Ticket geschlossen (`closed`) werden kann.
+   * Ein geschlossenes Ticket (`closed`) ist endgültig abgeschlossen und kann nicht wieder geöffnet werden.
+2. **Modus 2: Individuell steuerbare Statusübergänge (`custom`):**
+   * Ideal für kleinere und mittlere Betriebe (KMU) oder flache Service-Desk-Strukturen, in denen Bearbeiter und Administratoren ohne künstliche Zwischenschritte direkt aus dem Status *„Neu“* per E-Mail eine Rückfrage stellen (*„Warten auf Kunde“*) oder erledigte Tickets sofort schließen möchten.
+   * **Schnellvorlagen (1-Klick-Presets):**
+     * **Vorlage „Praxis / KMU (Flexibel)“ laden:** Schaltet direkte Übergänge von *Neu* nach *Warten auf Kunde*, *Warten auf Drittanbieter* und *Geschlossen* sowie die Wiedereröffnung geschlossener Tickets durch das IT-Personal frei.
+     * **Vorlage „ITIL-Standard“ laden:** Lädt die klassische ITIL-Übergangsmatrix als Ausgangsbasis in die Checkboxen.
+   * **Interaktive Übergangs-Matrizen:**
+     * **Matrix 1 – IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`):** Freie Festlegung für jeden der 7 Ausgangsstatus (*Von Status*), in welche Zielstatus (*Nach Status*) gewechselt werden darf.
+     * **Matrix 2 – Melder / Endanwender (`requester`):** Steuerung, aus welchen Status der Ersteller eines Tickets selbstständig einen Statuswechsel auslösen darf (Standard: `pending_customer` &rarr; `in_progress`, `resolved` &rarr; `closed`, `resolved` &rarr; `in_progress`).
+   * **Konfigurierbare Pflichtfeld-Regeln:**
+     * *Lösungstext (`resolution_summary`) bei Wechsel auf „Gelöst“ oder „Geschlossen“ erzwingen* (Standard: aktiv).
+     * *Begründung / Rückfrage-Kommentar bei Wechsel auf „Warten auf Kunde“ oder „Warten auf Drittanbieter“ erzwingen* (Standard: aktiv).
+     * *Begründungs-Kommentar beim Wiedereröffnen aus „Gelöst“ oder „Geschlossen“ erzwingen* (Standard: aktiv).
+3. **Unveränderliche Sicherheitsinvariante für Revisoren:**
+   * Unabhängig vom gewählten Modus bleibt die Rolle `revisor` (`UserRole::REVISOR`) technisch und fachlich immer schreibgeschützt (`allowedNextStatuses()` liefert stets `[]`).
+4. **Revisionssicherheit & Reset:**
+   * Jede Änderung (`POST /admin/settings/transitions`) sowie das Zurücksetzen auf den ITIL-Standard (`POST /admin/settings/transitions/reset`) wird atomar in `system_settings` gespeichert und im Audit-Log unter `ticket_state_machine_updated` bzw. `ticket_state_machine_reset` protokolliert.
+
+#### Gegenüberstellung der Statusübergänge: Striktes ITIL-Regelwerk vs. Praxis-/KMU-Preset
+
+| Aktueller Status | IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Modus: Striktes ITIL-Regelwerk (`itil`)** | IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Modus: Praxis / KMU-Preset (`custom`)** | Melder (`requester`)<br>*(Standard-Matrix)* | `approver` & `revisor` |
+| :--- | :--- | :--- | :--- | :--- |
+| **Neu (`new`)** | `assigned`, `in_progress`, `resolved` | `assigned`, `in_progress`, `pending_customer`, `pending_vendor`, `resolved`, `closed` | – | – |
+| **Zugewiesen (`assigned`)** | `in_progress`, `pending_customer`, `pending_vendor`, `resolved` | `new`, `in_progress`, `pending_customer`, `pending_vendor`, `resolved`, `closed` | – | – |
+| **In Bearbeitung (`in_progress`)** | `assigned`, `pending_customer`, `pending_vendor`, `resolved` | `new`, `assigned`, `pending_customer`, `pending_vendor`, `resolved`, `closed` | – | – |
+| **Warten auf Kunde (`pending_customer`)** | `in_progress`, `resolved`, `closed` | `assigned`, `in_progress`, `pending_vendor`, `resolved`, `closed` | `in_progress` | – |
+| **Warten auf Drittanbieter (`pending_vendor`)** | `in_progress`, `pending_customer`, `resolved` | `assigned`, `in_progress`, `pending_customer`, `resolved`, `closed` | – | – |
+| **Gelöst (`resolved`)** | `in_progress`, `closed` | `in_progress`, `pending_customer`, `closed` | `closed`, `in_progress` | – |
+| **Geschlossen (`closed`)** | *(Endstatus)* | `in_progress` *(Reopen)* | *(Endstatus)* | – |
+
 ---
 
 ## 3. Benutzer-, Rollen- & Rechteverwaltung (RBAC)
@@ -329,6 +367,28 @@ Für hochsensible Berechtigungen (z. B. administrative Rollenvergabe, Einsicht i
 * Passwörter werden mit `password_hash()` unter Nutzung von **Bcrypt** bzw. **Argon2id** gehasht.
 * Kennwort-Zurücksetzen-Anfragen erzeugen Einmal-Tokens mit 30-minütiger Gültigkeit.
 * Das Token wird niemals im Klartext in der Datenbank gespeichert, sondern ausschließlich als kryptografischer **SHA-256 Hash**.
+
+### 3.6 Übersicht der Ticket-Berechtigungen & Statusübergänge nach Rolle
+
+Die folgende Tabelle dokumentiert verbindlich, welche Systemrolle welche Berechtigungen im Ticket-Lebenszyklus besitzt:
+
+| Funktion / Aktion am Ticket | Permission-Slug | `requester` | `approver` | `agent` | `teamlead` | `revisor` | `admin` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Tickets erstellen** (Incident / Service Request) | `ticket.create` | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **Eigene Tickets einsehen** | `ticket.view.own` | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **Alle Tickets (systemweit / Center) einsehen** | `ticket.view.all` | ❌ | ✅ *(lesend)* | ✅ | ✅ | ✅ *(Read-Only)* | ✅ |
+| **Ticket operativ bearbeiten & Status ändern** | `ticket.work` | ⚠️ *(nur eigene Rückmeldung / Bestätigung / Reopen)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Öffentliche Kommentare & Anhänge senden** | *(Ersteller / `ticket.work`)* | ✅ *(eigene)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Interne Notizen lesen & verfassen** | `ticket.internal_note` | ❌ | ❌ | ✅ | ✅ | ✅ *(nur lesen)* | ✅ |
+| **E-Mails aus Ticket senden / beantworten** | `ticket.email.send` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket sich selbst zuweisen („Mir zuweisen“)** | `ticket.work` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket an beliebige Bearbeiter zuweisen** | `ticket.assign` | ❌ | ❌ | ❌ *(nur Selbstzuweisung)* | ✅ | ❌ | ✅ |
+| **Ticket in anderes Service-Center verschieben** | `ticket.transfer` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Priorität / SLA manuell übersteuern** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| **Major Incident ausrufen / verwalten** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(Beitrag)* | ✅ | ❌ | ✅ |
+| **Textbausteine & 1-Klick-Makros anwenden** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Genehmigungen (Approvals / CAB) entscheiden** | `approval.decide` | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
+| **Statusübergangs-Matrix & Modus verwalten** | `system.settings` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ---
 

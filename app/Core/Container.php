@@ -122,8 +122,12 @@ final class Container
                     continue;
                 }
 
-                // 2. Instanziierbare konkrete Klasse?
-                if (class_exists($typeName)) {
+                // 2. Instanziierbare konkrete Klasse? (Keine DTOs oder Models automatisch instanziieren)
+                if (
+                    class_exists($typeName)
+                    && !str_starts_with($typeName, 'App\\DTOs\\')
+                    && !str_starts_with($typeName, 'App\\Models\\')
+                ) {
                     $paramReflection = new ReflectionClass($typeName);
                     if ($paramReflection->isInstantiable()) {
                         $dependencies[] = $this->get($typeName);

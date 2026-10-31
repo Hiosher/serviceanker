@@ -955,13 +955,25 @@ if ($catalogItem !== null) {
                             <?php endif; ?>
 
                             <!-- Statuswechsel-Option & Anhang -->
+                            <?php
+                            $canTransitionPendingCustomer = in_array(TicketStatus::PENDING_CUSTOMER, $allowedNextStatuses, true);
+                            $canTransitionPendingVendor   = in_array(TicketStatus::PENDING_VENDOR, $allowedNextStatuses, true);
+                            $canTransitionInProgress      = in_array(TicketStatus::IN_PROGRESS, $allowedNextStatuses, true);
+                            ?>
                             <div class="grid-two-col">
                                 <div class="form-group">
                                     <label for="email-transition-status">Status nach Versand</label>
                                     <select id="email-transition-status" name="transition_status" class="form-control">
-                                        <option value="">Nicht ändern (aktuell: <?= e($ticket->status->label()) ?>)</option>
-                                        <option value="pending_customer" selected>Warten auf Kunde (pausiert Frist)</option>
-                                        <option value="pending_vendor">Warten auf Drittanbieter (pausiert Frist)</option>
+                                        <option value="" <?= !$canTransitionPendingCustomer ? 'selected' : '' ?>>Nicht ändern (aktuell: <?= e($ticket->status->label()) ?>)</option>
+                                        <?php if ($canTransitionPendingCustomer): ?>
+                                            <option value="pending_customer" selected>Warten auf Kunde (pausiert Frist)</option>
+                                        <?php endif; ?>
+                                        <?php if ($canTransitionPendingVendor): ?>
+                                            <option value="pending_vendor">Warten auf Drittanbieter (pausiert Frist)</option>
+                                        <?php endif; ?>
+                                        <?php if ($canTransitionInProgress): ?>
+                                            <option value="in_progress">In Bearbeitung</option>
+                                        <?php endif; ?>
                                     </select>
                                 </div>
 
@@ -1066,7 +1078,7 @@ if ($catalogItem !== null) {
                                 extName.setAttribute('name', 'recipient_name');
                                 extEmail.required = true;
                                 if (statusSelect) {
-                                    statusSelect.value = 'pending_vendor';
+                                    statusSelect.value = statusSelect.querySelector('option[value="pending_vendor"]') ? 'pending_vendor' : '';
                                 }
                             } else {
                                 reqDisplay.style.display = 'block';
@@ -1077,7 +1089,7 @@ if ($catalogItem !== null) {
                                 reqEmail.setAttribute('name', 'recipient_email');
                                 reqName.setAttribute('name', 'recipient_name');
                                 if (statusSelect) {
-                                    statusSelect.value = 'pending_customer';
+                                    statusSelect.value = statusSelect.querySelector('option[value="pending_customer"]') ? 'pending_customer' : '';
                                 }
                             }
                         }

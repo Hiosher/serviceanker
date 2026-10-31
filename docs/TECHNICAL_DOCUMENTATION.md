@@ -138,6 +138,7 @@ Das System folgt strikten architektonischen Vorgaben (gemäß `docs/architecture
 ### 3.2 PHP 8.2+ Backed Enums
 Alle Domänen-Zustände, Klassifizierungen und Rollen sind als native Backed Enums unter `App\Enums\` definiert:
 * `TicketStatus`: `new`, `assigned`, `in_progress`, `pending_customer`, `pending_vendor`, `resolved`, `closed`
+* `StateMachineMode`: `itil`, `custom`
 * `Priority`: `low`, `medium`, `high`, `critical`
 * `Impact`: `low`, `medium`, `high`
 * `Urgency`: `low`, `medium`, `high`
@@ -301,8 +302,10 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 ### 6.1 Ticketing-Kern & State Machine
 Das Ticket-Modul (`App\Services\TicketService`, `App\Services\TicketStateMachine`) implementiert den ITIL-v4-Lebenszyklus:
 * **Ticket-Typen:** `incident` (Störung), `service_request` (Serviceanfrage), `change` (Änderung), `problem` (Problem).
-* **State Machine:** Kontrolliert erlaubte Statusübergänge rollenbasiert. Ein `requester` darf beispielsweise nur ein Ticket wiedereröffnen oder als gelöst bestätigen, während ein `agent` Statuswechsel zu `in_progress`, `pending_customer` oder `resolved` vornehmen kann.
-* **Pflichtfeldprüfung bei Schließung:** Der Übergang zu `resolved` oder `closed` erzwingt die Angabe eines substanziellen Lösungstextes (`resolution_summary`).
+* **State Machine (`App\Services\TicketStateMachine`, `App\Enums\StateMachineMode`, `App\DTOs\TicketStateMachineConfigDto`, F-036):** Kontrolliert erlaubte Statusübergänge rollenbasiert und unterstützt zwei in den Systemeinstellungen (`/admin/settings?tab=transitions`) umschaltbare Modi:
+  * **Striktes ITIL-v4-Regelwerk (`StateMachineMode::ITIL` – Standard):** Phasenweises Übergangsmodell (ein Ticket in `new` muss zuerst nach `assigned` oder `in_progress` wechseln, bevor `pending_customer`, `pending_vendor` oder `closed` erlaubt sind; `closed` ist Endstatus).
+  * **Individuelles Übergangsmodell (`StateMachineMode::CUSTOM`):** Frei konfigurierbare Übergangs-Matrix in `system_settings` (`ticket.state_machine.*`) für IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`) sowie für Melder (`requester`) inkl. 1-Klick-Presets (*Praxis / KMU (Flexibel)* via `getFlexibleDefaultStaffTransitions()` und *ITIL-Standard* via `getItilDefaultStaffTransitions()`). Die Rolle `revisor` bleibt als Sicherheitsinvariante in jedem Modus strikt schreibgeschützt (`allowedNextStatuses` liefert `[]`).
+* **Pflichtfeldprüfung bei Statusübergängen:** Der Übergang zu `resolved` oder `closed` erzwingt im Standard die Angabe eines substanziellen Lösungstextes (`resolution_summary`), der Wechsel nach `pending_customer`/`pending_vendor` sowie das Wiedereröffnen (`Reopen`) aus `resolved`/`closed` erzwingt einen Kommentar (`comment`). Im Modus `custom` sind diese drei Pflichtfeld-Regeln (`require_resolution_summary`, `require_pending_comment`, `require_reopen_comment`) individuell steuerbar. Beim Wiedereröffnen eines gelösten oder geschlossenen Tickets setzt `TicketService::changeStatus()` die Zeitstempel `resolved_at` und `closed_at` automatisch zurück.
 * **SLA-Pause-Status:** Bei `pending_customer` und `pending_vendor` wird die SLA-Uhr automatisch angehalten und ein Eintrag in `sla_pauses` erzeugt.
 * **Agent Collision Detection (`App\Controllers\Api\CollisionController`):** Erkennt über Heartbeats in `ticket_locks`, wenn mehrere Agenten gleichzeitig an demselben Ticket arbeiten, und warnt den Bearbeiter in Echtzeit.
 * **Ergonomische Aktionsleiste & Sidebar-Collapsibles (F-023):** Die Ticket-Detailansicht (`views/tickets/show.php`) verfügt über eine permanente Sticky Action Bar am Viewport-Ende (Statuswechsel, Zuweisung inkl. 1-Klick „Mir zuweisen“-Shortcut, Center-Transfer mit aufklappbarem Drawer) und einklappbare `<details class="card card-collapsible">`-Karten in der rechten Seitenleiste zur vertikalen Entlastung.
@@ -617,7 +620,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `TicketEmailService` | E-Mail-Kommunikation innerhalb von Ticket-Threads, Antworten (Reply) & Weiterleiten (Forward) inkl. RFC-5322 Threading | `TicketEmailRepository`, `TicketEmail` |
 | `TicketAiAssistantService` | ITIL-Fachservice für KI-Assistenten (Antwortvorschläge, 3-Punkte-Zusammenfassung, Triage & KB-Drafts) unter Einhaltung der 6 KI-Leitplanken | `TicketRepository`, `ServiceCenterRepository`, `AiTaskConfigurationRepository`, `AuditLogRepository` |
 | `TicketService` | Kernlogik für Störungs- & Serviceanfrage-Management | `TicketRepository`, `Ticket` |
-| `TicketStateMachine` | Rollenbasierte ITIL-Zustandsübergänge & Pflichtfeldprüfungen | `TicketStatus`, `TicketStatusChangedEvent` |
+| `TicketStateMachine` | Rollenbasierte ITIL- & Individual-Zustandsübergänge (`StateMachineMode`), Übergangs-Matrizen, Presets & Pflichtfeldprüfungen (F-036) | `TicketStatus`, `StateMachineMode`, `TicketStateMachineConfigDto`, `AuditLoggerService`, `system_settings` |
 | `TicketTransferService` | Übergabe von Tickets zwischen Teams & Service-Centern | `TicketRepository`, `AuditLogRepository` |
 | `UserService` | Benutzerverwaltung, Selbstsperrenschutz & Profilpflege | `UserRepository`, `User` |
 | `WebhookQueueService` | SSRF-gesicherter asynchroner Versand von Webhook-Ereignissen | `WebhookRepository`, `WebhookQueueItem` |

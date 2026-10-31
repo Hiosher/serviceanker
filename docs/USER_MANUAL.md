@@ -31,7 +31,11 @@
 3. [Für Bearbeiter & Support-Teams (Agents & Teamleads)](#3-für-bearbeiter--support-teams-agents--teamleads)
    - 3.1 [Ticket-Warteschlangen, Aktivitätstracking & Ergonomie der Ticket-Übersicht](#31-ticket-warteschlangen-aktivitätstracking--ergonomie-der-ticket-übersicht)
    - 3.2 [Ticket übernehmen & Zuweisung steuern](#32-ticket-übernehmen--zuweisung-steuern)
-   - 3.3 [Der ITIL-Ticket-Lebenszyklus & Statusübergänge](#33-der-itil-ticket-lebenszyklus--statusübergänge)
+   - 3.3 [Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen (F-036)](#33-der-itil-ticket-lebenszyklus-statusübergänge--rollenberechtigungen-f-036)
+     - 3.3.1 [Erlaubte Statusübergänge je Rolle und Modus (ITIL vs. Praxis / Individuell)](#331-erlaubte-statusübergänge-je-rolle-und-modus-itil-vs-praxis--individuell)
+     - 3.3.2 [Pflichtfelder & Bedingungen bei Statuswechseln](#332-pflichtfelder--bedingungen-bei-statuswechseln)
+     - 3.3.3 [Automatische Statusübergänge durch Nebenaktionen](#333-automatische-statusübergänge-durch-nebenaktionen)
+     - 3.3.4 [Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)](#334-vollständige-matrix-der-ticket-berechtigungen-nach-rolle-rbac)
    - 3.4 [Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)](#34-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste-f-023)
    - 3.5 [Netto-SLA-Fristen & automatisches Pausieren](#35-netto-sla-fristen--automatisches-pausieren)
    - 3.6 [Öffentliche Kommentare vs. Interne Notizen](#36-öffentliche-kommentare-vs-interne-notizen)
@@ -273,13 +277,14 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
 * **Weiterleiten:** Wählen Sie in der Fußzeile unter *Zuweisung* den gewünschten Kollegen aus und klicken Sie auf **„Zuweisen“**.
 * **Service-Center wechseln:** Über die Schaltfläche **„Center wechseln ▾“** in der Fußzeile öffnet sich das Transfer-Panel. Nach Auswahl des Ziel-Centers und Eingabe einer Begründung wird das Ticket an den zuständigen Fachbereich übergeben.
 
-### 3.3 Der ITIL-Ticket-Lebenszyklus & Statusübergänge
-ServiceAnker erzwingt die Einhaltung des ITIL-Lebenszyklus über die [`TicketStateMachine`](../app/Services/TicketStateMachine.php):
+### 3.3 Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen (F-036)
+ServiceAnker steuert den Ticket-Lebenszyklus über die [`TicketStateMachine`](../app/Services/TicketStateMachine.php). In den **Systemeinstellungen (`/admin/settings?tab=transitions`)** kann der Administrator festlegen, ob das System dem **strikten ITIL-v4-Regelwerk (`itil`)** folgt oder **individuell steuerbare Statusübergänge (`custom`)** (z. B. das *Praxis-/KMU-Preset*) nutzt.
 
 ```mermaid
 stateDiagram-v2
     [*] --> New: Ticket erstellt
     New --> Assigned: Zuweisung an Bearbeiter/Gruppe
+    New --> InProgress: Direkte Bearbeitung begonnen
     Assigned --> InProgress: Bearbeitung begonnen
     InProgress --> PendingCustomer: Warten auf Kundenrückmeldung (SLA pausiert)
     PendingCustomer --> InProgress: Kunde antwortet
@@ -291,9 +296,65 @@ stateDiagram-v2
     Closed --> [*]
 ```
 
+#### 3.3.1 Erlaubte Statusübergänge je Rolle und Modus (ITIL vs. Praxis / Individuell)
+
+Die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) unterscheidet bei Statusübergängen nach vier Rollengruppen. Wichtig: Im operativen Ticketbetrieb teilen sich **Agent (`agent`)**, **Teamleiter (`teamlead`)**, **Asset-Manager (`asset_manager`)** und **Administrator (`admin`)** dieselbe Bearbeiter-Übergangsmatrix (IT-Staff).
+
+| Aktueller Status | IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Modus: Striktes ITIL-Regelwerk (`itil`)** | IT-Personal (`agent`, `teamlead`, `asset_manager`, `admin`)<br>**Modus: Praxis / KMU-Preset (`custom`)** | Melder / Endanwender (`requester`)<br>*(nur eigene Tickets)* | Freigeber (`approver`) & Prüfer (`revisor`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Neu (`new`)** | &rarr; `Zugewiesen`<br>&rarr; `In Bearbeitung`<br>&rarr; `Gelöst`<br>*(Kein direkter Wechsel auf „Warten auf Kunde“ oder „Geschlossen“)* | &rarr; `Zugewiesen`<br>&rarr; `In Bearbeitung`<br>&rarr; `Warten auf Kunde`<br>&rarr; `Warten auf Drittanbieter`<br>&rarr; `Gelöst`<br>&rarr; `Geschlossen` | *Keine Statusänderung möglich* | *Keine Statusänderung möglich* |
+| **Zugewiesen (`assigned`)** | &rarr; `In Bearbeitung`<br>&rarr; `Warten auf Kunde`<br>&rarr; `Warten auf Drittanbieter`<br>&rarr; `Gelöst` | &rarr; `Neu`<br>&rarr; `In Bearbeitung`<br>&rarr; `Warten auf Kunde`<br>&rarr; `Warten auf Drittanbieter`<br>&rarr; `Gelöst`<br>&rarr; `Geschlossen` | *Keine Statusänderung möglich* | *Keine Statusänderung möglich* |
+| **In Bearbeitung (`in_progress`)** | &rarr; `Zugewiesen`<br>&rarr; `Warten auf Kunde`<br>&rarr; `Warten auf Drittanbieter`<br>&rarr; `Gelöst` | &rarr; `Neu`<br>&rarr; `Zugewiesen`<br>&rarr; `Warten auf Kunde`<br>&rarr; `Warten auf Drittanbieter`<br>&rarr; `Gelöst`<br>&rarr; `Geschlossen` | *Keine Statusänderung möglich* | *Keine Statusänderung möglich* |
+| **Warten auf Kunde (`pending_customer`)** | &rarr; `In Bearbeitung`<br>&rarr; `Gelöst`<br>&rarr; `Geschlossen` *(z. B. nach Timeout)* | &rarr; `Zugewiesen`<br>&rarr; `In Bearbeitung`<br>&rarr; `Warten auf Drittanbieter`<br>&rarr; `Gelöst`<br>&rarr; `Geschlossen` | &rarr; `In Bearbeitung`<br>*(durch Rückmeldung/Antwort)* | *Keine Statusänderung möglich* |
+| **Warten auf Drittanbieter (`pending_vendor`)** | &rarr; `In Bearbeitung`<br>&rarr; `Warten auf Kunde`<br>&rarr; `Gelöst` | &rarr; `Zugewiesen`<br>&rarr; `In Bearbeitung`<br>&rarr; `Warten auf Kunde`<br>&rarr; `Gelöst`<br>&rarr; `Geschlossen` | *Keine Statusänderung möglich* | *Keine Statusänderung möglich* |
+| **Gelöst (`resolved`)** | &rarr; `In Bearbeitung` *(Reopen)*<br>&rarr; `Geschlossen` | &rarr; `In Bearbeitung` *(Reopen)*<br>&rarr; `Warten auf Kunde`<br>&rarr; `Geschlossen` | &rarr; `Geschlossen` *(Lösung bestätigen)*<br>&rarr; `In Bearbeitung` *(Wiedereröffnen)* | *Keine Statusänderung möglich* |
+| **Geschlossen (`closed`)** | **Endstatus** *(keine Änderung mehr möglich)* | &rarr; `In Bearbeitung` *(Wiedereröffnung durch IT-Personal möglich)* | **Endstatus** *(im individuellen Modus optional freischaltbar)* | *Keine Statusänderung möglich* |
+
+#### 3.3.2 Pflichtfelder & Bedingungen bei Statuswechseln
+
+Je nach Zielstatus prüft die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) fachliche Pflichtangaben (im Modus *Individuell* können diese unter `/admin/settings?tab=transitions` optional deaktiviert werden):
+
+| Ziel-Status / Übergang | Bedingung / Pflichtfeld im Standard | Hintergrund |
+| :--- | :--- | :--- |
+| &rarr; **Gelöst (`resolved`)** oder **Geschlossen (`closed`)** | **Lösungstext (`resolution_summary`) ist Pflicht** *(Ausnahme: der Übergang `resolved` &rarr; `closed`, da der Lösungstext bereits hinterlegt wurde)*. | Nachvollziehbare Dokumentation der Fehlerbehebung für Melder, Wissensdatenbank und Revision. |
+| &rarr; **Warten auf Kunde (`pending_customer`)** oder **Warten auf Drittanbieter (`pending_vendor`)** | **Kommentar / Rückfrage (`comment`) ist Pflicht** | Begründung, auf welche Zuarbeit oder Rückmeldung gewartet wird, da die Netto-SLA-Uhr in diesem Status pausiert. |
+| **Gelöst (`resolved`) / Geschlossen (`closed`)** &rarr; **Offener Status (Reopen)** | **Kommentar (`comment`) ist Pflicht** | Begründung, warum die bereitgestellte Lösung das Problem noch nicht behoben hat. Zudem werden `resolved_at` und `closed_at` automatisch zurückgesetzt. |
+
 > [!IMPORTANT]
 > **Pflichtfeld bei Lösungsabschluss:**  
-> Ein Statuswechsel zu **Gelöst (Resolved)** erfordert zwingend das Ausfüllen des Feldes **Lösungstext (Resolution Summary)**. Beschreiben Sie nachvollziehbar, wie die Störung behoben wurde, damit Kollegen bei ähnlichen Vorfällen darauf zurückgreifen können. Bei Auswahl von *Gelöst* in der fixen Fußzeile öffnet sich das Eingabefeld automatisch im Aktions-Drawer.
+> Ein Statuswechsel zu **Gelöst (Resolved)** erfordert im Standard zwingend das Ausfüllen des Feldes **Lösungstext (Resolution Summary)**. Bei Auswahl von *Gelöst* in der fixen Fußzeile öffnet sich das Eingabefeld automatisch im Aktions-Drawer.
+
+#### 3.3.3 Automatische Statusübergänge durch Nebenaktionen
+
+Neben dem expliziten Status-Dropdown führen folgende Aktionen automatisch einen Statuswechsel durch:
+1. **Ticket zuweisen (`assignTicket`):** Befindet sich ein Ticket im Status **Neu (`new`)** und wird einem Bearbeiter zugewiesen, wechselt der Status automatisch von `new` &rarr; **`assigned` (`Zugewiesen`)**.
+2. **E-Mail aus Ticket senden (`sendEmail`):** Im Tab *„E-Mail“* kann unter *„Status nach Versand“* direkt ein Zielstatus gewählt werden. Ist für den aktuellen Status der Übergang nach `pending_customer` erlaubt, ist *„Status wechseln auf: Warten auf Kunde (SLA pausieren)“* bei E-Mails an den Melder automatisch vorausgewählt; ist der Übergang im strikten ITIL-Modus (z. B. aus Status *Neu*) nicht erlaubt, bleibt standardmäßig *„Status unverändert lassen“* aktiv.
+3. **Kundenantwort per Web oder E-Mail-Ingest:** Antwortet der Melder auf ein Ticket im Status **Warten auf Kunde (`pending_customer`)**, wechselt das Ticket automatisch zurück auf **`in_progress` (`In Bearbeitung`)** und die pausierte SLA-Uhr läuft weiter.
+4. **Genehmigungsentscheidung (`decideApproval`):**
+   * **Freigabe (`approved`):** Ein Ticket in `new`, `assigned` oder `pending_customer` wechselt automatisch auf **`in_progress`**.
+   * **Ablehnung (`rejected`):** Das Ticket wird automatisch mit Ablehnungsbegründung auf **`closed` (`Geschlossen`)** gesetzt.
+
+#### 3.3.4 Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)
+
+Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrolle:
+
+| Funktion / Aktion am Ticket | Technisches Recht (`Permission`) | `requester`<br>(Melder) | `approver`<br>(Genehmiger) | `agent`<br>(Bearbeiter) | `teamlead`<br>(Teamleiter) | `revisor`<br>(Prüfer) | `admin`<br>(Admin) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Tickets erstellen** (Incident / Service Request) | `ticket.create` | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **Eigene Tickets einsehen** | `ticket.view.own` | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **Alle Tickets (systemweit / Center) einsehen** | `ticket.view.all` | ❌ | ✅ *(lesend)* | ✅ | ✅ | ✅ *(Read-Only)* | ✅ |
+| **Ticket operativ bearbeiten & Status ändern** | `ticket.work` | ⚠️ *(nur eigene Rückmeldung / Bestätigung / Reopen)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Öffentliche Kommentare & Anhänge senden** | *(Ersteller oder `ticket.work`)* | ✅ *(eigene)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Interne Notizen lesen & verfassen** | `ticket.internal_note` | ❌ | ❌ | ✅ | ✅ | ✅ *(nur lesen)* | ✅ |
+| **E-Mails aus Ticket senden / beantworten** | `ticket.email.send` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket sich selbst zuweisen („Mir zuweisen“)** | `ticket.work` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket an beliebige Bearbeiter zuweisen** | `ticket.assign` | ❌ | ❌ | ❌ *(nur Selbstzuweisung)* | ✅ | ❌ | ✅ |
+| **Ticket in anderes Service-Center verschieben** | `ticket.transfer` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Priorität / SLA manuell übersteuern** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| **Major Incident ausrufen / verwalten** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(Beitrag)* | ✅ | ❌ | ✅ |
+| **Textbausteine & 1-Klick-Makros anwenden** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Genehmigungen (Approvals / CAB) entscheiden** | `approval.decide` | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
+| **Statusübergangs-Regeln konfigurieren** | `system.settings` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 ### 3.4 Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)
 Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
@@ -621,8 +682,8 @@ Unter **Datenverwaltung → Import** (`/data/import`):
 
 ## 11. Häufige Fragen & Fehlerbehebung (FAQ)
 
-### 11.1 Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?
-**Antwort:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** ausgefüllt haben. Gemäß ITIL-Standard ist die Angabe eines Lösungstextes ein Pflichtfeld. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
+### 11.1 Warum kann ein Ticket nicht auf „Gelöst“, „Geschlossen“ oder „Warten auf Kunde“ gesetzt werden?
+**Antwort:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** (bei *Gelöst*/*Geschlossen*) bzw. einen **Rückfrage-Kommentar** (bei *Warten auf Kunde*) ausgefüllt haben. Befindet sich das Ticket noch im Status **Neu (`new`)** und Ihr System nutzt das **strikte ITIL-Regelwerk**, muss das Ticket zuerst zugewiesen oder auf *In Bearbeitung* gesetzt werden. Administratoren können dieses Verhalten unter **Administration → Einstellungen → Ticket-Statusübergänge** (`/admin/settings?tab=transitions`) auf das flexible **Praxis-/KMU-Profil** umstellen. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
 
 ### 11.2 Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
 **Antwort:** Das Ticket befindet sich vermutlich im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter). In diesen Status pausiert die SLA-Uhr automatisch.

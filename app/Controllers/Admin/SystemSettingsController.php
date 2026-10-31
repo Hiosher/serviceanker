@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -12,7 +13,9 @@ use App\DTOs\Module\RequestModuleStateChangeDto;
 use App\DTOs\Module\ReviewModuleStateChangeDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
+use App\DTOs\TicketStateMachineConfigDto;
 use App\Enums\ModuleRequestStatus;
+use App\Enums\StateMachineMode;
 use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
 use App\Services\AuditLoggerService;
@@ -21,6 +24,7 @@ use App\Services\MaintenanceModeService;
 use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
 use App\Services\SystemHealthService;
+use App\Services\TicketStateMachine;
 use DomainException;
 use Throwable;
 
@@ -28,6 +32,7 @@ final class SystemSettingsController
 {
     private MaintenanceModeService $maintenanceService;
     private ModuleManagementService $moduleService;
+    private TicketStateMachine $ticketStateMachine;
 
     public function __construct(
         private ?CsatService $csatService = null,
@@ -35,11 +40,22 @@ final class SystemSettingsController
         private ?SystemHealthService $systemHealthService = null,
         ?MaintenanceModeService $maintenanceService = null,
         ?AuditLoggerService $auditLogger = null,
-        ?ModuleManagementService $moduleService = null
+        ?ModuleManagementService $moduleService = null,
+        ?TicketStateMachine $ticketStateMachine = null,
     ) {
         $this->systemHealthService = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService  = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
         $this->moduleService       = $moduleService ?? new ModuleManagementService();
+        if ($ticketStateMachine !== null) {
+            $this->ticketStateMachine = $ticketStateMachine;
+        } else {
+            try {
+                $pdo = Database::getConnection();
+                $this->ticketStateMachine = new TicketStateMachine($pdo, $auditLogger);
+            } catch (Throwable) {
+                $this->ticketStateMachine = new TicketStateMachine();
+            }
+        }
     }
 
     public function index(Request $request): void
@@ -120,26 +136,38 @@ final class SystemSettingsController
             $dashboardWidgets      = [];
         }
 
-        $allowedTabs = ['system', 'modules', 'dashboard', 'maintenance', 'ssl', 'csat', 'database', 'documentation'];
+        try {
+            $stateMachineConfig = $this->ticketStateMachine->getConfiguration();
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der Statusübergangs-Konfiguration: ' . $e->getMessage());
+            $stateMachineConfig = TicketStateMachine::createItilDefaultConfig();
+        }
+
+        $allowedTabs = ['system', 'modules', 'dashboard', 'transitions', 'maintenance', 'ssl', 'csat', 'database', 'documentation'];
 
         View::render('admin/settings/index', [
-            'pageTitle'              => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
-            'config'                 => $csatConfig,
-            'sslSettings'            => $sslSettings,
-            'systemHealth'           => $systemHealth,
-            'maintenanceStatus'      => $maintenanceStatus,
-            'activeTab'              => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
-            'dbInfo'                 => $migrationService->getMaskedActiveDatabaseInfo(),
-            'techDocHtml'            => $techDocHtml,
-            'techDocSize'            => $techDocSize,
-            'docCatalog'             => $docCatalog,
-            'selectedDoc'            => $selectedDoc,
-            'selectedDocTitle'       => $selectedDocTitle,
-            'moduleStatuses'         => $moduleStatuses,
-            'pendingModuleRequests'  => $pendingModuleRequests,
-            'moduleRequestsHistory'  => $moduleRequestsHistory,
-            'dashboardWidgets'       => $dashboardWidgets,
-            'currentUserId'          => $userId,
+            'pageTitle'                   => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
+            'config'                      => $csatConfig,
+            'sslSettings'                 => $sslSettings,
+            'systemHealth'                => $systemHealth,
+            'maintenanceStatus'           => $maintenanceStatus,
+            'activeTab'                   => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
+            'dbInfo'                      => $migrationService->getMaskedActiveDatabaseInfo(),
+            'techDocHtml'                 => $techDocHtml,
+            'techDocSize'                 => $techDocSize,
+            'docCatalog'                  => $docCatalog,
+            'selectedDoc'                 => $selectedDoc,
+            'selectedDocTitle'            => $selectedDocTitle,
+            'moduleStatuses'              => $moduleStatuses,
+            'pendingModuleRequests'       => $pendingModuleRequests,
+            'moduleRequestsHistory'       => $moduleRequestsHistory,
+            'dashboardWidgets'            => $dashboardWidgets,
+            'stateMachineConfig'          => $stateMachineConfig,
+            'itilStaffTransitions'        => TicketStateMachine::getItilDefaultStaffTransitions(),
+            'itilRequesterTransitions'    => TicketStateMachine::getItilDefaultRequesterTransitions(),
+            'flexibleStaffTransitions'    => TicketStateMachine::getFlexibleDefaultStaffTransitions(),
+            'flexibleRequesterTransitions'=> TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
+            'currentUserId'               => $userId,
         ]);
     }
 
@@ -580,5 +608,76 @@ final class SystemSettingsController
         }
 
         Response::redirect('/admin/settings?tab=dashboard');
+    }
+
+    /**
+     * Speichert den Modus und die individuelle Statusübergangs-Matrix (F-036).
+     */
+    public function saveTransitions(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        $modeRaw = (string) $request->input('mode', StateMachineMode::ITIL->value);
+        $mode    = StateMachineMode::tryFrom($modeRaw) ?? StateMachineMode::ITIL;
+
+        $rawStaff     = (array) $request->input('staff_transitions', []);
+        $rawRequester = (array) $request->input('requester_transitions', []);
+
+        $staffInput     = [];
+        $requesterInput = [];
+        foreach (\App\Enums\TicketStatus::cases() as $status) {
+            $key = $status->value;
+            $staffInput[$key]     = isset($rawStaff[$key]) && is_array($rawStaff[$key]) ? array_values($rawStaff[$key]) : [];
+            $requesterInput[$key] = isset($rawRequester[$key]) && is_array($rawRequester[$key]) ? array_values($rawRequester[$key]) : [];
+        }
+
+        $dto = new TicketStateMachineConfigDto(
+            mode:                     $mode,
+            staffTransitions:         TicketStateMachine::normalizeTransitionMap($staffInput, TicketStateMachine::getItilDefaultStaffTransitions()),
+            requesterTransitions:     TicketStateMachine::normalizeTransitionMap($requesterInput, TicketStateMachine::getItilDefaultRequesterTransitions()),
+            requireResolutionSummary: !empty($request->input('require_resolution_summary')),
+            requirePendingComment:    !empty($request->input('require_pending_comment')),
+            requireReopenComment:     !empty($request->input('require_reopen_comment')),
+        );
+
+        try {
+            $this->ticketStateMachine->saveConfiguration(
+                dto:         $dto,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+
+            $modeLabel = $mode === StateMachineMode::CUSTOM
+                ? 'Individuelle Statusübergänge aktiv'
+                : 'Striktes ITIL-v4-Regelwerk aktiv';
+            Session::flash('success', "Ticket-Statusübergänge wurden erfolgreich gespeichert ({$modeLabel}).");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern der Statusübergänge: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=transitions');
+    }
+
+    /**
+     * Setzt die Ticket-Statusübergänge auf das ITIL-v4-Standardregelwerk zurück (F-036).
+     */
+    public function resetTransitions(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        try {
+            $this->ticketStateMachine->resetToItilDefaults(
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+
+            Session::flash('success', 'Die Ticket-Statusübergänge wurden auf das strikte ITIL-v4-Standardregelwerk zurückgesetzt.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Zurücksetzen der Statusübergänge: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=transitions');
     }
 }
