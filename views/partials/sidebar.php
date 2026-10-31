@@ -330,3 +330,38 @@ $isCannedMacrosEnabled   = is_module_enabled(\App\Enums\SystemModule::CANNED_RES
         <small>ServiceAnker</small>
     </div>
 </aside>
+<script>
+(function () {
+    var layout = document.getElementById('app-layout') || document.querySelector('.layout-app');
+    if (layout && window.innerWidth > 768) {
+        try {
+            var collapsed = localStorage.getItem('serviceanker_sidebar_collapsed');
+            if (collapsed === 'true') {
+                layout.classList.add('sidebar-collapsed');
+            } else if (collapsed === 'false') {
+                layout.classList.remove('sidebar-collapsed');
+            }
+        } catch (e) {}
+    }
+    var groups = document.querySelectorAll('#app-sidebar .nav-group');
+    for (var i = 0; i < groups.length; i++) {
+        var group = groups[i];
+        var hasActive = Boolean(group.querySelector('.nav-link.active'));
+        if (hasActive) {
+            group.classList.add('has-active-link');
+            group.open = true;
+        }
+        var navId = group.getAttribute('data-nav-id');
+        if (navId) {
+            try {
+                var savedState = sessionStorage.getItem('serviceanker_sidebar_' + navId);
+                if (savedState === 'open') {
+                    group.open = true;
+                } else if (savedState === 'closed' && !hasActive) {
+                    group.open = false;
+                }
+            } catch (e) {}
+        }
+    }
+})();
+</script>

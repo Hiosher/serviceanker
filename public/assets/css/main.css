@@ -105,6 +105,9 @@ body {
     max-height: 100vh;
     max-height: 100dvh;
     overflow: hidden;
+}
+
+.layout-app.sidebar-ready {
     transition: grid-template-columns 0.2s ease;
 }
 
@@ -124,8 +127,11 @@ body {
     min-height: 0;
     max-height: 100%;
     overflow: hidden;
-    transition: width 0.2s ease, padding 0.2s ease;
     z-index: 100;
+}
+
+.layout-app.sidebar-ready .app-sidebar {
+    transition: width 0.2s ease, padding 0.2s ease;
 }
 
 .sidebar-brand {

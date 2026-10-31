@@ -13,6 +13,7 @@ if ($locationTitle === 'Dashboard') {
 $baseDirForFlag = dirname(__DIR__, 2);
 $isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag')
     || file_exists($baseDirForFlag . '/app/storage/maintenance.flag');
+$isSidebarCollapsed = ($_COOKIE['serviceanker_sidebar_collapsed'] ?? '') === 'true';
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -25,7 +26,7 @@ $isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag'
     <link rel="stylesheet" href="/assets/css/main.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/main.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/main.css') : '1' ?>">
     <link rel="stylesheet" href="/assets/css/components.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/components.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/components.css') : '1' ?>">
 </head>
-<body class="layout-app" id="app-layout">
+<body class="layout-app<?= $isSidebarCollapsed ? ' sidebar-collapsed' : '' ?>" id="app-layout">
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
     <?php require dirname(__DIR__) . '/partials/sidebar.php'; ?>
 
