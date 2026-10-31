@@ -822,6 +822,7 @@ serviceanker/                       # Repository-Root
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
 │   ├── hardening.md                        # Sicherheits- & Produktionshärtungsleitfaden
+│   ├── PERMISSIONS.md                      # Detaillierte Referenz aller RBAC-Berechtigungen & Rollen
 │   ├── roadmap.md                          # Produkt-Roadmap & Status geplanter Features
 │   ├── specifications_v3.md                # Historische V3-Basis-Spezifikation
 │   ├── TECHNICAL_DOCUMENTATION.md          # Technische Gesamtdokumentation (Master-Referenz)

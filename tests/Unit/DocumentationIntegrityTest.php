@@ -37,9 +37,59 @@ final class DocumentationIntegrityTest
         $this->testAdminManualExistsAndCoversAllAdminControllers();
         $this->testUserManualExistsAndCoversAllCoreControllers();
         $this->testRoadmapExistsAndCoversAllFeatureDocuments();
+        $this->testPermissionsDocExistsAndCoversAllDefinedPermissions();
         $this->testFolderTreeIsUpToDate();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
+    }
+
+    private function testPermissionsDocExistsAndCoversAllDefinedPermissions(): void
+    {
+        $permDocPath = $this->rootDir . '/docs/PERMISSIONS.md';
+        if (!file_exists($permDocPath)) {
+            throw new RuntimeException("docs/PERMISSIONS.md existiert nicht.");
+        }
+        $this->assertions++;
+
+        $permDoc = (string) file_get_contents($permDocPath);
+        if (strlen($permDoc) < 5000) {
+            throw new RuntimeException("docs/PERMISSIONS.md ist zu klein (< 5 KB).");
+        }
+        $this->assertions++;
+
+        $definedPermissions = [];
+        $migrations = glob($this->rootDir . '/database/migrations/*.sql');
+        if ($migrations !== false) {
+            foreach ($migrations as $migFile) {
+                $migContent = (string) file_get_contents($migFile);
+                if (preg_match_all("/INSERT(?:\s+IGNORE)?\s+INTO\s+`?permissions`?\s*\([^)]+\)\s*VALUES\s*(.*?)(?:ON\s+DUPLICATE|;)/is", $migContent, $blocks)) {
+                    foreach ($blocks[1] as $block) {
+                        if (preg_match_all("/\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*\)/s", $block, $rows, PREG_SET_ORDER)) {
+                            foreach ($rows as $r) {
+                                $definedPermissions[$r[1]] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $seederFile = $this->rootDir . '/database/seeds/DatabaseSeeder.php';
+        if (file_exists($seederFile)) {
+            $seederContent = (string) file_get_contents($seederFile);
+            if (preg_match_all("/\[\s*'slug'\s*=>\s*'([^']+)'\s*,\s*'module'\s*=>\s*'([^']+)'\s*,\s*'description'\s*=>\s*'([^']+)'\s*\]/", $seederContent, $rows, PREG_SET_ORDER)) {
+                foreach ($rows as $r) {
+                    $definedPermissions[$r[1]] = true;
+                }
+            }
+        }
+
+        foreach (array_keys($definedPermissions) as $permSlug) {
+            if (!str_contains($permDoc, $permSlug)) {
+                throw new RuntimeException("Berechtigung '$permSlug' ist nicht in docs/PERMISSIONS.md dokumentiert.");
+            }
+            $this->assertions++;
+        }
     }
 
     private function testFolderTreeIsUpToDate(): void

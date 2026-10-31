@@ -86,6 +86,7 @@ final class FolderTreeGenerator
         'docs' => 'Projektdokumentation im Repository',
         'docs/ADMIN_MANUAL.md' => 'Administrator-Handbuch für Betrieb & Konfiguration',
         'docs/FolderTree.md' => 'Automatisierte Projekt- und Verzeichnisstruktur',
+        'docs/PERMISSIONS.md' => 'Detaillierte Referenz aller RBAC-Berechtigungen & Rollen',
         'docs/TECHNICAL_DOCUMENTATION.md' => 'Technische Gesamtdokumentation (Master-Referenz)',
         'docs/USER_MANUAL.md' => 'Benutzer-Handbuch für Endanwender, Bearbeiter & Genehmigende',
         'docs/ai_guidelines.md' => 'KI- & LLM-Governance-Leitplanken',

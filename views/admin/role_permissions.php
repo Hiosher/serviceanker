@@ -21,16 +21,24 @@ if (!empty($rolePendingGrants)) {
 }
 
 $moduleLabels = [
-    'ticket'     => 'Tickets (Störungen, Anfragen, Änderungen)',
-    'approval'   => 'Genehmigungen',
-    'cmdb'       => 'Inventar',
-    'kb'         => 'Wissensdatenbank',
-    'sla'        => 'Fristen &amp; Prioritäten',
-    'report'     => 'Kennzahlen &amp; Berichte',
-    'audit'      => 'Änderungsprotokoll',
-    'admin'      => 'System &amp; Benutzer',
-    'deflection' => 'Suche &amp; Lösungsvorschläge',
-    'llm'        => 'KI',
+    'ticket'                  => 'Tickets (Störungen, Anfragen, Änderungen)',
+    'approval'                => 'Genehmigungen',
+    'sla'                     => 'Fristen &amp; Prioritäten',
+    'change'                  => 'Change Management (RfC &amp; CAB)',
+    'problem'                 => 'Problem Management &amp; RCA',
+    'major_incidents'         => 'Major Incident Management &amp; War-Room',
+    'canned_responses_macros' => 'Textbausteine &amp; Aktions-Makros',
+    'cmdb'                    => 'Inventar (CMDB &amp; Discovery)',
+    'kb'                      => 'Wissensdatenbank',
+    'deflection'              => 'Suche &amp; Lösungsvorschläge',
+    'llm'                     => 'KI &amp; Sprachmodelle (LLM)',
+    'service_status'          => 'Service-Status &amp; Wartungsfenster',
+    'irm'                     => 'Identity &amp; Rights Management (IRM)',
+    'data'                    => 'Daten-Import &amp; -Export',
+    'report'                  => 'Kennzahlen &amp; Berichte',
+    'webhooks'                => 'Webhooks &amp; Event-Automation',
+    'audit'                   => 'Änderungsprotokoll &amp; Revision',
+    'admin'                   => 'System &amp; Benutzer (Administration)',
 ];
 ?>
 <div style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">

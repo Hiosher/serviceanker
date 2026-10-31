@@ -1,6 +1,6 @@
 # ServiceAnker – Benutzer-Handbuch
 
-> **Version:** 3.0 Enterprise Edition  
+> **Version:** 1.0 Enterprise Edition  
 > **Zielgruppe:** Endanwender (Requester), Support-Mitarbeiter (Agents), Teamleiter (Teamleads), Freigabeberechtigte (Approver / CAB) & Auditoren (Revisoren)  
 > **Gültigkeitsbereich:** Bedienung aller Fachfunktionen der ServiceAnker Web-Oberfläche
 
@@ -336,7 +336,7 @@ Neben dem expliziten Status-Dropdown führen folgende Aktionen automatisch einen
 
 #### 3.3.4 Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)
 
-Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrolle:
+Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrolle (eine vollständige Gesamtreferenz aller **93 Systemberechtigungen** über sämtliche 18 Module hinweg finden Sie in [`docs/PERMISSIONS.md`](PERMISSIONS.md)):
 
 | Funktion / Aktion am Ticket | Technisches Recht (`Permission`) | `requester`<br>(Melder) | `approver`<br>(Genehmiger) | `agent`<br>(Bearbeiter) | `teamlead`<br>(Teamleiter) | `revisor`<br>(Prüfer) | `admin`<br>(Admin) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |

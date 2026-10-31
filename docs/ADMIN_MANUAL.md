@@ -1,6 +1,6 @@
 # ServiceAnker – Administrator-Handbuch
 
-> **Version:** 3.0 Enterprise Edition  
+> **Version:** 1.0 Enterprise Edition  
 > **Zielgruppe:** Systemadministratoren, IT-Betriebsleiter, Sicherheitsbeauftragte & ESM-Fachadministratoren  
 > **Gültigkeitsbereich:** Administration, Konfiguration, Sicherheit und Betrieb von ServiceAnker
 
@@ -352,6 +352,9 @@ Unter **Administration → Rollen** (`/admin/roles`) können zusätzliche Rollen
 
 ### 3.3 Granulare Berechtigungen & Schutz vor Self-Lockout
 Jeder Rolle können unter `/admin/roles/{id}/permissions` detaillierte Berechtigungen zugewiesen werden (z. B. `ticket.create`, `ticket.assign`, `cmdb.manage`, `irm.admin`, `system.settings`).
+
+> **Detaillierte Berechtigungs- & Rollenreferenz (`docs/PERMISSIONS.md`):**  
+> Eine vollständige Beschreibung aller **93 aktiven Berechtigungen** in 18 Funktionsmodulen, deren exakter technischer und fachlicher Zweck sowie die Gesamt-Matrix über alle Systemrollen hinweg finden Sie im Referenzdokument [`docs/PERMISSIONS.md`](PERMISSIONS.md) (auch direkt im Dokumentations-Explorer unter `/admin/documentation?doc=PERMISSIONS.md` abrufbar).
 
 > [!IMPORTANT]
 > **Schutz vor administrativem Self-Lockout (Self-Lockout Prevention):**  

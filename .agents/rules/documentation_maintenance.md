@@ -8,7 +8,7 @@ description: Stellt sicher, dass die technische Dokumentation bei Code-Änderung
 Bei jeder Änderung an Code- oder Konfigurationsdateien in ServiceAnker gilt:
 
 1. **Synchronisationspflicht:**
-   Wenn Dateien unter `app/`, `database/migrations/`, `cli/`, `bin/` oder `.env.example` erstellt, verändert oder gelöscht werden, **muss** die entsprechende Dokumentation in `docs/TECHNICAL_DOCUMENTATION.md`, (bei administrativen Funktionen) in `docs/ADMIN_MANUAL.md` sowie (bei Endanwender- und Bearbeiterfunktionen) in `docs/USER_MANUAL.md` sofort angepasst werden.
+   Wenn Dateien unter `app/`, `database/migrations/`, `cli/`, `bin/` oder `.env.example` erstellt, verändert oder gelöscht werden, **muss** die entsprechende Dokumentation in `docs/TECHNICAL_DOCUMENTATION.md`, (bei administrativen Funktionen) in `docs/ADMIN_MANUAL.md`, (bei Endanwender- und Bearbeiterfunktionen) in `docs/USER_MANUAL.md` sowie (bei neuen oder geänderten RBAC-Berechtigungen) in `docs/PERMISSIONS.md` sofort angepasst werden.
 
 2. **Feature-Erfassung & Roadmap-Pflicht:**
    Jedes neue funktionale Feature **muss** vorab anhand der Vorlage `docs/features/_template.md` unter `docs/features/XXX-feature-name.md` konzipiert und sofort in `docs/roadmap.md` registriert werden (nach Fertigstellung als `✅ Abgeschlossen`).

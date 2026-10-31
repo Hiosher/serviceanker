@@ -1,6 +1,6 @@
 # ServiceAnker – Vollständige Technische Dokumentation
 
-> **Version:** 3.0 Enterprise Edition  
+> **Version:** 1.0 Enterprise Edition  
 > **Status:** Produktiv / Verbindlich  
 > **Gültigkeitsbereich:** Gesamtsystem (Web-App, API, CLI-Worker, Datenbanken, Container-Infrastruktur)
 
@@ -480,6 +480,8 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 ## 9. Sicherheits-, Compliance- & Revisions-Architektur
 
 ### 9.1 Rollenbasierte Zugriffskontrolle (RBAC) & 6 ITIL-Standardrollen
+> **Vollständige Berechtigungsreferenz:** Eine detaillierte Übersicht sämtlicher **93 feingranularen Berechtigungs-Slugs** (gegliedert nach 18 Funktionsmodulen), ihres Zwecks, der geschützten Routen sowie der vollständigen Rollen-Berechtigungs-Matrix befindet sich in der dedizierten Referenz [`docs/PERMISSIONS.md`](PERMISSIONS.md).
+
 | Rolle | Beschreibung | Berechtigungsumfang |
 | :--- | :--- | :--- |
 | **Admin** | Systemadministrator | Vollzugriff auf Konfiguration, Benutzer, Rollen, Vorlagen, System-Health. |

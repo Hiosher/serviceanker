@@ -19,6 +19,7 @@ declare(strict_types=1);
  * 7. Existenz & vollständige Erfassung aller Fach-Controller in docs/USER_MANUAL.md
  * 8. Vollständige Erfassung aller Feature-Spezifikationen (docs/features/*.md) in docs/roadmap.md
  * 9. Konsistenz & Aktualität der Verzeichnisstruktur (docs/FolderTree.md) via bin/generate_folder_tree.php
+ * 10. Existenz & vollständige Erfassung aller RBAC-Berechtigungen in docs/PERMISSIONS.md
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -30,6 +31,7 @@ $techDocPath  = $rootDir . '/docs/TECHNICAL_DOCUMENTATION.md';
 $adminDocPath = $rootDir . '/docs/ADMIN_MANUAL.md';
 $userDocPath  = $rootDir . '/docs/USER_MANUAL.md';
 $roadmapPath  = $rootDir . '/docs/roadmap.md';
+$permDocPath  = $rootDir . '/docs/PERMISSIONS.md';
 
 $errors = [];
 $checksPassed = 0;
@@ -224,6 +226,54 @@ if (!file_exists($treePath)) {
     $treeSize = filesize($treePath) ?: 0;
     echo "[OK] Verzeichnisstruktur (docs/FolderTree.md) vorhanden (" . number_format($treeSize, 0, ',', '.') . " Bytes) und auf dem neuesten Stand." . PHP_EOL;
     $checksPassed++;
+}
+
+// 10. Prüfe Berechtigungs-Referenz (docs/PERMISSIONS.md) gegen alle definierten Permissions
+if (!file_exists($permDocPath)) {
+    $errors[] = "docs/PERMISSIONS.md wurde nicht gefunden!";
+} else {
+    $permDocContent = (string) file_get_contents($permDocPath);
+    if (strlen($permDocContent) < 5000) {
+        $errors[] = "docs/PERMISSIONS.md ist unvollständig oder auffällig kurz (< 5.000 Bytes)!";
+    } else {
+        $definedPermissions = [];
+        if ($migrations !== false) {
+            foreach ($migrations as $migFile) {
+                $migContent = (string) file_get_contents($migFile);
+                if (preg_match_all("/INSERT(?:\s+IGNORE)?\s+INTO\s+`?permissions`?\s*\([^)]+\)\s*VALUES\s*(.*?)(?:ON\s+DUPLICATE|;)/is", $migContent, $blocks)) {
+                    foreach ($blocks[1] as $block) {
+                        if (preg_match_all("/\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*\)/s", $block, $rows, PREG_SET_ORDER)) {
+                            foreach ($rows as $r) {
+                                $definedPermissions[$r[1]] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        $seederFile = $rootDir . '/database/seeds/DatabaseSeeder.php';
+        if (file_exists($seederFile)) {
+            $seederContent = (string) file_get_contents($seederFile);
+            if (preg_match_all("/\[\s*'slug'\s*=>\s*'([^']+)'\s*,\s*'module'\s*=>\s*'([^']+)'\s*,\s*'description'\s*=>\s*'([^']+)'\s*\]/", $seederContent, $rows, PREG_SET_ORDER)) {
+                foreach ($rows as $r) {
+                    $definedPermissions[$r[1]] = true;
+                }
+            }
+        }
+        ksort($definedPermissions);
+        $missingPerms = [];
+        foreach (array_keys($definedPermissions) as $permSlug) {
+            if (!str_contains($permDocContent, $permSlug)) {
+                $missingPerms[] = $permSlug;
+            }
+        }
+        if (!empty($missingPerms)) {
+            $errors[] = "Fehlende Dokumentation in docs/PERMISSIONS.md für folgende Berechtigungs-Slugs:\n  - " . implode("\n  - ", $missingPerms);
+        } else {
+            echo "[OK] Berechtigungs-Referenz (docs/PERMISSIONS.md) vorhanden (" . number_format(strlen($permDocContent), 0, ',', '.') . " Bytes) und alle " . count($definedPermissions) . " RBAC-Berechtigungen sind dokumentiert." . PHP_EOL;
+            $checksPassed++;
+        }
+    }
 }
 
 echo PHP_EOL;

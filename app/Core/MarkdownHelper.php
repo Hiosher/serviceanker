@@ -211,6 +211,9 @@ final class MarkdownHelper
             } elseif (str_ends_with($url, 'TECHNICAL_DOCUMENTATION.md') || str_contains($url, 'TECHNICAL_DOCUMENTATION.md#')) {
                 $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
                 $url = '/admin/settings/documentation' . $hash;
+            } elseif (str_ends_with($url, 'PERMISSIONS.md') || str_contains($url, 'PERMISSIONS.md#')) {
+                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
+                $url = '/admin/documentation?doc=PERMISSIONS.md' . $hash;
             }
 
             $escapedUrl = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

@@ -17,7 +17,7 @@ Dieses Projekt folgt strikten Architektur-, Code- und Dokumentationsprinzipien. 
 > - CLI-Workern & Cronjobs (`cli/`, `bin/`)
 > - Konfigurationsparametern & Umgebungsvariablen (`.env.example`)
 > 
-> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md), bei Fach-, Bearbeiter- und Endanwenderfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) sowie die relevanten Feature-Dokumente (`docs/features/`) und die Roadmap ([`docs/roadmap.md`](docs/roadmap.md)) aktualisiert werden!
+> **MUSS** im selben Arbeitsgang die technische Gesamtdokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](docs/ADMIN_MANUAL.md), bei Fach-, Bearbeiter- und Endanwenderfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md), bei neuen oder geänderten Berechtigungen die Berechtigungsreferenz in [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) sowie die relevanten Feature-Dokumente (`docs/features/`) und die Roadmap ([`docs/roadmap.md`](docs/roadmap.md)) aktualisiert werden!
 
 ### Konzeptions- & Roadmap-Pflicht für neue Features (PFLICHT):
 Jedes neue funktionale Feature **MUSS**:
@@ -33,8 +33,9 @@ Jedes neue funktionale Feature **MUSS**:
 5. Wurden neue oder geänderte Admin-Funktionen/Controller in `docs/ADMIN_MANUAL.md` beschrieben?
 6. Wurden neue oder geänderte Endanwender-/Bearbeiterfunktionen in `docs/USER_MANUAL.md` beschrieben?
 7. Wurden neue Features per `docs/features/_template.md` erfasst und in `docs/roadmap.md` eingetragen?
-8. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
-9. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 9 Prüfungen bestanden!`)?
+8. Wurden neue oder geänderte RBAC-Berechtigungen in `docs/PERMISSIONS.md` dokumentiert?
+9. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
+10. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 10 Prüfungen bestanden!`)?
 
 Führe vor Abschluss immer folgenden Befehl aus:
 ```bash

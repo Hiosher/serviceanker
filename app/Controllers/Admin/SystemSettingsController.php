@@ -390,6 +390,7 @@ final class SystemSettingsController
             'TECHNICAL_DOCUMENTATION.md',
             'ADMIN_MANUAL.md',
             'USER_MANUAL.md',
+            'PERMISSIONS.md',
             'roadmap.md',
         ];
 
