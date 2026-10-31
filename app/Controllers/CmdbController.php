@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
+use App\DTOs\Contract\RecordAssetDisposalDto;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemDto;
@@ -14,16 +16,27 @@ use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\Enums\CiRelationType;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
+use App\Enums\SystemModule;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\SoftwareLicenseRepository;
+use App\Services\AssetDisposalService;
 use App\Services\AssetLabelService;
 use App\Services\CmdbService;
+use App\Services\ContractService;
+use App\Services\ModuleManagementService;
+use DateTimeImmutable;
+use Throwable;
 
 final readonly class CmdbController
 {
     public function __construct(
         private CmdbService $cmdbService,
         private ?AssetLabelService $assetLabelService = null,
+        private ?AssetDisposalService $disposalService = null,
+        private ?ContractService $contractService = null,
+        private ?SoftwareLicenseRepository $licenseRepository = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     public function index(Request $request): void
@@ -68,16 +81,70 @@ final readonly class CmdbController
         $positions     = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
+        $modService = $this->moduleService ?? new ModuleManagementService();
+        $isContractModuleActive = $modService->isEnabled(SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT);
+        $linkedContracts = [];
+        $assignedLicenses = [];
+        if ($isContractModuleActive) {
+            $contractService = $this->contractService ?? new ContractService();
+            $linkedContracts = $contractService->getContractsForCi($id);
+
+            $licRepo = $this->licenseRepository ?? new SoftwareLicenseRepository(Database::getConnection());
+            $assignedLicenses = $licRepo->getAssignmentsForCi($id);
+        }
+
+        $dispService = $this->disposalService ?? new AssetDisposalService();
+        $disposal = $dispService->getDisposalForCi($id);
+
         View::render('cmdb/show', [
-            'ci'            => $ci,
-            'relationships' => $relationships,
-            'allCis'        => $allCis,
-            'recentTickets' => $recentTickets,
-            'relationTypes' => CiRelationType::cases(),
-            'ciStatuses'    => CiStatus::cases(),
-            'positions'     => $positions,
-            'typeTemplates' => $typeTemplates,
+            'ci'                     => $ci,
+            'relationships'          => $relationships,
+            'allCis'                 => $allCis,
+            'recentTickets'          => $recentTickets,
+            'relationTypes'          => CiRelationType::cases(),
+            'ciStatuses'             => CiStatus::cases(),
+            'positions'              => $positions,
+            'typeTemplates'          => $typeTemplates,
+            'isContractModuleActive' => $isContractModuleActive,
+            'linkedContracts'        => $linkedContracts,
+            'assignedLicenses'       => $assignedLicenses,
+            'disposal'               => $disposal,
         ]);
+    }
+
+    public function dispose(Request $request, string $id): void
+    {
+        $ciId = (int) $id;
+
+        try {
+            $disposalCompany   = trim((string) $request->input('disposal_company', ''));
+            $certificateNumber = trim((string) $request->input('certificate_number', ''));
+            $securityLevel     = trim((string) $request->input('security_level', 'H-5'));
+            $disposalDateStr   = trim((string) $request->input('disposal_date', ''));
+
+            $disposalDate = $disposalDateStr !== '' ? new DateTimeImmutable($disposalDateStr) : new DateTimeImmutable('now');
+            $actorUserId  = (int) Session::get('user_id', 0) ?: 1;
+
+            $dto = new RecordAssetDisposalDto(
+                ciItemId:          $ciId,
+                disposalDate:      $disposalDate,
+                disposalCompany:   $disposalCompany,
+                securityLevel:     $securityLevel,
+                certificateNumber: $certificateNumber,
+                disposedByUserId:  $actorUserId,
+            );
+
+            $service = $this->disposalService ?? new AssetDisposalService();
+            $service->recordDisposal($dto, $actorUserId, $request->ip(), $request->userAgent());
+
+            Session::flash('success', 'Asset wurde vorschriftsmäßig nach DIN 66399 ausgemustert und außer Betrieb gesetzt.');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler bei der Ausmusterung: ' . $e->getMessage());
+        }
+
+        Response::redirect('/cmdb/' . $ciId);
     }
 
     public function edit(Request $request, string $id): void

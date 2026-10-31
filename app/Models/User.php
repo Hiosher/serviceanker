@@ -42,6 +42,14 @@ final readonly class User
         return trim($this->firstName . ' ' . $this->lastName);
     }
 
+    public function __get(string $name): mixed
+    {
+        if ($name === 'displayName') {
+            return $this->fullName();
+        }
+        return null;
+    }
+
     public function isLocked(DateTimeImmutable $nowUtc): bool
     {
         return $this->lockedUntil !== null && $this->lockedUntil > $nowUtc;

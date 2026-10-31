@@ -138,6 +138,8 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
+| **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
+| **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Lizenzmanager, Revisor |
 | **Wissensdatenbank & Handbücher** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
 | **CSAT-Zufriedenheitsbewertung** | `/feedback/*` | `FeedbackController` | Requester |
 | **Öffentliche Statusseite** | `/status` | `StatusPageController` | Alle Benutzer / Kunden |
@@ -677,6 +679,27 @@ Unter **Datenverwaltung → Import** (`/data/import`):
 2. **Vorschau & Feld-Mapping:** Weisen Sie die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
 3. **Validierung:** Das System prüft Datentypen und zeigt eventuelle Fehler vorab an.
 4. **Ausführung:** Der Import wird ausgeführt; fehlerhafte Zeilen können in einer separaten Fehlerdatei heruntergeladen werden.
+
+---
+
+## 10.3 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)
+
+Das Modul für Vertragsmanagement und Software-Lizenz-Compliance erweitert ServiceAnker um kaufmännische und revisionssichere Funktionen:
+
+### 10.3.1 Vertragsverwaltung & Fristen-Monitor (`ContractController`, `/contracts`)
+* **Vertragsliste & Ampel-Monitor:** Unter `/contracts` sehen Einkäufer und IT-Leiter alle Wartungs-, Leasing-, SaaS- und Dienstleistungsverträge mit Status, Kündigungsstichtag und Farb-Ampel (rot/gelb/grün).
+* **Vertrag anlegen:** Über `/contracts/create` erfassen Sie Verträge mit Vertragsnummer, Partner/Lieferant, Kostenbetrag, Zahlungsintervall, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage).
+* **Asset- & Lizenzverknüpfung:** In der Vertrags-Detailansicht (`/contracts/{id}`) können Configuration Items (CIs) aus der CMDB direkt mit dem Vertrag verknüpft werden.
+* **Automatischer Fristen-Monitor:** Der tägliche Hintergrunddienst warnt 90, 60 und 30 Tage vor Erreichen des Kündigungsstichtags automatisch per E-Mail, um ungewollte Verlängerungen zu vermeiden.
+
+### 10.3.2 Software-Lizenz-Compliance (SAM) (`LicenseController`, `/licenses`)
+* **Compliance-Cockpit:** Unter `/licenses` visualisiert das Dashboard Kennzahlen wie erfasste Lizenzen, zugewiesene Seats, die Gesamt-Compliance-Rate und warnt rot hervorgehoben vor Unterlizenzierung (`assigned > total_quantity`).
+* **Lizenzpool anlegen:** Unter `/licenses/create` erfassen Sie Lizenzpools mit Software-Name, Hersteller, Lizenzmodell (`named_user`, `device`, `per_core`, `site_enterprise`) und Sitzanzahl.
+* **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weisen Sie Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
+
+### 10.3.3 Revisionssicherer DIN 66399 Entsorgungsnachweis (`CmdbController`, `/cmdb/{id}`)
+* **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
+* **Zertifikatshinterlegung:** Unter Angabe von Entsorgungsfachbetrieb, Vernichtungszertifikatsnummer und Sicherheitsstufe (z. B. `H-5` für Festplatten/Elektronik) wird das Asset unwiderruflich auf `decommissioned` (Außer Betrieb) gesetzt und im Audit-Trail dokumentiert.
 
 ---
 

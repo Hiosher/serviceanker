@@ -265,6 +265,8 @@ ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das Sys
   * `reporting_csat` (Enterprise Reporting, CSAT-Zufriedenheitsanalysen, DSGVO)
   * `status_page` (Öffentliche Service-Statusseite, Incident-Broadcasts)
   * `ai_assistant` (KI-Assistenten, automatische Triage, 3-Punkte-Zusammenfassungen, Antwortentwürfe)
+  * `canned_responses_macros` (Textbausteine & 1-Klick-Aktions-Makros)
+  * `contract_and_license_management` (IT-Vertragsmanagement, Kündigungsfristen-Monitor, SAM-Lizenzpools, DIN-66399-Ausmusterung)
 * **Technisches Vier-Augen-Prinzip (Dual Control):**
   * Jede Statusänderung (sowohl Deaktivierung als auch Reaktivierung) erfordert zwingend zwei unabhängige Administratoren.
   * **Erstes Auge (Antragsteller):** Ein Administrator stellt unter Angabe einer sachlichen Begründung (mindestens 10 Zeichen) einen Freigabeantrag (`POST /admin/settings/modules/request`).

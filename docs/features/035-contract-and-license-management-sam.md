@@ -1,6 +1,6 @@
 # [F-035] IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Configuration Management (CMDB), IT Asset Management (ITAM), Service Financial Management, Information Security Management
 * **Verwandte Features:** [`F-010 (CMDB & Asset-Tracking)`](010-asset-tracking-and-cmdb-discovery.md), [`F-014 (Identity & Rights Management IRM)`](014-identity-and-rights-management-irm.md), [`F-017 (Konfigurierbares Import-/Export-Modul)`](017-configurable-import-export-module.md), [`F-018 (Change Management)`](018-enterprise-change-management.md), [`F-019 (Modulverwaltung)`](019-modular-architecture-and-module-management.md)
 
@@ -179,9 +179,9 @@ CREATE TABLE IF NOT EXISTS `asset_disposals` (
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
-- [ ] Bei inaktivem Modul werden Menüs, CMDB-Tabs und CLI-Fristenprüfungen transparent unterdrückt.
-- [ ] Kündigungsvorwarnungen (90/60/30 Tage) werden exakt unter Berücksichtigung von `cancellation_period_days` und `end_date` berechnet.
-- [ ] Das Lizenz-Cockpit warnt zuverlässig vor Unterlizenzierung (`assigned > total_quantity`).
-- [ ] Entsorgungsnachweis nach DIN 66399 setzt den CI-Status irreversibel auf `decommissioned` und dokumentiert die Vernichtung im Audit-Log.
-- [ ] Unit- und Integrationstests unter `tests/Unit/ContractAndLicenseManagementTest.php` bestehen fehlerfrei.
+- [x] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
+- [x] Bei inaktivem Modul werden Menüs, CMDB-Tabs und CLI-Fristenprüfungen transparent unterdrückt.
+- [x] Kündigungsvorwarnungen (90/60/30 Tage) werden exakt unter Berücksichtigung von `cancellation_period_days` und `end_date` berechnet.
+- [x] Das Lizenz-Cockpit warnt zuverlässig vor Unterlizenzierung (`assigned > total_quantity`).
+- [x] Entsorgungsnachweis nach DIN 66399 setzt den CI-Status irreversibel auf `decommissioned` und dokumentiert die Vernichtung im Audit-Log.
+- [x] Unit- und Integrationstests unter `tests/Unit/ContractAndLicenseManagementTest.php` bestehen fehlerfrei.

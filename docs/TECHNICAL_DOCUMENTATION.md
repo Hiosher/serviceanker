@@ -294,6 +294,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `040_create_problem_management.sql` | Tabellen `problems`, `problem_incident_links`, `problem_asset_links`, System-Einstellung `module.problem_management.enabled` sowie RBAC-Rechte (`problem.view`, `problem.create`, `problem.update`, `problem.delete`, `problem.resolve`) |
 | `041_create_major_incident_management.sql` | Tabellen `major_incidents`, `major_incident_responders`, `major_incident_timeline`, System-Einstellung `module.major_incidents.enabled` sowie RBAC-Rechte (`major_incident.view`, `major_incident.declare`, `major_incident.contribute`, `major_incident.broadcast`, `major_incident.manage`, `major_incident.close`) |
 | `042_create_canned_responses_and_macros.sql` | Tabellen `canned_responses`, `ticket_macros`, `ticket_macro_actions`, System-Einstellung `module.canned_responses_macros.enabled`, RBAC-Rechte (`canned_response.view`, `canned_response.use`, `canned_response.manage`, `macro.view`, `macro.use`, `macro.manage`) sowie initiales Seeding von Standard-Textbausteinen und 1-Klick-Makros |
+| `043_create_contracts_and_licenses.sql` | Tabellen `contracts`, `contract_asset_links`, `software_licenses`, `license_assignments`, `asset_disposals`, System-Einstellung `module.contract_and_license_management.enabled` sowie RBAC-Rechte (`contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose`) |
 
 ---
 
@@ -401,6 +402,14 @@ Das Modul für Textbausteine und Aktions-Makros (`App\Services\CannedResponseSer
 * **Atomare Transaktionsausführung:** `MacroExecutionService::executeMacro()` führt sämtliche Schritte eines Makros in einer einzigen Datenbanktransaktion (`PDO::beginTransaction()`) aus, prüft Statuswechsel strikt gegen die `TicketStateMachine`, reiht ausgehende E-Mails transaktionssicher ein und protokolliert die Gesamtausführung in einem aggregierten `audit_logs`-Eintrag (`action = 'macro_executed'`). Schlägt ein beliebiger Einzelschritt fehl, erfolgt ein vollständiger Rollback aller vorherigen Schritte.
 * **Modul-Governance:** Optionales Systemmodul (`SystemModule::CANNED_RESPONSES_MACROS`), steuerbar über das Vier-Augen-Prinzip (`module.canned_responses_macros.enabled`) und `.env` (`MODULE_CANNED_RESPONSES_MACROS_ENABLED`).
 
+### 6.14 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)
+Das Modul für Vertragsmanagement und Lizenz-Compliance (`App\Services\ContractService`, `App\Services\LicenseComplianceService`, `App\Services\AssetDisposalService`, `App\Controllers\ContractController`, `App\Controllers\LicenseController`) erweitert die CMDB um kaufmännische, rechtliche und revisionssichere ITAM-Funktionen:
+* **Vertragsverwaltung (`contracts`, `contract_asset_links`):** Strukturierte Erfassung von Wartungs-, Leasing-, SaaS- und Supportvereinbarungen mit Kostenstellen, Zahlungsintervallen, Laufzeiten, Kündigungsfristen (`cancellation_period_days`) und automatischer Fristenberechnung (`getCancellationDeadline()`, Ampel-Status rot/gelb/grün). CIs aus der CMDB können 1..n mit Verträgen verknüpft werden.
+* **Automatischer Fristen-Monitor (`cli/cron_contract_monitor.php`):** Tägliche Prüfung aktiver Verträge auf herannahende Kündigungsstichtage (90, 60 und 30 Tage Vorwarnung) mit automatischer Einreihung von Benachrichtigungen in die `mail_queue` und Audit-Logging.
+* **Software-Lizenz-Compliance (`software_licenses`, `license_assignments`):** Verwaltung von Softwarepools nach Lizenzmodellen (`named_user`, `device`, `per_core`, `site_enterprise`). Der Soll-Ist-Abgleich (`calculateComplianceQuotient()`, `getComplianceOverview()`) berechnet den Auslastungsquotienten, visualisiert Kennzahlen im SAM-Dashboard und schlägt bei Unterlizenzierung (`assigned > total_quantity`) Alarm.
+* **DIN 66399 Entsorgungsnachweis (`asset_disposals`):** Bei der Ausmusterung von Endgeräten und Datenträgern wird der CI-Status irreversibel auf `decommissioned` gesetzt und ein amtliches Vernichtungszertifikat mit Sicherheitsstufe (z. B. `H-5`), Fachbetrieb und Datum revisionssicher im Audit-Trail hinterlegt.
+* **Modul-Governance:** Optionales Modul (`SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT`), steuerbar über das Vier-Augen-Prinzip (`module.contract_and_license_management.enabled`) und `.env` (`MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED`).
+
 ---
 
 ## 7. Schnittstellen & Externe Integrationen
@@ -465,6 +474,7 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 | `cli/cron_webhook_queue.php`| Jede Minute | Arbeitet ausstehende ausgehende Webhooks mit Exponential-Backoff ab. |
 | `cli/cron_irm_lifecycle.php`| Alle 15 Minuten | Überprüft zeitlich befristete IRM-Rechte, Berechtigungsabläufe und Rezertifizierungsfristen. |
 | `cli/cron_irm_provision.php`| Alle 5 Minuten | Arbeitet anstehende automatische Bereitstellungsaufträge für Zielsysteme ab. |
+| `cli/cron_contract_monitor.php`| Täglich | Überprüft aktive IT-Verträge auf Kündigungsfristen (90, 60, 30 Tage Vorwarnung) und stellt Alerts in die mail_queue ein. |
 | `cli/cron_gdpr_cleanup.php` | Täglich (02:00) | Pseudonymisiert geschlossene Altdaten gemäß den konfigurierten DSGVO-Aufbewahrungsfristen. |
 | `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
 | `cli/setup_baremetal.php` | Einmalig / On-Demand | Nativer Bare-Metal-Setup-Assistent (Pre-Flight, DB-Init, VHost- & Systemd-Generatoren). |
@@ -557,6 +567,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **MODULE_PROBLEM_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für das Problem Management Modul (RCA, Known Errors, Workarounds; übersteuert Admin-DB). |
 | **MODULE_MAJOR_INCIDENTS_ENABLED** | bool | `true` | Fester Feature-Toggle für Major Incident Management & Live-War-Room (übersteuert Admin-DB). |
 | **MODULE_CANNED_RESPONSES_MACROS_ENABLED** | bool | `true` | Fester Feature-Toggle für Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (übersteuert Admin-DB). |
+| **MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM; übersteuert Admin-DB). |
 
 ---
 
@@ -568,6 +579,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | :--- | :--- | :--- |
 | `AiConfigurationService` | Verwaltung granularer KI-Task-Profile (Modell, Prompt, Temperatur) & Modul-Governance | `AiTaskConfigurationRepository`, `LlmConfigurationRepository` |
 | `ApprovalWorkflowService` | Mehrstufige Genehmigungsketten für Changes & Service Requests | `WorkflowRepository`, `TicketApproval` |
+| `AssetDisposalService` | Revisionssichere DIN 66399 Entsorgungsdokumentation und irreversibler CI-Statuswechsel auf decommissioned | `AssetDisposalRepository`, `CmdbRepository`, `AuditLogRepository` |
 | `AssetLabelService` | Barcode- & QR-Code-Generierung für CMDB-Etiketten | `CmdbRepository`, `cmdb_cis` |
 | `AttachmentService` | Sicheres Speichern & Streamen von Datei-Uploads mit Magic-Byte-Prüfung | `TicketRepository`, `TicketAttachment` |
 | `AuditLoggerService` | Transaktionssicheres Schreiben des revisionssicheren Audit-Trails | `AuditLogRepository`, `AuditLog` |
@@ -577,6 +589,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `Change` |
 | `CmdbDiscoveryService` | Auto-Discovery-Ingest für Hardwarescans & Netzwerk-Agenten | `CmdbApiKeyRepository`, `CmdbRepository` |
 | `CmdbService` | CI-Inventar, Beziehungen, Lebenszyklen & Verantwortlichkeiten | `CmdbRepository`, `CmdbTypeTemplateRepository` |
+| `ContractService` | Lifecycle von IT-Verträgen, Fristenberechnung (Kündigungsvorwarnung 90/60/30 Tage), Asset-Verknüpfung | `ContractRepository`, `UserRepository`, `AuditLogRepository` |
 | `CsatService` | Customer Satisfaction Feedback-Loops mit kryptografischen Tokens | `CsatRepository`, `TicketFeedback` |
 | `CustomGroupService` | Zuweisungsgruppen innerhalb von Service-Centern (ESM) | `CustomGroupRepository`, `ServiceCenterGroup` |
 | `DatabaseMigrationService` | Ausführung & Protokollierung von Multi-DB-Migrationen | `schema_migrations`, DDL-Dialekte |
@@ -590,6 +603,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `IrmService` | Identity & Rights Management, Berechtigungsanträge & Workflows | `IrmRepository`, `PermissionGrantRequest` |
 | `IrmTargetSystemService` | Soll-Ist-Abgleich (Reconciliation) für Zielsystem-Snapshots | `IrmTargetSystemRepository` |
 | `KnowledgeBaseService` | Verwaltung von Wissensartikeln, FAQ & Lösungen | `KnowledgeBaseRepository`, `KbArticle` |
+| `LicenseComplianceService` | Software-Lizenz-Compliance (SAM), Soll-Ist-Abgleich, Unter-/Überdeckungsprüfung, Sitzzuweisungen | `SoftwareLicenseRepository`, `AuditLogRepository` |
 | `LdapAuthService` | Authentifizierung von Active Directory / OpenLDAP Benutzern | `LdapConfigRepository` |
 | `LdapClientService` | Bind- und Suchoperationen gegen LDAP-Verzeichnisse | `LdapClientInterface` |
 | `LdapSyncService` | Periodischer Benutzer- & Gruppensynchronisations-Lauf | `LdapGroupMappingRepository`, `UserRepository` |

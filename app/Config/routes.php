@@ -24,11 +24,13 @@ use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\ChangeController;
 use App\Controllers\CmdbController;
+use App\Controllers\ContractController;
 use App\Controllers\DashboardController;
 use App\Controllers\DataManagementController;
 use App\Controllers\Api\DataManagementApiController;
 use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
+use App\Controllers\LicenseController;
 use App\Controllers\MajorIncidentController;
 use App\Controllers\OrderController;
 use App\Controllers\PasswordResetController;
@@ -148,6 +150,7 @@ $router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware
 $router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMiddleware::class, 'can:asset.dispose', 'module:contract_and_license_management']);
 
 // F-010: Automatisches Asset- & CMDB-Lifecycle-Tracking (Barcode/QR & Discovery)
 $router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class]);
@@ -465,6 +468,28 @@ $router->get('/data/history/{id}/errors', [DataManagementController::class, 'dow
 // API-Endpunkte für dynamische Schemata & Vorlagen
 $router->get('/api/data/fields', [DataManagementApiController::class, 'fields'], [AuthMiddleware::class]);
 $router->get('/api/data/entities', [DataManagementApiController::class, 'entities'], [AuthMiddleware::class]);
+
+// F-035: IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)
+$router->get('/contracts', [ContractController::class, 'index'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);
+$router->get('/contracts/create', [ContractController::class, 'create'], [AuthMiddleware::class, 'can:contract.create', 'module:contract_and_license_management']);
+$router->post('/contracts', [ContractController::class, 'store'], [AuthMiddleware::class, 'can:contract.create', 'module:contract_and_license_management']);
+$router->get('/contracts/{id}', [ContractController::class, 'show'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);
+$router->get('/contracts/{id}/edit', [ContractController::class, 'edit'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
+$router->post('/contracts/{id}', [ContractController::class, 'update'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
+$router->post('/contracts/{id}/delete', [ContractController::class, 'delete'], [AuthMiddleware::class, 'can:contract.delete', 'module:contract_and_license_management']);
+$router->post('/contracts/{id}/link-ci', [ContractController::class, 'linkAsset'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
+$router->post('/contracts/{id}/unlink-ci', [ContractController::class, 'unlinkAsset'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
+
+$router->get('/licenses', [LicenseController::class, 'index'], [AuthMiddleware::class, 'can:license.view', 'module:contract_and_license_management']);
+$router->get('/licenses/create', [LicenseController::class, 'create'], [AuthMiddleware::class, 'can:license.manage', 'module:contract_and_license_management']);
+$router->post('/licenses', [LicenseController::class, 'store'], [AuthMiddleware::class, 'can:license.manage', 'module:contract_and_license_management']);
+$router->get('/licenses/{id}', [LicenseController::class, 'show'], [AuthMiddleware::class, 'can:license.view', 'module:contract_and_license_management']);
+$router->get('/licenses/{id}/edit', [LicenseController::class, 'edit'], [AuthMiddleware::class, 'can:license.manage', 'module:contract_and_license_management']);
+$router->post('/licenses/{id}', [LicenseController::class, 'update'], [AuthMiddleware::class, 'can:license.manage', 'module:contract_and_license_management']);
+$router->post('/licenses/{id}/delete', [LicenseController::class, 'delete'], [AuthMiddleware::class, 'can:license.manage', 'module:contract_and_license_management']);
+$router->post('/licenses/{id}/assign', [LicenseController::class, 'assign'], [AuthMiddleware::class, 'can:license.assign', 'module:contract_and_license_management']);
+$router->post('/licenses/{id}/unassign', [LicenseController::class, 'unassign'], [AuthMiddleware::class, 'can:license.assign', 'module:contract_and_license_management']);
+
 
 
 

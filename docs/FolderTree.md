@@ -74,6 +74,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AuthController.php
 │   │   ├── ChangeController.php
 │   │   ├── CmdbController.php
+│   │   ├── ContractController.php
 │   │   ├── DashboardController.php
 │   │   ├── DataManagementController.php
 │   │   ├── FeedbackController.php
@@ -85,6 +86,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ProvisioningQueueController.php
 │   │   │   └── TargetSystemImportController.php
 │   │   ├── KnowledgeBaseController.php
+│   │   ├── LicenseController.php
 │   │   ├── MajorIncidentController.php
 │   │   ├── OrderController.php
 │   │   ├── PasswordResetController.php
@@ -133,6 +135,13 @@ serviceanker/                       # Repository-Root
 │   │   ├── ChangePasswordDto.php
 │   │   ├── ChangeTicketStatusDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
+│   │   ├── Contract/
+│   │   │   ├── AssignLicenseDto.php
+│   │   │   ├── CreateContractDto.php
+│   │   │   ├── CreateSoftwareLicenseDto.php
+│   │   │   ├── RecordAssetDisposalDto.php
+│   │   │   ├── UpdateContractDto.php
+│   │   │   └── UpdateSoftwareLicenseDto.php
 │   │   ├── CreateCertificationCampaignDto.php
 │   │   ├── CreateChangeRequestDto.php
 │   │   ├── CreateCiRelationshipDto.php
@@ -287,6 +296,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiStatus.php
 │   │   ├── CiType.php
 │   │   ├── CollisionMode.php
+│   │   ├── ContractStatus.php
+│   │   ├── ContractType.php
 │   │   ├── CustomFieldType.php
 │   │   ├── DeflectionAction.php
 │   │   ├── DeflectionResultType.php
@@ -315,6 +326,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── KedbStatus.php
 │   │   ├── LdapEncryption.php
 │   │   ├── LdapSyncStatus.php
+│   │   ├── LicenseModel.php
 │   │   ├── LlmProvider.php
 │   │   ├── MacroActionType.php
 │   │   ├── MailPostProcessAction.php
@@ -383,6 +395,7 @@ serviceanker/                       # Repository-Root
 │   │   └── RevisorReadOnlyMiddleware.php
 │   ├── Models/                             # Fachdatenobjekte & Entitäten (kein SQL, kein PDO)
 │   │   ├── AiTaskConfiguration.php
+│   │   ├── AssetDisposal.php
 │   │   ├── AuditLog.php
 │   │   ├── BroadcastSubscriber.php
 │   │   ├── CannedResponse.php
@@ -392,6 +405,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CmdbApiKey.php
 │   │   ├── CmdbTypeTemplate.php
 │   │   ├── ConfigurationItem.php
+│   │   ├── Contract.php
 │   │   ├── CustomGroup.php
 │   │   ├── GdprCleanupLog.php
 │   │   ├── Holiday.php
@@ -410,6 +424,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── LdapConfig.php
 │   │   ├── LdapGroupMapping.php
 │   │   ├── LdapUserRecord.php
+│   │   ├── LicenseAssignment.php
 │   │   ├── LlmConfiguration.php
 │   │   ├── MailAccount.php
 │   │   ├── MailCenterProfile.php
@@ -436,6 +451,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ServiceIncidentBroadcast.php
 │   │   ├── SlaPause.php
 │   │   ├── SlaProfile.php
+│   │   ├── SoftwareLicense.php
 │   │   ├── Ticket.php
 │   │   ├── TicketApproval.php
 │   │   ├── TicketAssetLink.php
@@ -455,12 +471,14 @@ serviceanker/                       # Repository-Root
 │   │   └── WebhookSubscription.php
 │   ├── Repositories/                       # PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)
 │   │   ├── AiTaskConfigurationRepository.php
+│   │   ├── AssetDisposalRepository.php
 │   │   ├── AuditLogRepository.php
 │   │   ├── CannedResponseRepository.php
 │   │   ├── ChangeManagementRepository.php
 │   │   ├── CmdbApiKeyRepository.php
 │   │   ├── CmdbRepository.php
 │   │   ├── CmdbTypeTemplateRepository.php
+│   │   ├── ContractRepository.php
 │   │   ├── CsatRepository.php
 │   │   ├── CustomGroupRepository.php
 │   │   ├── ImportExportTemplateRepository.php
@@ -489,6 +507,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ServiceCatalogRepository.php
 │   │   ├── ServiceCenterRepository.php
 │   │   ├── SlaRepository.php
+│   │   ├── SoftwareLicenseRepository.php
 │   │   ├── SslSettingsRepository.php
 │   │   ├── StatusPageRepository.php
 │   │   ├── TicketDeflectionLogRepository.php
@@ -501,6 +520,7 @@ serviceanker/                       # Repository-Root
 │   └── Services/                           # ITIL-Geschäftslogik & Transaktionshoheit (Services)
 │       ├── AiConfigurationService.php
 │       ├── ApprovalWorkflowService.php
+│       ├── AssetDisposalService.php
 │       ├── AssetLabelService.php
 │       ├── AttachmentService.php
 │       ├── AuditLoggerService.php
@@ -513,6 +533,7 @@ serviceanker/                       # Repository-Root
 │       ├── Contracts/                      # Service-Interfaces & Verträge
 │       │   ├── LdapClientInterface.php
 │       │   └── MsGraphClientInterface.php
+│       ├── ContractService.php
 │       ├── CsatService.php
 │       ├── CustomGroupService.php
 │       ├── DatabaseMigrationService.php
@@ -537,6 +558,7 @@ serviceanker/                       # Repository-Root
 │       ├── LdapAuthService.php
 │       ├── LdapClientService.php
 │       ├── LdapSyncService.php
+│       ├── LicenseComplianceService.php
 │       ├── Llm/                            # LLM-Clients & KI-Integration (Ollama)
 │       │   └── OllamaClient.php
 │       ├── LlmConfigurationService.php
@@ -580,6 +602,7 @@ serviceanker/                       # Repository-Root
 │   └── worker.php                          # Hintergrund-Worker für asynchrone Tasks
 ├── cli/                                    # Konsolenskripte & Cronjob-Worker (CLI-Ausführung)
 │   ├── bootstrap_cli.php
+│   ├── cron_contract_monitor.php
 │   ├── cron_gdpr_cleanup.php
 │   ├── cron_irm_lifecycle.php
 │   ├── cron_irm_provision.php
@@ -637,6 +660,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 040_create_problem_management.sql
 │   │   ├── 041_create_major_incident_management.sql
 │   │   ├── 042_create_canned_responses_and_macros.sql
+│   │   ├── 043_create_contracts_and_licenses.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -678,7 +702,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   │   ├── 040_create_problem_management.sql
 │   │   │   ├── 041_create_major_incident_management.sql
-│   │   │   └── 042_create_canned_responses_and_macros.sql
+│   │   │   ├── 042_create_canned_responses_and_macros.sql
+│   │   │   └── 043_create_contracts_and_licenses.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -720,7 +745,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │   │   ├── 040_create_problem_management.sql
 │   │   │   ├── 041_create_major_incident_management.sql
-│   │   │   └── 042_create_canned_responses_and_macros.sql
+│   │   │   ├── 042_create_canned_responses_and_macros.sql
+│   │   │   └── 043_create_contracts_and_licenses.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -762,7 +788,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 039_add_is_sla_enabled_to_service_catalog_items.sql
 │   │       ├── 040_create_problem_management.sql
 │   │       ├── 041_create_major_incident_management.sql
-│   │       └── 042_create_canned_responses_and_macros.sql
+│   │       ├── 042_create_canned_responses_and_macros.sql
+│   │       └── 043_create_contracts_and_licenses.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -861,6 +888,9 @@ serviceanker/                       # Repository-Root
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/
+│   │   ├── archive/
+│   │   ├── errors/
+│   │   └── staging/
 │   ├── install/
 │   ├── locks/
 │   │   └── .gitkeep
@@ -881,6 +911,7 @@ serviceanker/                       # Repository-Root
 │       ├── CollapsibleTicketHistoryTest.php
 │       ├── ComplexWorkflowOrchestrationTest.php
 │       ├── ConfigurableImportExportModuleTest.php
+│       ├── ContractAndLicenseManagementTest.php
 │       ├── CsatFeedbackLoopTest.php
 │       ├── DocumentationIntegrityTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
@@ -984,6 +1015,11 @@ serviceanker/                       # Repository-Root
     │   ├── label.php
     │   ├── mobile_scan.php
     │   └── show.php
+    ├── contracts/
+    │   ├── create.php
+    │   ├── edit.php
+    │   ├── index.php
+    │   └── show.php
     ├── dashboard/
     │   └── index.php
     ├── data/
@@ -1021,6 +1057,11 @@ serviceanker/                       # Repository-Root
     ├── layouts/                            # Basis-Layouts (App, Guest, Portal)
     │   ├── app.php
     │   └── guest.php
+    ├── licenses/
+    │   ├── create.php
+    │   ├── edit.php
+    │   ├── index.php
+    │   └── show.php
     ├── maintenance.php
     ├── major_incidents/
     │   ├── index.php

@@ -12,6 +12,7 @@ $isStatusEnabled    = is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE);
 $isProblemEnabled   = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT);
 $isMajorIncidentsEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS);
 $isCannedMacrosEnabled   = is_module_enabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS);
+$isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT);
 ?>
 <aside class="app-sidebar" id="app-sidebar">
     <div class="sidebar-brand">
@@ -158,6 +159,26 @@ $isCannedMacrosEnabled   = is_module_enabled(\App\Enums\SystemModule::CANNED_RES
                     <?php endif; ?>
                     <?php if ($isCmdbEnabled): ?>
                         <a href="/cmdb" class="nav-link <?= str_starts_with($currentPath, '/cmdb') ? 'active' : '' ?>">Inventar</a>
+                    <?php endif; ?>
+                </div>
+            </details>
+        <?php endif; ?>
+
+        <?php if ($isContractAndLicenseEnabled && (\App\Core\Session::hasPermission('contract.view') || \App\Core\Session::hasPermission('license.view'))): ?>
+            <details class="nav-group" data-nav-id="contracts-licenses" <?= (str_starts_with($currentPath, '/contracts') || str_starts_with($currentPath, '/licenses')) ? 'open' : '' ?>>
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('file-text') ?></span>
+                        <span>Verträge &amp; Lizenzen</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <?php if (\App\Core\Session::hasPermission('contract.view')): ?>
+                        <a href="/contracts" class="nav-link <?= str_starts_with($currentPath, '/contracts') ? 'active' : '' ?>">Verträge</a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('license.view')): ?>
+                        <a href="/licenses" class="nav-link <?= str_starts_with($currentPath, '/licenses') ? 'active' : '' ?>">Lizenzen (SAM)</a>
                     <?php endif; ?>
                 </div>
             </details>

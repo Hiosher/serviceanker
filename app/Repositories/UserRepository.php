@@ -88,6 +88,35 @@ class UserRepository
     }
 
     /**
+     * Gibt alle aktiven, nicht anonymisierten Benutzer zurück.
+     *
+     * @return list<User>
+     */
+    public function findAllActive(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`is_active` = 1
+              AND u.`is_anonymized` = 0
+            ORDER BY u.`first_name` ASC, u.`last_name` ASC
+        ");
+
+        $users = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $users[] = $this->hydrate($row);
+        }
+
+        return $users;
+    }
+
+    /**
      * Gibt alle aktiven IT-Support-Bearbeiter (Agent, Teamlead, Admin) für Ticket-Zuweisungen zurück.
      *
      * @return list<User>

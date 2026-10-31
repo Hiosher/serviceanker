@@ -194,6 +194,16 @@ final class DatabaseSeeder
                 ['slug' => 'data.cmdb.export',           'module' => 'data',       'description' => 'Configuration Items und Inventardaten exportieren'],
                 ['slug' => 'data.irm.import',            'module' => 'data',       'description' => 'Stellen und Berechtigungen (IRM) importieren'],
                 ['slug' => 'data.irm.export',            'module' => 'data',       'description' => 'Stellen und Berechtigungen (IRM) exportieren'],
+                // IT-Vertragsmanagement & SAM (F-035)
+                ['slug' => 'contract.view',              'module' => 'contract_and_license_management', 'description' => 'Verträge und zugehörige Assets/Lizenzen einsehen'],
+                ['slug' => 'contract.create',            'module' => 'contract_and_license_management', 'description' => 'Neue Verträge anlegen'],
+                ['slug' => 'contract.edit',              'module' => 'contract_and_license_management', 'description' => 'Bestehende Verträge bearbeiten und verknüpfen'],
+                ['slug' => 'contract.delete',            'module' => 'contract_and_license_management', 'description' => 'Verträge löschen'],
+                ['slug' => 'contract.manage',            'module' => 'contract_and_license_management', 'description' => 'Vollständige Vertragsverwaltung'],
+                ['slug' => 'license.view',               'module' => 'contract_and_license_management', 'description' => 'Lizenzpools und Compliance-Dashboard einsehen'],
+                ['slug' => 'license.assign',             'module' => 'contract_and_license_management', 'description' => 'Lizenzen an Benutzer oder CIs zuweisen oder entziehen'],
+                ['slug' => 'license.manage',             'module' => 'contract_and_license_management', 'description' => 'Lizenzpools anlegen, bearbeiten und verwalten'],
+                ['slug' => 'asset.dispose',              'module' => 'contract_and_license_management', 'description' => 'DIN 66399 Entsorgungsnachweis erfassen und Assets ausmustern'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
@@ -227,6 +237,7 @@ final class DatabaseSeeder
                     'kb.view', 'kb.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
                     'irm.fulfillment.process', 'irm.catalog.request',
+                    'contract.view', 'license.view',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -238,6 +249,8 @@ final class DatabaseSeeder
                     'irm.team.view_rights', 'irm.requests.approve_supervisor',
                     'irm.ci.manage_entitlements', 'irm.certification.review', 'irm.catalog.request',
                     'data.history.view', 'data.cmdb.export', 'data.irm.export',
+                    'contract.view', 'contract.create', 'contract.edit', 'contract.manage',
+                    'license.view', 'license.assign', 'license.manage', 'asset.dispose',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -250,6 +263,7 @@ final class DatabaseSeeder
                     'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
                     'llm_config.view', 'deflection.view', 'deflection.use',
                     'irm.audit.view', 'irm.reports.export', 'data.history.view',
+                    'contract.view', 'license.view',
                 ],
                 'admin' => array_keys($permMap),
             ];

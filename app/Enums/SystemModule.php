@@ -16,6 +16,7 @@ enum SystemModule: string
     case PROBLEM_MANAGEMENT = 'problem_management';
     case MAJOR_INCIDENTS    = 'major_incidents';
     case CANNED_RESPONSES_MACROS = 'canned_responses_macros';
+    case CONTRACT_AND_LICENSE_MANAGEMENT = 'contract_and_license_management';
 
     public function label(): string
     {
@@ -31,6 +32,7 @@ enum SystemModule: string
             self::PROBLEM_MANAGEMENT => 'Problem Management & Ursachenanalyse (RCA)',
             self::MAJOR_INCIDENTS    => 'Major Incident Management & Live-War-Room',
             self::CANNED_RESPONSES_MACROS => 'Textbausteine & Aktions-Makros',
+            self::CONTRACT_AND_LICENSE_MANAGEMENT => 'IT-Vertragsmanagement & Lizenz-Compliance (SAM)',
         };
     }
 
@@ -48,6 +50,7 @@ enum SystemModule: string
             self::PROBLEM_MANAGEMENT => 'Bündelung wiederkehrender Incidents, strukturierte 5-Why-Ursachenanalyse, KEDB-Kopplung und Workaround-Broadcasting.',
             self::MAJOR_INCIDENTS    => 'Krisen-Workflow für Großstörungen (P1), Incident-Swarming, Stakeholder-Broadcasts und sekundengenauer Live-War-Room.',
             self::CANNED_RESPONSES_MACROS => 'Wiederverwendbare Antwortvorlagen mit dynamischen Platzhaltern (/Shortcut) sowie 1-Klick-Aktionsketten für die Ticketbearbeitung.',
+            self::CONTRACT_AND_LICENSE_MANAGEMENT => 'Wartungs-, Leasing- und SaaS-Verträge mit automatischem Fristen-Monitor (90/60/30 Tage), Software-Lizenz-Cockpit und DIN-66399-Ausmusterungsnachweisen.',
         };
     }
 
@@ -65,6 +68,7 @@ enum SystemModule: string
             self::PROBLEM_MANAGEMENT => 'alert-octagon',
             self::MAJOR_INCIDENTS    => 'zap',
             self::CANNED_RESPONSES_MACROS => 'file-text',
+            self::CONTRACT_AND_LICENSE_MANAGEMENT => 'briefcase',
         };
     }
 

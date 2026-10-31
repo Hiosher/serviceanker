@@ -1,0 +1,169 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\Database;
+use App\Core\SystemClock;
+use App\DTOs\Contract\RecordAssetDisposalDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\CiStatus;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Models\AssetDisposal;
+use App\Repositories\AssetDisposalRepository;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CmdbRepository;
+use PDO;
+use Throwable;
+
+class AssetDisposalService
+{
+    private PDO $pdo;
+    private AssetDisposalRepository $disposalRepository;
+    private CmdbRepository $cmdbRepository;
+    private AuditLogRepository $auditLogRepository;
+    private ClockInterface $clock;
+
+    public function __construct(
+        ?PDO $pdo = null,
+        ?AssetDisposalRepository $disposalRepository = null,
+        ?CmdbRepository $cmdbRepository = null,
+        ?AuditLogRepository $auditLogRepository = null,
+        ?ClockInterface $clock = null,
+    ) {
+        $resolvedPdo = $pdo;
+        if ($resolvedPdo === null) {
+            try {
+                $resolvedPdo = Database::getConnection();
+            } catch (Throwable) {
+                $resolvedPdo = null;
+            }
+        }
+        $this->pdo                = $resolvedPdo ?? new PDO('sqlite::memory:');
+        $this->disposalRepository = $disposalRepository ?? new AssetDisposalRepository($this->pdo);
+        $this->cmdbRepository     = $cmdbRepository ?? new CmdbRepository($this->pdo);
+        $this->auditLogRepository = $auditLogRepository ?? new AuditLogRepository($this->pdo);
+        $this->clock              = $clock ?? new SystemClock();
+    }
+
+    public function recordDisposal(
+        RecordAssetDisposalDto $dto,
+        ?int $actorUserId = null,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AssetDisposal {
+        $ci = $this->cmdbRepository->findById($dto->ciItemId);
+        if ($ci === null) {
+            throw new NotFoundException("Configuration Item mit ID {$dto->ciItemId} nicht gefunden.");
+        }
+
+        $existingDisposal = $this->disposalRepository->findByCiId($dto->ciItemId);
+        if ($existingDisposal !== null) {
+            throw new ValidationException('Für dieses Asset liegt bereits ein Entsorgungsnachweis vor.', [
+                'ci_item_id' => 'Bereits entsorgt / ausgemustert.'
+            ]);
+        }
+
+        $this->validateDisposalData($dto->disposalCompany, $dto->certificateNumber, $dto->securityLevel);
+
+        $this->beginTransaction();
+        try {
+            // 1. Status des CIs irreversibel auf decommissioned setzen
+            $oldStatus = $ci->status;
+            $this->cmdbRepository->updateStatus($dto->ciItemId, CiStatus::DECOMMISSIONED);
+
+            // 2. Entsorgungsnachweis anlegen
+            $id = $this->disposalRepository->insert($dto);
+            $disposal = $this->disposalRepository->findById($id);
+
+            if ($disposal === null) {
+                throw new \RuntimeException('Entsorgungsnachweis konnte nach der Anlage nicht geladen werden.');
+            }
+
+            // 3. Revisionssicherer Audit-Trail
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId ?? $dto->disposedByUserId,
+                entityType:  'configuration_item',
+                entityId:    $dto->ciItemId,
+                action:      'asset_disposed_din66399',
+                oldValues:   [
+                    'status' => $oldStatus->value,
+                ],
+                newValues:   [
+                    'status'             => CiStatus::DECOMMISSIONED->value,
+                    'disposal_id'        => $id,
+                    'disposal_company'   => $dto->disposalCompany,
+                    'security_level'     => $dto->securityLevel,
+                    'certificate_number' => $dto->certificateNumber,
+                    'disposal_date'      => $dto->disposalDate->format('Y-m-d'),
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            $this->commit();
+            return $disposal;
+        } catch (Throwable $e) {
+            $this->rollBack();
+            throw $e;
+        }
+    }
+
+    public function getDisposalForCi(int $ciItemId): ?AssetDisposal
+    {
+        return $this->disposalRepository->findByCiId($ciItemId);
+    }
+
+    /**
+     * @return list<AssetDisposal>
+     */
+    public function getAllDisposals(): array
+    {
+        return $this->disposalRepository->findAll();
+    }
+
+    private function validateDisposalData(string $company, string $certNum, string $secLevel): void
+    {
+        $errors = [];
+
+        if (trim($company) === '') {
+            $errors['disposal_company'] = 'Das Entsorgungsunternehmen ist ein Pflichtfeld.';
+        }
+
+        if (trim($certNum) === '') {
+            $errors['certificate_number'] = 'Die Zertifikatsnummer ist ein Pflichtfeld.';
+        }
+
+        if (trim($secLevel) === '') {
+            $errors['security_level'] = 'Die DIN 66399 Schutzklasse & Sicherheitsstufe ist ein Pflichtfeld.';
+        }
+
+        if (!empty($errors)) {
+            $first = reset($errors);
+            throw new ValidationException((string) $first, $errors);
+        }
+    }
+
+    private function beginTransaction(): void
+    {
+        if (!$this->pdo->inTransaction()) {
+            $this->pdo->beginTransaction();
+        }
+    }
+
+    private function commit(): void
+    {
+        if ($this->pdo->inTransaction()) {
+            $this->pdo->commit();
+        }
+    }
+
+    private function rollBack(): void
+    {
+        if ($this->pdo->inTransaction()) {
+            $this->pdo->rollBack();
+        }
+    }
+}

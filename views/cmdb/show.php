@@ -6,7 +6,15 @@
  * @var list<\App\Enums\CiRelationType> $relationTypes
  * @var list<\App\Enums\CiStatus> $ciStatuses
  * @var array<string, \App\Models\CmdbTypeTemplate> $typeTemplates
+ * @var bool|null $isContractModuleActive
+ * @var list<\App\Models\Contract>|null $linkedContracts
+ * @var list<\App\Models\LicenseAssignment>|null $assignedLicenses
+ * @var \App\Models\AssetDisposal|null $disposal
  */
+$isContractModuleActive = $isContractModuleActive ?? false;
+$linkedContracts = $linkedContracts ?? [];
+$assignedLicenses = $assignedLicenses ?? [];
+$disposal = $disposal ?? null;
 $typeTemplatesData = [];
 if (!empty($typeTemplates)) {
     foreach ($typeTemplates as $k => $tpl) {
@@ -18,6 +26,11 @@ $ciAttributes = $ci->attributes ?? [];
 <div class="mb-3 flex-between">
     <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück</a>
     <div class="d-flex gap-2">
+        <?php if ($disposal === null && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED && \App\Core\Session::hasPermission('asset.dispose')): ?>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="document.getElementById('modal-dispose-asset').style.display='block'">
+                <?= svg_icon('trash') ?> DIN 66399 Ausmusterung
+            </button>
+        <?php endif; ?>
         <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-edit-ci').style.display='block'">
             <?= svg_icon('edit') ?> Bearbeiten
         </button>
@@ -29,6 +42,33 @@ $ciAttributes = $ci->attributes ?? [];
         </a>
     </div>
 </div>
+
+<?php if ($disposal !== null): ?>
+    <div class="card mb-4" style="background:#f8fafc; border-left: 4px solid #64748b;">
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge badge-neutral fs-6"><?= svg_icon('shield') ?> DIN 66399 Entsorgungsnachweis</span>
+                <strong class="text-danger">Asset ordnungsgemäß vernichtet &amp; außer Betrieb gesetzt</strong>
+            </div>
+            <dl class="row mb-0 small">
+                <dt class="col-sm-3 text-muted">Entsorgungsfachbetrieb:</dt>
+                <dd class="col-sm-9 fw-bold"><?= e($disposal->disposalCompany) ?></dd>
+
+                <dt class="col-sm-3 text-muted">Zertifikatsnummer:</dt>
+                <dd class="col-sm-9 font-monospace"><?= e($disposal->certificateNumber) ?></dd>
+
+                <dt class="col-sm-3 text-muted">Sicherheitsstufe:</dt>
+                <dd class="col-sm-9"><span class="badge badge-neutral"><?= e($disposal->securityLevel) ?></span> (DIN 66399)</dd>
+
+                <dt class="col-sm-3 text-muted">Entsorgungsdatum:</dt>
+                <dd class="col-sm-9"><?= e(\App\Core\View::formatLocal($disposal->disposalDate, 'd.m.Y')) ?></dd>
+
+                <dt class="col-sm-3 text-muted">Erfasst durch:</dt>
+                <dd class="col-sm-9"><?= e($disposal->disposedByName ?? ('Benutzer #' . $disposal->disposedByUserId)) ?></dd>
+            </dl>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="grid-two-col mb-4">
     <!-- Stammdaten CI -->
@@ -219,7 +259,80 @@ $ciAttributes = $ci->attributes ?? [];
     </div>
 </div>
 
-<!-- Modal: Beziehung hinzufügen -->
+<!-- F-035: Verträge & Lizenzen -->
+<?php if (!empty($isContractModuleActive)): ?>
+    <div class="card mb-4">
+        <div class="card-header flex-between">
+            <div>
+                <h3>Verträge &amp; Software-Lizenzen</h3>
+                <small class="text-muted">Zu diesem CI hinterlegte Wartungs-/Leasingverträge und SAM-Lizenzzuweisungen.</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/contracts" class="btn btn-outline btn-xs">Alle Verträge</a>
+                <a href="/licenses" class="btn btn-outline btn-xs">SAM-Cockpit</a>
+            </div>
+        </div>
+        <div class="card-body">
+            <h4 class="h6 mb-2">Verknüpfte Verträge (<?= count($linkedContracts ?? []) ?>)</h4>
+            <div class="table-responsive mb-4">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Vertrags-Nr.</th>
+                            <th>Titel</th>
+                            <th>Typ</th>
+                            <th>Lieferant</th>
+                            <th>Laufzeitende</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($linkedContracts)): ?>
+                            <tr><td colspan="6" class="text-center text-muted py-2">Keine Verträge verknüpft.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($linkedContracts as $c): ?>
+                                <tr>
+                                    <td><a href="/contracts/<?= e($c->id) ?>" class="font-monospace fw-bold"><?= e($c->contractNumber) ?></a></td>
+                                    <td><a href="/contracts/<?= e($c->id) ?>"><?= e($c->title) ?></a></td>
+                                    <td><span class="badge <?= e($c->contractType->badgeClass()) ?>"><?= e($c->contractType->label()) ?></span></td>
+                                    <td><?= e($c->vendorName) ?></td>
+                                    <td><?= $c->endDate ? e(\App\Core\View::formatLocal($c->endDate, 'd.m.Y')) : 'Unbefristet' ?></td>
+                                    <td><span class="badge <?= e($c->status->badgeClass()) ?>"><?= e($c->status->label()) ?></span></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <h4 class="h6 mb-2">Zugewiesene Software-Lizenzen (<?= count($assignedLicenses ?? []) ?>)</h4>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Software</th>
+                            <th>Zugewiesen am</th>
+                            <th>Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($assignedLicenses)): ?>
+                            <tr><td colspan="3" class="text-center text-muted py-2">Keine Software-Lizenzen diesem Gerät zugewiesen.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($assignedLicenses as $lic): ?>
+                                <tr>
+                                    <td><a href="/licenses/<?= e($lic->licenseId) ?>" class="fw-bold"><?= e($lic->licenseName ?? ('Lizenz #' . $lic->licenseId)) ?></a></td>
+                                    <td><?= e(\App\Core\View::formatLocal($lic->assignedAt, 'd.m.Y H:i')) ?></td>
+                                    <td><a href="/licenses/<?= e($lic->licenseId) ?>" class="btn btn-outline btn-xs">Lizenzpool öffnen</a></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 <div id="modal-add-relation" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
     <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -260,6 +373,54 @@ $ciAttributes = $ci->attributes ?? [];
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-add-relation').style.display='none'">Abbrechen</button>
                 <button type="submit" class="btn btn-primary">Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: DIN 66399 Ausmusterung -->
+<div id="modal-dispose-asset" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
+    <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="h5 mb-0 text-danger">Asset ausmustern &amp; vernichten (DIN 66399)</h3>
+            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-dispose-asset').style.display='none'"><?= svg_icon('x') ?></button>
+        </div>
+        <p class="text-muted small">
+            Diese Aktion setzt den Status des CIs unwiderruflich auf <strong>Außer Betrieb (decommissioned)</strong> und hinterlegt den amtlichen Entsorgungs- und Vernichtungsnachweis revisionssicher im Audit-Log.
+        </p>
+        <form method="post" action="/cmdb/<?= e($ci->id) ?>/dispose" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <div class="form-group">
+                <label for="disposal_company">Entsorgungsfachbetrieb *</label>
+                <input type="text" id="disposal_company" name="disposal_company" class="form-control" required placeholder="z. B. Reisswolf Deutschland GmbH, Rhenus Data Office">
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="certificate_number">Vernichtungszertifikats-Nr. *</label>
+                    <input type="text" id="certificate_number" name="certificate_number" class="form-control font-monospace" required placeholder="z. B. VZ-2026-98124">
+                </div>
+                <div class="form-group">
+                    <label for="security_level">DIN 66399 Schutzklasse / Stufe *</label>
+                    <select id="security_level" name="security_level" class="form-control" required>
+                        <option value="H-5">H-5 (Festplatten / Elektronische Medien)</option>
+                        <option value="H-4">H-4 (Besonders vertrauliche Daten)</option>
+                        <option value="E-4">E-4 (Elektronische Datenträger)</option>
+                        <option value="D-3">D-3 (Optische Datenträger)</option>
+                        <option value="P-5">P-5 (Papier / Aktenvernichtung)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="disposal_date">Entsorgungsdatum *</label>
+                <input type="date" id="disposal_date" name="disposal_date" class="form-control" required value="<?= date('Y-m-d') ?>">
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-dispose-asset').style.display='none'">Abbrechen</button>
+                <button type="submit" class="btn btn-danger" onclick="return confirm('Sind Sie sicher? Der CI-Status wird irreversibel auf decommissioned gesetzt.');">Ausmusterung verbindlich buchen</button>
             </div>
         </form>
     </div>
