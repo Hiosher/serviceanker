@@ -233,6 +233,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 * Das System führt SQL-Migrationen aus `database/migrations/` in strikt numerischer Reihenfolge aus.
 * Für Nicht-MySQL-Dialekte existieren spezialisierte Unterverzeichnisse (`database/migrations/pgsql/`, `database/migrations/sqlsrv/`).
 * **Migrations-Tabelle:** `schema_migrations` speichert Version, Dateiname und Ausführungszeitpunkt.
+* **ETL-Tabellentransfer (`DatabaseMigrationService::TRANSFER_ORDER`):** Umfasst sämtliche Domänen-, Workflow-, KI-, Problem-, Major-Incident- und Makro-Tabellen in topologischer Fremdschlüssel-Reihenfolge.
 * **Concurrency Lock:** Ein atomarer Lock verhindert gleichzeitige Migrationen bei parallelem Container-Start.
 
 ### 5.3 Seeder (`cli/seed.php`, `cli/seed_irm.php`, `Database\Seeds\DatabaseSeeder`)

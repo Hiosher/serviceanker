@@ -383,7 +383,11 @@ final readonly class TicketController
         try {
             $details = $this->ticketService->getTicketDetailsForUser($ticketId, $userId, $role, $canViewAll);
             if ($userId > 0) {
-                $this->ticketService->markTicketRead($ticketId, $userId);
+                try {
+                    $this->ticketService->markTicketRead($ticketId, $userId);
+                } catch (Throwable) {
+                    // Lesebestätigung darf Ticket-Anzeige nicht blockieren
+                }
             }
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
@@ -391,26 +395,47 @@ final readonly class TicketController
             Response::abort($request, 403, $e->getMessage());
         }
 
-        $assignableStaff = $role->isStaff() ? $this->ticketService->listAssignableStaff() : [];
-        $approvals       = $this->approvalService->getApprovalsForTicket($ticketId);
-        $linkedAssets    = $this->cmdbService->getAssetsForTicket($ticketId);
-        $activeServiceCenters = $this->serviceCenterService !== null
-            ? $this->serviceCenterService->listActiveCenters()
-            : [];
+        $assignableStaff = [];
+        if ($role->isStaff()) {
+            try {
+                $assignableStaff = $this->ticketService->listAssignableStaff();
+            } catch (Throwable) {}
+        }
 
-        $linkedBroadcasts = $this->statusPageService !== null
-            ? $this->statusPageService->getBroadcastsForTicket($ticketId)
-            : [];
-        $activeBroadcasts = $this->statusPageService !== null
-            ? $this->statusPageService->getAllBroadcasts(activeOnly: true)
-            : [];
+        $approvals = [];
+        try {
+            $approvals = $this->approvalService->getApprovalsForTicket($ticketId);
+        } catch (Throwable) {}
 
-        $senderContext = $this->ticketEmailService !== null
-            ? $this->ticketEmailService->resolveSenderContext($details['ticket'])
-            : null;
-        $threadEmails = $this->ticketEmailService !== null
-            ? $this->ticketEmailService->getThreadForTicket($ticketId)
-            : [];
+        $linkedAssets = [];
+        try {
+            $linkedAssets = $this->cmdbService->getAssetsForTicket($ticketId);
+        } catch (Throwable) {}
+
+        $activeServiceCenters = [];
+        if ($this->serviceCenterService !== null) {
+            try {
+                $activeServiceCenters = $this->serviceCenterService->listActiveCenters();
+            } catch (Throwable) {}
+        }
+
+        $linkedBroadcasts = [];
+        $activeBroadcasts = [];
+        if ($this->statusPageService !== null) {
+            try {
+                $linkedBroadcasts = $this->statusPageService->getBroadcastsForTicket($ticketId);
+                $activeBroadcasts = $this->statusPageService->getAllBroadcasts(activeOnly: true);
+            } catch (Throwable) {}
+        }
+
+        $senderContext = null;
+        $threadEmails = [];
+        if ($this->ticketEmailService !== null) {
+            try {
+                $senderContext = $this->ticketEmailService->resolveSenderContext($details['ticket']);
+                $threadEmails  = $this->ticketEmailService->getThreadForTicket($ticketId);
+            } catch (Throwable) {}
+        }
         $initialInboundEmail = null;
         $emailsByCommentId = [];
         foreach ($threadEmails as $te) {
@@ -421,31 +446,44 @@ final readonly class TicketController
             }
         }
 
-        $workflowSteps = $this->approvalService->getWorkflowStepsForTicket($ticketId);
-        $isWorkflowBlocked = $this->approvalService->isWorkflowBlockedOrAborted($ticketId);
+        $workflowSteps = [];
+        $isWorkflowBlocked = false;
         $childTickets = [];
-        if ($this->ticketRepository !== null) {
-            foreach ($workflowSteps as $ws) {
-                if ($ws->stepType === \App\Enums\WorkflowStepType::SUB_REQUEST && $ws->linkedEntityId !== null) {
-                    $cTick = $this->ticketRepository->findById($ws->linkedEntityId);
-                    if ($cTick !== null) {
-                        $childTickets[$ws->linkedEntityId] = $cTick;
+        try {
+            $workflowSteps = $this->approvalService->getWorkflowStepsForTicket($ticketId);
+            $isWorkflowBlocked = $this->approvalService->isWorkflowBlockedOrAborted($ticketId);
+            if ($this->ticketRepository !== null) {
+                foreach ($workflowSteps as $ws) {
+                    if ($ws->stepType === \App\Enums\WorkflowStepType::SUB_REQUEST && $ws->linkedEntityId !== null) {
+                        $cTick = $this->ticketRepository->findById($ws->linkedEntityId);
+                        if ($cTick !== null) {
+                            $childTickets[$ws->linkedEntityId] = $cTick;
+                        }
                     }
                 }
             }
+        } catch (Throwable) {}
+
+        $changeDetail = null;
+        if ($details['ticket']->isChange() && $this->changeManagementService !== null) {
+            try {
+                $changeDetail = $this->changeManagementService->getChangeDetailForTicket($ticketId);
+            } catch (Throwable) {}
         }
 
-        $changeDetail = ($details['ticket']->isChange() && $this->changeManagementService !== null)
-            ? $this->changeManagementService->getChangeDetailForTicket($ticketId)
-            : null;
+        $linkedProblem = null;
+        if ($this->problemService !== null) {
+            try {
+                $linkedProblem = $this->problemService->getLinkedProblemForIncident($ticketId);
+            } catch (Throwable) {}
+        }
 
-        $linkedProblem = $this->problemService !== null
-            ? $this->problemService->getLinkedProblemForIncident($ticketId)
-            : null;
-
-        $majorIncident = $this->majorIncidentService !== null
-            ? $this->majorIncidentService->findByTicketId($ticketId)
-            : null;
+        $majorIncident = null;
+        if ($this->majorIncidentService !== null) {
+            try {
+                $majorIncident = $this->majorIncidentService->findByTicketId($ticketId);
+            } catch (Throwable) {}
+        }
 
         $cannedResponsesPayload = [];
         $availableMacros = [];

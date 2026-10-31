@@ -201,7 +201,13 @@ if ($catalogItem !== null) {
                                 <div class="custom-field-item">
                                     <span class="custom-field-label"><?= e($schemaFieldLabels[$fieldKey] ?? $fieldKey) ?></span>
                                     <span class="custom-field-value">
-                                        <?= is_bool($fieldVal) ? ($fieldVal ? 'Ja' : 'Nein') : e($fieldVal) ?>
+                                        <?php if (is_bool($fieldVal)): ?>
+                                            <?= $fieldVal ? 'Ja' : 'Nein' ?>
+                                        <?php elseif (is_array($fieldVal)): ?>
+                                            <?= e(implode(', ', array_map(static fn(mixed $v): string => is_scalar($v) ? (string) $v : (string) json_encode($v, JSON_UNESCAPED_UNICODE), $fieldVal))) ?>
+                                        <?php else: ?>
+                                            <?= e($fieldVal) ?>
+                                        <?php endif; ?>
                                     </span>
                                 </div>
                             <?php endforeach; ?>

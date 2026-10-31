@@ -41,7 +41,23 @@ final class View
      */
     public static function e(mixed $value): string
     {
-        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        if (is_array($value)) {
+            $flat = array_map(
+                static fn(mixed $item): string => is_scalar($item) || $item === null
+                    ? (string) $item
+                    : (string) json_encode($item, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                $value
+            );
+            $str = implode(', ', $flat);
+        } elseif (is_bool($value)) {
+            $str = $value ? '1' : '';
+        } elseif (is_scalar($value) || $value === null || (is_object($value) && method_exists($value, '__toString'))) {
+            $str = (string) $value;
+        } else {
+            $str = (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
+        return htmlspecialchars($str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**

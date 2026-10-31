@@ -843,7 +843,11 @@ final readonly class SlaCalculatorService
         // F-009: Wartungsfenster mit pause_sla = 1 deterministisch berücksichtigen
         $isMaintenanceActive = false;
         if ($maintenanceWindows === null && $this->statusPageRepository !== null) {
-            $maintenanceWindows = $this->statusPageRepository->findSlaPausingBroadcastsForTicket($ticket->id, $ticket->serviceCenterId);
+            try {
+                $maintenanceWindows = $this->statusPageRepository->findSlaPausingBroadcastsForTicket($ticket->id, $ticket->serviceCenterId);
+            } catch (Throwable) {
+                $maintenanceWindows = [];
+            }
         }
         $maintenanceWindows ??= [];
 

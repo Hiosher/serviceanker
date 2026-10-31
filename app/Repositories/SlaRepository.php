@@ -1042,7 +1042,7 @@ class SlaRepository
         return new SlaPause(
             id:                (int) $row['id'],
             ticketId:          (int) $row['ticket_id'],
-            pauseStatus:       TicketStatus::from((string) $row['pause_status']),
+            pauseStatus:       TicketStatus::tryFrom((string) ($row['pause_status'] ?? '')) ?? TicketStatus::PENDING_CUSTOMER,
             reason:            isset($row['reason']) ? (string) $row['reason'] : null,
             startedAt:         new DateTimeImmutable((string) $row['started_at'], $this->utc),
             endedAt:           !empty($row['ended_at'])

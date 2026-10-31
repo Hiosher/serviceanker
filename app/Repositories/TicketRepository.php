@@ -582,17 +582,20 @@ class TicketRepository
                          AND te.`direction` = 'inbound'
                          AND (
                              te.`recipient_type` = 'third_party'
-                             OR LOWER(TRIM(te.`sender_email`)) <> LOWER(TRIM(req.`email`))
+                             OR LOWER(TRIM(te.`sender_email`)) <> LOWER(TRIM(COALESCE(req.`email`, '')))
                          )
                     THEN COALESCE(NULLIF(TRIM(te.`sender_name`), ''), te.`sender_email`)
-                    ELSE CONCAT(u.`first_name`, ' ', u.`last_name`)
+                    WHEN u.`id` IS NOT NULL
+                    THEN CONCAT(u.`first_name`, ' ', u.`last_name`)
+                    ELSE 'Benutzer'
                 END AS `author_name`,
-                r.`slug` AS `author_role_slug`
+                r.`slug` AS `author_role_slug`,
+                r.`base_role` AS `author_base_role`
             FROM `ticket_comments` tc
-            INNER JOIN `users` u ON u.`id` = tc.`author_id`
-            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            LEFT JOIN `users` u ON u.`id` = tc.`author_id`
+            LEFT JOIN `roles` r ON r.`id` = u.`role_id`
             INNER JOIN `tickets` t ON t.`id` = tc.`ticket_id`
-            INNER JOIN `users` req ON req.`id` = t.`requester_id`
+            LEFT JOIN `users` req ON req.`id` = t.`requester_id`
             LEFT JOIN `ticket_emails` te ON (te.`id` = tc.`email_id` OR (tc.`email_id` IS NULL AND te.`comment_id` = tc.`id`))
             WHERE tc.`ticket_id` = :ticket_id
         ";
@@ -603,8 +606,29 @@ class TicketRepository
 
         $sql .= " ORDER BY tc.`created_at` ASC, tc.`id` ASC";
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([':ticket_id' => $ticketId]);
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute([':ticket_id' => $ticketId]);
+        } catch (\Throwable) {
+            // Fallback falls ticket_emails / email_id Spalte auf dem Zielsystem noch fehlt
+            $fallbackSql = "
+                SELECT
+                    tc.*,
+                    COALESCE(CONCAT(u.`first_name`, ' ', u.`last_name`), 'Benutzer') AS `author_name`,
+                    r.`slug` AS `author_role_slug`,
+                    r.`base_role` AS `author_base_role`
+                FROM `ticket_comments` tc
+                LEFT JOIN `users` u ON u.`id` = tc.`author_id`
+                LEFT JOIN `roles` r ON r.`id` = u.`role_id`
+                WHERE tc.`ticket_id` = :ticket_id
+            ";
+            if (!$includeInternal) {
+                $fallbackSql .= " AND tc.`is_internal` = 0";
+            }
+            $fallbackSql .= " ORDER BY tc.`created_at` ASC, tc.`id` ASC";
+            $stmt = $this->pdo->prepare($fallbackSql);
+            $stmt->execute([':ticket_id' => $ticketId]);
+        }
 
         $comments = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -676,9 +700,9 @@ class TicketRepository
         $sql = "
             SELECT
                 ta.*,
-                CONCAT(u.`first_name`, ' ', u.`last_name`) AS `uploader_name`
+                COALESCE(CONCAT(u.`first_name`, ' ', u.`last_name`), 'Benutzer') AS `uploader_name`
             FROM `ticket_attachments` ta
-            INNER JOIN `users` u ON u.`id` = ta.`uploaded_by_user_id`
+            LEFT JOIN `users` u ON u.`id` = ta.`uploaded_by_user_id`
             WHERE ta.`ticket_id` = :ticket_id
         ";
 
@@ -767,7 +791,8 @@ class TicketRepository
                 tl.`last_heartbeat_at`,
                 u.`username`,
                 CONCAT(u.`first_name`, ' ', u.`last_name`) AS `full_name`,
-                r.`slug` AS `role_slug`
+                r.`slug` AS `role_slug`,
+                r.`base_role` AS `base_role`
             FROM `ticket_locks` tl
             INNER JOIN `users` u ON u.`id` = tl.`user_id`
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
@@ -785,13 +810,17 @@ class TicketRepository
 
         $locks = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $roleEnum = UserRole::tryFrom((string) ($row['role_slug'] ?? ''))
+                ?? (isset($row['base_role']) ? UserRole::tryFrom((string) $row['base_role']) : null)
+                ?? UserRole::AGENT;
+
             $locks[] = new TicketLock(
                 ticketId:        (int) $row['ticket_id'],
                 userId:          (int) $row['user_id'],
                 username:        (string) $row['username'],
                 fullName:        (string) $row['full_name'],
-                role:            UserRole::from((string) $row['role_slug']),
-                mode:            CollisionMode::from((string) $row['mode']),
+                role:            $roleEnum,
+                mode:            CollisionMode::tryFrom((string) ($row['mode'] ?? '')) ?? CollisionMode::VIEWING,
                 lastHeartbeatAt: new DateTimeImmutable((string) $row['last_heartbeat_at'], $this->utc),
             );
         }
@@ -1255,12 +1284,16 @@ class TicketRepository
      */
     private function hydrateComment(array $row): TicketComment
     {
+        $authorRole = UserRole::tryFrom((string) ($row['author_role_slug'] ?? ''))
+            ?? (isset($row['author_base_role']) ? UserRole::tryFrom((string) $row['author_base_role']) : null)
+            ?? UserRole::REQUESTER;
+
         return new TicketComment(
             id:         (int) $row['id'],
             ticketId:   (int) $row['ticket_id'],
             authorId:   (int) $row['author_id'],
-            authorName: (string) $row['author_name'],
-            authorRole: UserRole::from((string) $row['author_role_slug']),
+            authorName: (string) ($row['author_name'] ?? 'Benutzer'),
+            authorRole: $authorRole,
             body:       (string) $row['body'],
             isInternal: (bool) $row['is_internal'],
             createdAt:  new DateTimeImmutable((string) $row['created_at'], $this->utc),

@@ -90,6 +90,19 @@ final class DatabaseMigrationService
         'ticket_workflow_steps',
         'data_transfer_profiles',
         'data_transfer_logs',
+        'cmdb_type_templates',
+        'system_modules',
+        'ticket_user_reads',
+        'ai_task_configurations',
+        'problems',
+        'problem_incident_links',
+        'problem_asset_links',
+        'major_incidents',
+        'major_incident_responders',
+        'major_incident_timeline',
+        'canned_responses',
+        'ticket_macros',
+        'ticket_macro_actions',
     ];
 
     public function __construct(
