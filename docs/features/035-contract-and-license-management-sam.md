@@ -9,7 +9,7 @@
 ## 1. Fachliche Zielsetzung & User Stories
 
 ### Problemstellung / Motivation
-Aktuell verwaltet die CMDB von **ServiceAnker** physische und virtuelle Assets (`cmdb_items`) mit Topologiebeziehungen und Barcodes. Im betrieblichen Alltag und bei Revisionsprüfungen (Wirtschaftsprüfer, BSI IT-Grundschutz, Software-Hersteller-Audits) fehlen jedoch essenzielle kaufmännische und rechtliche Komponenten:
+Aktuell verwaltet die CMDB von **ServiceAnker** physische und virtuelle Assets (`configuration_items`) mit Topologiebeziehungen und Barcodes. Im betrieblichen Alltag und bei Revisionsprüfungen (Wirtschaftsprüfer, BSI IT-Grundschutz, Software-Hersteller-Audits) fehlen jedoch essenzielle kaufmännische und rechtliche Komponenten:
 1. **Fehlende Vertragsverwaltung:** Wartungsverträge (z. B. Cisco SmartNet, Dell ProSupport), Leasingverträge und SaaS-Abonnements sind oft in isolierten Excel-Listen abgelegt. Kündigungs- oder Verlängerungsfristen werden übersehen, was zu ungewollten automatischen Vertragsverlängerungen führt.
 2. **Keine Software-Lizenz-Compliance (SAM):** Es gibt keinen zentralen Soll-Ist-Abgleich über erworbene Lizenzen (z. B. Microsoft 365 E5, Adobe Creative Cloud, VMware vSphere) gegenüber den tatsächlich zugewiesenen Benutzern oder Geräten. Dies birgt erhebliche rechtliche und finanzielle Risiken durch Unterlizenzierung sowie Budgetverschwendung durch Überlizenzierung.
 3. **Mangelnder Entsorgungsnachweis (DIN 66399):** Werden ausgemusterte Endgeräte oder Datenträger entsorgt, fehlt ein digitaler, revisionssicherer Nachweis über die vorschriftsmäßige Datenlöschung bzw. Vernichtung gemäß BSI-Standards.
@@ -97,7 +97,7 @@ CREATE TABLE IF NOT EXISTS `contract_asset_links` (
     `ci_item_id` INT UNSIGNED NOT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT `fk_cal_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_cal_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `cmdb_items` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_cal_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `configuration_items` (`id`) ON DELETE CASCADE,
     UNIQUE KEY `uk_contract_asset` (`contract_id`, `ci_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS `license_assignments` (
     `assigned_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT `fk_la_license` FOREIGN KEY (`license_id`) REFERENCES `software_licenses` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_la_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_la_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `cmdb_items` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_la_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `configuration_items` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. Tabelle für DIN 66399 Entsorgungsnachweise
@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS `asset_disposals` (
     `certificate_number` VARCHAR(100) NOT NULL,
     `disposed_by_user_id` INT UNSIGNED NOT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT `fk_ad_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `cmdb_items` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_ad_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `configuration_items` (`id`) ON DELETE RESTRICT,
     CONSTRAINT `fk_ad_user` FOREIGN KEY (`disposed_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```

@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS "problem_asset_links" (
     "ci_item_id" INTEGER NOT NULL,
     "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "fk_pal_problem" FOREIGN KEY ("problem_id") REFERENCES "problems" ("id") ON DELETE CASCADE,
-    CONSTRAINT "fk_pal_asset" FOREIGN KEY ("ci_item_id") REFERENCES "cmdb_items" ("id") ON DELETE CASCADE,
+    CONSTRAINT "fk_pal_asset" FOREIGN KEY ("ci_item_id") REFERENCES "configuration_items" ("id") ON DELETE CASCADE,
     CONSTRAINT "uk_problem_asset" UNIQUE ("problem_id", "ci_item_id")
 );
 

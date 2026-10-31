@@ -40,6 +40,36 @@ use RuntimeException;
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 Autoloader::register(dirname(__DIR__, 2));
 
+if (!class_exists('Tests\Unit\MockProblemStatement')) {
+    final class MockProblemStatement extends \PDOStatement
+    {
+        public function execute(?array $params = null): bool
+        {
+            return true;
+        }
+
+        public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+        {
+            return false;
+        }
+
+        public function fetchAll(int $mode = \PDO::FETCH_DEFAULT, mixed ...$args): array
+        {
+            return [];
+        }
+
+        public function fetchColumn(int $column = 0): mixed
+        {
+            return 0;
+        }
+
+        public function rowCount(): int
+        {
+            return 0;
+        }
+    }
+}
+
 if (!class_exists('Tests\Unit\MockProblemPdo')) {
     final class MockProblemPdo extends PDO
     {
@@ -47,8 +77,16 @@ if (!class_exists('Tests\Unit\MockProblemPdo')) {
         public int $commitCalls = 0;
         public int $rollBackCalls = 0;
         public bool $inTx = false;
+        /** @var list<string> */
+        public array $preparedQueries = [];
 
         public function __construct() {}
+
+        public function prepare(string $query, array $options = []): \PDOStatement|false
+        {
+            $this->preparedQueries[] = $query;
+            return new MockProblemStatement();
+        }
 
         public function beginTransaction(): bool
         {
@@ -110,6 +148,7 @@ final class ProblemManagementTest
         $this->testResolveProblemAndCloseLinkedIncidents();
         $this->testCloseProblem();
         $this->testLinkAndUnlinkIncidentAndAsset();
+        $this->testProblemLinkRepositoryQueriesConfigurationItems();
         $this->testPublishToKedb();
         $this->testDeleteProblem();
 
@@ -834,5 +873,18 @@ final class ProblemManagementTest
 
         $lastLog = end($env['auditLogs']);
         $this->assertSame('problem_deleted', $lastLog->action);
+    }
+
+    public function testProblemLinkRepositoryQueriesConfigurationItems(): void
+    {
+        $mockPdo = new MockProblemPdo();
+        $repo = new ProblemLinkRepository($mockPdo);
+        $assets = $repo->getLinkedAssets(42);
+
+        $this->assertTrue(count($mockPdo->preparedQueries) > 0, 'Query must be prepared');
+        $query = end($mockPdo->preparedQueries);
+        $this->assertFalse(str_contains($query, 'cmdb_items'), 'cmdb_items table must not be queried');
+        $this->assertTrue(str_contains($query, 'configuration_items'), 'configuration_items must be joined');
+        $this->assertSame([], $assets);
     }
 }

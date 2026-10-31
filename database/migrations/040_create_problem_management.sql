@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS `problem_asset_links` (
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX `idx_pal_asset` (`ci_item_id`),
     CONSTRAINT `fk_pal_problem` FOREIGN KEY (`problem_id`) REFERENCES `problems` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_pal_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `cmdb_items` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_pal_asset` FOREIGN KEY (`ci_item_id`) REFERENCES `configuration_items` (`id`) ON DELETE CASCADE,
     UNIQUE KEY `uk_problem_asset` (`problem_id`, `ci_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

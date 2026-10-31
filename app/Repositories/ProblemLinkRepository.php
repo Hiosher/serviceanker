@@ -183,7 +183,7 @@ class ProblemLinkRepository
                    ci.status AS ci_status,
                    ci.asset_tag
             FROM `problem_asset_links` pal
-            INNER JOIN `cmdb_items` ci ON ci.id = pal.ci_item_id
+            INNER JOIN `configuration_items` ci ON ci.id = pal.ci_item_id
             WHERE pal.`problem_id` = :problem_id
             ORDER BY pal.`id` DESC
         ");

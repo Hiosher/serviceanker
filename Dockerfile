@@ -61,7 +61,7 @@ RUN a2disconf serve-cgi-bin || true
 
 # 5. Automatischer Entrypoint für Zero-Touch-Deployment (Migrationen, Seeds, Storage-Rechte & Worker-Modus)
 RUN cat <<'EOF' > /usr/local/bin/serviceanker-entrypoint.sh
-#!/usr/bin/env bash
+#!/bin/bash
 set -e
 
 if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
@@ -174,7 +174,8 @@ else
     exec "$@"
 fi
 EOF
-RUN chmod +x /usr/local/bin/serviceanker-entrypoint.sh
+RUN chmod 755 /usr/local/bin/serviceanker-entrypoint.sh \
+    && chown www-data:www-data /usr/local/bin/serviceanker-entrypoint.sh
 
 # 6. Anwendungscode in das Image einbetten (für Produktion ohne Bind-Mount; im Dev-Betrieb überdeckt vom Volume).
 #    Code gehört root und ist für www-data nur lesbar, schreibbar bleibt ausschließlich storage/.

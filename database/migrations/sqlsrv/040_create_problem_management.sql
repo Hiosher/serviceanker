@@ -85,7 +85,7 @@ BEGIN
         [ci_item_id] INT NOT NULL,
         [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT [fk_pal_problem] FOREIGN KEY ([problem_id]) REFERENCES [problems] ([id]) ON DELETE CASCADE,
-        CONSTRAINT [fk_pal_asset] FOREIGN KEY ([ci_item_id]) REFERENCES [cmdb_items] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_pal_asset] FOREIGN KEY ([ci_item_id]) REFERENCES [configuration_items] ([id]) ON DELETE CASCADE,
         CONSTRAINT [uk_problem_asset] UNIQUE ([problem_id], [ci_item_id])
     );
 END;

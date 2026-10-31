@@ -835,9 +835,6 @@ serviceanker/                       # Repository-Root
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/
-│   │   ├── archive/
-│   │   ├── errors/
-│   │   └── staging/
 │   ├── install/
 │   ├── locks/
 │   │   └── .gitkeep

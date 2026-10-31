@@ -91,8 +91,7 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 
 | Maßnahme | Wirkung |
 |---|---|
-| `security_opt: no-new-privileges:true` | Kein Rechtegewinn über setuid-Binaries |
-| `cap_drop: ALL` | Vollständiger Entzug aller Linux-Capabilities (App läuft auf Port 8080 als `www-data`) |
+| `cap_drop: ALL` | Vollständiger Entzug aller Linux-Capabilities inkl. Leerung des Bounding-Sets (verhindert Privilegieneskalation über `setuid`-Binaries und bleibt kompatibel mit dem AppArmor-Profilübergang `runc -> docker-default` unter Ubuntu 24.04+/26.04) |
 | `pids_limit: 256` | Schutz gegen Fork-Bombs |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD` ohne Fallback (`:?`) | Start bricht ab, wenn kein Passwort in `.env` steht |
 | Datenbank-Port an `127.0.0.1` gebunden (`DB_BIND_IP`) | DB nicht von außen erreichbar |
