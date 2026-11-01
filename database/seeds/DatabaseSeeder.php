@@ -208,6 +208,9 @@ final class DatabaseSeeder
                 ['slug' => 'auth_security.manage',       'module' => 'auth_security', 'description' => 'OIDC Single Sign-On und globale MFA-Richtlinien verwalten sowie MFA für Benutzer zurücksetzen'],
                 ['slug' => 'auth_security.view',         'module' => 'auth_security', 'description' => 'Sicherheitskonfigurationen und SSO/MFA-Audit-Logs revisionssicher einsehen'],
                 ['slug' => 'user.self_mfa',               'module' => 'auth_security', 'description' => 'Eigenes Benutzerkonto mit TOTP-Zwei-Faktor-Authentifizierung verknüpfen und Recovery-Codes generieren'],
+                // SCIM 2.0 Identity Provisioning (F-034)
+                ['slug' => 'scim.manage',                 'module' => 'scim',          'description' => 'SCIM 2.0 Identity Provisioning Schnittstelle, Tokens und Gruppen-Mappings verwalten'],
+                ['slug' => 'scim.view',                   'module' => 'scim',          'description' => 'SCIM Konfigurationen, Tokens und Bereitstellungs-Logs revisionssicher einsehen'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
@@ -269,7 +272,7 @@ final class DatabaseSeeder
                     'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
                     'llm_config.view', 'deflection.view', 'deflection.use',
                     'irm.audit.view', 'irm.reports.export', 'data.history.view',
-                    'contract.view', 'license.view', 'auth_security.view', 'user.self_mfa',
+                    'contract.view', 'license.view', 'auth_security.view', 'scim.view', 'user.self_mfa',
                 ],
                 'admin' => array_keys($permMap),
             ];

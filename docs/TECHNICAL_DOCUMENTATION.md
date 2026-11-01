@@ -297,6 +297,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `042_create_canned_responses_and_macros.sql` | Tabellen `canned_responses`, `ticket_macros`, `ticket_macro_actions`, System-Einstellung `module.canned_responses_macros.enabled`, RBAC-Rechte (`canned_response.view`, `canned_response.use`, `canned_response.manage`, `macro.view`, `macro.use`, `macro.manage`) sowie initiales Seeding von Standard-Textbausteinen und 1-Klick-Makros |
 | `043_create_contracts_and_licenses.sql` | Tabellen `contracts`, `contract_asset_links`, `software_licenses`, `license_assignments`, `asset_disposals`, System-Einstellung `module.contract_and_license_management.enabled` sowie RBAC-Rechte (`contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose`) |
 | `044_create_oidc_and_mfa.sql` | Tabelle `oidc_configs` für Enterprise OpenID Connect / OAuth2 SSO mit PKCE, Erweiterung von `users` um `oidc_sub`, `totp_secret_encrypted`, `totp_enabled`, `totp_recovery_codes_hash` sowie RBAC-Rechte (`auth_security.manage`, `auth_security.view`, `user.self_mfa`) |
+| `045_create_scim_provisioning.sql` | Tabellen `scim_api_tokens` (SHA-256 Hashes) und `scim_group_mappings` für SCIM 2.0 Inbound-Provisioning (RFC 7643 / RFC 7644), Spalte `scim_external_id` an `users`, Modul-Default `module.scim.enabled` = 0 sowie RBAC-Rechte (`scim.manage`, `scim.view`) |
 
 ---
 
@@ -575,6 +576,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **MODULE_MAJOR_INCIDENTS_ENABLED** | bool | `true` | Fester Feature-Toggle für Major Incident Management & Live-War-Room (übersteuert Admin-DB). |
 | **MODULE_CANNED_RESPONSES_MACROS_ENABLED** | bool | `true` | Fester Feature-Toggle für Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (übersteuert Admin-DB). |
 | **MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM; übersteuert Admin-DB). |
+| **MODULE_SCIM_ENABLED** | bool | `false` | Fester Feature-Toggle für SCIM 2.0 Identity Provisioning REST-API (RFC 7643 / RFC 7644; übersteuert Admin-DB). |
 
 ---
 
@@ -632,6 +634,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `ReportingService` | Aggregation von ITSM-KPIs (MTTR, First Contact Resolution) | `ReportingRepository` |
 | `RoleService` | Verwaltung von RBAC-Rollen, Rechten & Dual Control (4-Augen) | `RoleRepository`, `PermissionRepository` |
 | `RoutingRuleService` | Ereignisgesteuerte Dispatching- & Zuweisungs-Regeln an Service-Center und Agenten | `SlaRepository`, `RoutingRule` |
+| `ScimProvisioningService` | Standardisierte SCIM 2.0 Inbound-Provisioning REST-API (RFC 7643 / RFC 7644) für Cloud-IdPs (Entra ID, Okta), Bearer-Token-Validierung (SHA-256), Sofort-Deprovisionierung bei Mitarbeiteraustritt, PATCH-Handling, Rollen- und Center-Mappings sowie Audit-Logging | `ScimTokenRepository`, `ScimMappingRepository`, `UserRepository`, `RoleRepository`, `AuditLoggerService`, `ModuleManagementService` |
 | `ServiceCatalogValidator` | JSON-Schema-Validierung dynamischer Service-Katalog-Felder | `ServiceCatalogRepository` |
 | `ServiceCenterService` | Verwaltung von Enterprise Service Centers (Mandanten) | `ServiceCenterRepository` |
 | `SlaCalculatorService` | Präzise Netto-SLA-Berechnung mit Geschäftszeiten & Pausen | `SlaRepository`, `SlaProfile`, `SlaPause` |

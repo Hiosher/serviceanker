@@ -42,6 +42,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── OidcSecurityController.php
 │   │   │   ├── RoleController.php
 │   │   │   ├── RoutingRuleController.php
+│   │   │   ├── ScimAdminController.php
 │   │   │   ├── ServiceCenterController.php
 │   │   │   ├── SlaProfileController.php
 │   │   │   ├── StatusController.php
@@ -66,6 +67,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── MajorIncidentApiController.php
 │   │   │   ├── MonitoringAlertApiController.php
 │   │   │   ├── ProblemApiController.php
+│   │   │   ├── ScimApiController.php
 │   │   │   ├── SmartSearchApiController.php
 │   │   │   ├── StatusApiController.php
 │   │   │   ├── TemplateApiController.php
@@ -257,6 +259,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveServiceCenterDto.php
 │   │   ├── SaveSslCertificateDto.php
 │   │   ├── SaveTicketTemplateDto.php
+│   │   ├── Scim/
+│   │   │   ├── CreateScimGroupMappingDto.php
+│   │   │   ├── CreateScimTokenDto.php
+│   │   │   ├── ScimPatchOperationDto.php
+│   │   │   └── ScimUserDto.php
 │   │   ├── SendTicketEmailDto.php
 │   │   ├── SlaMetricsDto.php
 │   │   ├── SmartSearchRequestDto.php
@@ -394,6 +401,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── HttpRedirectException.php
 │   │   ├── InvalidStateTransitionException.php
 │   │   ├── NotFoundException.php
+│   │   ├── ScimException.php
 │   │   └── ValidationException.php
 │   ├── Middleware/                         # HTTP-Middleware (Auth, Csrf, Rbac, Maintenance)
 │   │   ├── AuthMiddleware.php
@@ -457,6 +465,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProblemIncidentLink.php
 │   │   ├── Role.php
 │   │   ├── RoutingRule.php
+│   │   ├── ScimApiToken.php
+│   │   ├── ScimGroupMapping.php
 │   │   ├── ServiceCatalogItem.php
 │   │   ├── ServiceCenter.php
 │   │   ├── ServiceCenterGroup.php
@@ -517,6 +527,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProblemRepository.php
 │   │   ├── ReportingRepository.php
 │   │   ├── RoleRepository.php
+│   │   ├── ScimMappingRepository.php
+│   │   ├── ScimTokenRepository.php
 │   │   ├── ServiceCatalogRepository.php
 │   │   ├── ServiceCenterRepository.php
 │   │   ├── SlaRepository.php
@@ -592,6 +604,7 @@ serviceanker/                       # Repository-Root
 │       ├── ReportingService.php
 │       ├── RoleService.php
 │       ├── RoutingRuleService.php
+│       ├── ScimProvisioningService.php
 │       ├── ServiceCatalogValidator.php
 │       ├── ServiceCenterService.php
 │       ├── SlaCalculatorService.php
@@ -681,6 +694,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 042_create_canned_responses_and_macros.sql
 │   │   ├── 043_create_contracts_and_licenses.sql
 │   │   ├── 044_create_oidc_and_mfa.sql
+│   │   ├── 045_create_scim_provisioning.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -724,7 +738,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 041_create_major_incident_management.sql
 │   │   │   ├── 042_create_canned_responses_and_macros.sql
 │   │   │   ├── 043_create_contracts_and_licenses.sql
-│   │   │   └── 044_create_oidc_and_mfa.sql
+│   │   │   ├── 044_create_oidc_and_mfa.sql
+│   │   │   └── 045_create_scim_provisioning.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -768,7 +783,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 041_create_major_incident_management.sql
 │   │   │   ├── 042_create_canned_responses_and_macros.sql
 │   │   │   ├── 043_create_contracts_and_licenses.sql
-│   │   │   └── 044_create_oidc_and_mfa.sql
+│   │   │   ├── 044_create_oidc_and_mfa.sql
+│   │   │   └── 045_create_scim_provisioning.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -812,7 +828,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 041_create_major_incident_management.sql
 │   │       ├── 042_create_canned_responses_and_macros.sql
 │   │       ├── 043_create_contracts_and_licenses.sql
-│   │       └── 044_create_oidc_and_mfa.sql
+│   │       ├── 044_create_oidc_and_mfa.sql
+│   │       └── 045_create_scim_provisioning.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -961,6 +978,7 @@ serviceanker/                       # Repository-Root
 │       ├── ProfilePasswordChangeTest.php
 │       ├── RequestTest.php
 │       ├── RoutingRuleServiceTest.php
+│       ├── ScimProvisioningTest.php
 │       ├── SecurityHardeningTest.php
 │       ├── SelectiveSeedingTest.php
 │       ├── ServiceCatalogViewAndSearchTest.php
@@ -1010,6 +1028,8 @@ serviceanker/                       # Repository-Root
     │   ├── roles.php
     │   ├── role_permissions.php
     │   ├── routing_rules.php
+    │   ├── scim/
+    │   │   └── index.php
     │   ├── security/
     │   │   └── sso.php
     │   ├── services/

@@ -331,6 +331,9 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
                     <?php if (\App\Core\Session::hasPermission('auth_security.view') || \App\Core\Session::hasPermission('auth_security.manage')): ?>
                         <a href="/admin/security/sso" class="nav-link <?= str_starts_with($currentPath, '/admin/security/sso') ? 'active' : '' ?>">SSO &amp; MFA</a>
                     <?php endif; ?>
+                    <?php if (is_module_enabled(\App\Enums\SystemModule::SCIM) && (\App\Core\Session::hasPermission('scim.view') || \App\Core\Session::hasPermission('scim.manage'))): ?>
+                        <a href="/admin/scim" class="nav-link <?= str_starts_with($currentPath, '/admin/scim') ? 'active' : '' ?>">SCIM 2.0 Provisioning</a>
+                    <?php endif; ?>
                     <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('mail.manage') || \App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage') || \App\Core\Session::hasPermission('mail_monitor.view'))): ?>
                         <a href="/admin/mail" class="nav-link <?= str_starts_with($currentPath, '/admin/mail') || str_starts_with($currentPath, '/admin/mail-accounts') ? 'active' : '' ?>">E-Mail</a>
                     <?php endif; ?>

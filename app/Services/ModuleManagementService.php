@@ -91,9 +91,10 @@ class ModuleManagementService
             }
         }
 
-        // 3. Fallback: Standardmäßig aktiv
-        self::$statusCache[$key] = true;
-        return true;
+        // 3. Fallback: SCIM ist opt-in (standardmäßig false), alle anderen Module standardmäßig true
+        $default = ($enum !== SystemModule::SCIM);
+        self::$statusCache[$key] = $default;
+        return $default;
     }
 
     /**
@@ -104,8 +105,9 @@ class ModuleManagementService
         $envVal = $this->getEnvOverride($module);
         $isEnvOverridden = ($envVal !== null);
 
+        $defaultEnabled = ($module !== SystemModule::SCIM);
         $dbRaw = $this->repository?->getModuleSetting($module->value);
-        $dbVal = ($dbRaw !== null) ? in_array(strtolower(trim($dbRaw)), ['1', 'true', 'yes', 'on'], true) : true;
+        $dbVal = ($dbRaw !== null) ? in_array(strtolower(trim($dbRaw)), ['1', 'true', 'yes', 'on'], true) : $defaultEnabled;
 
         $isEnabled = $isEnvOverridden ? (bool) $envVal : $dbVal;
 
@@ -134,12 +136,13 @@ class ModuleManagementService
             try {
                 $statuses[$module->value] = $this->getModuleStatus($module);
             } catch (Throwable) {
+                $defaultEnabled = ($module !== SystemModule::SCIM);
                 $statuses[$module->value] = new ModuleStatusInfoDto(
                     module: $module,
-                    isEnabled: true,
+                    isEnabled: $defaultEnabled,
                     isEnvOverridden: false,
                     envValue: null,
-                    dbValue: true,
+                    dbValue: $defaultEnabled,
                     hasPendingRequest: false,
                 );
             }

@@ -68,6 +68,8 @@
     - 11.1 [LDAP-Verbindungsparameter & Transportverschlüsselung](#111-ldap-verbindungsparameter--transportverschlüsselung)
     - 11.2 [Gruppen-Mapping auf ServiceAnker-Rollen](#112-gruppen-mapping-auf-serviceanker-rollen)
     - 11.3 [Synchronisations-Diagnose & CLI-Lauf](#113-synchronisations-diagnose--cli-lauf)
+    - 11.4 [OpenID Connect (OIDC) Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (F-007)](#114-openid-connect-oidc-single-sign-on-sso--multi-faktor-authentifizierung-f-007)
+    - 11.5 [SCIM 2.0 Enterprise Identity Provisioning (F-034)](#115-scim-20-enterprise-identity-provisioning-f-034)
 12. [Wissensdatenbank, Ticket-Deflection & LLM](#12-wissensdatenbank-ticket-deflection--llm)
     - 12.1 [Pflege der Wissensartikel & Schlagworte](#121-pflege-der-wissensartikel--schlagworte)
     - 12.2 [Ticket Deflection (Self-Service Vermeidungsrate)](#122-ticket-deflection-self-service-vermeidungsrate)
@@ -151,6 +153,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
 | **OIDC Single Sign-On (SSO) & MFA** | `/admin/security/sso` | `OidcSecurityController` | `can:auth_security.view` / `can:auth_security.manage` |
+| **SCIM 2.0 Identity Provisioning** | `/admin/scim` | `ScimAdminController` | `can:scim.view` / `can:scim.manage` |
 | **LLM & KI-Konfiguration** | `/admin/llm` | `LlmController` | `can:system.settings` |
 | **CSAT-Zufriedenheit** | `/admin/csat`, `/admin/csat/settings` | `CsatController` | `can:csat.view` / `can:system.settings` |
 | **Statusseite & Wartungen** | `/admin/status-page` | `StatusController` | `can:system.settings` |
@@ -638,6 +641,34 @@ Unter **Administration → SSO & MFA** (`/admin/security/sso`, `OidcSecurityCont
 * **Just-in-Time (JIT) Provisioning & Claim-Mapping:** Automatische Benutzeranlage beim Erstlogin. Zuordnung von E-Mail, Vor- und Nachname sowie Ableitung von Rollen aus IdP-Gruppen oder Zuweisung einer Standardrolle.
 * **MFA-Erzwingung bei lokalem Login:** Festlegung von Rollen (z. B. `admin`, `revisor`), für die bei lokaler Authentifizierung ein zweiter Faktor (**TOTP nach RFC 6238**) zwingend vorgeschrieben ist.
 * **MFA für Benutzer zurücksetzen:** Sollte ein Benutzer sein Smartphone oder die Authenticator-App verlieren, können Administratoren unter `/admin/users` über die Schaltfläche *„MFA-Reset“* (`POST /admin/users/{id}/reset-mfa`) den Zweitfaktor revisionssicher zurücksetzen.
+
+### 11.5 SCIM 2.0 Enterprise Identity Provisioning (F-034)
+ServiceAnker implementiert das standardisierte SCIM 2.0-Protokoll (System for Cross-domain Identity Management, RFC 7643 und RFC 7644) zur automatisierten Benutzer- und Gruppenbereitstellung aus führenden Identity Providern (z. B. Microsoft Entra ID / Azure AD, Okta, PingFederate, Keycloak).
+
+* **Modul-Steuerung & Vier-Augen-Prinzip:**
+  * Das SCIM-Modul (`SystemModule::SCIM`) ist standardmäßig als Opt-in deaktiviert.
+  * Die Aktivierung erfolgt über das Vier-Augen-Prinzip (Dual Control) unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) oder per Konfigurationsvariable in `.env` (`MODULE_SCIM_ENABLED=true|false`).
+* **Verwaltungsoberfläche (`ScimAdminController`, `/admin/scim`):**
+  * Berechtigung `scim.manage` erforderlich (reine Leseansicht für Auditoren via `scim.view`).
+  * **API-Endpunkt-Übersicht:**
+    * Discovery-Endpunkte: `GET /api/scim/v2/ServiceProviderConfig`, `GET /api/scim/v2/Schemas`, `GET /api/scim/v2/ResourceTypes`
+    * Ressourcen-Endpunkte: `/api/scim/v2/Users`, `/api/scim/v2/Groups`
+  * **SCIM API-Token (Bearer-Authentifizierung):**
+    * Generierung kryptografisch sicherer Token (64 Hex-Zeichen / 256 Bit Entropie).
+    * Der Klartext-Token wird dem Administrator genau **einmalig** nach Erstellung in einem Warnbanner angezeigt; in der Datenbank wird ausschließlich ein SHA-256-Hash (`token_hash`) persistent gespeichert.
+    * Konfigurierbares Ablaufdatum (optional unbegrenzt) sowie manuelle sofortige Token-Sperrung (`POST /admin/scim/tokens/{id}/revoke`).
+    * Tracking von `last_used_at` bei jeder erfolgreichen API-Anfrage.
+  * **Gruppen- & Rollen-Mapping (`scim_group_mappings`):**
+    * Zuordnung von SCIM-Gruppennamen (`scim_group_name`, z. B. `IT-Service-Desk`, `Key-User`) zu internen Rollen (`role_name`: z. B. `service_agent`, `customer`) und optionalen Standard-Service-Centern (`service_center_id`).
+    * Bei der Synchronisation von Gruppen (`PUT /api/scim/v2/Groups/{id}`) oder Benutzeranlagen weist ServiceAnker den Benutzern automatisch die konfigurierte Rolle und Service-Center-Zuordnung zu.
+* **Deprovisioning & Sofort-Sperre bei Mitarbeiteraustritt:**
+  * Identity Provider deprovisionieren Benutzer via `PATCH /api/scim/v2/Users/{id}` mit `{"Operations": [{"op": "replace", "path": "active", "value": false}]}`.
+  * **Sicherheits-Automatisierung:**
+    1. Das Benutzerkonto wird sofort deaktiviert (`is_active = 0`).
+    2. Offene zugewiesene Tickets werden automatisch entkoppelt (`assigned_to_user_id = NULL`), um Bearbeitungsstillstand zu verhindern.
+    3. Revisionssichere Protokollierung im Audit-Log unter der Aktion `scim_user_disabled`.
+* **Schutz vor Aussperrung des letzten Administrators (Self-Lockout Prevention):**
+  * Versucht ein IdP via SCIM den letzten aktiven Administrator zu deaktivieren oder dessen Admin-Rolle zu entziehen, blockiert der Service die Operation atomar mit einem RFC 7644 SCIM-Fehler (`403 Forbidden`, `mutability`).
 
 ---
 

@@ -29,6 +29,21 @@ final class Router
         return $this->addRoute('POST', $path, $handler, $middlewares);
     }
 
+    public function put(string $path, array|callable $handler, array $middlewares = []): self
+    {
+        return $this->addRoute('PUT', $path, $handler, $middlewares);
+    }
+
+    public function patch(string $path, array|callable $handler, array $middlewares = []): self
+    {
+        return $this->addRoute('PATCH', $path, $handler, $middlewares);
+    }
+
+    public function delete(string $path, array|callable $handler, array $middlewares = []): self
+    {
+        return $this->addRoute('DELETE', $path, $handler, $middlewares);
+    }
+
     public function addRoute(string $method, string $path, array|callable $handler, array $middlewares = []): self
     {
         // Konvertiert z.B. /tickets/{id} in einen benannten Regex-Ausdruck

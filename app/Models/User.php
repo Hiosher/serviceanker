@@ -36,6 +36,7 @@ final readonly class User
         public ?string $ldapDn = null,
         public ?DateTimeImmutable $ldapSyncedAt = null,
         public ?string $oidcSub = null,
+        public ?string $scimExternalId = null,
         public ?string $totpSecretEncrypted = null,
         public bool $totpEnabled = false,
         public ?string $totpRecoveryCodesHash = null,

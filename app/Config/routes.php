@@ -9,6 +9,7 @@ use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\OidcSecurityController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\RoutingRuleController;
+use App\Controllers\Admin\ScimAdminController;
 use App\Controllers\Admin\ServiceCenterController;
 use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\SystemSettingsController;
@@ -19,6 +20,7 @@ use App\Controllers\Api\CmdbDiscoveryApiController;
 use App\Controllers\Api\CollisionController;
 use App\Controllers\Api\DeflectionController;
 use App\Controllers\Api\KpiController;
+use App\Controllers\Api\ScimApiController;
 use App\Controllers\Api\TemplateApiController;
 use App\Controllers\Api\TicketApiController;
 use App\Controllers\AuditLogController;
@@ -508,6 +510,28 @@ $router->post('/licenses/{id}', [LicenseController::class, 'update'], [AuthMiddl
 $router->post('/licenses/{id}/delete', [LicenseController::class, 'delete'], [AuthMiddleware::class, 'can:license.manage', 'module:contract_and_license_management']);
 $router->post('/licenses/{id}/assign', [LicenseController::class, 'assign'], [AuthMiddleware::class, 'can:license.assign', 'module:contract_and_license_management']);
 $router->post('/licenses/{id}/unassign', [LicenseController::class, 'unassign'], [AuthMiddleware::class, 'can:license.assign', 'module:contract_and_license_management']);
+
+// F-034: SCIM 2.0 Enterprise Identity Provisioning Admin WebGUI
+$router->get('/admin/scim', [ScimAdminController::class, 'index'], [AuthMiddleware::class, 'can:scim.view']);
+$router->post('/admin/scim/tokens', [ScimAdminController::class, 'createToken'], [AuthMiddleware::class, 'can:scim.manage']);
+$router->post('/admin/scim/tokens/{id}/revoke', [ScimAdminController::class, 'revokeToken'], [AuthMiddleware::class, 'can:scim.manage']);
+$router->post('/admin/scim/mappings', [ScimAdminController::class, 'saveMapping'], [AuthMiddleware::class, 'can:scim.manage']);
+$router->post('/admin/scim/mappings/{id}/delete', [ScimAdminController::class, 'deleteMapping'], [AuthMiddleware::class, 'can:scim.manage']);
+
+// F-034: SCIM 2.0 REST API (RFC 7643 / RFC 7644)
+$router->get('/api/scim/v2/ServiceProviderConfig', [ScimApiController::class, 'serviceProviderConfig']);
+$router->get('/api/scim/v2/Schemas', [ScimApiController::class, 'schemas']);
+$router->get('/api/scim/v2/Schemas/{id}', [ScimApiController::class, 'schema']);
+$router->get('/api/scim/v2/ResourceTypes', [ScimApiController::class, 'resourceTypes']);
+$router->get('/api/scim/v2/ResourceTypes/{id}', [ScimApiController::class, 'resourceType']);
+$router->get('/api/scim/v2/Users', [ScimApiController::class, 'listUsers']);
+$router->post('/api/scim/v2/Users', [ScimApiController::class, 'createUser']);
+$router->get('/api/scim/v2/Users/{id}', [ScimApiController::class, 'getUser']);
+$router->put('/api/scim/v2/Users/{id}', [ScimApiController::class, 'updateUser']);
+$router->patch('/api/scim/v2/Users/{id}', [ScimApiController::class, 'patchUser']);
+$router->delete('/api/scim/v2/Users/{id}', [ScimApiController::class, 'deleteUser']);
+$router->get('/api/scim/v2/Groups', [ScimApiController::class, 'listGroups']);
+$router->get('/api/scim/v2/Groups/{id}', [ScimApiController::class, 'getGroup']);
 
 
 

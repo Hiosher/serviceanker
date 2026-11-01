@@ -23,6 +23,42 @@ final class Response
         exit;
     }
 
+    /** @var (\Closure(array, int, array): never)|null */
+    public static ?\Closure $scimHandler = null;
+
+    /**
+     * Standardisiertes SCIM 2.0 Response-Format (RFC 7644).
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, string> $headers
+     */
+    public static function scim(array $data, int $statusCode = 200, array $headers = []): never
+    {
+        if (self::$scimHandler !== null) {
+            (self::$scimHandler)($data, $statusCode, $headers);
+        }
+
+        self::sendSecurityHeaders();
+        http_response_code($statusCode);
+        header('Content-Type: application/scim+json; charset=utf-8');
+        foreach ($headers as $name => $value) {
+            header($name . ': ' . $value);
+        }
+        echo json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    public static function noContent(): never
+    {
+        if (self::$scimHandler !== null) {
+            (self::$scimHandler)([], 204, []);
+        }
+
+        self::sendSecurityHeaders();
+        http_response_code(204);
+        exit;
+    }
+
     public static function json(array $data, int $statusCode = 200): never
     {
         self::sendSecurityHeaders();

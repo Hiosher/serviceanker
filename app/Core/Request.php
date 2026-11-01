@@ -19,8 +19,8 @@ final class Request
     {
         $this->server = &$_SERVER;
 
-        $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-        if (str_contains(strtolower($contentType), 'application/json')) {
+        $contentType = strtolower($_SERVER['CONTENT_TYPE'] ?? '');
+        if (str_contains($contentType, 'application/json') || str_contains($contentType, 'application/scim+json')) {
             $raw = file_get_contents('php://input');
             if ($raw !== false && $raw !== '') {
                 $decoded = json_decode($raw, true);

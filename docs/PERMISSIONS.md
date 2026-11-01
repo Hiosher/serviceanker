@@ -394,6 +394,15 @@ Umfasst alle administrativen Steuerungs- und Konfigurationsrechte für Plattform
 | **`admin.database.manage`** | Externe Unternehmens-Datenbanken anbinden, Verbindungstests durchführen & Live-Migration starten | Hochkritische Infrastruktur-Berechtigung (`F-016`): Erlaubt im Datenbank-Assistenten (`/admin/settings?tab=database`, `/api/admin/database/*`) das Testen externer MariaDB/MySQL-Cluster, das Initialisieren des Zielschemas und die Durchführung einer chunk-basierten Live-Datenmigration im Wartungsmodus. | `admin` |
 | **`gdpr.execute`** | DSGVO-Pseudonymisierung für Altdaten ausführen | Berechtigt zur Ausführung der irreversiblen DSGVO-Altdaten-Pseudonymisierung (`/admin/gdpr`, `POST /admin/gdpr/run`), bei der personenbezogene Stammdaten abgelaufener inaktiver Konten unter Wahrung der referenziellen Integrität anonymisiert werden. | `admin` |
 
+### 4.19 Modul `scim` – SCIM 2.0 Enterprise Identity Provisioning (RFC 7643 / RFC 7644)
+
+Umfasst Berechtigungen für standardisiertes Identity Provisioning über Cloud-IdPs (Entra ID, Okta, PingIdentity).
+
+| Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
+| :--- | :--- | :--- | :--- |
+| **`scim.manage`** | SCIM 2.0 Identity Provisioning Schnittstelle, Tokens und Gruppen-Mappings verwalten | Erlaubt die Erstellung und den Widerruf von SCIM-API-Bearer-Tokens, die Konfiguration von IdP-Gruppen-zu-Rollen-Mappings (`/admin/scim`) sowie administrative Provisionierungs-Eingriffe. | `admin` |
+| **`scim.view`** | SCIM Konfigurationen, Tokens und Bereitstellungs-Logs revisionssicher einsehen | Revisionssicherer Lesezugriff auf aktive SCIM-Tokens, Token-Präfixe, Ablaufdaten, Nutzungszeitpunkte und Audit-Logs (`GET /admin/scim`). | `revisor`, `admin` |
+
 ---
 
 ## 5. Vollständige Rollen-Berechtigungs-Matrix (Gesamtübersicht)
@@ -479,7 +488,9 @@ Die folgende Matrix zeigt für alle **93 aktiven Berechtigungen** die ausgeliefe
 | 68 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 69 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 70 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 71 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 71 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ |
+| 72 | `scim.view` | `scim` | – | – | – | – | 📖 | – | ✅ |
+| 73 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 72 | `service_center.view_all` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 73 | `service_status.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
 | 74 | `service_status.view` | `service_status` | – | ✅ | ✅ | – | 📖 | – | ✅ |
@@ -514,8 +525,6 @@ Für die auf der [`Produkt-Roadmap`](roadmap.md) spezifizierten Erweiterungen si
 | `auth_security.manage` | `admin` | [`F-007 (OIDC/SSO & MFA)`](features/007-oidc-sso-and-mfa.md) | Verwaltung von OpenID Connect Identity Providern, MFA-Richtlinien (Rollout-Zwang je Rolle) und Zurücksetzen von Benutzer-2FA-Faktoren. |
 | `auth_security.view` | `audit` | [`F-007 (OIDC/SSO & MFA)`](features/007-oidc-sso-and-mfa.md) | Revisionssicherer Lesezugriff auf SSO-Provider-Konfigurationen und den 2FA-Aktivierungsstatus der Benutzer. |
 | `user.self_mfa` | `admin` | [`F-007 (OIDC/SSO & MFA)`](features/007-oidc-sso-and-mfa.md) | Erlaubt Benutzern die eigenständige Einrichtung und Verwaltung ihres persönlichen TOTP-Zweitfaktors inkl. Recovery-Codes im eigenen Profil. |
-| `scim.manage` | `admin` | [`F-034 (SCIM 2.0 Provisioning API)`](features/034-scim-identity-provisioning-api.md) | Verwaltung von SCIM-2.0-Bearer-Tokens, Attribut-Mappings und Provisionierungs-Regeln für Entra ID / Okta / Keycloak. |
-| `scim.view` | `audit` | [`F-034 (SCIM 2.0 Provisioning API)`](features/034-scim-identity-provisioning-api.md) | Einsicht in SCIM-Provisionierungs-Logs und Synchronisationsstatistiken. |
 | `contract.view` | `contracts` | [`F-035 (Vertrags- & Lizenzmanagement / SAM)`](features/035-contract-and-license-management-sam.md) | Einsicht in Wartungs-, Support- und Lieferantenverträge sowie Kündigungsfristen. |
 | `contract.create` | `contracts` | [`F-035 (Vertrags- & Lizenzmanagement / SAM)`](features/035-contract-and-license-management-sam.md) | Erfassung neuer IT-Verträge und Verknüpfung mit CMDB-Configuration-Items. |
 | `contract.edit` | `contracts` | [`F-035 (Vertrags- & Lizenzmanagement / SAM)`](features/035-contract-and-license-management-sam.md) | Pflege bestehender Vertragslaufzeiten, Kostenstellen und SLA-Konditionen. |

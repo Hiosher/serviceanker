@@ -1,6 +1,6 @@
 # [F-034] SCIM 2.0 Enterprise Identity Provisioning API (RFC 7643 / RFC 7644)
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Information Security Management, Service Desk, Workforce & Talent Management
 * **Verwandte Features:** [`F-003 (LDAP/LDAPS-Integration)`](003-ldap-integration-webgui.md), [`F-004 (Benutzer- & Rollenverwaltung)`](004-user-role-permission-management.md), [`F-007 (OIDC / SSO & MFA)`](007-oidc-sso-and-mfa.md), [`F-014 (Identity & Rights Management IRM)`](014-identity-and-rights-management-irm.md), [`F-019 (Modulverwaltung)`](019-modular-architecture-and-module-management.md)
 
@@ -61,7 +61,7 @@ flowchart TD
 
 ## 4. Datenbank-Design & Migrationen
 
-Geplante Migration: `database/migrations/042_create_scim_provisioning.sql`:
+Geplante Migration: `database/migrations/045_create_scim_provisioning.sql`:
 
 ```sql
 -- 1. Tabelle für SCIM API-Tokens
@@ -134,9 +134,9 @@ ALTER TABLE `users`
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
-- [ ] Bei deaktiviertem Modul liefern alle SCIM-Routen standardkonform HTTP 503 / Modulfehler.
-- [ ] Vollständige Einhaltung von RFC 7643 und RFC 7644 (Schemas, Content-Type `application/scim+json`).
-- [ ] Ein `PATCH`-Befehl mit `active: false` sperrt das Konto sofort und vermerkt die Aktion atomar im Audit-Log.
-- [ ] SCIM-Tokens werden ausschließlich als SHA-256 Hash persistiert; sichere Timing-Safe-Vergleiche (`hash_equals`).
-- [ ] Unit- und Integrationstests unter `tests/Unit/ScimProvisioningTest.php` bestehen fehlerfrei.
+- [x] Modul kann in den Systemeinstellungen über das Vier-Augen-Prinzip deaktiviert und reaktiviert werden.
+- [x] Bei deaktiviertem Modul liefern alle SCIM-Routen standardkonform HTTP 503 / Modulfehler.
+- [x] Vollständige Einhaltung von RFC 7643 und RFC 7644 (Schemas, Content-Type `application/scim+json`).
+- [x] Ein `PATCH`-Befehl mit `active: false` sperrt das Konto sofort und vermerkt die Aktion atomar im Audit-Log.
+- [x] SCIM-Tokens werden ausschließlich als SHA-256 Hash persistiert; sichere Timing-Safe-Vergleiche (`hash_equals`).
+- [x] Unit- und Integrationstests unter `tests/Unit/ScimProvisioningTest.php` bestehen fehlerfrei.

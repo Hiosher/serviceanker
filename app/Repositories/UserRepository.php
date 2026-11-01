@@ -696,6 +696,102 @@ class UserRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    public function createScimUser(
+        string $username,
+        string $email,
+        string $firstName,
+        string $lastName,
+        ?string $department,
+        ?string $phone,
+        int $roleId,
+        ?string $scimExternalId,
+        bool $isActive,
+        DateTimeImmutable $nowUtc
+    ): int {
+        $now = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $randomSecret = bin2hex(random_bytes(32));
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+        $dummyPasswordHash = password_hash($randomSecret, $algo);
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `users` (
+                `role_id`, `auth_source`, `scim_external_id`,
+                `username`, `email`, `password_hash`, `first_name`, `last_name`,
+                `department`, `phone`, `is_active`, `is_anonymized`,
+                `failed_login_attempts`, `created_at`, `updated_at`
+            ) VALUES (
+                :role_id, 'scim', :scim_external_id,
+                :username, :email, :password_hash, :first_name, :last_name,
+                :department, :phone, :is_active, 0,
+                0, :created_at, :updated_at
+            )
+        ");
+
+        $stmt->execute([
+            ':role_id'          => $roleId,
+            ':scim_external_id' => $scimExternalId !== '' ? $scimExternalId : null,
+            ':username'         => $username,
+            ':email'            => $email,
+            ':password_hash'    => $dummyPasswordHash,
+            ':first_name'       => $firstName,
+            ':last_name'        => $lastName,
+            ':department'       => $department,
+            ':phone'            => $phone,
+            ':is_active'        => $isActive ? 1 : 0,
+            ':created_at'       => $now,
+            ':updated_at'       => $now,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function updateScimUserData(
+        int $userId,
+        string $email,
+        string $firstName,
+        string $lastName,
+        ?string $department,
+        ?string $phone,
+        ?int $roleId,
+        ?string $scimExternalId,
+        DateTimeImmutable $nowUtc
+    ): void {
+        $now = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $sql = "
+            UPDATE `users`
+            SET `email` = :email,
+                `first_name` = :first_name,
+                `last_name` = :last_name,
+                `department` = :department,
+                `phone` = :phone,
+                `updated_at` = :updated_at
+        ";
+        $params = [
+            ':id'          => $userId,
+            ':email'       => $email,
+            ':first_name'  => $firstName,
+            ':last_name'   => $lastName,
+            ':department'  => $department,
+            ':phone'       => $phone,
+            ':updated_at'  => $now,
+        ];
+
+        if ($roleId !== null) {
+            $sql .= ", `role_id` = :role_id";
+            $params[':role_id'] = $roleId;
+        }
+
+        if ($scimExternalId !== null) {
+            $sql .= ", `scim_external_id` = :scim_external_id";
+            $params[':scim_external_id'] = $scimExternalId !== '' ? $scimExternalId : null;
+        }
+
+        $sql .= " WHERE `id` = :id";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+    }
+
     public function updateLdapUserData(
         int $userId,
         string $email,
@@ -807,6 +903,7 @@ class UserRepository
                 ? new DateTimeImmutable((string) $row['ldap_synced_at'], $timezone)
                 : null,
             oidcSub:             isset($row['oidc_sub']) && $row['oidc_sub'] !== '' ? (string) $row['oidc_sub'] : null,
+            scimExternalId:      isset($row['scim_external_id']) && $row['scim_external_id'] !== '' ? (string) $row['scim_external_id'] : null,
             totpSecretEncrypted: isset($row['totp_secret_encrypted']) && $row['totp_secret_encrypted'] !== '' ? (string) $row['totp_secret_encrypted'] : null,
             totpEnabled:         (bool) ($row['totp_enabled'] ?? false),
             totpRecoveryCodesHash: isset($row['totp_recovery_codes_hash']) && $row['totp_recovery_codes_hash'] !== '' ? (string) $row['totp_recovery_codes_hash'] : null,
@@ -845,6 +942,108 @@ class UserRepository
             ':updated_at' => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
             ':id'         => $userId,
         ]);
+    }
+
+    public function findByScimExternalId(string $externalId): ?User
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`scim_external_id` = :ext_id
+            LIMIT 1
+        ");
+        $stmt->execute([':ext_id' => $externalId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
+    public function updateScimExternalId(int $userId, ?string $externalId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `scim_external_id` = :ext_id,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':ext_id'     => $externalId !== '' ? $externalId : null,
+            ':updated_at' => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
+            ':id'         => $userId,
+        ]);
+    }
+
+    /**
+     * @return list<User>
+     */
+    public function searchUsersForScim(?string $filterAttribute, ?string $filterValue, int $offset, int $limit): array
+    {
+        $sql = "
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`is_anonymized` = 0
+        ";
+        $params = [];
+
+        if ($filterAttribute !== null && $filterValue !== null) {
+            match (strtolower($filterAttribute)) {
+                'username'   => $sql .= " AND LOWER(u.`username`) = LOWER(:val)",
+                'email'      => $sql .= " AND LOWER(u.`email`) = LOWER(:val)",
+                'externalid' => $sql .= " AND u.`scim_external_id` = :val",
+                default      => null,
+            };
+            if (str_contains($sql, ':val')) {
+                $params[':val'] = $filterValue;
+            }
+        }
+
+        $sql .= " ORDER BY u.`id` ASC LIMIT " . max(1, $limit) . " OFFSET " . max(0, $offset);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $users = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $users[] = $this->hydrate($row);
+        }
+        return $users;
+    }
+
+    public function countUsersForScim(?string $filterAttribute, ?string $filterValue): int
+    {
+        $sql = "
+            SELECT COUNT(*)
+            FROM `users` u
+            WHERE u.`is_anonymized` = 0
+        ";
+        $params = [];
+
+        if ($filterAttribute !== null && $filterValue !== null) {
+            match (strtolower($filterAttribute)) {
+                'username'   => $sql .= " AND LOWER(u.`username`) = LOWER(:val)",
+                'email'      => $sql .= " AND LOWER(u.`email`) = LOWER(:val)",
+                'externalid' => $sql .= " AND u.`scim_external_id` = :val",
+                default      => null,
+            };
+            if (str_contains($sql, ':val')) {
+                $params[':val'] = $filterValue;
+            }
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn();
     }
 
     public function updateTotp(int $userId, ?string $secretEncrypted, bool $enabled, ?string $recoveryCodesHash): void
