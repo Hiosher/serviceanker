@@ -82,6 +82,7 @@ final class UserRoleManagementTest
         $this->testRoleServiceDeletesUnassignedCustomRole();
         $this->testRoleServiceProtectsAdminCorePermissions();
         $this->testRoleServiceUpdatesPermissionsAndRecordsAuditLog();
+        $this->testRevisorReadOnlyMiddlewareSelfServicePaths();
 
         echo "[OK] UserRoleManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -1087,6 +1088,40 @@ final class UserRoleManagementTest
         };
 
         return new AuditLoggerService($repo, $this->clock);
+    }
+
+    private function testRevisorReadOnlyMiddlewareSelfServicePaths(): void
+    {
+        $middleware = new \App\Middleware\RevisorReadOnlyMiddleware();
+        $_SESSION['role_slug'] = 'revisor';
+
+        $allowedPaths = [
+            '/logout',
+            '/reports/export',
+            '/profile/password',
+            '/profile/mfa/enable',
+            '/profile/mfa/disable',
+            '/profile/mfa/recovery-codes',
+            '/tickets/incident',
+            '/tickets/request',
+            '/irm/request',
+            '/tickets/42/comments',
+            '/tickets/99/approvals/decide',
+            '/feedback/fb-token-123',
+            '/data/export/download',
+        ];
+
+        foreach ($allowedPaths as $path) {
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI']    = $path;
+            $req = new \App\Core\Request();
+
+            $result = $middleware->handle($req, function ($passedReq) use ($path) {
+                return "ok:{$path}";
+            });
+
+            $this->assertSame("ok:{$path}", $result, "Revisor darf POST auf {$path} durchführen (Mitarbeiter-/Genehmigungs-Pfad)");
+        }
     }
 
     private function assertTrue(bool $condition, string $message): void

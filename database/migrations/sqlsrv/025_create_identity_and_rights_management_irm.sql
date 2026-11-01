@@ -230,6 +230,9 @@ SELECT r.[id], p.[id]
 FROM [roles] r
 CROSS JOIN [permissions] p
 WHERE r.[slug] = 'revisor' AND p.[slug] IN (
+    'irm.catalog.request',
+    'irm.requests.approve_supervisor',
+    'irm.certification.review',
     'irm.audit.view',
     'irm.reports.export'
 );

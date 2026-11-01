@@ -87,7 +87,7 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
             <?php if ($hasActiveFilters): ?>
                 <a href="/tickets?reset=1" class="btn btn-outline btn-sm" style="font-size:0.8rem;margin-right:0.5rem;" title="Alle Filter zurücksetzen">Filter zurücksetzen</a>
             <?php endif; ?>
-            <?php if (\App\Core\Session::hasPermission('ticket.create') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+            <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
                 <div class="filter-actions" style="display:inline-flex;gap:0.5rem;">
                     <a href="/tickets/create-incident" class="btn btn-primary btn-sm">Störung melden</a>
                     <a href="/tickets/create-request" class="btn btn-outline btn-sm">Anfrage stellen</a>

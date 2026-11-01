@@ -659,11 +659,11 @@ Unter **CMDB** (`/cmdb`):
 
 ## 9. Für Revisoren & Auditoren (Revisor)
 
-### 9.1 Das Read-Only-Verhalten des Systems
+### 9.1 Das Read-Only- und Self-Service-Verhalten des Systems
 Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
-* Sie haben systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Kunden und Logs.
-* Sämtliche Erstellungs-, Bearbeitungs- und Löschschaltflächen sind ausgeblendet.
-* Jeder Manipulationsversuch wird auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
+* Sie haben systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Verträge, Lizenzen, IRM-Strukturen und Audit-Logs.
+* Als Mitarbeiter können Revisoren eigene Störungen und Service Requests melden (`ticket.create`), eigene Anträge verfolgen (`ticket.view.own`), Berechtigungen anfordern (`irm.catalog.request`) sowie als disziplinarische Vorgesetzte Genehmigungen für unterstellte Teammitglieder erteilen (`approval.decide`, `irm.requests.approve_supervisor`).
+* Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
 ### 9.2 Revisionssicheres Audit-Log durchsuchen & filtern
 Unter **Audit-Log** (`/audit-log`):

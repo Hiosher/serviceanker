@@ -102,7 +102,7 @@ Jede Rolle in ServiceAnker basiert auf einem der 7 in [`App\Enums\UserRole`](../
 | **`agent`** | Bearbeiter | ✅ Ja | ❌ Nein | ❌ Nein | `agent` (*Systemrolle*) | Operativer 1st-/2nd-/3rd-Level-Support im Service Desk. Bearbeitet zugewiesene Tickets, verfasst interne Notizen und E-Mails, pflegt CMDB-Assets und nutzt Textbausteine/Makros. |
 | **`teamlead`** | Teamleitung | ✅ Ja | ❌ Nein | ❌ Nein | `teamlead` (*Systemrolle*) | Service Owner & Teamleiter. Überwacht Team-SLAs, koordiniert Eskalationen, Major Incidents, Problems und Changes, verwaltet Vorlagen und wertet KPIs/Berichte aus. |
 | **`approver`** | Genehmiger | ❌ Nein | ❌ Nein | ❌ Nein | `approver` (*Systemrolle*) | Führungskraft, Kostenstellenverantwortlicher oder Mitglied des Change Advisory Boards (CAB). Entscheidet über Freigabeanträge bei Service Requests, Changes und IRM-Anträgen. |
-| **`revisor`** | Prüfer | ❌ Nein | ✅ **Ja** | ❌ Nein | `revisor` (*Systemrolle*) | Interner/externer IT-Prüfer, Wirtschaftsprüfer oder Datenschutzbeauftragter. Besitzt systemweiten Lesezugriff auf Tickets, Audit-Logs, Konfigurationen und Berichte ohne jede Schreibmöglichkeit. |
+| **`revisor`** | Prüfer | ❌ Nein | ✅ **Ja** | ❌ Nein | `revisor` (*Systemrolle*) | Interner IT-Prüfer, Wirtschaftsprüfer oder Datenschutzbeauftragter. Besitzt systemweiten Lesezugriff auf Tickets, Audit-Logs, Konfigurationen, IRM und Berichte, verfügt über Mitarbeiter-Self-Service (Tickets melden, eigene Rechte einsehen/beantragen) und kann Fachbereichs-Genehmigungen für unterstellte Mitarbeiter treffen. Operative Bearbeitung fremder Tickets und IT-Änderungen sind strikt unterbunden. |
 | **`asset_manager`** | Inventarverwaltung | ✅ Ja | ❌ Nein | ❌ Nein | *(Basistyp für Custom-Rollen / Discovery)* | Spezialisierter Basistyp für Hardware-/Lizenzverwalter und CMDB-Verantwortliche mit Mitarbeiterstatus (`isStaff() = true`), die Configuration Items, QR-Labels und Discovery-Scanner betreuen. |
 | **`admin`** | Administrator | ✅ Ja | ❌ Nein | ✅ **Ja** | `admin` (*Systemrolle*) | Gesamtverantwortlicher Plattform-Administrator. Besitzt Vollzugriff auf alle System-, Sicherheits-, Benutzer-, Rollen-, Integrations- und Datenbankeinstellungen. |
 
@@ -151,8 +151,8 @@ Steuert den gesamten operativen Lebenszyklus von **Incidents** (Störungen) und 
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`ticket.create`** | Neue Incidents und Service Requests erstellen | Erlaubt das Öffnen der Meldeformulare und das Einreichen neuer Incidents (`GET/POST /tickets/create-incident`, `POST /tickets/incident`), Service Requests (`GET/POST /tickets/create-request`, `POST /tickets/request`) sowie Changes (`GET/POST /changes/create`). Blendet im Portal und in der Sidebar die Schaltflächen zur Ticketerstellung ein. | `requester`, `agent`, `teamlead`, `approver`, `admin` |
-| **`ticket.view.own`** | Eigene gemeldete Tickets einsehen | Grundberechtigung für Endanwender im Self-Service-Portal (`/tickets`, `/tickets/{id}`): Erlaubt das Einsehen, Verfolgen, Kommentieren und Beantworten ausschließlich derjenigen Tickets, bei denen der angemeldete Benutzer selbst als Melder (`requester_id`) eingetragen ist. | `requester`, `agent`, `teamlead`, `approver`, `admin` |
+| **`ticket.create`** | Neue Incidents und Service Requests erstellen | Erlaubt das Öffnen der Meldeformulare und das Einreichen neuer Incidents (`GET/POST /tickets/create-incident`, `POST /tickets/incident`), Service Requests (`GET/POST /tickets/create-request`, `POST /tickets/request`) sowie Changes (`GET/POST /changes/create`). Blendet im Portal und in der Sidebar die Schaltflächen zur Ticketerstellung ein. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`ticket.view.own`** | Eigene gemeldete Tickets einsehen | Grundberechtigung für Endanwender im Self-Service-Portal (`/tickets`, `/tickets/{id}`): Erlaubt das Einsehen, Verfolgen, Kommentieren und Beantworten ausschließlich derjenigen Tickets, bei denen der angemeldete Benutzer selbst als Melder (`requester_id`) eingetragen ist. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`ticket.view.all`** | Alle Tickets im System einsehen | Schaltet die Bearbeiter- und Prüfersicht in der Ticketliste (`/tickets`) und auf dem Dashboard (`/`) frei. Benutzer mit diesem Recht sehen nicht nur eigene Meldungen, sondern alle Tickets der ihnen zugewiesenen Service-Center (bzw. in Kombination mit `service_center.view_all` systemweit alle Tickets inkl. vertraulicher Bereiche). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`ticket.work`** | Tickets bearbeiten, Status ändern und interne Notizen verfassen | Zentrale operative Bearbeiter-Berechtigung: Erlaubt das Ändern des Ticketstatus entlang der State-Machine, das Verfassen interner Bearbeiternotizen (`is_internal = 1`), das Abhaken von Subtasks (`POST /tickets/{id}/subtasks/{subtaskId}/toggle`), das Übernehmen von KEDB-Workarounds (`POST /tickets/{id}/apply-workaround`), die Nutzung der KI-Ticket-Assistenten (Zusammenfassung, Triage, KB-Entwurf unter `/api/tickets/{id}/ai/*`) sowie die operative Pflege von CMDB-Einträgen und KB-Artikeln. | `agent`, `teamlead`, `admin` |
 | **`ticket.assign`** | Tickets Agenten oder Gruppen zuweisen | Erlaubt das Zuweisen eines Tickets an einen konkreten Bearbeiter (`assigned_agent_id`) oder eine Bearbeitergruppe (`assigned_group`) über `POST /tickets/{id}/assign` sowie über die Sticky-Action-Bar in der Ticket-Detailansicht. | `agent`, `teamlead`, `admin` |
@@ -169,7 +169,7 @@ Steuert formale Freigabeprozesse innerhalb von genehmigungspflichtigen Service R
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`approval.decide`** | Service Requests und Changes genehmigen oder ablehnen | Berechtigt Führungskräfte, Kostenstellenverantwortliche und CAB-Mitglieder dazu, offene Freigabeanfragen (`ticket_approvals`) über `POST /tickets/{id}/approvals/decide` verbindlich zu **genehmigen (`approved`)** oder mit Pflichtbegründung **abzulehnen (`rejected`)**. Jede Entscheidung wird revisionssicher im Audit-Trail protokolliert und steuert automatisch den Ticketstatus (von `awaiting_approval` nach `open` bzw. `rejected`). | `approver`, `admin` |
+| **`approval.decide`** | Service Requests und Changes genehmigen oder ablehnen | Berechtigt Führungskräfte, Kostenstellenverantwortliche, Abteilungsleiter und CAB-Mitglieder dazu, offene Freigabeanfragen (`ticket_approvals`) über `POST /tickets/{id}/approvals/decide` verbindlich zu **genehmigen (`approved`)** oder mit Pflichtbegründung **abzulehnen (`rejected`)**. Jede Entscheidung wird revisionssicher im Audit-Trail protokolliert und steuert automatisch den Ticketstatus (von `awaiting_approval` nach `open` bzw. `rejected`). | `approver`, `revisor`, `admin` |
 
 ---
 
@@ -307,14 +307,14 @@ Steuert das Enterprise Identity Governance & Administration Modul (`F-014` & `F-
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`irm.catalog.request`** | Berechtigungen über den Service-Katalog anfordern | Erlaubt Mitarbeitenden, über das IRM-Self-Service-Portal (`GET/POST /irm/request`) Einzelberechtigungen (`Entitlements`) für sich oder Dritte zu beantragen sowie die eigenen aktiven Berechtigungen unter `/irm/my-access` einzusehen. | `requester`, `agent`, `teamlead`, `approver`, `admin` |
+| **`irm.catalog.request`** | Berechtigungen über den Service-Katalog anfordern | Erlaubt Mitarbeitenden, über das IRM-Self-Service-Portal (`GET/POST /irm/request`) Einzelberechtigungen (`Entitlements`) für sich oder Dritte zu beantragen sowie die eigenen aktiven Berechtigungen unter `/irm/my-access` einzusehen. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`irm.team.view_rights`** | Ist-Berechtigungen unterstellter Mitarbeiter einsehen | Erlaubt Führungskräften und Teamleitern unter `GET /irm/team-access`, sämtliche aktuell zugewiesenen Berechtigungen (`user_entitlements`) der Mitarbeiter ihrer Abteilung bzw. ihres Teams transparent einzusehen. | `teamlead`, `admin` |
-| **`irm.requests.approve_supervisor`** | Disziplinarische Freigabe von Berechtigungsanträgen | Berechtigt Vorgesetzte und Genehmiger dazu, im mehrstufigen IRM-Antragsworkflow die disziplinarische Erstfreigabe (Supervisor Approval) für beantragte Systemrechte zu erteilen oder abzulehnen. | `teamlead`, `approver`, `admin` |
+| **`irm.requests.approve_supervisor`** | Disziplinarische Freigabe von Berechtigungsanträgen | Berechtigt Vorgesetzte und Genehmiger dazu, im mehrstufigen IRM-Antragsworkflow die disziplinarische Erstfreigabe (Supervisor Approval) für beantragte Systemrechte zu erteilen oder abzulehnen. | `teamlead`, `approver`, `revisor`, `admin` |
 | **`irm.ci.manage_entitlements`** | Soll-Matrix eigener CIs verwalten und Ausnahmen freigeben | Berechtigung für **System-/Application-Owner (CI-Verantwortliche)**: Erlaubt den Zugriff auf `GET /irm/entitlements`, die Pflege der Berechtigungsprofile ihrer verantworteten Systeme sowie die fachliche Freigabe von Einzelausnahmen außerhalb der Stellen-Soll-Matrix. | `teamlead`, `admin` |
 | **`irm.entitlements.manage`** | Berechtigungen an CIs und Soll-Matrix verwalten | Erlaubt das systemweite Anlegen und Bearbeiten von Berechtigungsdefinitionen (`entitlements`, inkl. Risikoklasse `IrmRiskLevel`, Provisioning-Typ und kritischer Funktionstrennung / SoD) über `POST /irm/entitlements` und `POST /irm/entitlements/{id}`. | `admin` |
 | **`irm.positions.manage`** | Organisatorische Stellen anlegen, pflegen und Mitarbeiter zuordnen | Erlaubt die Verwaltung organisatorischer Stellen (`irm_positions`) unter `/irm/positions*`: Anlegen und Bearbeiten von Stellenprofilen, Zuweisen von Mitarbeitern (`POST /irm/positions/{id}/assign`) und Synchronisieren der stellenbasierten Soll-Berechtigungen (`POST /irm/positions/{id}/sync-entitlements`). | `admin` |
 | **`irm.fulfillment.process`** | Manuelle Zuweisungs- und Entzugs-Aufträge bearbeiten | Berechtigt Bearbeiter und Administratoren zum Zugriff auf die Provisionierungs-Queue (`/irm/queue`, `POST /irm/queue/{id}/retry`, `POST /irm/queue/run-batch`) sowie die Auftragsübersicht (`/orders`), um Vergabe- (`GRANT`) und Entzugsaufträge (`REVOKE`) in Zielsystemen umzusetzen. | `agent`, `admin` |
-| **`irm.certification.review`** | Periodische Rezertifizierungen (Access Reviews) durchführen | Berechtigt Prüfer, Vorgesetzte und Systemverantwortliche dazu, Rezertifizierungskampagnen unter `/irm/certification*` einzusehen, zu starten und für jede Einzelberechtigung verbindlich zu entscheiden (`Confirm` / `Revoke` über `POST /irm/certification/{id}/decide` bzw. Regularisierung über `POST /irm/certification/{id}/regularize`). | `teamlead`, `approver`, `admin` |
+| **`irm.certification.review`** | Periodische Rezertifizierungen (Access Reviews) durchführen | Berechtigt Prüfer, Vorgesetzte und Systemverantwortliche dazu, Rezertifizierungskampagnen unter `/irm/certification*` einzusehen, zu starten und für jede Einzelberechtigung verbindlich zu entscheiden (`Confirm` / `Revoke` über `POST /irm/certification/{id}/decide` bzw. Regularisierung über `POST /irm/certification/{id}/regularize`). | `teamlead`, `approver`, `revisor` *(Read-Only)*, `admin` |
 | **`irm.target_systems.import`** | Zielsystem-Ist-Berechtigungen importieren und Vorlagen verwalten | Erlaubt unter `/irm/actual-entitlements*` (`F-032`) das Hochladen von Ist-Berechtigungs-Snapshots aus externen Zielsystemen (AD, SAP, Datenbanken), die Pflege von Import-Mapping-Vorlagen sowie den automatischen **Soll-Ist-Delta-Abgleich (Reconciliation)** zur Aufdeckung von Schatten-Berechtigungen (*Orphaned / Unmanaged Rights*). | `teamlead`, `admin` |
 | **`irm.audit.view`** | Revisionssichere IRM-Auswertungen und Rezertifizierungs-Historie einsehen | Gewährt Revisoren und Prüfern vollständigen Lesezugriff auf alle historischen Berechtigungszuweisungen, Rezertifizierungs-Entscheidungen, Soll-Ist-Abweichungen und SoD-Konflikte. | `revisor`, `admin` |
 | **`irm.reports.export`** | IRM-Berichte und Soll-Ist-Abweichungen exportieren | Erlaubt den Export von IRM-Compliance-Nachweisen, Rezertifizierungsprotokollen und Berechtigungsmatrizen als CSV/PDF für externe Wirtschaftsprüfungen. | `revisor`, `admin` |
@@ -455,7 +455,7 @@ Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelief
 | Nr. | Berechtigungs-Slug | Modul | `requester` | `agent` | `teamlead` | `approver` | `revisor` (Read-Only) | `asset_manager` | `admin` |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 2 | `approval.decide` | `approval` | – | – | – | ✅ | – | – | ✅ |
+| 2 | `approval.decide` | `approval` | – | – | – | ✅ | ✅ | – | ✅ |
 | 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 4 | `audit.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 5 | `audit.view_ip` | `audit` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
@@ -490,14 +490,14 @@ Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelief
 | 34 | `gdpr.execute` | `admin` | – | – | – | – | – | – | ✅ |
 | 35 | `irm.admin` | `irm` | – | – | – | – | – | – | ✅ |
 | 36 | `irm.audit.view` | `irm` | – | – | – | – | 📖 | – | ✅ |
-| 37 | `irm.catalog.request` | `irm` | ✅ | ✅ | ✅ | ✅ | – | – | ✅ |
-| 38 | `irm.certification.review` | `irm` | – | – | ✅ | ✅ | – | – | ✅ |
+| 37 | `irm.catalog.request` | `irm` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 38 | `irm.certification.review` | `irm` | – | – | ✅ | ✅ | 📖 | – | ✅ |
 | 39 | `irm.ci.manage_entitlements` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 40 | `irm.entitlements.manage` | `irm` | – | – | – | – | – | – | ✅ |
 | 41 | `irm.fulfillment.process` | `irm` | – | ✅ | – | – | – | – | ✅ |
 | 42 | `irm.positions.manage` | `irm` | – | – | – | – | – | – | ✅ |
 | 43 | `irm.reports.export` | `irm` | – | – | – | – | 📖 | – | ✅ |
-| 44 | `irm.requests.approve_supervisor` | `irm` | – | – | ✅ | ✅ | – | – | ✅ |
+| 44 | `irm.requests.approve_supervisor` | `irm` | – | – | ✅ | ✅ | ✅ | – | ✅ |
 | 45 | `irm.target_systems.import` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 46 | `irm.team.view_rights` | `irm` | – | – | ✅ | – | – | – | ✅ |
 | 47 | `kb.manage` | `kb` | – | ✅ | ✅ | – | – | – | ✅ |
@@ -549,12 +549,12 @@ Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelief
 | 93 | `template.use` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 94 | `template.view` | `audit` | – | ✅ | ✅ | – | 📖 | – | ✅ |
 | 95 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 96 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | – | – | ✅ |
+| 96 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
 | 97 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 98 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 99 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 100 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 101 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | – | – | ✅ |
+| 101 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
 | 102 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 103 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
 | 104 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |

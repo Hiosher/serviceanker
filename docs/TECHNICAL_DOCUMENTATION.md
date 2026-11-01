@@ -182,7 +182,7 @@ Der Router registriert HTTP-Routen (`GET`, `POST`, `PUT`, `DELETE`) und verwalte
    * `HttpsEnforcementMiddleware`: Erzwingt HTTPS und HSTS, sofern konfiguriert.
    * `MaintenanceModeMiddleware`: Prüft das Wartungsflag (`storage/maintenance.flag`) und leitet reguläre Benutzer auf eine Sperrseite um (Admins mit Bypass-Recht bleiben freigeschaltet).
    * `CsrfMiddleware`: Validiert CSRF-Tokens für alle zustandsverändernden HTTP-Methoden (`POST`, `PUT`, `DELETE`).
-   * `RevisorReadOnlyMiddleware`: Unterbindet Schreibaktionen für Benutzer mit der Rolle `revisor` (HTTP 403 Read-Only Enforced).
+   * `RevisorReadOnlyMiddleware`: Unterbindet operative Bearbeiter- und IT-Änderungsaktionen für Benutzer mit der Rolle `revisor` (HTTP 403 Read-Only Enforced), während persönliche Mitarbeiter-Self-Service- und Genehmigungspfade freigeschaltet bleiben.
 2. **Routenspezifische Middlewares:**
    * `AuthMiddleware`: Authentifizierungsprüfung und Session-Validierung.
    * `can:<permission>`: Granulare RBAC-Berechtigungsprüfung (z. B. `can:ticket.create`, `can:irm.admin`).

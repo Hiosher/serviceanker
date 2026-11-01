@@ -6,7 +6,8 @@
  */
 $canReview = (\App\Core\Session::hasPermission('irm.certification.review')
     || \App\Core\Session::hasPermission('irm.admin'))
-    && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE;
+    && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE
+    && \App\Core\Session::get('role_slug') !== 'revisor';
 
 $isSollIst = ($campaign->campaignType === \App\Enums\IrmCampaignType::SOLL_IST);
 

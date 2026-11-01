@@ -105,7 +105,7 @@
 Dieses Administrator-Handbuch beschreibt die Einrichtung, Absicherung, Konfiguration und den laufenden Betrieb von **ServiceAnker**.
 ServiceAnker folgt dem ITIL-v4-Standard und implementiert strikte Sicherheitskonzepte (BSI IT-Grundschutz, Revisionssicherheit, Least Privilege, Zero-Trust und DSGVO-Konformität). 
 
-Alle administrativen Funktionen sind rollenbasiert geschützt. Schreibende Operationen erfordern die Rolle `admin` oder spezifische funktionale Berechtigungen (`can:user.manage`, `can:system.settings`, etc.). Benutzer mit der Rolle `revisor` verfügen über systemweiten Lesezugriff, werden aber durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) technisch an jeglicher Schreibaktion gehindert.
+Alle administrativen Funktionen sind rollenbasiert geschützt. Schreibende Operationen erfordern die Rolle `admin` oder spezifische funktionale Berechtigungen (`can:user.manage`, `can:system.settings`, etc.). Benutzer mit der Rolle `revisor` verfügen über systemweiten Lesezugriff sowie persönliche Mitarbeiter-Self-Service- und Genehmigungsfunktionen, werden aber durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) technisch an jeglicher operativen Bearbeitung fremder Tickets oder IT-Änderungen gehindert.
 
 ### 1.2 Erstanmeldung, Zugangsdaten & Seeding-Auswahl
 

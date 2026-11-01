@@ -436,39 +436,39 @@ $router->post('/api/admin/database/verify-hardening', [\App\Controllers\Api\Data
 // ============================================================================
 // Feature 014: Identity & Rights Management (IRM / IGA)
 // ============================================================================
-$router->get('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->get('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:irm.positions.manage,irm.audit.view', 'module:irm']);
 $router->post('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'store'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
-$router->get('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->get('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:irm.positions.manage,irm.audit.view', 'module:irm']);
 $router->post('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'update'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
 $router->post('/irm/positions/{id}/delete', [\App\Controllers\Irm\PositionController::class, 'delete'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
 $router->post('/irm/positions/{id}/assign', [\App\Controllers\Irm\PositionController::class, 'assignUser'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
 $router->post('/irm/positions/{id}/sync-entitlements', [\App\Controllers\Irm\PositionController::class, 'syncEntitlements'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
 
-$router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements', 'module:irm']);
+$router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements,irm.audit.view', 'module:irm']);
 $router->post('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'store'], [AuthMiddleware::class, 'can:irm.entitlements.manage', 'module:irm']);
 $router->post('/irm/entitlements/{id}', [\App\Controllers\Irm\EntitlementController::class, 'update'], [AuthMiddleware::class, 'can:irm.entitlements.manage', 'module:irm']);
 
 $router->get('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'index'], [AuthMiddleware::class, 'can:irm.catalog.request', 'module:irm']);
 $router->post('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'store'], [AuthMiddleware::class, 'can:irm.catalog.request', 'module:irm']);
 $router->get('/irm/my-access', [\App\Controllers\Irm\AccessRequestController::class, 'myAccess'], [AuthMiddleware::class, 'module:irm']);
-$router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::class, 'teamAccess'], [AuthMiddleware::class, 'can:irm.team.view_rights', 'module:irm']);
+$router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::class, 'teamAccess'], [AuthMiddleware::class, 'can:irm.team.view_rights,irm.requests.approve_supervisor,irm.audit.view', 'module:irm']);
 
-$router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'can:irm.certification.review,irm.audit.view', 'module:irm']);
 $router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
-$router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'can:irm.certification.review,irm.audit.view', 'module:irm']);
 $router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
 $router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
 
-$router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);
 $router->post('/irm/actual-entitlements/upload', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
-$router->get('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'templates'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->get('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'templates'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);
 $router->post('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
 $router->post('/irm/actual-entitlements/templates/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'updateTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
 $router->post('/irm/actual-entitlements/templates/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
-$router->get('/irm/actual-entitlements/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'showSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->get('/irm/actual-entitlements/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'showSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);
 $router->post('/irm/actual-entitlements/{id}/delete', [\App\Controllers\Irm\TargetSystemImportController::class, 'deleteSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
 
-$router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
+$router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process,irm.audit.view', 'module:irm']);
 $router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 $router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 

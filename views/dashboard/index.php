@@ -55,7 +55,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 </section>
 <?php endif; ?>
 
-<?php if (is_dashboard_widget_visible('action_tiles') && \App\Core\Session::get('role_slug') !== 'revisor'): ?>
+<?php if (is_dashboard_widget_visible('action_tiles')): ?>
 <section class="portal-dispatcher mb-lg">
     <div class="portal-section-header">
         <h2><?= is_module_enabled('ticketing') ? 'Art des Problems' : 'Aktionen &amp; Anträge' ?></h2>
