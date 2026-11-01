@@ -22,10 +22,13 @@ use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\CmdbRepository;
+use App\Repositories\ProblemLinkRepository;
+use App\Repositories\ProblemRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\StatusPageRepository;
 use App\Repositories\TicketRepository;
 use App\Services\ChangeManagementService;
+use App\Services\ProblemService;
 use App\Services\TemplateManagementService;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -47,6 +50,9 @@ final readonly class ChangeController
         private TicketRepository $ticketRepository,
         private ?StatusPageRepository $statusPageRepository = null,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ProblemRepository $problemRepository = null,
+        private ?ProblemLinkRepository $problemLinkRepository = null,
+        private ?ProblemService $problemService = null,
     ) {}
 
     public function index(Request $request): void
@@ -135,12 +141,19 @@ final readonly class ChangeController
             }
         }
 
-        $problemTickets = $this->ticketRepository->findByFilter(new TicketFilterDto(
-            type:  TicketType::PROBLEM,
-            limit: 50,
-        ));
-
+        $problems = $this->problemRepository?->findAll([], 100) ?? [];
         $prefilledProblemId = (int) $request->input('problem_id', 0);
+        $prefilledProblem = $prefilledProblemId > 0 && $this->problemRepository !== null
+            ? $this->problemRepository->findById($prefilledProblemId)
+            : null;
+
+        $prefilledAssetIds = [];
+        if ($prefilledProblem !== null && $this->problemLinkRepository !== null) {
+            $linkedAssets = $this->problemLinkRepository->getLinkedAssets($prefilledProblem->id);
+            foreach ($linkedAssets as $asset) {
+                $prefilledAssetIds[] = $asset->id;
+            }
+        }
 
         View::render('tickets/create_change', [
             'pageTitle'          => 'Neue Änderung (Change Request) planen – ServiceAnker ITSM',
@@ -149,8 +162,11 @@ final readonly class ChangeController
             'deploymentTypes'    => $this->changeService->listDeploymentTypes(onlyActive: true),
             'assets'             => $this->cmdbRepository->findAll(),
             'services'           => $this->statusPageRepository?->findAllServices(publicOnly: false) ?? [],
-            'problemTickets'     => $problemTickets,
+            'problems'           => $problems,
+            'problemTickets'     => $problems,
             'prefilledProblemId' => $prefilledProblemId,
+            'prefilledProblem'   => $prefilledProblem,
+            'prefilledAssetIds'  => $prefilledAssetIds,
             'knownErrors'        => $this->cmdbRepository->findAllKnownErrors(),
             'serviceCenters'     => $this->serviceCenterRepository?->findAllActive() ?? [],
             'impacts'            => Impact::cases(),
@@ -247,9 +263,13 @@ final readonly class ChangeController
 
             if ($problemTicketId > 0) {
                 try {
-                    $db = \App\Core\Database::getConnection();
-                    $st = $db->prepare("UPDATE `problems` SET `change_ticket_id` = :cid WHERE `id` = :pid");
-                    $st->execute([':cid' => $ticket->id, ':pid' => $problemTicketId]);
+                    if ($this->problemService !== null) {
+                        $this->problemService->linkChangeTicket($problemTicketId, $ticket->id, $userId, $request->ip(), $request->userAgent());
+                    } else {
+                        $db = \App\Core\Database::getConnection();
+                        $st = $db->prepare("UPDATE `problems` SET `change_ticket_id` = :cid WHERE `id` = :pid");
+                        $st->execute([':cid' => $ticket->id, ':pid' => $problemTicketId]);
+                    }
                 } catch (\Throwable) {}
             }
 

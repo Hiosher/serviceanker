@@ -103,13 +103,13 @@ WHERE r.`slug` = 'teamlead' AND p.`slug` IN (
     'problem.link_incident', 'problem.close'
 );
 
--- Agent: Erstellen, Ansehen, Incidents verknüpfen
+-- Agent: Erstellen, Ansehen, Bearbeiten (RCA, Workaround, KEDB, Change), Workaround broadcasten, Incidents verknüpfen
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
 SELECT r.`id`, p.`id`
 FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'agent' AND p.`slug` IN (
-    'problem.view', 'problem.create', 'problem.link_incident'
+    'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident'
 );
 
 -- Revisor: Lesezugriff

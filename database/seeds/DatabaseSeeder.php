@@ -245,6 +245,7 @@ final class DatabaseSeeder
                     'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
                     'irm.fulfillment.process', 'irm.catalog.request',
                     'contract.view', 'license.view', 'user.self_mfa',
+                    'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -259,6 +260,7 @@ final class DatabaseSeeder
                     'contract.view', 'contract.create', 'contract.edit', 'contract.manage',
                     'license.view', 'license.assign', 'license.manage', 'asset.dispose',
                     'user.self_mfa',
+                    'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident', 'problem.close',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -273,6 +275,7 @@ final class DatabaseSeeder
                     'llm_config.view', 'deflection.view', 'deflection.use',
                     'irm.audit.view', 'irm.reports.export', 'data.history.view',
                     'contract.view', 'license.view', 'auth_security.view', 'scim.view', 'user.self_mfa',
+                    'problem.view',
                 ],
                 'admin' => array_keys($permMap),
             ];

@@ -3,6 +3,7 @@ use App\Enums\ChangeCategory;
 use App\Enums\ChangeRiskLevel;
 use App\Enums\ChangeTargetType;
 use App\Enums\Impact;
+use App\Enums\Priority;
 use App\Enums\Urgency;
 
 /**
@@ -11,23 +12,28 @@ use App\Enums\Urgency;
  * @var list<\App\Models\ChangeDeploymentType> $deploymentTypes
  * @var list<\App\Models\ConfigurationItem> $assets
  * @var list<\App\Models\MonitoredService> $services
- * @var list<\App\Models\Ticket> $problemTickets
+ * @var list<\App\Models\Problem> $problems
+ * @var list<\App\Models\Problem> $problemTickets
+ * @var \App\Models\Problem|null $prefilledProblem
+ * @var list<int> $prefilledAssetIds
  * @var list<\App\Models\KnownError> $knownErrors
  * @var list<\App\Models\ServiceCenter> $serviceCenters
  * @var list<Impact> $impacts
  * @var list<Urgency> $urgencies
  */
 
-$changeTemplates  = $changeTemplates ?? [];
-$selectedTemplate = $selectedTemplate ?? null;
-$deploymentTypes  = $deploymentTypes ?? [];
-$assets           = $assets ?? [];
-$services         = $services ?? [];
-$problemTickets   = $problemTickets ?? [];
-$knownErrors      = $knownErrors ?? [];
-$serviceCenters   = $serviceCenters ?? [];
-$impacts          = $impacts ?? Impact::cases();
-$urgencies        = $urgencies ?? Urgency::cases();
+$changeTemplates   = $changeTemplates ?? [];
+$selectedTemplate  = $selectedTemplate ?? null;
+$deploymentTypes   = $deploymentTypes ?? [];
+$assets            = $assets ?? [];
+$services          = $services ?? [];
+$problems          = $problems ?? $problemTickets ?? [];
+$prefilledProblem  = $prefilledProblem ?? null;
+$prefilledAssetIds = $prefilledAssetIds ?? [];
+$knownErrors       = $knownErrors ?? [];
+$serviceCenters    = $serviceCenters ?? [];
+$impacts           = $impacts ?? Impact::cases();
+$urgencies         = $urgencies ?? Urgency::cases();
 
 $nowUtc = new DateTimeImmutable('now', new DateTimeZone('UTC'));
 $defaultStart = $nowUtc->modify('+1 day')->setTime(20, 0)->format('Y-m-d\TH:i');
@@ -37,8 +43,38 @@ $initialCategory   = $selectedTemplate?->defaultChangeCategory ?? ChangeCategory
 $initialTargetType = $selectedTemplate?->defaultTargetType ?? ChangeTargetType::CMDB_ASSETS;
 $initialDepTypeId  = $selectedTemplate?->defaultDeploymentTypeId;
 $initialRisk       = $selectedTemplate?->defaultRiskLevel ?? ChangeRiskLevel::MEDIUM;
-$initialImpact     = $selectedTemplate?->defaultImpact ?? Impact::MEDIUM;
-$initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
+
+// Priorität aus dem verknüpften Problem ableiten, falls keine Vorlage gewählt ist
+$derivedImpact = Impact::MEDIUM;
+$derivedUrgency = Urgency::MEDIUM;
+if ($prefilledProblem !== null) {
+    match ($prefilledProblem->priority) {
+        Priority::P1_CRITICAL => [$derivedImpact = Impact::CRITICAL, $derivedUrgency = Urgency::CRITICAL],
+        Priority::P2_HIGH     => [$derivedImpact = Impact::HIGH, $derivedUrgency = Urgency::HIGH],
+        Priority::P3_MEDIUM   => [$derivedImpact = Impact::MEDIUM, $derivedUrgency = Urgency::MEDIUM],
+        Priority::P4_LOW      => [$derivedImpact = Impact::LOW, $derivedUrgency = Urgency::LOW],
+    };
+}
+$initialImpact  = $selectedTemplate?->defaultImpact ?? $derivedImpact;
+$initialUrgency = $selectedTemplate?->defaultUrgency ?? $derivedUrgency;
+
+// Titel, Anlass & Durchführungsplan vorbefüllen
+$initialTitle = $selectedTemplate?->defaultTitlePrefix ?? ($prefilledProblem !== null ? ('Behebung ' . $prefilledProblem->problemNumber . ': ' . $prefilledProblem->title) : '');
+
+$initialDescription = $selectedTemplate?->defaultDescriptionTemplate ?? '';
+if ($initialDescription === '' && $prefilledProblem !== null) {
+    $initialDescription = "Problem-Referenz: {$prefilledProblem->problemNumber} – {$prefilledProblem->title}\n\n"
+        . "Ursachenanalyse (Root Cause):\n" . ($prefilledProblem->rootCause ?: 'Nicht näher spezifiziert') . "\n\n"
+        . "Aktueller Workaround:\n" . ($prefilledProblem->workaround ?: 'Kein Workaround dokumentiert');
+}
+
+$initialImplPlan = $selectedTemplate?->defaultDescriptionTemplate ?? '';
+if ($initialImplPlan === '' && $prefilledProblem !== null) {
+    $initialImplPlan = "1. Beseitigung der identifizierten Ursache von {$prefilledProblem->problemNumber}:\n   "
+        . ($prefilledProblem->rootCause ?: $prefilledProblem->description) . "\n\n"
+        . "2. Verifikation und Funktionstest im Zielsystem.\n"
+        . "3. Rückbau temporärer Workarounds.";
+}
 ?>
 <div class="card">
     <div class="card-header flex-between">
@@ -101,7 +137,7 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
             <div class="form-group">
                 <label for="title">Titel der Änderung *</label>
                 <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
-                       value="<?= e($selectedTemplate?->defaultTitlePrefix ?? '') ?>"
+                       value="<?= e($initialTitle) ?>"
                        placeholder="z. B. Sicherheits-Update Firewall-Cluster oder Rollout Office-Paket">
             </div>
 
@@ -113,6 +149,19 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                 </div>
 
                 <div class="form-group">
+                    <label for="service_center_id">Service-Center *</label>
+                    <select id="service_center_id" name="service_center_id" class="form-control" required>
+                        <?php foreach ($serviceCenters as $sc): ?>
+                            <option value="<?= e($sc->id) ?>" <?= ($prefilledProblem !== null && $prefilledProblem->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
+                                <?= e($sc->name) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group">
                     <label for="risk_level">Risikostufe *</label>
                     <select id="risk_level" name="risk_level" class="form-control" required>
                         <?php foreach (ChangeRiskLevel::cases() as $rl): ?>
@@ -122,9 +171,7 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                         <?php endforeach; ?>
                     </select>
                 </div>
-            </div>
 
-            <div class="grid-two-col">
                 <div class="form-group">
                     <label for="impact">Auswirkung (Impact) *</label>
                     <select id="impact" name="impact" class="form-control" required>
@@ -135,7 +182,9 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                         <?php endforeach; ?>
                     </select>
                 </div>
+            </div>
 
+            <div class="grid-two-col">
                 <div class="form-group">
                     <label for="urgency">Dringlichkeit (Urgency) *</label>
                     <select id="urgency" name="urgency" class="form-control" required>
@@ -151,7 +200,7 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
             <div class="form-group">
                 <label for="description">Anlass &amp; fachliche Beschreibung *</label>
                 <textarea id="description" name="description" rows="3" class="form-control" required
-                          placeholder="Was wird warum geändert und welcher Nutzen bzw. welche Risikominimierung wird erzielt?"><?= e($selectedTemplate?->defaultDescriptionTemplate ?? '') ?></textarea>
+                          placeholder="Was wird warum geändert und welcher Nutzen bzw. welche Risikominimierung wird erzielt?"><?= e($initialDescription) ?></textarea>
             </div>
         </fieldset>
 
@@ -180,7 +229,7 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     <label for="affected_ci_ids">Betroffene CMDB-Assets auswählen (Mehrfachauswahl mit Strg/Cmd) *</label>
                     <select id="affected_ci_ids" name="affected_ci_ids[]" class="form-control" multiple size="5" onchange="triggerConflictCheck()">
                         <?php foreach ($assets as $asset): ?>
-                            <option value="<?= e($asset->id) ?>">
+                            <option value="<?= e($asset->id) ?>" <?= in_array($asset->id, $prefilledAssetIds, true) ? 'selected' : '' ?>>
                                 <?= e($asset->assetTag) ?> – <?= e($asset->name) ?> (<?= e($asset->type->label()) ?>)
                             </option>
                         <?php endforeach; ?>
@@ -260,7 +309,7 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
             <div class="form-group">
                 <label for="implementation_plan">Durchführungsplan (Schritte) *</label>
                 <textarea id="implementation_plan" name="implementation_plan" rows="3" class="form-control" required
-                          placeholder="Schrittweise Beschreibung der technischen Durchführung..."><?= e($selectedTemplate?->defaultDescriptionTemplate ?? '') ?></textarea>
+                          placeholder="Schrittweise Beschreibung der technischen Durchführung..."><?= e($initialImplPlan) ?></textarea>
             </div>
 
             <div class="form-group">
@@ -311,8 +360,10 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     <label for="related_problem_ticket_id">Verknüpftes Problem-Ticket (optional)</label>
                     <select id="related_problem_ticket_id" name="related_problem_ticket_id" class="form-control">
                         <option value="">– Kein Problem-Ticket –</option>
-                        <?php foreach ($problemTickets as $pt): ?>
-                            <option value="<?= e($pt->id) ?>" <?= (isset($prefilledProblemId) && (int)$prefilledProblemId === $pt->id) ? 'selected' : '' ?>><?= e($pt->ticketNumber) ?> – <?= e($pt->title) ?></option>
+                        <?php foreach ($problems as $pt): ?>
+                            <option value="<?= e($pt->id) ?>" <?= ((isset($prefilledProblemId) && (int)$prefilledProblemId === $pt->id) || ($prefilledProblem !== null && $prefilledProblem->id === $pt->id)) ? 'selected' : '' ?>>
+                                <?= e($pt->problemNumber) ?> – <?= e($pt->title) ?> (<?= e($pt->status->label()) ?>)
+                            </option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -322,7 +373,9 @@ $initialUrgency    = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     <select id="related_known_error_id" name="related_known_error_id" class="form-control">
                         <option value="">– Kein Known Error –</option>
                         <?php foreach ($knownErrors as $ke): ?>
-                            <option value="<?= e($ke->id) ?>"><?= e($ke->title) ?></option>
+                            <option value="<?= e($ke->id) ?>" <?= ($prefilledProblem !== null && $prefilledProblem->kedbArticleId === $ke->id) ? 'selected' : '' ?>>
+                                <?= e($ke->kedbNumber) ?> – <?= e($ke->title) ?>
+                            </option>
                         <?php endforeach; ?>
                     </select>
                 </div>

@@ -205,9 +205,9 @@ Steuert das ITIL Problem Management (`F-031`, Systemmodul `problem_management`) 
 | :--- | :--- | :--- | :--- |
 | **`problem.view`** | Problem-Tickets und Ursachenanalysen einsehen | Erlaubt den Lesezugriff auf das Problem-Register (`/problems`), die Detailansicht einzelner Problem-Tickets (`/problems/{id}`), die dokumentierte Ursachenanalyse (RCA), die KEDB-Einträge sowie die Such-APIs (`/api/problems/search`, `/api/problems/search-incidents`). | `agent`, `teamlead`, `revisor`, `admin` |
 | **`problem.create`** | Neue Problem-Tickets erstellen | Erlaubt das Erstellen neuer Problem-Datensätze (`PRB-YYYY-NNNN`) über `GET /problems/create` und `POST /problems` – sowohl eigenständig als auch direkt aus einem bestehenden Incident heraus. | `agent`, `teamlead`, `admin` |
-| **`problem.edit`** | Problem-Tickets und RCA bearbeiten | Erlaubt die Pflege der Root Cause Analysis (`POST /problems/{id}/rca`), das Ändern des Problem-Status (`POST /problems/{id}/status`), das Verknüpfen/Trennen betroffener CMDB-Assets (`POST /problems/{id}/link-asset`), das Veröffentlichen eines Known Errors in der KEDB (`POST /problems/{id}/publish-kedb`) sowie das Erzeugen eines weiterführenden Change Requests (`POST /problems/{id}/create-change`). | `teamlead`, `admin` |
+| **`problem.edit`** | Problem-Tickets und RCA bearbeiten | Erlaubt die Pflege der Root Cause Analysis (`POST /problems/{id}/rca`), das Ändern des Problem-Status (`POST /problems/{id}/status`), das Verknüpfen/Trennen betroffener CMDB-Assets (`POST /problems/{id}/link-asset`), das Veröffentlichen eines Known Errors in der KEDB (`POST /problems/{id}/publish-kedb`) sowie das Erzeugen eines weiterführenden Change Requests (`POST /problems/{id}/create-change`). | `agent`, `teamlead`, `admin` |
 | **`problem.link_incident`** | Incidents mit Problems verknüpfen und lösen | Erlaubt Support-Agenten und Teamleitern, einzelne Incidents mit einem bestehenden Problem-Ticket zu verknüpfen oder die Verknüpfung aufzuheben (`POST /tickets/{id}/link-problem`, `POST /tickets/{id}/unlink-problem`, `POST /problems/{id}/link-incident`). | `agent`, `teamlead`, `admin` |
-| **`problem.broadcast`** | Workaround an verknüpfte Incidents verteilen | Erlaubt über `POST /problems/{id}/broadcast-workaround`, einen dokumentierten KEDB-Workaround oder eine Lösung mit einem Klick gleichzeitig an **alle** mit dem Problem verknüpften offenen Incidents zu verteilen (Mass-Update inkl. Kommentar und optionaler Statusänderung). | `teamlead`, `admin` |
+| **`problem.broadcast`** | Workaround an verknüpfte Incidents verteilen | Erlaubt über `POST /problems/{id}/broadcast-workaround`, einen dokumentierten KEDB-Workaround oder eine Lösung mit einem Klick gleichzeitig an **alle** mit dem Problem verknüpften offenen Incidents zu verteilen (Mass-Update inkl. Kommentar und optionaler Statusänderung). | `agent`, `teamlead`, `admin` |
 | **`problem.close`** | Problem-Tickets schließen | Berechtigt zum formellen Lösen (`POST /problems/{id}/resolve`) und endgültigen Abschließen (`POST /problems/{id}/close`) eines Problem-Tickets nach erfolgreicher Ursachenbehebung. | `teamlead`, `admin` |
 | **`problem.manage`** | Problem-Management vollumfänglich verwalten | Übergeordnete Prozess-Owner-Berechtigung für den Problem Manager zur uneingeschränkten Steuerung aller Problem-Datensätze und KEDB-Lebenszyklen. | `admin` |
 | **`problem.delete`** | Problem-Tickets unwiderruflich löschen | Kritische Berechtigung (`POST /problems/{id}/delete`): Erlaubt das Löschen irrtümlich angelegter Problem-Tickets (sofern keine revisionsrelevanten Sperren entgegenstehen) unter vollständiger Protokollierung im Audit-Log. | `admin` |
@@ -524,11 +524,11 @@ Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelief
 | 68 | `major_incident.declare` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
 | 69 | `major_incident.manage` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
 | 70 | `major_incident.view` | `major_incidents` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 71 | `problem.broadcast` | `problem` | – | – | ✅ | – | – | – | ✅ |
+| 71 | `problem.broadcast` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
 | 72 | `problem.close` | `problem` | – | – | ✅ | – | – | – | ✅ |
 | 73 | `problem.create` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
 | 74 | `problem.delete` | `problem` | – | – | – | – | – | – | ✅ |
-| 75 | `problem.edit` | `problem` | – | – | ✅ | – | – | – | ✅ |
+| 75 | `problem.edit` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
 | 76 | `problem.link_incident` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
 | 77 | `problem.manage` | `problem` | – | – | – | – | – | – | ✅ |
 | 78 | `problem.view` | `problem` | – | ✅ | ✅ | – | 📖 | – | ✅ |

@@ -106,7 +106,7 @@ SELECT r.`id`, p.`id`
 FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'agent' AND p.`slug` IN (
-    'problem.view', 'problem.create', 'problem.link_incident'
+    'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident'
 );
 
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
