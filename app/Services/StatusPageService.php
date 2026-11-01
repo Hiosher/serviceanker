@@ -431,6 +431,46 @@ final readonly class StatusPageService
         return $resolved;
     }
 
+    public function resolveBroadcastsForTicket(int $ticketId, int $actorUserId): void
+    {
+        $broadcasts = $this->repository->findBroadcastsForTicket($ticketId);
+        $resolvedIds = [];
+        foreach ($broadcasts as $broadcast) {
+            if ($broadcast->status->isActive()) {
+                try {
+                    $this->resolveBroadcast($broadcast->id, $actorUserId);
+                    $resolvedIds[] = $broadcast->id;
+                } catch (Throwable) {
+                    // Resilient
+                }
+            }
+        }
+
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT sib.id
+                FROM service_incidents_broadcasts sib
+                LEFT JOIN tickets t ON (sib.title LIKE CONCAT('%', t.ticket_number, '%') OR sib.title LIKE CONCAT('%', t.title, '%'))
+                WHERE t.id = :ticket_id
+                  AND sib.status != 'resolved'
+            ");
+            $stmt->execute([':ticket_id' => $ticketId]);
+            $extraIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($extraIds as $extraId) {
+                $bId = (int) $extraId;
+                if (!in_array($bId, $resolvedIds, true)) {
+                    try {
+                        $this->resolveBroadcast($bId, $actorUserId);
+                    } catch (Throwable) {
+                        // Resilient
+                    }
+                }
+            }
+        } catch (Throwable) {
+            // Resilient
+        }
+    }
+
     public function deleteBroadcast(int $id, int $actorUserId): void
     {
         $existing = $this->repository->findBroadcastById($id);

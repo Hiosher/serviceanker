@@ -152,7 +152,12 @@ final readonly class MajorIncidentController
             return;
         }
 
-        $timeline = $this->majorIncidentService->getTimeline($miId);
+        $sort = (string) $request->input('sort', 'pinned_first');
+        if (!in_array($sort, ['pinned_first', 'desc', 'asc'], true)) {
+            $sort = 'pinned_first';
+        }
+
+        $timeline = $this->majorIncidentService->getTimeline($miId, false, $sort);
         $responders = $this->majorIncidentService->getResponders($miId);
         $ticket = $this->ticketRepository?->findById($incident->ticketId);
 
@@ -162,6 +167,7 @@ final readonly class MajorIncidentController
             'pageTitle'      => "War-Room: {$incident->ticketNumber} – " . ($incident->ticketTitle ?? 'Großstörung'),
             'incident'       => $incident,
             'timeline'       => $timeline,
+            'currentSort'    => $sort,
             'responders'     => $responders,
             'ticket'         => $ticket,
             'availableStaff' => $availableStaff,

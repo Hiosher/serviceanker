@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Database;
 use App\Core\SystemClock;
+use App\DTOs\LinkBroadcastTicketDto;
 use App\DTOs\MajorIncident\AddTimelineEntryDto;
 use App\DTOs\MajorIncident\AssignResponderDto;
 use App\DTOs\MajorIncident\BroadcastStatusUpdateDto;
@@ -125,9 +126,9 @@ class MajorIncidentService
     /**
      * @return list<MajorIncidentTimelineEntry>
      */
-    public function getTimeline(int $majorIncidentId, bool $pinnedOnly = false): array
+    public function getTimeline(int $majorIncidentId, bool $pinnedOnly = false, string $sort = 'pinned_first'): array
     {
-        return $this->timelineRepository->findByIncidentId($majorIncidentId, $pinnedOnly);
+        return $this->timelineRepository->findByIncidentId($majorIncidentId, $pinnedOnly, $sort);
     }
 
     /**
@@ -216,9 +217,10 @@ class MajorIncidentService
             );
 
             // Initialen Timeline-Eintrag erfassen
+            $commanderName = $this->getUserFullName($dto->commanderUserId);
             $initialMsg = $dto->initialMessage
                 ? trim($dto->initialMessage)
-                : "🚨 Großstörung (Major Incident) ausgerufen. Operative Leitung: User #{$dto->commanderUserId}. Auswirkung: {$impact}";
+                : "🚨 Großstörung (Major Incident) ausgerufen. Operative Leitung: {$commanderName}. Auswirkung: {$impact}";
 
             $this->timelineRepository->insertEntry(
                 majorIncidentId: $miId,
@@ -266,7 +268,7 @@ class MajorIncidentService
         // Externe Benachrichtigungen nach erfolgreichem Commit (Resilienz)
         if ($dto->syncStatusPage && $this->statusPageService !== null) {
             try {
-                $this->statusPageService->createBroadcast(new SaveBroadcastDto(
+                $broadcast = $this->statusPageService->createBroadcast(new SaveBroadcastDto(
                     id: null,
                     serviceId: null,
                     title: 'Großstörung: ' . $ticket->title,
@@ -279,6 +281,12 @@ class MajorIncidentService
                     showBannerInPortal: true,
                     userId: $actorUserId,
                 ), $actorUserId);
+
+                $this->statusPageService->linkTicket(new LinkBroadcastTicketDto(
+                    broadcastId: $broadcast->id,
+                    ticketId:    $ticket->id,
+                    userId:      $actorUserId,
+                ));
             } catch (Throwable) {
                 // Status-Page Ausfall blockiert den MIM-Prozess nicht
             }
@@ -484,7 +492,7 @@ class MajorIncidentService
                     MajorIncidentStatus::CLOSED     => BroadcastStatus::RESOLVED,
                 };
 
-                $this->statusPageService->createBroadcast(new SaveBroadcastDto(
+                $broadcast = $this->statusPageService->createBroadcast(new SaveBroadcastDto(
                     id: null,
                     serviceId: null,
                     title: 'Update Großstörung: ' . ($mi->ticketTitle ?? 'Störung'),
@@ -494,9 +502,15 @@ class MajorIncidentService
                     startTime: $now,
                     endTime: ($statusPageStatus === BroadcastStatus::RESOLVED) ? $now : null,
                     pauseSla: false,
-                    showBannerInPortal: true,
+                    showBannerInPortal: ($statusPageStatus !== BroadcastStatus::RESOLVED),
                     userId: $dto->userId,
                 ), $dto->userId);
+
+                $this->statusPageService->linkTicket(new LinkBroadcastTicketDto(
+                    broadcastId: $broadcast->id,
+                    ticketId:    $mi->ticketId,
+                    userId:      $dto->userId,
+                ));
             } catch (Throwable) {
                 // Resilient
             }
@@ -586,6 +600,14 @@ class MajorIncidentService
             throw $e;
         }
 
+        if (in_array($dto->newStatus, [MajorIncidentStatus::RESOLVED, MajorIncidentStatus::CLOSED], true) && $this->statusPageService !== null) {
+            try {
+                $this->statusPageService->resolveBroadcastsForTicket($mi->ticketId, $dto->userId);
+            } catch (Throwable) {
+                // Resilient
+            }
+        }
+
         if ($this->webhookQueueService !== null) {
             try {
                 $this->webhookQueueService->enqueueEvent('major_incident.status_changed', [
@@ -626,11 +648,12 @@ class MajorIncidentService
                 now: $now
             );
 
+            $userName = $this->getUserFullName($dto->userId);
             $this->timelineRepository->insertEntry(
                 majorIncidentId: $dto->majorIncidentId,
                 userId: $dto->assignedByUserId,
                 eventType: MajorIncidentEventType::ACTION_TAKEN,
-                message: "👥 Swarm-Mitglied User #{$dto->userId} als {$dto->role->label()} zugewiesen.",
+                message: "👥 Swarm-Mitglied {$userName} als {$dto->role->label()} zugewiesen.",
                 isPinned: false,
                 now: $now
             );
@@ -683,11 +706,12 @@ class MajorIncidentService
         try {
             $this->majorIncidentRepository->removeResponder($majorIncidentId, $userId);
 
+            $userName = $this->getUserFullName($userId);
             $this->timelineRepository->insertEntry(
                 majorIncidentId: $majorIncidentId,
                 userId: $actorUserId,
                 eventType: MajorIncidentEventType::ACTION_TAKEN,
-                message: "👥 Swarm-Mitglied User #{$userId} aus dem Team entlassen.",
+                message: "👥 Swarm-Mitglied {$userName} aus dem Team entlassen.",
                 isPinned: false,
                 now: $now
             );
@@ -795,6 +819,14 @@ class MajorIncidentService
             throw $e;
         }
 
+        if ($this->statusPageService !== null) {
+            try {
+                $this->statusPageService->resolveBroadcastsForTicket($mi->ticketId, $dto->userId);
+            } catch (Throwable) {
+                // Resilient
+            }
+        }
+
         if ($this->webhookQueueService !== null) {
             try {
                 $this->webhookQueueService->enqueueEvent('major_incident.closed', [
@@ -838,5 +870,18 @@ class MajorIncidentService
             'mttrMinutes'    => $mi->getMttrMinutes(),
             'mitigationMins' => $mi->getMitigationMinutes(),
         ];
+    }
+
+    private function getUserFullName(int $userId): string
+    {
+        try {
+            $stmt = $this->pdo->prepare("SELECT CONCAT(first_name, ' ', last_name) AS full_name FROM users WHERE id = :id LIMIT 1");
+            $stmt->execute([':id' => $userId]);
+            $name = (string) $stmt->fetchColumn();
+            $name = trim($name);
+            return $name !== '' ? $name : "User #{$userId}";
+        } catch (Throwable) {
+            return "User #{$userId}";
+        }
     }
 }

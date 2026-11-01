@@ -37,65 +37,82 @@
         <?php endif; ?>
     </header>
 
-    <!-- Aktive Großstörungen & Broadcast-Meldungen -->
+    <!-- Aktive Großstörungen & Broadcast-Meldungen (Akkordeon) -->
     <?php if ($activeBroadcasts !== []): ?>
+        <style>
+            details.broadcast-accordion-item summary::-webkit-details-marker {
+                display: none;
+            }
+            details.broadcast-accordion-item summary {
+                list-style: none;
+                cursor: pointer;
+                transition: background-color 0.15s ease;
+            }
+            details.broadcast-accordion-item summary:hover {
+                background: var(--bg-hover, #f1f5f9) !important;
+            }
+            details.broadcast-accordion-item[open] summary .accordion-chevron {
+                transform: rotate(180deg);
+            }
+        </style>
         <section class="card mb-lg" style="border-left: 4px solid var(--color-warning, #f59e0b);">
             <div class="card-header">
                 <h2 style="font-size:1.2rem;display:flex;align-items:center;gap:0.5rem;">
                     Aktuelle Meldungen &amp; Wartungsarbeiten (<?= count($activeBroadcasts) ?>)
                 </h2>
             </div>
-            <div class="form-stack">
-                <?php foreach ($activeBroadcasts as $broadcast): ?>
-                    <div class="card" style="background:var(--bg-subtle, #f8fafc);border:1px solid var(--border-color, #e2e8f0);padding:1.25rem;">
-                        <div class="flex-between" style="margin-bottom:0.5rem;align-items:flex-start;">
-                            <div>
-                                <span class="badge <?= e($broadcast->severity->badgeClass()) ?>" style="margin-right:0.4rem;">
+            <div style="display:flex;flex-direction:column;gap:0.75rem;padding:1rem;">
+                <?php foreach ($activeBroadcasts as $idx => $broadcast): ?>
+                    <details class="broadcast-accordion-item" <?= $idx === 0 ? 'open' : '' ?> style="background:var(--bg-subtle, #f8fafc);border:1px solid var(--border-color, #e2e8f0);border-radius:var(--radius, 6px);overflow:hidden;">
+                        <summary style="padding:0.85rem 1.15rem;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;user-select:none;font-weight:500;">
+                            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                                <span class="badge <?= e($broadcast->severity->badgeClass()) ?>">
                                     <?= $broadcast->severity->icon() ?> <?= e($broadcast->severity->label()) ?>
                                 </span>
-                                <span class="badge <?= e($broadcast->status->badgeClass()) ?>" style="margin-right:0.4rem;">
+                                <span class="badge <?= e($broadcast->status->badgeClass()) ?>">
                                     <?= e($broadcast->status->label()) ?>
                                 </span>
                                 <?php if ($broadcast->serviceName !== null): ?>
                                     <span class="badge badge-neutral">Betrifft: <?= e($broadcast->serviceName) ?></span>
                                 <?php endif; ?>
                                 <?php if ($broadcast->pauseSla): ?>
-                                    <span class="badge badge-info" title="Frist pausiert">
-                                        Frist pausiert
-                                    </span>
+                                    <span class="badge badge-info" title="Frist pausiert">Frist pausiert</span>
                                 <?php endif; ?>
-                                <h3 style="margin:0.5rem 0 0.25rem;font-size:1.15rem;"><?= e($broadcast->title) ?></h3>
+                                <strong style="font-size:1.05rem;color:var(--text-main, #1e293b);margin-left:0.25rem;">
+                                    <?= e($broadcast->title) ?>
+                                </strong>
                             </div>
-                            <span class="text-muted" style="font-size:0.8rem;white-space:nowrap;">
-                                Beginn: <?= e(\App\Core\View::formatLocal($broadcast->startTime, 'd.m.Y H:i')) ?> Uhr
-                            </span>
-                        </div>
-
-                        <div style="font-size:0.92rem;line-height:1.5;color:var(--text-main, #1e293b);margin-bottom:1rem;">
-                            <?= nl2br(e($broadcast->message)) ?>
-                        </div>
-
-                        <!-- Button / Form: Mich benachrichtigen / Ich bin auch betroffen -->
-                        <div style="background:var(--bg-card, #ffffff);padding:0.75rem 1rem;border-radius:6px;border:1px solid var(--border-color, #e2e8f0);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-                            <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
-                                <strong>Betroffen von dieser Störung?</strong>
-                                Registrieren Sie sich für automatische Updates bei Behebung.
-                                <?php if ($broadcast->subscriberCount > 0): ?>
-                                    <span class="text-mono">(<?= e($broadcast->subscriberCount) ?> Abonnent<?= $broadcast->subscriberCount > 1 ? 'en' : '' ?>)</span>
-                                <?php endif; ?>
+                            <div style="display:flex;align-items:center;gap:0.75rem;white-space:nowrap;font-size:0.8rem;color:var(--text-muted, #64748b);">
+                                <span>Beginn: <?= e(\App\Core\View::formatLocal($broadcast->startTime, 'd.m.Y H:i')) ?> Uhr</span>
+                                <span class="accordion-chevron" style="display:inline-block;transition:transform 0.2s ease;">▼</span>
                             </div>
-                            <form method="post" action="/status/subscribe" style="display:flex;gap:0.5rem;align-items:center;">
-                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                <input type="hidden" name="broadcast_id" value="<?= e($broadcast->id) ?>">
-                                <?php if (!$isLoggedIn): ?>
-                                    <input type="email" name="email" class="form-control form-control-sm" placeholder="Ihre E-Mail-Adresse..." required style="max-width:220px;">
-                                <?php endif; ?>
-                                <button type="submit" class="btn btn-primary btn-sm">
-                                    <?= $isLoggedIn ? 'Ich bin auch betroffen' : 'Benachrichtigen' ?>
-                                </button>
-                            </form>
+                        </summary>
+
+                        <div style="padding:1rem 1.15rem 1.25rem;border-top:1px solid var(--border-color, #e2e8f0);background:var(--bg-card, #ffffff);">
+                            <div style="font-size:0.92rem;line-height:1.55;color:var(--text-main, #1e293b);margin-bottom:1rem;white-space:pre-wrap;"><?= nl2br(e($broadcast->message)) ?></div>
+
+                            <!-- Button / Form: Mich benachrichtigen / Ich bin auch betroffen -->
+                            <div style="background:var(--bg-subtle, #f8fafc);padding:0.75rem 1rem;border-radius:6px;border:1px solid var(--border-color, #e2e8f0);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+                                <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                    <strong>Betroffen von dieser Störung?</strong>
+                                    Registrieren Sie sich für automatische Updates bei Behebung.
+                                    <?php if ($broadcast->subscriberCount > 0): ?>
+                                        <span class="text-mono">(<?= e($broadcast->subscriberCount) ?> Abonnent<?= $broadcast->subscriberCount > 1 ? 'en' : '' ?>)</span>
+                                    <?php endif; ?>
+                                </div>
+                                <form method="post" action="/status/subscribe" style="display:flex;gap:0.5rem;align-items:center;">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="broadcast_id" value="<?= e($broadcast->id) ?>">
+                                    <?php if (!$isLoggedIn): ?>
+                                        <input type="email" name="email" class="form-control form-control-sm" placeholder="Ihre E-Mail-Adresse..." required style="max-width:220px;">
+                                    <?php endif; ?>
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <?= $isLoggedIn ? 'Ich bin auch betroffen' : 'Benachrichtigen' ?>
+                                    </button>
+                                </form>
+                            </div>
                         </div>
-                    </div>
+                    </details>
                 <?php endforeach; ?>
             </div>
         </section>

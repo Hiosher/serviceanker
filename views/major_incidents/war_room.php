@@ -124,12 +124,20 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
 
             <!-- Chronologische Live-Timeline -->
             <section class="card">
-                <div class="card-header flex-between" style="padding:0.75rem 1rem;">
+                <div class="card-header flex-between" style="padding:0.75rem 1rem;flex-wrap:wrap;gap:0.5rem;">
                     <div style="display:flex;align-items:center;gap:0.5rem;">
                         <strong><?= svg_icon('clock') ?> Krisen-Timeline (Protokoll)</strong>
                         <span class="badge badge-neutral" id="timeline-count"><?= e(count($timeline)) ?> Einträge</span>
                     </div>
-                    <div style="display:flex;gap:0.4rem;align-items:center;">
+                    <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
+                        <label for="timeline-sort-select" style="font-size:0.75rem;margin:0;color:var(--text-muted);display:flex;align-items:center;gap:0.25rem;">
+                            Sortierung:
+                            <select id="timeline-sort-select" class="form-control" style="padding:2px 8px;font-size:0.75rem;height:auto;display:inline-block;width:auto;" onchange="changeTimelineSort(this.value)">
+                                <option value="pinned_first" <?= ($currentSort ?? 'pinned_first') === 'pinned_first' ? 'selected' : '' ?>>📌 Gepinnte zuerst</option>
+                                <option value="desc" <?= ($currentSort ?? '') === 'desc' ? 'selected' : '' ?>>⏱️ Neueste zuerst</option>
+                                <option value="asc" <?= ($currentSort ?? '') === 'asc' ? 'selected' : '' ?>>⏱️ Älteste zuerst</option>
+                            </select>
+                        </label>
                         <span class="text-muted" style="font-size:0.75rem;" id="auto-refresh-indicator">Auto-Refresh: aktiv (10s)</span>
                         <button type="button" class="btn btn-outline btn-xs" onclick="fetchTimelineUpdates(true);" title="Manuell aktualisieren">
                             <?= svg_icon('refresh-cw') ?>
@@ -328,13 +336,21 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
 /**
  * War-Room Polling für Echtzeit-Synchronisation
  */
+let currentSort = '<?= e($currentSort ?? 'pinned_first') ?>';
 let lastEntryCount = <?= (int) count($timeline) ?>;
+const isCommander = <?= $isCommander ? 'true' : 'false' ?>;
+const csrfToken = '<?= e(\App\Core\Session::getCsrfToken()) ?>';
+const miId = '<?= e($incident->id) ?>';
+
+function changeTimelineSort(newSort) {
+    currentSort = newSort;
+    fetchTimelineUpdates(true);
+}
 
 function fetchTimelineUpdates(isManual = false) {
-    const miId = document.getElementById('war-room-root')?.getAttribute('data-mi-id');
     if (!miId) return;
 
-    fetch('/api/major-incidents/' + miId + '/timeline')
+    fetch('/api/major-incidents/' + miId + '/timeline?sort=' + encodeURIComponent(currentSort))
         .then(response => response.json())
         .then(res => {
             if (res.success && Array.isArray(res.data)) {
@@ -356,7 +372,7 @@ function renderTimeline(entries) {
     if (!container) return;
 
     if (entries.length === 0) {
-        container.innerHTML = '<div class="text-muted" style="text-align:center;padding:2rem;">Noch keine Ereignisse dokumentiert.</div>';
+        container.innerHTML = '<div class="text-muted" style="text-align:center;padding:2rem;" id="timeline-empty-hint">Noch keine Ereignisse dokumentiert.</div>';
         return;
     }
 
@@ -364,6 +380,23 @@ function renderTimeline(entries) {
     entries.forEach(entry => {
         const borderCol = entry.is_pinned ? 'var(--danger)' : 'var(--border-color)';
         const bgCol = entry.is_pinned ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-body)';
+
+        let pinButtonHtml = '';
+        if (isCommander) {
+            const nextPinned = entry.is_pinned ? '0' : '1';
+            const pinLabel = entry.is_pinned ? 'Entpinnen' : 'Pin';
+            const pinTitle = entry.is_pinned ? 'Pin lösen' : 'Eintrag anpinnen';
+            pinButtonHtml = `
+                <form method="post" action="/major-incidents/${miId}/timeline/${entry.id}/pin" style="display:inline;">
+                    <input type="hidden" name="_csrf_token" value="${csrfToken}">
+                    <input type="hidden" name="is_pinned" value="${nextPinned}">
+                    <button type="submit" class="btn btn-xs btn-outline" style="padding:1px 5px;font-size:0.7rem;" title="${pinTitle}">
+                        ${pinLabel}
+                    </button>
+                </form>
+            `;
+        }
+
         html += `
             <div class="timeline-item-card" data-entry-id="${entry.id}" style="border-left:4px solid ${borderCol};background:${bgCol};padding:0.75rem 1rem;border-radius:var(--radius);border-top:1px solid var(--border-color);border-right:1px solid var(--border-color);border-bottom:1px solid var(--border-color);">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;font-size:0.78rem;">
@@ -376,6 +409,7 @@ function renderTimeline(entries) {
                     </div>
                     <div style="display:flex;align-items:center;gap:0.5rem;">
                         <span class="text-muted">${entry.time_human} Uhr</span>
+                        ${pinButtonHtml}
                     </div>
                 </div>
                 <div style="font-size:0.88rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(entry.message)}</div>

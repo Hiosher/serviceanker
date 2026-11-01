@@ -1241,7 +1241,7 @@ final class MajorIncidentManagementTest
                 return null;
             }
 
-            public function findByIncidentId(int $majorIncidentId, bool $pinnedOnly = false): array {
+            public function findByIncidentId(int $majorIncidentId, bool $pinnedOnly = false, string $sort = 'pinned_first'): array {
                 $entries = $this->timeline[$majorIncidentId] ?? [];
                 if ($pinnedOnly) {
                     $entries = array_filter($entries, static fn(MajorIncidentTimelineEntry $e) => $e->isPinned);

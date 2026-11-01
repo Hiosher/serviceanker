@@ -22,7 +22,7 @@ class MajorIncidentTimelineRepository
     /**
      * @return list<MajorIncidentTimelineEntry>
      */
-    public function findByIncidentId(int $majorIncidentId, bool $pinnedOnly = false): array
+    public function findByIncidentId(int $majorIncidentId, bool $pinnedOnly = false, string $sort = 'pinned_first'): array
     {
         $sql = "
             SELECT mit.*,
@@ -37,7 +37,12 @@ class MajorIncidentTimelineRepository
             $sql .= " AND mit.`is_pinned` = 1 ";
         }
 
-        $sql .= " ORDER BY mit.`created_at` DESC, mit.`id` DESC ";
+        $orderClause = match ($sort) {
+            'desc' => " ORDER BY mit.`created_at` DESC, mit.`id` DESC ",
+            'asc'  => " ORDER BY mit.`created_at` ASC, mit.`id` ASC ",
+            default => " ORDER BY mit.`is_pinned` DESC, mit.`created_at` DESC, mit.`id` DESC ",
+        };
+        $sql .= $orderClause;
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([':mi_id' => $majorIncidentId]);

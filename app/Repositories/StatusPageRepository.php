@@ -342,14 +342,16 @@ class StatusPageRepository
             UPDATE service_incidents_broadcasts
             SET status = :status,
                 end_time = :end_time,
+                show_banner_in_portal = CASE WHEN :is_resolved = 1 THEN 0 ELSE show_banner_in_portal END,
                 updated_at = :updated_at
             WHERE id = :id
         ");
         $stmt->execute([
-            'id'         => $id,
-            'status'     => $status->value,
-            'end_time'   => $endTime?->format('Y-m-d H:i:s'),
-            'updated_at' => $now->format('Y-m-d H:i:s'),
+            'id'          => $id,
+            'status'      => $status->value,
+            'is_resolved' => ($status === BroadcastStatus::RESOLVED) ? 1 : 0,
+            'end_time'    => $endTime?->format('Y-m-d H:i:s'),
+            'updated_at'  => $now->format('Y-m-d H:i:s'),
         ]);
     }
 

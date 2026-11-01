@@ -32,8 +32,9 @@ final readonly class MajorIncidentApiController
         }
 
         $pinnedOnly = (bool) $request->input('pinned_only', false);
+        $sort = (string) $request->input('sort', 'pinned_first');
 
-        $entries = $this->majorIncidentService->getTimeline($miId, $pinnedOnly);
+        $entries = $this->majorIncidentService->getTimeline($miId, $pinnedOnly, $sort);
 
         $data = array_map(static fn(MajorIncidentTimelineEntry $entry) => [
             'id'         => $entry->id,
