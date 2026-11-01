@@ -123,7 +123,7 @@ final class SystemSettingsController
         $requestedDoc = (string) $request->query('doc', 'TECHNICAL_DOCUMENTATION.md');
         $docCatalog = $this->getDocumentationCatalog();
         [$selectedDoc, $targetPath, $docContent, $selectedDocTitle] = $this->resolveDocPath($requestedDoc);
-        $techDocHtml = \App\Core\MarkdownHelper::render($docContent);
+        $techDocHtml = \App\Core\MarkdownHelper::render($docContent, '/documentation/admin', $selectedDoc);
         $techDocSize = strlen($docContent);
 
         try {
@@ -351,31 +351,12 @@ final class SystemSettingsController
     }
 
     /**
-     * Zeigt eine Dokumentations-Datei in einer fokussierten Lese- und Druckansicht an.
+     * Weiterleitung auf das zentrale Dokumentations-Center (/documentation/admin).
      */
     public function documentation(Request $request): void
     {
         $requestedDoc = (string) $request->query('doc', 'TECHNICAL_DOCUMENTATION.md');
-        $docCatalog = $this->getDocumentationCatalog();
-        [$selectedDoc, $targetPath, $rawMarkdown, $selectedDocTitle] = $this->resolveDocPath($requestedDoc);
-
-        if (!file_exists($targetPath)) {
-            Session::flash('error', 'Die angeforderte Dokumentation wurde nicht gefunden.');
-            Response::redirect('/admin/settings?tab=documentation');
-            return;
-        }
-
-        $htmlContent = \App\Core\MarkdownHelper::render($rawMarkdown);
-
-        View::render('admin/settings/documentation', [
-            'pageTitle'        => $selectedDocTitle . ' – ServiceAnker',
-            'htmlContent'      => $htmlContent,
-            'rawMarkdown'      => $rawMarkdown,
-            'docSize'          => strlen($rawMarkdown),
-            'docCatalog'       => $docCatalog,
-            'selectedDoc'      => $selectedDoc,
-            'selectedDocTitle' => $selectedDocTitle,
-        ]);
+        Response::redirect('/documentation/admin?doc=' . urlencode($requestedDoc));
     }
 
     /**

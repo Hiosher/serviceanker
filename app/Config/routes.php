@@ -31,6 +31,7 @@ use App\Controllers\ContractController;
 use App\Controllers\DashboardController;
 use App\Controllers\DataManagementController;
 use App\Controllers\Api\DataManagementApiController;
+use App\Controllers\DocumentationController;
 use App\Controllers\FeedbackController;
 use App\Controllers\KnowledgeBaseController;
 use App\Controllers\LicenseController;
@@ -195,6 +196,11 @@ $router->get('/knowledge-base', [KnowledgeBaseController::class, 'index'], [Auth
 $router->post('/kb', [KnowledgeBaseController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:knowledge_base']);
 $router->get('/kb/{id}', [KnowledgeBaseController::class, 'show'], [AuthMiddleware::class, 'module:knowledge_base']);
 $router->post('/kb/{id}/helpful', [KnowledgeBaseController::class, 'helpful'], [AuthMiddleware::class, 'module:knowledge_base']);
+
+// F-037: Einheitliches, rollenbasiertes Dokumentations-Center & Handbücher
+$router->get('/documentation', [DocumentationController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/documentation/admin', [DocumentationController::class, 'admin'], [AuthMiddleware::class]);
+$router->get('/documentation/user', [DocumentationController::class, 'user'], [AuthMiddleware::class]);
 
 // Meilenstein 5: Enterprise Reporting, KPI & DSGVO
 $router->get('/reports', [ReportController::class, 'index'], [AuthMiddleware::class, 'can:audit.view', 'module:reporting']);

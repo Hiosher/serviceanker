@@ -2118,7 +2118,7 @@ $maint = $maintenanceStatus ?? [
                     </p>
                 </div>
                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-                    <a href="/admin/documentation?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-primary btn-sm">
+                    <a href="/documentation/admin?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-primary btn-sm">
                         <?= svg_icon('file-text', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Im Dokumentations-Center öffnen (Volle Höhe)
                     </a>
                 </div>
@@ -2133,7 +2133,7 @@ $maint = $maintenanceStatus ?? [
                     <strong>Mehr vertikaler Platz zum Lesen:</strong> Die gesamte Dokumentation steht ab sofort als eigenes <strong>Dokumentations-Center</strong> mit voller Fensterhöhe direkt in der linken Seitenleiste zur Verfügung.
                 </span>
             </div>
-            <a href="/admin/documentation?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-outline-primary btn-sm" style="font-size:0.8rem;">
+            <a href="/documentation/admin?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-outline-primary btn-sm" style="font-size:0.8rem;">
                 Zur Vollansicht wechseln &rarr;
             </a>
         </div>

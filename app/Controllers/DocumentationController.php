@@ -1,0 +1,341 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\Core\MarkdownHelper;
+
+/**
+ * Zentrales Dokumentations-Center für alle System- und Benutzerdokumentationen.
+ *
+ * Bietet getrennte, rollenbasierte Routen:
+ * - /documentation (Zentrale Weiche / Smart Redirect)
+ * - /documentation/admin (Master-, Architektur- und Feature-Dokumente für Admins und Revisoren)
+ * - /documentation/user (Rollengefilterte Dokumente für Melder, Fach- und Bearbeiterrollen)
+ */
+final class DocumentationController
+{
+    /**
+     * Erlaubte Dokumente pro Benutzerrolle (Whitelist).
+     * Rollen mit system.settings oder 'admin' haben unbeschränkten Vollzugriff.
+     *
+     * @var array<string, list<string>>
+     */
+    private const ROLE_ALLOWED_DOCS = [
+        'requester' => [
+            'USER_MANUAL.md',
+        ],
+        'agent' => [
+            'USER_MANUAL.md',
+            'PERMISSIONS.md',
+            'roadmap.md',
+        ],
+        'teamlead' => [
+            'USER_MANUAL.md',
+            'PERMISSIONS.md',
+            'roadmap.md',
+        ],
+        'approver' => [
+            'USER_MANUAL.md',
+            'PERMISSIONS.md',
+            'roadmap.md',
+        ],
+        'asset_manager' => [
+            'USER_MANUAL.md',
+            'PERMISSIONS.md',
+            'roadmap.md',
+        ],
+        'revisor' => [
+            'USER_MANUAL.md',
+            'ADMIN_MANUAL.md',
+            'PERMISSIONS.md',
+            'hardening.md',
+            'architecture_decisions.md',
+            'roadmap.md',
+        ],
+    ];
+
+    /**
+     * Zentrale Einstiegsweiche (/documentation).
+     * Leitet Administratoren und Revisoren auf /documentation/admin, alle anderen auf /documentation/user weiter.
+     */
+    public function index(Request $request): void
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasAdminAccess = Session::hasPermission('system.settings') || in_array($roleSlug, ['admin', 'revisor'], true);
+
+        $docParam = $request->query('doc');
+        $querySuffix = $docParam !== null ? '?doc=' . urlencode((string) $docParam) : '';
+
+        if ($hasAdminAccess) {
+            Response::redirect('/documentation/admin' . $querySuffix);
+            return;
+        }
+
+        Response::redirect('/documentation/user' . $querySuffix);
+    }
+
+    /**
+     * Administratives Dokumentations-Center (/documentation/admin).
+     * Vollzugriff für Admins, rollenbezogener Prüfungszugriff für Revisoren.
+     */
+    public function admin(Request $request): void
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasAdminAccess = Session::hasPermission('system.settings') || in_array($roleSlug, ['admin', 'revisor'], true);
+
+        if (!$hasAdminAccess) {
+            Session::flash('error', 'Zugriff verweigert: Das Administrations-Dokumentations-Center erfordert erweiterte Berechtigungen.');
+            Response::redirect('/documentation/user');
+            return;
+        }
+
+        $defaultDoc = ($roleSlug === 'revisor' && !Session::hasPermission('system.settings')) ? 'ADMIN_MANUAL.md' : 'TECHNICAL_DOCUMENTATION.md';
+        $requestedDoc = (string) $request->query('doc', $defaultDoc);
+
+        $this->renderDocumentationCenter(
+            request: $request,
+            requestedDoc: $requestedDoc,
+            defaultDoc: $defaultDoc,
+            docBasePath: '/documentation/admin',
+            roleSlug: $roleSlug,
+            isAdminArea: true
+        );
+    }
+
+    /**
+     * Benutzer- und Bearbeiter-Dokumentations-Center (/documentation/user).
+     * Zugänglich für alle angemeldeten Benutzer mit rollenbasierter Katalogfilterung.
+     */
+    public function user(Request $request): void
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $defaultDoc = 'USER_MANUAL.md';
+        $requestedDoc = (string) $request->query('doc', $defaultDoc);
+
+        $this->renderDocumentationCenter(
+            request: $request,
+            requestedDoc: $requestedDoc,
+            defaultDoc: $defaultDoc,
+            docBasePath: '/documentation/user',
+            roleSlug: $roleSlug,
+            isAdminArea: false
+        );
+    }
+
+    /**
+     * Kompatibilitäts-Redirect von /admin/documentation auf /documentation/admin.
+     */
+    public function adminRedirect(Request $request): void
+    {
+        $doc = $request->query('doc');
+        $suffix = $doc !== null ? '?doc=' . urlencode((string) $doc) : '';
+        Response::redirect('/documentation/admin' . $suffix);
+    }
+
+    /**
+     * Kompatibilitäts-Redirect von /kb/manual/user auf /documentation/user?doc=USER_MANUAL.md.
+     */
+    public function userManualRedirect(Request $request): void
+    {
+        Response::redirect('/documentation/user?doc=USER_MANUAL.md');
+    }
+
+    /**
+     * Kompatibilitäts-Redirect von /kb/manual/admin auf /documentation/admin?doc=ADMIN_MANUAL.md.
+     */
+    public function adminManualRedirect(Request $request): void
+    {
+        Response::redirect('/documentation/admin?doc=ADMIN_MANUAL.md');
+    }
+
+    /**
+     * Rendert das Dokumentations-Center für den gegebenen Kontext.
+     */
+    private function renderDocumentationCenter(
+        Request $request,
+        string $requestedDoc,
+        string $defaultDoc,
+        string $docBasePath,
+        string $roleSlug,
+        bool $isAdminArea
+    ): void {
+        $allowedDocs = $this->getAllowedDocsForRole($roleSlug);
+
+        // Prüfung: Darf diese Rolle das angeforderte Dokument sehen?
+        if ($allowedDocs !== null && !in_array($requestedDoc, $allowedDocs, true)) {
+            Session::flash('error', "Zugriff verweigert: Das Dokument '{$requestedDoc}' ist für Ihre Rolle nicht freigegeben.");
+            Response::redirect($docBasePath . '?doc=' . urlencode($defaultDoc));
+            return;
+        }
+
+        $docsDir = realpath(dirname(__DIR__, 2) . '/docs');
+        if ($docsDir === false) {
+            Session::flash('error', 'Dokumentationsverzeichnis konnte nicht geladen werden.');
+            Response::redirect('/kb');
+            return;
+        }
+
+        [$selectedDoc, $targetPath, $rawMarkdown, $selectedDocTitle] = $this->resolveDocPath($docsDir, $requestedDoc, $defaultDoc);
+
+        if (!file_exists($targetPath)) {
+            Session::flash('error', 'Die angeforderte Dokumentation wurde nicht gefunden.');
+            Response::redirect($docBasePath . '?doc=' . urlencode($defaultDoc));
+            return;
+        }
+
+        // Dynamische Link-Transformation: Alle .md-Links werden auf $docBasePath ausgerichtet
+        $htmlContent = MarkdownHelper::render($rawMarkdown, $docBasePath, $selectedDoc);
+        $docCatalog = $this->getFilteredCatalog($docsDir, $allowedDocs);
+
+        View::render('admin/settings/documentation', [
+            'pageTitle'        => $selectedDocTitle . ' – ServiceAnker Dokumentations-Center',
+            'htmlContent'      => $htmlContent,
+            'rawMarkdown'      => $rawMarkdown,
+            'docSize'          => strlen($rawMarkdown),
+            'docCatalog'       => $docCatalog,
+            'selectedDoc'      => $selectedDoc,
+            'selectedDocTitle' => $selectedDocTitle,
+            'docBasePath'      => $docBasePath,
+            'isAdminArea'      => $isAdminArea,
+            'roleSlug'         => $roleSlug,
+        ]);
+    }
+
+    /**
+     * Ermittelt die Liste erlaubter Dokumente für eine Rolle.
+     * Gibt null zurück, wenn voller Zugriff (Admin) besteht.
+     *
+     * @return list<string>|null
+     */
+    private function getAllowedDocsForRole(string $roleSlug): ?array
+    {
+        if (Session::hasPermission('system.settings') || $roleSlug === 'admin') {
+            return null; // Uneingeschränkter Vollzugriff
+        }
+
+        return self::ROLE_ALLOWED_DOCS[$roleSlug] ?? self::ROLE_ALLOWED_DOCS['requester'];
+    }
+
+    /**
+     * Filtert den Dokumentenkatalog anhand der für die Rolle erlaubten Whitelist.
+     *
+     * @param list<string>|null $allowedDocs
+     * @return array<string, array<int, array{path: string, filename: string, title: string, size: int}>>
+     */
+    private function getFilteredCatalog(string $docsDir, ?array $allowedDocs): array
+    {
+        $masterDocs = [
+            'USER_MANUAL.md',
+            'ADMIN_MANUAL.md',
+            'TECHNICAL_DOCUMENTATION.md',
+            'PERMISSIONS.md',
+            'roadmap.md',
+        ];
+
+        $architectureDocs = [
+            'hardening.md',
+            'architecture_decisions.md',
+            'specifications_v3.md',
+            'gui_guidelines.md',
+            'ai_guidelines.md',
+            'FolderTree.md',
+        ];
+
+        $catalog = [
+            'master'       => [],
+            'architecture' => [],
+            'features'     => [],
+        ];
+
+        foreach ($masterDocs as $file) {
+            if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
+                continue;
+            }
+            $path = $docsDir . '/' . $file;
+            if (file_exists($path)) {
+                $catalog['master'][] = [
+                    'path'     => $file,
+                    'filename' => $file,
+                    'title'    => $this->extractDocTitle($path),
+                    'size'     => filesize($path) ?: 0,
+                ];
+            }
+        }
+
+        foreach ($architectureDocs as $file) {
+            if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
+                continue;
+            }
+            $path = $docsDir . '/' . $file;
+            if (file_exists($path)) {
+                $catalog['architecture'][] = [
+                    'path'     => $file,
+                    'filename' => $file,
+                    'title'    => $this->extractDocTitle($path),
+                    'size'     => filesize($path) ?: 0,
+                ];
+            }
+        }
+
+        // Features sind nur für Vollzugriff (Admin) sichtbar
+        if ($allowedDocs === null) {
+            $featureFiles = glob($docsDir . '/features/*.md') ?: [];
+            sort($featureFiles);
+            foreach ($featureFiles as $filePath) {
+                $filename = basename($filePath);
+                if ($filename === '_template.md') {
+                    continue;
+                }
+                $relPath = 'features/' . $filename;
+                $catalog['features'][] = [
+                    'path'     => $relPath,
+                    'filename' => $filename,
+                    'title'    => $this->extractDocTitle($filePath),
+                    'size'     => filesize($filePath) ?: 0,
+                ];
+            }
+        }
+
+        return $catalog;
+    }
+
+    private function extractDocTitle(string $filepath): string
+    {
+        $content = (string) @file_get_contents($filepath);
+        if (preg_match('/^#\s+(.+)$/m', $content, $m)) {
+            $title = trim(strip_tags($m[1]));
+            return preg_replace('/^ServiceAnker\s*–\s*/u', '', $title) ?: $title;
+        }
+        return basename($filepath, '.md');
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    private function resolveDocPath(string $docsDir, string $requestedDoc, string $defaultDoc): array
+    {
+        $cleanDoc = str_replace(["\0", '..'], '', trim($requestedDoc));
+        if ($cleanDoc === '') {
+            $cleanDoc = $defaultDoc;
+        }
+
+        $targetPath = $docsDir . '/' . ltrim($cleanDoc, '/');
+        $realTarget = realpath($targetPath);
+
+        if ($realTarget === false || !str_starts_with($realTarget, $docsDir . DIRECTORY_SEPARATOR) || !str_ends_with($realTarget, '.md')) {
+            $realTarget = $docsDir . '/' . $defaultDoc;
+            $cleanDoc = $defaultDoc;
+        }
+
+        $content = file_exists($realTarget) ? (string) file_get_contents($realTarget) : '';
+        $title = $this->extractDocTitle($realTarget);
+
+        return [$cleanDoc, $realTarget, $content, $title];
+    }
+}
+

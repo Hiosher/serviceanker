@@ -17,8 +17,13 @@ namespace App\Core;
  */
 final class MarkdownHelper
 {
-    public static function render(string $markdown): string
+    public static function render(string $markdown, ?string $docBasePath = null, ?string $currentDoc = null): string
     {
+        if ($docBasePath === null) {
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $hasAdminAccess = Session::hasPermission('system.settings') || in_array($roleSlug, ['admin', 'revisor'], true);
+            $docBasePath = $hasAdminAccess ? '/documentation/admin' : '/documentation/user';
+        }
         // 1. Zeilenenden normalisieren
         $text = str_replace(["\r\n", "\r"], "\n", $markdown);
 
@@ -197,29 +202,25 @@ final class MarkdownHelper
         $text = preg_replace('/^---$/m', "\n\n<hr class=\"my-4\">\n\n", $text) ?? $text;
 
         // 10. Links [Text](URL) & Interne Handbuch-Verlinkungen
-        $text = preg_replace_callback('/\[([^\]]+)\]\(([^)]+)\)/', function ($matches): string {
+        $text = preg_replace_callback('/\[([^\]]+)\]\(([^)]+)\)/', function ($matches) use ($docBasePath, $currentDoc): string {
             $label = $matches[1];
-            $url = $matches[2];
-
-            // Interne Dokumentations-Links auflösen
-            if (str_ends_with($url, 'ADMIN_MANUAL.md') || str_contains($url, 'ADMIN_MANUAL.md#')) {
-                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
-                $url = '/kb/manual/admin' . $hash;
-            } elseif (str_ends_with($url, 'USER_MANUAL.md') || str_contains($url, 'USER_MANUAL.md#')) {
-                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
-                $url = '/kb/manual/user' . $hash;
-            } elseif (str_ends_with($url, 'TECHNICAL_DOCUMENTATION.md') || str_contains($url, 'TECHNICAL_DOCUMENTATION.md#')) {
-                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
-                $url = '/admin/settings/documentation' . $hash;
-            } elseif (str_ends_with($url, 'PERMISSIONS.md') || str_contains($url, 'PERMISSIONS.md#')) {
-                $hash = str_contains($url, '#') ? '#' . explode('#', $url)[1] : '';
-                $url = '/admin/documentation?doc=PERMISSIONS.md' . $hash;
-            }
+            $url = self::normalizeDocLink($matches[2], $docBasePath, $currentDoc);
 
             $escapedUrl = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $isExternal = str_starts_with($url, 'http://') || str_starts_with($url, 'https://');
             $target = $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
             return "<a href=\"{$escapedUrl}\"{$target} class=\"text-primary text-decoration-none\">{$label}</a>";
+        }, $text) ?? $text;
+
+        // 10.5 Vorhandene HTML <a href="..."> Tags ebenfalls standardisieren
+        $text = preg_replace_callback('/<a\s+([^>]*?)href=["\']([^"\']+)["\']([^>]*)>/i', function ($matches) use ($docBasePath, $currentDoc): string {
+            $before = $matches[1];
+            $rawUrl = $matches[2];
+            $after = $matches[3];
+
+            $normalized = self::normalizeDocLink($rawUrl, $docBasePath, $currentDoc);
+            $escaped = htmlspecialchars($normalized, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            return "<a {$before}href=\"{$escaped}\"{$after}>";
         }, $text) ?? $text;
 
         // 11. Fettdruck (**Text**)
@@ -259,6 +260,85 @@ final class MarkdownHelper
         }
 
         return $text;
+    }
+
+    /**
+     * Wandelt alle internen Dokumentations- und Markdown-Hyperlinks einheitlich in
+     * das Format {$docBasePath}?doc=<relativer_pfad>#<anker> um.
+     * Verhindert fehlerhafte Pfade wie /admin/hardening.md oder veraltete Routen.
+     */
+    public static function normalizeDocLink(string $url, string $docBasePath = '/documentation/admin', ?string $currentDoc = null): string
+    {
+        $url = trim($url);
+        if ($url === '' || str_starts_with($url, '#') || str_starts_with($url, 'mailto:')) {
+            return $url;
+        }
+
+        // Hash / Sprungmarke extrahieren
+        $hash = '';
+        if (str_contains($url, '#')) {
+            [$urlPart, $hashPart] = explode('#', $url, 2);
+            $url = $urlPart;
+            $hash = '#' . $hashPart;
+        }
+
+        // Lokale Domain-Präfixe entfernen (z. B. http://localhost:8080 oder APP_URL)
+        $appUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
+        if ($appUrl !== '') {
+            $url = str_replace([$appUrl, 'http://localhost:8080', 'https://itsm.ihre-domain.de'], '', $url);
+        }
+
+        // Externe absolute URLs unberührt lassen
+        if (preg_match('#^https?://#i', $url)) {
+            return $url . $hash;
+        }
+
+        // Historische Handbuch- und Admin-Pfade auflösen
+        if ($url === '/kb/manual/admin' || str_ends_with($url, '/kb/manual/admin')) {
+            return $docBasePath . '?doc=ADMIN_MANUAL.md' . $hash;
+        }
+        if ($url === '/kb/manual/user' || str_ends_with($url, '/kb/manual/user')) {
+            return $docBasePath . '?doc=USER_MANUAL.md' . $hash;
+        }
+        if ($url === '/admin/settings/documentation' || str_ends_with($url, '/admin/settings/documentation')) {
+            return $docBasePath . '?doc=TECHNICAL_DOCUMENTATION.md' . $hash;
+        }
+
+        // Dokumentations-Center URLs vereinheitlichen (/admin/documentation, /documentation etc.)
+        if (preg_match('#^/(?:admin/)?documentation(?:/(?:admin|user))?(?:\?.*)?$#', $url)) {
+            if (preg_match('/[?&]doc=([^&#]+)/', $url, $m)) {
+                return $docBasePath . '?doc=' . $m[1] . $hash;
+            }
+            return $docBasePath . $hash;
+        }
+
+        // Ungültige Pfade wie /admin/hardening.md abfangen
+        if (str_starts_with($url, '/admin/')) {
+            $url = substr($url, 7);
+        }
+
+        // Markdown-Dateireferenzen (*.md)
+        if (str_contains($url, '.md')) {
+            $clean = preg_replace('#^(\./|/)+#', '', $url);
+            if (str_starts_with($clean, 'docs/')) {
+                $clean = substr($clean, 5);
+            }
+
+            // Relative Pfade relativ zu $currentDoc auflösen (z.B. aus 'features/035-....md' heraus)
+            if ($currentDoc !== null && str_contains($currentDoc, '/')) {
+                $currentDir = dirname($currentDoc);
+                if (str_starts_with($clean, '../')) {
+                    $clean = preg_replace('#^\.\./#', '', $clean);
+                } elseif (!str_starts_with($clean, $currentDir . '/') && !str_starts_with($clean, 'features/')) {
+                    $clean = $currentDir . '/' . $clean;
+                }
+            }
+
+            $clean = ltrim((string) $clean, '/');
+            return $docBasePath . '?doc=' . $clean . $hash;
+        }
+
+        return $url . $hash;
     }
 
     /**

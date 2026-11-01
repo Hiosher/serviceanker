@@ -148,7 +148,8 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
 | **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
 | **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Lizenzmanager, Revisor |
-| **Wissensdatenbank & Handbücher** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
+| **Wissensdatenbank** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
+| **Dokumentations-Center & Handbücher** | `/documentation/*` | `DocumentationController` | Alle Benutzer (rollenbasierter Katalog) |
 | **CSAT-Zufriedenheitsbewertung** | `/feedback/*` | `FeedbackController` | Requester |
 | **Öffentliche Statusseite** | `/status` | `StatusPageController` | Alle Benutzer / Kunden |
 | **Reporting & Kennzahlen** | `/reports` | `ReportController` | Teamlead, Revisor, Admin |
@@ -231,9 +232,10 @@ Nach Schließung des Tickets erhalten Sie eine kurze Zufriedenheitsumfrage:
 Unter **Wissensdatenbank** (`/kb`):
 * Finden Sie Anleitungen, Software-Hilfen und bekannte Problemlösungen geordnet nach Kategorien.
 * Nutzen Sie die Volltextsuche, um selbstständig und ohne Wartezeit Hilfe zu finden.
-* **Integrierte System-Handbücher:** Die offiziellen Handbücher sind direkt in das Knowledge-Management eingebunden:
-  * **Benutzer-Handbuch (`/kb/manual/user`):** Über die Kachel *„Benutzer-Handbuch öffnen“* können Sie jederzeit die vollständige Dokumentation direkt im Portal lesen, durchsuchen oder als PDF drucken.
-  * **Administrator-Handbuch (`/kb/manual/admin`):** Für berechtigte Systemadministratoren steht auch das Admin-Handbuch direkt in `/kb` bereit.
+* **Integriertes Dokumentations-Center (`DocumentationController`, `/documentation`):** Über die Kachel *„Dokumentations-Center & Handbücher öffnen“* oder über den Link *„ServiceAnker Dokumentation“* ganz unten in der Navigationsleiste gelangen Sie direkt in das moderne 2-Spalten-Dokumentations-Center:
+  * **Endanwender & Bearbeiter (`/documentation/user`):** Zeigt das Benutzer-Handbuch, Berechtigungen und Roadmap mit komfortabler Schnellsuche und druckoptimierter Leseansicht.
+  * **Administratoren & Revisoren (`/documentation/admin`):** Bietet vollumfänglichen Zugriff auf Master-, Architektur-, Richtlinien- und Feature-Spezifikationen.
+  * Alle internen Querverweise und Markdown-Links werden automatisch dynamisch standardisiert.
 
 ### 2.9 Statusseite bei Systemstörungen prüfen
 Funktioniert ein zentraler Dienst (z. B. E-Mail, ERP, Internet) nicht?

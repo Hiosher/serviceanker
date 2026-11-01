@@ -7,8 +7,12 @@
  * @var array<string, array<int, array{path: string, filename: string, title: string, size: int}>>|null $docCatalog
  * @var string|null $selectedDoc
  * @var string|null $selectedDocTitle
+ * @var string|null $docBasePath
+ * @var bool|null $isAdminArea
+ * @var string|null $roleSlug
  */
 $selectedDocKey = $selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md';
+$currentBasePath = $docBasePath ?? '/documentation/admin';
 ?>
 
 <div class="doc-explorer-container doc-explorer-viewport">
@@ -26,7 +30,7 @@ $selectedDocKey = $selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md';
             <?php if (!empty($docCatalog['master'])): ?>
                 <div class="doc-category-title">📘 Master-Dokumentation</div>
                 <?php foreach ($docCatalog['master'] as $doc): ?>
-                    <a href="/admin/documentation?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
+                    <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e($doc['title']) ?></span>
                         <div class="doc-item-meta">
                             <span><?= e($doc['filename']) ?></span>
@@ -39,7 +43,7 @@ $selectedDocKey = $selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md';
             <?php if (!empty($docCatalog['architecture'])): ?>
                 <div class="doc-category-title">🏛️ Architektur &amp; Richtlinien</div>
                 <?php foreach ($docCatalog['architecture'] as $doc): ?>
-                    <a href="/admin/documentation?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
+                    <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e($doc['title']) ?></span>
                         <div class="doc-item-meta">
                             <span><?= e($doc['filename']) ?></span>
@@ -52,7 +56,7 @@ $selectedDocKey = $selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md';
             <?php if (!empty($docCatalog['features'])): ?>
                 <div class="doc-category-title">✨ Feature-Spezifikationen</div>
                 <?php foreach ($docCatalog['features'] as $doc): ?>
-                    <a href="/admin/documentation?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
+                    <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e($doc['title']) ?></span>
                         <div class="doc-item-meta">
                             <span><?= e($doc['filename']) ?></span>

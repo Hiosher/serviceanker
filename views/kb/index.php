@@ -41,31 +41,22 @@
     </form>
 </div>
 
-<!-- Offizielle System-Handbücher (Knowledge-Management Integration) -->
-<div class="row mb-4" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem;">
-    <div class="card p-3 border-start border-4 border-primary shadow-sm" style="background:#f8fafc;">
+<!-- Offizielles Dokumentations-Center & Handbücher -->
+<div class="card p-3 mb-4 border-start border-4 border-primary shadow-sm" style="background:#f8fafc;">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center gap-3">
-            <div style="font-size:2rem;">📘</div>
-            <div style="flex:1;">
-                <h4 class="h5 mb-1 text-primary">Benutzer-Handbuch</h4>
-                <p class="small text-muted mb-2">Vollständige Anleitung für Störungen, Servicekatalog, Statusverfolgung, Freigaben und CSAT-Feedback.</p>
-                <a href="/kb/manual/user" class="btn btn-primary btn-sm">Handbuch öffnen &rarr;</a>
+            <div style="font-size:2.2rem;">📚</div>
+            <div>
+                <h4 class="h5 mb-1 text-primary">ServiceAnker Dokumentations-Center &amp; Handbücher</h4>
+                <p class="small text-muted mb-0">Zentraler Zugriff auf das Benutzer-Handbuch, Systemrichtlinien und weiterführende Dokumentationen für Ihre Rolle.</p>
             </div>
         </div>
-    </div>
-
-    <?php if ($canManageKb || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-    <div class="card p-3 border-start border-4 border-danger shadow-sm" style="background:#f8fafc;">
-        <div class="d-flex align-items-center gap-3">
-            <div style="font-size:2rem;">🛠️</div>
-            <div style="flex:1;">
-                <h4 class="h5 mb-1 text-danger">Administrator-Handbuch</h4>
-                <p class="small text-muted mb-2">Leitfaden für Systemadministration, Rollen, ESM, IRM, Schnittstellen, Worker und Sicherheit.</p>
-                <a href="/kb/manual/admin" class="btn btn-outline-danger btn-sm">Admin-Handbuch öffnen &rarr;</a>
-            </div>
+        <div>
+            <a href="/documentation" class="btn btn-primary btn-sm">
+                <?= svg_icon('book-open', ['style' => 'width:15px;height:15px;margin-right:0.35rem;']) ?> Dokumentations-Center öffnen &rarr;
+            </a>
         </div>
     </div>
-    <?php endif; ?>
 </div>
 
 <div class="grid-cards">

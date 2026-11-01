@@ -209,7 +209,8 @@ Entkoppelt Kerndomänenprozesse von Folgeaktionen:
 * Services erhalten Zeitstempel über das injizierte `ClockInterface`, was deterministische Tests von SLA-Eskalationen und Feiertagsgrenzen ermöglicht.
 
 ### 4.9 Dokumentations- & Markdown-Engine (`App\Core\MarkdownHelper`, `App\Core\NativeDiagramRenderer`)
-* **MarkdownHelper (`App\Core\MarkdownHelper`):** Leichtgewichtiger Zero-Dependency Markdown-zu-HTML Konverter für die Systemhandbücher (`/kb/manual/user`, `/kb/manual/admin`) und den Dokumenten-Explorer (`/admin/documentation`).
+* **MarkdownHelper (`App\Core\MarkdownHelper`):** Leichtgewichtiger Zero-Dependency Markdown-zu-HTML Konverter für das zentrale Dokumentations-Center (`/documentation/admin`, `/documentation/user`, `/documentation`) und Wissensartikel.
+  * **Dynamische Link-Standardisierung (`normalizeDocLink`):** Wandelt Markdown-Dateireferenzen (`.md`), relative Querverweise und historische Handbuchpfade kontextsensitiv in die passende Zielroute um (`{$docBasePath}?doc=<relativer_pfad>#<anker>`). Verhindert fehlerhafte Pfade wie `/admin/hardening.md`.
   * **Listen- & Aufzählungsverarbeitung:** Unterstützt geordnete (`1. `, `2. `) und ungeordnete (`- `, `* `, `+ `) Listen, mehrstufige hierarchische Schachtelungen, Listenfortsetzungen sowie Checklisten (`- [ ]`, `- [x]`).
   * **GitHub-Style Alerts:** Wandelt `> [!NOTE]`, `> [!IMPORTANT]`, `> [!TIP]`, `> [!WARNING]` und `> [!CAUTION]` in semantische Alert-Boxen um.
   * **Mathematische Formeln:** Konvertiert LaTeX-Formeln (`$$...$$` und `$...$`) in lesbare Unicode-Ausdrücke und Formelkarten.
@@ -716,4 +717,9 @@ php bin/generate_folder_tree.php --check  # Verifiziert Aktualität (Exit 0 oder
 Dieser Check ist im Git Pre-Commit Hook und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
 
 #### Verfügbarkeit in der Benutzeroberfläche
-Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen und Leitfäden aus `/docs` stehen berechtigten Systemadministratoren jederzeit direkt in der Web-Oberfläche als eigener Hauptmenüpunkt im Dokumentations-Center unter **Administration → Dokumentation** (`/admin/documentation`), als Vollbild- und Druckansicht (`/admin/settings/documentation`) sowie im Einstellungen-Tab (`/admin/settings?tab=documentation`) mit interaktivem Dokumenten-Katalog zur Verfügung.
+Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen und Leitfäden aus `/docs` stehen im zentralen Dokumentations-Center (`DocumentationController`) bereit:
+* **Einstiegsweiche (`/documentation`):** Leitet Administratoren und Revisoren auf `/documentation/admin`, alle anderen Rollen auf `/documentation/user` weiter.
+* **Administrativer Dokumentations-Explorer (`/documentation/admin`):** Vollansicht mit Dokumentenkatalog, Volltext-Filter und Druckansicht für Administratoren und Prüfer.
+* **Benutzer-Dokumentations-Explorer (`/documentation/user`):** Rollenbezogener Katalog für Melder und Bearbeiter.
+* **Sidebar-Footer-Einstieg:** Direktzugriff über den Link *„ServiceAnker Dokumentation“* (bzw. responsives SVG-Icon im eingeklappten Zustand) ganz unten in der linken Navigationsleiste.
+* **Wissensdatenbank:** Zentrale Kachel *„Dokumentations-Center & Handbücher“* in `/kb`.

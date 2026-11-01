@@ -139,7 +139,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | Bereich | URL-Pfad | Zuständiger Controller | Benötigtes Recht |
 | :--- | :--- | :--- | :--- |
 | **System-Einstellungen, SSL & Statusübergänge** | `/admin/settings` (inkl. `?tab=transitions`) | `SystemSettingsController` | `can:system.settings` |
-| **Dokumentations-Center (/docs)** | `/admin/documentation` | `SystemSettingsController` | `can:system.settings` |
+| **Dokumentations-Center (/docs)** | `/documentation/admin` (Alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` oder Rolle `admin`/`revisor` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
 | **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
@@ -246,15 +246,16 @@ Für den Betrieb auf dedizierten Linux-Servern oder VMs ohne Docker (z. B. Debia
   * `storage/logs/installation_report_<zeitstempel>.md`: Historisiertes, revisionssicheres Logfile im Storage-Archiv.
   * **Inhalt:** PHP-SAPI & Modulprüfung, Datenbankverbindung, Serverversion, Anzahl ausgeführter Migrationen, Verzeichnisberechtigungen, Sicherheits-Check (maskierter `APP_KEY`, Debug-Status) und konkrete Aktivierungsbefehle.
 
-### 2.6 Dokumentations-Center & Master-Katalog (/docs)
-Die vollständige System-, Architektur- und Feature-Dokumentation ist als eigenständiger Menüpunkt direkt in die Hauptnavigation der Administration eingebunden:
-* **Eigener Sidebar-Menüpunkt:** Unter **Administration → Dokumentation** (`/admin/documentation`) steht das vollständige Dokumentations-Center mit voller Fensterhöhe zur Verfügung (ohne vertikale Einschränkung durch Einstellungen-Tabs). Administratoren können über einen Live-Suchfilter zwischen allen 39 Dokumenten aus dem `/docs`-Verzeichnis wechseln:
-  * **Master-Dokumentation:** Technische Gesamtdokumentation, Administrator-Handbuch, Benutzer-Handbuch, Roadmap.
+### 2.6 Zentrales Dokumentations-Center & Master-Katalog (/docs, F-037)
+Die vollständige System-, Architektur- und Feature-Dokumentation ist als einheitliches Dokumentations-Center (`DocumentationController`) nahtlos in die Hauptnavigation und die Wissensdatenbank eingebunden:
+* **Administrativer Dokumenten-Explorer:** Unter `/documentation/admin` (sowie über den Menüpunkt **Administration → Dokumentation** oder den neuen Sidebar-Footer *„ServiceAnker Dokumentation“*) steht das vollständige Dokumentations-Center mit voller Fensterhöhe zur Verfügung:
+  * **Master-Dokumentation:** Technische Gesamtdokumentation, Administrator-Handbuch, Benutzer-Handbuch, Berechtigungsreferenz, Roadmap.
   * **Architektur & Richtlinien:** Architekturentscheidungen (ADRs), Spezifikationen v3, GUI-Guidelines, KI-Governance (`ai_guidelines.md`), Hardening-Leitfaden, Verzeichnisstruktur.
-  * **Feature-Spezifikationen:** Alle 28 detaillierten Spezifikationsdokumente (F-001 bis F-028) zum direkten Nachschlagen.
+  * **Feature-Spezifikationen:** Alle 37 detaillierten Spezifikationsdokumente (F-001 bis F-037) zum direkten Nachschlagen.
+* **Automatische Link-Standardisierung:** Alle internen Querverweise auf `.md`-Dateien (z. B. `hardening.md`, `PERMISSIONS.md`, `features/030-...md`) sowie historische Handbuch-Pfade werden vom Markdown-Renderer automatisch und dynamisch in `/documentation/admin?doc=...` (bzw. `/documentation/user?doc=...`) transformiert. Ungültige relative Browser-Links wie `/admin/hardening.md` sind dadurch vollständig ausgeschlossen.
+* **Rollenbasierte Zugriffstrennung:** Melder und Bearbeiter erhalten über `/documentation/user` eine rollenangepasste Sicht, während unberechtigte Dokumenten-Aufrufe mit einer Fehlermeldung abgefangen werden.
 * **Integrierter Einstellungen-Tab:** Unter `/admin/settings?tab=documentation` steht ein kompakter Vorab-Einblick mit Direktlink zum Vollbild-Dokumentations-Center bereit.
-* **Fokussierte Vollbild- & Druckansicht:** Jedes Dokument kann direkt unter `/admin/documentation?doc=<Dateipfad>` adressiert werden und bietet einen 1-Klick Druck- und PDF-Export.
-* **Inhaltlicher Nutzen:** Schneller Zugriff auf das Multi-DB-Schema, alle SQL-Migrationen, API-Schnittstellen, Hintergrund-Worker-Intervalle, Feature-Konzepte und Umgebungsvariablen direkt im operativen Administrationsbetrieb.
+* **Fokussierte Vollbild- & Druckansicht:** Jedes Dokument kann direkt unter `/documentation/admin?doc=<Dateipfad>` adressiert werden und bietet einen 1-Klick Druck- und PDF-Export.
 
 ### 2.7 Modulare Architektur & Steuerung einzelner Fachmodule (F-019)
 ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das System schrittweise einführen (z. B. zunächst reines Berechtigungs- und Rollenmanagement via IRM, bevor Ticketing oder CMDB freigeschaltet werden):

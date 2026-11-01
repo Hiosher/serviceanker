@@ -80,6 +80,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ContractController.php
 │   │   ├── DashboardController.php
 │   │   ├── DataManagementController.php
+│   │   ├── DocumentationController.php
 │   │   ├── FeedbackController.php
 │   │   ├── Irm/                            # Identity & Role Management (IRM) Controller
 │   │   │   ├── AccessRequestController.php
@@ -885,6 +886,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 034-scim-identity-provisioning-api.md
 │   │   ├── 035-contract-and-license-management-sam.md
 │   │   ├── 036-configurable-ticket-state-machine.md
+│   │   ├── 037-unified-role-based-documentation-center.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -977,6 +979,7 @@ serviceanker/                       # Repository-Root
 │       ├── ProblemManagementTest.php
 │       ├── ProfilePasswordChangeTest.php
 │       ├── RequestTest.php
+│       ├── RoleBasedDocumentationCenterTest.php
 │       ├── RoutingRuleServiceTest.php
 │       ├── ScimProvisioningTest.php
 │       ├── SecurityHardeningTest.php

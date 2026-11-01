@@ -354,7 +354,10 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
     </nav>
 
     <div class="sidebar-footer">
-        <small>ServiceAnker</small>
+        <a href="/documentation" class="sidebar-footer-link" title="ServiceAnker Dokumentation">
+            <span class="sidebar-footer-icon" aria-hidden="true"><?= svg_icon('book-open', ['style' => 'width:16px;height:16px;']) ?></span>
+            <span class="sidebar-footer-text">ServiceAnker Dokumentation</span>
+        </a>
     </div>
 </aside>
 <script>
