@@ -21,6 +21,16 @@ final readonly class MajorIncidentApiController
     public function timeline(Request $request, string $id): void
     {
         $miId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
+        $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $userId);
+
+        if (!$hasGlobalView && !$isResponder) {
+            Response::json(['success' => false, 'error' => 'Zugriff verweigert.'], 403);
+            return;
+        }
+
         $pinnedOnly = (bool) $request->input('pinned_only', false);
 
         $entries = $this->majorIncidentService->getTimeline($miId, $pinnedOnly);
@@ -49,6 +59,15 @@ final readonly class MajorIncidentApiController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasContribute = Session::hasPermission('major_incident.contribute') || $roleSlug === 'admin';
+        $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $actorUserId);
+
+        if (!$hasContribute && !$isResponder) {
+            Response::json(['success' => false, 'error' => 'Zugriff verweigert: Sie sind nicht berechtigt, im War-Room-Protokoll zu schreiben.'], 403);
+            return;
+        }
+
         $message = trim((string) $request->input('message', ''));
         $eventTypeStr = (string) $request->input('event_type', MajorIncidentEventType::STATUS_UPDATE->value);
         $eventType = MajorIncidentEventType::tryFrom($eventTypeStr) ?? MajorIncidentEventType::STATUS_UPDATE;

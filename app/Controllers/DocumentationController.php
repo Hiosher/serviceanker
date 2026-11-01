@@ -188,6 +188,11 @@ final class DocumentationController
             return;
         }
 
+        // Benutzerhandbuch dynamisch nach aktivierten Modulen filtern
+        if ($selectedDoc === 'USER_MANUAL.md') {
+            $rawMarkdown = $this->filterUserManualByEnabledModules($rawMarkdown);
+        }
+
         // Dynamische Link-Transformation: Alle .md-Links werden auf $docBasePath ausgerichtet
         $htmlContent = MarkdownHelper::render($rawMarkdown, $docBasePath, $selectedDoc);
         $docCatalog = $this->getFilteredCatalog($docsDir, $allowedDocs);
@@ -336,6 +341,123 @@ final class DocumentationController
         $title = $this->extractDocTitle($realTarget);
 
         return [$cleanDoc, $realTarget, $content, $title];
+    }
+
+    /**
+     * Filtert das Benutzer-Handbuch dynamisch nach den aktuell im System aktivierten Modulen.
+     * Abschnitte und Inhaltsverzeichniseinträge deaktivierter Module werden ausgeblendet.
+     */
+    private function filterUserManualByEnabledModules(string $markdown): string
+    {
+        $moduleFilters = [
+            \App\Enums\SystemModule::CHANGE_MANAGEMENT => [
+                'headers' => [
+                    '## 5. Enterprise Change Management (ECM)',
+                    '### 4.2 Change Advisory Board (CAB): Änderungen freigeben',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[5\..*?\n/m',
+                    '/^[ \t]*- \[4\.2.*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::PROBLEM_MANAGEMENT => [
+                'headers' => [
+                    '## 6. Problem Management & Ursachenanalyse (RCA / KEDB)',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[6\..*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::MAJOR_INCIDENTS => [
+                'headers' => [
+                    '## 7. Major Incident Management (MIM) & Live-War-Room (F-033)',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[7\..*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::CANNED_RESPONSES_MACROS => [
+                'headers' => [
+                    '### 7.5 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung (F-032)',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[7\.5.*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::CMDB => [
+                'headers' => [
+                    '## 8. CMDB & Asset-Verwaltung im Alltag',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[8\..*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT => [
+                'headers' => [
+                    '## 10.3 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[10\.3.*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::IRM => [
+                'headers' => [
+                    '### 2.10 Neue Berechtigungen beantragen (IRM)',
+                    '### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[2\.10.*?\n/m',
+                    '/^[ \t]*- \[4\.3.*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::STATUS_PAGE => [
+                'headers' => [
+                    '### 2.9 Statusseite bei Systemstörungen prüfen',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[2\.9.*?\n/m',
+                ],
+            ],
+            \App\Enums\SystemModule::REPORTING_CSAT => [
+                'headers' => [
+                    '### 2.7 Zufriedenheitsbewertung abgeben (CSAT)',
+                ],
+                'toc' => [
+                    '/^[ \t]*- \[2\.7.*?\n/m',
+                ],
+            ],
+        ];
+
+        foreach ($moduleFilters as $module => $config) {
+            if (is_module_enabled($module)) {
+                continue;
+            }
+
+            // Inhaltsverzeichniszeilen entfernen
+            foreach ($config['toc'] as $tocPattern) {
+                $markdown = preg_replace($tocPattern, '', $markdown) ?? $markdown;
+            }
+
+            // Fließtext-Abschnitte entfernen
+            foreach ($config['headers'] as $header) {
+                $pos = strpos($markdown, $header);
+                if ($pos === false) {
+                    continue;
+                }
+
+                $level = strspn($header, '#');
+                $nextHeaderPattern = $level <= 2
+                    ? "/\n## [0-9]/"
+                    : "/\n### [0-9]|\n## [0-9]/";
+
+                $matched = preg_match($nextHeaderPattern, $markdown, $matches, PREG_OFFSET_CAPTURE, $pos + strlen($header));
+                $end = $matched ? $matches[0][1] : strlen($markdown);
+
+                $markdown = substr($markdown, 0, $pos) . substr($markdown, $end);
+            }
+        }
+
+        return $markdown;
     }
 }
 

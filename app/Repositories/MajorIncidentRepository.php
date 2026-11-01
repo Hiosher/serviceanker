@@ -351,6 +351,21 @@ class MajorIncidentRepository
         return $results;
     }
 
+    public function isUserResponderInAnyMajorIncident(int $userId): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare("
+            SELECT 1 FROM `major_incident_responders` mir
+            INNER JOIN `major_incidents` mi ON mi.id = mir.major_incident_id
+            WHERE mir.`user_id` = :user_id AND mi.`status` != 'closed'
+            LIMIT 1
+        ");
+        $stmt->execute([':user_id' => $userId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
     public function findResponder(int $majorIncidentId, int $userId): ?MajorIncidentResponder
     {
         $stmt = $this->pdo->prepare("

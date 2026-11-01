@@ -161,11 +161,8 @@ final class TotpService
     {
         $label = rawurlencode($issuer) . ':' . rawurlencode($username);
         $query = http_build_query([
-            'secret'    => $secret,
-            'issuer'    => $issuer,
-            'algorithm' => 'SHA1',
-            'digits'    => 6,
-            'period'    => 30,
+            'secret' => $secret,
+            'issuer' => $issuer,
         ]);
 
         return "otpauth://totp/{$label}?{$query}";

@@ -124,9 +124,9 @@ $router->get('/api/problems/search', [\App\Controllers\Api\ProblemApiController:
 $router->get('/api/problems/search-incidents', [\App\Controllers\Api\ProblemApiController::class, 'searchIncidents'], [AuthMiddleware::class, 'can:problem.view', 'module:problem_management']);
 
 // Feature F-033: Major Incident Management (MIM) & Live-War-Room
-$router->get('/major-incidents', [MajorIncidentController::class, 'index'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
-$router->get('/major-incidents/{id}/war-room', [MajorIncidentController::class, 'warRoom'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
-$router->post('/major-incidents/{id}/timeline', [MajorIncidentController::class, 'addTimeline'], [AuthMiddleware::class, 'can:major_incident.contribute', 'module:major_incidents']);
+$router->get('/major-incidents', [MajorIncidentController::class, 'index'], [AuthMiddleware::class, 'module:major_incidents']);
+$router->get('/major-incidents/{id}/war-room', [MajorIncidentController::class, 'warRoom'], [AuthMiddleware::class, 'module:major_incidents']);
+$router->post('/major-incidents/{id}/timeline', [MajorIncidentController::class, 'addTimeline'], [AuthMiddleware::class, 'module:major_incidents']);
 $router->post('/major-incidents/{id}/timeline/{entryId}/pin', [MajorIncidentController::class, 'togglePin'], [AuthMiddleware::class, 'can:major_incident.manage', 'module:major_incidents']);
 $router->post('/major-incidents/{id}/broadcast', [MajorIncidentController::class, 'broadcast'], [AuthMiddleware::class, 'can:major_incident.broadcast', 'module:major_incidents']);
 $router->post('/major-incidents/{id}/status', [MajorIncidentController::class, 'updateStatus'], [AuthMiddleware::class, 'can:major_incident.manage', 'module:major_incidents']);
@@ -134,8 +134,8 @@ $router->post('/major-incidents/{id}/responders', [MajorIncidentController::clas
 $router->post('/major-incidents/{id}/responders/{userId}/delete', [MajorIncidentController::class, 'removeResponder'], [AuthMiddleware::class, 'can:major_incident.manage', 'module:major_incidents']);
 $router->get('/major-incidents/{id}/pir', [MajorIncidentController::class, 'pir'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
 $router->post('/major-incidents/{id}/pir', [MajorIncidentController::class, 'savePir'], [AuthMiddleware::class, 'can:major_incident.close', 'module:major_incidents']);
-$router->get('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'timeline'], [AuthMiddleware::class, 'can:major_incident.view', 'module:major_incidents']);
-$router->post('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'addTimelineEntry'], [AuthMiddleware::class, 'can:major_incident.contribute', 'module:major_incidents']);
+$router->get('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'timeline'], [AuthMiddleware::class, 'module:major_incidents']);
+$router->post('/api/major-incidents/{id}/timeline', [\App\Controllers\Api\MajorIncidentApiController::class, 'addTimelineEntry'], [AuthMiddleware::class, 'module:major_incidents']);
 
 // Feature F-032: Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros
 $router->get('/admin/canned-responses', [\App\Controllers\Admin\CannedResponseAdminController::class, 'index'], [AuthMiddleware::class, 'can:canned_response.view,canned_response.manage', 'module:canned_responses_macros']);

@@ -138,6 +138,16 @@ class MajorIncidentService
         return $this->majorIncidentRepository->findResponders($majorIncidentId);
     }
 
+    public function isUserResponderInIncident(int $majorIncidentId, int $userId): bool
+    {
+        return $this->majorIncidentRepository->findResponder($majorIncidentId, $userId) !== null;
+    }
+
+    public function isUserResponderInAnyMajorIncident(int $userId): bool
+    {
+        return $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
+    }
+
     public function declareMajorIncident(
         DeclareMajorIncidentDto $dto,
         int $actorUserId,

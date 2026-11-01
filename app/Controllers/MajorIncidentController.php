@@ -35,6 +35,17 @@ final readonly class MajorIncidentController
 
     public function index(Request $request): void
     {
+        $userId = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
+        $isResponder = $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
+
+        if (!$hasGlobalView && !$isResponder) {
+            Session::flash('error', 'Zugriff verweigert: Sie haben keine Berechtigung für das Krisen-Cockpit.');
+            Response::redirect('/tickets');
+            return;
+        }
+
         $statusFilter = trim((string) $request->input('status', 'active_only'));
         $page = max(1, (int) $request->input('page', 1));
         $limit = 25;
@@ -48,6 +59,15 @@ final readonly class MajorIncidentController
         $totalCount = $this->majorIncidentService->countMajorIncidents(
             status: $statusFilter !== '' ? $statusFilter : null
         );
+
+        if (!$hasGlobalView) {
+            $incidents = array_values(array_filter(
+                $incidents,
+                fn(MajorIncident $mi) => $this->majorIncidentRepository->findResponder($mi->id, $userId) !== null
+            ));
+            $totalCount = count($incidents);
+        }
+
         $statusCounts = $this->majorIncidentService->getStatusCounts();
         $avgMttr = $this->majorIncidentService->getAverageMttrMinutes();
 
@@ -114,10 +134,22 @@ final readonly class MajorIncidentController
     public function warRoom(Request $request, string $id): void
     {
         $miId = (int) $id;
+        $userId = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
+        $isResponder = $this->majorIncidentRepository->findResponder($miId, $userId) !== null;
+
+        if (!$hasGlobalView && !$isResponder) {
+            Session::flash('error', 'Zugriff verweigert: Sie sind kein zugewiesener Responder für diesen War-Room.');
+            Response::redirect('/tickets');
+            return;
+        }
+
         $incident = $this->majorIncidentService->getMajorIncident($miId);
         if ($incident === null) {
             Session::flash('error', "Major Incident #{$miId} nicht gefunden.");
             Response::redirect('/major-incidents');
+            return;
         }
 
         $timeline = $this->majorIncidentService->getTimeline($miId);
@@ -143,6 +175,16 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasContribute = Session::hasPermission('major_incident.contribute') || $roleSlug === 'admin';
+        $isResponder = $this->majorIncidentRepository->findResponder($miId, $actorUserId) !== null;
+
+        if (!$hasContribute && !$isResponder) {
+            Session::flash('error', 'Zugriff verweigert: Sie sind nicht berechtigt, im War-Room-Protokoll zu schreiben.');
+            Response::redirect("/major-incidents/{$miId}/war-room");
+            return;
+        }
+
         $message = trim((string) $request->input('message', ''));
         $eventTypeStr = (string) $request->input('event_type', MajorIncidentEventType::STATUS_UPDATE->value);
         $eventType = MajorIncidentEventType::tryFrom($eventTypeStr) ?? MajorIncidentEventType::STATUS_UPDATE;

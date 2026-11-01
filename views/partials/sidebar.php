@@ -13,6 +13,23 @@ $isProblemEnabled   = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEM
 $isMajorIncidentsEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS);
 $isCannedMacrosEnabled   = is_module_enabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS);
 $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT);
+
+$userId = (int) \App\Core\Session::get('user_id', 0);
+$isMimResponder = false;
+if ($isMajorIncidentsEnabled && $userId > 0) {
+    if (\App\Core\Session::hasPermission('major_incident.view') || $roleSlug === 'admin') {
+        $isMimResponder = true;
+    } else {
+        try {
+            $pdo = \App\Core\Database::connection();
+            $stmt = $pdo->prepare("SELECT 1 FROM `major_incident_responders` mir INNER JOIN `major_incidents` mi ON mi.id = mir.major_incident_id WHERE mir.user_id = :uid AND mi.status != 'closed' LIMIT 1");
+            $stmt->execute([':uid' => $userId]);
+            $isMimResponder = (bool) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            $isMimResponder = false;
+        }
+    }
+}
 ?>
 <aside class="app-sidebar" id="app-sidebar">
     <div class="sidebar-brand">
@@ -58,11 +75,11 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
                     <?php if (\App\Core\Session::hasPermission('ticket.create') && $roleSlug !== 'revisor'): ?>
                         <a href="/tickets/create-incident" class="nav-link <?= $currentPath === '/tickets/create-incident' ? 'active' : '' ?>">Störung melden</a>
                         <a href="/tickets/create-request" class="nav-link <?= $currentPath === '/tickets/create-request' ? 'active' : '' ?>">Servicekatalog</a>
-                        <?php if ($isChangeEnabled): ?>
+                        <?php if ($isChangeEnabled && \App\Core\Session::hasPermission('change.create')): ?>
                             <a href="/changes/create" class="nav-link <?= $currentPath === '/tickets/create-change' || $currentPath === '/changes/create' ? 'active' : '' ?>">Änderung planen</a>
                         <?php endif; ?>
                     <?php endif; ?>
-                    <?php if ($isChangeEnabled): ?>
+                    <?php if ($isChangeEnabled && \App\Core\Session::hasPermission('change.view')): ?>
                         <a href="/changes" class="nav-link <?= $currentPath === '/changes' ? 'active' : '' ?>">Änderungsübersicht</a>
                         <a href="/changes/calendar" class="nav-link <?= $currentPath === '/changes/calendar' ? 'active' : '' ?>">Change-Kalender</a>
                     <?php endif; ?>
@@ -101,9 +118,11 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
                         <span class="nav-section-arrow" aria-hidden="true"></span>
                     </summary>
                     <div class="nav-group-items">
-                        <a href="/changes" class="nav-link <?= $currentPath === '/changes' ? 'active' : '' ?>">Änderungsübersicht</a>
-                        <a href="/changes/calendar" class="nav-link <?= $currentPath === '/changes/calendar' ? 'active' : '' ?>">Change-Kalender</a>
-                        <?php if (\App\Core\Session::hasPermission('ticket.create') && $roleSlug !== 'revisor'): ?>
+                        <?php if (\App\Core\Session::hasPermission('change.view')): ?>
+                            <a href="/changes" class="nav-link <?= $currentPath === '/changes' ? 'active' : '' ?>">Änderungsübersicht</a>
+                            <a href="/changes/calendar" class="nav-link <?= $currentPath === '/changes/calendar' ? 'active' : '' ?>">Change-Kalender</a>
+                        <?php endif; ?>
+                        <?php if (\App\Core\Session::hasPermission('change.create') && $roleSlug !== 'revisor'): ?>
                             <a href="/changes/create" class="nav-link <?= $currentPath === '/changes/create' ? 'active' : '' ?>">Änderung planen</a>
                         <?php endif; ?>
                     </div>
@@ -129,7 +148,7 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
             </details>
         <?php endif; ?>
 
-        <?php if ($isMajorIncidentsEnabled && (\App\Core\Session::hasPermission('major_incident.view') || $roleSlug === 'admin')): ?>
+        <?php if ($isMajorIncidentsEnabled && ($isMimResponder || \App\Core\Session::hasPermission('major_incident.view') || $roleSlug === 'admin')): ?>
             <details class="nav-group" data-nav-id="major-incidents" <?= str_starts_with($currentPath, '/major-incidents') ? 'open' : '' ?>>
                 <summary class="nav-section">
                     <span class="nav-section-title">
@@ -267,7 +286,16 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
             </details>
         <?php endif; ?>
 
-        <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage') || ($isCannedMacrosEnabled && (\App\Core\Session::hasPermission('canned_response.view') || \App\Core\Session::hasPermission('canned_response.manage') || \App\Core\Session::hasPermission('macro.view') || \App\Core\Session::hasPermission('macro.manage')))): ?>
+        <?php 
+        $canSeeAutomation = $roleSlug === 'admin' 
+            || \App\Core\Session::hasPermission('system.settings') 
+            || \App\Core\Session::hasPermission('sla.override') 
+            || \App\Core\Session::hasPermission('template.manage') 
+            || \App\Core\Session::hasPermission('change.manage') 
+            || \App\Core\Session::hasPermission('webhook.manage') 
+            || \App\Core\Session::hasPermission('llm_config.manage')
+            || ($isCannedMacrosEnabled && (\App\Core\Session::hasPermission('canned_response.manage') || \App\Core\Session::hasPermission('macro.manage')));
+        if ($canSeeAutomation): ?>
             <details class="nav-group" data-nav-id="itil-automation" <?= (str_starts_with($currentPath, '/admin/canned-responses') || str_starts_with($currentPath, '/admin/macros')) ? 'open' : '' ?>>
                 <summary class="nav-section">
                     <span class="nav-section-title">
@@ -283,32 +311,44 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
                     <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings'))): ?>
                         <a href="/admin/routing" class="nav-link <?= str_starts_with($currentPath, '/admin/routing') ? 'active' : '' ?>">Ticket-Routing</a>
                     <?php endif; ?>
-                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen</a>
-                        <?php if ($isChangeEnabled): ?>
+                        <?php if ($isChangeEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('change.manage'))): ?>
                             <a href="/admin/change-deployment-types" class="nav-link <?= str_starts_with($currentPath, '/admin/change-deployment-types') ? 'active' : '' ?>">Ausbringungstypen</a>
                         <?php endif; ?>
                     <?php endif; ?>
-                    <?php if ($isCannedMacrosEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('canned_response.view') || \App\Core\Session::hasPermission('canned_response.manage'))): ?>
+                    <?php if ($isCannedMacrosEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('canned_response.manage'))): ?>
                         <a href="/admin/canned-responses" class="nav-link <?= str_starts_with($currentPath, '/admin/canned-responses') ? 'active' : '' ?>">Textbausteine</a>
                     <?php endif; ?>
-                    <?php if ($isCannedMacrosEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('macro.view') || \App\Core\Session::hasPermission('macro.manage'))): ?>
+                    <?php if ($isCannedMacrosEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('macro.manage'))): ?>
                         <a href="/admin/macros" class="nav-link <?= str_starts_with($currentPath, '/admin/macros') ? 'active' : '' ?>">Aktions-Makros</a>
                     <?php endif; ?>
-                    <?php if ($isCmdbEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings'))): ?>
+                    <?php if ($isCmdbEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings'))): ?>
                         <a href="/admin/cmdb/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/cmdb/templates') ? 'active' : '' ?>">CMDB-Vorlagen</a>
                     <?php endif; ?>
-                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('webhook.view') || \App\Core\Session::hasPermission('webhook.manage')): ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('webhook.manage')): ?>
                         <a href="/admin/webhooks" class="nav-link <?= str_starts_with($currentPath, '/admin/webhooks') ? 'active' : '' ?>">Schnittstellen &amp; Webhooks</a>
                     <?php endif; ?>
-                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('llm_config.view') || \App\Core\Session::hasPermission('llm_config.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('llm_config.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/llm" class="nav-link <?= str_starts_with($currentPath, '/admin/llm') ? 'active' : '' ?>">KI &amp; Suche</a>
                     <?php endif; ?>
                 </div>
             </details>
         <?php endif; ?>
 
-        <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('user.view') || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('template.view') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('service_center.manage') || \App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
+        <?php 
+        $canSeeAdministration = $roleSlug === 'admin' 
+            || \App\Core\Session::hasPermission('user.view') 
+            || \App\Core\Session::hasPermission('system.settings') 
+            || \App\Core\Session::hasPermission('service_center.manage') 
+            || \App\Core\Session::hasPermission('service_status.manage')
+            || \App\Core\Session::hasPermission('ldap.view')
+            || \App\Core\Session::hasPermission('ldap.manage')
+            || \App\Core\Session::hasPermission('auth_security.view')
+            || \App\Core\Session::hasPermission('auth_security.manage')
+            || \App\Core\Session::hasPermission('data.templates.manage')
+            || ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('mail.manage') || \App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage') || \App\Core\Session::hasPermission('mail_monitor.view')));
+        if ($canSeeAdministration): ?>
             <details class="nav-group" data-nav-id="administration">
                 <summary class="nav-section">
                     <span class="nav-section-title">
@@ -337,7 +377,7 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
                     <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('mail.manage') || \App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage') || \App\Core\Session::hasPermission('mail_monitor.view'))): ?>
                         <a href="/admin/mail" class="nav-link <?= str_starts_with($currentPath, '/admin/mail') || str_starts_with($currentPath, '/admin/mail-accounts') ? 'active' : '' ?>">E-Mail</a>
                     <?php endif; ?>
-                    <?php if (\App\Core\Session::hasPermission('service_status.view') || \App\Core\Session::hasPermission('service_status.manage')): ?>
+                    <?php if (\App\Core\Session::hasPermission('service_status.manage')): ?>
                         <a href="/admin/services" class="nav-link <?= str_starts_with($currentPath, '/admin/services') ? 'active' : '' ?>">Status &amp; Wartung</a>
                     <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('data.templates.manage')): ?>

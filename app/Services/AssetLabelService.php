@@ -437,6 +437,10 @@ SVG;
             $isFunction[$size - 1 - $i][8] = true;
         }
 
+        if ($version >= 7) {
+            self::placeVersionInfo($matrix, $isFunction, $version, $size);
+        }
+
         $allBits = '';
         foreach ($interleaved as $byte) {
             $allBits .= str_pad(decbin($byte), 8, '0', STR_PAD_LEFT);
@@ -546,9 +550,38 @@ SVG;
         }
     }
 
+    private const VERSION_INFO_TABLE = [
+        7  => 0x07C94,
+        8  => 0x085BC,
+        9  => 0x09A99,
+        10 => 0x0A4D3,
+    ];
+
+    private static function placeVersionInfo(array &$matrix, array &$isFunc, int $version, int $size): void
+    {
+        if (!isset(self::VERSION_INFO_TABLE[$version])) {
+            return;
+        }
+        $val = self::VERSION_INFO_TABLE[$version];
+        for ($i = 0; $i < 18; $i++) {
+            $bit = (($val >> $i) & 1) === 1;
+            // Bottom-left block: 6 columns x 3 rows above finder pattern
+            $blRow = ($size - 11) + ($i % 3);
+            $blCol = (int) ($i / 3);
+            $matrix[$blRow][$blCol] = $bit;
+            $isFunc[$blRow][$blCol] = true;
+
+            // Top-right block: 3 columns x 6 rows left of finder pattern
+            $trRow = (int) ($i / 3);
+            $trCol = ($size - 11) + ($i % 3);
+            $matrix[$trRow][$trCol] = $bit;
+            $isFunc[$trRow][$trCol] = true;
+        }
+    }
+
     private static function applyFormatInfo(array &$matrix, int $mask, int $size): void
     {
-        $data = $mask; // Level M
+        $data = $mask & 0x07; // Level M (00) + mask (3 bits)
         $g = 0x537;
         $val = $data << 10;
         for ($i = 4; $i >= 0; $i--) {
@@ -558,23 +591,37 @@ SVG;
         }
         $formatBits = (($data << 10) | ($val & 0x3ff)) ^ 0x5412;
 
-        $bitStr = str_pad(decbin($formatBits), 15, '0', STR_PAD_LEFT);
+        // Copy 1 (Around top-left finder pattern: Bit 14 at (8,0) down to Bit 0 at (0,8))
+        $copy1Coords = [
+            0  => [0, 8],
+            1  => [1, 8],
+            2  => [2, 8],
+            3  => [3, 8],
+            4  => [4, 8],
+            5  => [5, 8],
+            6  => [7, 8],
+            7  => [8, 8],
+            8  => [8, 7],
+            9  => [8, 5],
+            10 => [8, 4],
+            11 => [8, 3],
+            12 => [8, 2],
+            13 => [8, 1],
+            14 => [8, 0],
+        ];
 
-        for ($i = 0; $i <= 5; $i++) {
-            $matrix[8][$i] = ($bitStr[14 - $i] === '1');
-        }
-        $matrix[8][7] = ($bitStr[14 - 6] === '1');
-        $matrix[8][8] = ($bitStr[14 - 7] === '1');
-        $matrix[7][8] = ($bitStr[14 - 8] === '1');
-        for ($i = 9; $i <= 14; $i++) {
-            $matrix[14 - $i][8] = ($bitStr[14 - $i] === '1');
+        foreach ($copy1Coords as $i => [$r, $c]) {
+            $matrix[$r][$c] = (($formatBits >> $i) & 1) === 1;
         }
 
-        for ($i = 0; $i <= 7; $i++) {
-            $matrix[$size - 1 - $i][8] = ($bitStr[14 - $i] === '1');
+        // Copy 2: Bottom-left (Bits 0..6 running upward from row size-1 to size-7 at column 8)
+        for ($i = 0; $i <= 6; $i++) {
+            $matrix[$size - 1 - $i][8] = (($formatBits >> $i) & 1) === 1;
         }
-        for ($i = 8; $i <= 14; $i++) {
-            $matrix[8][$size - 15 + $i] = ($bitStr[14 - $i] === '1');
+
+        // Copy 2: Top-right (Bits 7..14 running left-to-right from col size-8 to size-1 at row 8)
+        for ($i = 7; $i <= 14; $i++) {
+            $matrix[8][$size - 15 + $i] = (($formatBits >> $i) & 1) === 1;
         }
     }
 
