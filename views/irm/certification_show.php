@@ -4,8 +4,9 @@
  * @var list<\App\Models\IrmCertificationItem> $items
  * @var int $currentUserId
  */
-$canReview = \App\Core\Session::hasPermission('irm.certification.review')
-    || \App\Core\Session::hasPermission('irm.admin');
+$canReview = (\App\Core\Session::hasPermission('irm.certification.review')
+    || \App\Core\Session::hasPermission('irm.admin'))
+    && $campaign->status === \App\Enums\IrmCampaignStatus::ACTIVE;
 
 $isSollIst = ($campaign->campaignType === \App\Enums\IrmCampaignType::SOLL_IST);
 
@@ -47,6 +48,16 @@ if ($isSollIst) {
         <span class="text-muted">Frist: <strong><?= e($campaign->deadline) ?></strong></span>
     </div>
 </div>
+
+<?php if ($campaign->status === \App\Enums\IrmCampaignStatus::COMPLETED): ?>
+    <div class="alert alert-success" style="margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem;">
+        <?= svg_icon('check-circle', ['style' => 'width: 24px; height: 24px; flex-shrink: 0;']) ?>
+        <div>
+            <strong>Rezertifizierungs-Kampagne abgeschlossen</strong><br>
+            <span style="font-size: 0.85rem;">Alle Berechtigungsprüfungen wurden vollständig durchgeführt. Diese Kampagne ist geschlossen und revisionssicher archiviert. Nachträgliche Änderungen sind nicht mehr zulässig.</span>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="card" style="margin-bottom: 1.5rem;">
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -165,49 +176,62 @@ if ($isSollIst) {
                             </td>
                             <td style="text-align: right;">
                                 <?php if ($canReview): ?>
-                                    <div style="display: flex; gap: 0.35rem; justify-content: flex-end; align-items: center;">
-                                        <!-- Entziehen -->
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
+                                        <div style="display: flex; gap: 0.35rem; justify-content: flex-end; align-items: center;">
+                                            <!-- Entziehen -->
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                <input type="hidden" name="decision" value="revoked">
+                                                <button type="submit" class="btn btn-xs btn-danger" title="Sofortigen Entzug über Berechtigungsmanager beauftragen">
+                                                    <?= svg_icon('x') ?> Entziehen
+                                                </button>
+                                            </form>
+
+                                            <!-- Legitimieren (Ausnahme anlegen) -->
+                                            <button type="button" class="btn btn-xs btn-info" onclick="toggleRegularizeForm(<?= e($item->id) ?>)" title="Nachträglich als Sonderrecht legitimieren">
+                                                <?= svg_icon('shield') ?> Legitimieren
+                                            </button>
+                                        </div>
+
+                                        <!-- Inline-Formular zur Regularisierung -->
+                                        <div id="regularize_form_<?= e($item->id) ?>" style="display: none; margin-top: 0.75rem; padding: 0.75rem; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; text-align: left;">
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/regularize">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                
+                                                <div style="font-size: 0.8rem; font-weight: 700; color: #0369a1; margin-bottom: 0.35rem;">
+                                                    Nachträgliche Ausnahme erfassen (Direct Exception)
+                                                </div>
+                                                <div style="display: grid; grid-template-columns: 140px 1fr 100px; gap: 0.5rem; align-items: end;">
+                                                    <div>
+                                                        <label style="font-size: 0.75rem; margin: 0;">Befristet bis</label>
+                                                        <input type="date" name="valid_until" class="form-control" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" value="<?= date('Y-m-d', strtotime('+6 months')) ?>">
+                                                    </div>
+                                                    <div>
+                                                        <label style="font-size: 0.75rem; margin: 0;">Pflicht-Begründung *</label>
+                                                        <input type="text" name="justification" class="form-control" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" placeholder="z. B. Temporäres Projekt X genehmigt" required>
+                                                    </div>
+                                                    <div>
+                                                        <button type="submit" class="btn btn-xs btn-success" style="width: 100%; height: 28px;">
+                                                            Legitimieren
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            <input type="hidden" name="decision" value="revoked">
-                                            <button type="submit" class="btn btn-xs btn-danger" title="Sofortigen Entzug über Berechtigungsmanager beauftragen">
-                                                <?= svg_icon('x') ?> Entziehen
+                                            <input type="hidden" name="decision" value="pending">
+                                            <button type="submit" class="btn btn-xs btn-outline" style="font-size: 0.75rem;" title="Entscheidung zur Korrektur zurücksetzen">
+                                                <?= svg_icon('rotate-ccw') ?> In Bearbeitung nehmen
                                             </button>
                                         </form>
-
-                                        <!-- Legitimieren (Ausnahme anlegen) -->
-                                        <button type="button" class="btn btn-xs btn-info" onclick="toggleRegularizeForm(<?= e($item->id) ?>)" title="Nachträglich als Sonderrecht legitimieren">
-                                            <?= svg_icon('shield') ?> Legitimieren
-                                        </button>
-                                    </div>
-
-                                    <!-- Inline-Formular zur Regularisierung -->
-                                    <div id="regularize_form_<?= e($item->id) ?>" style="display: none; margin-top: 0.75rem; padding: 0.75rem; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; text-align: left;">
-                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/regularize">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            
-                                            <div style="font-size: 0.8rem; font-weight: 700; color: #0369a1; margin-bottom: 0.35rem;">
-                                                Nachträgliche Ausnahme erfassen (Direct Exception)
-                                            </div>
-                                            <div style="display: grid; grid-template-columns: 140px 1fr 100px; gap: 0.5rem; align-items: end;">
-                                                <div>
-                                                    <label style="font-size: 0.75rem; margin: 0;">Befristet bis</label>
-                                                    <input type="date" name="valid_until" class="form-control" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" value="<?= date('Y-m-d', strtotime('+6 months')) ?>">
-                                                </div>
-                                                <div>
-                                                    <label style="font-size: 0.75rem; margin: 0;">Pflicht-Begründung *</label>
-                                                    <input type="text" name="justification" class="form-control" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" placeholder="z. B. Temporäres Projekt X genehmigt" required>
-                                                </div>
-                                                <div>
-                                                    <button type="submit" class="btn btn-xs btn-success" style="width: 100%; height: 28px;">
-                                                        Legitimieren
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </form>
-                                    </div>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="text-muted" style="font-size: 0.75rem;">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -267,14 +291,27 @@ if ($isSollIst) {
                             </td>
                             <td style="text-align: right;">
                                 <?php if ($canReview): ?>
-                                    <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                        <input type="hidden" name="decision" value="revoked">
-                                        <button type="submit" class="btn btn-xs btn-danger" title="Konto im Zielsystem löschen / sperren lassen">
-                                            <?= svg_icon('trash') ?> Bereinigen / Löschen
-                                        </button>
-                                    </form>
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
+                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                            <input type="hidden" name="decision" value="revoked">
+                                            <button type="submit" class="btn btn-xs btn-danger" title="Konto im Zielsystem löschen / sperren lassen">
+                                                <?= svg_icon('trash') ?> Bereinigen / Löschen
+                                            </button>
+                                        </form>
+                                    <?php else: ?>
+                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                            <input type="hidden" name="decision" value="pending">
+                                            <button type="submit" class="btn btn-xs btn-outline" style="font-size: 0.75rem;" title="Entscheidung zur Korrektur zurücksetzen">
+                                                <?= svg_icon('rotate-ccw') ?> In Bearbeitung nehmen
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="text-muted" style="font-size: 0.75rem;">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -333,14 +370,27 @@ if ($isSollIst) {
                             </td>
                             <td style="text-align: right;">
                                 <?php if ($canReview): ?>
-                                    <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                        <input type="hidden" name="decision" value="confirmed">
-                                        <button type="submit" class="btn btn-xs btn-outline" title="Kenntnisnahme">
-                                            <?= svg_icon('check') ?> Bestätigen
-                                        </button>
-                                    </form>
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
+                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                            <input type="hidden" name="decision" value="confirmed">
+                                            <button type="submit" class="btn btn-xs btn-outline" title="Kenntnisnahme">
+                                                <?= svg_icon('check') ?> Bestätigen
+                                            </button>
+                                        </form>
+                                    <?php else: ?>
+                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                            <input type="hidden" name="decision" value="pending">
+                                            <button type="submit" class="btn btn-xs btn-outline" style="font-size: 0.75rem;" title="Entscheidung zur Korrektur zurücksetzen">
+                                                <?= svg_icon('rotate-ccw') ?> In Bearbeitung nehmen
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="text-muted" style="font-size: 0.75rem;">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -401,20 +451,33 @@ if ($isSollIst) {
                             </td>
                             <td style="text-align: right;">
                                 <?php if ($canReview): ?>
-                                    <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
+                                        <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                <input type="hidden" name="decision" value="confirmed">
+                                                <button type="submit" class="btn btn-xs btn-success"><?= svg_icon('check') ?> Bestätigen</button>
+                                            </form>
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                <input type="hidden" name="decision" value="revoked">
+                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> Entziehen</button>
+                                            </form>
+                                        </div>
+                                    <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            <input type="hidden" name="decision" value="confirmed">
-                                            <button type="submit" class="btn btn-xs btn-success"><?= svg_icon('check') ?> Bestätigen</button>
+                                            <input type="hidden" name="decision" value="pending">
+                                            <button type="submit" class="btn btn-xs btn-outline" style="font-size: 0.75rem;" title="Entscheidung zur Korrektur zurücksetzen">
+                                                <?= svg_icon('rotate-ccw') ?> In Bearbeitung nehmen
+                                            </button>
                                         </form>
-                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            <input type="hidden" name="decision" value="revoked">
-                                            <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> Entziehen</button>
-                                        </form>
-                                    </div>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="text-muted" style="font-size: 0.75rem;">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -493,20 +556,33 @@ function toggleRegularizeForm(itemId) {
                             </td>
                             <td style="text-align: right;">
                                 <?php if ($canReview): ?>
-                                    <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
+                                        <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                <input type="hidden" name="decision" value="confirmed">
+                                                <button type="submit" class="btn btn-xs btn-success" title="Zugriff bestätigen"><?= svg_icon('check') ?> Bestätigen</button>
+                                            </form>
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                <input type="hidden" name="decision" value="revoked">
+                                                <button type="submit" class="btn btn-xs btn-danger" title="Zugriff sofort entziehen"><?= svg_icon('x') ?> Entziehen</button>
+                                            </form>
+                                        </div>
+                                    <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            <input type="hidden" name="decision" value="confirmed">
-                                            <button type="submit" class="btn btn-xs btn-success" title="Zugriff bestätigen"><?= svg_icon('check') ?> Bestätigen</button>
+                                            <input type="hidden" name="decision" value="pending">
+                                            <button type="submit" class="btn btn-xs btn-outline" style="font-size: 0.75rem;" title="Entscheidung zur Korrektur zurücksetzen">
+                                                <?= svg_icon('rotate-ccw') ?> In Bearbeitung nehmen
+                                            </button>
                                         </form>
-                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            <input type="hidden" name="decision" value="revoked">
-                                            <button type="submit" class="btn btn-xs btn-danger" title="Zugriff sofort entziehen"><?= svg_icon('x') ?> Entziehen</button>
-                                        </form>
-                                    </div>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="text-muted" style="font-size: 0.75rem;">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -567,20 +643,33 @@ function toggleRegularizeForm(itemId) {
                             </td>
                             <td style="text-align: right;">
                                 <?php if ($canReview): ?>
-                                    <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                                    <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
+                                        <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                <input type="hidden" name="decision" value="confirmed">
+                                                <button type="submit" class="btn btn-xs btn-success"><?= svg_icon('check') ?> Bestätigen</button>
+                                            </form>
+                                            <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
+                                                <input type="hidden" name="decision" value="revoked">
+                                                <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> Entziehen</button>
+                                            </form>
+                                        </div>
+                                    <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            <input type="hidden" name="decision" value="confirmed">
-                                            <button type="submit" class="btn btn-xs btn-success"><?= svg_icon('check') ?> Bestätigen</button>
+                                            <input type="hidden" name="decision" value="pending">
+                                            <button type="submit" class="btn btn-xs btn-outline" style="font-size: 0.75rem;" title="Entscheidung zur Korrektur zurücksetzen">
+                                                <?= svg_icon('rotate-ccw') ?> In Bearbeitung nehmen
+                                            </button>
                                         </form>
-                                        <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
-                                            <input type="hidden" name="decision" value="revoked">
-                                            <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> Entziehen</button>
-                                        </form>
-                                    </div>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="text-muted" style="font-size: 0.75rem;">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>

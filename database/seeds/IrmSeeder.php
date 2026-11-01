@@ -1225,7 +1225,7 @@ final class IrmSeeder
             ],
             [
                 'name'               => 'SAP ERP Berechtigungsmatrix',
-                'ci_number'          => 'CI-SAP-01',
+                'ci_number'          => 'CI-APP-SAP',
                 'description'        => 'SAP User-Role-Export aus Transaktion SU01 / AGR_USERS.',
                 'delimiter'          => ';',
                 'user_mapping'       => 'username',
@@ -1277,7 +1277,7 @@ final class IrmSeeder
         }
 
         // Snapshot für SAP ERP
-        $sapCiId = $ciMap['CI-SAP-01'] ?? null;
+        $sapCiId = $ciMap['CI-APP-SAP'] ?? null;
         if ($sapCiId !== null) {
             $snapName = 'SAP ERP Stichtagsexport Q4/2026';
             $stmtCheckSnap = $pdo->prepare("SELECT `id` FROM `irm_target_system_snapshots` WHERE `name` = :name LIMIT 1");

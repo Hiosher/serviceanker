@@ -492,11 +492,15 @@ Als Mitglied des Change Advisory Boards (CAB):
 4. Stimmen Sie für Freigabe oder Ablehnung ab.
 
 ### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)
-Führungskräfte müssen in periodischen Abständen die Systemberechtigungen ihrer Mitarbeiter bestätigen:
-1. Öffnen Sie **IRM → Rezertifizierung** (`/irm/certifications`).
-2. Sie sehen eine Liste aller Mitarbeiter und deren zugewiesene Systemrechte.
-3. Bestätigen Sie aktive Berechtigungen oder markieren Sie veraltete Rechte mit **„Entziehen“**.
-4. Nach Abschluss werden unberechtigte Zugänge automatisch deprovisioniert.
+Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die Systemberechtigungen ihrer Mitarbeiter bzw. den Soll-Ist-Abgleich gegen Zielsystem-Snapshots bestätigen:
+1. Öffnen Sie **IRM → Rezertifizierung** (`/irm/certifications`) und wählen Sie eine aktive Kampagne aus.
+2. In der Detailansicht werden Berechtigungen nach Kategorien strukturiert angezeigt (u. a. Sonderberechtigungen, stellenbasierte Standardrechte sowie bei Soll-Ist-Abgleichen: unberechtigter Wildwuchs, verwaiste Konten und konforme Rechte).
+3. **Entscheidungsfindung (Single-Action):** Pro Eintrag kann genau eine Aktion gewählt werden:
+   * **„Bestätigen“**: Das Recht ist weiterhin fachlich legitimiert und bleibt aktiv.
+   * **„Entziehen“** bzw. **„Bereinigen / Löschen“**: Das Recht bzw. das verwaiste Konto wird zur Deprovisionierung vorgemerkt und ein Task/Ticket für den Berechtigungsmanager erstellt.
+   * **„Legitimieren“**: Bei unberechtigtem Wildwuchs kann das Recht nachträglich unter Angabe einer Begründung und Befristung als Ausnahmegenehmigung legitimiert werden.
+4. **Korrekturmöglichkeit während laufender Kampagne:** Solange eine Kampagne aktiv ist, kann eine bereits getroffene Entscheidung über die Schaltfläche **„In Bearbeitung nehmen“** wieder auf den Status *Ausstehend* zurückgesetzt werden, um z. B. Fehlklicks zu korrigieren.
+5. **Revisionssicherer Abschluss:** Sobald alle Einträge entschieden sind oder die Kampagne manuell abgeschlossen wurde, wird die Kampagne schreibgeschützt. In abgeschlossenen Kampagnen stehen keine Aktionsschaltflächen mehr zur Verfügung.
 
 ---
 

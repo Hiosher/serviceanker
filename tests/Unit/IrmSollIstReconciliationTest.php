@@ -68,6 +68,8 @@ final class IrmSollIstReconciliationTest
         $this->testSollIstCampaignCreation();
         $this->testSollIstDecisionsAndRevocationTicketCreation();
         $this->testRegularizationOfUnauthorizedEntitlement();
+        $this->testCompletedCampaignBlocksDecisions();
+        $this->testResetCertificationItemTakesItemBackToPending();
 
         echo "✅ [OK] IrmSollIstReconciliationTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -858,5 +860,155 @@ final class IrmSollIstReconciliationTest
         $this->assertTrue(isset($regularizedItems[90]), 'Item must be marked as regularized');
         $this->assertEquals(888, $regularizedItems[90]['ue_id']);
         $this->assertEquals('Genehmigtes Sonderprojekt Migration', $regularizedItems[90]['comment']);
+    }
+
+    public function testCompletedCampaignBlocksDecisions(): void
+    {
+        $mockPdo = new class extends PDO {
+            public function __construct() {}
+            public function beginTransaction(): bool { return true; }
+            public function commit(): bool { return true; }
+            public function inTransaction(): bool { return false; }
+            public function rollBack(): bool { return true; }
+        };
+
+        $item = new IrmCertificationItem(
+            id:                95,
+            campaignId:        20,
+            userEntitlementId: 100,
+            decision:          IrmDecision::PENDING,
+            comment:           null,
+            decidedAt:         null,
+            decidedBy:         null,
+        );
+
+        $completedCampaign = new IrmCertificationCampaign(20, 'Abgeschlossene Kampagne', 1, 2, '2026-10-01', IrmCampaignStatus::COMPLETED, new DateTimeImmutable());
+
+        $irmRepo = new class($completedCampaign, $item) extends IrmRepository {
+            public function __construct(private IrmCertificationCampaign $camp, private IrmCertificationItem $item) {}
+            public function findCampaignById(int $id): ?IrmCertificationCampaign { return $this->camp; }
+            public function findCertificationItemById(int $itemId): ?IrmCertificationItem { return $this->item; }
+        };
+
+        $ticketRepo = new class extends TicketRepository { public function __construct() {} };
+        $cmdbRepo = new class extends CmdbRepository { public function __construct() {} };
+        $userRepo = new class extends UserRepository { public function __construct() {} };
+        $auditLogRepo = new class extends AuditLogRepository {
+            public function __construct() {}
+            public function insert(RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int { return 1; }
+        };
+        $clock = new class implements ClockInterface { public function now(): DateTimeImmutable { return new DateTimeImmutable(); } };
+        $auditLogger = new AuditLoggerService($auditLogRepo, $clock);
+
+        $service = new IrmService(
+            pdo:              $mockPdo,
+            irmRepository:    $irmRepo,
+            ticketRepository: $ticketRepo,
+            cmdbRepository:   $cmdbRepo,
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $clock,
+        );
+
+        $caught = false;
+        try {
+            $service->decideCertificationItem(new DecideCertificationItemDto(
+                campaignId: 20,
+                itemId:     95,
+                reviewerId: 2,
+                decision:   IrmDecision::CONFIRMED,
+            ));
+        } catch (ValidationException $e) {
+            $caught = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'bereits abgeschlossen oder storniert'));
+        }
+        $this->assertTrue($caught, 'decideCertificationItem must reject completed campaign');
+
+        $caughtRegularize = false;
+        try {
+            $service->regularizeCertificationItem(new RegularizeCertificationItemDto(
+                campaignId:    20,
+                itemId:        95,
+                reviewerId:    2,
+                validUntil:    '2027-01-01',
+                justification: 'Verspätete Ausnahme',
+            ));
+        } catch (ValidationException $e) {
+            $caughtRegularize = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'bereits abgeschlossen oder storniert'));
+        }
+        $this->assertTrue($caughtRegularize, 'regularizeCertificationItem must reject completed campaign');
+    }
+
+    public function testResetCertificationItemTakesItemBackToPending(): void
+    {
+        $mockPdo = new class extends PDO {
+            public function __construct() {}
+            public function beginTransaction(): bool { return true; }
+            public function commit(): bool { return true; }
+            public function inTransaction(): bool { return false; }
+            public function rollBack(): bool { return true; }
+        };
+
+        $item = new IrmCertificationItem(
+            id:                96,
+            campaignId:        30,
+            userEntitlementId: 101,
+            decision:          IrmDecision::REVOKED,
+            comment:           'Falscher Entzug',
+            decidedAt:         new DateTimeImmutable(),
+            decidedBy:         2,
+        );
+
+        $activeCampaign = new IrmCertificationCampaign(30, 'Laufende Kampagne', 1, 2, '2026-11-30', IrmCampaignStatus::ACTIVE, new DateTimeImmutable());
+
+        $resetCalled = false;
+        $irmRepo = new class($activeCampaign, $item, $resetCalled) extends IrmRepository {
+            public function __construct(private IrmCertificationCampaign $camp, private IrmCertificationItem $item, public bool &$resetCalled) {}
+            public function findCampaignById(int $id): ?IrmCertificationCampaign { return $this->camp; }
+            public function findCertificationItemById(int $itemId): ?IrmCertificationItem { return $this->item; }
+            public function resetCertificationItem(int $itemId): void {
+                $this->resetCalled = true;
+            }
+            public function findUserEntitlementById(int $id): ?IrmUserEntitlement {
+                return new IrmUserEntitlement(
+                    id: 101, userId: 5, entitlementId: 1, assignmentType: IrmAssignmentType::POSITION_BASED,
+                    sourcePositionId: 1, ticketId: null, status: IrmEntitlementStatus::PENDING_REVOCATION,
+                    validFrom: '2026-01-01', validUntil: null, lastCertifiedAt: null, lastCertifiedBy: null,
+                    createdAt: new DateTimeImmutable(), updatedAt: new DateTimeImmutable()
+                );
+            }
+            public function updateUserEntitlementStatus(int $userEntitlementId, IrmEntitlementStatus $status): void {}
+            public function checkAndUpdateCampaignCompletion(int $campaignId): void {}
+        };
+
+        $ticketRepo = new class extends TicketRepository { public function __construct() {} };
+        $cmdbRepo = new class extends CmdbRepository { public function __construct() {} };
+        $userRepo = new class extends UserRepository { public function __construct() {} };
+        $auditLogRepo = new class extends AuditLogRepository {
+            public function __construct() {}
+            public function insert(RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int { return 1; }
+        };
+        $clock = new class implements ClockInterface { public function now(): DateTimeImmutable { return new DateTimeImmutable(); } };
+        $auditLogger = new AuditLoggerService($auditLogRepo, $clock);
+
+        $service = new IrmService(
+            pdo:              $mockPdo,
+            irmRepository:    $irmRepo,
+            ticketRepository: $ticketRepo,
+            cmdbRepository:   $cmdbRepo,
+            userRepository:   $userRepo,
+            auditLogger:      $auditLogger,
+            clock:            $clock,
+        );
+
+        $service->decideCertificationItem(new DecideCertificationItemDto(
+            campaignId: 30,
+            itemId:     96,
+            reviewerId: 2,
+            decision:   IrmDecision::PENDING,
+        ));
+
+        $this->assertTrue($resetCalled, 'resetCertificationItem must be called when decision is PENDING');
     }
 }

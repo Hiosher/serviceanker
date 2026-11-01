@@ -19,6 +19,7 @@ use App\DTOs\UpdateOrgPositionDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\Impact;
 use App\Enums\IrmAssignmentType;
+use App\Enums\IrmCampaignStatus;
 use App\Enums\IrmCampaignType;
 use App\Enums\IrmDecision;
 use App\Enums\IrmDeltaStatus;
@@ -1397,11 +1398,76 @@ final readonly class IrmService
         }
     }
 
+    public function resetCertificationItem(
+        int $campaignId,
+        int $itemId,
+        int $reviewerId,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): void {
+        $campaign = $this->irmRepository->findCampaignById($campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$campaignId} nicht gefunden.");
+        }
+
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE) {
+            throw new ValidationException('Diese Rezertifizierungs-Kampagne ist bereits abgeschlossen oder storniert. Nachträgliche Änderungen sind nicht mehr zulässig.');
+        }
+
+        $item = $this->irmRepository->findCertificationItemById($itemId);
+        if ($item === null || $item->campaignId !== $campaignId) {
+            throw new NotFoundException("Rezertifizierungs-Eintrag #{$itemId} gehört nicht zur Kampagne.");
+        }
+
+        $oldDecision = $item->decision;
+        if ($oldDecision === IrmDecision::PENDING) {
+            return;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->resetCertificationItem($itemId);
+
+            if ($item->userEntitlementId !== null && $oldDecision === IrmDecision::REVOKED) {
+                $ue = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
+                if ($ue !== null && $ue->status === IrmEntitlementStatus::PENDING_REVOCATION) {
+                    $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::ACTIVE);
+                }
+            }
+
+            if ($campaign->status === IrmCampaignStatus::COMPLETED) {
+                $this->irmRepository->updateCampaignStatus($campaign->id, IrmCampaignStatus::ACTIVE);
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $reviewerId,
+                entityType:  'irm_certification_item',
+                entityId:    $item->id,
+                action:      'irm_access_review_reset',
+                oldValues:   ['decision' => $oldDecision->value],
+                newValues:   ['decision' => 'pending', 'campaign_id' => $campaignId],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function decideCertificationItem(DecideCertificationItemDto $dto): void
     {
         $campaign = $this->irmRepository->findCampaignById($dto->campaignId);
         if ($campaign === null) {
             throw new NotFoundException("Kampagne #{$dto->campaignId} nicht gefunden.");
+        }
+
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE) {
+            throw new ValidationException('Diese Rezertifizierungs-Kampagne ist bereits abgeschlossen oder storniert. Nachträgliche Entscheidungen sind nicht mehr zulässig.');
         }
 
         $item = $this->irmRepository->findCertificationItemById($dto->itemId);
@@ -1410,7 +1476,8 @@ final readonly class IrmService
         }
 
         if ($dto->decision === IrmDecision::PENDING) {
-            throw new ValidationException('Bitte eine gültige Entscheidung (Bestätigen oder Entziehen) treffen.');
+            $this->resetCertificationItem($dto->campaignId, $dto->itemId, $dto->reviewerId, $dto->ipAddress, $dto->userAgent);
+            return;
         }
 
         $now = $this->clock->now();
@@ -1567,6 +1634,10 @@ final readonly class IrmService
         $campaign = $this->irmRepository->findCampaignById($dto->campaignId);
         if ($campaign === null) {
             throw new NotFoundException("Kampagne #{$dto->campaignId} nicht gefunden.");
+        }
+
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE) {
+            throw new ValidationException('Diese Rezertifizierungs-Kampagne ist bereits abgeschlossen oder storniert. Nachträgliche Ausnahmen sind nicht mehr zulässig.');
         }
 
         $item = $this->irmRepository->findCertificationItemById($dto->itemId);

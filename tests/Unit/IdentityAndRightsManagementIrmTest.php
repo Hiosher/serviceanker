@@ -1840,8 +1840,8 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertSame(41, $stats1['position_entitlements'], 'Erster Seeder-Lauf: 41 Soll-Berechtigungen in der Matrix');
         $this->assertSame(15, $stats1['user_entitlements'], 'Erster Seeder-Lauf: 15 Ist-Berechtigungen (inkl. Sonderrechte)');
         $this->assertSame(4, $stats1['queue_items'], 'Erster Seeder-Lauf: 4 Queue-Jobs angelegt');
-        $this->assertSame(2, $stats1['campaigns'], 'Erster Seeder-Lauf: 2 Rezertifizierungs-Kampagnen');
-        $this->assertSame(7, $stats1['campaign_items'], 'Erster Seeder-Lauf: 7 Rezertifizierungs-Items');
+        $this->assertSame(3, $stats1['campaigns'], 'Erster Seeder-Lauf: 3 Rezertifizierungs-Kampagnen (inkl. Soll-Ist)');
+        $this->assertSame(11, $stats1['campaign_items'], 'Erster Seeder-Lauf: 11 Rezertifizierungs-Items');
 
         // 2. Zweitausführung: Idempotenz-Prüfung (keine Dubletten)
         $stats2 = \Database\Seeds\IrmSeeder::run($mockPdo, static function (): void {});

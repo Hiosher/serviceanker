@@ -1211,6 +1211,19 @@ class IrmRepository
         ]);
     }
 
+    public function resetCertificationItem(int $itemId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_certification_items
+            SET decision = 'pending',
+                comment = NULL,
+                decided_by = NULL,
+                decided_at = NULL
+            WHERE id = :id
+        ");
+        $stmt->execute([':id' => $itemId]);
+    }
+
     public function updateCampaignStatus(int $campaignId, IrmCampaignStatus $status): void
     {
         $stmt = $this->pdo->prepare("

@@ -140,7 +140,11 @@ final readonly class CertificationController
 
         try {
             $this->irmService->decideCertificationItem($dto);
-            Session::flash('success', 'Entscheidung erfolgreich gespeichert.');
+            if ($decision === IrmDecision::PENDING) {
+                Session::flash('success', 'Entscheidung zurückgesetzt. Der Eintrag ist wieder in Bearbeitung.');
+            } else {
+                Session::flash('success', "Entscheidung '{$decision->label()}' erfolgreich erfasst.");
+            }
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
