@@ -22,7 +22,7 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
     } else {
         try {
             $pdo = \App\Core\Database::connection();
-            $stmt = $pdo->prepare("SELECT 1 FROM `major_incident_responders` mir INNER JOIN `major_incidents` mi ON mi.id = mir.major_incident_id WHERE mir.user_id = :uid AND mi.status != 'closed' LIMIT 1");
+            $stmt = $pdo->prepare("SELECT 1 FROM `major_incident_responders` mir INNER JOIN `major_incidents` mi ON mi.id = mir.major_incident_id WHERE mir.user_id = :uid AND mi.current_status != 'closed' LIMIT 1");
             $stmt->execute([':uid' => $userId]);
             $isMimResponder = (bool) $stmt->fetchColumn();
         } catch (\Throwable) {

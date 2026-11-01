@@ -120,6 +120,7 @@ final class MajorIncidentManagementTest
         $this->testStakeholderBroadcast();
         $this->testStatusTransitions();
         $this->testSwarmRespondersManagement();
+        $this->testIsUserResponderInAnyMajorIncident();
         $this->testCloseMajorIncidentAndPir();
         $this->testModuleManagementDualControlIntegration();
         $this->testWarRoomViewRendersCompletely();
@@ -808,6 +809,37 @@ final class MajorIncidentManagementTest
         // Tech Lead entfernen
         $service->removeResponder(1, 15, actorUserId: 2);
         $this->assert(!isset($responders[1][15]), 'User 15 aus Team entfernt');
+    }
+
+    public function testIsUserResponderInAnyMajorIncident(): void
+    {
+        $mockPdo = new class extends PDO {
+            public ?string $lastSql = null;
+            public array $lastParams = [];
+            public function __construct() {}
+            public function prepare(string $query, array $options = []): \PDOStatement {
+                $this->lastSql = $query;
+                $pdo = $this;
+                return new class($pdo) extends \PDOStatement {
+                    public function __construct(private $parentPdo) {}
+                    public function execute(?array $params = null): bool {
+                        $this->parentPdo->lastParams = $params ?? [];
+                        return true;
+                    }
+                    public function fetchColumn(int $column = 0): mixed {
+                        return 1;
+                    }
+                };
+            }
+        };
+
+        $repo = new MajorIncidentRepository($mockPdo);
+        $this->assert(!$repo->isUserResponderInAnyMajorIncident(0), 'User 0 ist kein Responder');
+
+        $result = $repo->isUserResponderInAnyMajorIncident(42);
+        $this->assert($result, 'User 42 ist Responder');
+        $this->assert(str_contains($mockPdo->lastSql, "mi.`current_status` != 'closed'"), 'Query verwendet korrekt mi.current_status statt mi.status');
+        $this->assertSame(42, $mockPdo->lastParams[':user_id']);
     }
 
     public function testCloseMajorIncidentAndPir(): void
