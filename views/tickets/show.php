@@ -42,6 +42,12 @@ $workflowSteps       = $workflowSteps ?? [];
 $isWorkflowBlocked   = $isWorkflowBlocked ?? false;
 $childTickets        = $childTickets ?? [];
 $approvals           = $approvals ?? [];
+$approvalsById       = [];
+if (!empty($approvals)) {
+    foreach ($approvals as $appr) {
+        $approvalsById[$appr->id] = $appr;
+    }
+}
 $initialInboundEmail = $initialInboundEmail ?? null;
 $threadEmails        = $threadEmails ?? [];
 $emailsByCommentId   = $emailsByCommentId ?? [];
@@ -338,6 +344,86 @@ if ($catalogItem !== null) {
                             </div>
                         <?php endif; ?>
 
+                        <?php
+                        $activeApprovalStep = null;
+                        $activeApprovalModel = null;
+                        if (!empty($workflowSteps)) {
+                            foreach ($workflowSteps as $ws) {
+                                if ($ws->stepType === \App\Enums\WorkflowStepType::APPROVAL && $ws->status === \App\Enums\WorkflowStepStatus::IN_PROGRESS && $ws->linkedEntityId !== null) {
+                                    $activeApprovalStep = $ws;
+                                    $activeApprovalModel = $approvalsById[$ws->linkedEntityId] ?? null;
+                                    break;
+                                }
+                            }
+                        } elseif (!empty($approvals)) {
+                            foreach ($approvals as $appr) {
+                                if ($appr->status === \App\Enums\ApprovalStatus::PENDING) {
+                                    $activeApprovalModel = $appr;
+                                    break;
+                                }
+                            }
+                        }
+
+                        $currentUserId = (int) \App\Core\Session::get('user_id', 0);
+                        $currentUserRoleSlug = (string) \App\Core\Session::get('role_slug', '');
+                        $canDecideActiveApproval = false;
+                        if ($activeApprovalModel !== null && $activeApprovalModel->status === \App\Enums\ApprovalStatus::PENDING) {
+                            if ($currentRole->isAdmin()) {
+                                $canDecideActiveApproval = true;
+                            } elseif ($activeApprovalModel->approverId !== null && $activeApprovalModel->approverId === $currentUserId) {
+                                $canDecideActiveApproval = true;
+                            } elseif (in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) {
+                                $canDecideActiveApproval = true;
+                            } elseif ($activeApprovalModel->roleSlug !== '' && $currentUserRoleSlug === $activeApprovalModel->roleSlug) {
+                                $canDecideActiveApproval = true;
+                            }
+                        }
+                        ?>
+
+                        <?php if ($activeApprovalModel !== null): ?>
+                            <div class="mt-md" style="border-left:4px solid var(--color-warning, #f59e0b);background:var(--bg-subtle, #f8fafc);border-radius:6px;padding:1rem;border-top:1px solid var(--border-color,#e2e8f0);border-right:1px solid var(--border-color,#e2e8f0);border-bottom:1px solid var(--border-color,#e2e8f0);">
+                                <div class="flex-between mb-sm" style="flex-wrap:wrap;gap:0.5rem;align-items:center;">
+                                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                                        <?= svg_icon('shield-check', ['class' => 'icon text-warning', 'style' => 'width:20px;height:20px;']) ?>
+                                        <strong style="font-size:0.95rem;">CAB-Freigabeprüfung (Change Advisory Board)</strong>
+                                        <span class="badge badge-warning">
+                                            Stufe <?= e($activeApprovalModel->stepNumber) ?>: <?= e($activeApprovalStep->name ?? 'CAB-Freigabe') ?>
+                                        </span>
+                                    </div>
+                                    <div class="text-muted" style="font-size:0.8rem;">
+                                        Zuständig: <strong><?= e($activeApprovalModel->approverName ?? ($activeApprovalModel->roleSlug === 'teamlead' ? 'Teamleitung / CAB' : 'Change Advisory Board (CAB)')) ?></strong>
+                                    </div>
+                                </div>
+
+                                <?php if ($canDecideActiveApproval): ?>
+                                    <p style="font-size:0.85rem;color:var(--text-muted);margin:0 0 0.75rem;">
+                                        Als berechtigtes Mitglied des CAB bzw. der Teamleitung können Sie diesen Change prüfen und freigeben oder mit Begründung ablehnen:
+                                    </p>
+                                    <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <input type="hidden" name="approval_id" value="<?= e($activeApprovalModel->id) ?>">
+                                        <div class="form-group mb-sm">
+                                            <label for="cab_approval_comment" style="font-size:0.8rem;font-weight:600;">Entscheidungskommentar / CAB-Protokollnotiz (optional bei Freigabe, empfohlen bei Ablehnung):</label>
+                                            <textarea id="cab_approval_comment" name="comment" rows="2" class="form-control form-control-sm" placeholder="z. B. Risiken und Rollback-Plan im CAB geprüft und freigegeben..."></textarea>
+                                        </div>
+                                        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                                            <button type="submit" name="decision" value="approved" class="btn btn-sm btn-success" style="background:#16a34a;color:#fff;border:none;">
+                                                <?= svg_icon('check', ['class' => 'icon']) ?> Change genehmigen (CAB-Freigabe erteilen)
+                                            </button>
+                                            <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">
+                                                <?= svg_icon('x', ['class' => 'icon']) ?> Change ablehnen
+                                            </button>
+                                        </div>
+                                    </form>
+                                <?php else: ?>
+                                    <div class="alert alert-warning" style="margin:0;font-size:0.85rem;display:flex;align-items:center;gap:0.5rem;">
+                                        <?= svg_icon('clock', ['class' => 'icon text-warning']) ?>
+                                        <span>Dieser Change befindet sich in der regulären Freigabeprüfung. Die Genehmigung obliegt dem Change Advisory Board (CAB) bzw. der Teamleitung.</span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+
                         <?php if ($canImplementChange && !in_array($changeDetail->changePhase, [\App\Enums\ChangePhase::COMPLETED, \App\Enums\ChangePhase::REJECTED, \App\Enums\ChangePhase::CANCELLED], true)): ?>
                             <form method="post" action="/tickets/<?= e($ticket->id) ?>/change-phase" class="mt-md" style="background:var(--bg-subtle,#f8fafc);padding:0.85rem 1rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -352,8 +438,8 @@ if ($catalogItem !== null) {
                                         <label for="target_phase" style="font-size:0.82rem;">Nächste Phase *</label>
                                         <select id="target_phase" name="target_phase" class="form-control form-control-sm" required>
                                             <?php if (in_array($changeDetail->changePhase, [\App\Enums\ChangePhase::SUBMITTED, \App\Enums\ChangePhase::CAB_REVIEW], true)): ?>
-                                                <option value="scheduled">Eingeplant (Scheduled)</option>
-                                                <option value="implementing">In Durchführung (Implementing)</option>
+                                                <option value="scheduled" <?= $activeApprovalModel !== null ? 'disabled' : '' ?>>Eingeplant (Scheduled)<?= $activeApprovalModel !== null ? ' – CAB-Freigabe ausstehend' : '' ?></option>
+                                                <option value="implementing" <?= $activeApprovalModel !== null ? 'disabled' : '' ?>>In Durchführung (Implementing)<?= $activeApprovalModel !== null ? ' – CAB-Freigabe ausstehend' : '' ?></option>
                                                 <option value="cancelled">Abbrechen</option>
                                             <?php elseif ($changeDetail->changePhase === \App\Enums\ChangePhase::SCHEDULED): ?>
                                                 <option value="implementing">Durchführung starten (Implementing)</option>
@@ -577,6 +663,8 @@ if ($catalogItem !== null) {
                                                 $canDecide = true;
                                             } elseif ($linkedAppr->approverId !== null && $linkedAppr->approverId === $currentUserId) {
                                                 $canDecide = true;
+                                            } elseif ($ticket->isChange() && in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) {
+                                                $canDecide = true;
                                             } elseif ($linkedAppr->roleSlug !== '' && ($currentUserRoleSlug === $linkedAppr->roleSlug || $currentRole->isStaff())) {
                                                 $canDecide = true;
                                             }
@@ -622,7 +710,7 @@ if ($catalogItem !== null) {
                                             <span class="badge <?= e($appr->status->badgeClass()) ?>"><?= e($appr->status->label()) ?></span>
                                         </div>
                                     </div>
-                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && ($currentRole->isAdmin() || $currentRole->isStaff() || ($appr->approverId && $appr->approverId === $currentUserId))): ?>
+                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && ($currentRole->isAdmin() || $currentRole->isStaff() || ($ticket->isChange() && in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) || ($appr->approverId && $appr->approverId === $currentUserId) || ($appr->roleSlug && $appr->roleSlug === $currentUserRoleSlug))): ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.75rem;display:flex;gap:0.5rem;align-items:flex-end;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">

@@ -707,7 +707,19 @@ final class ApprovalWorkflowService
         }
 
         $isAssignedApprover = ($approval->approverId !== null && $approval->approverId === $dto->userId);
-        if ($dto->userRoleSlug !== 'admin' && $dto->userRoleSlug !== $approval->roleSlug && !$isAssignedApprover) {
+        $isAuthorizedRole   = ($dto->userRoleSlug === $approval->roleSlug);
+
+        // Bei Changes dürfen sowohl approver (CAB) als auch teamlead (Change Manager) und admin freigeben
+        if (!$isAuthorizedRole && in_array($dto->userRoleSlug, ['approver', 'teamlead', 'admin'], true)) {
+            try {
+                $t = $this->ticketRepository->findById($approval->ticketId);
+                if ($t !== null && $t->isChange()) {
+                    $isAuthorizedRole = true;
+                }
+            } catch (Throwable) {}
+        }
+
+        if ($dto->userRoleSlug !== 'admin' && !$isAuthorizedRole && !$isAssignedApprover) {
             throw new AuthorizationException(
                 "Sie besitzen nicht die erforderliche Rolle ({$approval->roleSlug}) für diese Freigabe."
             );
