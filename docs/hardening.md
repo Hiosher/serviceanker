@@ -62,7 +62,7 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `disable_functions` = `exec, passthru, shell_exec, system, proc_open, popen, pcntl_exec, show_source, highlight_file, dl` | Kein Shell-Zugriff bei Code-Injection |
 | `open_basedir = /var/www/html:/tmp:/usr/local/lib/php` | Dateizugriffe auf die Anwendung beschränkt |
 | `session.use_strict_mode`, `use_only_cookies`, `use_trans_sid=0` | Kein Session-Fixation über URL/fremde IDs |
-| `session.cookie_httponly`, `cookie_samesite=Strict`, `sid_length=48` | Cookie-Schutz, starke Session-IDs |
+| `session.cookie_httponly`, `cookie_samesite=Strict` | Cookie-Schutz, strikte Session-Sicherheit |
 | `max_execution_time=30`, `max_input_time=30`, `max_input_vars=2000`, `memory_limit=256M`, `max_file_uploads=10` | Ressourcenlimits |
 | `zend.assertions = -1` | Keine Assertions in Produktion |
 
