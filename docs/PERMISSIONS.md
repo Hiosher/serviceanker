@@ -430,14 +430,14 @@ Steuert das IT-Vertragsmanagement und die Software-Lizenz-Compliance (`F-035`, S
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
 | **`contract.view`** | Verträge und zugehörige Assets/Lizenzen einsehen | Erlaubt den Lesezugriff auf das Vertragsregister (`GET /contracts`), die Vertragsdetails (`GET /contracts/{id}`), verknüpfte CMDB-Assets (`contract_asset_links`), zugeordnete Software-Lizenzen sowie Kündigungs- und Verlängerungsfristen. | `agent`, `teamlead`, `revisor`, `admin` |
-| **`contract.create`** | Neue Verträge anlegen | Erlaubt das Erfassen neuer Verträge (Wartungs-, Leasing-, SaaS-, Rahmen- oder Supportverträge) über `GET /contracts/create` und `POST /contracts` inkl. Kostenstellen, Kündigungsfristen und automatischer Verlängerung. | `teamlead`, `admin` |
-| **`contract.edit`** | Bestehende Verträge bearbeiten und verknüpfen | Erlaubt das Ändern von Vertragsstammdaten (`POST /contracts/{id}`), das Verknüpfen oder Trennen von CMDB-Configuration-Items (`POST /contracts/{id}/link-asset`) sowie das Aktualisieren des Vertragsstatus (`active`, `terminating`, `expired`, `cancelled`). | `teamlead`, `admin` |
+| **`contract.create`** | Neue Verträge anlegen | Erlaubt das Erfassen neuer Verträge (Wartungs-, Leasing-, SaaS-, Rahmen- oder Supportverträge) über `GET /contracts/create` und `POST /contracts` inkl. Kostenstellen, Kündigungsfristen und automatischer Verlängerung. | `agent`, `teamlead`, `admin` |
+| **`contract.edit`** | Bestehende Verträge bearbeiten und verknüpfen | Erlaubt das Ändern von Vertragsstammdaten (`POST /contracts/{id}`), das Verknüpfen oder Trennen von CMDB-Configuration-Items (`POST /contracts/{id}/link-asset`) sowie das Aktualisieren des Vertragsstatus (`active`, `terminating`, `expired`, `cancelled`). | `agent`, `teamlead`, `admin` |
 | **`contract.delete`** | Verträge löschen | Revisionsgeschützte Berechtigung (`POST /contracts/{id}/delete`): Erlaubt das Löschen von Verträgen (sofern keine aktiven Lizenzen blockieren) unter vollständiger Protokollierung im Audit-Log. | `admin` |
 | **`contract.manage`** | Vollständige Vertragsverwaltung | Übergeordnete Fachbereichs- und Prozess-Owner-Berechtigung für das IT-Vertragsmanagement zur uneingeschränkten Verwaltung aller Vertragstypen, Fristen und Benachrichtigungsschwellen. | `teamlead`, `admin` |
 | **`license.view`** | Lizenzpools und Compliance-Dashboard einsehen | Erlaubt die Einsicht in das Lizenz- und Compliance-Dashboard (`GET /licenses`), Lizenzpool-Details (`GET /licenses/{id}`), den Soll-Ist-Abgleich (Über-/Unterlizenzierung) und Zuweisungshistorien. | `agent`, `teamlead`, `revisor`, `admin` |
 | **`license.assign`** | Lizenzen an Benutzer oder CIs zuweisen oder entziehen | Erlaubt das Zuweisen von Software-Lizenz-Seats an konkrete Mitarbeiter (`users`) oder CMDB-Geräte (`configuration_items`) sowie das Freigeben zugewiesener Lizenzen (`POST /licenses/{id}/assign`, `POST /licenses/{id}/unassign`). | `teamlead`, `admin` |
 | **`license.manage`** | Lizenzpools anlegen, bearbeiten und verwalten | Erlaubt das Anlegen neuer Lizenzpools (`POST /licenses`), die Pflege von Lizenzmodellen (Named User, Device, Per Core, Enterprise), Gesamtmengen, Ablaufdaten und Verknüpfungen zu Wartungsverträgen. | `teamlead`, `admin` |
-| **`asset.dispose`** | DIN 66399 Entsorgungsnachweis erfassen und Assets ausmustern | Revisionspflichtige Berechtigung für ITAM/CMDB: Erlaubt das formelle Ausmustern von Hardware-Assets (`POST /cmdb/{id}/dispose`) unter Erfassung eines zertifizierten Entsorgungsnachweises (DIN 66399 Schutzklasse & Sicherheitsstufe H-5, Entsorgungsfachbetrieb, Zertifikatsnummer). | `teamlead`, `admin` |
+| **`asset.dispose`** | DIN 66399 Entsorgungsnachweis erfassen und Assets ausmustern | Revisionspflichtige Berechtigung für ITAM/CMDB: Erlaubt das formelle Ausmustern von Hardware-Assets (`POST /cmdb/{id}/dispose`) unter Erfassung eines zertifizierten Entsorgungsnachweises (DIN 66399 Schutzklasse & Sicherheitsstufe H-5, Entsorgungsfachbetrieb, Zertifikatsnummer). | `agent`, `teamlead`, `admin` |
 
 ---
 
@@ -456,7 +456,7 @@ Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelief
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | 1 | `admin.database.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 2 | `approval.decide` | `approval` | – | – | – | ✅ | – | – | ✅ |
-| 3 | `asset.dispose` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
+| 3 | `asset.dispose` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 4 | `audit.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
 | 5 | `audit.view_ip` | `audit` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
 | 6 | `auth_security.manage` | `auth_security` | – | – | – | – | – | – | ✅ |
@@ -472,9 +472,9 @@ Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelief
 | 16 | `cmdb.api_ingest` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
 | 17 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 18 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
-| 19 | `contract.create` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
+| 19 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 20 | `contract.delete` | `contract_and_license_management` | – | – | – | – | – | – | ✅ |
-| 21 | `contract.edit` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
+| 21 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 22 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
 | 23 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
 | 24 | `csat.manage` | `admin` | – | – | – | – | – | – | ✅ |

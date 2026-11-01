@@ -124,13 +124,13 @@ WHERE r.`slug` = 'teamlead' AND p.`slug` IN (
     'license.view', 'license.assign', 'license.manage', 'asset.dispose'
 );
 
--- Agent: Lesezugriff auf Verträge und Lizenzen
+-- Agent: Verträge ansehen, anlegen & bearbeiten (CIs verknüpfen), Lizenzen einsehen, Assets ausmustern
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
 SELECT r.`id`, p.`id`
 FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'agent' AND p.`slug` IN (
-    'contract.view', 'license.view'
+    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose'
 );
 
 -- Revisor: Revisionssicherer Lesezugriff

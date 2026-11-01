@@ -129,7 +129,7 @@ SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
 WHERE r."slug" = 'agent' AND p."slug" IN (
-    'contract.view', 'license.view'
+    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose'
 )
 ON CONFLICT DO NOTHING;
 

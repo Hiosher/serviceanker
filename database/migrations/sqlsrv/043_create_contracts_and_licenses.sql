@@ -178,7 +178,7 @@ SELECT r.[id], p.[id]
 FROM [roles] r
 CROSS JOIN [permissions] p
 WHERE r.[slug] = 'agent' AND p.[slug] IN (
-    'contract.view', 'license.view'
+    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose'
 )
 AND NOT EXISTS (
     SELECT 1 FROM [role_permissions] rp WHERE rp.[role_id] = r.[id] AND rp.[permission_id] = p.[id]

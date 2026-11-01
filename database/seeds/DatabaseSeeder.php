@@ -244,7 +244,7 @@ final class DatabaseSeeder
                     'kb.view', 'kb.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
                     'irm.fulfillment.process', 'irm.catalog.request',
-                    'contract.view', 'license.view', 'user.self_mfa',
+                    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose', 'user.self_mfa',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
                 ],
                 'teamlead' => [

@@ -24,6 +24,11 @@ class AuditLogRepository
         $this->utc = new DateTimeZone('UTC');
     }
 
+    public function record(RecordAuditLogDto $dto): int
+    {
+        return $this->insert($dto, new DateTimeImmutable('now', $this->utc));
+    }
+
     public function insert(RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int
     {
         $actorUserId = ($dto->actorUserId !== null && $dto->actorUserId > 0) ? $dto->actorUserId : null;
