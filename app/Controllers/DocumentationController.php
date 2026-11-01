@@ -350,7 +350,7 @@ final class DocumentationController
     private function filterUserManualByEnabledModules(string $markdown): string
     {
         $moduleFilters = [
-            \App\Enums\SystemModule::CHANGE_MANAGEMENT => [
+            \App\Enums\SystemModule::CHANGE_MANAGEMENT->value => [
                 'headers' => [
                     '## 5. Enterprise Change Management (ECM)',
                     '### 4.2 Change Advisory Board (CAB): Änderungen freigeben',
@@ -360,7 +360,7 @@ final class DocumentationController
                     '/^[ \t]*- \[4\.2.*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::PROBLEM_MANAGEMENT => [
+            \App\Enums\SystemModule::PROBLEM_MANAGEMENT->value => [
                 'headers' => [
                     '## 6. Problem Management & Ursachenanalyse (RCA / KEDB)',
                 ],
@@ -368,7 +368,7 @@ final class DocumentationController
                     '/^[ \t]*- \[6\..*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::MAJOR_INCIDENTS => [
+            \App\Enums\SystemModule::MAJOR_INCIDENTS->value => [
                 'headers' => [
                     '## 7. Major Incident Management (MIM) & Live-War-Room (F-033)',
                 ],
@@ -376,7 +376,7 @@ final class DocumentationController
                     '/^[ \t]*- \[7\..*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::CANNED_RESPONSES_MACROS => [
+            \App\Enums\SystemModule::CANNED_RESPONSES_MACROS->value => [
                 'headers' => [
                     '### 7.5 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung (F-032)',
                 ],
@@ -384,7 +384,7 @@ final class DocumentationController
                     '/^[ \t]*- \[7\.5.*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::CMDB => [
+            \App\Enums\SystemModule::CMDB->value => [
                 'headers' => [
                     '## 8. CMDB & Asset-Verwaltung im Alltag',
                 ],
@@ -392,7 +392,7 @@ final class DocumentationController
                     '/^[ \t]*- \[8\..*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT => [
+            \App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT->value => [
                 'headers' => [
                     '## 10.3 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)',
                 ],
@@ -400,7 +400,7 @@ final class DocumentationController
                     '/^[ \t]*- \[10\.3.*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::IRM => [
+            \App\Enums\SystemModule::IRM->value => [
                 'headers' => [
                     '### 2.10 Neue Berechtigungen beantragen (IRM)',
                     '### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)',
@@ -410,7 +410,7 @@ final class DocumentationController
                     '/^[ \t]*- \[4\.3.*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::STATUS_PAGE => [
+            \App\Enums\SystemModule::STATUS_PAGE->value => [
                 'headers' => [
                     '### 2.9 Statusseite bei Systemstörungen prüfen',
                 ],
@@ -418,7 +418,7 @@ final class DocumentationController
                     '/^[ \t]*- \[2\.9.*?\n/m',
                 ],
             ],
-            \App\Enums\SystemModule::REPORTING_CSAT => [
+            \App\Enums\SystemModule::REPORTING_CSAT->value => [
                 'headers' => [
                     '### 2.7 Zufriedenheitsbewertung abgeben (CSAT)',
                 ],
@@ -429,31 +429,29 @@ final class DocumentationController
         ];
 
         foreach ($moduleFilters as $module => $config) {
-            if (is_module_enabled($module)) {
-                continue;
-            }
-
-            // Inhaltsverzeichniszeilen entfernen
-            foreach ($config['toc'] as $tocPattern) {
-                $markdown = preg_replace($tocPattern, '', $markdown) ?? $markdown;
-            }
-
-            // Fließtext-Abschnitte entfernen
-            foreach ($config['headers'] as $header) {
-                $pos = strpos($markdown, $header);
-                if ($pos === false) {
-                    continue;
+            if (\function_exists('is_module_enabled') && !\is_module_enabled($module)) {
+                // Inhaltsverzeichniszeilen entfernen
+                foreach ($config['toc'] as $tocPattern) {
+                    $markdown = preg_replace($tocPattern, '', $markdown) ?? $markdown;
                 }
 
-                $level = strspn($header, '#');
-                $nextHeaderPattern = $level <= 2
-                    ? "/\n## [0-9]/"
-                    : "/\n### [0-9]|\n## [0-9]/";
+                // Fließtext-Abschnitte entfernen
+                foreach ($config['headers'] as $header) {
+                    $pos = strpos($markdown, $header);
+                    if ($pos === false) {
+                        continue;
+                    }
 
-                $matched = preg_match($nextHeaderPattern, $markdown, $matches, PREG_OFFSET_CAPTURE, $pos + strlen($header));
-                $end = $matched ? $matches[0][1] : strlen($markdown);
+                    $level = strspn($header, '#');
+                    $nextHeaderPattern = $level <= 2
+                        ? "/\n## [0-9]/"
+                        : "/\n### [0-9]|\n## [0-9]/";
 
-                $markdown = substr($markdown, 0, $pos) . substr($markdown, $end);
+                    $matched = preg_match($nextHeaderPattern, $markdown, $matches, PREG_OFFSET_CAPTURE, $pos + strlen($header));
+                    $end = $matched ? $matches[0][1] : strlen($markdown);
+
+                    $markdown = substr($markdown, 0, $pos) . substr($markdown, $end);
+                }
             }
         }
 

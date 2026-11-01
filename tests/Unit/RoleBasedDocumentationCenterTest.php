@@ -10,6 +10,7 @@ use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 Autoloader::register(dirname(__DIR__, 2));
+require_once dirname(__DIR__, 2) . '/app/Core/View.php';
 
 /**
  * F-037: Unit-Test für das einheitliche, rollenbasierte Dokumentations-Center
@@ -34,6 +35,7 @@ final class RoleBasedDocumentationCenterTest
         $this->testMarkdownHelperPreservesAnchorsAndExternalLinks();
         $this->testKnowledgeBaseViewLinksToDocumentationCenter();
         $this->testSidebarFooterContainsDocumentationLink();
+        $this->testFilterUserManualByEnabledModules();
 
         echo "[OK] RoleBasedDocumentationCenterTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -181,6 +183,27 @@ final class RoleBasedDocumentationCenterTest
         $sidebarView = (string) file_get_contents($this->rootDir . '/views/partials/sidebar.php');
         if (!str_contains($sidebarView, 'sidebar-footer-link') || !str_contains($sidebarView, 'href="/documentation"')) {
             throw new RuntimeException("views/partials/sidebar.php fehlt der Footer-Link auf /documentation.");
+        }
+        $this->assertions += 2;
+    }
+
+    private function testFilterUserManualByEnabledModules(): void
+    {
+        $userDocPath = $this->rootDir . '/docs/USER_MANUAL.md';
+        if (!file_exists($userDocPath)) {
+            throw new RuntimeException("docs/USER_MANUAL.md existiert nicht.");
+        }
+
+        $rawMarkdown = (string) file_get_contents($userDocPath);
+        $ref = new \ReflectionClass(DocumentationController::class);
+        $method = $ref->getMethod('filterUserManualByEnabledModules');
+        $method->setAccessible(true);
+
+        $controller = $ref->newInstanceWithoutConstructor();
+        $filtered = (string) $method->invoke($controller, $rawMarkdown);
+
+        if (empty($filtered) || strlen($filtered) < 1000) {
+            throw new RuntimeException("filterUserManualByEnabledModules hat leeren oder unvollständigen Inhalt zurückgegeben.");
         }
         $this->assertions += 2;
     }
