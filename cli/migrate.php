@@ -58,31 +58,15 @@ if ($driver === 'mariadb') {
     $driver = 'mysql';
 }
 
-$host       = (string) \App\Core\Env::get('DB_HOST', '127.0.0.1');
-$port       = \App\Core\Env::get('DB_PORT');
-$db         = (string) \App\Core\Env::get('DB_DATABASE', 'serviceanker');
-$user       = (string) \App\Core\Env::get('DB_USERNAME', 'serviceanker_user');
-$pass       = (string) \App\Core\Env::get('DB_PASSWORD', 'secret_password');
-$socket     = \App\Core\Env::get('DB_SOCKET');
-$trustCert  = \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true');
-$encrypt    = \App\Core\Env::get('DB_ENCRYPT', 'true');
-$sslMode    = \App\Core\Env::get('DB_SSL_MODE', 'prefer');
-
-$dbConfig = [
-    'driver'                   => $driver,
-    'host'                     => $host,
-    'port'                     => $port,
-    'database'                 => $db,
-    'username'                 => $user,
-    'password'                 => $pass,
-    'socket'                   => $socket,
-    'trust_server_certificate' => $trustCert,
-    'encrypt'                  => $encrypt,
-    'ssl_mode'                 => $sslMode,
-];
+$dbConfig = \App\Core\Database::getMigrationConfig($driver);
+$host     = (string) ($dbConfig['host'] ?? '127.0.0.1');
+$port     = $dbConfig['port'] ?? null;
+$db       = (string) ($dbConfig['database'] ?? 'serviceanker');
+$user     = (string) ($dbConfig['username'] ?? 'serviceanker_user');
+$isMigrationUser = !empty(\App\Core\Env::get('DB_MIGRATION_USERNAME'));
 
 try {
-    $pdo = \App\Core\Database::createConnection($dbConfig);
+    $pdo = \App\Core\Database::getMigrationConnection($dbConfig);
 } catch (Throwable $e) {
     fwrite(STDERR, "❌ Datenbankverbindung fehlgeschlagen ({$driver}): " . $e->getMessage() . PHP_EOL);
     if (!$envFound) {
@@ -93,7 +77,7 @@ try {
         fwrite(STDERR, "   DB_HOST:     {$host}" . PHP_EOL);
         fwrite(STDERR, "   DB_PORT:     " . ($port !== null ? $port : '(Standard)') . PHP_EOL);
         fwrite(STDERR, "   DB_DATABASE: {$db}" . PHP_EOL);
-        fwrite(STDERR, "   DB_USERNAME: {$user}" . PHP_EOL);
+        fwrite(STDERR, "   DB_USERNAME: {$user}" . ($isMigrationUser ? ' (Migrations-User / DDL)' : ' (Standard-User)') . PHP_EOL);
     }
     exit(1);
 }

@@ -1,6 +1,6 @@
 # [F-030] Datenbank-Privilegien-Trennung & RDBMS-seitige Härtung des Audit-Trails (Principle of Least Privilege)
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Information Security Management, Continual Improvement, Service Design
 * **Verwandte Features:** F-016 (Externe Unternehmens-Datenbanken & Live-Migrationsassistent), F-020 (Nativer Bare-Metal- & Setup-Assistent), M1 (Core, RBAC & Audit-Trail)
 
@@ -223,11 +223,18 @@ Die Datenbank-Zugangsdaten dürfen **nicht** in den Systemeinstellungen (Datenba
 
 ## 5. Tooling & CLI-Generatoren
 
-* **Neues CLI-Hilfsskript `bin/generate_db_grants.php`:**
+* **Neues CLI-Hilfsskript `bin/generate_db_grants.php` (`cli/generate_db_grants.php`):**
   Erlaubt es Administratoren, passende Grant-Statements auf der Konsole auszugeben:
   ```bash
   php bin/generate_db_grants.php --driver=mysql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
   ```
+* **Geführter WebGUI-Assistent (`/admin/settings?tab=database`):**
+  * Umschaltung & Vorschau der drei Rollenmodell-Stufen:
+    * a) Nur DDL-User (Single-User Legacy)
+    * b) mit Runtime-User (2-User Least Privilege mit Append-Only Schutz für `audit_logs`)
+    * c) mit Runtime-User + Audit-User (3-User Compliance mit separatem SIEM-User)
+  * Integrierter SQL- & `.env`-Generator (Download als `.sql`, Clipboard-Kopierer)
+  * Live-Rechte-Diagnosetest (`POST /api/admin/database/verify-hardening`) zur Verifikation der RDBMS-Härtung.
 * **Dokumentations-Härtung:**
   Aufnahme des Leitfadens in [`docs/hardening.md`](../hardening.md) und Verweis im Bare-Metal-Installer (`setup_baremetal.php`).
 
@@ -235,11 +242,11 @@ Die Datenbank-Zugangsdaten dürfen **nicht** in den Systemeinstellungen (Datenba
 
 ## 6. Abnahmekriterien & Testfälle
 
-- [ ] **Rückwärtskompatibilität:** Bleiben `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` leer, laufen `bin/migrate.php` und die Applikation unverändert über `DB_USERNAME`.
-- [ ] **DDL-Isolation:** Wenn `DB_MIGRATION_*` gesetzt ist, führt `bin/migrate.php` Migrationen über den Migrations-User aus.
-- [ ] **Runtime Least-Privilege:** Ein versuchtes `CREATE TABLE` oder `ALTER TABLE` über die normale Applikationsverbindung schlägt mit einem DB-Berechtigungsfehler fehl.
-- [ ] **Audit-Trail Unveränderbarkeit:**
+- [x] **Rückwärtskompatibilität:** Bleiben `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` leer, laufen `bin/migrate.php` und die Applikation unverändert über `DB_USERNAME`.
+- [x] **DDL-Isolation:** Wenn `DB_MIGRATION_*` gesetzt ist, führt `bin/migrate.php` Migrationen über den Migrations-User aus.
+- [x] **Runtime Least-Privilege:** Ein versuchtes `CREATE TABLE` oder `ALTER TABLE` über die normale Applikationsverbindung schlägt mit einem DB-Berechtigungsfehler fehl.
+- [x] **Audit-Trail Unveränderbarkeit:**
   - `INSERT` auf `audit_logs` funktioniert im regulären Betrieb atomar und fehlerfrei.
   - Ein versuchtes `UPDATE audit_logs SET ...` oder `DELETE FROM audit_logs WHERE ...` über den Runtime-User bricht mit `Access denied / Permission denied` ab.
-- [ ] **Multi-RDBMS-Kompatibilität:** Berechtigungsvorlagen und Dokumentation liegen für MySQL/MariaDB, PostgreSQL und MS SQL Server vor.
-- [ ] **Dokumentations-Synchronisation:** Handbücher (`docs/hardening.md`, `docs/TECHNICAL_DOCUMENTATION.md`) und Roadmap sind aktualisiert; `php bin/verify_docs.php` schließt mit Exit-Code 0 ab.
+- [x] **Multi-RDBMS-Kompatibilität:** Berechtigungsvorlagen und Dokumentation liegen für MySQL/MariaDB, PostgreSQL und MS SQL Server vor.
+- [x] **Dokumentations-Synchronisation:** Handbücher (`docs/hardening.md`, `docs/TECHNICAL_DOCUMENTATION.md`) und Roadmap sind aktualisiert; `php bin/verify_docs.php` schließt mit Exit-Code 0 ab.

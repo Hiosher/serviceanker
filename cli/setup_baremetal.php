@@ -255,4 +255,8 @@ echo "   sudo systemctl reload nginx" . PHP_EOL . PHP_EOL;
 echo "C. Hintergrund-Worker (Systemd):" . PHP_EOL;
 echo "   sudo cp {$baseDir}/storage/install/serviceanker-worker.service /etc/systemd/system/" . PHP_EOL;
 echo "   sudo systemctl daemon-reload && sudo systemctl enable --now serviceanker-worker.service" . PHP_EOL . PHP_EOL;
+echo "D. RDBMS-Sicherheit & Privilegientrennung (Least Privilege & Audit-Härtung gemäß F-030):" . PHP_EOL;
+echo "   Zur Erzeugung gehärteter SQL-Grant-Skripte für Ihr RDBMS ({$driver}):" . PHP_EOL;
+echo "   php bin/generate_db_grants.php --driver={$driver} --db={$dbName} --app-user={$dbUser}" . PHP_EOL;
+echo "   Siehe docs/hardening.md für Details zur Datenbank-Privilegientrennung." . PHP_EOL . PHP_EOL;
 exit(0);

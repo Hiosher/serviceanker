@@ -118,9 +118,62 @@ Voraussetzung ist Docker Compose ab Version 2.24 (wegen `!override` und `!reset`
 
 ---
 
-## 5. Betrieb & Checkliste
+---
+
+## 5. RDBMS-Härtung, Privilegientrennung & Audit-Trail-Schutz (F-030)
+
+Zur Einhaltung von BSI IT-Grundschutz, CIS Database Benchmarks und ISO/IEC 27001 unterstützt ServiceAnker ein striktes **3-User-Rollenmodell** auf Datenbankebene nach dem **Principle of Least Privilege**:
+
+| Rolle / Benutzer | Zweck & Berechtigungsebene | Typische Credentials in `.env` |
+|---|---|---|
+| **1. Migration-User** (`serviceanker_migrator`) | Volle DDL- & DML-Rechte (`ALL PRIVILEGES` bzw. `db_owner`). Wird exklusiv von `bin/migrate.php` zur Schema-Erstellung und -Aktualisierung genutzt. | `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD` |
+| **2. Runtime- / App-User** (`serviceanker_app`) | Minimale DML-Rechte (`SELECT, INSERT, UPDATE, DELETE`) für Web-Applikation und Hintergrund-Worker. **DDL-Rechte sind vollständig entzogen.** Auf der Tabelle `audit_logs` sind jegliches `UPDATE`, `DELETE`, `DROP` und `TRUNCATE` RDBMS-seitig untersagt (**Append-Only**). | `DB_USERNAME`, `DB_PASSWORD` |
+| **3. Auditor- / Revisor-User** (`serviceanker_auditor`) | Reiner Lesezugriff (`SELECT`) auf `audit_logs` für externe Auditoren, Compliance-Beauftragte und SIEM-Kopplungen. | `DB_AUDIT_READONLY_USERNAME`, `DB_AUDIT_READONLY_PASSWORD` |
+
+### 5.1 Erhalt der Transaktions-Atomarität (ACID)
+Damit Fachänderungen (z. B. Statuswechsel eines Tickets) und der zugehörige Eintrag in `audit_logs` in derselben Datenbanktransaktion (`$pdo->beginTransaction()`) festgeschrieben werden können, schreibt der Runtime-User beide Tabellen über dieselbe Datenbankverbindung. Durch den RDBMS-seitigen Entzug von Modifikations- und Löschrechten auf `audit_logs` ist das Revisions-Log dennoch manipulationssicher geschützt.
+
+### 5.2 Automatischer SQL-Grant-Generator (`bin/generate_db_grants.php`)
+Vorgefertigte Berechtigungsskripte für MySQL/MariaDB, PostgreSQL und MS SQL Server können über die CLI generiert werden:
+
+```bash
+# MySQL / MariaDB (Standard)
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator
+
+# PostgreSQL
+php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator
+
+# Microsoft SQL Server
+php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator
+
+# Ausgabe direkt in Datei schreiben
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --output=/tmp/db_grants.sql
+```
+
+### 5.3 Konfiguration in `.env`
+Werden `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` nicht gesetzt, greift `bin/migrate.php` transparent auf `DB_USERNAME` zurück (volle Rückwärtskompatibilität):
+
+```dotenv
+# Runtime-User (Least Privilege)
+DB_USERNAME=serviceanker_app
+DB_PASSWORD=StarkesAppPasswort123!
+
+# Dedizierter Migrations-User (DDL)
+DB_MIGRATION_USERNAME=serviceanker_migrator
+DB_MIGRATION_PASSWORD=StarkesMigratorPasswort123!
+
+# Optionaler Read-Only Revisor-User
+DB_AUDIT_READONLY_USERNAME=serviceanker_auditor
+DB_AUDIT_READONLY_PASSWORD=StarkesAuditorPasswort123!
+```
+
+---
+
+## 6. Betrieb & Checkliste
 
 - [ ] `.env` mit eigenen, starken Werten für `DB_PASSWORD`, `DB_ROOT_PASSWORD` und `APP_KEY` (`openssl rand -hex 32`) anlegen. Die Werte aus `.env.example` sind nur Platzhalter.
+- [ ] RDBMS-Privilegientrennung (F-030) über `php bin/generate_db_grants.php` generieren und in der Datenbank ausführen.
+- [ ] `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` in `.env` hinterlegen und `bin/migrate.php` testen.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `DISPLAY_ERRORS=Off`, `COMPOSE_PROFILES` leer.
 - [ ] Reverse Proxy (Traefik, Caddy oder nginx) mit TLS vorschalten und `X-Forwarded-Proto` setzen. `APP_URL=https://…` setzen, damit das `secure`-Cookie-Flag greift.
 - [ ] HTTPS-Erzwingung und HSTS in den Systemeinstellungen aktivieren, sobald TLS stabil läuft.
@@ -143,7 +196,7 @@ docker compose exec app whoami   # erwartet: www-data
 
 ---
 
-## 6. Offene Punkte & Roadmap
+## 7. Offene Punkte & Roadmap
 
 - **Strikte CSP ohne `'unsafe-inline'`:** Umbau der Views mit Inline-Handlern (`onclick`) und Inline-Styles auf modulare JS-Event-Listener oder Nonce-basierte CSP (`<script nonce="...">`). Aufgrund der View-Menge als separates Refaktorisierungs-Projekt eingeplant.
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.

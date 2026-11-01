@@ -421,6 +421,9 @@ $router->post('/api/admin/database/transfer-chunk', [\App\Controllers\Api\Databa
 $router->post('/api/admin/database/finalize', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'finalize'], [AuthMiddleware::class, 'can:admin.database.manage']);
 $router->post('/api/admin/database/cancel', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'cancel'], [AuthMiddleware::class, 'can:admin.database.manage']);
 $router->get('/api/admin/database/status', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'status'], [AuthMiddleware::class, 'can:admin.database.manage']);
+// F-030: RDBMS-Privilegientrennung, Rollenmodell-Assistent & Audit-Härtungsprüfung
+$router->post('/api/admin/database/generate-grants', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'generateGrants'], [AuthMiddleware::class, 'can:admin.database.manage']);
+$router->post('/api/admin/database/verify-hardening', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'verifyHardening'], [AuthMiddleware::class, 'can:admin.database.manage']);
 
 // ============================================================================
 // Feature 014: Identity & Rights Management (IRM / IGA)

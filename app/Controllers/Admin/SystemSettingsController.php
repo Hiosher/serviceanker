@@ -20,6 +20,7 @@ use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
 use App\Services\AuditLoggerService;
 use App\Services\CsatService;
+use App\Services\DatabaseGrantGeneratorService;
 use App\Services\MaintenanceModeService;
 use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
@@ -42,10 +43,12 @@ final class SystemSettingsController
         ?AuditLoggerService $auditLogger = null,
         ?ModuleManagementService $moduleService = null,
         ?TicketStateMachine $ticketStateMachine = null,
+        private ?DatabaseGrantGeneratorService $grantGeneratorService = null,
     ) {
-        $this->systemHealthService = $systemHealthService ?? new SystemHealthService();
-        $this->maintenanceService  = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
-        $this->moduleService       = $moduleService ?? new ModuleManagementService();
+        $this->systemHealthService   = $systemHealthService ?? new SystemHealthService();
+        $this->maintenanceService    = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
+        $this->moduleService         = $moduleService ?? new ModuleManagementService();
+        $this->grantGeneratorService = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
         if ($ticketStateMachine !== null) {
             $this->ticketStateMachine = $ticketStateMachine;
         } else {
@@ -153,6 +156,7 @@ final class SystemSettingsController
             'maintenanceStatus'           => $maintenanceStatus,
             'activeTab'                   => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
             'dbInfo'                      => $migrationService->getMaskedActiveDatabaseInfo(),
+            'dbHardening'                 => $this->grantGeneratorService->getHardeningStatus(),
             'techDocHtml'                 => $techDocHtml,
             'techDocSize'                 => $techDocSize,
             'docCatalog'                  => $docCatalog,

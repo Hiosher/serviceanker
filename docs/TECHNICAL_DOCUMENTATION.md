@@ -236,6 +236,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 * **Migrations-Tabelle:** `schema_migrations` speichert Version, Dateiname und Ausführungszeitpunkt.
 * **ETL-Tabellentransfer (`DatabaseMigrationService::TRANSFER_ORDER`):** Umfasst sämtliche Domänen-, Workflow-, KI-, Problem-, Major-Incident- und Makro-Tabellen in topologischer Fremdschlüssel-Reihenfolge.
 * **Concurrency Lock:** Ein atomarer Lock verhindert gleichzeitige Migrationen bei parallelem Container-Start.
+* **RDBMS Least-Privilege & Audit-Härtung (F-030):** `cli/migrate.php` (sowie der CLI-Wrapper `bin/migrate.php`) verbindet sich über `Database::getMigrationConnection()`. Sind `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` konfiguriert, werden DDL-Migrationen mit diesen dedizierten Rechten ausgeführt; andernfalls greift das System transparent auf `DB_USERNAME` zurück. Zur interaktiven Auswahl des Rollenmodells (Stufe a: Single-User, Stufe b: Least Privilege 2-User, Stufe c: Compliance 3-User) steht in den Systemeinstellungen (`/admin/settings?tab=database`) ein geführter WebGUI-Assistent mit Live-Diagnoseprüfung und automatischem SQL-/.env-Generator bereit (Endpunkte: `POST /api/admin/database/generate-grants`, `POST /api/admin/database/verify-hardening`). Für die Shell-Verwaltung dient `cli/generate_db_grants.php` (`bin/generate_db_grants.php`) zusammen mit dem `DatabaseGrantGeneratorService`.
 
 ### 5.3 Seeder (`cli/seed.php`, `cli/seed_irm.php`, `Database\Seeds\DatabaseSeeder`)
 * **Selektives Seeding:** Unterstützt zwei getrennte Betriebsmodi:
@@ -480,6 +481,7 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 | `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
 | `cli/setup_baremetal.php` | Einmalig / On-Demand | Nativer Bare-Metal-Setup-Assistent (Pre-Flight, DB-Init, VHost- & Systemd-Generatoren). |
 | `cli/generate_install_report.php` | Einmalig / On-Demand | Erstellt automatisierten, revisionssicheren Installations- und Statusbericht (Markdown & JSON). |
+| `cli/generate_db_grants.php` | Einmalig / On-Demand | Generiert RDBMS-spezifische Least-Privilege- & Audit-Hardening SQL-Grants (F-030). |
 
 ### 8.2 Prozesssicherheit & Schutzmechanismen
 * **Exklusives File-Locking (`flock`):** Jeder CLI-Worker sichert sich beim Start eine exklusive Sperrdatei (`storage/locks/cron_*.lock`). Läuft bereits eine Instanz, bricht der neue Prozess sofort ab.
@@ -549,6 +551,10 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **DB_USERNAME** | string | `serviceanker_user` | Datenbank-Benutzerkonto mit Rechten auf `DB_DATABASE`. |
 | **DB_PASSWORD** | string | `secret_password` | Passwort des Datenbank-Benutzers. |
 | **DB_ROOT_PASSWORD** | string | `root_secret` | Administrationspasswort (Root) für den MySQL-Container. |
+| **DB_MIGRATION_USERNAME** | string | *(leer)* | Optionaler Migrations-Benutzer mit DDL-Rechten für `bin/migrate.php` (Least Privilege gemäß F-030). |
+| **DB_MIGRATION_PASSWORD** | string | *(leer)* | Passwort für den Migrations-Benutzer. |
+| **DB_AUDIT_READONLY_USERNAME** | string | *(leer)* | Optionaler Revisor-Benutzer mit alleinigem Lesezugriff auf `audit_logs` (SIEM/Auditoren). |
+| **DB_AUDIT_READONLY_PASSWORD** | string | *(leer)* | Passwort für den Read-Only Audit-Benutzer. |
 | **DB_TRUST_SERVER_CERTIFICATE** | bool | `true` | Spezifisch für `sqlsrv`: Server-Zertifikatsvalidierung bei verschlüsselter TLS-Verbindung. |
 | **DB_ENCRYPT** | bool | `true` | Spezifisch für `sqlsrv`: Erzwingt TLS-Verschlüsselung der Datenbankverbindung. |
 | **DB_SSL_MODE** | string | `prefer` | Spezifisch für `pgsql`: SSL-Verbindungsmodus (`disable`, `prefer`, `require`, `verify-ca`, `verify-full`). |
@@ -593,6 +599,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `ContractService` | Lifecycle von IT-Verträgen, Fristenberechnung (Kündigungsvorwarnung 90/60/30 Tage), Asset-Verknüpfung | `ContractRepository`, `UserRepository`, `AuditLogRepository` |
 | `CsatService` | Customer Satisfaction Feedback-Loops mit kryptografischen Tokens | `CsatRepository`, `TicketFeedback` |
 | `CustomGroupService` | Zuweisungsgruppen innerhalb von Service-Centern (ESM) | `CustomGroupRepository`, `ServiceCenterGroup` |
+| `DatabaseGrantGeneratorService` | Generierung von RDBMS-Berechtigungsskripten für das 3-User-Rollenmodell (Principle of Least Privilege & Audit-Härtung, F-030) | MySQL, PostgreSQL, SQL Server Dialekte |
 | `DatabaseMigrationService` | Ausführung & Protokollierung von Multi-DB-Migrationen | `schema_migrations`, DDL-Dialekte |
 | `ExportService` | CSV- & JSON-Exporte mit Schutz vor Formula Injection | `ImportExportTemplateRepository` |
 | `GdprAnonymizerService` | BSI-/DSGVO-Pseudonymisierung geschlossener Altdaten | `UserRepository`, `TicketRepository` |

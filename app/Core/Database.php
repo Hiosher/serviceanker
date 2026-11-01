@@ -11,9 +11,32 @@ use Throwable;
 final class Database
 {
     private static ?PDO $instance = null;
+    private static ?PDO $migrationInstance = null;
+    private static ?PDO $auditReadOnlyInstance = null;
     private static ?string $activeDriver = null;
 
     private function __construct() {}
+
+    /**
+     * Gibt die Standardkonfiguration der Datenbank basierend auf Umgebungsvariablen zurück.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getDefaultConfig(): array
+    {
+        return [
+            'driver'                   => (string) Env::get('DB_DRIVER', 'mysql'),
+            'host'                     => (string) Env::get('DB_HOST', '127.0.0.1'),
+            'port'                     => Env::get('DB_PORT'),
+            'database'                 => (string) Env::get('DB_DATABASE', 'serviceanker'),
+            'username'                 => (string) Env::get('DB_USERNAME', 'serviceanker_user'),
+            'password'                 => (string) Env::get('DB_PASSWORD', 'secret_password'),
+            'socket'                   => Env::get('DB_SOCKET'),
+            'trust_server_certificate' => Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+            'encrypt'                  => Env::get('DB_ENCRYPT', 'true'),
+            'ssl_mode'                 => Env::get('DB_SSL_MODE', 'prefer'),
+        ];
+    }
 
     /**
      * Gibt die aktive Hauptverbindung zurück oder baut eine Ad-hoc-Verbindung mit benutzerdefinierter Konfiguration auf.
@@ -27,24 +50,120 @@ final class Database
         }
 
         if (self::$instance === null) {
-            $config = [
-                'driver'                   => (string) Env::get('DB_DRIVER', 'mysql'),
-                'host'                     => (string) Env::get('DB_HOST', '127.0.0.1'),
-                'port'                     => Env::get('DB_PORT'),
-                'database'                 => (string) Env::get('DB_DATABASE', 'serviceanker'),
-                'username'                 => (string) Env::get('DB_USERNAME', 'serviceanker_user'),
-                'password'                 => (string) Env::get('DB_PASSWORD', 'secret_password'),
-                'socket'                   => Env::get('DB_SOCKET'),
-                'trust_server_certificate' => Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true'),
-                'encrypt'                  => Env::get('DB_ENCRYPT', 'true'),
-                'ssl_mode'                 => Env::get('DB_SSL_MODE', 'prefer'),
-            ];
+            $config = self::getDefaultConfig();
 
             self::$instance = self::createConnection($config);
             self::$activeDriver = strtolower((string) ($config['driver'] ?? 'mysql'));
         }
 
         return self::$instance;
+    }
+
+    /**
+     * Ermittelt die Datenbankkonfiguration für Migrations- und DDL-Operationen.
+     * Greift auf DB_MIGRATION_USERNAME/PASSWORD zurück, falls konfiguriert;
+     * andernfalls auf die Standard-Zugangsdaten.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getMigrationConfig(?string $driverOverride = null): array
+    {
+        $config = self::getDefaultConfig();
+        if ($driverOverride !== null && $driverOverride !== '') {
+            $config['driver'] = $driverOverride;
+        }
+
+        $migrationUser = Env::get('DB_MIGRATION_USERNAME');
+        $migrationPass = Env::get('DB_MIGRATION_PASSWORD');
+
+        if (!empty($migrationUser) && $migrationPass !== null) {
+            $config['username'] = (string) $migrationUser;
+            $config['password'] = (string) $migrationPass;
+        }
+
+        return $config;
+    }
+
+    /**
+     * Gibt eine PDO-Verbindung mit Migrations-Berechtigungen (DDL) zurück.
+     * Greift auf DB_MIGRATION_USERNAME/PASSWORD zurück, falls konfiguriert;
+     * andernfalls transparent auf die Standard-Verbindung.
+     *
+     * @param array<string, mixed>|null $customConfig
+     */
+    public static function getMigrationConnection(?array $customConfig = null): PDO
+    {
+        if ($customConfig !== null) {
+            return self::createConnection($customConfig);
+        }
+
+        if (self::$migrationInstance !== null) {
+            return self::$migrationInstance;
+        }
+
+        $migrationUser = Env::get('DB_MIGRATION_USERNAME');
+        $migrationPass = Env::get('DB_MIGRATION_PASSWORD');
+
+        if (!empty($migrationUser) && $migrationPass !== null) {
+            $config = self::getDefaultConfig();
+            $config['username'] = (string) $migrationUser;
+            $config['password'] = (string) $migrationPass;
+            self::$migrationInstance = self::createConnection($config);
+            return self::$migrationInstance;
+        }
+
+        return self::getConnection();
+    }
+
+    /**
+     * Ermittelt die Datenbankkonfiguration für den optionalen Read-Only-Audit-Benutzer.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getAuditReadOnlyConfig(): array
+    {
+        $config = self::getDefaultConfig();
+
+        $auditUser = Env::get('DB_AUDIT_READONLY_USERNAME');
+        $auditPass = Env::get('DB_AUDIT_READONLY_PASSWORD');
+
+        if (!empty($auditUser) && $auditPass !== null) {
+            $config['username'] = (string) $auditUser;
+            $config['password'] = (string) $auditPass;
+        }
+
+        return $config;
+    }
+
+    /**
+     * Gibt eine PDO-Verbindung für den optionalen Read-Only-Audit-Zugriff zurück.
+     * Greift auf DB_AUDIT_READONLY_USERNAME/PASSWORD zurück, falls konfiguriert;
+     * andernfalls auf die Standard-Verbindung.
+     *
+     * @param array<string, mixed>|null $customConfig
+     */
+    public static function getAuditReadOnlyConnection(?array $customConfig = null): PDO
+    {
+        if ($customConfig !== null) {
+            return self::createConnection($customConfig);
+        }
+
+        if (self::$auditReadOnlyInstance !== null) {
+            return self::$auditReadOnlyInstance;
+        }
+
+        $auditUser = Env::get('DB_AUDIT_READONLY_USERNAME');
+        $auditPass = Env::get('DB_AUDIT_READONLY_PASSWORD');
+
+        if (!empty($auditUser) && $auditPass !== null) {
+            $config = self::getDefaultConfig();
+            $config['username'] = (string) $auditUser;
+            $config['password'] = (string) $auditPass;
+            self::$auditReadOnlyInstance = self::createConnection($config);
+            return self::$auditReadOnlyInstance;
+        }
+
+        return self::getConnection();
     }
 
     /**
@@ -245,11 +364,29 @@ final class Database
     }
 
     /**
-     * Setzt die aktive Singleton-Instanz zurück (z. B. nach Konfigurationsänderung oder in Tests).
+     * Setzt die aktive Migrations-Singleton-Instanz (z. B. in Tests).
+     */
+    public static function setMigrationInstance(?PDO $pdo): void
+    {
+        self::$migrationInstance = $pdo;
+    }
+
+    /**
+     * Setzt die aktive Audit-ReadOnly-Singleton-Instanz (z. B. in Tests).
+     */
+    public static function setAuditReadOnlyInstance(?PDO $pdo): void
+    {
+        self::$auditReadOnlyInstance = $pdo;
+    }
+
+    /**
+     * Setzt alle aktiven Singleton-Instanzen zurück (z. B. nach Konfigurationsänderung oder in Tests).
      */
     public static function resetInstance(): void
     {
         self::$instance = null;
+        self::$migrationInstance = null;
+        self::$auditReadOnlyInstance = null;
         self::$activeDriver = null;
     }
 }

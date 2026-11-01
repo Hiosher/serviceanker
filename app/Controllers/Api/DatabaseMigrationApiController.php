@@ -8,15 +8,19 @@ use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\DTOs\Database\GenerateDatabaseGrantsDto;
+use App\Services\DatabaseGrantGeneratorService;
 use App\Services\DatabaseMigrationService;
 use Throwable;
 
 final class DatabaseMigrationApiController
 {
     public function __construct(
-        private ?DatabaseMigrationService $migrationService = null
+        private ?DatabaseMigrationService $migrationService = null,
+        private ?DatabaseGrantGeneratorService $grantGeneratorService = null,
     ) {
-        $this->migrationService = $migrationService ?? new DatabaseMigrationService();
+        $this->migrationService      = $migrationService ?? new DatabaseMigrationService();
+        $this->grantGeneratorService = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
     }
 
     /**
@@ -135,6 +139,79 @@ final class DatabaseMigrationApiController
             'maintenance_info' => $this->migrationService->getMaintenanceDetails(),
             'transfer_tables'  => $this->migrationService->getTableTransferOrder(),
         ]);
+    }
+
+    /**
+     * Erzeugt RDBMS-Berechtigungsskripte und .env-Snippets für das gewählte Rollenmodell (F-030).
+     */
+    public function generateGrants(Request $request): never
+    {
+        $tier     = (string) $request->input('tier', 'b');
+        $driver   = (string) $request->input('driver', Database::getDriver());
+        $database = (string) $request->input('database', (string) Env::get('DB_DATABASE', 'serviceanker'));
+        $appUser  = (string) $request->input('app_user', (string) Env::get('DB_USERNAME', 'serviceanker_app'));
+        $appPass  = (string) $request->input('app_pass', '');
+        $migUser  = (string) $request->input('migrator_user', (string) (Env::get('DB_MIGRATION_USERNAME') ?: 'serviceanker_migrator'));
+        $migPass  = (string) $request->input('migrator_pass', '');
+        $audUser  = (string) $request->input('auditor_user', (string) (Env::get('DB_AUDIT_READONLY_USERNAME') ?: 'serviceanker_auditor'));
+        $audPass  = (string) $request->input('auditor_pass', '');
+        $host     = (string) $request->input('host', '%');
+        $schema   = (string) $request->input('schema', $driver === 'sqlsrv' ? 'dbo' : 'public');
+
+        $dto = new GenerateDatabaseGrantsDto(
+            tier:             $tier,
+            driver:           $driver,
+            database:         $database,
+            appUser:          $appUser,
+            appPassword:      $appPass !== '' ? $appPass : null,
+            migratorUser:     $migUser !== '' ? $migUser : null,
+            migratorPassword: $migPass !== '' ? $migPass : null,
+            auditorUser:      $audUser !== '' ? $audUser : null,
+            auditorPassword:  $audPass !== '' ? $audPass : null,
+            host:             $host !== '' ? $host : '%',
+            schema:           $schema !== '' ? $schema : 'public'
+        );
+
+        try {
+            $result = $this->grantGeneratorService->generateFromDto($dto);
+            Response::jsonSuccess($result);
+        } catch (Throwable $e) {
+            Response::jsonError('Fehler bei der Grant-Generierung: ' . $e->getMessage(), 400);
+        }
+    }
+
+    /**
+     * Führt eine Live-Diagnoseprüfung der RDBMS-Härtung und Berechtigungen durch (F-030).
+     */
+    public function verifyHardening(Request $request): never
+    {
+        try {
+            $status = $this->grantGeneratorService->verifyHardening();
+
+            $checks = array_map(static fn($c) => [
+                'key'     => $c->key,
+                'title'   => $c->title,
+                'status'  => $c->status,
+                'message' => $c->message,
+                'details' => $c->details,
+            ], $status->checks);
+
+            Response::jsonSuccess([
+                'active_tier'        => $status->activeTier,
+                'active_tier_label'  => $status->activeTierLabel,
+                'driver'             => $status->driver,
+                'database'           => $status->database,
+                'runtime_user'       => $status->runtimeUser,
+                'migration_user'     => $status->migrationUser,
+                'auditor_user'       => $status->auditorUser,
+                'has_migration_user' => $status->hasMigrationUser,
+                'has_auditor_user'   => $status->hasAuditorUser,
+                'is_hardened'        => $status->isHardened,
+                'checks'             => $checks,
+            ]);
+        } catch (Throwable $e) {
+            Response::jsonError('Fehler bei der Härtungsprüfung: ' . $e->getMessage(), 500);
+        }
     }
 
     /**

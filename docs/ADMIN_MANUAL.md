@@ -85,6 +85,7 @@
     - 15.2 [Sichere Exporte & Schutz vor Formula Injection](#152-sichere-exporte--schutz-vor-formula-injection)
     - 15.3 [DSGVO / GDPR Pseudonymisierung von Altdaten](#153-dsgvo--gdpr-pseudonymisierung-von-altdaten)
     - 15.4 [Externe Multi-Datenbank-Migration](#154-externe-multi-datenbank-migration)
+    - 15.5 [Datenbank-Privilegientrennung (Least Privilege) & RDBMS-seitige Audit-Härtung (F-030)](#155-datenbank-privilegientrennung-least-privilege--rdbms-seitige-audit-härtung-f-030)
 16. [Webhooks & Externe Monitoring-Alarme](#16-webhooks--externe-monitoring-alarme)
     - 16.1 [Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)](#161-inbound-monitoring-tokens-nagios-zabbix-prometheus)
     - 16.2 [Outbound Webhooks, Retry-Queue & SSRF-Schutz](#162-outbound-webhooks-retry-queue--ssrf-schutz)
@@ -739,6 +740,61 @@ Unter **Administration → DSGVO** (`/admin/gdpr`):
 ### 15.4 Externe Multi-Datenbank-Migration
 ServiceAnker unterstützt den assistentengestützten Wechsel des Datenbank-Backends:
 * Über die Endpunkte `/api/admin/database/*` kann ein unterbrechungsfreier Schematransfer und Daten-Chunk-Transfer von z. B. MySQL auf PostgreSQL oder MS SQL Server durchgeführt werden.
+
+### 15.5 Datenbank-Privilegientrennung (Least Privilege) & RDBMS-seitige Audit-Härtung (F-030)
+Zur Härtung der Produktionsdatenbank und Erfüllung von Compliance-Anforderungen (BSI IT-Grundschutz, ISO/IEC 27001) stellt ServiceAnker ein **3-User-Rollenmodell** auf RDBMS-Ebene bereit:
+
+1. **Migration-User (`serviceanker_migrator`):**
+   * Besitzt DDL- und DML-Rechte (`ALL PRIVILEGES` bzw. `db_owner`).
+   * Wird exklusiv von `bin/migrate.php` / `cli/migrate.php` für Schema-Migrationen genutzt.
+   * Konfigurierbar über `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` in `.env`.
+2. **Runtime- / Applikations-User (`serviceanker_app`):**
+   * Besitzt minimale DML-Rechte (`SELECT, INSERT, UPDATE, DELETE`) auf Fachdaten.
+   * **Keine DDL-Berechtigungen** (kein `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`).
+   * **Strikte Unveränderbarkeit des Audit-Logs (Append-Only):** Auf der Tabelle `audit_logs` werden `UPDATE`, `DELETE`, `DROP` und `TRUNCATE` auf Datenbankebene entzogen (`REVOKE` / `DENY`). Der User darf ausschließlich `SELECT` und `INSERT` ausführen.
+   * Verhindert Spurenverwischung selbst bei einer hypothetischen SQL-Injection oder Web-Server-Kompromittierung.
+   * Konfigurierbar über standardmäßiges `DB_USERNAME` und `DB_PASSWORD`.
+3. **Optionaler Revisor- / Audit-User (`serviceanker_auditor`):**
+   * Strenger Lesezugriff (`SELECT`) ausschließlich auf `audit_logs`.
+   * Geeignet für externe Auditoren, SIEM- und SOC-Kopplungen.
+   * Konfigurierbar über `DB_AUDIT_READONLY_USERNAME` und `DB_AUDIT_READONLY_PASSWORD`.
+
+#### Integrierter WebGUI-Assistent (/admin/settings?tab=database)
+Direkt in der Web-Oberfläche unter **Administration → Einstellungen → Datenbank** steht Administratoren ein geführter Assistent für den Rollenmodell-Wechsel und die Härtung zur Verfügung:
+1. **Live-Statusanzeige:** Erkennt automatisch die aktive Stufe (a, b oder c) und visualisiert den aktuellen Härtungsgrad mit Farb-Badges.
+2. **Interaktiver Skript- & .env-Generator:**
+   - Auswahl der Zielstufe per Radio-Button:
+     - `a) Nur DDL-User` (Single-User mit Vollzugriff)
+     - `b) mit Runtime-User` (2-User Least-Privilege mit Append-Only Schutz für `audit_logs`)
+     - `c) mit Runtime + Audit-User` (3-User Enterprise-Compliance mit isoliertem SIEM-User)
+   - Automatisches Vorbelegen von Treibern, Host, Datenbank und Benutzernamen.
+   - 1-Klick-Erzeugung von SQL-Befehlen und passendem `.env`-Konfigurationsblock (inkl. *„In Zwischenablage kopieren“* und *„Als .sql Datei herunterladen“*).
+3. **Live-Rechte-Diagnosetest:**
+   - Ein Klick auf *„Härtungsstatus & Berechtigungen live prüfen“* validiert die aktive Datenbankverbindung live gegen die Least-Privilege-Kriterien:
+     - Prüfung von `SELECT` und atomarem `INSERT` auf `audit_logs`.
+     - Verifikation des Manipulationsschutzes (ob `UPDATE` auf `audit_logs` richtigerweise abgewiesen wird).
+     - Verifikation der DDL-Restriktion (ob `CREATE TABLE` für den Runtime-User richtigerweise gesperrt ist).
+     - Verbindungstest zu separaten Migrations- und Auditor-Accounts.
+
+#### Generierung der SQL-Berechtigungsskripte via CLI (`bin/generate_db_grants.php`)
+Administratoren können passende Berechtigungsskripte für ihr spezifisches RDBMS automatisiert generieren:
+
+```bash
+# MySQL / MariaDB:
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
+
+# PostgreSQL:
+php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
+
+# Microsoft SQL Server:
+php bin/generate_db_grants.php --driver=sqlsrv --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator
+
+# Ausgabe direkt in eine Datei schreiben:
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --output=/tmp/sa_grants.sql
+```
+
+> [!TIP]
+> **Rückwärtskompatibilität:** Bleiben `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` in `.env` leer, führt `bin/migrate.php` Schema-Migrationen transparent wie bisher über `DB_USERNAME` aus. Es entsteht kein Migrationszwang für bestehende Entwicklungs- oder Single-User-Umgebungen.
 
 ---
 

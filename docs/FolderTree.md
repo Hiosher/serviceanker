@@ -170,6 +170,10 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── CsatReportFilterDto.php
 │   │   │   └── SubmitFeedbackDto.php
 │   │   ├── CustomFieldDefinitionDto.php
+│   │   ├── Database/
+│   │   │   ├── DatabaseHardeningCheckItemDto.php
+│   │   │   ├── DatabaseHardeningStatusDto.php
+│   │   │   └── GenerateDatabaseGrantsDto.php
 │   │   ├── DeactivateUserDto.php
 │   │   ├── DecideApprovalDto.php
 │   │   ├── DecideCertificationItemDto.php
@@ -545,6 +549,7 @@ serviceanker/                       # Repository-Root
 │       ├── ContractService.php
 │       ├── CsatService.php
 │       ├── CustomGroupService.php
+│       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
 │       ├── ExportService.php
 │       ├── GdprAnonymizerService.php
@@ -606,8 +611,10 @@ serviceanker/                       # Repository-Root
 │       ├── UserService.php
 │       └── WebhookQueueService.php
 ├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
+│   ├── generate_db_grants.php
 │   ├── generate_folder_tree.php            # Automatisierter FolderTree-Generator
 │   ├── install-hooks.sh                    # Aktiviert Git-Pre-Commit-Hooks lokal
+│   ├── migrate.php
 │   ├── test.php                            # CLI-Test-Runner für PHP-Unit-Tests
 │   ├── verify_docs.php                     # Documentation-as-Code Integritätsprüfer
 │   └── worker.php                          # Hintergrund-Worker für asynchrone Tasks
@@ -621,6 +628,7 @@ serviceanker/                       # Repository-Root
 │   ├── cron_mail_queue.php
 │   ├── cron_sla_check.php
 │   ├── cron_webhook_queue.php
+│   ├── generate_db_grants.php
 │   ├── generate_install_report.php
 │   ├── ldap_sync.php
 │   ├── migrate.php                         # Führt neue SQL-Migrationen transaktional aus
@@ -928,6 +936,7 @@ serviceanker/                       # Repository-Root
 │       ├── ConfigurableImportExportModuleTest.php
 │       ├── ContractAndLicenseManagementTest.php
 │       ├── CsatFeedbackLoopTest.php
+│       ├── DatabasePrivilegeHardeningTest.php
 │       ├── DocumentationIntegrityTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
 │       ├── EnterpriseChangeManagementTest.php

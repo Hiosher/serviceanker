@@ -1741,6 +1741,234 @@ $maint = $maintenanceStatus ?? [
             </div>
         </div>
 
+        <!-- ======================================================================= -->
+        <!-- ASSISTENT FÜR RDBMS-ROLLENMODELL & AUDIT-HÄRTUNG (F-030)                 -->
+        <!-- ======================================================================= -->
+        <?php $dbHard = $dbHardening ?? null; ?>
+        <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);">
+            <div class="card-header" style="border-bottom:1px solid var(--border-color,#e2e8f0);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
+                <div style="display:flex;align-items:center;gap:0.6rem;">
+                    <?= svg_icon('shield', ['style' => 'width:22px;height:22px;color:var(--primary,#2563eb);']) ?>
+                    <div>
+                        <h3 style="margin:0;font-size:1.1rem;font-weight:700;">RDBMS-Rollenmodell &amp; Audit-Trail Härtung (F-030)</h3>
+                        <div class="text-muted" style="font-size:0.85rem;margin-top:0.15rem;">
+                            Principle of Least Privilege: Geführte Auswahl und Generierung der drei RDBMS-Berechtigungsstufen
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <?php if ($dbHard?->isHardened): ?>
+                        <span class="badge badge-success" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.85rem;padding:0.35rem 0.65rem;">
+                            <?= svg_icon('shield', ['style' => 'width:14px;height:14px;color:#16a34a;']) ?>
+                            <?= e($dbHard->activeTierLabel) ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="badge badge-warning" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.85rem;padding:0.35rem 0.65rem;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">
+                            <?= svg_icon('warning', ['style' => 'width:14px;height:14px;color:#92400e;']) ?>
+                            <?= e($dbHard?->activeTierLabel ?? 'Stufe A: Single-User') ?> (Ungehärtet)
+                        </span>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div style="padding:1.5rem;">
+                <!-- 1. Übersicht der 3 Rollenmodell-Stufen -->
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:1rem;margin-bottom:1.5rem;">
+                    <!-- Stufe A -->
+                    <div style="border:1px solid <?= ($dbHard?->activeTier === 'a') ? 'var(--primary,#2563eb)' : 'var(--border-color,#e2e8f0)' ?>;border-radius:8px;padding:1.15rem;background:<?= ($dbHard?->activeTier === 'a') ? 'rgba(37,99,235,0.03)' : 'var(--bg-surface,#fff)' ?>;position:relative;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem;">
+                            <strong style="font-size:0.95rem;">a) Nur DDL-User</strong>
+                            <?php if ($dbHard?->activeTier === 'a'): ?>
+                                <span class="badge badge-primary">Aktiv</span>
+                            <?php else: ?>
+                                <span class="badge" style="background:#f1f5f9;color:#64748b;">Inaktiv</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="text-muted" style="font-size:0.82rem;line-height:1.45;margin-bottom:0.75rem;">
+                            Klassisches <strong>Single-User-Modell</strong>. Die Applikation verbindet sich mit vollen DDL- und DML-Rechten. Audit-Trail ist nur anwendungsseitig im Code geschützt.
+                        </div>
+                        <div style="font-family:monospace;font-size:0.78rem;background:#f8fafc;padding:0.4rem 0.6rem;border-radius:4px;border:1px solid #e2e8f0;">
+                            DB_USERNAME=<?= e($dbHard?->runtimeUser ?? 'serviceanker_user') ?>
+                        </div>
+                    </div>
+
+                    <!-- Stufe B -->
+                    <div style="border:1px solid <?= ($dbHard?->activeTier === 'b') ? 'var(--success,#16a34a)' : 'var(--border-color,#e2e8f0)' ?>;border-radius:8px;padding:1.15rem;background:<?= ($dbHard?->activeTier === 'b') ? 'rgba(22,163,74,0.03)' : 'var(--bg-surface,#fff)' ?>;position:relative;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem;">
+                            <div>
+                                <strong style="font-size:0.95rem;">b) mit Runtime-User</strong>
+                                <span class="badge" style="background:#dcfce7;color:#15803d;font-size:0.7rem;margin-left:0.3rem;">Empfohlen</span>
+                            </div>
+                            <?php if ($dbHard?->activeTier === 'b'): ?>
+                                <span class="badge badge-success">Aktiv</span>
+                            <?php else: ?>
+                                <span class="badge" style="background:#f1f5f9;color:#64748b;">Inaktiv</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="text-muted" style="font-size:0.82rem;line-height:1.45;margin-bottom:0.75rem;">
+                            <strong>Least-Privilege (2 User):</strong> DDL exklusiv für <code>bin/migrate.php</code>. App-User hat nur DML; auf <code>audit_logs</code> sind UPDATE &amp; DELETE RDBMS-seitig verboten.
+                        </div>
+                        <div style="font-family:monospace;font-size:0.78rem;background:#f8fafc;padding:0.4rem 0.6rem;border-radius:4px;border:1px solid #e2e8f0;">
+                            DB_MIGRATION_USERNAME=<?= e($dbHard?->migrationUser ?? 'serviceanker_migrator') ?>
+                        </div>
+                    </div>
+
+                    <!-- Stufe C -->
+                    <div style="border:1px solid <?= ($dbHard?->activeTier === 'c') ? 'var(--revisor,#7c3aed)' : 'var(--border-color,#e2e8f0)' ?>;border-radius:8px;padding:1.15rem;background:<?= ($dbHard?->activeTier === 'c') ? 'rgba(124,58,237,0.03)' : 'var(--bg-surface,#fff)' ?>;position:relative;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.5rem;">
+                            <strong style="font-size:0.95rem;">c) Runtime + Audit-User</strong>
+                            <?php if ($dbHard?->activeTier === 'c'): ?>
+                                <span class="badge" style="background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe;">Aktiv</span>
+                            <?php else: ?>
+                                <span class="badge" style="background:#f1f5f9;color:#64748b;">Inaktiv</span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="text-muted" style="font-size:0.82rem;line-height:1.45;margin-bottom:0.75rem;">
+                            <strong>Enterprise-Compliance (3 User):</strong> Wie Stufe B, plus isolierter Read-Only Revisor-User für SIEM-Systeme, Auditoren und externe Log-Archive.
+                        </div>
+                        <div style="font-family:monospace;font-size:0.78rem;background:#f8fafc;padding:0.4rem 0.6rem;border-radius:4px;border:1px solid #e2e8f0;">
+                            DB_AUDIT_READONLY_USERNAME=<?= e($dbHard?->auditorUser ?? 'serviceanker_auditor') ?>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Interaktiver Assistent: Auswahl & Skript-Generierung -->
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:1.25rem;margin-bottom:1.5rem;">
+                    <h4 style="margin:0 0 1rem;font-size:0.98rem;display:flex;align-items:center;gap:0.4rem;">
+                        <?= svg_icon('terminal', ['style' => 'width:18px;height:18px;color:var(--primary,#2563eb);']) ?>
+                        Interaktiver Grant- &amp; Konfigurations-Generator
+                    </h4>
+
+                    <form id="hardening-generator-form" onsubmit="event.preventDefault(); generateHardeningGrants();">
+                        <div style="margin-bottom:1.25rem;">
+                            <label class="form-label" style="font-weight:600;display:block;margin-bottom:0.4rem;">Gewünschtes Rollenmodell auswählen:</label>
+                            <div style="display:flex;gap:1.5rem;flex-wrap:wrap;">
+                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.9rem;cursor:pointer;">
+                                    <input type="radio" name="target_tier" value="a" onchange="onHardeningTierChange('a');" <?= ($dbHard?->activeTier === 'a') ? 'checked' : '' ?>>
+                                    <strong>a) Nur DDL-User</strong> (Single-User)
+                                </label>
+                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.9rem;cursor:pointer;">
+                                    <input type="radio" name="target_tier" value="b" onchange="onHardeningTierChange('b');" <?= ($dbHard?->activeTier === 'b' || !$dbHard?->isHardened) ? 'checked' : '' ?>>
+                                    <strong>b) mit Runtime-User</strong> (2-User Least Privilege)
+                                </label>
+                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.9rem;cursor:pointer;">
+                                    <input type="radio" name="target_tier" value="c" onchange="onHardeningTierChange('c');" <?= ($dbHard?->activeTier === 'c') ? 'checked' : '' ?>>
+                                    <strong>c) mit Runtime + Audit-User</strong> (3-User Compliance)
+                                </label>
+                            </div>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:1rem;margin-bottom:1.25rem;">
+                            <div>
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-driver">RDBMS-Treiber *</label>
+                                <select id="gen-driver" class="form-control" style="font-size:0.88rem;" required>
+                                    <option value="mysql" <?= ($dbHard?->driver === 'mysql') ? 'selected' : '' ?>>MySQL / MariaDB</option>
+                                    <option value="pgsql" <?= ($dbHard?->driver === 'pgsql') ? 'selected' : '' ?>>PostgreSQL 14+</option>
+                                    <option value="sqlsrv" <?= ($dbHard?->driver === 'sqlsrv') ? 'selected' : '' ?>>Microsoft SQL Server</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-database">Datenbankname *</label>
+                                <input type="text" id="gen-database" class="form-control" style="font-size:0.88rem;" value="<?= e($dbHard?->database ?? 'serviceanker') ?>" required>
+                            </div>
+
+                            <div>
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-app-user">Runtime- / App-User *</label>
+                                <input type="text" id="gen-app-user" class="form-control" style="font-size:0.88rem;" value="<?= e($dbHard?->runtimeUser ?? 'serviceanker_app') ?>" required>
+                            </div>
+
+                            <div>
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-app-pass">Runtime-Passwort</label>
+                                <input type="password" id="gen-app-pass" class="form-control" style="font-size:0.88rem;" placeholder="•••••••••••• (Optional)">
+                            </div>
+
+                            <div id="gen-box-migrator">
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-mig-user">Migrations- / DDL-User *</label>
+                                <input type="text" id="gen-mig-user" class="form-control" style="font-size:0.88rem;" value="<?= e($dbHard?->migrationUser ?? 'serviceanker_migrator') ?>">
+                            </div>
+
+                            <div id="gen-box-migrator-pass">
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-mig-pass">Migrations-Passwort</label>
+                                <input type="password" id="gen-mig-pass" class="form-control" style="font-size:0.88rem;" placeholder="•••••••••••• (Optional)">
+                            </div>
+
+                            <div id="gen-box-auditor" style="display:none;">
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-aud-user">Audit- / Revisor-User *</label>
+                                <input type="text" id="gen-aud-user" class="form-control" style="font-size:0.88rem;" value="<?= e($dbHard?->auditorUser ?? 'serviceanker_auditor') ?>">
+                            </div>
+
+                            <div id="gen-box-auditor-pass" style="display:none;">
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-aud-pass">Audit-Passwort</label>
+                                <input type="password" id="gen-aud-pass" class="form-control" style="font-size:0.88rem;" placeholder="•••••••••••• (Optional)">
+                            </div>
+
+                            <div>
+                                <label class="form-label" style="font-size:0.85rem;font-weight:600;" for="gen-host">Host-Filter / Schema</label>
+                                <input type="text" id="gen-host" class="form-control" style="font-size:0.88rem;" value="%" placeholder="% (MySQL) oder public (PG)">
+                            </div>
+                        </div>
+
+                        <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+                            <button type="submit" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:0.4rem;">
+                                <?= svg_icon('terminal', ['style' => 'width:15px;height:15px;']) ?> SQL-Grant-Skript &amp; .env generieren
+                            </button>
+                            <button type="button" class="btn btn-outline" onclick="runHardeningVerification();" style="display:inline-flex;align-items:center;gap:0.4rem;">
+                                <?= svg_icon('shield', ['style' => 'width:15px;height:15px;color:var(--primary,#2563eb);']) ?> Härtungsstatus &amp; Berechtigungen live prüfen
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Generiertes Ergebnis -->
+                    <div id="hardening-results-area" style="display:none;margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid #e2e8f0;">
+                        <div id="hardening-tier-summary" style="margin-bottom:1rem;padding:0.75rem 1rem;border-radius:6px;background:#e0f2fe;color:#0369a1;font-size:0.88rem;"></div>
+
+                        <div class="grid-two-col mb-md" style="gap:1.25rem;">
+                            <!-- SQL-Berechtigungen -->
+                            <div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+                                    <strong style="font-size:0.85rem;">1. RDBMS-Berechtigungsskript (im DBMS ausführen):</strong>
+                                    <div style="display:flex;gap:0.4rem;">
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="copyHardeningCode('hardening-sql-output', this);" style="font-size:0.78rem;padding:0.2rem 0.5rem;">
+                                            <?= svg_icon('copy', ['style' => 'width:12px;height:12px;']) ?> Kopieren
+                                        </button>
+                                        <button type="button" class="btn btn-outline btn-sm" onclick="downloadHardeningSql();" style="font-size:0.78rem;padding:0.2rem 0.5rem;">
+                                            <?= svg_icon('download', ['style' => 'width:12px;height:12px;']) ?> Als .sql
+                                        </button>
+                                    </div>
+                                </div>
+                                <textarea id="hardening-sql-output" readonly style="width:100%;height:220px;font-family:monospace;font-size:0.82rem;background:#0f172a;color:#f8fafc;padding:0.75rem;border-radius:6px;border:1px solid #334155;resize:vertical;"></textarea>
+                            </div>
+
+                            <!-- .env Snippet -->
+                            <div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;">
+                                    <strong style="font-size:0.85rem;">2. Konfiguration für die Datei <code>.env</code>:</strong>
+                                    <button type="button" class="btn btn-outline btn-sm" onclick="copyHardeningCode('hardening-env-output', this);" style="font-size:0.78rem;padding:0.2rem 0.5rem;">
+                                        <?= svg_icon('copy', ['style' => 'width:12px;height:12px;']) ?> Kopieren
+                                    </button>
+                                </div>
+                                <textarea id="hardening-env-output" readonly style="width:100%;height:220px;font-family:monospace;font-size:0.82rem;background:#0f172a;color:#38bdf8;padding:0.75rem;border-radius:6px;border:1px solid #334155;resize:vertical;"></textarea>
+                            </div>
+                        </div>
+
+                        <div style="font-size:0.82rem;color:#64748b;line-height:1.4;">
+                            ℹ️ <strong>Nächste Schritte:</strong> Führen Sie das SQL-Skript als Datenbank-Administrator (z. B. <code>root</code> / <code>sa</code> / <code>postgres</code>) in Ihrem RDBMS aus. Hinterlegen Sie anschließend die angezeigten Zeilen in Ihrer <code>.env</code>-Datei und führen Sie <code>php bin/migrate.php</code> aus.
+                        </div>
+                    </div>
+
+                    <!-- Live-Prüfergebnisse -->
+                    <div id="hardening-verification-box" style="display:none;margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid #e2e8f0;">
+                        <h5 style="margin:0 0 0.75rem;font-size:0.95rem;display:flex;align-items:center;gap:0.4rem;">
+                            <?= svg_icon('shield', ['style' => 'width:16px;height:16px;color:var(--primary,#2563eb);']) ?>
+                            Ergebnisse der Live-Berechtigungsprüfung:
+                        </h5>
+                        <div id="hardening-checks-list" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Live-Migrationsassistent (BYODB) -->
         <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);">
             <div class="card-header" style="border-bottom:1px solid var(--border-color,#e2e8f0);">
@@ -2224,6 +2452,178 @@ async function cancelMigration() {
         window.location.reload();
     } catch (e) {
         alert('Fehler: ' + e.message);
+    }
+}
+</script>
+
+<script>
+function onHardeningTierChange(tier) {
+    const migBox = document.getElementById('gen-box-migrator');
+    const migPassBox = document.getElementById('gen-box-migrator-pass');
+    const audBox = document.getElementById('gen-box-auditor');
+    const audPassBox = document.getElementById('gen-box-auditor-pass');
+
+    if (tier === 'a') {
+        if (migBox) migBox.style.display = 'none';
+        if (migPassBox) migPassBox.style.display = 'none';
+        if (audBox) audBox.style.display = 'none';
+        if (audPassBox) audPassBox.style.display = 'none';
+    } else if (tier === 'c') {
+        if (migBox) migBox.style.display = 'block';
+        if (migPassBox) migPassBox.style.display = 'block';
+        if (audBox) audBox.style.display = 'block';
+        if (audPassBox) audPassBox.style.display = 'block';
+    } else {
+        // Tier b
+        if (migBox) migBox.style.display = 'block';
+        if (migPassBox) migPassBox.style.display = 'block';
+        if (audBox) audBox.style.display = 'none';
+        if (audPassBox) audPassBox.style.display = 'none';
+    }
+}
+
+async function generateHardeningGrants() {
+    const tier = document.querySelector('input[name="target_tier"]:checked')?.value || 'b';
+    const driver = document.getElementById('gen-driver')?.value || 'mysql';
+    const database = document.getElementById('gen-database')?.value.trim() || 'serviceanker';
+    const appUser = document.getElementById('gen-app-user')?.value.trim() || 'serviceanker_app';
+    const appPass = document.getElementById('gen-app-pass')?.value || '';
+    const migUser = document.getElementById('gen-mig-user')?.value.trim() || 'serviceanker_migrator';
+    const migPass = document.getElementById('gen-mig-pass')?.value || '';
+    const audUser = document.getElementById('gen-aud-user')?.value.trim() || 'serviceanker_auditor';
+    const audPass = document.getElementById('gen-aud-pass')?.value || '';
+    const host = document.getElementById('gen-host')?.value.trim() || '%';
+
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    try {
+        const res = await fetch('/api/admin/database/generate-grants', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({
+                tier: tier,
+                driver: driver,
+                database: database,
+                app_user: appUser,
+                app_pass: appPass,
+                migrator_user: migUser,
+                migrator_pass: migPass,
+                auditor_user: audUser,
+                auditor_pass: audPass,
+                host: host
+            })
+        });
+
+        const json = await res.json();
+        if (json.success && json.data) {
+            document.getElementById('hardening-results-area').style.display = 'block';
+            document.getElementById('hardening-sql-output').value = json.data.sql || '';
+            document.getElementById('hardening-env-output').value = json.data.env_snippet || '';
+            document.getElementById('hardening-tier-summary').innerHTML = `
+                <strong>${escapeHtmlText(json.data.tier_label)}:</strong> ${escapeHtmlText(json.data.summary)}
+            `;
+        } else {
+            alert('Fehler: ' + (json.error?.message || json.message || 'Unbekannter Fehler'));
+        }
+    } catch (e) {
+        alert('Netzwerkfehler: ' + e.message);
+    }
+}
+
+function copyHardeningCode(elementId, btn) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    el.select();
+    navigator.clipboard.writeText(el.value).then(() => {
+        const origText = btn.innerHTML;
+        btn.innerHTML = '✅ Kopiert!';
+        setTimeout(() => { btn.innerHTML = origText; }, 2000);
+    });
+}
+
+function downloadHardeningSql() {
+    const sql = document.getElementById('hardening-sql-output')?.value || '';
+    if (!sql) return;
+    const blob = new Blob([sql], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'serviceanker_grants.sql';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+
+async function runHardeningVerification() {
+    const box = document.getElementById('hardening-verification-box');
+    const list = document.getElementById('hardening-checks-list');
+    if (!box || !list) return;
+
+    box.style.display = 'block';
+    list.innerHTML = '<div style="padding:1rem;color:#64748b;">⏳ Führe Diagnoseprüfungen aus...</div>';
+
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    try {
+        const res = await fetch('/api/admin/database/verify-hardening', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-Token': csrfToken
+            }
+        });
+
+        const json = await res.json();
+        if (json.success && json.data) {
+            const checks = json.data.checks || [];
+            if (checks.length === 0) {
+                list.innerHTML = '<div class="text-muted">Keine Prüfergebnisse vorhanden.</div>';
+                return;
+            }
+
+            list.innerHTML = checks.map(c => {
+                let badgeClass = 'badge-success';
+                let badgeText = 'Bestanden';
+                let borderColor = '#e2e8f0';
+                let bg = '#fff';
+
+                if (c.status === 'warning') {
+                    badgeClass = 'badge-warning';
+                    badgeText = 'Warnung / Info';
+                    borderColor = '#fde68a';
+                    bg = '#fffbeb';
+                } else if (c.status === 'fail') {
+                    badgeClass = 'badge-danger';
+                    badgeText = 'Fehlgeschlagen';
+                    borderColor = '#fecaca';
+                    bg = '#fef2f2';
+                } else if (c.status === 'info') {
+                    badgeClass = 'badge-info';
+                    badgeText = 'Hinweis';
+                    borderColor = '#bae6fd';
+                    bg = '#f0f9ff';
+                }
+
+                return `
+                    <div style="border:1px solid ${borderColor};background:${bg};border-radius:6px;padding:0.75rem 1rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.25rem;">
+                            <strong style="font-size:0.9rem;">${escapeHtmlText(c.title)}</strong>
+                            <span class="badge ${badgeClass}" style="font-size:0.75rem;">${badgeText}</span>
+                        </div>
+                        <div style="font-size:0.84rem;color:#334155;">${escapeHtmlText(c.message)}</div>
+                        ${c.details ? `<div style="font-size:0.78rem;font-family:monospace;color:#64748b;margin-top:0.35rem;background:rgba(0,0,0,0.03);padding:0.3rem 0.5rem;border-radius:4px;">${escapeHtmlText(c.details)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        } else {
+            list.innerHTML = `<div class="text-danger">Fehler bei der Prüfung: ${escapeHtmlText(json.error?.message || json.message)}</div>`;
+        }
+    } catch (e) {
+        list.innerHTML = `<div class="text-danger">Netzwerkfehler: ${escapeHtmlText(e.message)}</div>`;
     }
 }
 </script>
