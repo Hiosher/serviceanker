@@ -22,6 +22,7 @@ final class RequestTest
         $this->testInputAndHasMethods();
         $this->testIpAndUserAgent();
         $this->testIsSecure();
+        $this->testScheme();
         $this->testHostAndUri();
 
         echo "[OK] RequestTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
@@ -122,6 +123,19 @@ final class RequestTest
         unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
         $_SERVER['SERVER_PORT'] = '443';
         $this->assertTrue($request->isSecure(), 'isSecure() true when SERVER_PORT=443');
+
+        $_SERVER = [];
+    }
+
+    private function testScheme(): void
+    {
+        $_SERVER['HTTPS'] = 'on';
+        $reqSecure = new Request();
+        $this->assertSame('https', $reqSecure->scheme(), 'scheme() returns https when HTTPS is on');
+
+        $_SERVER['HTTPS'] = 'off';
+        $reqInsecure = new Request();
+        $this->assertSame('http', $reqInsecure->scheme(), 'scheme() returns http when HTTPS is off');
 
         $_SERVER = [];
     }

@@ -35,6 +35,10 @@ final readonly class User
         public ?string $ldapGuid = null,
         public ?string $ldapDn = null,
         public ?DateTimeImmutable $ldapSyncedAt = null,
+        public ?string $oidcSub = null,
+        public ?string $totpSecretEncrypted = null,
+        public bool $totpEnabled = false,
+        public ?string $totpRecoveryCodesHash = null,
     ) {}
 
     public function fullName(): string
@@ -57,6 +61,6 @@ final readonly class User
 
     public function isManagedExternally(): bool
     {
-        return $this->authSource === 'ldap';
+        return $this->authSource === 'ldap' || $this->authSource === 'oidc';
     }
 }

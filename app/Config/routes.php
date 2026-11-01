@@ -6,6 +6,7 @@ use App\Controllers\Admin\CmdbTemplateController;
 use App\Controllers\Admin\CsatController;
 use App\Controllers\Admin\DeploymentTypeController;
 use App\Controllers\Admin\GdprController;
+use App\Controllers\Admin\OidcSecurityController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\RoutingRuleController;
 use App\Controllers\Admin\ServiceCenterController;
@@ -35,6 +36,7 @@ use App\Controllers\MajorIncidentController;
 use App\Controllers\OrderController;
 use App\Controllers\PasswordResetController;
 use App\Controllers\ProfileController;
+use App\Controllers\ProfileMfaController;
 use App\Controllers\ReportController;
 use App\Controllers\TicketController;
 use App\Middleware\AuthMiddleware;
@@ -45,6 +47,10 @@ use App\Middleware\AuthMiddleware;
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->post('/logout', [AuthController::class, 'logout'], [AuthMiddleware::class]);
+$router->get('/auth/mfa', [AuthController::class, 'showMfaChallenge']);
+$router->post('/auth/mfa', [AuthController::class, 'verifyMfaChallenge']);
+$router->get('/auth/oidc/redirect', [AuthController::class, 'oidcRedirect']);
+$router->get('/auth/oidc/callback', [AuthController::class, 'oidcCallback']);
 $router->get('/password-reset', [PasswordResetController::class, 'showForgotPassword']);
 $router->post('/password-reset', [PasswordResetController::class, 'sendForgotPassword']);
 $router->get('/password-reset/{token}', [PasswordResetController::class, 'showResetPassword']);
@@ -54,6 +60,10 @@ $router->post('/password-reset/{token}', [PasswordResetController::class, 'submi
 $router->get('/', [DashboardController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/profile', [ProfileController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/profile/password', [ProfileController::class, 'updatePassword'], [AuthMiddleware::class]);
+$router->get('/profile/mfa', [ProfileMfaController::class, 'index'], [AuthMiddleware::class, 'can:user.self_mfa']);
+$router->post('/profile/mfa/enable', [ProfileMfaController::class, 'enable'], [AuthMiddleware::class, 'can:user.self_mfa']);
+$router->post('/profile/mfa/disable', [ProfileMfaController::class, 'disable'], [AuthMiddleware::class, 'can:user.self_mfa']);
+$router->post('/profile/mfa/recovery-codes', [ProfileMfaController::class, 'regenerateRecoveryCodes'], [AuthMiddleware::class, 'can:user.self_mfa']);
 
 // Universelle Auftrags- & Antragsverwaltung (F-019)
 $router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class]);
@@ -225,6 +235,12 @@ $router->get('/admin/users/{id}/edit', [UserController::class, 'edit'], [AuthMid
 $router->post('/admin/users/{id}/edit', [UserController::class, 'update'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/users/{id}/toggle-active', [UserController::class, 'toggleActive'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/users/{id}/send-password-reset', [UserController::class, 'sendPasswordResetMail'], [AuthMiddleware::class, 'can:user.manage']);
+$router->post('/admin/users/{id}/reset-mfa', [OidcSecurityController::class, 'resetUserMfa'], [AuthMiddleware::class, 'can:auth_security.manage']);
+
+// F-007: OIDC Single Sign-On & MFA-Richtlinien
+$router->get('/admin/security/sso', [OidcSecurityController::class, 'index'], [AuthMiddleware::class, 'can:auth_security.view']);
+$router->post('/admin/security/sso', [OidcSecurityController::class, 'save'], [AuthMiddleware::class, 'can:auth_security.manage']);
+$router->post('/api/security/sso/test', [OidcSecurityController::class, 'testConnection'], [AuthMiddleware::class, 'can:auth_security.manage']);
 
 // F-004: Rollen- & Berechtigungsverwaltung
 $router->get('/admin/roles', [RoleController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);

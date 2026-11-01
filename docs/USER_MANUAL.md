@@ -108,6 +108,13 @@ Unter **Mein Profil** (`/profile`):
 * Sehen Sie Ihren Benutzernamen, Ihre E-Mail-Adresse, Ihre zugewiesene Rolle sowie Ihre Organisationsposition.
 * **Kennwort ändern:** Geben Sie Ihr aktuelles Kennwort und zweimal das neue Kennwort ein. Das Kennwort muss den betrieblichen Komplexitätsanforderungen genügen.
 
+### 1.3.1 Zwei-Faktor-Authentifizierung (MFA / TOTP) einrichten
+Unter **Mein Profil → MFA** (`/profile/mfa`, `ProfileMfaController`):
+* Schützen Sie Ihr Benutzerkonto mit zeitbasierten Einmalkennwörtern (**TOTP nach RFC 6238**).
+* **Einrichtung per QR-Code:** Scannen Sie den angezeigten QR-Code mit einer Authenticator-App (z. B. Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden oder FreeOTP). Geben Sie zur Bestätigung den aktuellen 6-stelligen Code ein.
+* **Notfall-Wiederherstellungscodes:** Nach der Aktivierung erhalten Sie 8 persönliche Recovery-Codes (Format `xxxx-xxxx`). Speichern Sie diese an einem sicheren Ort. Sollten Sie Ihr Smartphone verlieren, können Sie sich mit einem Recovery-Code anmelden. Jeder Code ist genau einmal gültig.
+* **MFA verwalten & Deaktivieren:** Sie können jederzeit neue Recovery-Codes generieren oder die Zwei-Faktor-Authentifizierung unter Eingabe Ihres Kennworts deaktivieren.
+
 ### 1.4 Das Dashboard im Überblick
 Nach der Anmeldung gelangen Sie auf das persönliche Dashboard (`/`):
 * **Als Endanwender (Requester):** Sie sehen Ihre offenen Tickets, den aktuellen Bearbeitungsstatus und Schnellzugriffe zum Melden einer Störung oder Bestellen einer Leistung.
@@ -131,6 +138,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Anmeldung & Authentifizierung** | `/login`, `/logout` | `AuthController` | Alle Benutzer |
 | **Kennwort-Zurücksetzen** | `/password-reset` | `PasswordResetController` | Alle Benutzer |
 | **Persönliches Profil** | `/profile` | `ProfileController` | Alle Benutzer |
+| **Zwei-Faktor-Authentifizierung (MFA / TOTP)** | `/profile/mfa` | `ProfileMfaController` | Alle Benutzer |
 | **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
 | **Aufträge & Anträge (Schlanke Ansicht)** | `/orders` | `OrderController` | Requester, Approver, Agent |
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |

@@ -649,6 +649,53 @@ class UserRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    public function createOidcUser(
+        string $username,
+        string $email,
+        string $firstName,
+        string $lastName,
+        ?string $department,
+        ?string $phone,
+        int $roleId,
+        string $oidcSub,
+        DateTimeImmutable $nowUtc
+    ): int {
+        $now = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $randomSecret = bin2hex(random_bytes(32));
+        $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+        $dummyPasswordHash = password_hash($randomSecret, $algo);
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `users` (
+                `role_id`, `auth_source`, `oidc_sub`,
+                `username`, `email`, `password_hash`, `first_name`, `last_name`,
+                `department`, `phone`, `is_active`, `is_anonymized`,
+                `failed_login_attempts`, `created_at`, `updated_at`
+            ) VALUES (
+                :role_id, 'oidc', :oidc_sub,
+                :username, :email, :password_hash, :first_name, :last_name,
+                :department, :phone, 1, 0,
+                0, :created_at, :updated_at
+            )
+        ");
+
+        $stmt->execute([
+            ':role_id'        => $roleId,
+            ':oidc_sub'       => $oidcSub,
+            ':username'       => $username,
+            ':email'          => $email,
+            ':password_hash'  => $dummyPasswordHash,
+            ':first_name'     => $firstName,
+            ':last_name'      => $lastName,
+            ':department'     => $department,
+            ':phone'          => $phone,
+            ':created_at'     => $now,
+            ':updated_at'     => $now,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
     public function updateLdapUserData(
         int $userId,
         string $email,
@@ -759,7 +806,104 @@ class UserRepository
             ldapSyncedAt:        !empty($row['ldap_synced_at'])
                 ? new DateTimeImmutable((string) $row['ldap_synced_at'], $timezone)
                 : null,
+            oidcSub:             isset($row['oidc_sub']) && $row['oidc_sub'] !== '' ? (string) $row['oidc_sub'] : null,
+            totpSecretEncrypted: isset($row['totp_secret_encrypted']) && $row['totp_secret_encrypted'] !== '' ? (string) $row['totp_secret_encrypted'] : null,
+            totpEnabled:         (bool) ($row['totp_enabled'] ?? false),
+            totpRecoveryCodesHash: isset($row['totp_recovery_codes_hash']) && $row['totp_recovery_codes_hash'] !== '' ? (string) $row['totp_recovery_codes_hash'] : null,
         );
+    }
+
+    public function findByOidcSub(string $sub): ?User
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE u.`oidc_sub` = :sub
+            LIMIT 1
+        ");
+        $stmt->execute([':sub' => $sub]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
+    public function updateOidcSub(int $userId, string $sub): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `oidc_sub` = :sub,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':sub'        => $sub,
+            ':updated_at' => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
+            ':id'         => $userId,
+        ]);
+    }
+
+    public function updateTotp(int $userId, ?string $secretEncrypted, bool $enabled, ?string $recoveryCodesHash): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `totp_secret_encrypted`     = :secret,
+                `totp_enabled`              = :enabled,
+                `totp_recovery_codes_hash`  = :recovery_codes,
+                `updated_at`                = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':secret'         => $secretEncrypted,
+            ':enabled'        => $enabled ? 1 : 0,
+            ':recovery_codes' => $recoveryCodesHash,
+            ':updated_at'     => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
+            ':id'             => $userId,
+        ]);
+    }
+
+    public function resetTotp(int $userId): void
+    {
+        $this->updateTotp($userId, null, false, null);
+    }
+
+    public function consumeRecoveryCode(int $userId, string $codeHash): bool
+    {
+        $user = $this->findById($userId);
+        if ($user === null || empty($user->totpRecoveryCodesHash)) {
+            return false;
+        }
+
+        $codes = json_decode($user->totpRecoveryCodesHash, true);
+        if (!is_array($codes)) {
+            return false;
+        }
+
+        $key = array_search($codeHash, $codes, true);
+        if ($key === false) {
+            return false;
+        }
+
+        unset($codes[$key]);
+        $newJson = json_encode(array_values($codes));
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `totp_recovery_codes_hash` = :recovery_codes,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':recovery_codes' => $newJson,
+            ':updated_at'     => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
+            ':id'             => $userId,
+        ]);
+
+        return true;
     }
 
     /**

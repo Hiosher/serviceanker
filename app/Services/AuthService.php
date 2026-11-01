@@ -9,6 +9,7 @@ use App\DTOs\LoginRequestDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Exceptions\ValidationException;
 use App\Models\User;
+use App\Repositories\OidcConfigRepository;
 use App\Repositories\UserRepository;
 use PDO;
 use RuntimeException;
@@ -25,6 +26,7 @@ final readonly class AuthService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         private ?LdapAuthService $ldapAuthService = null,
+        private ?OidcConfigRepository $oidcConfigRepository = null,
     ) {}
 
     /**
@@ -139,6 +141,25 @@ final readonly class AuthService
             }
 
             throw new ValidationException('Ungültige Zugangsdaten.');
+        }
+
+        // Prüfe MFA-Zwang (aktives TOTP oder erzwungene Rolle in oidc_configs)
+        $mfaRequired = false;
+        if ($user->totpEnabled) {
+            $mfaRequired = true;
+        } elseif ($this->oidcConfigRepository !== null) {
+            $oidcConfig = $this->oidcConfigRepository->get();
+            if ($oidcConfig !== null && in_array($user->role->value, $oidcConfig->enforceMfaRoles, true)) {
+                $mfaRequired = true;
+            }
+        }
+
+        if ($mfaRequired) {
+            return [
+                'user'         => $user,
+                'permissions'  => [],
+                'mfa_required' => true,
+            ];
         }
 
         // Erfolgreicher Login: Fehlversuche zurücksetzen & Audit-Log atomar schreiben

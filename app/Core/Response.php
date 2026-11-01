@@ -98,6 +98,10 @@ final class Response
 
     public static function abort(Request $request, int $statusCode, string $message): never
     {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+
         if ($request->wantsJson()) {
             self::json([
                 'success' => false,

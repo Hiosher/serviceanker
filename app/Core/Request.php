@@ -202,6 +202,11 @@ final class Request
         return false;
     }
 
+    public function scheme(): string
+    {
+        return $this->isSecure() ? 'https' : 'http';
+    }
+
     public function host(): string
     {
         $host = $this->server('HTTP_HOST') ?? $this->server('SERVER_NAME') ?? 'localhost';

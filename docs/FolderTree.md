@@ -39,6 +39,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── MailAccountController.php
 │   │   │   ├── MailAdministrationController.php
 │   │   │   ├── MailMonitorController.php
+│   │   │   ├── OidcSecurityController.php
 │   │   │   ├── RoleController.php
 │   │   │   ├── RoutingRuleController.php
 │   │   │   ├── ServiceCenterController.php
@@ -92,6 +93,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── PasswordResetController.php
 │   │   ├── ProblemController.php
 │   │   ├── ProfileController.php
+│   │   ├── ProfileMfaController.php
 │   │   ├── ReportController.php
 │   │   ├── StatusPageController.php
 │   │   └── TicketController.php
@@ -218,6 +220,8 @@ serviceanker/                       # Repository-Root
 │   │   │   └── ReviewModuleStateChangeDto.php
 │   │   ├── MonitoringAlertDto.php
 │   │   ├── MsGraphTokenResponseDto.php
+│   │   ├── OidcCallbackDto.php
+│   │   ├── OidcDiscoveryDto.php
 │   │   ├── OverrideTicketPriorityDto.php
 │   │   ├── PriorityCalculationResultDto.php
 │   │   ├── Problem/
@@ -245,6 +249,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveMailAccountDto.php
 │   │   ├── SaveMailCenterProfileDto.php
 │   │   ├── SaveMonitoredServiceDto.php
+│   │   ├── SaveOidcConfigDto.php
 │   │   ├── SaveServiceCenterDto.php
 │   │   ├── SaveSslCertificateDto.php
 │   │   ├── SaveTicketTemplateDto.php
@@ -280,10 +285,12 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateUserDto.php
 │   │   ├── UpdateWebhookSubscriptionDto.php
 │   │   ├── UploadedFileDto.php
+│   │   ├── VerifyTotpDto.php
 │   │   └── WorkflowStepDefinitionDto.php
 │   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
 │   │   ├── AiTask.php
 │   │   ├── ApprovalStatus.php
+│   │   ├── AuthMethod.php
 │   │   ├── AuthSource.php
 │   │   ├── BroadcastSeverity.php
 │   │   ├── BroadcastStatus.php
@@ -436,6 +443,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ModuleActivationRequest.php
 │   │   ├── MonitoredService.php
 │   │   ├── MonitoringApiToken.php
+│   │   ├── OidcConfig.php
 │   │   ├── OrgPosition.php
 │   │   ├── PasswordReset.php
 │   │   ├── Permission.php
@@ -497,6 +505,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── MajorIncidentTimelineRepository.php
 │   │   ├── ModuleRepository.php
 │   │   ├── MonitoringTokenRepository.php
+│   │   ├── OidcConfigRepository.php
 │   │   ├── PasswordResetRepository.php
 │   │   ├── PermissionGrantRequestRepository.php
 │   │   ├── PermissionRepository.php
@@ -571,6 +580,7 @@ serviceanker/                       # Repository-Root
 │       ├── ModuleManagementService.php
 │       ├── MonitoringIngestService.php
 │       ├── MsGraphClientService.php
+│       ├── OidcAuthService.php
 │       ├── PasswordResetService.php
 │       ├── PriorityMatrixService.php
 │       ├── ProblemService.php
@@ -592,6 +602,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketService.php
 │       ├── TicketStateMachine.php
 │       ├── TicketTransferService.php
+│       ├── TotpService.php
 │       ├── UserService.php
 │       └── WebhookQueueService.php
 ├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
@@ -661,6 +672,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 041_create_major_incident_management.sql
 │   │   ├── 042_create_canned_responses_and_macros.sql
 │   │   ├── 043_create_contracts_and_licenses.sql
+│   │   ├── 044_create_oidc_and_mfa.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -703,7 +715,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 040_create_problem_management.sql
 │   │   │   ├── 041_create_major_incident_management.sql
 │   │   │   ├── 042_create_canned_responses_and_macros.sql
-│   │   │   └── 043_create_contracts_and_licenses.sql
+│   │   │   ├── 043_create_contracts_and_licenses.sql
+│   │   │   └── 044_create_oidc_and_mfa.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -746,7 +759,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 040_create_problem_management.sql
 │   │   │   ├── 041_create_major_incident_management.sql
 │   │   │   ├── 042_create_canned_responses_and_macros.sql
-│   │   │   └── 043_create_contracts_and_licenses.sql
+│   │   │   ├── 043_create_contracts_and_licenses.sql
+│   │   │   └── 044_create_oidc_and_mfa.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -789,7 +803,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 040_create_problem_management.sql
 │   │       ├── 041_create_major_incident_management.sql
 │   │       ├── 042_create_canned_responses_and_macros.sql
-│   │       └── 043_create_contracts_and_licenses.sql
+│   │       ├── 043_create_contracts_and_licenses.sql
+│   │       └── 044_create_oidc_and_mfa.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -929,6 +944,7 @@ serviceanker/                       # Repository-Root
 │       ├── Milestone5Test.php
 │       ├── ModularAiCoreAndTaskConfigurationTest.php
 │       ├── ModuleManagementDualControlTest.php
+│       ├── OidcAndMfaIntegrationTest.php
 │       ├── OptionalTemplateSlaDeactivationTest.php
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
@@ -985,6 +1001,8 @@ serviceanker/                       # Repository-Root
     │   ├── roles.php
     │   ├── role_permissions.php
     │   ├── routing_rules.php
+    │   ├── security/
+    │   │   └── sso.php
     │   ├── services/
     │   │   └── index.php
     │   ├── service_centers/
@@ -1004,6 +1022,7 @@ serviceanker/                       # Repository-Root
     ├── auth/
     │   ├── forgot_password.php
     │   ├── login.php
+    │   ├── mfa.php
     │   ├── reset_invalid.php
     │   └── reset_password.php
     ├── changes/
@@ -1079,7 +1098,8 @@ serviceanker/                       # Repository-Root
     │   ├── index.php
     │   └── show.php
     ├── profile/
-    │   └── index.php
+    │   ├── index.php
+    │   └── mfa.php
     ├── reports/
     │   └── index.php
     ├── requester/

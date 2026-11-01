@@ -65,6 +65,31 @@
             </p>
         </fieldset>
 
+        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
+            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Zwei-Faktor-Authentifizierung (MFA / TOTP)</legend>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                        <strong>Status:</strong>
+                        <?php if ($user->totpEnabled): ?>
+                            <span class="badge badge-success" style="background: #10b981; color: #ffffff;">Aktiviert</span>
+                        <?php else: ?>
+                            <span class="badge" style="background: #f1f5f9; color: #64748b;">Deaktiviert</span>
+                        <?php endif; ?>
+                    </div>
+                    <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
+                        <?= $user->totpEnabled ? 'Ihr Benutzerkonto ist durch zeitbasierte Einmalkennwörter (RFC 6238) geschützt.' : 'Aktivieren Sie TOTP-Einmalkennwörter für erhöhte Kontosicherheit.' ?>
+                    </p>
+                </div>
+                <div>
+                    <a href="/profile/mfa" class="btn btn-secondary">
+                        <?= svg_icon('shield') ?> <?= $user->totpEnabled ? 'MFA & Notfall-Codes verwalten' : 'MFA jetzt einrichten' ?>
+                    </a>
+                </div>
+            </div>
+        </fieldset>
+
         <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem;">
             <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Kennwort ändern</legend>
 

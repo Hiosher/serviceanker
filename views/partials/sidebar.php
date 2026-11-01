@@ -328,6 +328,9 @@ $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRA
                     <?php if (\App\Core\Session::hasPermission('ldap.view') || \App\Core\Session::hasPermission('ldap.manage')): ?>
                         <a href="/admin/ldap" class="nav-link <?= str_starts_with($currentPath, '/admin/ldap') ? 'active' : '' ?>">Verzeichnisdienst</a>
                     <?php endif; ?>
+                    <?php if (\App\Core\Session::hasPermission('auth_security.view') || \App\Core\Session::hasPermission('auth_security.manage')): ?>
+                        <a href="/admin/security/sso" class="nav-link <?= str_starts_with($currentPath, '/admin/security/sso') ? 'active' : '' ?>">SSO &amp; MFA</a>
+                    <?php endif; ?>
                     <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('mail.manage') || \App\Core\Session::hasPermission('mail_account.view') || \App\Core\Session::hasPermission('mail_account.manage') || \App\Core\Session::hasPermission('mail_monitor.view'))): ?>
                         <a href="/admin/mail" class="nav-link <?= str_starts_with($currentPath, '/admin/mail') || str_starts_with($currentPath, '/admin/mail-accounts') ? 'active' : '' ?>">E-Mail</a>
                     <?php endif; ?>

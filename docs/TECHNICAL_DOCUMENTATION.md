@@ -295,6 +295,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `041_create_major_incident_management.sql` | Tabellen `major_incidents`, `major_incident_responders`, `major_incident_timeline`, System-Einstellung `module.major_incidents.enabled` sowie RBAC-Rechte (`major_incident.view`, `major_incident.declare`, `major_incident.contribute`, `major_incident.broadcast`, `major_incident.manage`, `major_incident.close`) |
 | `042_create_canned_responses_and_macros.sql` | Tabellen `canned_responses`, `ticket_macros`, `ticket_macro_actions`, System-Einstellung `module.canned_responses_macros.enabled`, RBAC-Rechte (`canned_response.view`, `canned_response.use`, `canned_response.manage`, `macro.view`, `macro.use`, `macro.manage`) sowie initiales Seeding von Standard-Textbausteinen und 1-Klick-Makros |
 | `043_create_contracts_and_licenses.sql` | Tabellen `contracts`, `contract_asset_links`, `software_licenses`, `license_assignments`, `asset_disposals`, System-Einstellung `module.contract_and_license_management.enabled` sowie RBAC-Rechte (`contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose`) |
+| `044_create_oidc_and_mfa.sql` | Tabelle `oidc_configs` für Enterprise OpenID Connect / OAuth2 SSO mit PKCE, Erweiterung von `users` um `oidc_sub`, `totp_secret_encrypted`, `totp_enabled`, `totp_recovery_codes_hash` sowie RBAC-Rechte (`auth_security.manage`, `auth_security.view`, `user.self_mfa`) |
 
 ---
 
@@ -617,6 +618,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |
 | `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |
 | `MsGraphClientService` | Microsoft 365 Graph API Client via OAuth2 Client Credentials | `MsGraphClientInterface` |
+| `OidcAuthService` | OpenID Connect / OAuth2 SSO mit PKCE, Discovery, JIT-Provisioning & Claim-Mapping | `OidcConfigRepository`, `UserRepository`, `RoleRepository`, `AuditLoggerService` |
 | `PasswordResetService` | Sichere Kennwort-Zurücksetzen-Workflows mit SHA-256 Tokens | `PasswordResetRepository`, `PasswordReset` |
 | `ProblemService` | ITIL v4 Problem Management (Ursachenanalyse, 5-Why-Methodik, Workaround-Broadcasting an Incidents, Auto-Closing verknüpfter Störungen, KEDB-Drafts & Change-Request-Verknüpfung) | `ProblemRepository`, `ProblemLinkRepository`, `CmdbRepository`, `AuditLogRepository`, `TicketRepository`, `KnowledgeBaseRepository`, `ChangeRepository` |
 | `PriorityMatrixService` | Berechnung von Prioritäten aus Impact und Urgency | `SlaRepository` |
@@ -638,6 +640,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `TicketService` | Kernlogik für Störungs- & Serviceanfrage-Management | `TicketRepository`, `Ticket` |
 | `TicketStateMachine` | Rollenbasierte ITIL- & Individual-Zustandsübergänge (`StateMachineMode`), Übergangs-Matrizen, Presets & Pflichtfeldprüfungen (F-036) | `TicketStatus`, `StateMachineMode`, `TicketStateMachineConfigDto`, `AuditLoggerService`, `system_settings` |
 | `TicketTransferService` | Übergabe von Tickets zwischen Teams & Service-Centern | `TicketRepository`, `AuditLogRepository` |
+| `TotpService` | RFC 6238 TOTP Multi-Faktor-Authentifizierung, lokale SVG QR-Code-Generierung & Notfall-Wiederherstellungscodes | `UserRepository`, `AuditLoggerService`, `AssetLabelService` |
 | `UserService` | Benutzerverwaltung, Selbstsperrenschutz & Profilpflege | `UserRepository`, `User` |
 | `WebhookQueueService` | SSRF-gesicherter asynchroner Versand von Webhook-Ereignissen | `WebhookRepository`, `WebhookQueueItem` |
 

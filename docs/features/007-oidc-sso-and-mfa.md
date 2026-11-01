@@ -1,6 +1,6 @@
 # [F-007] OIDC / OAuth2 Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (MFA)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Information Security Management, Service Desk
 * **Verwandte Features:** [`F-003 (LDAP/LDAPS-Integration)`](003-ldap-integration-webgui.md), [`F-004 (Benutzer- & Rollenverwaltung)`](004-user-role-permission-management.md), [`F-005 (Microsoft Graph)`](005-ms-graph-mail-integration.md)
 
@@ -52,7 +52,7 @@ flowchart TD
 ## 3. Datenbank-Design & Migrationen
 
 ```sql
--- Migration: database/migrations/012_create_oidc_and_mfa.sql
+-- Migration: database/migrations/044_create_oidc_and_mfa.sql
 
 CREATE TABLE IF NOT EXISTS `oidc_configs` (
     `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -100,7 +100,7 @@ ALTER TABLE `users`
 
 ## 6. Abnahmekriterien
 
-- [ ] Reines natives PHP (`strict_types=1`, cURL, OpenSSL) ohne Third-Party-SDKs für OIDC & TOTP.
-- [ ] Schutz vor Replay-Attacken via OIDC-`state` und PKCE (`code_challenge` / `code_verifier`).
-- [ ] Lokale Admins können MFA erzwingen; Notfall-Codes werden nur einmalig im Hash-Format gespeichert.
-- [ ] Revisionssicherer Audit-Trail für alle Auth- und MFA-Events.
+- [x] Reines natives PHP (`strict_types=1`, cURL, OpenSSL) ohne Third-Party-SDKs für OIDC & TOTP.
+- [x] Schutz vor Replay-Attacken via OIDC-`state` und PKCE (`code_challenge` / `code_verifier`).
+- [x] Lokale Admins können MFA erzwingen; Notfall-Codes werden nur einmalig im Hash-Format gespeichert.
+- [x] Revisionssicherer Audit-Trail für alle Auth- und MFA-Events.

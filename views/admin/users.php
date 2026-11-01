@@ -126,6 +126,11 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                 <?php else: ?>
                                     <span class="badge badge-success">Aktiv</span>
                                 <?php endif; ?>
+                                <?php if ($u->totpEnabled): ?>
+                                    <div style="margin-top: 2px;">
+                                        <span class="badge" style="background: #ecfdf5; color: #047857; font-size: 0.72rem;" title="TOTP Multi-Faktor-Authentifizierung aktiv">MFA aktiv</span>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td class="text-mono">
                                 <?= $u->lastLoginAt !== null
@@ -142,6 +147,14 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline" title="Kennwortreset per Mail anstoßen" onclick="return confirm('Möchten Sie wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($u->email)) ?> senden?');">
                                                 <?= svg_icon('key') ?> Reset-Mail
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                    <?php if ($u->totpEnabled && \App\Core\Session::hasPermission('auth_security.manage')): ?>
+                                        <form method="post" action="/admin/users/<?= e($u->id) ?>/reset-mfa" style="display: inline-block;">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline text-warning" title="MFA zurücksetzen" onclick="return confirm('Möchten Sie die Zwei-Faktor-Authentifizierung für <?= e(addslashes($u->username)) ?> wirklich zurücksetzen?');">
+                                                <?= svg_icon('shield') ?> MFA-Reset
                                             </button>
                                         </form>
                                     <?php endif; ?>

@@ -149,6 +149,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Change-Deployment-Typen** | `/admin/deployment-types` | `DeploymentTypeController` | `can:system.settings` |
 | **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
+| **OIDC Single Sign-On (SSO) & MFA** | `/admin/security/sso` | `OidcSecurityController` | `can:auth_security.view` / `can:auth_security.manage` |
 | **LLM & KI-Konfiguration** | `/admin/llm` | `LlmController` | `can:system.settings` |
 | **CSAT-Zufriedenheit** | `/admin/csat`, `/admin/csat/settings` | `CsatController` | `can:csat.view` / `can:system.settings` |
 | **Statusseite & Wartungen** | `/admin/status-page` | `StatusController` | `can:system.settings` |
@@ -627,6 +628,15 @@ Unter `/admin/ldap/mappings` mappen Sie Active Directory Sicherheitsgruppen auf 
   ```bash
   docker compose exec app php cli/ldap_sync.php
   ```
+
+### 11.4 OpenID Connect (OIDC) Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (F-007)
+Unter **Administration → SSO & MFA** (`/admin/security/sso`, `OidcSecurityController`) konfigurieren Administratoren zentrale Identity Provider sowie globale Zwei-Faktor-Richtlinien:
+* **IdP-Anbindung:** Unterstützung für Microsoft Entra ID (Azure AD), Keycloak, Okta und Google Workspace mittels OAuth 2.0 Authorization Code Flow mit **PKCE (RFC 7636, S256)**.
+* **Discovery-Metadaten:** Eingabe der Well-Known-URL (`/.well-known/openid-configuration`) mit interaktivem Verbindungstest (`/api/security/sso/test`).
+* **Redirect-URI:** `https://<domain>/auth/oidc/callback` muss im Identity Provider als autorisierte Umleitungs-URI hinterlegt sein.
+* **Just-in-Time (JIT) Provisioning & Claim-Mapping:** Automatische Benutzeranlage beim Erstlogin. Zuordnung von E-Mail, Vor- und Nachname sowie Ableitung von Rollen aus IdP-Gruppen oder Zuweisung einer Standardrolle.
+* **MFA-Erzwingung bei lokalem Login:** Festlegung von Rollen (z. B. `admin`, `revisor`), für die bei lokaler Authentifizierung ein zweiter Faktor (**TOTP nach RFC 6238**) zwingend vorgeschrieben ist.
+* **MFA für Benutzer zurücksetzen:** Sollte ein Benutzer sein Smartphone oder die Authenticator-App verlieren, können Administratoren unter `/admin/users` über die Schaltfläche *„MFA-Reset“* (`POST /admin/users/{id}/reset-mfa`) den Zweitfaktor revisionssicher zurücksetzen.
 
 ---
 

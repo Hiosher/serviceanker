@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Crypto;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveOidcConfigDto;
+use App\Exceptions\ValidationException;
+use App\Repositories\OidcConfigRepository;
+use App\Repositories\RoleRepository;
+use App\Repositories\UserRepository;
+use App\Services\AuditLoggerService;
+use App\Services\OidcAuthService;
+use App\Services\TotpService;
+use Throwable;
+
+final readonly class OidcSecurityController
+{
+    public function __construct(
+        private OidcConfigRepository $oidcConfigRepository,
+        private RoleRepository $roleRepository,
+        private UserRepository $userRepository,
+        private OidcAuthService $oidcAuthService,
+        private TotpService $totpService,
+        private AuditLoggerService $auditLogger,
+    ) {}
+
+    public function index(Request $request): void
+    {
+        $config = $this->oidcConfigRepository->get();
+        $roles  = $this->roleRepository->findAll();
+        $redirectUri = $request->scheme() . '://' . $request->host() . '/auth/oidc/callback';
+
+        View::render('admin/security/sso', [
+            'pageTitle'   => 'SSO & Multi-Faktor-Authentifizierung – ServiceAnker',
+            'config'      => $config,
+            'roles'       => $roles,
+            'redirectUri' => $redirectUri,
+        ]);
+    }
+
+    public function save(Request $request): void
+    {
+        $providerName = trim((string) $request->input('provider_name', 'Enterprise SSO'));
+        $isEnabled    = (bool) $request->input('is_enabled', false);
+        $discoveryUrl = trim((string) $request->input('discovery_url', ''));
+        $clientId     = trim((string) $request->input('client_id', ''));
+        $clientSecret = (string) $request->input('client_secret', '');
+        $scopes       = trim((string) $request->input('scopes', 'openid profile email'));
+        $defaultRoleId = (int) $request->input('default_role_id', 0);
+
+        $claimMapping = [
+            'email'      => trim((string) $request->input('claim_email', 'email')),
+            'first_name' => trim((string) $request->input('claim_first_name', 'given_name')),
+            'last_name'  => trim((string) $request->input('claim_last_name', 'family_name')),
+            'roles'      => trim((string) $request->input('claim_roles', 'roles')),
+            'groups'     => trim((string) $request->input('claim_groups', 'groups')),
+        ];
+
+        $enforceMfaRoles = (array) $request->input('enforce_mfa_roles', []);
+        $enforceMfaRoles = array_values(array_filter($enforceMfaRoles, fn($r) => is_string($r) && $r !== ''));
+
+        if ($providerName === '') {
+            $providerName = 'Enterprise SSO';
+        }
+
+        if ($isEnabled && ($discoveryUrl === '' || $clientId === '')) {
+            Session::flash('error', 'Discovery-URL und Client-ID müssen angegeben werden, um SSO zu aktivieren.');
+            Response::redirect('/admin/security/sso');
+        }
+
+        $encryptedSecret = null;
+        if ($clientSecret !== '') {
+            $encryptedSecret = Crypto::encrypt($clientSecret);
+        }
+
+        $userId = (int) Session::get('user_id', 0);
+
+        $dto = new SaveOidcConfigDto(
+            providerName:     $providerName,
+            isEnabled:        $isEnabled,
+            discoveryUrl:     $discoveryUrl,
+            clientId:         $clientId,
+            clientSecret:     $clientSecret !== '' ? $clientSecret : null,
+            scopes:           $scopes !== '' ? $scopes : 'openid profile email',
+            claimMapping:     $claimMapping,
+            defaultRoleId:    $defaultRoleId > 0 ? $defaultRoleId : 1,
+            enforceMfaRoles:  $enforceMfaRoles,
+            actorUserId:      $userId,
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+        );
+
+        try {
+            $saved = $this->oidcConfigRepository->save($dto, $encryptedSecret);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType:  'security',
+                entityId:    $saved->id,
+                action:      'oidc_config_updated',
+                oldValues:   null,
+                newValues:   [
+                    'provider_name'     => $saved->providerName,
+                    'is_enabled'        => $saved->isEnabled,
+                    'discovery_url'     => $saved->discoveryUrl,
+                    'default_role_id'   => $saved->defaultRoleId,
+                    'enforce_mfa_roles' => $saved->enforceMfaRoles,
+                ],
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            ));
+
+            Session::flash('success', 'Sicherheitskonfiguration (OIDC SSO & MFA-Richtlinien) erfolgreich gespeichert.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern der Konfiguration: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/security/sso');
+    }
+
+    public function testConnection(Request $request): void
+    {
+        $discoveryUrl = trim((string) $request->input('discovery_url', ''));
+        if ($discoveryUrl === '') {
+            $config = $this->oidcConfigRepository->get();
+            $discoveryUrl = $config?->discoveryUrl ?? '';
+        }
+
+        $result = $this->oidcAuthService->testConnection($discoveryUrl);
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($result, JSON_THROW_ON_ERROR);
+        exit;
+    }
+
+    public function resetUserMfa(Request $request): void
+    {
+        $targetUserId = (int) $request->param('id', 0);
+        $adminUserId  = (int) Session::get('user_id', 0);
+
+        if ($targetUserId <= 0) {
+            Session::flash('error', 'Ungültige Benutzer-ID.');
+            Response::redirect('/admin/users');
+        }
+
+        $user = $this->userRepository->findById($targetUserId);
+        if ($user === null) {
+            Session::flash('error', 'Benutzer nicht gefunden.');
+            Response::redirect('/admin/users');
+        }
+
+        try {
+            $this->totpService->resetTotpByAdmin(
+                targetUserId: $targetUserId,
+                adminUserId:  $adminUserId,
+                ipAddress:    $request->ip(),
+                userAgent:    $request->userAgent(),
+            );
+
+            Session::flash('success', "Zwei-Faktor-Authentifizierung für '{$user->username}' wurde erfolgreich zurückgesetzt.");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Zurücksetzen der MFA: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/users');
+    }
+}
+

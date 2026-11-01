@@ -204,6 +204,10 @@ final class DatabaseSeeder
                 ['slug' => 'license.assign',             'module' => 'contract_and_license_management', 'description' => 'Lizenzen an Benutzer oder CIs zuweisen oder entziehen'],
                 ['slug' => 'license.manage',             'module' => 'contract_and_license_management', 'description' => 'Lizenzpools anlegen, bearbeiten und verwalten'],
                 ['slug' => 'asset.dispose',              'module' => 'contract_and_license_management', 'description' => 'DIN 66399 Entsorgungsnachweis erfassen und Assets ausmustern'],
+                // OIDC SSO & MFA (F-007)
+                ['slug' => 'auth_security.manage',       'module' => 'auth_security', 'description' => 'OIDC Single Sign-On und globale MFA-Richtlinien verwalten sowie MFA für Benutzer zurücksetzen'],
+                ['slug' => 'auth_security.view',         'module' => 'auth_security', 'description' => 'Sicherheitskonfigurationen und SSO/MFA-Audit-Logs revisionssicher einsehen'],
+                ['slug' => 'user.self_mfa',               'module' => 'auth_security', 'description' => 'Eigenes Benutzerkonto mit TOTP-Zwei-Faktor-Authentifizierung verknüpfen und Recovery-Codes generieren'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
@@ -229,7 +233,7 @@ final class DatabaseSeeder
             $rolePermissionsMatrix = [
                 'requester' => [
                     'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
-                    'irm.catalog.request',
+                    'irm.catalog.request', 'user.self_mfa',
                 ],
                 'agent' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -237,7 +241,7 @@ final class DatabaseSeeder
                     'kb.view', 'kb.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
                     'irm.fulfillment.process', 'irm.catalog.request',
-                    'contract.view', 'license.view',
+                    'contract.view', 'license.view', 'user.self_mfa',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -251,11 +255,13 @@ final class DatabaseSeeder
                     'data.history.view', 'data.cmdb.export', 'data.irm.export',
                     'contract.view', 'contract.create', 'contract.edit', 'contract.manage',
                     'license.view', 'license.assign', 'license.manage', 'asset.dispose',
+                    'user.self_mfa',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
                     'cmdb.view', 'kb.view', 'deflection.use',
                     'irm.requests.approve_supervisor', 'irm.certification.review', 'irm.catalog.request',
+                    'user.self_mfa',
                 ],
                 'revisor' => [
                     'ticket.view.all', 'cmdb.view', 'kb.view', 'report.view',
@@ -263,7 +269,7 @@ final class DatabaseSeeder
                     'service_center.view_all', 'mail_account.view', 'mail_monitor.view',
                     'llm_config.view', 'deflection.view', 'deflection.use',
                     'irm.audit.view', 'irm.reports.export', 'data.history.view',
-                    'contract.view', 'license.view',
+                    'contract.view', 'license.view', 'auth_security.view', 'user.self_mfa',
                 ],
                 'admin' => array_keys($permMap),
             ];
