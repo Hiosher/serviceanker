@@ -356,8 +356,9 @@ final class DocumentationController
                     '### 4.2 Change Advisory Board (CAB): Änderungen freigeben',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[5\..*?\n/m',
-                    '/^[ \t]*- \[4\.2.*?\n/m',
+                    '/^5\. \[.*?\n/m',
+                    '/^[ \t]*- 5\.[0-9]+ \[.*?\n/m',
+                    '/^[ \t]*- 4\.2 \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::PROBLEM_MANAGEMENT->value => [
@@ -365,7 +366,8 @@ final class DocumentationController
                     '## 6. Problem Management & Ursachenanalyse (RCA / KEDB)',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[6\..*?\n/m',
+                    '/^6\. \[.*?\n/m',
+                    '/^[ \t]*- 6\.[0-9]+ \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::MAJOR_INCIDENTS->value => [
@@ -373,7 +375,8 @@ final class DocumentationController
                     '## 7. Major Incident Management (MIM) & Live-War-Room (F-033)',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[7\..*?\n/m',
+                    '/^7\. \[.*?\n/m',
+                    '/^[ \t]*- 7\.[0-9]+ \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::CANNED_RESPONSES_MACROS->value => [
@@ -381,7 +384,7 @@ final class DocumentationController
                     '### 7.5 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung (F-032)',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[7\.5.*?\n/m',
+                    '/^[ \t]*- 7\.5 \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::CMDB->value => [
@@ -389,7 +392,8 @@ final class DocumentationController
                     '## 8. CMDB & Asset-Verwaltung im Alltag',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[8\..*?\n/m',
+                    '/^8\. \[.*?\n/m',
+                    '/^[ \t]*- 8\.[0-9]+ \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT->value => [
@@ -397,7 +401,7 @@ final class DocumentationController
                     '## 10.3 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[10\.3.*?\n/m',
+                    '/^[ \t]*- 10\.3(?:\.[0-9]+)? \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::IRM->value => [
@@ -406,8 +410,8 @@ final class DocumentationController
                     '### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[2\.10.*?\n/m',
-                    '/^[ \t]*- \[4\.3.*?\n/m',
+                    '/^[ \t]*- 2\.10 \[.*?\n/m',
+                    '/^[ \t]*- 4\.3 \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::STATUS_PAGE->value => [
@@ -415,7 +419,7 @@ final class DocumentationController
                     '### 2.9 Statusseite bei Systemstörungen prüfen',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[2\.9.*?\n/m',
+                    '/^[ \t]*- 2\.9 \[.*?\n/m',
                 ],
             ],
             \App\Enums\SystemModule::REPORTING_CSAT->value => [
@@ -423,19 +427,33 @@ final class DocumentationController
                     '### 2.7 Zufriedenheitsbewertung abgeben (CSAT)',
                 ],
                 'toc' => [
-                    '/^[ \t]*- \[2\.7.*?\n/m',
+                    '/^[ \t]*- 2\.7 \[.*?\n/m',
                 ],
             ],
         ];
 
-        foreach ($moduleFilters as $module => $config) {
-            if (\function_exists('is_module_enabled') && !\is_module_enabled($module)) {
-                // Inhaltsverzeichniszeilen entfernen
-                foreach ($config['toc'] as $tocPattern) {
-                    $markdown = preg_replace($tocPattern, '', $markdown) ?? $markdown;
+        // 1. Inhaltsverzeichnis (TOC) gezielt filtern
+        $tocPos = strpos($markdown, '## Inhaltsverzeichnis');
+        if ($tocPos !== false) {
+            $tocEnd = strpos($markdown, "\n---", $tocPos);
+            if ($tocEnd !== false) {
+                $tocBlock = substr($markdown, $tocPos, $tocEnd - $tocPos);
+
+                foreach ($moduleFilters as $module => $config) {
+                    if (\function_exists('is_module_enabled') && !\is_module_enabled($module)) {
+                        foreach ($config['toc'] as $tocPattern) {
+                            $tocBlock = preg_replace($tocPattern, '', $tocBlock) ?? $tocBlock;
+                        }
+                    }
                 }
 
-                // Fließtext-Abschnitte entfernen
+                $markdown = substr($markdown, 0, $tocPos) . $tocBlock . substr($markdown, $tocEnd);
+            }
+        }
+
+        // 2. Fließtext-Abschnitte deaktivierter Module entfernen
+        foreach ($moduleFilters as $module => $config) {
+            if (\function_exists('is_module_enabled') && !\is_module_enabled($module)) {
                 foreach ($config['headers'] as $header) {
                     $pos = strpos($markdown, $header);
                     if ($pos === false) {

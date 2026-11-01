@@ -200,12 +200,67 @@ final class RoleBasedDocumentationCenterTest
         $method->setAccessible(true);
 
         $controller = $ref->newInstanceWithoutConstructor();
-        $filtered = (string) $method->invoke($controller, $rawMarkdown);
 
-        if (empty($filtered) || strlen($filtered) < 1000) {
+        // 1. Ungefiltert (alle Module aktiv)
+        $filteredAll = (string) $method->invoke($controller, $rawMarkdown);
+        if (empty($filteredAll) || strlen($filteredAll) < 1000) {
             throw new RuntimeException("filterUserManualByEnabledModules hat leeren oder unvollständigen Inhalt zurückgegeben.");
         }
         $this->assertions += 2;
+
+        // 2. Modul Change Management simulativ deaktivieren
+        $_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED'] = 'false';
+        \App\Services\ModuleManagementService::clearCache();
+
+        $filteredDisabled = (string) $method->invoke($controller, $rawMarkdown);
+
+        // Im Inhaltsverzeichnis darf Kapitel 5 und Unterabschnitt 4.2 nicht mehr auftauchen
+        $tocPos = strpos($filteredDisabled, '## Inhaltsverzeichnis');
+        $tocEnd = strpos($filteredDisabled, "\n---", $tocPos);
+        $tocBlock = substr($filteredDisabled, $tocPos, $tocEnd - $tocPos);
+
+        if (str_contains($tocBlock, 'Enterprise Change Management') || str_contains($tocBlock, '5.1 [Änderungsantrag')) {
+            throw new RuntimeException("Kapitel 5 wurde im Inhaltsverzeichnis trotz deaktiviertem Modul nicht entfernt.");
+        }
+        $this->assertions++;
+
+        if (str_contains($tocBlock, '4.2 [Change Advisory Board')) {
+            throw new RuntimeException("Unterabschnitt 4.2 wurde im Inhaltsverzeichnis trotz deaktiviertem Change-Modul nicht entfernt.");
+        }
+        $this->assertions++;
+
+        // Im Fließtext darf Kapitel 5 ebenfalls nicht mehr auftauchen
+        if (str_contains($filteredDisabled, '## 5. Enterprise Change Management (ECM)')) {
+            throw new RuntimeException("Fließtext-Kapitel 5 wurde bei deaktiviertem Modul nicht ausgeblendet.");
+        }
+        $this->assertions++;
+
+        // Bereinigung
+        unset($_ENV['MODULE_CHANGE_MANAGEMENT_ENABLED']);
+        \App\Services\ModuleManagementService::clearCache();
+
+        // 3. Module IRM und Problem Management simulativ deaktivieren
+        $_ENV['MODULE_IRM_ENABLED'] = 'false';
+        $_ENV['MODULE_PROBLEM_MANAGEMENT_ENABLED'] = 'false';
+        \App\Services\ModuleManagementService::clearCache();
+
+        $filteredMulti = (string) $method->invoke($controller, $rawMarkdown);
+        $tocPosMulti = strpos($filteredMulti, '## Inhaltsverzeichnis');
+        $tocEndMulti = strpos($filteredMulti, "\n---", $tocPosMulti);
+        $tocBlockMulti = substr($filteredMulti, $tocPosMulti, $tocEndMulti - $tocPosMulti);
+
+        if (str_contains($tocBlockMulti, '2.10 [Neue Berechtigungen beantragen') || str_contains($tocBlockMulti, '4.3 [Rezertifizierung')) {
+            throw new RuntimeException("IRM-Abschnitte (2.10 / 4.3) wurden im TOC bei deaktiviertem IRM-Modul nicht entfernt.");
+        }
+        $this->assertions += 2;
+
+        if (str_contains($tocBlockMulti, 'Problem Management & Ursachenanalyse') || str_contains($tocBlockMulti, '6.1 [Übersicht')) {
+            throw new RuntimeException("Kapitel 6 (Problem Management) wurde im TOC bei deaktiviertem Modul nicht entfernt.");
+        }
+        $this->assertions += 2;
+
+        unset($_ENV['MODULE_IRM_ENABLED'], $_ENV['MODULE_PROBLEM_MANAGEMENT_ENABLED']);
+        \App\Services\ModuleManagementService::clearCache();
     }
 }
 
