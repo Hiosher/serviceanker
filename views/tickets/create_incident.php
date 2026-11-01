@@ -94,34 +94,56 @@ $selectedCi = $selectedCi ?? null;
             </div>
         </div>
 
-        <div class="grid-two-col">
+        <?php $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester'); ?>
+        <?php if ($roleSlug === 'requester'): ?>
             <div class="form-group">
-                <label for="impact">Auswirkung *</label>
-                <select id="impact" name="impact" class="form-control" required>
-                    <?php foreach ($impacts as $impact): ?>
-                        <option value="<?= e($impact->value) ?>" <?= $impact === Impact::MEDIUM ? 'selected' : '' ?>>
-                            <?= e($impact->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
+                <label for="user_priority" style="font-weight:600;">Dringlichkeit / Priorität aus Ihrer Sicht</label>
+                <select id="user_priority" name="user_priority" class="form-control" onchange="onUserPriorityChange(this.value)">
+                    <option value="low" selected>P4 – Niedrig (Standard: Regulärer Ablauf, keine akute Arbeitsblockade)</option>
+                    <option value="medium">P3 – Mittel / Normal (Arbeit ist beeinträchtigt, aber Workaround möglich)</option>
+                    <option value="high">P2 – Hoch (Wichtige Arbeitsaufgabe komplett blockiert)</option>
+                    <option value="critical">P1 – Kritisch (Ausfall betrifft gesamte Abteilung oder dringende Frist)</option>
                 </select>
+                <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.85rem;margin-top:0.25rem;display:block;">
+                    Wählen Sie Ihre persönliche Einschätzung. Die verbindliche ITIL-Einwertung nach Auswirkung &amp; Dringlichkeit erfolgt durch den IT-Support bei Ticket-Übernahme.
+                </small>
+                <input type="hidden" id="impact" name="impact" value="low">
+                <input type="hidden" id="urgency" name="urgency" value="low">
             </div>
+        <?php else: ?>
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="impact">Auswirkung *</label>
+                    <select id="impact" name="impact" class="form-control" required>
+                        <?php foreach ($impacts as $impact): ?>
+                            <option value="<?= e($impact->value) ?>" <?= $impact === Impact::MEDIUM ? 'selected' : '' ?>>
+                                <?= e($impact->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
 
-            <div class="form-group">
-                <label for="urgency">Dringlichkeit *</label>
-                <select id="urgency" name="urgency" class="form-control" required>
-                    <?php foreach ($urgencies as $urgency): ?>
-                        <option value="<?= e($urgency->value) ?>" <?= $urgency === Urgency::MEDIUM ? 'selected' : '' ?>>
-                            <?= e($urgency->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+                <div class="form-group">
+                    <label for="urgency">Dringlichkeit *</label>
+                    <select id="urgency" name="urgency" class="form-control" required>
+                        <?php foreach ($urgencies as $urgency): ?>
+                            <option value="<?= e($urgency->value) ?>" <?= $urgency === Urgency::MEDIUM ? 'selected' : '' ?>>
+                                <?= e($urgency->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
             </div>
-        </div>
+        <?php endif; ?>
 
         <div class="form-group">
             <label for="description">Beschreibung *</label>
             <textarea id="description" name="description" rows="6" class="form-control" required minlength="10"
                       placeholder="Beschreibung der Störung"><?= e(!empty($initialDescription) ? $initialDescription : (!empty($initialTitle) ? $initialTitle : '')) ?></textarea>
+            <div id="description-screenshot-preview" style="display:none;"></div>
+            <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                📸 Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt hier eingefügt werden.
+            </small>
         </div>
 
         <div class="filter-actions">
@@ -142,6 +164,31 @@ const incidentTemplates = <?= json_encode(array_map(fn($t) => [
     'default_urgency'              => $t->defaultUrgency->value,
     'default_service_center_id'    => $t->defaultServiceCenterId,
 ], $templates), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
+
+function onUserPriorityChange(val) {
+    const impactEl = document.getElementById('impact');
+    const urgencyEl = document.getElementById('urgency');
+    if (!impactEl || !urgencyEl) return;
+    switch(val) {
+        case 'critical':
+            impactEl.value = 'critical';
+            urgencyEl.value = 'critical';
+            break;
+        case 'high':
+            impactEl.value = 'medium';
+            urgencyEl.value = 'high';
+            break;
+        case 'medium':
+            impactEl.value = 'medium';
+            urgencyEl.value = 'medium';
+            break;
+        case 'low':
+        default:
+            impactEl.value = 'low';
+            urgencyEl.value = 'low';
+            break;
+    }
+}
 
 function onTemplateSelect(templateId) {
     if (!templateId) return;
@@ -185,11 +232,18 @@ function applyTemplateData(data) {
     }
     if (data.default_impact) {
         const impSelect = document.getElementById('impact');
-        impSelect.value = data.default_impact;
+        if (impSelect) impSelect.value = data.default_impact;
     }
     if (data.default_urgency) {
         const urgSelect = document.getElementById('urgency');
-        urgSelect.value = data.default_urgency;
+        if (urgSelect) urgSelect.value = data.default_urgency;
+    }
+    const userPrioSelect = document.getElementById('user_priority');
+    if (userPrioSelect && data.default_urgency) {
+        if (data.default_urgency === 'critical' || data.default_impact === 'critical') userPrioSelect.value = 'critical';
+        else if (data.default_urgency === 'high' || data.default_impact === 'high') userPrioSelect.value = 'high';
+        else if (data.default_urgency === 'medium' || data.default_impact === 'medium') userPrioSelect.value = 'medium';
+        else userPrioSelect.value = 'low';
     }
     if (data.default_description_template) {
         document.getElementById('description').value = data.default_description_template;
@@ -201,6 +255,84 @@ function applyTemplateData(data) {
         }
     }
 }
+
+function enableScreenshotPaste(textareaId, fileInputId, previewContainerId) {
+    const textarea = document.getElementById(textareaId);
+    const fileInput = document.getElementById(fileInputId);
+    const previewContainer = document.getElementById(previewContainerId);
+    if (!textarea || !fileInput) return;
+
+    function renderPreview(file) {
+        if (!previewContainer) return;
+        if (!file || !file.type.startsWith('image/')) {
+            previewContainer.style.display = 'none';
+            previewContainer.innerHTML = '';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const sizeKb = Math.round(file.size / 1024);
+            previewContainer.style.display = 'flex';
+            previewContainer.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.5rem 0.75rem;margin-top:0.5rem;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);border-radius:6px;';
+            previewContainer.innerHTML = `
+                <img src="${e.target.result}" alt="Vorschau" style="max-height:50px;max-width:80px;border-radius:4px;border:1px solid #cbd5e1;object-fit:cover;">
+                <div style="flex:1;min-width:0;font-size:0.82rem;">
+                    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📸 ${file.name}</div>
+                    <div style="color:var(--text-muted,#64748b);font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline" style="color:#ef4444;border-color:#fca5a5;font-size:0.75rem;padding:2px 8px;" title="Screenshot entfernen">
+                    &times; Entfernen
+                </button>
+            `;
+
+            previewContainer.querySelector('button').addEventListener('click', function() {
+                fileInput.value = '';
+                previewContainer.style.display = 'none';
+                previewContainer.innerHTML = '';
+            });
+        };
+        reader.readAsDataURL(file);
+    }
+
+    textarea.addEventListener('paste', function(e) {
+        const clipboardData = e.clipboardData || window.clipboardData;
+        if (!clipboardData || !clipboardData.items) return;
+
+        for (let i = 0; i < clipboardData.items.length; i++) {
+            const item = clipboardData.items[i];
+            if (item.type.indexOf('image') !== -1) {
+                const blob = item.getAsFile();
+                if (!blob) continue;
+
+                const now = new Date();
+                const pad = (n) => String(n).padStart(2, '0');
+                const stamp = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+                const ext = blob.type.split('/')[1] || 'png';
+                const filename = `screenshot_${stamp}.${ext}`;
+
+                const file = new File([blob], filename, { type: blob.type || 'image/png' });
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    fileInput.files = dt.files;
+                } catch (err) {}
+
+                renderPreview(file);
+                break;
+            }
+        }
+    });
+
+    fileInput.addEventListener('change', function() {
+        if (fileInput.files && fileInput.files[0]) {
+            renderPreview(fileInput.files[0]);
+        } else {
+            renderPreview(null);
+        }
+    });
+}
+enableScreenshotPaste('description', 'attachment', 'description-screenshot-preview');
 </script>
 
 <script type="module">

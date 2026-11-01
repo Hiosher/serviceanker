@@ -813,6 +813,10 @@ if ($catalogItem !== null) {
                             </div>
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
                                       placeholder="Ihre Nachricht...<?= ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? ' (Tipp: / tippen für Textbausteine)' : '' ?>"></textarea>
+                            <div id="comment-screenshot-preview" style="display:none;"></div>
+                            <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                                📸 Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
+                            </small>
                         </div>
 
                         <div class="grid-two-col">
@@ -944,6 +948,10 @@ if ($catalogItem !== null) {
                                 <input type="hidden" name="ai_assisted" id="email-ai-assisted" value="0">
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
                                           placeholder="Ihre Nachricht..." required></textarea>
+                                <div id="email-screenshot-preview" style="display:none;"></div>
+                                <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                                    📸 Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
+                                </small>
                             </div>
 
                             <!-- Signatur-Vorschau -->
@@ -2192,3 +2200,87 @@ if ($catalogItem !== null) {
 })();
 </script>
 <?php endif; ?>
+
+<script>
+(function() {
+    function enableScreenshotPaste(textareaId, fileInputId, previewContainerId) {
+        const textarea = document.getElementById(textareaId);
+        const fileInput = document.getElementById(fileInputId);
+        const previewContainer = document.getElementById(previewContainerId);
+        if (!textarea || !fileInput) return;
+
+        function renderPreview(file) {
+            if (!previewContainer) return;
+            if (!file || !file.type.startsWith('image/')) {
+                previewContainer.style.display = 'none';
+                previewContainer.innerHTML = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const sizeKb = Math.round(file.size / 1024);
+                previewContainer.style.display = 'flex';
+                previewContainer.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.5rem 0.75rem;margin-top:0.5rem;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);border-radius:6px;';
+                previewContainer.innerHTML = `
+                    <img src="${e.target.result}" alt="Vorschau" style="max-height:50px;max-width:80px;border-radius:4px;border:1px solid #cbd5e1;object-fit:cover;">
+                    <div style="flex:1;min-width:0;font-size:0.82rem;">
+                        <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📸 ${file.name}</div>
+                        <div style="color:var(--text-muted,#64748b);font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" style="color:#ef4444;border-color:#fca5a5;font-size:0.75rem;padding:2px 8px;" title="Screenshot entfernen">
+                        &times; Entfernen
+                    </button>
+                `;
+
+                previewContainer.querySelector('button').addEventListener('click', function() {
+                    fileInput.value = '';
+                    previewContainer.style.display = 'none';
+                    previewContainer.innerHTML = '';
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        textarea.addEventListener('paste', function(e) {
+            const clipboardData = e.clipboardData || window.clipboardData;
+            if (!clipboardData || !clipboardData.items) return;
+
+            for (let i = 0; i < clipboardData.items.length; i++) {
+                const item = clipboardData.items[i];
+                if (item.type.indexOf('image') !== -1) {
+                    const blob = item.getAsFile();
+                    if (!blob) continue;
+
+                    const now = new Date();
+                    const pad = (n) => String(n).padStart(2, '0');
+                    const stamp = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+                    const ext = blob.type.split('/')[1] || 'png';
+                    const filename = `screenshot_${stamp}.${ext}`;
+
+                    const file = new File([blob], filename, { type: blob.type || 'image/png' });
+                    try {
+                        const dt = new DataTransfer();
+                        dt.items.add(file);
+                        fileInput.files = dt.files;
+                    } catch (err) {}
+
+                    renderPreview(file);
+                    break;
+                }
+            }
+        });
+
+        fileInput.addEventListener('change', function() {
+            if (fileInput.files && fileInput.files[0]) {
+                renderPreview(fileInput.files[0]);
+            } else {
+                renderPreview(null);
+            }
+        });
+    }
+
+    enableScreenshotPaste('comment-body', 'comment-attachment', 'comment-screenshot-preview');
+    enableScreenshotPaste('email-body', 'email-attachment', 'email-screenshot-preview');
+})();
+</script>

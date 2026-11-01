@@ -217,12 +217,26 @@ final readonly class TicketController
     {
         $userId = (int) Session::get('user_id', 0);
 
-        try {
-            $impact  = Impact::from((string) $request->input('impact', Impact::MEDIUM->value));
-            $urgency = Urgency::from((string) $request->input('urgency', Urgency::MEDIUM->value));
-        } catch (ValueError) {
-            Session::flash('error', 'Ungültige Auswahl für Auswirkung (Impact) oder Dringlichkeit (Urgency).');
-            Response::redirect('/tickets/create-incident');
+        $userPriority = (string) $request->input('user_priority', '');
+        if ($userPriority !== '' && (!$request->has('impact') || $request->input('impact') === '')) {
+            $mapped = match ($userPriority) {
+                'critical' => [Impact::HIGH, Urgency::CRITICAL],
+                'high'     => [Impact::MEDIUM, Urgency::HIGH],
+                'medium'   => [Impact::MEDIUM, Urgency::MEDIUM],
+                'low'      => [Impact::LOW, Urgency::LOW],
+                default    => [Impact::LOW, Urgency::LOW],
+            };
+            $impact  = $mapped[0];
+            $urgency = $mapped[1];
+        } else {
+            try {
+                $impact  = Impact::from((string) $request->input('impact', Impact::LOW->value));
+                $urgency = Urgency::from((string) $request->input('urgency', Urgency::LOW->value));
+            } catch (ValueError) {
+                Session::flash('error', 'Ungültige Auswahl für Auswirkung (Impact) oder Dringlichkeit (Urgency).');
+                Response::redirect('/tickets/create-incident');
+                return;
+            }
         }
 
         $serviceCenterId = $request->input('service_center_id') !== null && is_numeric($request->input('service_center_id')) && (int) $request->input('service_center_id') > 0
