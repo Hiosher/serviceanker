@@ -18,6 +18,7 @@ final class RevisorReadOnlyMiddleware implements MiddlewareInterface
         '/profile/mfa/enable',
         '/profile/mfa/disable',
         '/profile/mfa/recovery-codes',
+        '/profile/notifications',
         '/tickets/incident',
         '/tickets/request',
         '/irm/request',

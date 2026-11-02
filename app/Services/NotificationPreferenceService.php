@@ -1,0 +1,292 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\DTOs\NotificationPreferenceItemDto;
+use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveNotificationPreferencesDto;
+use App\DTOs\UserNotificationPreferencesDto;
+use App\Enums\NotificationEvent;
+use App\Enums\NotificationPreset;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\NotificationPreferenceRepository;
+use App\Repositories\UserRepository;
+use PDO;
+use Throwable;
+
+/**
+ * Service für das modulare Benachrichtigungs- und E-Mail-Präferenzmanagement (F-038).
+ */
+final readonly class NotificationPreferenceService
+{
+    public function __construct(
+        private NotificationPreferenceRepository $preferenceRepository,
+        private UserRepository $userRepository,
+        private AuditLogRepository $auditLogRepository,
+        private PDO $pdo,
+    ) {}
+
+    /**
+     * Prüft, ob für einen bestimmten Benutzer und ein Ereignis eine E-Mail versendet werden soll.
+     */
+    public function shouldSendEmail(int $userId, NotificationEvent|string $event): bool
+    {
+        $eventEnum = is_string($event) ? NotificationEvent::tryFrom($event) : $event;
+
+        // Sicherheitsrelevante Systemmails dürfen niemals abgewählt werden
+        if ($eventEnum !== null && $eventEnum->isMandatory()) {
+            return true;
+        }
+
+        $eventKey = $eventEnum?->value ?? (string) $event;
+
+        // 1. Individuell gespeicherte Präferenz des Benutzers prüfen
+        $custom = $this->preferenceRepository->isEmailEnabled($userId, $eventKey);
+        if ($custom !== null) {
+            return $custom;
+        }
+
+        // 2. Falls keine Einstellung hinterlegt ist: Rollenbasierten Default ermitteln
+        $user = $this->userRepository->findById($userId);
+        if ($user === null) {
+            return false;
+        }
+
+        return $this->getDefaultPreferenceForRole($user->role->value, $eventKey);
+    }
+
+    /**
+     * Lädt die vollständige Konfiguration für das Benutzerprofil.
+     */
+    public function getPreferencesForUser(int $userId): UserNotificationPreferencesDto
+    {
+        $user = $this->userRepository->findById($userId);
+        $roleSlug = $user?->role->value ?? 'requester';
+
+        $storedPreferences = $this->preferenceRepository->findByUserId($userId);
+
+        $items = [];
+        $categories = [];
+
+        foreach (NotificationEvent::cases() as $event) {
+            $key = $event->value;
+            $catKey = $event->categoryKey();
+
+            if (!isset($categories[$catKey])) {
+                $categories[$catKey] = [
+                    'label' => $event->categoryLabel(),
+                    'items' => [],
+                ];
+            }
+
+            $emailEnabled = $event->isMandatory()
+                ? true
+                : ($storedPreferences[$key] ?? $this->getDefaultPreferenceForRole($roleSlug, $key));
+
+            $dto = new NotificationPreferenceItemDto(
+                eventKey:      $key,
+                emailEnabled:  $emailEnabled,
+                label:         $event->label(),
+                categoryKey:   $catKey,
+                categoryLabel: $event->categoryLabel(),
+                description:   $event->description(),
+                isMandatory:   $event->isMandatory(),
+            );
+
+            $items[$key] = $dto;
+            $categories[$catKey]['items'][] = $dto;
+        }
+
+        $preset = $this->detectActivePreset($items);
+
+        return new UserNotificationPreferencesDto(
+            userId:            $userId,
+            preset:            $preset,
+            items:             $items,
+            groupedByCategory: $categories,
+        );
+    }
+
+    /**
+     * Speichert aktualisierte Benachrichtigungs-Präferenzen revisionssicher ab.
+     */
+    public function savePreferences(SaveNotificationPreferencesDto $dto): void
+    {
+        $oldStored = $this->preferenceRepository->findByUserId($dto->userId);
+
+        $toSave = [];
+        foreach (NotificationEvent::cases() as $event) {
+            if ($event->isMandatory()) {
+                $toSave[$event->value] = true;
+                continue;
+            }
+
+            if (array_key_exists($event->value, $dto->preferences)) {
+                $toSave[$event->value] = (bool) $dto->preferences[$event->value];
+            } else {
+                $toSave[$event->value] = false;
+            }
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->preferenceRepository->savePreferences($dto->userId, $toSave);
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'user',
+                entityId:    $dto->userId,
+                action:      'user_notification_preferences_updated',
+                oldValues:   $oldStored,
+                newValues:   [
+                    'preferences' => $toSave,
+                    'preset'      => $dto->preset?->value ?? 'custom',
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Liefert die Map von Event-Schlüsseln für ein Preset.
+     *
+     * @return array<string, bool>
+     */
+    public function getPresetMap(NotificationPreset $preset): array
+    {
+        $map = [];
+        foreach (NotificationEvent::cases() as $event) {
+            if ($event->isMandatory()) {
+                $map[$event->value] = true;
+                continue;
+            }
+
+            $map[$event->value] = match ($preset) {
+                NotificationPreset::ALL => true,
+                NotificationPreset::NONE => false,
+                NotificationPreset::URGENT_ONLY => match ($event) {
+                    NotificationEvent::TICKET_ASSIGNED,
+                    NotificationEvent::SLA_WARNING,
+                    NotificationEvent::SLA_BREACHED,
+                    NotificationEvent::APPROVAL_REQUESTED,
+                    NotificationEvent::MAJOR_INCIDENT_BROADCAST => true,
+                    default => false,
+                },
+                NotificationPreset::MY_WORK => match ($event) {
+                    NotificationEvent::TICKET_ASSIGNED,
+                    NotificationEvent::TICKET_COMMENTED,
+                    NotificationEvent::TICKET_CREATED,
+                    NotificationEvent::TICKET_STATUS_CHANGED,
+                    NotificationEvent::SLA_WARNING,
+                    NotificationEvent::SLA_BREACHED,
+                    NotificationEvent::APPROVAL_REQUESTED,
+                    NotificationEvent::APPROVAL_DECIDED,
+                    NotificationEvent::MAJOR_INCIDENT_BROADCAST => true,
+                    default => false,
+                },
+                NotificationPreset::CUSTOM => false,
+            };
+        }
+
+        return $map;
+    }
+
+    /**
+     * Ermittelt den System-Standardwert für ein Ereignis basierend auf der ITIL-Rolle.
+     */
+    public function getDefaultPreferenceForRole(string $roleSlug, string $eventKey): bool
+    {
+        $event = NotificationEvent::tryFrom($eventKey);
+        if ($event === null) {
+            return false;
+        }
+
+        if ($event->isMandatory()) {
+            return true;
+        }
+
+        return match ($roleSlug) {
+            'agent' => match ($event) {
+                NotificationEvent::TICKET_ASSIGNED,
+                NotificationEvent::TICKET_COMMENTED,
+                NotificationEvent::SLA_WARNING,
+                NotificationEvent::SLA_BREACHED,
+                NotificationEvent::APPROVAL_DECIDED,
+                NotificationEvent::MAJOR_INCIDENT_BROADCAST => true,
+                default => false,
+            },
+            'teamlead', 'admin' => match ($event) {
+                NotificationEvent::TICKET_ASSIGNED,
+                NotificationEvent::TICKET_COMMENTED,
+                NotificationEvent::TICKET_TRANSFERRED,
+                NotificationEvent::SLA_WARNING,
+                NotificationEvent::SLA_BREACHED,
+                NotificationEvent::APPROVAL_REQUESTED,
+                NotificationEvent::APPROVAL_DECIDED,
+                NotificationEvent::CHANGE_CAB_REVIEW,
+                NotificationEvent::CHANGE_DECIDED,
+                NotificationEvent::MAJOR_INCIDENT_BROADCAST,
+                NotificationEvent::CONTRACT_CANCELLATION_WARNING => true,
+                default => false,
+            },
+            'approver' => match ($event) {
+                NotificationEvent::APPROVAL_REQUESTED,
+                NotificationEvent::APPROVAL_DECIDED,
+                NotificationEvent::MAJOR_INCIDENT_BROADCAST => true,
+                default => false,
+            },
+            'revisor' => match ($event) {
+                NotificationEvent::MAJOR_INCIDENT_BROADCAST => true,
+                default => false,
+            },
+            default /* requester */ => match ($event) {
+                NotificationEvent::TICKET_CREATED,
+                NotificationEvent::TICKET_STATUS_CHANGED,
+                NotificationEvent::APPROVAL_DECIDED,
+                NotificationEvent::MAJOR_INCIDENT_BROADCAST => true,
+                default => false,
+            },
+        };
+    }
+
+    /**
+     * Prüft, ob die aktuellen Einstellungen exakt einem der Schnell-Presets entsprechen.
+     *
+     * @param array<string, NotificationPreferenceItemDto> $items
+     */
+    private function detectActivePreset(array $items): NotificationPreset
+    {
+        $currentValues = [];
+        foreach ($items as $k => $item) {
+            if (!$item->isMandatory) {
+                $currentValues[$k] = $item->emailEnabled;
+            }
+        }
+
+        foreach ([NotificationPreset::URGENT_ONLY, NotificationPreset::MY_WORK, NotificationPreset::ALL, NotificationPreset::NONE] as $preset) {
+            $presetMap = $this->getPresetMap($preset);
+            $matches = true;
+            foreach ($currentValues as $key => $enabled) {
+                if (($presetMap[$key] ?? false) !== $enabled) {
+                    $matches = false;
+                    break;
+                }
+            }
+            if ($matches) {
+                return $preset;
+            }
+        }
+
+        return NotificationPreset::CUSTOM;
+    }
+}

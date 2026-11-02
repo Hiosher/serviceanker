@@ -2,7 +2,7 @@
 
 > **Version:** 1.0 (Enterprise Edition)  
 > **Status:** Produktiv / Verbindliche Referenz (Documentation-as-Code)  
-> **Umfang:** 107 aktive Berechtigungen in 21 Funktionsmodulen, 7 ITIL-Basistypen & Governance-Prozess für Roadmap-Erweiterungen  
+> **Umfang:** 108 aktive Berechtigungen in 21 Funktionsmodulen, 7 ITIL-Basistypen & Governance-Prozess für Roadmap-Erweiterungen  
 > **Verwandte Dokumente:** [`Technische Gesamtdokumentation`](TECHNICAL_DOCUMENTATION.md) | [`Administrator-Handbuch`](ADMIN_MANUAL.md) | [`Benutzer-Handbuch`](USER_MANUAL.md) | [`Sicherheits- & Härtungsleitfaden`](hardening.md)
 
 ---
@@ -15,7 +15,7 @@
    - [1.3 Sicherheitsinvarianten & Governance-Schutzmechanismen](#13-sicherheitsinvarianten--governance-schutzmechanismen)
 2. [Die 7 ITIL-Basistypen (`UserRole`) & Standard-Systemrollen](#2-die-7-itil-basistypen-userrole--standard-systemrollen)
 3. [Übersicht der 21 Berechtigungs-Module](#3-übersicht-der-21-berechtigungs-module)
-4. [Detaillierte Referenz aller 107 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-107-berechtigungen-nach-modulen)
+4. [Detaillierte Referenz aller 108 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-108-berechtigungen-nach-modulen)
    - [4.1 Modul `ticket` – Tickets (Störungen, Anfragen & Bearbeitung)](#41-modul-ticket--tickets-störungen-anfragen--bearbeitung)
    - [4.2 Modul `approval` – Genehmigungswesen (Service Requests & CAB)](#42-modul-approval--genehmigungswesen-service-requests--cab)
    - [4.3 Modul `sla` – Fristen, Service-Level & Prioritätsübersteuerung](#43-modul-sla--fristen-service-level--prioritätsübersteuerung)
@@ -110,7 +110,7 @@ Jede Rolle in ServiceAnker basiert auf einem der 7 in [`App\Enums\UserRole`](../
 
 ## 3. Übersicht der 21 Berechtigungs-Module
 
-In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **107 Berechtigungen** in folgende **21 Funktionsmodule** gegliedert:
+In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **108 Berechtigungen** in folgende **21 Funktionsmodule** gegliedert:
 
 | Nr. | Modul-Schlüssel (`module`) | Anzeigename in der Berechtigungs-Matrix | Anzahl Rechte | Gekoppeltes Systemmodul (`SystemModule`) | Kurzbeschreibung des Funktionsbereichs |
 | :---: | :--- | :--- | :---: | :--- | :--- |
@@ -131,17 +131,17 @@ In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matr
 | **15** | `report` | Kennzahlen & Berichte | **2** | `reporting` | Einsicht in Management-KPIs, SLA-Quoten und Export von Compliance-/Leistungsberichten (CSV/PDF). |
 | **16** | `webhooks` | Webhooks & Event-Automation | **2** | `webhooks` | Outbound-Event-Webhooks (HMAC-SHA256) und Inbound-Monitoring-Tokens (Zabbix, Checkmk, Prometheus). |
 | **17** | `audit` | Änderungsprotokoll & Revision | **6** | *(Core / Governance)* | Revisions-Cockpit, Append-Only Audit-Trail, ungekürzte IP-Einsicht (4-Augen) und Read-Only-Prüfrechte. |
-| **18** | `admin` | System & Benutzer (Administration) | **19** | *(Core / Admin)* | Benutzer, Rollen, Service-Center, Vorlagen, LDAP, Mail-Server, SSL/TLS, DSGVO, Datenbank & Module. |
+| **18** | `admin` | System & Benutzer (Administration) | **20** | *(Core / Admin)* | Benutzer, Rollen, Service-Center, Vorlagen, LDAP, Mail-Server, SSL/TLS, DSGVO, Datenbank, Module & Benachrichtigungen. |
 | **19** | `scim` | SCIM 2.0 Identity Provisioning | **2** | `scim` | Standardisierte REST-Endpunkte für IdP-Benutzer- und Gruppenbereitstellung (RFC 7643 / RFC 7644). |
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, rollenbasierte MFA-Erzwingung und persönliche TOTP-Zweitfaktor-Verwaltung. |
 | **21** | `contract_and_license_management` | IT-Vertrags- & Lizenzmanagement (SAM) | **9** | `contract_and_license_management` | Wartungsverträge, Fristen-Monitoring, Software-Lizenzpools, Zuweisungen und Entsorgungsnachweise. |
-| **$\sum$** | **21 Module** | **Gesamtbestand aktiver Berechtigungen** | **107** | | |
+| **$\sum$** | **21 Module** | **Gesamtbestand aktiver Berechtigungen** | **108** | | |
 
 ---
 
-## 4. Detaillierte Referenz aller 107 Berechtigungen nach Modulen
+## 4. Detaillierte Referenz aller 108 Berechtigungen nach Modulen
 
-Nachfolgend sind sämtliche **107 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
+Nachfolgend sind sämtliche **108 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
 
 ---
 
@@ -381,6 +381,7 @@ Umfasst alle administrativen Steuerungs- und Konfigurationsrechte für Plattform
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
 | **`user.view`** | Benutzer- und Rollenverzeichnis einsehen | Erlaubt den Lesezugriff auf die Benutzerverwaltung (`GET /admin/users`), die Rollenübersicht (`GET /admin/roles`) sowie die Leseansicht der Berechtigungs-Matrix (`GET /admin/roles/{id}/permissions`). | `teamlead`, `revisor`, `admin` |
+| **`user.notifications.manage`** | Eigene E-Mail-Benachrichtigungs-Präferenzen modular konfigurieren und Presets anwenden | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Profil unter `GET/POST /profile/notifications` (`F-038`) die modulare Konfiguration der E-Mail-Benachrichtigungen nach Ereignis und Fachbereich sowie das Anwenden von 1-Klick-Presets („Nur Notfälle & Zuweisungen“, „Meine Vorgänge“, „Alles“, „Keine E-Mails“). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`user.manage`** | Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen neuer Benutzer (`POST /admin/users`), das Bearbeiten von Stammdaten und Rollenzuweisungen (`GET/POST /admin/users/{id}/edit`), das Deaktivieren/Reaktivieren von Konten inkl. Ticket-Übergabe (`POST /admin/users/{id}/toggle-active`) sowie das Auslösen von Kennwort-Reset-Mails (`POST /admin/users/{id}/send-password-reset`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
 | **`role.manage`** | Rollen und Berechtigungs-Matrix verwalten | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen und Löschen benutzerdefinierter Custom-Rollen (`POST /admin/roles`, `POST /admin/roles/{id}/delete`), das Ändern der Berechtigungs-Matrix (`POST /admin/roles/{id}/permissions`) sowie das Genehmigen oder Ablehnen von Vier-Augen-Berechtigungsanträgen (`POST /admin/roles/permission-grants/{id}/approve` bzw. `reject`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
 | **`system.settings`** | Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten | **Geschützte Admin-Kernberechtigung:** Zentrale Systemadministrations-Berechtigung. Schaltet die Systemeinstellungen (`/admin/settings*`), die SLA-Profile, Prioritätsmatrix und Feiertagskalender (`/admin/sla*`), die Ticket-Routing-Regeln (`/admin/routing*`), die konfigurierbaren Ticket-Statusübergänge (`F-036`), den Wartungsmodus (`/api/admin/maintenance/*`), das Admin-Handbuch (`/kb/manual/admin`) und den Dokumentations-Explorer (`/admin/documentation`) frei. *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
@@ -443,7 +444,7 @@ Steuert das IT-Vertragsmanagement und die Software-Lizenz-Compliance (`F-035`, S
 
 ## 5. Vollständige Rollen-Berechtigungs-Matrix (Gesamtübersicht)
 
-Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
+Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
 
 **Legende:**
 * ✅ = Standardmäßig zugewiesen
@@ -557,10 +558,11 @@ Die folgende Matrix zeigt für alle **107 aktiven Berechtigungen** die ausgelief
 | 101 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
 | 102 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 103 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 104 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 105 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 106 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
-| 107 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 104 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 105 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 106 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
+| 107 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
+| 108 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 
 ---
 

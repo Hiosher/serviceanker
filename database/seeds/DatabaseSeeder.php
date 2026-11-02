@@ -211,6 +211,8 @@ final class DatabaseSeeder
                 // SCIM 2.0 Identity Provisioning (F-034)
                 ['slug' => 'scim.manage',                 'module' => 'scim',          'description' => 'SCIM 2.0 Identity Provisioning Schnittstelle, Tokens und Gruppen-Mappings verwalten'],
                 ['slug' => 'scim.view',                   'module' => 'scim',          'description' => 'SCIM Konfigurationen, Tokens und Bereitstellungs-Logs revisionssicher einsehen'],
+                // Modulare Benachrichtigungs-Präferenzen (F-038)
+                ['slug' => 'user.notifications.manage',   'module' => 'admin',         'description' => 'Eigene E-Mail-Benachrichtigungs-Präferenzen modular konfigurieren und Presets anwenden'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
@@ -236,7 +238,7 @@ final class DatabaseSeeder
             $rolePermissionsMatrix = [
                 'requester' => [
                     'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
-                    'irm.catalog.request', 'user.self_mfa',
+                    'irm.catalog.request', 'user.self_mfa', 'user.notifications.manage',
                 ],
                 'agent' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -244,7 +246,7 @@ final class DatabaseSeeder
                     'kb.view', 'kb.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'ticket.email.send', 'deflection.use',
                     'irm.fulfillment.process', 'irm.catalog.request',
-                    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose', 'user.self_mfa',
+                    'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose', 'user.self_mfa', 'user.notifications.manage',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
                 ],
                 'teamlead' => [
@@ -259,14 +261,14 @@ final class DatabaseSeeder
                     'data.history.view', 'data.cmdb.export', 'data.irm.export',
                     'contract.view', 'contract.create', 'contract.edit', 'contract.manage',
                     'license.view', 'license.assign', 'license.manage', 'asset.dispose',
-                    'user.self_mfa',
+                    'user.self_mfa', 'user.notifications.manage',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident', 'problem.close',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
                     'cmdb.view', 'kb.view', 'deflection.use',
                     'irm.requests.approve_supervisor', 'irm.certification.review', 'irm.catalog.request',
-                    'user.self_mfa',
+                    'user.self_mfa', 'user.notifications.manage',
                 ],
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',
@@ -278,7 +280,7 @@ final class DatabaseSeeder
                     'irm.catalog.request', 'irm.requests.approve_supervisor',
                     'irm.audit.view', 'irm.reports.export', 'irm.certification.review',
                     'data.history.view',
-                    'contract.view', 'license.view', 'auth_security.view', 'scim.view', 'user.self_mfa',
+                    'contract.view', 'license.view', 'auth_security.view', 'scim.view', 'user.self_mfa', 'user.notifications.manage',
                     'problem.view',
                 ],
                 'admin' => array_keys($permMap),

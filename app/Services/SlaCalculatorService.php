@@ -28,6 +28,7 @@ use App\Repositories\SlaRepository;
 use App\Repositories\StatusPageRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
+use App\Services\NotificationPreferenceService;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -57,6 +58,7 @@ final readonly class SlaCalculatorService
         private ?PDO $pdo = null,
         private ?StatusPageRepository $statusPageRepository = null,
         private ?EventDispatcher $eventDispatcher = null,
+        private ?NotificationPreferenceService $notificationPreferenceService = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -1067,6 +1069,10 @@ final readonly class SlaCalculatorService
         if ($ticket->assignedAgentId !== null && $this->userRepository !== null) {
             $agent = $this->userRepository->findById($ticket->assignedAgentId);
             if ($agent !== null && $agent->isActive) {
+                if ($this->notificationPreferenceService !== null
+                    && !$this->notificationPreferenceService->shouldSendEmail($agent->id, $eventName)) {
+                    return;
+                }
                 $recipientEmail = $agent->email;
                 $recipientName  = $agent->fullName();
             }

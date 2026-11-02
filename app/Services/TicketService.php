@@ -23,6 +23,7 @@ use App\Enums\CustomFieldType;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\UserRole;
+use App\Events\TicketAssignedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Exceptions\AuthorizationException;
@@ -939,7 +940,20 @@ final readonly class TicketService
             throw $e;
         }
 
-        return $this->requireTicketById($ticket->id);
+        $fresh = $this->requireTicketById($ticket->id);
+
+        if ($dto->assignedAgentId !== null && $dto->assignedAgentId !== $ticket->assignedAgentId && isset($agent) && $agent !== null) {
+            $this->eventDispatcher->dispatch(new TicketAssignedEvent(
+                ticket:        $fresh,
+                assignedAgent: $agent,
+                actorUserId:   $dto->actorUserId,
+                occurredAt:    $now,
+                ipAddress:     $dto->ipAddress,
+                userAgent:     $dto->userAgent,
+            ));
+        }
+
+        return $fresh;
     }
 
     /**

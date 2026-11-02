@@ -16,6 +16,7 @@ use App\Events\Listeners\QueueWebhookEventListener;
 use App\Events\Listeners\StartSlaTimerListener;
 use App\Events\SlaBreachedEvent;
 use App\Events\TicketApprovalRejectedEvent;
+use App\Events\TicketAssignedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketFullyApprovedEvent;
 use App\Events\TicketStatusChangedEvent;
@@ -44,6 +45,8 @@ final class EventDispatcher
         $dispatcher->listen(TicketCreatedEvent::class, StartSlaTimerListener::class);
         $dispatcher->listen(TicketCreatedEvent::class, QueueNotificationMailListener::class);
         $dispatcher->listen(TicketCreatedEvent::class, QueueWebhookEventListener::class);
+
+        $dispatcher->listen(TicketAssignedEvent::class, QueueNotificationMailListener::class);
 
         $dispatcher->listen(TicketStatusChangedEvent::class, PauseSlaOnPendingListener::class);
         $dispatcher->listen(TicketStatusChangedEvent::class, CloseChildTicketsListener::class);

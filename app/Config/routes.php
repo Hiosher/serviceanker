@@ -67,6 +67,8 @@ $router->get('/profile/mfa', [ProfileMfaController::class, 'index'], [AuthMiddle
 $router->post('/profile/mfa/enable', [ProfileMfaController::class, 'enable'], [AuthMiddleware::class, 'can:user.self_mfa']);
 $router->post('/profile/mfa/disable', [ProfileMfaController::class, 'disable'], [AuthMiddleware::class, 'can:user.self_mfa']);
 $router->post('/profile/mfa/recovery-codes', [ProfileMfaController::class, 'regenerateRecoveryCodes'], [AuthMiddleware::class, 'can:user.self_mfa']);
+$router->get('/profile/notifications', [\App\Controllers\ProfileNotificationController::class, 'index'], [AuthMiddleware::class, 'can:user.notifications.manage']);
+$router->post('/profile/notifications', [\App\Controllers\ProfileNotificationController::class, 'save'], [AuthMiddleware::class, 'can:user.notifications.manage']);
 
 // Universelle Auftrags- & Antragsverwaltung (F-019)
 $router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class]);

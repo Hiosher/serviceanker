@@ -299,6 +299,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `043_create_contracts_and_licenses.sql` | Tabellen `contracts`, `contract_asset_links`, `software_licenses`, `license_assignments`, `asset_disposals`, System-Einstellung `module.contract_and_license_management.enabled` sowie RBAC-Rechte (`contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose`) |
 | `044_create_oidc_and_mfa.sql` | Tabelle `oidc_configs` für Enterprise OpenID Connect / OAuth2 SSO mit PKCE, Erweiterung von `users` um `oidc_sub`, `totp_secret_encrypted`, `totp_enabled`, `totp_recovery_codes_hash` sowie RBAC-Rechte (`auth_security.manage`, `auth_security.view`, `user.self_mfa`) |
 | `045_create_scim_provisioning.sql` | Tabellen `scim_api_tokens` (SHA-256 Hashes) und `scim_group_mappings` für SCIM 2.0 Inbound-Provisioning (RFC 7643 / RFC 7644), Spalte `scim_external_id` an `users`, Modul-Default `module.scim.enabled` = 0 sowie RBAC-Rechte (`scim.manage`, `scim.view`) |
+| `046_create_user_notification_preferences.sql` | Tabelle `user_notification_preferences` für modulare benutzerspezifische E-Mail-Benachrichtigungs-Präferenzen nach Fachbereich und Ereignis (F-038) sowie RBAC-Recht `user.notifications.manage` für alle Standardrollen |
 
 ---
 
@@ -628,6 +629,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |
 | `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |
 | `MsGraphClientService` | Microsoft 365 Graph API Client via OAuth2 Client Credentials | `MsGraphClientInterface` |
+| `NotificationPreferenceService` | Modulare Benachrichtigungs-Präferenzen nach Fachbereich und Ereignis, 1-Klick-Presets, Schutz unumgehbarer Sicherheits-Mails und Prüfung vor E-Mail-Enqueueing (F-038) | `NotificationPreferenceRepository`, `UserRepository`, `AuditLogRepository` |
 | `OidcAuthService` | OpenID Connect / OAuth2 SSO mit PKCE, Discovery, JIT-Provisioning & Claim-Mapping | `OidcConfigRepository`, `UserRepository`, `RoleRepository`, `AuditLoggerService` |
 | `PasswordResetService` | Sichere Kennwort-Zurücksetzen-Workflows mit SHA-256 Tokens | `PasswordResetRepository`, `PasswordReset` |
 | `ProblemService` | ITIL v4 Problem Management (Ursachenanalyse, 5-Why-Methodik, Workaround-Broadcasting an Incidents, Auto-Closing verknüpfter Störungen, KEDB-Drafts & Change-Request-Verknüpfung) | `ProblemRepository`, `ProblemLinkRepository`, `CmdbRepository`, `AuditLogRepository`, `TicketRepository`, `KnowledgeBaseRepository`, `ChangeRepository` |

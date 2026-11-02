@@ -609,6 +609,12 @@ Im Tab **Warteschlange & Ingest** (`/admin/mail?tab=queue`) sehen Sie:
 * Im Tab **Einstellungen** (`/admin/mail?tab=settings`) verwalten Sie globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) sowie systemweite Disclaimer.
 * Ausgehende E-Mails werden asynchron über die `mail_queue` durch `cron_mail_queue.php` versendet.
 
+### 10.5 Modulare Benachrichtigungs-Präferenzen & E-Mail-Steuerung (F-038)
+Zur Vermeidung von E-Mail-Überflutung (**Notification Fatigue**) steuern Benutzer ihre E-Mail-Präferenzen modular im eigenen Profil (`/profile/notifications`, `ProfileNotificationController`):
+* **Rollenbasierte System-Defaults:** Solange ein Benutzer keine individuellen Präferenzen speichert, greifen rollenspezifische Voreinstellungen (z. B. erhalten 1st/2nd-Level-Bearbeiter Benachrichtigungen bei Zuweisung `ticket.assigned`, Kundenrückmeldungen und SLA-Eskalationen, während Melder Eingangs- und Statusbestätigungen erhalten).
+* **Unveränderliche Sicherheits-Mails (Mandatory):** Transaktionale Systemnachrichten wie Kennwort-Reset-Mails (`auth.password_reset`) können von Benutzern niemals abgewählt werden (`isMandatory()`).
+* **Audit-Trail:** Jede Änderung an Benachrichtigungs-Präferenzen wird im Append-Only-Audit-Trail (`audit_logs`) unter der Aktion `user_notification_preferences_updated` revisionssicher mit vorherigen und neuen Einstellungen protokolliert.
+
 ---
 
 ## 11. LDAP / Active Directory Integration

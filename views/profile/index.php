@@ -90,6 +90,27 @@
             </div>
         </fieldset>
 
+        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
+            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">E-Mail-Benachrichtigungen</legend>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                        <strong>Steuerung:</strong>
+                        <span class="badge" style="background: #e0e7ff; color: #3730a3;">Modular nach Modul &amp; Event</span>
+                    </div>
+                    <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
+                        Passen Sie Ihre Benachrichtigungen an (z. B. nur Notfälle, Zuweisungen an mich oder vollständiger Feed) oder schalten Sie Routine-Mails stumm.
+                    </p>
+                </div>
+                <div>
+                    <a href="/profile/notifications" class="btn btn-secondary">
+                        <?= svg_icon('bell') ?> Benachrichtigungen anpassen
+                    </a>
+                </div>
+            </div>
+        </fieldset>
+
         <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem;">
             <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Kennwort ändern</legend>
 

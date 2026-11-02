@@ -117,6 +117,16 @@ Unter **Mein Profil → MFA** (`/profile/mfa`, `ProfileMfaController`):
 * **Notfall-Wiederherstellungscodes:** Nach der Aktivierung erhalten Sie 8 persönliche Recovery-Codes (Format `xxxx-xxxx`). Speichern Sie diese an einem sicheren Ort. Sollten Sie Ihr Smartphone verlieren, können Sie sich mit einem Recovery-Code anmelden. Jeder Code ist genau einmal gültig.
 * **MFA verwalten & Deaktivieren:** Sie können jederzeit neue Recovery-Codes generieren oder die Zwei-Faktor-Authentifizierung unter Eingabe Ihres Kennworts deaktivieren.
 
+### 1.3.2 Modulare Benachrichtigungs-Präferenzen (E-Mail-Steuerung)
+Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `ProfileNotificationController`, Feature `F-038`):
+* **Steuerung nach Modulen und Ereignissen:** Sie können für jedes Modul (Ticketing, SLAs, Genehmigungen, Changes, Major Incidents, Verträge) granular festlegen, ob Sie bei Ereignissen per E-Mail benachrichtigt werden möchten.
+* **1-Klick-Schnellvoreinstellungen (Presets):**
+  * **Nur Notfälle & Zuweisungen (Empfohlen für 2nd/3rd-Level):** Benachrichtigt Sie sofort bei Ihnen direkt zugewiesenen Tickets (`ticket.assigned`), SLA-Eskalationen, offenen Genehmigungsanträgen und Major Incident Broadcasts – schaltet jedoch Routine-Mails (Statuswechsel, Kommentare) stumm.
+  * **Standard / Meine Vorgänge (Empfohlen für aktive Bearbeiter):** Aktiviert E-Mails für alle Vorgänge, bei denen Sie Bearbeiter, Melder oder Genehmiger sind.
+  * **Vollständiger Feed (Alles):** Schaltet sämtliche Benachrichtigungen inklusive Center-Transfers ein.
+  * **Keine E-Mails (Stummschaltung):** Deaktiviert alle E-Mail-Benachrichtigungen.
+* **Sicherheits-Pflichtbenachrichtigungen:** Transaktionale Sicherheits- und Account-Mails (z. B. Passwort-Reset-Links) sind als Pflichtbenachrichtigungen markiert und können aus Sicherheitsgründen niemals deaktiviert werden.
+
 ### 1.4 Das Dashboard im Überblick
 Nach der Anmeldung gelangen Sie auf das persönliche Dashboard (`/`):
 * **Als Endanwender (Requester):** Sie sehen Ihre offenen Tickets, den aktuellen Bearbeitungsstatus und Schnellzugriffe zum Melden einer Störung oder Bestellen einer Leistung.
@@ -141,6 +151,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Kennwort-Zurücksetzen** | `/password-reset` | `PasswordResetController` | Alle Benutzer |
 | **Persönliches Profil** | `/profile` | `ProfileController` | Alle Benutzer |
 | **Zwei-Faktor-Authentifizierung (MFA / TOTP)** | `/profile/mfa` | `ProfileMfaController` | Alle Benutzer |
+| **Benachrichtigungs-Präferenzen** | `/profile/notifications` | `ProfileNotificationController` | Alle Benutzer |
 | **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
 | **Aufträge & Anträge (Schlanke Ansicht)** | `/orders` | `OrderController` | Requester, Approver, Agent |
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |

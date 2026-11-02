@@ -4,17 +4,20 @@ declare(strict_types=1);
 namespace App\Events\Listeners;
 
 use App\DTOs\EnqueueMailDto;
+use App\Enums\NotificationEvent;
 use App\Events\Contracts\EventListenerInterface;
+use App\Events\TicketAssignedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
 use App\Repositories\SlaRepository;
 use App\Repositories\UserRepository;
+use App\Services\NotificationPreferenceService;
 
 /**
  * Observer-Listener (Meilenstein 3 / Architekturregel 7):
- * Reiht ausgehende E-Mail-Benachrichtigungen bei Ticket-Erstellung und Statuswechseln
- * asynchron in die Datenbank-Warteschlange (`mail_queue`) ein.
+ * Reiht ausgehende E-Mail-Benachrichtigungen bei Ticket-Erstellung, Statuswechseln
+ * und Zuweisungen asynchron in die Datenbank-Warteschlange (`mail_queue`) ein.
  *
  * WICHTIG: Baut niemals synchrone SMTP-Verbindungen während eines HTTP-Requests auf!
  */
@@ -23,10 +26,16 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
     public function __construct(
         private SlaRepository $slaRepository,
         private UserRepository $userRepository,
+        private ?NotificationPreferenceService $notificationPreferenceService = null,
     ) {}
 
     public function handle(object $event): void
     {
+        if ($event instanceof TicketAssignedEvent) {
+            $this->queueTicketAssignedMail($event);
+            return;
+        }
+
         if ($event instanceof TicketCreatedEvent) {
             $this->queueTicketCreatedMail($event);
             return;
@@ -43,11 +52,63 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         }
     }
 
+    private function queueTicketAssignedMail(TicketAssignedEvent $event): void
+    {
+        $ticket = $event->ticket;
+        $agent  = $event->assignedAgent;
+        if (!$agent->isActive) {
+            return;
+        }
+
+        if ($this->notificationPreferenceService !== null
+            && !$this->notificationPreferenceService->shouldSendEmail($agent->id, NotificationEvent::TICKET_ASSIGNED)) {
+            return;
+        }
+
+        $subject = sprintf('[%s] Zuweisung an Sie: %s', $ticket->ticketNumber, $ticket->title);
+        $body    = implode("\n", [
+            "Hallo {$agent->fullName()},",
+            "",
+            "Ihnen wurde ein Vorgang zur Bearbeitung zugewiesen:",
+            "",
+            "Ticket-Nummer: {$ticket->ticketNumber}",
+            "Betreff:       {$ticket->title}",
+            "Prozesstyp:    {$ticket->type->label()}",
+            "Priorität:     {$ticket->priority->label()}",
+            "Status:        {$ticket->status->label()}",
+            "Kategorie:     {$ticket->category}",
+            "",
+            "Bitte öffnen Sie ServiceAnker, um den Vorgang zu bearbeiten.",
+            "",
+            "-- ",
+            "ServiceAnker IT Service Desk",
+        ]);
+
+        $messageId = sprintf('<ticket-%d-assigned-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
+        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+
+        $this->slaRepository->enqueueMail(new EnqueueMailDto(
+            ticketId:        $ticket->id,
+            recipientEmail:  $agent->email,
+            recipientName:   $agent->fullName(),
+            subject:         $subject,
+            bodyText:        $body,
+            eventName:       'ticket.assigned',
+            messageIdHeader: $messageId,
+            inReplyToHeader: $inReplyTo,
+        ), $event->occurredAt);
+    }
+
     private function queueTicketCreatedMail(TicketCreatedEvent $event): void
     {
         $ticket    = $event->ticket;
         $requester = $this->userRepository->findById($ticket->requesterId);
         if ($requester === null || !$requester->isActive) {
+            return;
+        }
+
+        if ($this->notificationPreferenceService !== null
+            && !$this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::TICKET_CREATED)) {
             return;
         }
 
@@ -89,6 +150,11 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         $ticket    = $event->ticket;
         $requester = $this->userRepository->findById($ticket->requesterId);
         if ($requester === null || !$requester->isActive) {
+            return;
+        }
+
+        if ($this->notificationPreferenceService !== null
+            && !$this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::TICKET_STATUS_CHANGED)) {
             return;
         }
 

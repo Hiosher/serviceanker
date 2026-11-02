@@ -97,6 +97,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProblemController.php
 │   │   ├── ProfileController.php
 │   │   ├── ProfileMfaController.php
+│   │   ├── ProfileNotificationController.php
 │   │   ├── ReportController.php
 │   │   ├── StatusPageController.php
 │   │   └── TicketController.php
@@ -227,6 +228,7 @@ serviceanker/                       # Repository-Root
 │   │   │   └── ReviewModuleStateChangeDto.php
 │   │   ├── MonitoringAlertDto.php
 │   │   ├── MsGraphTokenResponseDto.php
+│   │   ├── NotificationPreferenceItemDto.php
 │   │   ├── OidcCallbackDto.php
 │   │   ├── OidcDiscoveryDto.php
 │   │   ├── OverrideTicketPriorityDto.php
@@ -256,6 +258,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveMailAccountDto.php
 │   │   ├── SaveMailCenterProfileDto.php
 │   │   ├── SaveMonitoredServiceDto.php
+│   │   ├── SaveNotificationPreferencesDto.php
 │   │   ├── SaveOidcConfigDto.php
 │   │   ├── SaveServiceCenterDto.php
 │   │   ├── SaveSslCertificateDto.php
@@ -297,6 +300,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateUserDto.php
 │   │   ├── UpdateWebhookSubscriptionDto.php
 │   │   ├── UploadedFileDto.php
+│   │   ├── UserNotificationPreferencesDto.php
 │   │   ├── VerifyTotpDto.php
 │   │   └── WorkflowStepDefinitionDto.php
 │   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
@@ -356,6 +360,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── MajorIncidentStatus.php
 │   │   ├── MIMResponderRole.php
 │   │   ├── ModuleRequestStatus.php
+│   │   ├── NotificationEvent.php
+│   │   ├── NotificationPreset.php
 │   │   ├── PermissionGrantStatus.php
 │   │   ├── Priority.php
 │   │   ├── ProblemStatus.php
@@ -390,6 +396,7 @@ serviceanker/                       # Repository-Root
 │   │   │   └── WorkflowChildTicketListener.php
 │   │   ├── SlaBreachedEvent.php
 │   │   ├── TicketApprovalRejectedEvent.php
+│   │   ├── TicketAssignedEvent.php
 │   │   ├── TicketCreatedEvent.php
 │   │   ├── TicketEmailReceivedEvent.php
 │   │   ├── TicketEmailSentEvent.php
@@ -489,6 +496,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketSubtask.php
 │   │   ├── TicketWorkflowStep.php
 │   │   ├── User.php
+│   │   ├── UserNotificationPreference.php
 │   │   ├── UserPosition.php
 │   │   ├── WebhookQueueItem.php
 │   │   └── WebhookSubscription.php
@@ -520,6 +528,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── MajorIncidentTimelineRepository.php
 │   │   ├── ModuleRepository.php
 │   │   ├── MonitoringTokenRepository.php
+│   │   ├── NotificationPreferenceRepository.php
 │   │   ├── OidcConfigRepository.php
 │   │   ├── PasswordResetRepository.php
 │   │   ├── PermissionGrantRequestRepository.php
@@ -598,6 +607,7 @@ serviceanker/                       # Repository-Root
 │       ├── ModuleManagementService.php
 │       ├── MonitoringIngestService.php
 │       ├── MsGraphClientService.php
+│       ├── NotificationPreferenceService.php
 │       ├── OidcAuthService.php
 │       ├── PasswordResetService.php
 │       ├── PriorityMatrixService.php
@@ -696,6 +706,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 043_create_contracts_and_licenses.sql
 │   │   ├── 044_create_oidc_and_mfa.sql
 │   │   ├── 045_create_scim_provisioning.sql
+│   │   ├── 046_create_user_notification_preferences.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -740,7 +751,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 042_create_canned_responses_and_macros.sql
 │   │   │   ├── 043_create_contracts_and_licenses.sql
 │   │   │   ├── 044_create_oidc_and_mfa.sql
-│   │   │   └── 045_create_scim_provisioning.sql
+│   │   │   ├── 045_create_scim_provisioning.sql
+│   │   │   └── 046_create_user_notification_preferences.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -785,7 +797,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 042_create_canned_responses_and_macros.sql
 │   │   │   ├── 043_create_contracts_and_licenses.sql
 │   │   │   ├── 044_create_oidc_and_mfa.sql
-│   │   │   └── 045_create_scim_provisioning.sql
+│   │   │   ├── 045_create_scim_provisioning.sql
+│   │   │   └── 046_create_user_notification_preferences.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -830,7 +843,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 042_create_canned_responses_and_macros.sql
 │   │       ├── 043_create_contracts_and_licenses.sql
 │   │       ├── 044_create_oidc_and_mfa.sql
-│   │       └── 045_create_scim_provisioning.sql
+│   │       ├── 045_create_scim_provisioning.sql
+│   │       └── 046_create_user_notification_preferences.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -887,6 +901,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 035-contract-and-license-management-sam.md
 │   │   ├── 036-configurable-ticket-state-machine.md
 │   │   ├── 037-unified-role-based-documentation-center.md
+│   │   ├── 038-modular-notification-preferences.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -972,6 +987,7 @@ serviceanker/                       # Repository-Root
 │       ├── Milestone5Test.php
 │       ├── ModularAiCoreAndTaskConfigurationTest.php
 │       ├── ModuleManagementDualControlTest.php
+│       ├── NotificationPreferencesTest.php
 │       ├── OidcAndMfaIntegrationTest.php
 │       ├── OptionalTemplateSlaDeactivationTest.php
 │       ├── PasswordResetTest.php
@@ -1131,7 +1147,8 @@ serviceanker/                       # Repository-Root
     │   └── show.php
     ├── profile/
     │   ├── index.php
-    │   └── mfa.php
+    │   ├── mfa.php
+    │   └── notifications.php
     ├── reports/
     │   └── index.php
     ├── requester/
