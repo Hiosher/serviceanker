@@ -382,6 +382,7 @@ Umfasst alle administrativen Steuerungs- und Konfigurationsrechte für Plattform
 | :--- | :--- | :--- | :--- |
 | **`user.view`** | Benutzer- und Rollenverzeichnis einsehen | Erlaubt den Lesezugriff auf die Benutzerverwaltung (`GET /admin/users`), die Rollenübersicht (`GET /admin/roles`) sowie die Leseansicht der Berechtigungs-Matrix (`GET /admin/roles/{id}/permissions`). | `teamlead`, `revisor`, `admin` |
 | **`user.notifications.manage`** | Eigene E-Mail-Benachrichtigungs-Präferenzen modular konfigurieren und Presets anwenden | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Profil unter `GET/POST /profile/notifications` (`F-038`) die modulare Konfiguration der E-Mail-Benachrichtigungen nach Ereignis und Fachbereich sowie das Anwenden von 1-Klick-Presets („Nur Notfälle & Zuweisungen“, „Meine Vorgänge“, „Alles“, „Keine E-Mails“). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`user.deputies.manage`** | Eigene Stellvertreter für Genehmigungsworkflows und Abwesenheiten verwalten | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Profil unter `GET/POST /profile/deputies` (`F-039`) das Hinterlegen, Aktivieren, Deaktivieren und Löschen von Stellvertretern für Genehmigungsworkflows (Service Requests, Changes) mit optionalem Gültigkeitszeitraum sowie die Einsicht übertragener Vertretungen. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`user.manage`** | Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen neuer Benutzer (`POST /admin/users`), das Bearbeiten von Stammdaten und Rollenzuweisungen (`GET/POST /admin/users/{id}/edit`), das Deaktivieren/Reaktivieren von Konten inkl. Ticket-Übergabe (`POST /admin/users/{id}/toggle-active`) sowie das Auslösen von Kennwort-Reset-Mails (`POST /admin/users/{id}/send-password-reset`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
 | **`role.manage`** | Rollen und Berechtigungs-Matrix verwalten | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen und Löschen benutzerdefinierter Custom-Rollen (`POST /admin/roles`, `POST /admin/roles/{id}/delete`), das Ändern der Berechtigungs-Matrix (`POST /admin/roles/{id}/permissions`) sowie das Genehmigen oder Ablehnen von Vier-Augen-Berechtigungsanträgen (`POST /admin/roles/permission-grants/{id}/approve` bzw. `reject`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
 | **`system.settings`** | Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten | **Geschützte Admin-Kernberechtigung:** Zentrale Systemadministrations-Berechtigung. Schaltet die Systemeinstellungen (`/admin/settings*`), die SLA-Profile, Prioritätsmatrix und Feiertagskalender (`/admin/sla*`), die Ticket-Routing-Regeln (`/admin/routing*`), die konfigurierbaren Ticket-Statusübergänge (`F-036`), den Wartungsmodus (`/api/admin/maintenance/*`), das Admin-Handbuch (`/kb/manual/admin`) und den Dokumentations-Explorer (`/admin/documentation`) frei. *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
@@ -559,10 +560,11 @@ Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelief
 | 102 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 103 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
 | 104 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 105 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 106 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 107 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
-| 108 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 105 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 106 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 107 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
+| 108 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
+| 109 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 
 ---
 

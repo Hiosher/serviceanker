@@ -26,8 +26,12 @@ use App\Models\Ticket;
 use App\Models\TicketApproval;
 use App\Models\TicketWorkflowStep;
 use App\Repositories\CmdbRepository;
+use App\Repositories\CustomGroupRepository;
+use App\Repositories\IrmRepository;
+use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\TicketRepository;
+use App\Repositories\UserDeputyRepository;
 use App\Repositories\WorkflowRepository;
 use PDO;
 use Throwable;
@@ -36,6 +40,10 @@ final class ApprovalWorkflowService
 {
     private WorkflowRepository $workflowRepo;
     private SlaRepository $slaRepo;
+    private UserDeputyRepository $deputyRepo;
+    private IrmRepository $irmRepo;
+    private CustomGroupRepository $customGroupRepo;
+    private LdapGroupMappingRepository $ldapGroupMappingRepo;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -47,9 +55,17 @@ final class ApprovalWorkflowService
         ?WorkflowRepository $workflowRepository = null,
         ?SlaRepository $slaRepository = null,
         private readonly ?WebhookQueueService $webhookQueueService = null,
+        ?UserDeputyRepository $deputyRepository = null,
+        ?IrmRepository $irmRepository = null,
+        ?CustomGroupRepository $customGroupRepository = null,
+        ?LdapGroupMappingRepository $ldapGroupMappingRepository = null,
     ) {
         $this->workflowRepo = $workflowRepository ?? new WorkflowRepository($this->pdo);
         $this->slaRepo = $slaRepository ?? new SlaRepository($this->pdo);
+        $this->deputyRepo = $deputyRepository ?? new UserDeputyRepository($this->pdo);
+        $this->irmRepo = $irmRepository ?? new IrmRepository($this->pdo);
+        $this->customGroupRepo = $customGroupRepository ?? new CustomGroupRepository($this->pdo);
+        $this->ldapGroupMappingRepo = $ldapGroupMappingRepository ?? new LdapGroupMappingRepository($this->pdo);
     }
 
     /**
@@ -289,6 +305,10 @@ final class ApprovalWorkflowService
                 $roleSlug = (string) ($config['role_slug'] ?? 'approver');
                 $sourceRaw = (string) ($config['approver_source'] ?? 'role');
                 $approverSource = WorkflowApproverSource::tryFrom($sourceRaw) ?? WorkflowApproverSource::ROLE;
+                $positionId = isset($config['position_id']) && is_numeric($config['position_id']) ? (int) $config['position_id'] : null;
+                $customGroupId = isset($config['custom_group_id']) && is_numeric($config['custom_group_id']) ? (int) $config['custom_group_id'] : null;
+                $ldapGroupName = isset($config['ldap_group_name']) && trim((string) $config['ldap_group_name']) !== '' ? trim((string) $config['ldap_group_name']) : null;
+                $deputyUserId = isset($config['deputy_user_id']) && is_numeric($config['deputy_user_id']) ? (int) $config['deputy_user_id'] : null;
 
                 if ($approverSource === WorkflowApproverSource::CI_OWNER) {
                     $ciId = null;
@@ -321,30 +341,64 @@ final class ApprovalWorkflowService
                     $roleSlug = 'dataowner';
                 } elseif ($approverSource === WorkflowApproverSource::USER) {
                     $approverId = isset($config['user_id']) ? (int) $config['user_id'] : null;
+                } elseif ($approverSource === WorkflowApproverSource::IRM_POSITION) {
+                    $roleSlug = 'position';
+                } elseif ($approverSource === WorkflowApproverSource::CUSTOM_GROUP) {
+                    $roleSlug = 'group';
+                } elseif ($approverSource === WorkflowApproverSource::LDAP_GROUP) {
+                    $roleSlug = 'ldap';
                 }
 
                 // Auto-Approval-Prüfung
                 $isAutoApproved = false;
+                $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist verantwortlicher Genehmiger/Dataowner.';
                 $autoApproveSetting = !empty($config['auto_approve_if_requester']);
-                if ($autoApproveSetting && $approverId !== null && $ticket->requesterId === $approverId) {
-                    $isAutoApproved = true;
+                if ($autoApproveSetting) {
+                    if ($approverId !== null && $ticket->requesterId === $approverId) {
+                        $isAutoApproved = true;
+                        $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist verantwortlicher Genehmiger/Dataowner.';
+                    } elseif ($deputyUserId !== null && $ticket->requesterId === $deputyUserId) {
+                        $isAutoApproved = true;
+                        $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist hinterlegter Stellvertreter des Genehmigers.';
+                    } elseif ($positionId !== null && $positionId > 0) {
+                        $posUsers = $this->irmRepo->findUsersByPosition($positionId, onlyActive: true);
+                        foreach ($posUsers as $pu) {
+                            if ($pu->userId === $ticket->requesterId) {
+                                $isAutoApproved = true;
+                                $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist Inhaber der zuständigen IRM-Stelle.';
+                                break;
+                            }
+                        }
+                    } elseif ($customGroupId !== null && $customGroupId > 0) {
+                        $memberIds = $this->customGroupRepo->findMemberUserIds($customGroupId);
+                        if (in_array($ticket->requesterId, $memberIds, true)) {
+                            $isAutoApproved = true;
+                            $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist Mitglied der zuständigen Berechtigungsgruppe.';
+                        }
+                    }
                 }
 
                 if ($isAutoApproved) {
                     $approvalId = $this->cmdbRepository->insertApproval(
-                        ticketId:   $ticket->id,
-                        stepNumber: (int) ($config['step_number'] ?? 1),
-                        approverId: $approverId,
-                        roleSlug:   $roleSlug,
-                        status:     ApprovalStatus::APPROVED,
+                        ticketId:       $ticket->id,
+                        stepNumber:     (int) ($config['step_number'] ?? 1),
+                        approverId:     $approverId ?? $ticket->requesterId,
+                        roleSlug:       $roleSlug,
+                        status:         ApprovalStatus::APPROVED,
+                        approverSource: $approverSource->value,
+                        deputyUserId:   $deputyUserId,
+                        positionId:     $positionId,
+                        customGroupId:  $customGroupId,
+                        ldapGroupName:  $ldapGroupName,
                     );
 
                     $this->cmdbRepository->updateApprovalDecision(
-                        approvalId:   $approvalId,
-                        status:       ApprovalStatus::APPROVED,
-                        comment:      'Automatisch genehmigt: Ticketersteller ist verantwortlicher Dataowner.',
-                        approverId:   $approverId,
-                        decidedAtUtc: $now,
+                        approvalId:      $approvalId,
+                        status:          ApprovalStatus::APPROVED,
+                        comment:         $autoApproveReason,
+                        approverId:      $approverId ?? $ticket->requesterId,
+                        decidedAtUtc:    $now,
+                        decidedByUserId: $ticket->requesterId,
                     );
 
                     $this->workflowRepo->updateStepLinkedEntity($step->id, 'ticket_approval', $approvalId);
@@ -357,10 +411,13 @@ final class ApprovalWorkflowService
                         action:      'ticket_approval_auto_approved',
                         oldValues:   null,
                         newValues:   [
-                            'step_key'    => $step->stepKey,
-                            'step_name'   => $step->name,
-                            'approver_id' => $approverId,
-                            'reason'      => 'Ticketersteller ist verantwortlicher Dataowner.',
+                            'step_key'        => $step->stepKey,
+                            'step_name'       => $step->name,
+                            'approver_id'     => $approverId,
+                            'approver_source' => $approverSource->value,
+                            'position_id'     => $positionId,
+                            'custom_group_id' => $customGroupId,
+                            'reason'          => $autoApproveReason,
                         ],
                         ipAddress:   '127.0.0.1',
                         userAgent:   'System/Workflow',
@@ -370,11 +427,16 @@ final class ApprovalWorkflowService
                     $this->advanceWorkflow($ticket->id);
                 } else {
                     $approvalId = $this->cmdbRepository->insertApproval(
-                        ticketId:   $ticket->id,
-                        stepNumber: (int) ($config['step_number'] ?? 1),
-                        approverId: $approverId,
-                        roleSlug:   $roleSlug,
-                        status:     ApprovalStatus::PENDING,
+                        ticketId:       $ticket->id,
+                        stepNumber:     (int) ($config['step_number'] ?? 1),
+                        approverId:     $approverId,
+                        roleSlug:       $roleSlug,
+                        status:         ApprovalStatus::PENDING,
+                        approverSource: $approverSource->value,
+                        deputyUserId:   $deputyUserId,
+                        positionId:     $positionId,
+                        customGroupId:  $customGroupId,
+                        ldapGroupName:  $ldapGroupName,
                     );
 
                     $this->workflowRepo->updateStepLinkedEntity($step->id, 'ticket_approval', $approvalId);
@@ -695,6 +757,111 @@ final class ApprovalWorkflowService
         ));
     }
 
+    public function canUserDecideApproval(TicketApproval $approval, int $userId, string $userRoleSlug): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+
+        // 1. Administrator darf stets entscheiden
+        if ($userRoleSlug === 'admin') {
+            return true;
+        }
+
+        // 2. Explizit als Genehmiger hinterlegter Benutzer
+        if ($approval->approverId !== null && $approval->approverId === $userId) {
+            return true;
+        }
+
+        // 3. Im Workflow-Schritt explizit benannter Stellvertreter
+        if ($approval->deputyUserId !== null && $approval->deputyUserId === $userId) {
+            return true;
+        }
+
+        // 4. Aktiver persönlicher / profilbasierter Stellvertreter des Genehmigers
+        if ($approval->approverId !== null && $this->deputyRepo->isDeputyFor($approval->approverId, $userId, $this->clock->now())) {
+            return true;
+        }
+
+        // 5. Bei Change-Tickets dürfen Approver (CAB) und Teamlead generell genehmigen
+        if (in_array($userRoleSlug, ['approver', 'teamlead'], true)) {
+            try {
+                $t = $this->ticketRepository->findById($approval->ticketId);
+                if ($t !== null && $t->isChange()) {
+                    return true;
+                }
+            } catch (Throwable) {}
+        }
+
+        // 6. IRM-Stelle als Genehmiger
+        if ($approval->approverSource === WorkflowApproverSource::IRM_POSITION->value || ($approval->positionId !== null && $approval->positionId > 0)) {
+            $posId = $approval->positionId ?? 0;
+            if ($posId > 0) {
+                $assignedUsers = $this->irmRepo->findUsersByPosition($posId, onlyActive: true);
+                foreach ($assignedUsers as $u) {
+                    if ($u->userId === $userId) {
+                        return true;
+                    }
+                    if ($this->deputyRepo->isDeputyFor($u->userId, $userId, $this->clock->now())) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // 7. ServiceAnker Berechtigungsgruppe (Custom Group) als Genehmiger
+        if ($approval->approverSource === WorkflowApproverSource::CUSTOM_GROUP->value || ($approval->customGroupId !== null && $approval->customGroupId > 0)) {
+            $grpId = $approval->customGroupId ?? 0;
+            if ($grpId > 0) {
+                $memberIds = $this->customGroupRepo->findMemberUserIds($grpId);
+                if (in_array($userId, $memberIds, true)) {
+                    return true;
+                }
+            }
+        }
+
+        // 8. LDAP-Gruppe als Genehmiger
+        if ($approval->approverSource === WorkflowApproverSource::LDAP_GROUP->value || ($approval->ldapGroupName !== null && trim($approval->ldapGroupName) !== '')) {
+            $lgName = $approval->ldapGroupName ?? '';
+            if ($lgName !== '') {
+                try {
+                    $stmt = $this->pdo->prepare("
+                        SELECT COUNT(*)
+                        FROM `ldap_group_mappings` lgm
+                        INNER JOIN `users` u ON u.`id` = :user_id
+                        WHERE lgm.`group_name` = :group_name
+                          AND (u.`role_id` = lgm.`target_role_id` OR u.`auth_source` = 'ldap')
+                    ");
+                    $stmt->execute([
+                        ':group_name' => $lgName,
+                        ':user_id'    => $userId,
+                    ]);
+                    if ((int) $stmt->fetchColumn() > 0) {
+                        return true;
+                    }
+                } catch (Throwable) {}
+
+                $mappings = $this->ldapGroupMappingRepo->findAll();
+                foreach ($mappings as $m) {
+                    if (strcasecmp($m->groupName, $lgName) === 0 && $m->roleSlug === $userRoleSlug) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // 9. Rollenbasierte Genehmigung (RBAC-Fallback)
+        $source = $approval->approverSource ?? '';
+        $isRoleBased = ($source === '' || $source === WorkflowApproverSource::ROLE->value);
+        if ($isRoleBased && $approval->roleSlug !== '' && $userRoleSlug === $approval->roleSlug) {
+            if ($approval->approverId === null || $approval->approverId === $userId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function decide(DecideApprovalDto $dto): void
     {
         $approval = $this->cmdbRepository->findApprovalById($dto->approvalId);
@@ -706,35 +873,36 @@ final class ApprovalWorkflowService
             throw new ValidationException('Dieser Genehmigungsschritt wurde bereits entschieden.');
         }
 
-        $isAssignedApprover = ($approval->approverId !== null && $approval->approverId === $dto->userId);
-        $isAuthorizedRole   = ($dto->userRoleSlug === $approval->roleSlug);
-
-        // Bei Changes dürfen sowohl approver (CAB) als auch teamlead (Change Manager) und admin freigeben
-        if (!$isAuthorizedRole && in_array($dto->userRoleSlug, ['approver', 'teamlead', 'admin'], true)) {
-            try {
-                $t = $this->ticketRepository->findById($approval->ticketId);
-                if ($t !== null && $t->isChange()) {
-                    $isAuthorizedRole = true;
-                }
-            } catch (Throwable) {}
-        }
-
-        if ($dto->userRoleSlug !== 'admin' && !$isAuthorizedRole && !$isAssignedApprover) {
+        if (!$this->canUserDecideApproval($approval, $dto->userId, $dto->userRoleSlug)) {
             throw new AuthorizationException(
-                "Sie besitzen nicht die erforderliche Rolle ({$approval->roleSlug}) für diese Freigabe."
+                "Sie besitzen nicht die erforderliche Berechtigung für diese Freigabe."
             );
         }
 
         $now = $this->clock->now();
 
+        $isDeputyDecision = false;
+        $deputyType = null;
+        if ($approval->approverId !== null && $approval->approverId !== $dto->userId) {
+            $isDeputyDecision = true;
+            if ($approval->deputyUserId === $dto->userId) {
+                $deputyType = 'Schritt-Stellvertreter';
+            } elseif ($this->deputyRepo->isDeputyFor($approval->approverId, $dto->userId, $now)) {
+                $deputyType = 'Persönlicher Stellvertreter';
+            } else {
+                $deputyType = 'Vertreter';
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->cmdbRepository->updateApprovalDecision(
-                approvalId:   $dto->approvalId,
-                status:       $dto->decision,
-                comment:      $dto->comment,
-                approverId:   $dto->userId,
-                decidedAtUtc: $now,
+                approvalId:      $dto->approvalId,
+                status:          $dto->decision,
+                comment:         $dto->comment,
+                approverId:      $approval->approverId ?? $dto->userId,
+                decidedAtUtc:    $now,
+                decidedByUserId: $dto->userId,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -744,9 +912,17 @@ final class ApprovalWorkflowService
                 action:      'ticket_approval_decided',
                 oldValues:   ['status' => ApprovalStatus::PENDING->value],
                 newValues:   [
-                    'decision'    => $dto->decision->value,
-                    'step_number' => $approval->stepNumber,
-                    'comment'     => $dto->comment,
+                    'decision'             => $dto->decision->value,
+                    'step_number'          => $approval->stepNumber,
+                    'comment'              => $dto->comment,
+                    'assigned_approver_id' => $approval->approverId,
+                    'decided_by_user_id'   => $dto->userId,
+                    'is_deputy_decision'   => $isDeputyDecision,
+                    'deputy_type'          => $deputyType,
+                    'approver_source'      => $approval->approverSource,
+                    'position_id'          => $approval->positionId,
+                    'custom_group_id'      => $approval->customGroupId,
+                    'ldap_group_name'      => $approval->ldapGroupName,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',

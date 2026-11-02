@@ -23,6 +23,10 @@ use App\Models\ServiceCenter;
  */
 $deploymentTypes = $deploymentTypes ?? [];
 $serviceCenters = $serviceCenters ?? [];
+$allPositions = $allPositions ?? [];
+$allCustomGroups = $allCustomGroups ?? [];
+$allLdapGroups = $allLdapGroups ?? [];
+$allUsers = $allUsers ?? [];
 
 $currentType = $item?->templateType ?? $defaultType;
 $currentImpact = $item?->defaultImpact ?? Impact::LOW;
@@ -560,7 +564,10 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
                     <select class="form-control form-control-sm step-approver-source">
                         <option value="role">Rolle (RBAC)</option>
                         <option value="ci_owner">CI-Dataowner aus CMDB</option>
-                        <option value="user">Fester Benutzer (ID)</option>
+                        <option value="user">Fester Benutzer (Person)</option>
+                        <option value="irm_position">IRM-Stelle (Organisatorische Stelle)</option>
+                        <option value="custom_group">Berechtigungsgruppe (ServiceAnker)</option>
+                        <option value="ldap_group">LDAP-Gruppe</option>
                     </select>
                 </div>
                 <div class="step-role-config form-group mb-sm">
@@ -572,15 +579,56 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
                     <input type="text" class="form-control form-control-sm step-source-ci-field" placeholder="z.B. target_ci">
                 </div>
                 <div class="step-user-config form-group mb-sm" style="display:none;">
-                    <label>Benutzer-ID *</label>
-                    <input type="number" class="form-control form-control-sm step-user-id" placeholder="z.B. 42">
+                    <label>Benutzer auswählen *</label>
+                    <select class="form-control form-control-sm step-user-id">
+                        <option value="">– Benutzer wählen –</option>
+                        <?php foreach ($allUsers as $u): ?>
+                            <option value="<?= e($u->id) ?>"><?= e($u->fullName()) ?> (<?= e($u->username) ?>, <?= e($u->roleName) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="step-deputy-config form-group mb-sm" style="display:none;">
+                    <label>Stellvertreter für diesen Schritt (optional)</label>
+                    <select class="form-control form-control-sm step-deputy-user-id">
+                        <option value="">– Kein fester Schritt-Stellvertreter (nur Profil-Stellvertreter) –</option>
+                        <?php foreach ($allUsers as $u): ?>
+                            <option value="<?= e($u->id) ?>"><?= e($u->fullName()) ?> (<?= e($u->username) ?>, <?= e($u->roleName) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="step-position-config form-group mb-sm" style="display:none;">
+                    <label>IRM-Stelle *</label>
+                    <select class="form-control form-control-sm step-position-id">
+                        <option value="">– Stelle wählen –</option>
+                        <?php foreach ($allPositions as $pos): ?>
+                            <option value="<?= e($pos->id) ?>"><?= e($pos->name) ?> (<?= e($pos->code) ?><?= $pos->department ? ', ' . e($pos->department) : '' ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="step-custom-group-config form-group mb-sm" style="display:none;">
+                    <label>Berechtigungsgruppe (ServiceAnker) *</label>
+                    <select class="form-control form-control-sm step-custom-group-id">
+                        <option value="">– Berechtigungsgruppe wählen –</option>
+                        <?php foreach ($allCustomGroups as $cg): ?>
+                            <option value="<?= e($cg->id) ?>"><?= e($cg->name) ?> (<?= e($cg->memberCount) ?> Mitglieder)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="step-ldap-group-config form-group mb-sm" style="display:none;">
+                    <label>LDAP-Gruppenname *</label>
+                    <input type="text" list="ldap-groups-datalist" class="form-control form-control-sm step-ldap-group-name" placeholder="z.B. SG_ITSM_Approvers">
+                    <datalist id="ldap-groups-datalist">
+                        <?php foreach ($allLdapGroups as $lg): ?>
+                            <option value="<?= e($lg->groupName) ?>"><?= e($lg->groupDn) ?></option>
+                        <?php endforeach; ?>
+                    </datalist>
                 </div>
             </div>
 
             <div class="mb-sm">
                 <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
                     <input type="checkbox" class="step-auto-approve" value="1">
-                    <span>Automatisch genehmigen, wenn Antragsteller selbst Genehmiger/Dataowner ist</span>
+                    <span>Automatisch genehmigen, wenn Antragsteller selbst Genehmiger/Dataowner/Stelleninhaber ist</span>
                 </label>
             </div>
         </div>
@@ -993,16 +1041,28 @@ function renderWorkflowSteps() {
         row.querySelector('.step-role-slug').value = step.role_slug || 'approver';
         row.querySelector('.step-source-ci-field').value = step.source_ci_field || '';
         row.querySelector('.step-user-id').value = step.user_id || '';
+        row.querySelector('.step-deputy-user-id').value = step.deputy_user_id || '';
+        row.querySelector('.step-position-id').value = step.position_id || '';
+        row.querySelector('.step-custom-group-id').value = step.custom_group_id || '';
+        row.querySelector('.step-ldap-group-name').value = step.ldap_group_name || '';
         row.querySelector('.step-auto-approve').checked = !!step.auto_approve_if_requester;
 
         const roleConfig = row.querySelector('.step-role-config');
         const ciConfig = row.querySelector('.step-ci-config');
         const userConfig = row.querySelector('.step-user-config');
+        const deputyConfig = row.querySelector('.step-deputy-config');
+        const posConfig = row.querySelector('.step-position-config');
+        const groupConfig = row.querySelector('.step-custom-group-config');
+        const ldapConfig = row.querySelector('.step-ldap-group-config');
 
         function updateSourceConfig(source) {
             roleConfig.style.display = source === 'role' ? 'block' : 'none';
             ciConfig.style.display = source === 'ci_owner' ? 'block' : 'none';
             userConfig.style.display = source === 'user' ? 'block' : 'none';
+            deputyConfig.style.display = source === 'user' ? 'block' : 'none';
+            posConfig.style.display = source === 'irm_position' ? 'block' : 'none';
+            groupConfig.style.display = source === 'custom_group' ? 'block' : 'none';
+            ldapConfig.style.display = source === 'ldap_group' ? 'block' : 'none';
         }
         updateSourceConfig(step.approver_source || 'role');
 
@@ -1092,7 +1152,11 @@ function renderWorkflowSteps() {
         });
         row.querySelector('.step-role-slug').addEventListener('input', e => { step.role_slug = e.target.value; });
         row.querySelector('.step-source-ci-field').addEventListener('input', e => { step.source_ci_field = e.target.value; });
-        row.querySelector('.step-user-id').addEventListener('input', e => { step.user_id = e.target.value ? parseInt(e.target.value, 10) : null; });
+        row.querySelector('.step-user-id').addEventListener('change', e => { step.user_id = e.target.value ? parseInt(e.target.value, 10) : null; });
+        row.querySelector('.step-deputy-user-id').addEventListener('change', e => { step.deputy_user_id = e.target.value ? parseInt(e.target.value, 10) : null; });
+        row.querySelector('.step-position-id').addEventListener('change', e => { step.position_id = e.target.value ? parseInt(e.target.value, 10) : null; });
+        row.querySelector('.step-custom-group-id').addEventListener('change', e => { step.custom_group_id = e.target.value ? parseInt(e.target.value, 10) : null; });
+        row.querySelector('.step-ldap-group-name').addEventListener('input', e => { step.ldap_group_name = e.target.value.trim() !== '' ? e.target.value.trim() : null; });
         row.querySelector('.step-auto-approve').addEventListener('change', e => { step.auto_approve_if_requester = e.target.checked; });
 
         if (subReqTpl) {
@@ -1157,6 +1221,10 @@ function addWorkflowStepRow() {
         auto_approve_if_requester: true,
         condition: null,
         user_id: null,
+        deputy_user_id: null,
+        position_id: null,
+        custom_group_id: null,
+        ldap_group_name: null,
         sub_request_catalog_item_id: null,
         sub_request_title_template: null,
         subtask_assigned_group: 'Desktop Support',

@@ -941,6 +941,11 @@ final class EnterpriseChangeManagementTest
                 ?int $approverId,
                 string $roleSlug,
                 ApprovalStatus $status = ApprovalStatus::PENDING,
+                string $approverSource = 'role',
+                ?int $deputyUserId = null,
+                ?int $positionId = null,
+                ?int $customGroupId = null,
+                ?string $ldapGroupName = null,
             ): int {
                 $id = count($this->approvals) + 1;
                 $this->approvals[$id] = new TicketApproval(
@@ -948,6 +953,11 @@ final class EnterpriseChangeManagementTest
                     approverId: $approverId, approverName: null, roleSlug: $roleSlug,
                     status: $status, comment: null, decidedAt: null,
                     createdAt: new DateTimeImmutable('2026-10-25 10:00:00'),
+                    approverSource: $approverSource,
+                    deputyUserId: $deputyUserId,
+                    positionId: $positionId,
+                    customGroupId: $customGroupId,
+                    ldapGroupName: $ldapGroupName,
                 );
                 return $id;
             }

@@ -368,14 +368,35 @@ if ($catalogItem !== null) {
                         $currentUserRoleSlug = (string) \App\Core\Session::get('role_slug', '');
                         $canDecideActiveApproval = false;
                         if ($activeApprovalModel !== null && $activeApprovalModel->status === \App\Enums\ApprovalStatus::PENDING) {
-                            if ($currentRole->isAdmin()) {
+                            if (!empty($decidableApprovalIds[$activeApprovalModel->id])) {
+                                $canDecideActiveApproval = true;
+                            } elseif (isset($approvalService) && $approvalService->canUserDecideApproval($activeApprovalModel, $currentUserId, $currentUserRoleSlug)) {
+                                $canDecideActiveApproval = true;
+                            } elseif ($currentRole->isAdmin()) {
                                 $canDecideActiveApproval = true;
                             } elseif ($activeApprovalModel->approverId !== null && $activeApprovalModel->approverId === $currentUserId) {
+                                $canDecideActiveApproval = true;
+                            } elseif ($activeApprovalModel->deputyUserId !== null && $activeApprovalModel->deputyUserId === $currentUserId) {
                                 $canDecideActiveApproval = true;
                             } elseif (in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) {
                                 $canDecideActiveApproval = true;
                             } elseif ($activeApprovalModel->roleSlug !== '' && $currentUserRoleSlug === $activeApprovalModel->roleSlug) {
                                 $canDecideActiveApproval = true;
+                            }
+                        }
+
+                        $activeApproverLabel = 'Change Advisory Board (CAB)';
+                        if ($activeApprovalModel !== null) {
+                            if (!empty($activeApprovalModel->positionName)) {
+                                $activeApproverLabel = 'Stelle: ' . $activeApprovalModel->positionName . ' (IRM)';
+                            } elseif (!empty($activeApprovalModel->customGroupName)) {
+                                $activeApproverLabel = 'Gruppe: ' . $activeApprovalModel->customGroupName;
+                            } elseif (!empty($activeApprovalModel->ldapGroupName)) {
+                                $activeApproverLabel = 'LDAP-Gruppe: ' . $activeApprovalModel->ldapGroupName;
+                            } elseif (!empty($activeApprovalModel->approverName)) {
+                                $activeApproverLabel = $activeApprovalModel->approverName . ($activeApprovalModel->deputyName ? ' (Stellv.: ' . $activeApprovalModel->deputyName . ')' : '');
+                            } elseif ($activeApprovalModel->roleSlug === 'teamlead') {
+                                $activeApproverLabel = 'Teamleitung / CAB';
                             }
                         }
                         ?>
@@ -391,7 +412,7 @@ if ($catalogItem !== null) {
                                         </span>
                                     </div>
                                     <div class="text-muted" style="font-size:0.8rem;">
-                                        Zuständig: <strong><?= e($activeApprovalModel->approverName ?? ($activeApprovalModel->roleSlug === 'teamlead' ? 'Teamleitung / CAB' : 'Change Advisory Board (CAB)')) ?></strong>
+                                        Zuständig: <strong><?= e($activeApproverLabel) ?></strong>
                                     </div>
                                 </div>
 
@@ -582,7 +603,26 @@ if ($catalogItem !== null) {
                                                     ?>
                                                     <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
                                                         <?php if ($appr !== null): ?>
-                                                            Genehmiger: <strong><?= e($appr->approverName ?? ($appr->roleSlug ? "Rolle {$appr->roleSlug}" : 'Dataowner')) ?></strong>
+                                                            <?php
+                                                            $approverLabel = 'Dataowner';
+                                                            if (!empty($appr->positionName)) {
+                                                                $approverLabel = 'Stelle: ' . $appr->positionName . ' (IRM)';
+                                                            } elseif (!empty($appr->customGroupName)) {
+                                                                $approverLabel = 'Berechtigungsgruppe: ' . $appr->customGroupName;
+                                                            } elseif (!empty($appr->ldapGroupName)) {
+                                                                $approverLabel = 'LDAP-Gruppe: ' . $appr->ldapGroupName;
+                                                            } elseif (!empty($appr->approverName)) {
+                                                                $approverLabel = $appr->approverName . ($appr->deputyName ? ' (Stellv.: ' . $appr->deputyName . ')' : '');
+                                                            } elseif (!empty($appr->roleSlug)) {
+                                                                $approverLabel = 'Rolle ' . $appr->roleSlug;
+                                                            }
+                                                            ?>
+                                                            Genehmiger: <strong><?= e($approverLabel) ?></strong>
+                                                            <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
+                                                                <span class="badge" style="background:#e0e7ff;color:#3730a3;font-size:0.75rem;margin-left:0.35rem;">
+                                                                    in Stellvertretung entschieden durch <?= e($appr->decidedByName) ?>
+                                                                </span>
+                                                            <?php endif; ?>
                                                             <?php if ($appr->comment !== null && $appr->comment !== ''): ?>
                                                                 <div style="margin-top:0.25rem;font-style:italic;">
                                                                     &bdquo;<?= e($appr->comment) ?>&ldquo;
@@ -659,9 +699,15 @@ if ($catalogItem !== null) {
                                         $linkedAppr = $approvalsById[$ws->linkedEntityId] ?? null;
                                         $canDecide = false;
                                         if ($linkedAppr !== null && $linkedAppr->status === \App\Enums\ApprovalStatus::PENDING) {
-                                            if ($currentRole->isAdmin()) {
+                                            if (!empty($decidableApprovalIds[$linkedAppr->id])) {
+                                                $canDecide = true;
+                                            } elseif (isset($approvalService) && $approvalService->canUserDecideApproval($linkedAppr, $currentUserId, $currentUserRoleSlug)) {
+                                                $canDecide = true;
+                                            } elseif ($currentRole->isAdmin()) {
                                                 $canDecide = true;
                                             } elseif ($linkedAppr->approverId !== null && $linkedAppr->approverId === $currentUserId) {
+                                                $canDecide = true;
+                                            } elseif ($linkedAppr->deputyUserId !== null && $linkedAppr->deputyUserId === $currentUserId) {
                                                 $canDecide = true;
                                             } elseif ($ticket->isChange() && in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) {
                                                 $canDecide = true;
@@ -700,7 +746,26 @@ if ($catalogItem !== null) {
                                         <div>
                                             <strong>Schritt #<?= e($appr->stepNumber) ?>: Genehmigung</strong>
                                             <div style="font-size:0.85rem;color:var(--text-muted);">
-                                                Genehmiger: <?= e($appr->approverName ?? ($appr->roleSlug ? "Rolle {$appr->roleSlug}" : 'Dataowner')) ?>
+                                                <?php
+                                                $fallbackLabel = 'Dataowner';
+                                                if (!empty($appr->positionName)) {
+                                                    $fallbackLabel = 'Stelle: ' . $appr->positionName . ' (IRM)';
+                                                } elseif (!empty($appr->customGroupName)) {
+                                                    $fallbackLabel = 'Berechtigungsgruppe: ' . $appr->customGroupName;
+                                                } elseif (!empty($appr->ldapGroupName)) {
+                                                    $fallbackLabel = 'LDAP-Gruppe: ' . $appr->ldapGroupName;
+                                                } elseif (!empty($appr->approverName)) {
+                                                    $fallbackLabel = $appr->approverName . ($appr->deputyName ? ' (Stellv.: ' . $appr->deputyName . ')' : '');
+                                                } elseif (!empty($appr->roleSlug)) {
+                                                    $fallbackLabel = 'Rolle ' . $appr->roleSlug;
+                                                }
+                                                ?>
+                                                Genehmiger: <?= e($fallbackLabel) ?>
+                                                <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
+                                                    <span class="badge" style="background:#e0e7ff;color:#3730a3;font-size:0.75rem;margin-left:0.35rem;">
+                                                        in Stellvertretung entschieden durch <?= e($appr->decidedByName) ?>
+                                                    </span>
+                                                <?php endif; ?>
                                                 <?php if ($appr->comment): ?>
                                                     &bull; <em>&bdquo;<?= e($appr->comment) ?>&ldquo;</em>
                                                 <?php endif; ?>
@@ -710,7 +775,7 @@ if ($catalogItem !== null) {
                                             <span class="badge <?= e($appr->status->badgeClass()) ?>"><?= e($appr->status->label()) ?></span>
                                         </div>
                                     </div>
-                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && ($currentRole->isAdmin() || $currentRole->isStaff() || ($ticket->isChange() && in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) || ($appr->approverId && $appr->approverId === $currentUserId) || ($appr->roleSlug && $appr->roleSlug === $currentUserRoleSlug))): ?>
+                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && (!empty($decidableApprovalIds[$appr->id]) || (isset($approvalService) && $approvalService->canUserDecideApproval($appr, $currentUserId, $currentUserRoleSlug)) || $currentRole->isAdmin() || $currentRole->isStaff() || ($ticket->isChange() && in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) || ($appr->approverId && $appr->approverId === $currentUserId) || ($appr->deputyUserId && $appr->deputyUserId === $currentUserId) || ($appr->roleSlug && $appr->roleSlug === $currentUserRoleSlug))): ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.75rem;display:flex;gap:0.5rem;align-items:flex-end;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">

@@ -720,15 +720,25 @@ PHP;
                 ?int $approverId,
                 string $roleSlug,
                 ApprovalStatus $status = ApprovalStatus::PENDING,
+                string $approverSource = 'role',
+                ?int $deputyUserId = null,
+                ?int $positionId = null,
+                ?int $customGroupId = null,
+                ?string $ldapGroupName = null,
             ): int {
                 $id = $this->counter++;
                 $this->insertedRef[$id] = [
-                    'id'          => $id,
-                    'ticket_id'   => $ticketId,
-                    'step_number' => $stepNumber,
-                    'approver_id' => $approverId,
-                    'role_slug'   => $roleSlug,
-                    'status'      => $status,
+                    'id'              => $id,
+                    'ticket_id'       => $ticketId,
+                    'step_number'     => $stepNumber,
+                    'approver_id'     => $approverId,
+                    'role_slug'       => $roleSlug,
+                    'status'          => $status,
+                    'approver_source' => $approverSource,
+                    'deputy_user_id'  => $deputyUserId,
+                    'position_id'     => $positionId,
+                    'custom_group_id' => $customGroupId,
+                    'ldap_group_name' => $ldapGroupName,
                 ];
                 return $id;
             }
@@ -739,12 +749,14 @@ PHP;
                 ?string $comment,
                 int $approverId,
                 DateTimeImmutable $decidedAtUtc,
+                ?int $decidedByUserId = null,
             ): void {
                 $this->decisionsRef[$approvalId] = [
-                    'status'         => $status,
-                    'comment'        => $comment,
-                    'approver_id'    => $approverId,
-                    'decided_at_utc' => $decidedAtUtc,
+                    'status'             => $status,
+                    'comment'            => $comment,
+                    'approver_id'        => $approverId,
+                    'decided_at_utc'     => $decidedAtUtc,
+                    'decided_by_user_id' => $decidedByUserId,
                 ];
                 if (isset($this->insertedRef[$approvalId])) {
                     $this->insertedRef[$approvalId]['status'] = $status;
@@ -968,6 +980,7 @@ PHP;
                 ?string $comment,
                 int $approverId,
                 DateTimeImmutable $decidedAtUtc,
+                ?int $decidedByUserId = null,
             ): void {
                 $this->decisions[$approvalId] = [
                     'status'   => $status,

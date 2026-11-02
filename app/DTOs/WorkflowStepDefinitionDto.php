@@ -28,6 +28,10 @@ final readonly class WorkflowStepDefinitionDto
         public bool $autoApproveIfRequester = false,
         public ?array $condition = null,
         public ?int $userId = null,
+        public ?int $positionId = null,
+        public ?int $customGroupId = null,
+        public ?string $ldapGroupName = null,
+        public ?int $deputyUserId = null,
         public ?int $subRequestCatalogItemId = null,
         public ?string $subtaskAssignedGroup = null,
         public ?string $subtaskTitle = null,
@@ -83,6 +87,22 @@ final readonly class WorkflowStepDefinitionDto
             ? (int) $data['user_id']
             : (isset($data['userId']) && is_numeric($data['userId']) ? (int) $data['userId'] : null);
 
+        $positionId = isset($data['position_id']) && is_numeric($data['position_id'])
+            ? (int) $data['position_id']
+            : (isset($data['positionId']) && is_numeric($data['positionId']) ? (int) $data['positionId'] : null);
+
+        $customGroupId = isset($data['custom_group_id']) && is_numeric($data['custom_group_id'])
+            ? (int) $data['custom_group_id']
+            : (isset($data['customGroupId']) && is_numeric($data['customGroupId']) ? (int) $data['customGroupId'] : null);
+
+        $ldapGroupName = isset($data['ldap_group_name']) && trim((string) $data['ldap_group_name']) !== ''
+            ? trim((string) $data['ldap_group_name'])
+            : (isset($data['ldapGroupName']) && trim((string) $data['ldapGroupName']) !== '' ? trim((string) $data['ldapGroupName']) : null);
+
+        $deputyUserId = isset($data['deputy_user_id']) && is_numeric($data['deputy_user_id'])
+            ? (int) $data['deputy_user_id']
+            : (isset($data['deputyUserId']) && is_numeric($data['deputyUserId']) ? (int) $data['deputyUserId'] : null);
+
         $subRequestCatalogItemId = isset($data['sub_request_catalog_item_id']) && is_numeric($data['sub_request_catalog_item_id'])
             ? (int) $data['sub_request_catalog_item_id']
             : (isset($data['subRequestCatalogItemId']) && is_numeric($data['subRequestCatalogItemId']) ? (int) $data['subRequestCatalogItemId'] : null);
@@ -112,6 +132,10 @@ final readonly class WorkflowStepDefinitionDto
             autoApproveIfRequester:     $autoApprove,
             condition:                  $condition,
             userId:                     $userId,
+            positionId:                 $positionId,
+            customGroupId:              $customGroupId,
+            ldapGroupName:              $ldapGroupName,
+            deputyUserId:               $deputyUserId,
             subRequestCatalogItemId:    $subRequestCatalogItemId,
             subtaskAssignedGroup:       $subtaskAssignedGroup,
             subtaskTitle:               $subtaskTitle,
@@ -137,6 +161,10 @@ final readonly class WorkflowStepDefinitionDto
             'auto_approve_if_requester'   => $this->autoApproveIfRequester,
             'condition'                   => $this->condition,
             'user_id'                     => $this->userId,
+            'position_id'                 => $this->positionId,
+            'custom_group_id'             => $this->customGroupId,
+            'ldap_group_name'             => $this->ldapGroupName,
+            'deputy_user_id'              => $this->deputyUserId,
             'sub_request_catalog_item_id' => $this->subRequestCatalogItemId,
             'subtask_assigned_group'      => $this->subtaskAssignedGroup,
             'subtask_title'               => $this->subtaskTitle,

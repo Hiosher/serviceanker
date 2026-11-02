@@ -96,6 +96,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── PasswordResetController.php
 │   │   ├── ProblemController.php
 │   │   ├── ProfileController.php
+│   │   ├── ProfileDeputyController.php
 │   │   ├── ProfileMfaController.php
 │   │   ├── ProfileNotificationController.php
 │   │   ├── ReportController.php
@@ -263,6 +264,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveServiceCenterDto.php
 │   │   ├── SaveSslCertificateDto.php
 │   │   ├── SaveTicketTemplateDto.php
+│   │   ├── SaveUserDeputyDto.php
 │   │   ├── Scim/
 │   │   │   ├── CreateScimGroupMappingDto.php
 │   │   │   ├── CreateScimTokenDto.php
@@ -496,6 +498,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketSubtask.php
 │   │   ├── TicketWorkflowStep.php
 │   │   ├── User.php
+│   │   ├── UserDeputy.php
 │   │   ├── UserNotificationPreference.php
 │   │   ├── UserPosition.php
 │   │   ├── WebhookQueueItem.php
@@ -549,6 +552,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketEmailRepository.php
 │   │   ├── TicketMacroRepository.php
 │   │   ├── TicketRepository.php
+│   │   ├── UserDeputyRepository.php
 │   │   ├── UserRepository.php
 │   │   ├── WebhookRepository.php
 │   │   └── WorkflowRepository.php
@@ -632,6 +636,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketStateMachine.php
 │       ├── TicketTransferService.php
 │       ├── TotpService.php
+│       ├── UserDeputyService.php
 │       ├── UserService.php
 │       └── WebhookQueueService.php
 ├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
@@ -707,6 +712,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 044_create_oidc_and_mfa.sql
 │   │   ├── 045_create_scim_provisioning.sql
 │   │   ├── 046_create_user_notification_preferences.sql
+│   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -752,7 +758,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 043_create_contracts_and_licenses.sql
 │   │   │   ├── 044_create_oidc_and_mfa.sql
 │   │   │   ├── 045_create_scim_provisioning.sql
-│   │   │   └── 046_create_user_notification_preferences.sql
+│   │   │   ├── 046_create_user_notification_preferences.sql
+│   │   │   └── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -798,7 +805,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 043_create_contracts_and_licenses.sql
 │   │   │   ├── 044_create_oidc_and_mfa.sql
 │   │   │   ├── 045_create_scim_provisioning.sql
-│   │   │   └── 046_create_user_notification_preferences.sql
+│   │   │   ├── 046_create_user_notification_preferences.sql
+│   │   │   └── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -844,7 +852,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 043_create_contracts_and_licenses.sql
 │   │       ├── 044_create_oidc_and_mfa.sql
 │   │       ├── 045_create_scim_provisioning.sql
-│   │       └── 046_create_user_notification_preferences.sql
+│   │       ├── 046_create_user_notification_preferences.sql
+│   │       └── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -902,6 +911,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 036-configurable-ticket-state-machine.md
 │   │   ├── 037-unified-role-based-documentation-center.md
 │   │   ├── 038-modular-notification-preferences.md
+│   │   ├── 039-extended-approvals-positions-groups-deputies.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -974,6 +984,7 @@ serviceanker/                       # Repository-Root
 │       ├── DocumentationIntegrityTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
 │       ├── EnterpriseChangeManagementTest.php
+│       ├── ExtendedApprovalsAndDeputiesTest.php
 │       ├── ExternalDatabaseSupportTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmSollIstReconciliationTest.php
@@ -1146,6 +1157,7 @@ serviceanker/                       # Repository-Root
     │   ├── index.php
     │   └── show.php
     ├── profile/
+    │   ├── deputies.php
     │   ├── index.php
     │   ├── mfa.php
     │   └── notifications.php

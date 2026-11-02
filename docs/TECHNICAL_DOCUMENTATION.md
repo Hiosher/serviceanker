@@ -300,6 +300,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `044_create_oidc_and_mfa.sql` | Tabelle `oidc_configs` für Enterprise OpenID Connect / OAuth2 SSO mit PKCE, Erweiterung von `users` um `oidc_sub`, `totp_secret_encrypted`, `totp_enabled`, `totp_recovery_codes_hash` sowie RBAC-Rechte (`auth_security.manage`, `auth_security.view`, `user.self_mfa`) |
 | `045_create_scim_provisioning.sql` | Tabellen `scim_api_tokens` (SHA-256 Hashes) und `scim_group_mappings` für SCIM 2.0 Inbound-Provisioning (RFC 7643 / RFC 7644), Spalte `scim_external_id` an `users`, Modul-Default `module.scim.enabled` = 0 sowie RBAC-Rechte (`scim.manage`, `scim.view`) |
 | `046_create_user_notification_preferences.sql` | Tabelle `user_notification_preferences` für modulare benutzerspezifische E-Mail-Benachrichtigungs-Präferenzen nach Fachbereich und Ereignis (F-038) sowie RBAC-Recht `user.notifications.manage` für alle Standardrollen |
+| `047_extend_approvals_with_positions_groups_and_deputies.sql` | Erweiterung von `ticket_approvals` um `approver_source`, `deputy_user_id`, `decided_by_user_id`, `position_id`, `custom_group_id`, `ldap_group_name` sowie Tabelle `user_deputies` für profil- und schrittbasierte Stellvertretungen (F-039) und RBAC-Recht `user.deputies.manage` |
 
 ---
 
@@ -331,8 +332,13 @@ Der `SlaCalculatorService` errechnet Reaktions- und Lösungsfristen nach strikte
 * **Dynamische Pausen-Kompensation:** Phasen in `pending_customer` verlängern das berechnete SLA-Fälligkeitsdatum (`due_at`) exakt um die Dauer der Pause.
 * **Eskalationswarnung:** Automatische Schwellenwert-Erkennung (z. B. bei 75% verstrichener Frist) für proaktive Benachrichtigungen.
 
-### 6.3 Enterprise Change Management (ECM) & CAB
-Das Change-Management (`App\Services\ChangeManagementService`, `App\Services\ApprovalWorkflowService`) bildet standardisierte, normale und Notfall-Änderungen ab:
+### 6.3 Enterprise Change Management (ECM), Approval-Workflows & Stellvertreter
+Das Change- und Genehmigungs-Management (`App\Services\ChangeManagementService`, `App\Services\ApprovalWorkflowService`, `App\Services\UserDeputyService`, F-039) bildet mehrstufige, DAG-basierte Freigaben für Service Requests, Changes und administrative Vorgänge ab:
+* **Erweiterte Genehmiger-Quellen (`App\Enums\WorkflowApproverSource`):** Neben statischen Rollen (`role`) und Einzelbenutzern (`user`) können Genehmigungsschritte flexibel an organisatorische Stellen aus dem IRM (`irm_position`, `org_positions`), ServiceAnker-Berechtigungsgruppen (`custom_group`, `custom_groups`) oder aus dem LDAP importierte Sicherheitsgruppen (`ldap_group`, `ldap_group_mappings`) gebunden werden.
+* **Dynamische Stellvertreter-Regelung (Dual-Modus):**
+  * *Schrittbezogener Stellvertreter:* Direkte Hinterlegung eines expliziten Vertreters (`deputy_user_id`) im Workflow-Schritt (besonders relevant bei Einzelpersonen-Zuweisung).
+  * *Persönliche / Profilbasierte Stellvertretung (`user_deputies`, `App\Services\UserDeputyService`):* Jeder Anwender kann unter `/profile/deputies` zeitlich befristete oder dauerhafte Vertreter mit automatischer Aktivitätssteuerung hinterlegen.
+* **Revisionssicheres Entscheider-Tracking:** Bei Freigabe oder Ablehnung durch einen Vertreter verbleibt `approver_id` beim primär Verantwortlichen, während der tatsächlich Handelnde unveränderbar in `decided_by_user_id` festgehalten und im Audit-Log (`ticket_approval_decided`) mit `is_deputy_decision = true` und `deputy_type` historisiert wird.
 * **Change Advisory Board (CAB):** Konfigurierbare Genehmigungsgremien mit Schwellenwert-Logik (Einstimmig, Mehrheit, Mindeststimmen).
 * **Phasen-Workflow:** `draft` $\rightarrow$ `assessment` $\rightarrow$ `cab_approval` $\rightarrow$ `scheduling` $\rightarrow$ `implementation` $\rightarrow$ `review` $\rightarrow$ `closed`.
 * **Notfall-Änderungen (Emergency Changes):** Erlauben beschleunigte Genehmigungspfade (z. B. Emergency CAB) mit nachträglicher Revisionsprüfung.

@@ -127,6 +127,14 @@ Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `Profile
   * **Keine E-Mails (Stummschaltung):** Deaktiviert alle E-Mail-Benachrichtigungen.
 * **Sicherheits-Pflichtbenachrichtigungen:** Transaktionale Sicherheits- und Account-Mails (z. B. Passwort-Reset-Links) sind als Pflichtbenachrichtigungen markiert und können aus Sicherheitsgründen niemals deaktiviert werden.
 
+### 1.3.3 Persönliche Stellvertreter-Regelung (Freigaben & Abwesenheiten)
+Unter **Mein Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`, Feature `F-039`):
+* **Stellvertreter für Genehmigungen hinterlegen:** Fügen Sie einen oder mehrere aktive Kollegen hinzu, die während Ihres Urlaubs oder bei Abwesenheit anstehende Freigaben in Tickets (Service Requests, Changes) in Ihrem Namen entscheiden dürfen.
+* **Gültigkeitszeitraum (Von / Bis):** Definieren Sie optional ein Start- und Enddatum für die Vertretung (z. B. den konkreten Urlaubszeitraum). Ohne Datumsangabe gilt die Stellvertretung dauerhaft, bis sie deaktiviert oder gelöscht wird.
+* **Sofortige Aktivierung/Deaktivierung:** Über einen einfachen Klick auf *Deaktivieren* / *Aktivieren* lässt sich jede Stellvertretung temporär pausieren, ohne die Konfiguration löschen zu müssen.
+* **Transparente Übersicht aktiver Vertretungen:** Die untere Tabelle listet alle Kollegen auf, für die Sie aktuell als Stellvertreter berechtigt sind, inklusive Gültigkeitszeitraum.
+* **Revisionssicherheit & Audit-Trail:** Bei Entscheidungen durch einen Stellvertreter bleibt der primär zugewiesene Genehmiger unverändert im Datensatz vermerkt. Der tatsächlich handelnde Benutzer wird dauerhaft in `decided_by_user_id` festgehalten und im Ticket-Verlauf sowie Audit-Log mit dem Hinweis *(in Vertretung)* transparent ausgewiesen.
+
 ### 1.4 Das Dashboard im Überblick
 Nach der Anmeldung gelangen Sie auf das persönliche Dashboard (`/`):
 * **Als Endanwender (Requester):** Sie sehen Ihre offenen Tickets, den aktuellen Bearbeitungsstatus und Schnellzugriffe zum Melden einer Störung oder Bestellen einer Leistung.
@@ -152,6 +160,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Persönliches Profil** | `/profile` | `ProfileController` | Alle Benutzer |
 | **Zwei-Faktor-Authentifizierung (MFA / TOTP)** | `/profile/mfa` | `ProfileMfaController` | Alle Benutzer |
 | **Benachrichtigungs-Präferenzen** | `/profile/notifications` | `ProfileNotificationController` | Alle Benutzer |
+| **Stellvertreter-Verwaltung (Freigaben)** | `/profile/deputies` | `ProfileDeputyController` | Alle Benutzer |
 | **Haupt-Dashboard** | `/` | `DashboardController` | Requester, Agent, Teamlead |
 | **Aufträge & Anträge (Schlanke Ansicht)** | `/orders` | `OrderController` | Requester, Approver, Agent |
 | **Tickets (Incidents & Requests)**| `/tickets/*` | `TicketController` | Requester, Agent, Teamlead |

@@ -199,11 +199,12 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(77, count($order), 'Genau 77 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(79, count($order), 'Genau 79 Tabellen im geordneten ETL-Transfer');
 
         // Abhängigkeitsprüfungen (Foreign Key Reihenfolge)
         $idxRoles = array_search('roles', $order, true);
         $idxUsers = array_search('users', $order, true);
+        $idxDeputies = array_search('user_deputies', $order, true);
         $idxPgr = array_search('permission_grant_requests', $order, true);
         $idxDeploymentTypes = array_search('change_deployment_types', $order, true);
         $idxTickets = array_search('tickets', $order, true);
@@ -225,6 +226,7 @@ final class ExternalDatabaseSupportTest
         $this->assertTrue($idxRoles < $idxUsers, 'roles muss vor users geladen werden');
         $this->assertTrue($idxServiceCenters < $idxUsers, 'service_centers muss vor users geladen werden');
         $this->assertTrue($idxUsers < $idxTickets, 'users muss vor tickets geladen werden');
+        $this->assertTrue($idxDeputies > $idxUsers, 'user_deputies muss nach users geladen werden');
         $this->assertTrue($idxCatalog < $idxTickets, 'catalog muss vor tickets geladen werden');
         $this->assertTrue($idxTickets < $idxComments, 'tickets muss vor comments geladen werden');
         $this->assertTrue($idxComments < $idxAttachments, 'comments muss vor attachments geladen werden');

@@ -20,11 +20,15 @@ use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\ChangeManagementRepository;
+use App\Repositories\CustomGroupRepository;
+use App\Repositories\IrmRepository;
+use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\ServiceCenterRepository;
+use App\Repositories\UserRepository;
 use App\Services\TemplateManagementService;
 
 /**
- * Web-Controller zur Verwaltung von Incident-, Service-Request- und Change-Vorlagen (F-001, F-018).
+ * Web-Controller zur Verwaltung von Incident-, Service-Request- und Change-Vorlagen (F-001, F-018, F-039).
  * Zugriff für Admin und Teamlead (template.manage), Lesezugriff für Revisor (template.view).
  */
 final readonly class TemplateController
@@ -33,6 +37,10 @@ final readonly class TemplateController
         private TemplateManagementService $templateService,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
         private ?ChangeManagementRepository $changeRepository = null,
+        private ?UserRepository $userRepository = null,
+        private ?IrmRepository $irmRepository = null,
+        private ?CustomGroupRepository $customGroupRepository = null,
+        private ?LdapGroupMappingRepository $ldapGroupMappingRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -78,6 +86,11 @@ final readonly class TemplateController
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
         $allTemplates = $this->templateService->listTemplatesForAdmin();
 
+        $allPositions = $this->irmRepository?->findAllPositions(onlyActive: true) ?? [];
+        $allCustomGroups = $this->customGroupRepository?->findAll(onlyActive: true) ?? [];
+        $allLdapGroups = $this->ldapGroupMappingRepository?->findAll() ?? [];
+        $allUsers = $this->userRepository?->findAllActive() ?? [];
+
         View::render('admin/templates/form', [
             'pageTitle'        => 'Neue Ticket-Vorlage anlegen – ServiceAnker ITSM',
             'isEdit'           => false,
@@ -90,6 +103,10 @@ final readonly class TemplateController
             'serviceCenters'   => $serviceCenters,
             'allTemplates'     => $allTemplates,
             'deploymentTypes'  => $this->changeRepository?->findAllDeploymentTypes(onlyActive: true) ?? [],
+            'allPositions'     => $allPositions,
+            'allCustomGroups'  => $allCustomGroups,
+            'allLdapGroups'    => $allLdapGroups,
+            'allUsers'         => $allUsers,
         ]);
     }
 
@@ -125,6 +142,11 @@ final readonly class TemplateController
             $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
             $allTemplates = $this->templateService->listTemplatesForAdmin();
 
+            $allPositions = $this->irmRepository?->findAllPositions(onlyActive: true) ?? [];
+            $allCustomGroups = $this->customGroupRepository?->findAll(onlyActive: true) ?? [];
+            $allLdapGroups = $this->ldapGroupMappingRepository?->findAll() ?? [];
+            $allUsers = $this->userRepository?->findAllActive() ?? [];
+
             View::render('admin/templates/form', [
                 'pageTitle'        => "Vorlage bearbeiten: {$item->name} – ServiceAnker ITSM",
                 'isEdit'           => true,
@@ -137,6 +159,10 @@ final readonly class TemplateController
                 'serviceCenters'   => $serviceCenters,
                 'allTemplates'     => $allTemplates,
                 'deploymentTypes'  => $this->changeRepository?->findAllDeploymentTypes(onlyActive: true) ?? [],
+                'allPositions'     => $allPositions,
+                'allCustomGroups'  => $allCustomGroups,
+                'allLdapGroups'    => $allLdapGroups,
+                'allUsers'         => $allUsers,
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());

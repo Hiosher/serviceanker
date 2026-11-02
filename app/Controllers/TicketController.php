@@ -526,23 +526,33 @@ final readonly class TicketController
             }
         }
 
+        $decidableApprovalIds = [];
+        $currentUserRoleSlug = (string) Session::get('role_slug', 'requester');
+        foreach ($approvals as $appr) {
+            if ($appr->status === ApprovalStatus::PENDING && $this->approvalService->canUserDecideApproval($appr, $userId, $currentUserRoleSlug)) {
+                $decidableApprovalIds[$appr->id] = true;
+            }
+        }
+
         View::render('tickets/show', [
-            'pageTitle'           => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
-            'ticket'              => $details['ticket'],
-            'catalogItem'         => $details['catalogItem'],
-            'changeDetail'        => $changeDetail,
-            'linkedProblem'       => $linkedProblem,
-            'majorIncident'       => $majorIncident,
-            'cannedResponses'     => $cannedResponsesPayload,
-            'availableMacros'     => $availableMacros,
-            'comments'            => $details['comments'],
-            'attachments'         => $details['attachments'],
-            'allowedNextStatuses' => $details['allowedNextStatuses'],
-            'slaMetrics'          => $details['slaMetrics'],
-            'slaPauses'           => $details['slaPauses'],
-            'subtasks'            => $details['subtasks'],
-            'assignableStaff'     => $assignableStaff,
-            'approvals'           => $approvals,
+            'pageTitle'            => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
+            'ticket'               => $details['ticket'],
+            'catalogItem'          => $details['catalogItem'],
+            'changeDetail'         => $changeDetail,
+            'linkedProblem'        => $linkedProblem,
+            'majorIncident'        => $majorIncident,
+            'cannedResponses'      => $cannedResponsesPayload,
+            'availableMacros'      => $availableMacros,
+            'comments'             => $details['comments'],
+            'attachments'          => $details['attachments'],
+            'allowedNextStatuses'  => $details['allowedNextStatuses'],
+            'slaMetrics'           => $details['slaMetrics'],
+            'slaPauses'            => $details['slaPauses'],
+            'subtasks'             => $details['subtasks'],
+            'assignableStaff'      => $assignableStaff,
+            'approvals'            => $approvals,
+            'decidableApprovalIds' => $decidableApprovalIds,
+            'approvalService'      => $this->approvalService,
             'workflowSteps'       => $workflowSteps,
             'isWorkflowBlocked'   => $isWorkflowBlocked,
             'childTickets'        => $childTickets,

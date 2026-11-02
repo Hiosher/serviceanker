@@ -297,7 +297,18 @@ final class Milestone4Test
             public array $approvals = [];
             private int $autoInc = 1;
 
-            public function insertApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status = ApprovalStatus::PENDING): int {
+            public function insertApproval(
+                int $ticketId,
+                int $stepNumber,
+                ?int $approverId,
+                string $roleSlug,
+                ApprovalStatus $status = ApprovalStatus::PENDING,
+                string $approverSource = 'role',
+                ?int $deputyUserId = null,
+                ?int $positionId = null,
+                ?int $customGroupId = null,
+                ?string $ldapGroupName = null,
+            ): int {
                 $id = $this->autoInc++;
                 $this->approvals[$id] = new TicketApproval(
                     id: $id,
@@ -310,6 +321,11 @@ final class Milestone4Test
                     comment: null,
                     decidedAt: null,
                     createdAt: new DateTimeImmutable('2026-10-17 12:00:00'),
+                    approverSource: $approverSource,
+                    deputyUserId: $deputyUserId,
+                    positionId: $positionId,
+                    customGroupId: $customGroupId,
+                    ldapGroupName: $ldapGroupName,
                 );
                 return $id;
             }
@@ -326,7 +342,14 @@ final class Milestone4Test
                 return $res;
             }
 
-            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, int $approverId, DateTimeImmutable $decidedAtUtc): void {
+            public function updateApprovalDecision(
+                int $approvalId,
+                ApprovalStatus $status,
+                ?string $comment,
+                int $approverId,
+                DateTimeImmutable $decidedAtUtc,
+                ?int $decidedByUserId = null,
+            ): void {
                 $curr = $this->approvals[$approvalId];
                 $this->approvals[$approvalId] = new TicketApproval(
                     id: $curr->id,
@@ -339,6 +362,12 @@ final class Milestone4Test
                     comment: $comment,
                     decidedAt: $decidedAtUtc,
                     createdAt: $curr->createdAt,
+                    approverSource: $curr->approverSource,
+                    deputyUserId: $curr->deputyUserId,
+                    decidedByUserId: $decidedByUserId,
+                    positionId: $curr->positionId,
+                    customGroupId: $curr->customGroupId,
+                    ldapGroupName: $curr->ldapGroupName,
                 );
             }
         };

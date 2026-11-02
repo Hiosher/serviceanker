@@ -264,15 +264,31 @@ final class ComplexWorkflowOrchestrationTest
         $insertedApprovals = [];
         $cmdbRepo = new class($pdo, $insertedApprovals) extends CmdbRepository {
             public function __construct(PDO $pdo, private array &$approvals) { parent::__construct($pdo); }
-            public function insertApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status = ApprovalStatus::PENDING): int {
+            public function insertApproval(
+                int $ticketId,
+                int $stepNumber,
+                ?int $approverId,
+                string $roleSlug,
+                ApprovalStatus $status = ApprovalStatus::PENDING,
+                string $approverSource = 'role',
+                ?int $deputyUserId = null,
+                ?int $positionId = null,
+                ?int $customGroupId = null,
+                ?string $ldapGroupName = null,
+            ): int {
                 $id = count($this->approvals) + 1;
                 $this->approvals[$id] = [
-                    'id' => $id,
-                    'ticket_id' => $ticketId,
-                    'step_number' => $stepNumber,
-                    'approver_id' => $approverId,
-                    'role_slug' => $roleSlug,
-                    'status' => $status,
+                    'id'              => $id,
+                    'ticket_id'       => $ticketId,
+                    'step_number'     => $stepNumber,
+                    'approver_id'     => $approverId,
+                    'role_slug'       => $roleSlug,
+                    'status'          => $status,
+                    'approver_source' => $approverSource,
+                    'deputy_user_id'  => $deputyUserId,
+                    'position_id'     => $positionId,
+                    'custom_group_id' => $customGroupId,
+                    'ldap_group_name' => $ldapGroupName,
                 ];
                 return $id;
             }
@@ -290,9 +306,21 @@ final class ComplexWorkflowOrchestrationTest
                     comment: null,
                     decidedAt: null,
                     createdAt: new DateTimeImmutable('2026-10-24 10:00:00'),
+                    approverSource: $a['approver_source'] ?? 'role',
+                    deputyUserId: $a['deputy_user_id'] ?? null,
+                    positionId: $a['position_id'] ?? null,
+                    customGroupId: $a['custom_group_id'] ?? null,
+                    ldapGroupName: $a['ldap_group_name'] ?? null,
                 );
             }
-            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, int $approverId, DateTimeImmutable $decidedAtUtc): void {
+            public function updateApprovalDecision(
+                int $approvalId,
+                ApprovalStatus $status,
+                ?string $comment,
+                int $approverId,
+                DateTimeImmutable $decidedAtUtc,
+                ?int $decidedByUserId = null,
+            ): void {
                 if (isset($this->approvals[$approvalId])) {
                     $this->approvals[$approvalId]['status'] = $status;
                 }
@@ -635,7 +663,14 @@ final class ComplexWorkflowOrchestrationTest
                     createdAt: new DateTimeImmutable('2026-10-24 10:00:00'),
                 );
             }
-            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, int $approverId, DateTimeImmutable $decidedAtUtc): void {
+            public function updateApprovalDecision(
+                int $approvalId,
+                ApprovalStatus $status,
+                ?string $comment,
+                int $approverId,
+                DateTimeImmutable $decidedAtUtc,
+                ?int $decidedByUserId = null,
+            ): void {
                 if (isset($this->apps[$approvalId])) {
                     $this->apps[$approvalId]['status'] = $status;
                 }
@@ -865,7 +900,14 @@ final class ComplexWorkflowOrchestrationTest
                     createdAt: new DateTimeImmutable('2026-10-24 10:00:00'),
                 );
             }
-            public function updateApprovalDecision(int $approvalId, ApprovalStatus $status, ?string $comment, int $approverId, DateTimeImmutable $decidedAtUtc): void {
+            public function updateApprovalDecision(
+                int $approvalId,
+                ApprovalStatus $status,
+                ?string $comment,
+                int $approverId,
+                DateTimeImmutable $decidedAtUtc,
+                ?int $decidedByUserId = null,
+            ): void {
                 if (isset($this->approvals[$approvalId])) {
                     $this->approvals[$approvalId]['status'] = $status;
                 }

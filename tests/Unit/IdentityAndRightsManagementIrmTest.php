@@ -559,12 +559,28 @@ if (!class_exists('Tests\Unit\MockIrmCmdbRepository')) {
             $this->linkedAssets[] = ['ticket_id' => $ticketId, 'ci_id' => $ciId];
             return 1;
         }
-        public function insertApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status = ApprovalStatus::PENDING): int {
+        public function insertApproval(
+            int $ticketId,
+            int $stepNumber,
+            ?int $approverId,
+            string $roleSlug,
+            ApprovalStatus $status = ApprovalStatus::PENDING,
+            string $approverSource = 'role',
+            ?int $deputyUserId = null,
+            ?int $positionId = null,
+            ?int $customGroupId = null,
+            ?string $ldapGroupName = null,
+        ): int {
             $this->insertedApprovals[$ticketId][] = [
                 'step_number' => $stepNumber,
                 'approver_id' => $approverId,
                 'role_slug'   => $roleSlug,
                 'status'      => $status,
+                'approver_source' => $approverSource,
+                'deputy_user_id' => $deputyUserId,
+                'position_id' => $positionId,
+                'custom_group_id' => $customGroupId,
+                'ldap_group_name' => $ldapGroupName,
             ];
             return rand(1, 999);
         }

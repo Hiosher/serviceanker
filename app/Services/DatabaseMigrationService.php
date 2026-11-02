@@ -103,6 +103,8 @@ final class DatabaseMigrationService
         'canned_responses',
         'ticket_macros',
         'ticket_macro_actions',
+        'user_notification_preferences',
+        'user_deputies',
     ];
 
     public function __construct(

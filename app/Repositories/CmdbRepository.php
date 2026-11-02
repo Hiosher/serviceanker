@@ -745,37 +745,88 @@ class CmdbRepository
         ?int $approverId,
         string $roleSlug,
         ApprovalStatus $status = ApprovalStatus::PENDING,
+        string $approverSource = 'role',
+        ?int $deputyUserId = null,
+        ?int $positionId = null,
+        ?int $customGroupId = null,
+        ?string $ldapGroupName = null,
     ): int {
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `ticket_approvals`
-                (`ticket_id`, `step_number`, `approver_id`, `role_slug`, `status`, `created_at`)
-            VALUES
-                (:ticket_id, :step_number, :approver_id, :role_slug, :status, UTC_TIMESTAMP())
-        ");
-        $stmt->execute([
-            ':ticket_id'   => $ticketId,
-            ':step_number' => $stepNumber,
-            ':approver_id' => $approverId,
-            ':role_slug'   => $roleSlug,
-            ':status'      => $status->value,
-        ]);
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `ticket_approvals`
+                    (`ticket_id`, `step_number`, `approver_id`, `role_slug`, `status`, `approver_source`, `deputy_user_id`, `position_id`, `custom_group_id`, `ldap_group_name`, `created_at`)
+                VALUES
+                    (:ticket_id, :step_number, :approver_id, :role_slug, :status, :approver_source, :deputy_user_id, :position_id, :custom_group_id, :ldap_group_name, UTC_TIMESTAMP())
+            ");
+            $stmt->execute([
+                ':ticket_id'        => $ticketId,
+                ':step_number'      => $stepNumber,
+                ':approver_id'      => $approverId,
+                ':role_slug'        => $roleSlug,
+                ':status'           => $status->value,
+                ':approver_source'  => $approverSource,
+                ':deputy_user_id'   => $deputyUserId,
+                ':position_id'      => $positionId,
+                ':custom_group_id'  => $customGroupId,
+                ':ldap_group_name'  => $ldapGroupName,
+            ]);
 
-        return (int) $this->pdo->lastInsertId();
+            return (int) $this->pdo->lastInsertId();
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `ticket_approvals`
+                    (`ticket_id`, `step_number`, `approver_id`, `role_slug`, `status`, `created_at`)
+                VALUES
+                    (:ticket_id, :step_number, :approver_id, :role_slug, :status, UTC_TIMESTAMP())
+            ");
+            $stmt->execute([
+                ':ticket_id'   => $ticketId,
+                ':step_number' => $stepNumber,
+                ':approver_id' => $approverId,
+                ':role_slug'   => $roleSlug,
+                ':status'      => $status->value,
+            ]);
+
+            return (int) $this->pdo->lastInsertId();
+        }
     }
 
     public function findApprovalById(int $id): ?TicketApproval
     {
-        $stmt = $this->pdo->prepare("
-            SELECT ta.*, u.first_name, u.last_name
-            FROM `ticket_approvals` ta
-            LEFT JOIN `users` u ON ta.approver_id = u.id
-            WHERE ta.id = :id
-            LIMIT 1
-        ");
-        $stmt->execute([':id' => $id]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT ta.*,
+                       u.first_name, u.last_name,
+                       dep.first_name AS deputy_first_name, dep.last_name AS deputy_last_name,
+                       decider.first_name AS decider_first_name, decider.last_name AS decider_last_name,
+                       pos.name AS position_name,
+                       cg.name AS custom_group_name
+                FROM `ticket_approvals` ta
+                LEFT JOIN `users` u ON ta.approver_id = u.id
+                LEFT JOIN `users` dep ON ta.deputy_user_id = dep.id
+                LEFT JOIN `users` decider ON ta.decided_by_user_id = decider.id
+                LEFT JOIN `org_positions` pos ON ta.position_id = pos.id
+                LEFT JOIN `custom_groups` cg ON ta.custom_group_id = cg.id
+                WHERE ta.id = :id
+                LIMIT 1
+            ");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? TicketApproval::fromDatabaseRow($row) : null;
+            return $row ? TicketApproval::fromDatabaseRow($row) : null;
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                SELECT ta.*, u.first_name, u.last_name
+                FROM `ticket_approvals` ta
+                LEFT JOIN `users` u ON ta.approver_id = u.id
+                WHERE ta.id = :id
+                LIMIT 1
+            ");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            return $row ? TicketApproval::fromDatabaseRow($row) : null;
+        }
     }
 
     /**
@@ -783,21 +834,48 @@ class CmdbRepository
      */
     public function findApprovalsByTicketId(int $ticketId): array
     {
-        $stmt = $this->pdo->prepare("
-            SELECT ta.*, u.first_name, u.last_name
-            FROM `ticket_approvals` ta
-            LEFT JOIN `users` u ON ta.approver_id = u.id
-            WHERE ta.ticket_id = :ticket_id
-            ORDER BY ta.step_number ASC, ta.id ASC
-        ");
-        $stmt->execute([':ticket_id' => $ticketId]);
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT ta.*,
+                       u.first_name, u.last_name,
+                       dep.first_name AS deputy_first_name, dep.last_name AS deputy_last_name,
+                       decider.first_name AS decider_first_name, decider.last_name AS decider_last_name,
+                       pos.name AS position_name,
+                       cg.name AS custom_group_name
+                FROM `ticket_approvals` ta
+                LEFT JOIN `users` u ON ta.approver_id = u.id
+                LEFT JOIN `users` dep ON ta.deputy_user_id = dep.id
+                LEFT JOIN `users` decider ON ta.decided_by_user_id = decider.id
+                LEFT JOIN `org_positions` pos ON ta.position_id = pos.id
+                LEFT JOIN `custom_groups` cg ON ta.custom_group_id = cg.id
+                WHERE ta.ticket_id = :ticket_id
+                ORDER BY ta.step_number ASC, ta.id ASC
+            ");
+            $stmt->execute([':ticket_id' => $ticketId]);
 
-        $approvals = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $approvals[] = TicketApproval::fromDatabaseRow($row);
+            $approvals = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $approvals[] = TicketApproval::fromDatabaseRow($row);
+            }
+
+            return $approvals;
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                SELECT ta.*, u.first_name, u.last_name
+                FROM `ticket_approvals` ta
+                LEFT JOIN `users` u ON ta.approver_id = u.id
+                WHERE ta.ticket_id = :ticket_id
+                ORDER BY ta.step_number ASC, ta.id ASC
+            ");
+            $stmt->execute([':ticket_id' => $ticketId]);
+
+            $approvals = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $approvals[] = TicketApproval::fromDatabaseRow($row);
+            }
+
+            return $approvals;
         }
-
-        return $approvals;
     }
 
     public function updateApprovalDecision(
@@ -806,22 +884,44 @@ class CmdbRepository
         ?string $comment,
         int $approverId,
         DateTimeImmutable $decidedAtUtc,
+        ?int $decidedByUserId = null,
     ): void {
-        $stmt = $this->pdo->prepare("
-            UPDATE `ticket_approvals`
-            SET `status` = :status,
-                `comment` = :comment,
-                `approver_id` = :approver_id,
-                `decided_at` = :decided_at
-            WHERE `id` = :id
-        ");
-        $stmt->execute([
-            ':status'      => $status->value,
-            ':comment'     => $comment,
-            ':approver_id' => $approverId,
-            ':decided_at'  => $decidedAtUtc->format('Y-m-d H:i:s'),
-            ':id'          => $approvalId,
-        ]);
+        $decidedBy = $decidedByUserId ?? $approverId;
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `ticket_approvals`
+                SET `status` = :status,
+                    `comment` = :comment,
+                    `approver_id` = :approver_id,
+                    `decided_by_user_id` = :decided_by_user_id,
+                    `decided_at` = :decided_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':status'             => $status->value,
+                ':comment'            => $comment,
+                ':approver_id'        => $approverId,
+                ':decided_by_user_id' => $decidedBy,
+                ':decided_at'         => $decidedAtUtc->format('Y-m-d H:i:s'),
+                ':id'                 => $approvalId,
+            ]);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `ticket_approvals`
+                SET `status` = :status,
+                    `comment` = :comment,
+                    `approver_id` = :approver_id,
+                    `decided_at` = :decided_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':status'      => $status->value,
+                ':comment'     => $comment,
+                ':approver_id' => $approverId,
+                ':decided_at'  => $decidedAtUtc->format('Y-m-d H:i:s'),
+                ':id'          => $approvalId,
+            ]);
+        }
     }
 
     // =========================================================================

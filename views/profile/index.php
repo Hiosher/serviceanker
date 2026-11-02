@@ -111,6 +111,27 @@
             </div>
         </fieldset>
 
+        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
+            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Genehmigungs-Stellvertretung (Deputies)</legend>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                        <strong>Vertretung:</strong>
+                        <span class="badge" style="background: #e0e7ff; color: #3730a3;">Revisionssicher &amp; Audit-protokolliert</span>
+                    </div>
+                    <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
+                        Hinterlegen Sie Kollegen als Stellvertreter für Urlaubs- oder Abwesenheitszeiten, um Genehmigungen und Freigaben unterbrechungsfrei entscheiden zu lassen.
+                    </p>
+                </div>
+                <div>
+                    <a href="/profile/deputies" class="btn btn-secondary">
+                        <?= svg_icon('shield') ?> Stellvertreter verwalten
+                    </a>
+                </div>
+            </div>
+        </fieldset>
+
         <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem;">
             <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Kennwort ändern</legend>
 

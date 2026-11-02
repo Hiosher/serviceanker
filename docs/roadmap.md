@@ -19,7 +19,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| *–* | *Aktuell sind alle konzipierten Erweiterungen umgesetzt.* | – | – | ✅ Vollständig |
+| *Aktuell keine offenen Erweiterungen im Backlog.* | – | – | – | – |
 
 
 
@@ -90,4 +90,5 @@ Jede neue funktionale Erweiterung unterliegt dem **Documentation-as-Code**-Prinz
 | **F-036** | **Konfigurierbare Ticket-Statusübergänge (ITIL-Regelwerk vs. Individuelles Übergangsmodell)**<br>Umschaltbare Steuerung der Ticket-Statusübergänge in den Systemeinstellungen (`/admin/settings?tab=transitions`) zwischen striktem ITIL-v4-Regelwerk (`itil`) und individueller Übergangs-Matrix (`custom`, inkl. KMU-/Praxis-Preset für direkte Rückfragen aus Status *Neu*, konfigurierbaren Pflichtfeld-Regeln und Melder-Übergängen). | Incident Management, Service Request Management, Service Desk, Continual Improvement | [`036-configurable-ticket-state-machine.md`](features/036-configurable-ticket-state-machine.md) | ✅ Abgeschlossen |
 | **F-037** | **Einheitliches, rollenbasiertes Dokumentations-Center & dynamische Link-Standardisierung**<br>Routentrennung in `/documentation/admin` und `/documentation/user` mit Weiche `/documentation`, rollenbasierte Katalogfilterung, einheitliche KB-Kachel, Sidebar-Footer-Einstieg und automatische `.md`-Link-Transformation im MarkdownHelper. | Service Desk, Knowledge Management, Continual Improvement | [`037-unified-role-based-documentation-center.md`](features/037-unified-role-based-documentation-center.md) | ✅ Abgeschlossen |
 | **F-038** | **Modulare Benachrichtigungs-Präferenzen & E-Mail-Steuerung (Notification Center)**<br>Modulare Konfiguration von E-Mail-Benachrichtigungen nach Fachbereich und Ereignis im Benutzerprofil, 1-Klick-Presets („Nur Notfälle & Zuweisungen“, „Meine Vorgänge“, „Alles“, „Keine E-Mails“), Schutz unumgehbarer Sicherheits-Mails sowie automatisierte Bearbeiter-Zuweisungsbenachrichtigung (`ticket.assigned`). | Service Desk, Incident Management, Service Request Management, Information Security Management, Continual Improvement | [`038-modular-notification-preferences.md`](features/038-modular-notification-preferences.md) | ✅ Abgeschlossen |
+| **F-039** | **Erweiterte Genehmiger-Quellen (IRM-Stellen, ServiceAnker-Gruppen, LDAP-Gruppen) & Stellvertreter-Regelung für Freigaben**<br>Auswahl von organisatorischen Stellen aus dem IRM, benutzerdefinierten Berechtigungsgruppen (Custom Groups) und LDAP-Gruppen als Genehmiger in Workflow-Vorlagen sowie flexible Stellvertreter-Regelung (sowohl schrittbezogen als auch profilbasiert) inkl. revisionssicherem Audit-Trail. | Service Request Management, Change Enablement, Information Security Management, Service Desk | [`039-extended-approvals-positions-groups-deputies.md`](features/039-extended-approvals-positions-groups-deputies.md) | ✅ Abgeschlossen |
 

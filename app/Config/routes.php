@@ -69,6 +69,10 @@ $router->post('/profile/mfa/disable', [ProfileMfaController::class, 'disable'], 
 $router->post('/profile/mfa/recovery-codes', [ProfileMfaController::class, 'regenerateRecoveryCodes'], [AuthMiddleware::class, 'can:user.self_mfa']);
 $router->get('/profile/notifications', [\App\Controllers\ProfileNotificationController::class, 'index'], [AuthMiddleware::class, 'can:user.notifications.manage']);
 $router->post('/profile/notifications', [\App\Controllers\ProfileNotificationController::class, 'save'], [AuthMiddleware::class, 'can:user.notifications.manage']);
+$router->get('/profile/deputies', [\App\Controllers\ProfileDeputyController::class, 'index'], [AuthMiddleware::class, 'can:user.deputies.manage']);
+$router->post('/profile/deputies', [\App\Controllers\ProfileDeputyController::class, 'store'], [AuthMiddleware::class, 'can:user.deputies.manage']);
+$router->post('/profile/deputies/{id}/toggle', [\App\Controllers\ProfileDeputyController::class, 'toggle'], [AuthMiddleware::class, 'can:user.deputies.manage']);
+$router->post('/profile/deputies/{id}/delete', [\App\Controllers\ProfileDeputyController::class, 'delete'], [AuthMiddleware::class, 'can:user.deputies.manage']);
 
 // Universelle Auftrags- & Antragsverwaltung (F-019)
 $router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class]);
