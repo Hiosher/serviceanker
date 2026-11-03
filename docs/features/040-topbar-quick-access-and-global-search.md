@@ -1,6 +1,6 @@
 # [F-040] Topbar-Ergonomie: Benutzerdefinierte Schnellzugriffe & Modulübergreifende Globale Suche
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Desk, Incident Management, Service Request Management, Continual Improvement
 * **Verwandte Features:** F-012 (Smart Search & Ticket Deflection), F-023 (Ticket Ergonomics & Sticky Actions), F-024 (Ticket Activity Tracking), F-037 (Unified Documentation Center)
 
@@ -127,14 +127,14 @@ Gemäß **Architekturregeln 3, 5, 6 & 7**:
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen Klassen.
-- [ ] Schnellzugriffe können pro Benutzer angelegt, umsortiert und gelöscht werden (max. 8 Einträge).
-- [ ] Klick auf Stecknadel an einer Ansicht fügt diese zu den Schnellzugriffen hinzu.
-- [ ] Globale Suche öffnet per `Strg + K` oder Klick auf das Suchfeld in der Topbar.
-- [ ] Treffer werden kategorisiert angezeigt (Tickets, Assets, KB, Personen, Changes, Problems).
-- [ ] Bei deaktivierten Modulen (z. B. CMDB deaktiviert) werden keine Ergebnisse jener Module ausgeliefert.
-- [ ] Benutzer ohne Berechtigung für ein Modul erhalten keine Treffer aus diesem Bereich.
-- [ ] Schutz vor Open-Redirects: Nur relative Applikationspfade (`/...`) sind als Schnellzugriffe zulässig.
-- [ ] Unit- und Integrationstests unter `tests/` für Services und Repositories erfolgreich.
-- [ ] `php bin/verify_docs.php` bestätigt fehlerfreie Dokumentation aller Komponenten.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen Klassen.
+- [x] Schnellzugriffe können pro Benutzer angelegt, umsortiert und gelöscht werden (max. 8 Einträge).
+- [x] Klick auf Stecknadel an einer Ansicht fügt diese zu den Schnellzugriffen hinzu.
+- [x] Globale Suche öffnet per `Strg + K` oder Klick auf das Suchfeld in der Topbar.
+- [x] Treffer werden kategorisiert angezeigt (Tickets, Assets, KB, Personen, Changes, Problems).
+- [x] Bei deaktivierten Modulen (z. B. CMDB deaktiviert) werden keine Ergebnisse jener Module ausgeliefert.
+- [x] Benutzer ohne Berechtigung für ein Modul erhalten keine Treffer aus diesem Bereich.
+- [x] Schutz vor Open-Redirects: Nur relative Applikationspfade (`/...`) sind als Schnellzugriffe zulässig.
+- [x] Unit- und Integrationstests unter `tests/` für Services und Repositories erfolgreich.
+- [x] `php bin/verify_docs.php` bestätigt fehlerfreie Dokumentation aller Komponenten.
 

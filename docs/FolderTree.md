@@ -82,6 +82,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── DataManagementController.php
 │   │   ├── DocumentationController.php
 │   │   ├── FeedbackController.php
+│   │   ├── GlobalSearchController.php
 │   │   ├── Irm/                            # Identity & Role Management (IRM) Controller
 │   │   │   ├── AccessRequestController.php
 │   │   │   ├── CertificationController.php
@@ -101,7 +102,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProfileNotificationController.php
 │   │   ├── ReportController.php
 │   │   ├── StatusPageController.php
-│   │   └── TicketController.php
+│   │   ├── TicketController.php
+│   │   └── UserQuickLinkController.php
 │   ├── Core/                               # Mini-Framework / Infrastruktur (Container, Router, View, DB)
 │   │   ├── Autoloader.php
 │   │   ├── ClockInterface.php
@@ -193,6 +195,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── GdprAnonymizationRequestDto.php
 │   │   ├── GdprAnonymizationResultDto.php
 │   │   ├── GeneratedConfigFilesDto.php
+│   │   ├── GlobalSearchResponseDto.php
+│   │   ├── GlobalSearchResultItemDto.php
 │   │   ├── ImportExecutionRequestDto.php
 │   │   ├── ImportExecutionResultDto.php
 │   │   ├── ImportPreviewRequestDto.php
@@ -241,6 +245,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ResolveProblemDto.php
 │   │   │   ├── UnlinkIncidentDto.php
 │   │   │   └── UpdateProblemRcaDto.php
+│   │   ├── QuickLinkCreateDto.php
+│   │   ├── QuickLinkUpdateDto.php
 │   │   ├── RecordAuditLogDto.php
 │   │   ├── RegularizeCertificationItemDto.php
 │   │   ├── ReportExportRequestDto.php
@@ -501,6 +507,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UserDeputy.php
 │   │   ├── UserNotificationPreference.php
 │   │   ├── UserPosition.php
+│   │   ├── UserQuickLink.php
 │   │   ├── WebhookQueueItem.php
 │   │   └── WebhookSubscription.php
 │   ├── Repositories/                       # PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)
@@ -553,6 +560,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketMacroRepository.php
 │   │   ├── TicketRepository.php
 │   │   ├── UserDeputyRepository.php
+│   │   ├── UserQuickLinkRepository.php
 │   │   ├── UserRepository.php
 │   │   ├── WebhookRepository.php
 │   │   └── WorkflowRepository.php
@@ -579,6 +587,7 @@ serviceanker/                       # Repository-Root
 │       ├── DatabaseMigrationService.php
 │       ├── ExportService.php
 │       ├── GdprAnonymizerService.php
+│       ├── GlobalSearchService.php
 │       ├── ImapIngestService.php
 │       ├── ImportExport/                   # Domänen-spezifische Import/Export-Handler
 │       │   ├── CmdbImportExportHandler.php
@@ -637,6 +646,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketTransferService.php
 │       ├── TotpService.php
 │       ├── UserDeputyService.php
+│       ├── UserQuickLinkService.php
 │       ├── UserService.php
 │       └── WebhookQueueService.php
 ├── bin/                                    # Wartungs-, Test- & Dokumentationsskripte
@@ -713,6 +723,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 045_create_scim_provisioning.sql
 │   │   ├── 046_create_user_notification_preferences.sql
 │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
+│   │   ├── 048_create_user_quick_links.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -759,7 +770,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 044_create_oidc_and_mfa.sql
 │   │   │   ├── 045_create_scim_provisioning.sql
 │   │   │   ├── 046_create_user_notification_preferences.sql
-│   │   │   └── 047_extend_approvals_with_positions_groups_and_deputies.sql
+│   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
+│   │   │   └── 048_create_user_quick_links.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -806,7 +818,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 044_create_oidc_and_mfa.sql
 │   │   │   ├── 045_create_scim_provisioning.sql
 │   │   │   ├── 046_create_user_notification_preferences.sql
-│   │   │   └── 047_extend_approvals_with_positions_groups_and_deputies.sql
+│   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
+│   │   │   └── 048_create_user_quick_links.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -853,7 +866,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 044_create_oidc_and_mfa.sql
 │   │       ├── 045_create_scim_provisioning.sql
 │   │       ├── 046_create_user_notification_preferences.sql
-│   │       └── 047_extend_approvals_with_positions_groups_and_deputies.sql
+│   │       ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
+│   │       └── 048_create_user_quick_links.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -944,6 +958,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
 │   │       │   ├── ticket_actions.js
+│   │       │   ├── topbar.js
 │   │       │   └── user_menu.js
 │   │       └── ticket-ai-assistant.js
 │   ├── favicon.svg
@@ -1026,6 +1041,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketActivityTrackingTest.php
 │       ├── TicketEmailCommunicationTest.php
 │       ├── TicketNumberingSchemeTest.php
+│       ├── TopbarQuickAccessAndGlobalSearchTest.php
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
 │       └── WebhookEventAutomationTest.php

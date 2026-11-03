@@ -177,6 +177,32 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Reporting & Kennzahlen** | `/reports` | `ReportController` | Teamlead, Revisor, Admin |
 | **Revisionssicheres Audit-Log** | `/audit-log` | `AuditLogController` | Revisor, Admin |
 | **Datenverwaltung (Import/Export)**| `/data/*` | `DataManagementController` | Agent, Teamlead, Admin |
+| **Topbar-Schnellzugriffe (Pins)** | `/api/quick-links/*` | `UserQuickLinkController` | Alle Benutzer |
+| **Globale Spotlight-Suche (`Strg+K`)** | `/api/search/global` | `GlobalSearchController` | Alle Benutzer |
+
+---
+
+### 1.7 Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Schnellzugriffe (F-040)
+
+Die Applikations-Topbar am oberen Bildschirmrand steht jedem Benutzer permanent zur Verfügung und bietet zwei zentrale Produktivitätswerkzeuge:
+
+#### 1.7.1 Globale Spotlight-Suche (`GlobalSearchController`, `Strg + K`)
+* **Tastenkürzel:** Drücken Sie an beliebiger Stelle im System **`Strg + K`** (bzw. `Cmd + K` auf macOS) oder klicken Sie auf das zentrierte Suchfeld in der Topbar (`🔍 Suchen...`), um das schwebende Spotlight-Suchfenster zu öffnen.
+* **Modulübergreifende Sofort-Ergebnisse:** Ab der Eingabe von 2 Zeichen durchsucht das System simultan alle aktiven und für Ihre Rolle freigegebenen Bereiche:
+  * **Tickets:** Direktsuche nach Ticket-Nummern (z. B. `#1042` oder `INC#2026-001`) oder Schlagworten im Betreff.
+  * **CMDB-Assets:** Auffinden von Servern, Arbeitsplätzen und Geräten nach Hostname, Asset-Tag, Seriennummer oder IP-Adresse.
+  * **Wissensdatenbank:** Schneller Zugriff auf veröffentlichte Anleitungen und Standard-Lösungen.
+  * **Benutzer & Kontakte:** Finden von Kollegen und Teammitgliedern nach Name oder E-Mail-Adresse.
+  * **Changes & Problems:** Relevante RFCs und Problem-Tickets im Schnellzugriff.
+* **Tastaturnavigation:** Navigieren Sie mit den `Pfeiltasten (Hoch/Runter)` durch die Trefferliste und drücken Sie `Enter`, um direkt zum gewählten Vorgang zu springen. Mit `Esc` schließen Sie das Suchfenster jederzeit.
+
+#### 1.7.2 Individuelle Schnellzugriffe & Bookmarks (`UserQuickLinkController`)
+* **1-Klick-Anheften (`[📌]`-Icon):** Neben dem Seitentitel in der Topbar befindet sich eine Stecknadel. Ein Klick darauf pinnt die aktuell geöffnete Ansicht (z. B. eine gefilterte Ticketliste oder ein CMDB-Register) als Chip in Ihre persönliche Topbar-Leiste.
+* **Dauerhafte Persistenz:** Bis zu 8 persönliche Schnellzugriffe bleiben pro Benutzer in der Datenbank gespeichert und stehen geräteübergreifend zur Verfügung.
+* **Verwaltung & Sortierung (`[+]`-Icon):** Über den Button `[+]` am Ende der Schnellzugriffsleiste öffnet sich der Verwaltungsdialog:
+  * Schnellzugriffe mit den Pfeiltasten `↑` und `↓` in der Anzeigereihenfolge verschieben.
+  * Namen und verknüpfte Icons (Ticket, Server, Wissen, Stern, Ordner etc.) anpassen.
+  * Nicht mehr benötigte Schnellzugriffe mit einem Klick entfernen.
 
 ---
 

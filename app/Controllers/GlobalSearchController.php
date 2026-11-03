@@ -1,0 +1,38 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Services\GlobalSearchService;
+use Throwable;
+
+final readonly class GlobalSearchController
+{
+    public function __construct(
+        private GlobalSearchService $searchService
+    ) {}
+
+    public function search(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::jsonError('Nicht authentifiziert.', 401);
+            return;
+        }
+
+        $query = (string) ($request->query('q') ?? $request->input('q') ?? '');
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $permissions = (array) Session::get('permissions', []);
+
+        try {
+            $result = $this->searchService->search($query, $userId, $roleSlug, $permissions);
+            Response::jsonSuccess($result->toArray());
+        } catch (Throwable $e) {
+            Response::jsonError('Fehler bei der globalen Suche: ' . $e->getMessage(), 500);
+        }
+    }
+}
+

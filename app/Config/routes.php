@@ -74,6 +74,14 @@ $router->post('/profile/deputies', [\App\Controllers\ProfileDeputyController::cl
 $router->post('/profile/deputies/{id}/toggle', [\App\Controllers\ProfileDeputyController::class, 'toggle'], [AuthMiddleware::class, 'can:user.deputies.manage']);
 $router->post('/profile/deputies/{id}/delete', [\App\Controllers\ProfileDeputyController::class, 'delete'], [AuthMiddleware::class, 'can:user.deputies.manage']);
 
+// Feature F-040: Topbar-Ergonomie – Benutzerdefinierte Schnellzugriffe & Globale Suche
+$router->get('/api/search/global', [\App\Controllers\GlobalSearchController::class, 'search'], [AuthMiddleware::class, 'can:search.global']);
+$router->get('/api/quick-links', [\App\Controllers\UserQuickLinkController::class, 'index'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
+$router->post('/api/quick-links', [\App\Controllers\UserQuickLinkController::class, 'store'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
+$router->post('/api/quick-links/{id}/update', [\App\Controllers\UserQuickLinkController::class, 'update'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
+$router->post('/api/quick-links/{id}/delete', [\App\Controllers\UserQuickLinkController::class, 'destroy'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
+$router->post('/api/quick-links/reorder', [\App\Controllers\UserQuickLinkController::class, 'reorder'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
+
 // Universelle Auftrags- & Antragsverwaltung (F-019)
 $router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class]);
 

@@ -213,6 +213,9 @@ final class DatabaseSeeder
                 ['slug' => 'scim.view',                   'module' => 'scim',          'description' => 'SCIM Konfigurationen, Tokens und Bereitstellungs-Logs revisionssicher einsehen'],
                 // Modulare Benachrichtigungs-Präferenzen (F-038)
                 ['slug' => 'user.notifications.manage',   'module' => 'admin',         'description' => 'Eigene E-Mail-Benachrichtigungs-Präferenzen modular konfigurieren und Presets anwenden'],
+                // Topbar-Ergonomie & Globale Suche (F-040)
+                ['slug' => 'user.quick_links.manage',     'module' => 'admin',         'description' => 'Eigene Topbar-Schnellzugriffe anlegen, sortieren und verwalten'],
+                ['slug' => 'search.global',               'module' => 'admin',         'description' => 'Modulübergreifende Globale Suche in der Topbar nutzen'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
@@ -239,6 +242,7 @@ final class DatabaseSeeder
                 'requester' => [
                     'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
                     'irm.catalog.request', 'user.self_mfa', 'user.notifications.manage',
+                    'user.quick_links.manage', 'search.global',
                 ],
                 'agent' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -248,6 +252,7 @@ final class DatabaseSeeder
                     'irm.fulfillment.process', 'irm.catalog.request',
                     'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose', 'user.self_mfa', 'user.notifications.manage',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
+                    'user.quick_links.manage', 'search.global',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -263,12 +268,14 @@ final class DatabaseSeeder
                     'license.view', 'license.assign', 'license.manage', 'asset.dispose',
                     'user.self_mfa', 'user.notifications.manage',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident', 'problem.close',
+                    'user.quick_links.manage', 'search.global',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
                     'cmdb.view', 'kb.view', 'deflection.use',
                     'irm.requests.approve_supervisor', 'irm.certification.review', 'irm.catalog.request',
                     'user.self_mfa', 'user.notifications.manage',
+                    'user.quick_links.manage', 'search.global',
                 ],
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',
@@ -282,6 +289,7 @@ final class DatabaseSeeder
                     'data.history.view',
                     'contract.view', 'license.view', 'auth_security.view', 'scim.view', 'user.self_mfa', 'user.notifications.manage',
                     'problem.view',
+                    'user.quick_links.manage', 'search.global',
                 ],
                 'admin' => array_keys($permMap),
             ];

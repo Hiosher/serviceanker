@@ -382,6 +382,8 @@ Umfasst alle administrativen Steuerungs- und Konfigurationsrechte für Plattform
 | :--- | :--- | :--- | :--- |
 | **`user.view`** | Benutzer- und Rollenverzeichnis einsehen | Erlaubt den Lesezugriff auf die Benutzerverwaltung (`GET /admin/users`), die Rollenübersicht (`GET /admin/roles`) sowie die Leseansicht der Berechtigungs-Matrix (`GET /admin/roles/{id}/permissions`). | `teamlead`, `revisor`, `admin` |
 | **`user.notifications.manage`** | Eigene E-Mail-Benachrichtigungs-Präferenzen modular konfigurieren und Presets anwenden | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Profil unter `GET/POST /profile/notifications` (`F-038`) die modulare Konfiguration der E-Mail-Benachrichtigungen nach Ereignis und Fachbereich sowie das Anwenden von 1-Klick-Presets („Nur Notfälle & Zuweisungen“, „Meine Vorgänge“, „Alles“, „Keine E-Mails“). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`user.quick_links.manage`** | Eigene Topbar-Schnellzugriffe anlegen, sortieren und verwalten | Erlaubt angemeldeten Benutzern aller Rollen in der Topbar (`F-040`, `/api/quick-links*`) das Anheften, Umsortieren, Umbenennen und Löschen von individuellen Schnellzugriffs-Chips (Pins) auf bevorzugte Vorgangslisten, Filter oder Ansichten. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`search.global`** | Modulübergreifende Globale Suche in der Topbar nutzen | Erlaubt angemeldeten Benutzern aller Rollen die Nutzung der modulübergreifenden Schnellsuche in der Topbar (`F-040`, `Strg + K` / Spotlight, `/api/search/global`) zur Abfrage von Tickets, CMDB-Assets, Wissensdatenbank-Artikeln, Personen, Changes und Problems unter Berücksichtigung ihrer jeweiligen Modul- und Datenberechtigungen. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`user.deputies.manage`** | Eigene Stellvertreter für Genehmigungsworkflows und Abwesenheiten verwalten | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Profil unter `GET/POST /profile/deputies` (`F-039`) das Hinterlegen, Aktivieren, Deaktivieren und Löschen von Stellvertretern für Genehmigungsworkflows (Service Requests, Changes) mit optionalem Gültigkeitszeitraum sowie die Einsicht übertragener Vertretungen. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`user.manage`** | Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen neuer Benutzer (`POST /admin/users`), das Bearbeiten von Stammdaten und Rollenzuweisungen (`GET/POST /admin/users/{id}/edit`), das Deaktivieren/Reaktivieren von Konten inkl. Ticket-Übergabe (`POST /admin/users/{id}/toggle-active`) sowie das Auslösen von Kennwort-Reset-Mails (`POST /admin/users/{id}/send-password-reset`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
 | **`role.manage`** | Rollen und Berechtigungs-Matrix verwalten | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen und Löschen benutzerdefinierter Custom-Rollen (`POST /admin/roles`, `POST /admin/roles/{id}/delete`), das Ändern der Berechtigungs-Matrix (`POST /admin/roles/{id}/permissions`) sowie das Genehmigen oder Ablehnen von Vier-Augen-Berechtigungsanträgen (`POST /admin/roles/permission-grants/{id}/approve` bzw. `reject`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
@@ -539,32 +541,34 @@ Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelief
 | 81 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
 | 82 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ |
 | 83 | `scim.view` | `scim` | – | – | – | – | 📖 | – | ✅ |
-| 84 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 85 | `service_center.view_all` | `audit` | – | – | – | – | 📖 | – | ✅ |
-| 86 | `service_status.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
-| 87 | `service_status.view` | `service_status` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 88 | `sla.override` | `sla` | – | – | ✅ | – | – | – | ✅ |
-| 89 | `ssl.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 90 | `system.modules.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
-| 91 | `system.settings` | `admin` | – | – | – | – | – | – | 🔒 |
-| 92 | `template.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
-| 93 | `template.use` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 94 | `template.view` | `audit` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 95 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 96 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 97 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 98 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 99 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 100 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 101 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 102 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 103 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 104 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 105 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 106 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 107 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 108 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
-| 109 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 84 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 85 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 86 | `service_center.view_all` | `audit` | – | – | – | – | 📖 | – | ✅ |
+| 87 | `service_status.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
+| 88 | `service_status.view` | `service_status` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 89 | `sla.override` | `sla` | – | – | ✅ | – | – | – | ✅ |
+| 90 | `ssl.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 91 | `system.modules.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
+| 92 | `system.settings` | `admin` | – | – | – | – | – | – | 🔒 |
+| 93 | `template.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
+| 94 | `template.use` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 95 | `template.view` | `audit` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 96 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 97 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 98 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 99 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 100 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 101 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 102 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 103 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 104 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
+| 105 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 106 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 107 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 108 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 109 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
+| 110 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
+| 111 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 
 ---
 

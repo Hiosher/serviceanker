@@ -10,6 +10,7 @@ import { initTicketDeflection } from './modules/deflection.js';
 import { initTicketActions } from './modules/ticket_actions.js';
 import { initUserMenu } from './modules/user_menu.js';
 import { initMarkdownDocs } from './modules/docs.js';
+import { initTopbar } from './modules/topbar.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -18,6 +19,7 @@ window.ServiceAnker = {
 
 document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
+    initTopbar();
     initUserMenu();
     initRequiredLabels();
     initCollisionDetection();

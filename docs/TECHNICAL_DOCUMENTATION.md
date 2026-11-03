@@ -301,6 +301,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `045_create_scim_provisioning.sql` | Tabellen `scim_api_tokens` (SHA-256 Hashes) und `scim_group_mappings` für SCIM 2.0 Inbound-Provisioning (RFC 7643 / RFC 7644), Spalte `scim_external_id` an `users`, Modul-Default `module.scim.enabled` = 0 sowie RBAC-Rechte (`scim.manage`, `scim.view`) |
 | `046_create_user_notification_preferences.sql` | Tabelle `user_notification_preferences` für modulare benutzerspezifische E-Mail-Benachrichtigungs-Präferenzen nach Fachbereich und Ereignis (F-038) sowie RBAC-Recht `user.notifications.manage` für alle Standardrollen |
 | `047_extend_approvals_with_positions_groups_and_deputies.sql` | Erweiterung von `ticket_approvals` um `approver_source`, `deputy_user_id`, `decided_by_user_id`, `position_id`, `custom_group_id`, `ldap_group_name` sowie Tabelle `user_deputies` für profil- und schrittbasierte Stellvertretungen (F-039) und RBAC-Recht `user.deputies.manage` |
+| `048_create_user_quick_links.sql` | Tabelle `user_quick_links` für benutzerdefinierte Schnellzugriffs-Pins in der Topbar (F-040) sowie RBAC-Rechte `user.quick_links.manage` und `search.global` für alle Standardrollen |
 
 ---
 
@@ -613,6 +614,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `DatabaseMigrationService` | Ausführung & Protokollierung von Multi-DB-Migrationen | `schema_migrations`, DDL-Dialekte |
 | `ExportService` | CSV- & JSON-Exporte mit Schutz vor Formula Injection | `ImportExportTemplateRepository` |
 | `GdprAnonymizerService` | BSI-/DSGVO-Pseudonymisierung geschlossener Altdaten | `UserRepository`, `TicketRepository` |
+| `GlobalSearchService` | Modulübergreifende Spotlight-Schnellsuche (Tickets, CMDB-Assets, Wissensdatenbank, Benutzer/Kontakte, Changes, Problems) unter Berücksichtigung aktiver Module und Sichtbarkeitsberechtigungen | `tickets`, `configuration_items`, `kb_articles`, `users`, `changes`, `problems` |
 | `ImapIngestService` | Automatisiertes E-Mail-Parsing & Ticket-Erstellung via IMAP | `MailAccountRepository`, `MailIngestLog` |
 | `ImportService` | CSV- & JSON-Importe mit Validierung & Konfliktbehandlung | `ImportJobRepository`, `ImportExportRegistry` |
 | `ImportExportTemplateService` | Verwaltung von Feld-Mapping-Vorlagen für Datenaustausch | `ImportExportTemplateRepository` |
@@ -661,6 +663,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `TicketTransferService` | Übergabe von Tickets zwischen Teams & Service-Centern | `TicketRepository`, `AuditLogRepository` |
 | `TotpService` | RFC 6238 TOTP Multi-Faktor-Authentifizierung, lokale SVG QR-Code-Generierung & Notfall-Wiederherstellungscodes | `UserRepository`, `AuditLoggerService`, `AssetLabelService` |
 | `UserService` | Benutzerverwaltung, Selbstsperrenschutz & Profilpflege | `UserRepository`, `User` |
+| `UserQuickLinkService` | Verwaltung benutzerspezifischer Schnellzugriffe (Quick-Links / Pins) in der Topbar, URL-Sicherheitsvalidierung, Sortierung und Audit-Logging (F-040) | `UserQuickLinkRepository`, `AuditLoggerService`, `UserQuickLink` |
 | `WebhookQueueService` | SSRF-gesicherter asynchroner Versand von Webhook-Ereignissen | `WebhookRepository`, `WebhookQueueItem` |
 
 ---
