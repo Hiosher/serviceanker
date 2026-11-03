@@ -34,7 +34,7 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
             </div>
             <div class="form-group" style="margin-bottom: 0;">
                 <label for="supervisor_position_id">Vorgesetzten-Stelle</label>
-                <select id="supervisor_position_id" name="supervisor_position_id" class="form-control">
+                <select id="supervisor_position_id" name="supervisor_position_id" class="form-control" data-searchable="true">
                     <option value="">-- Keine (oberste Führung) --</option>
                     <?php foreach ($positions as $p): ?>
                         <option value="<?= e($p->id) ?>"><?= e($p->name) ?> (<?= e($p->code) ?>)</option>

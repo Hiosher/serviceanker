@@ -952,7 +952,7 @@ if ($catalogItem !== null) {
                                 <?php if ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
                                     <div style="display:flex;align-items:center;gap:0.4rem;">
                                         <span class="text-muted" style="font-size:0.75rem;">Tipp: <code>/kürzel</code> tippen oder</span>
-                                        <select class="form-control form-control-sm" style="width:auto;max-width:240px;font-size:0.78rem;padding:2px 6px;height:auto;" onchange="insertCannedResponseIntoField(this, 'comment-body')">
+                                        <select class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:180px;" onchange="insertCannedResponseIntoField(this, 'comment-body')">
                                             <option value="">+ Textbaustein einfügen...</option>
                                             <?php foreach ($cannedResponses as $cr): ?>
                                                 <?php $scHint = !empty($cr['shortcut']) ? ' (' . (str_starts_with((string) $cr['shortcut'], '/') ? $cr['shortcut'] : '/' . $cr['shortcut']) . ')' : ''; ?>
@@ -967,8 +967,8 @@ if ($catalogItem !== null) {
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
                                       placeholder="Ihre Nachricht...<?= ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? ' (Tipp: / tippen für Textbausteine)' : '' ?>"></textarea>
                             <div id="comment-screenshot-preview" style="display:none;"></div>
-                            <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.8rem;margin-top:0.25rem;display:block;">
-                                📸 Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
+                            <small class="form-text text-muted" style="color:var(--text-muted);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                                <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
                             </small>
                         </div>
 
@@ -1071,7 +1071,7 @@ if ($catalogItem !== null) {
                                     <label for="email-body" style="margin:0;">Nachricht *</label>
                                     <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
                                         <?php if ($isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
-                                            <select class="form-control form-control-sm" style="width:auto;max-width:220px;font-size:0.78rem;padding:2px 6px;height:auto;" onchange="insertCannedResponseIntoField(this, 'email-body')">
+                                            <select class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:180px;" onchange="insertCannedResponseIntoField(this, 'email-body')">
                                                 <option value="">+ Textbaustein einfügen...</option>
                                                 <?php foreach ($cannedResponses as $cr): ?>
                                                     <?php $scHintEmail = !empty($cr['shortcut']) ? ' (' . (str_starts_with((string) $cr['shortcut'], '/') ? $cr['shortcut'] : '/' . $cr['shortcut']) . ')' : ''; ?>
@@ -1102,8 +1102,8 @@ if ($catalogItem !== null) {
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
                                           placeholder="Ihre Nachricht..." required></textarea>
                                 <div id="email-screenshot-preview" style="display:none;"></div>
-                                <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.8rem;margin-top:0.25rem;display:block;">
-                                    📸 Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
+                                <small class="form-text text-muted" style="color:var(--text-muted);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                                    <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
                                 </small>
                             </div>
 
@@ -2079,7 +2079,7 @@ if ($catalogItem !== null) {
                             <div style="display:grid;grid-template-columns:1fr 2fr;gap:1rem;align-items:start;">
                                 <div class="form-group" style="margin:0;">
                                     <label for="target_service_center_id" style="font-weight:600;font-size:0.85rem;">Neues Service-Center *</label>
-                                    <select id="target_service_center_id" name="target_service_center_id" class="form-control" required>
+                                    <select id="target_service_center_id" name="target_service_center_id" class="form-control" data-searchable="true" required>
                                         <option value="">– Bitte wählen –</option>
                                         <?php foreach ($serviceCenters as $sc): ?>
                                             <?php if ($sc->id !== $ticket->serviceCenterId): ?>
@@ -2153,7 +2153,7 @@ if ($catalogItem !== null) {
                                 <?= svg_icon('user') ?> Zuweisung:
                             </div>
 
-                            <select id="assigned_agent_id" name="assigned_agent_id" class="form-control form-control-sm" style="width:auto;min-width:170px;">
+                            <select id="assigned_agent_id" name="assigned_agent_id" class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:170px;">
                                 <option value="">– Nicht zugewiesen –</option>
                                 <?php foreach ($assignableStaff as $staffUser): ?>
                                     <option value="<?= e($staffUser->id) ?>" <?= $ticket->assignedAgentId === $staffUser->id ? 'selected' : '' ?>>
@@ -2186,7 +2186,7 @@ if ($catalogItem !== null) {
                             <div class="ticket-sticky-label" title="1-Klick-Aktions-Makro ausführen (F-032)">
                                 <?= svg_icon('zap') ?> Makro:
                             </div>
-                            <select name="macro_id" id="sticky-macro-select" class="form-control form-control-sm" required style="width:auto;min-width:170px;">
+                            <select name="macro_id" id="sticky-macro-select" class="form-control form-control-sm" data-searchable="true" required style="width:auto;min-width:170px;">
                                 <option value="">– Makro wählen –</option>
                                 <?php foreach ($availableMacros as $macroItem): ?>
                                     <option value="<?= e($macroItem->id) ?>" title="<?= e($macroItem->description ?? '') ?>">
@@ -2376,12 +2376,12 @@ if ($catalogItem !== null) {
                 previewContainer.style.display = 'flex';
                 previewContainer.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.5rem 0.75rem;margin-top:0.5rem;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);border-radius:6px;';
                 previewContainer.innerHTML = `
-                    <img src="${e.target.result}" alt="Vorschau" style="max-height:50px;max-width:80px;border-radius:4px;border:1px solid #cbd5e1;object-fit:cover;">
+                    <img src="${e.target.result}" alt="Vorschau" style="max-height:50px;max-width:80px;border-radius:4px;border:1px solid var(--border-color);object-fit:cover;">
                     <div style="flex:1;min-width:0;font-size:0.82rem;">
-                        <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📸 ${file.name}</div>
-                        <div style="color:var(--text-muted,#64748b);font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
+                        <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${file.name}</div>
+                        <div style="color:var(--text-muted);font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
                     </div>
-                    <button type="button" class="btn btn-sm btn-outline" style="color:#ef4444;border-color:#fca5a5;font-size:0.75rem;padding:2px 8px;" title="Screenshot entfernen">
+                    <button type="button" class="btn btn-sm btn-outline" style="color:var(--danger);border-color:var(--danger);font-size:0.75rem;padding:2px 8px;" title="Screenshot entfernen">
                         &times; Entfernen
                     </button>
                 `;

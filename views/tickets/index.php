@@ -274,7 +274,7 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
     </div>
 
     <div class="table-responsive">
-        <table class="table ticket-table-main">
+        <table class="table table-hover ticket-table-main">
             <thead>
                 <tr>
                     <th class="th-sortable">

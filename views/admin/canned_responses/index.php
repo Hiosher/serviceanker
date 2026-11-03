@@ -98,7 +98,7 @@ $roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
                 </p>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table table-hover">
                         <thead>
                             <tr>
                                 <th>Titel &amp; Vorschau</th>
@@ -129,7 +129,11 @@ $roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
                                     <td>
                                         <div><span class="badge badge-neutral"><?= e($cr->category) ?></span></div>
                                         <div style="font-size:0.78rem;margin-top:0.25rem;" class="text-muted">
-                                            <?= $cr->isGlobal() ? '🌐 Global (Alle Center)' : '🏢 ' . e($cr->serviceCenterName ?? 'Center #' . $cr->serviceCenterId) ?>
+                                            <?php if ($cr->isGlobal()): ?>
+                                                <?= svg_icon('globe', ['class' => 'icon', 'style' => 'width:12px;height:12px;vertical-align:-1px;margin-right:2px;']) ?> Global (Alle Center)
+                                            <?php else: ?>
+                                                <?= svg_icon('building', ['class' => 'icon', 'style' => 'width:12px;height:12px;vertical-align:-1px;margin-right:2px;']) ?> <?= e($cr->serviceCenterName ?? 'Center #' . $cr->serviceCenterId) ?>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                     <td>
@@ -212,13 +216,13 @@ $roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
 
                     <div class="form-group">
                         <label for="cr-sc">Gültigkeitsbereich (Service-Center)</label>
-                        <select id="cr-sc" name="service_center_id" class="form-control">
+                        <select id="cr-sc" name="service_center_id" class="form-control" data-searchable="true">
                             <?php if ($roleSlug === 'admin'): ?>
-                                <option value="">🌐 Global (Alle Service-Center)</option>
+                                <option value="">Global (Alle Service-Center)</option>
                             <?php endif; ?>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= e($sc->id) ?>" <?= ($editItem?->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
-                                    🏢 <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)
+                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>

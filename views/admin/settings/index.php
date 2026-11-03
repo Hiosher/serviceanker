@@ -487,7 +487,7 @@ $maint = $maintenanceStatus ?? [
                     <span class="badge badge-warning" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d;">Zweites Auge erforderlich</span>
                 </div>
                 <div class="table-responsive">
-                    <table class="table" style="background:#ffffff;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+                    <table class="table table-hover" style="background:#ffffff;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
                         <thead>
                             <tr style="background:#fef3c7;color:#92400e;">
                                 <th>Modul</th>
@@ -687,7 +687,7 @@ $maint = $maintenanceStatus ?? [
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table" style="font-size:0.85rem;">
+                    <table class="table table-hover" style="font-size:0.85rem;">
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -2126,10 +2126,10 @@ $maint = $maintenanceStatus ?? [
         </div>
 
         <!-- Hinweis für maximale Lesehöhe -->
-        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:0.75rem 1.25rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div style="background:var(--bg-subtle,#eff6ff);border:1px solid var(--border-color,#bfdbfe);border-radius:6px;padding:0.75rem 1.25rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
-                <span style="font-size:1.1rem;">💡</span>
-                <span style="font-size:0.88rem;color:#1e40af;">
+                <span><?= svg_icon('info', ['class' => 'icon', 'style' => 'width:18px;height:18px;color:var(--primary);']) ?></span>
+                <span style="font-size:0.88rem;color:var(--primary);">
                     <strong>Mehr vertikaler Platz zum Lesen:</strong> Die gesamte Dokumentation steht ab sofort als eigenes <strong>Dokumentations-Center</strong> mit voller Fensterhöhe direkt in der linken Seitenleiste zur Verfügung.
                 </span>
             </div>
@@ -2143,7 +2143,7 @@ $maint = $maintenanceStatus ?? [
             <!-- Linke Spalte: Dokumenten-Katalog -->
             <div class="doc-explorer-sidebar shadow-sm">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem;">
-                    <strong style="font-size:0.9rem;color:#0f172a;">📚 Dokumente (/docs)</strong>
+                    <strong style="font-size:0.9rem;color:var(--text-main);"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Dokumente (/docs)</strong>
                     <span class="badge badge-secondary" style="font-size:0.7rem;">
                         <?= (count($docCatalog['master'] ?? []) + count($docCatalog['architecture'] ?? []) + count($docCatalog['features'] ?? [])) ?> Dateien
                     </span>
@@ -2152,7 +2152,7 @@ $maint = $maintenanceStatus ?? [
 
                 <div class="doc-explorer-list" id="doc-catalog-list">
                     <?php if (!empty($docCatalog['master'])): ?>
-                        <div class="doc-category-title">📘 Master-Dokumentation</div>
+                        <div class="doc-category-title"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Master-Dokumentation</div>
                         <?php foreach ($docCatalog['master'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= ($selectedDoc ?? '') === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e($doc['title']) ?></span>
@@ -2165,7 +2165,7 @@ $maint = $maintenanceStatus ?? [
                     <?php endif; ?>
 
                     <?php if (!empty($docCatalog['architecture'])): ?>
-                        <div class="doc-category-title">🏛️ Architektur &amp; Richtlinien</div>
+                        <div class="doc-category-title"><?= svg_icon('shield', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Architektur &amp; Richtlinien</div>
                         <?php foreach ($docCatalog['architecture'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= ($selectedDoc ?? '') === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e($doc['title']) ?></span>
@@ -2178,7 +2178,7 @@ $maint = $maintenanceStatus ?? [
                     <?php endif; ?>
 
                     <?php if (!empty($docCatalog['features'])): ?>
-                        <div class="doc-category-title">✨ Feature-Spezifikationen</div>
+                        <div class="doc-category-title"><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Feature-Spezifikationen</div>
                         <?php foreach ($docCatalog['features'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= ($selectedDoc ?? '') === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e($doc['title']) ?></span>
@@ -2540,7 +2540,7 @@ function copyHardeningCode(elementId, btn) {
     el.select();
     navigator.clipboard.writeText(el.value).then(() => {
         const origText = btn.innerHTML;
-        btn.innerHTML = '✅ Kopiert!';
+        btn.innerHTML = 'Kopiert!';
         setTimeout(() => { btn.innerHTML = origText; }, 2000);
     });
 }

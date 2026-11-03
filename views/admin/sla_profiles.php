@@ -45,7 +45,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     <?php endif; ?>
 
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover">
             <thead>
                 <tr>
                     <th style="min-width:160px;">Auswirkung \ Dringlichkeit</th>
@@ -99,7 +99,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     </div>
 
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover">
             <thead>
                 <tr>
                     <th>Priorität</th>
@@ -270,7 +270,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         </div>
 
         <div class="table-responsive" style="max-height:360px; overflow-y:auto;">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Datum</th>
@@ -400,7 +400,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     </div>
 
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover">
             <thead>
                 <tr>
                     <th>ID</th>

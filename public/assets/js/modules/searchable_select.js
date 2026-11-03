@@ -8,6 +8,57 @@
 
 const SELECT_AUTO_THRESHOLD = 7; // Automatische Aktivierung ab 7 Optionen
 
+let globalObserverAttached = false;
+
+/**
+ * Richtet einen globalen MutationObserver ein, damit dynamisch nachgeladene Selects
+ * (z. B. via AJAX/Fetch, Modale oder dynamische Custom Fields) automatisch transformiert werden.
+ */
+function setupGlobalObserver(threshold = SELECT_AUTO_THRESHOLD) {
+    if (globalObserverAttached || typeof MutationObserver === 'undefined') {
+        return;
+    }
+    const target = document.body || document.documentElement;
+    if (!target) return;
+
+    globalObserverAttached = true;
+
+    const observer = new MutationObserver((mutations) => {
+        let needsScan = false;
+        for (const m of mutations) {
+            if (m.type === 'childList') {
+                if (m.addedNodes.length > 0) {
+                    for (const node of m.addedNodes) {
+                        if (node.nodeType === Node.ELEMENT_NODE) {
+                            if (node.tagName === 'SELECT' && !node.dataset.searchableInitialized) {
+                                needsScan = true;
+                                break;
+                            } else if (node.querySelector && node.querySelector('select:not([data-searchable-initialized])')) {
+                                needsScan = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                const selectTarget = m.target.tagName === 'SELECT' ? m.target : m.target.closest?.('select');
+                if (selectTarget && !selectTarget.dataset.searchableInitialized) {
+                    needsScan = true;
+                }
+            }
+            if (needsScan) break;
+        }
+
+        if (needsScan) {
+            initSearchableSelect(document, { threshold });
+        }
+    });
+
+    observer.observe(target, {
+        childList: true,
+        subtree: true,
+    });
+}
+
 /**
  * Initialisiert alle passenden <select>-Elemente im gegebenen Scope.
  *
@@ -36,6 +87,10 @@ export function initSearchableSelect(root = document, options = {}) {
             instances.push(new SearchableSelect(select, options));
         }
     });
+
+    if (root === document || root === document.body) {
+        setupGlobalObserver(threshold);
+    }
 
     return instances;
 }
@@ -70,6 +125,20 @@ export class SearchableSelect {
         }
         if (this.select.disabled) {
             this.wrapper.classList.add('is-disabled');
+        }
+
+        // Inline-Maße des Quell-Selects übernehmen (z. B. min-width in Flex-Containern)
+        if (this.select.style.minWidth) {
+            this.wrapper.style.minWidth = this.select.style.minWidth;
+        }
+        if (this.select.style.maxWidth) {
+            this.wrapper.style.maxWidth = this.select.style.maxWidth;
+        }
+        if (this.select.style.width && this.select.style.width !== '100%') {
+            this.wrapper.style.width = this.select.style.width;
+        }
+        if (this.select.style.flex) {
+            this.wrapper.style.flex = this.select.style.flex;
         }
 
         // 2. Control Button (Trigger)

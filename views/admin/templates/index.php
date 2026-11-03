@@ -66,7 +66,7 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
     </form>
 
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover">
             <thead>
                 <tr>
                     <th style="width:50px;">Sort.</th>

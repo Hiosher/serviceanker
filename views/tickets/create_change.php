@@ -94,7 +94,7 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
             <div class="grid-two-col">
                 <div class="form-group">
                     <label for="catalog_item_id">Change-Vorlage (optional)</label>
-                    <select id="catalog_item_id" name="catalog_item_id" class="form-control" onchange="onChangeTemplateSelected(this.value)">
+                    <select id="catalog_item_id" name="catalog_item_id" class="form-control" data-searchable="true" onchange="onChangeTemplateSelected(this.value)">
                         <option value="">– Individuelle Änderung (ohne Vorlage) –</option>
                         <?php foreach ($changeTemplates as $tpl): ?>
                             <option value="<?= e($tpl->id) ?>" <?= $selectedTemplate?->id === $tpl->id ? 'selected' : '' ?>>
@@ -150,7 +150,7 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
 
                 <div class="form-group">
                     <label for="service_center_id">Service-Center *</label>
-                    <select id="service_center_id" name="service_center_id" class="form-control" required>
+                    <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true" required>
                         <?php foreach ($serviceCenters as $sc): ?>
                             <option value="<?= e($sc->id) ?>" <?= ($prefilledProblem !== null && $prefilledProblem->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
                                 <?= e($sc->name) ?>
@@ -226,8 +226,8 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
             <!-- Option A: 1..n CMDB-Assets -->
             <div id="target-section-cmdb" style="<?= $initialTargetType === ChangeTargetType::CMDB_ASSETS ? 'display:block;' : 'display:none;' ?>">
                 <div class="form-group mb-0">
-                    <label for="affected_ci_ids">Betroffene CMDB-Assets auswählen (Mehrfachauswahl mit Strg/Cmd) *</label>
-                    <select id="affected_ci_ids" name="affected_ci_ids[]" class="form-control" multiple size="5" onchange="triggerConflictCheck()">
+                    <label for="affected_ci_ids">Betroffene CMDB-Assets auswählen *</label>
+                    <select id="affected_ci_ids" name="affected_ci_ids[]" class="form-control" multiple data-searchable="true" onchange="triggerConflictCheck()">
                         <?php foreach ($assets as $asset): ?>
                             <option value="<?= e($asset->id) ?>" <?= in_array($asset->id, $prefilledAssetIds, true) ? 'selected' : '' ?>>
                                 <?= e($asset->assetTag) ?> – <?= e($asset->name) ?> (<?= e($asset->type->label()) ?>)
@@ -241,7 +241,7 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
             <div id="target-section-deployment" style="<?= $initialTargetType === ChangeTargetType::DEPLOYMENT_TYPE ? 'display:block;' : 'display:none;' ?>">
                 <div class="form-group mb-0">
                     <label for="deployment_type_id">Ausbringungstyp auswählen *</label>
-                    <select id="deployment_type_id" name="deployment_type_id" class="form-control" onchange="triggerConflictCheck()">
+                    <select id="deployment_type_id" name="deployment_type_id" class="form-control" data-searchable="true" onchange="triggerConflictCheck()">
                         <option value="">– Bitte Ausbringungstyp wählen –</option>
                         <?php foreach ($deploymentTypes as $dt): ?>
                             <option value="<?= e($dt->id) ?>"
@@ -346,7 +346,7 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
 
                 <div class="form-group">
                     <label for="monitored_service_id">Betroffener Status-Page-Dienst (optional)</label>
-                    <select id="monitored_service_id" name="monitored_service_id" class="form-control">
+                    <select id="monitored_service_id" name="monitored_service_id" class="form-control" data-searchable="true">
                         <option value="">– Kein spezifischer Dienst –</option>
                         <?php foreach ($services as $svc): ?>
                             <option value="<?= e($svc->id) ?>"><?= e($svc->name) ?></option>
@@ -358,7 +358,7 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
             <div class="grid-two-col">
                 <div class="form-group">
                     <label for="related_problem_ticket_id">Verknüpftes Problem-Ticket (optional)</label>
-                    <select id="related_problem_ticket_id" name="related_problem_ticket_id" class="form-control">
+                    <select id="related_problem_ticket_id" name="related_problem_ticket_id" class="form-control" data-searchable="true">
                         <option value="">– Kein Problem-Ticket –</option>
                         <?php foreach ($problems as $pt): ?>
                             <option value="<?= e($pt->id) ?>" <?= ((isset($prefilledProblemId) && (int)$prefilledProblemId === $pt->id) || ($prefilledProblem !== null && $prefilledProblem->id === $pt->id)) ? 'selected' : '' ?>>
@@ -370,7 +370,7 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
 
                 <div class="form-group">
                     <label for="related_known_error_id">Verknüpfter Known Error (KEDB, optional)</label>
-                    <select id="related_known_error_id" name="related_known_error_id" class="form-control">
+                    <select id="related_known_error_id" name="related_known_error_id" class="form-control" data-searchable="true">
                         <option value="">– Kein Known Error –</option>
                         <?php foreach ($knownErrors as $ke): ?>
                             <option value="<?= e($ke->id) ?>" <?= ($prefilledProblem !== null && $prefilledProblem->kedbArticleId === $ke->id) ? 'selected' : '' ?>>

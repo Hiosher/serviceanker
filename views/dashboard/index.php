@@ -150,7 +150,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
         <a href="/audit" class="btn btn-outline btn-sm">Alle anzeigen &rarr;</a>
     </div>
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover">
             <thead>
                 <tr>
                     <th>Zeitpunkt</th>

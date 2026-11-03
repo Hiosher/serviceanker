@@ -46,7 +46,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
             </div>
             <div class="form-group">
                 <label for="supervisor_position_id">Disziplinarischer Vorgesetzter (Übergeordnete Stelle)</label>
-                <select id="supervisor_position_id" name="supervisor_position_id" class="form-control" <?= !$canManage ? 'disabled' : '' ?>>
+                <select id="supervisor_position_id" name="supervisor_position_id" class="form-control" data-searchable="true" <?= !$canManage ? 'disabled' : '' ?>>
                     <option value="">-- Keine (oberste Führungsebene) --</option>
                     <?php foreach ($allPositions as $p): ?>
                         <?php if ($p->id !== $position->id): ?>
@@ -92,7 +92,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="form-group" style="margin-bottom: 0;">
                     <label for="user_id">Mitarbeiter zuweisen (Joiner) *</label>
-                    <select id="user_id" name="user_id" class="form-control" required>
+                    <select id="user_id" name="user_id" class="form-control" data-searchable="true" required>
                         <option value="">-- Mitarbeiter wählen --</option>
                         <?php foreach ($allUsers as $u): ?>
                             <option value="<?= e($u->id) ?>"><?= e($u->fullName()) ?> (<?= e($u->username) ?>)</option>

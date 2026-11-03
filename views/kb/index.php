@@ -42,10 +42,10 @@
 </div>
 
 <!-- Offizielles Dokumentations-Center & Handbücher -->
-<div class="card p-3 mb-4 border-start border-4 border-primary shadow-sm" style="background:#f8fafc;">
+<div class="card p-3 mb-4 border-start border-4 border-primary shadow-sm" style="background:var(--bg-subtle);">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center gap-3">
-            <div style="font-size:2.2rem;">📚</div>
+            <div style="color:var(--primary);"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
             <div>
                 <h4 class="h5 mb-1 text-primary">ServiceAnker Dokumentations-Center &amp; Handbücher</h4>
                 <p class="small text-muted mb-0">Zentraler Zugriff auf das Benutzer-Handbuch, Systemrichtlinien und weiterführende Dokumentationen für Ihre Rolle.</p>

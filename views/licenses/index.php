@@ -97,7 +97,7 @@
 <!-- Lizenzpool Tabelle -->
 <div class="card">
     <div class="table-responsive">
-        <table class="table mb-0">
+        <table class="table table-hover mb-0">
             <thead>
                 <tr>
                     <th>Software-Name</th>

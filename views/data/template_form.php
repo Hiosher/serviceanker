@@ -131,7 +131,7 @@ $pageTitle = $isEdit ? "Vorlage bearbeiten: " . $template->name : "Neue " . ($ty
                 </button>
             </div>
 
-            <table class="table" id="mapping-table" style="background:#fff;border:1px solid var(--border-color,#e2e8f0);border-radius:6px;">
+            <table class="table table-hover" id="mapping-table" style="background:#fff;border:1px solid var(--border-color,#e2e8f0);border-radius:6px;">
                 <thead>
                     <tr>
                         <th style="width:30%;">Dateispalte (Kopfzeile) *</th>

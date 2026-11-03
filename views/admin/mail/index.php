@@ -89,8 +89,8 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     <!-- ======================================================================= -->
     <div id="tab-overview" class="tab-content <?= $activeTab === 'overview' ? 'active' : '' ?>" style="padding:0 1.5rem 1.5rem;">
         <?php if (!is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
-            <div class="alert alert-warning mb-lg" style="display:flex;align-items:center;gap:0.75rem;background:var(--bg-warning,#fffbeb);border:1px solid var(--border-warning,#fde68a);border-radius:var(--radius,6px);padding:0.75rem 1rem;color:#92400e;">
-                <span style="font-size:1.25rem;">⚠️</span>
+            <div class="alert alert-warning mb-lg" style="display:flex;align-items:center;gap:0.75rem;background:var(--bg-warning,#fffbeb);border:1px solid var(--border-warning,#fde68a);border-radius:var(--radius,6px);padding:0.75rem 1rem;color:var(--warning);">
+                <span><?= svg_icon('alert-triangle', ['class' => 'icon', 'style' => 'width:20px;height:20px;']) ?></span>
                 <div>
                     <strong>Modul Ticketing ist deaktiviert:</strong> Der automatisierte E-Mail-Abruf (Ingest) zur Ticket-Erstellung ist derzeit pausiert.
                 </div>
@@ -228,7 +228,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </div>
 
             <div class="table-responsive">
-                <table class="table" style="width:100%;border-collapse:collapse;">
+                <table class="table table-hover" style="width:100%;border-collapse:collapse;">
                     <thead>
                         <tr>
                             <th>Postfach</th>
@@ -374,7 +374,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </div>
 
             <div class="table-responsive">
-                <table class="table" style="width:100%;border-collapse:collapse;">
+                <table class="table table-hover" style="width:100%;border-collapse:collapse;">
                     <thead>
                         <tr>
                             <th>Service-Center</th>
@@ -571,7 +571,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             <!-- Tabelle 1: Ausgehende Queue -->
             <?php if ($queueSubtab === 'queue'): ?>
                 <div class="table-responsive">
-                    <table class="table" style="width:100%;border-collapse:collapse;">
+                    <table class="table table-hover" style="width:100%;border-collapse:collapse;">
                         <thead>
                             <tr>
                                 <th>ID &amp; Center</th>
@@ -674,7 +674,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             <?php else: ?>
                 <!-- Tabelle 2: Ingest Logs -->
                 <div class="table-responsive">
-                    <table class="table" style="width:100%;border-collapse:collapse;">
+                    <table class="table table-hover" style="width:100%;border-collapse:collapse;">
                         <thead>
                             <tr>
                                 <th>ID &amp; Center</th>

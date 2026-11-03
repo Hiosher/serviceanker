@@ -103,12 +103,18 @@ $deadline = $contract->getCancellationDeadline();
         </div>
         <div class="card-body">
             <?php if ($contract->endDate): ?>
-                <div class="p-3 mb-3 rounded" style="background: <?= $light === 'red' ? '#fee2e2' : ($light === 'yellow' ? '#fef3c7' : '#dcfce7') ?>; border: 1px solid <?= $light === 'red' ? '#f87171' : ($light === 'yellow' ? '#fcd34d' : '#86efac') ?>;">
+                <div class="p-3 mb-3 rounded" style="background: var(--bg-subtle); border: 1px solid <?= $light === 'red' ? 'var(--danger)' : ($light === 'yellow' ? 'var(--warning)' : 'var(--success)') ?>;">
                     <div class="d-flex align-items-center gap-2 mb-1">
-                        <span style="font-size: 1.4rem;">
-                            <?= $light === 'red' ? '🔴' : ($light === 'yellow' ? '🟡' : '🟢') ?>
+                        <span>
+                            <?php if ($light === 'red'): ?>
+                                <?= svg_icon('alert-octagon', ['class' => 'icon', 'style' => 'width:24px;height:24px;color:var(--danger);']) ?>
+                            <?php elseif ($light === 'yellow'): ?>
+                                <?= svg_icon('alert-triangle', ['class' => 'icon', 'style' => 'width:24px;height:24px;color:var(--warning);']) ?>
+                            <?php else: ?>
+                                <?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:24px;height:24px;color:var(--success);']) ?>
+                            <?php endif; ?>
                         </span>
-                        <h4 class="mb-0" style="color: <?= $light === 'red' ? '#991b1b' : ($light === 'yellow' ? '#92400e' : '#166534') ?>;">
+                        <h4 class="mb-0" style="color: <?= $light === 'red' ? 'var(--danger)' : ($light === 'yellow' ? 'var(--warning)' : 'var(--success)') ?>;">
                             <?php if ($light === 'red'): ?>
                                 <?= $daysLeft <= 0 ? 'Kündigungsstichtag überschritten!' : 'Achtung: Kündigungsfrist endet in ' . $daysLeft . ' Tagen!' ?>
                             <?php elseif ($light === 'yellow'): ?>
@@ -118,7 +124,7 @@ $deadline = $contract->getCancellationDeadline();
                             <?php endif; ?>
                         </h4>
                     </div>
-                    <p class="mb-0 small" style="color: <?= $light === 'red' ? '#7f1d1d' : ($light === 'yellow' ? '#78350f' : '#14532d') ?>;">
+                    <p class="mb-0 small" style="color: var(--text-muted);">
                         Kündigungsstichtag ist der <strong><?= e($deadline?->format('d.m.Y')) ?></strong> (Laufzeitende: <?= e($contract->endDate->format('d.m.Y')) ?>, Frist: <?= e($contract->cancellationPeriodDays) ?> Tage).
                     </p>
                 </div>
@@ -169,7 +175,7 @@ $deadline = $contract->getCancellationDeadline();
         <?php endif; ?>
     </div>
     <div class="table-responsive">
-        <table class="table mb-0">
+        <table class="table table-hover mb-0">
             <thead>
                 <tr>
                     <th>CI-Nummer</th>
@@ -240,7 +246,7 @@ $deadline = $contract->getCancellationDeadline();
         <?php endif; ?>
     </div>
     <div class="table-responsive">
-        <table class="table mb-0">
+        <table class="table table-hover mb-0">
             <thead>
                 <tr>
                     <th>Software-Name</th>

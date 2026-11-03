@@ -23,8 +23,8 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
     </div>
 
     <?php if (!is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
-        <div class="alert alert-warning" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; background: var(--bg-warning, #fffbeb); border: 1px solid var(--border-warning, #fde68a); border-radius: var(--radius, 6px); padding: 0.75rem 1rem; color: #92400e;">
-            <span style="font-size: 1.25rem;">⚠️</span>
+        <div class="alert alert-warning" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; background: var(--bg-warning, #fffbeb); border: 1px solid var(--border-warning, #fde68a); border-radius: var(--radius, 6px); padding: 0.75rem 1rem; color: var(--warning);">
+            <span><?= svg_icon('alert-triangle', ['class' => 'icon', 'style' => 'width: 20px; height: 20px;']) ?></span>
             <div>
                 <strong>Modul Ticketing ist deaktiviert:</strong> Der automatisierte E-Mail-Abruf (Ingest) zur Ticket-Erstellung ist derzeit pausiert.
             </div>
@@ -40,7 +40,7 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
         </div>
 
         <div class="table-responsive">
-            <table class="table" style="width: 100%; border-collapse: collapse;">
+            <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
                 <thead>
                     <tr>
                         <th>Postfach</th>

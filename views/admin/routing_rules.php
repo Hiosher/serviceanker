@@ -161,7 +161,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
                     <div class="form-group">
                         <label for="rule-match-catalog">Service-Katalog-Vorlage (optional)</label>
-                        <select id="rule-match-catalog" name="match_catalog_slug" class="form-control">
+                        <select id="rule-match-catalog" name="match_catalog_slug" class="form-control" data-searchable="true">
                             <option value="">-- Keine Einschränkung --</option>
                             <?php foreach ($catalogItems as $ci): ?>
                                 <option value="<?= e($ci->slug) ?>"><?= e($ci->name) ?> (<?= e($ci->slug) ?>)</option>
@@ -176,7 +176,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <div class="grid-two-col">
                     <div class="form-group">
                         <label for="rule-target-center">Service-Center zuweisen (optional)</label>
-                        <select id="rule-target-center" name="target_service_center_id" class="form-control">
+                        <select id="rule-target-center" name="target_service_center_id" class="form-control" data-searchable="true">
                             <option value="">-- Keine Änderung --</option>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= e($sc->id) ?>"><?= e($sc->name) ?></option>
@@ -185,7 +185,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
                     <div class="form-group">
                         <label for="rule-target-agent">Bearbeiter / Agent zuweisen (optional)</label>
-                        <select id="rule-target-agent" name="target_agent_id" class="form-control">
+                        <select id="rule-target-agent" name="target_agent_id" class="form-control" data-searchable="true">
                             <option value="">-- Keine Änderung --</option>
                             <?php foreach ($agents as $agent): ?>
                                 <option value="<?= e($agent->id) ?>"><?= e($agent->fullName()) ?> (<?= e($agent->email) ?>)</option>

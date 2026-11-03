@@ -91,7 +91,7 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 
 <div class="card">
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover">
             <thead>
                 <tr>
                     <th>Zeitpunkt</th>

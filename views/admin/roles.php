@@ -24,7 +24,7 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
         </div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Rolle</th>
@@ -94,7 +94,7 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
         </div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>ID / Kennung</th>

@@ -218,7 +218,7 @@ $ciAttributes = $ci->attributes ?? [];
         </button>
     </div>
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover">
             <thead>
                 <tr>
                     <th>Übergeordnet</th>
@@ -275,7 +275,7 @@ $ciAttributes = $ci->attributes ?? [];
         <div class="card-body">
             <h4 class="h6 mb-2">Verknüpfte Verträge (<?= count($linkedContracts ?? []) ?>)</h4>
             <div class="table-responsive mb-4">
-                <table class="table mb-0">
+                <table class="table table-hover mb-0">
                     <thead>
                         <tr>
                             <th>Vertrags-Nr.</th>
@@ -307,7 +307,7 @@ $ciAttributes = $ci->attributes ?? [];
 
             <h4 class="h6 mb-2">Zugewiesene Software-Lizenzen (<?= count($assignedLicenses ?? []) ?>)</h4>
             <div class="table-responsive">
-                <table class="table mb-0">
+                <table class="table table-hover mb-0">
                     <thead>
                         <tr>
                             <th>Software</th>
@@ -490,7 +490,7 @@ $ciAttributes = $ci->attributes ?? [];
 
             <div class="form-group">
                 <label for="edit_business_owner_position_id">Fachverantwortlicher (Stelle aus Organisation)</label>
-                <select id="edit_business_owner_position_id" name="business_owner_position_id" class="form-control">
+                <select id="edit_business_owner_position_id" name="business_owner_position_id" class="form-control" data-searchable="true">
                     <option value="">-- Keine Stelle ausgewählt --</option>
                     <?php if (!empty($positions)): ?>
                         <?php foreach ($positions as $pos): ?>
@@ -505,7 +505,7 @@ $ciAttributes = $ci->attributes ?? [];
             <div class="grid-two-col">
                 <div class="form-group">
                     <label for="edit_technical_owner_position_id">Technischer Verantwortlicher (Stelle)</label>
-                    <select id="edit_technical_owner_position_id" name="technical_owner_position_id" class="form-control">
+                    <select id="edit_technical_owner_position_id" name="technical_owner_position_id" class="form-control" data-searchable="true">
                         <option value="">-- Keine Stelle ausgewählt --</option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>
@@ -518,7 +518,7 @@ $ciAttributes = $ci->attributes ?? [];
                 </div>
                 <div class="form-group">
                     <label for="edit_access_manager_position_id">Berechtigungsmanager (Stelle)</label>
-                    <select id="edit_access_manager_position_id" name="access_manager_position_id" class="form-control">
+                    <select id="edit_access_manager_position_id" name="access_manager_position_id" class="form-control" data-searchable="true">
                         <option value="">-- Keine Stelle ausgewählt --</option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>

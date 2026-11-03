@@ -71,7 +71,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
-                        <table class="table mb-0">
+                        <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
                                     <th>Name</th>
@@ -225,7 +225,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
-                        <table class="table mb-0">
+                        <table class="table table-hover mb-0">
                             <thead>
                                 <tr>
                                     <th>System</th>
@@ -362,7 +362,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table mb-0">
+                    <table class="table table-hover mb-0">
                         <thead>
                             <tr>
                                 <th>ID</th>

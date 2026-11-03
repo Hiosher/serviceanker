@@ -43,7 +43,7 @@ $newApiKey = Session::getFlash('new_api_key');
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table mb-0">
+                    <table class="table table-hover mb-0">
                         <thead>
                             <tr>
                                 <th>Name / System</th>

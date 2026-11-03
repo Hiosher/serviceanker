@@ -47,7 +47,7 @@ $selectedCi = $selectedCi ?? null;
         <?php if ($templates !== []): ?>
             <div class="form-group" style="background:var(--bg-subtle,#f8fafc);padding:0.75rem 1rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
                 <label for="template_selector" style="font-weight:600;">Vorlage wählen</label>
-                <select id="template_selector" class="form-control" onchange="onTemplateSelect(this.value)">
+                <select id="template_selector" class="form-control" data-searchable="true" onchange="onTemplateSelect(this.value)">
                     <option value="">– Keine Vorlage –</option>
                     <?php foreach ($templates as $tmpl): ?>
                         <option value="<?= e($tmpl->id) ?>">[<?= e($tmpl->category) ?>] <?= e($tmpl->name) ?></option>
@@ -67,7 +67,7 @@ $selectedCi = $selectedCi ?? null;
         <?php if (!empty($serviceCenters)): ?>
             <div class="form-group">
                 <label for="service_center_id">Service-Center</label>
-                <select id="service_center_id" name="service_center_id" class="form-control">
+                <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
                     <?php foreach ($serviceCenters as $sc): ?>
                         <option value="<?= e($sc->id) ?>" <?= $sc->slug === 'it' ? 'selected' : '' ?>>
                             <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
@@ -80,7 +80,7 @@ $selectedCi = $selectedCi ?? null;
         <div class="grid-two-col">
             <div class="form-group">
                 <label for="category">Kategorie *</label>
-                <select id="category" name="category" class="form-control" required>
+                <select id="category" name="category" class="form-control" data-searchable="true" required>
                     <?php foreach ($categories as $cat): ?>
                         <option value="<?= e($cat) ?>"><?= e($cat) ?></option>
                     <?php endforeach; ?>
@@ -141,8 +141,8 @@ $selectedCi = $selectedCi ?? null;
             <textarea id="description" name="description" rows="6" class="form-control" required minlength="10"
                       placeholder="Beschreibung der Störung"><?= e(!empty($initialDescription) ? $initialDescription : (!empty($initialTitle) ? $initialTitle : '')) ?></textarea>
             <div id="description-screenshot-preview" style="display:none;"></div>
-            <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.8rem;margin-top:0.25rem;display:block;">
-                📸 Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt hier eingefügt werden.
+            <small class="form-text text-muted" style="color:var(--text-muted);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt hier eingefügt werden.
             </small>
         </div>
 
@@ -276,12 +276,12 @@ function enableScreenshotPaste(textareaId, fileInputId, previewContainerId) {
             previewContainer.style.display = 'flex';
             previewContainer.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.5rem 0.75rem;margin-top:0.5rem;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);border-radius:6px;';
             previewContainer.innerHTML = `
-                <img src="${e.target.result}" alt="Vorschau" style="max-height:50px;max-width:80px;border-radius:4px;border:1px solid #cbd5e1;object-fit:cover;">
+                <img src="${e.target.result}" alt="Vorschau" style="max-height:50px;max-width:80px;border-radius:4px;border:1px solid var(--border-color);object-fit:cover;">
                 <div style="flex:1;min-width:0;font-size:0.82rem;">
-                    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📸 ${file.name}</div>
-                    <div style="color:var(--text-muted,#64748b);font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
+                    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${file.name}</div>
+                    <div style="color:var(--text-muted);font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline" style="color:#ef4444;border-color:#fca5a5;font-size:0.75rem;padding:2px 8px;" title="Screenshot entfernen">
+                <button type="button" class="btn btn-sm btn-outline" style="color:var(--danger);border-color:var(--danger);font-size:0.75rem;padding:2px 8px;" title="Screenshot entfernen">
                     &times; Entfernen
                 </button>
             `;

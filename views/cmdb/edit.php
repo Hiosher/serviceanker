@@ -85,7 +85,7 @@ $ciAttributes = $ci->attributes ?? [];
 
             <div class="form-group">
                 <label for="business_owner_position_id">Fachverantwortlicher (Stelle aus Organisation)</label>
-                <select id="business_owner_position_id" name="business_owner_position_id" class="form-control">
+                <select id="business_owner_position_id" name="business_owner_position_id" class="form-control" data-searchable="true">
                     <option value="">-- Keine Stelle ausgewählt --</option>
                     <?php if (!empty($positions)): ?>
                         <?php foreach ($positions as $pos): ?>
@@ -100,7 +100,7 @@ $ciAttributes = $ci->attributes ?? [];
             <div class="grid-two-col">
                 <div class="form-group">
                     <label for="technical_owner_position_id">Technischer Verantwortlicher (Stelle aus Organisation)</label>
-                    <select id="technical_owner_position_id" name="technical_owner_position_id" class="form-control">
+                    <select id="technical_owner_position_id" name="technical_owner_position_id" class="form-control" data-searchable="true">
                         <option value="">-- Keine Stelle ausgewählt --</option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>
@@ -113,7 +113,7 @@ $ciAttributes = $ci->attributes ?? [];
                 </div>
                 <div class="form-group">
                     <label for="access_manager_position_id">Berechtigungsmanager (Stelle aus Organisation)</label>
-                    <select id="access_manager_position_id" name="access_manager_position_id" class="form-control">
+                    <select id="access_manager_position_id" name="access_manager_position_id" class="form-control" data-searchable="true">
                         <option value="">-- Keine Stelle ausgewählt --</option>
                         <?php if (!empty($positions)): ?>
                             <?php foreach ($positions as $pos): ?>

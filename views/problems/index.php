@@ -115,7 +115,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
             </div>
         <?php else: ?>
             <div class="table-responsive">
-                <table class="data-table" style="width:100%;">
+                <table class="table table-hover" style="width:100%;">
                     <thead>
                         <tr>
                             <th style="width:130px;">Nummer</th>
@@ -143,13 +143,13 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                                         <?= e($p->title) ?>
                                     </a>
                                     <?php if (!empty($p->workaround)): ?>
-                                        <span title="Workaround dokumentiert" style="color:var(--warning);margin-left:0.3rem;cursor:help;">🔧</span>
+                                        <span title="Übergangslösung dokumentiert"><?= svg_icon('tool', ['class' => 'icon', 'style' => 'color:var(--warning);margin-left:0.3rem;vertical-align:-2px;']) ?></span>
                                     <?php endif; ?>
                                     <?php if ($p->kedbArticleId !== null): ?>
-                                        <span title="KEDB-Artikel verknüpft" style="color:#0284c7;margin-left:0.3rem;cursor:help;">📖</span>
+                                        <span title="KEDB-Artikel verknüpft"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'color:var(--primary);margin-left:0.3rem;vertical-align:-2px;']) ?></span>
                                     <?php endif; ?>
                                     <?php if ($p->changeTicketId !== null): ?>
-                                        <span title="Change Request verknüpft" style="color:var(--primary);margin-left:0.3rem;cursor:help;">🔄</span>
+                                        <span title="Änderungsantrag verknüpft"><?= svg_icon('git-pull-request', ['class' => 'icon', 'style' => 'color:var(--primary);margin-left:0.3rem;vertical-align:-2px;']) ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td style="font-size:0.85rem;">

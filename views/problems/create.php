@@ -38,7 +38,7 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:1rem;">
                 <div class="form-group">
                     <label for="service_center_id" style="font-weight:600;">Zuständiges Service-Center *</label>
-                    <select id="service_center_id" name="service_center_id" class="form-control" required>
+                    <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true" required>
                         <option value="">– Bitte wählen –</option>
                         <?php foreach ($serviceCenters as $sc): ?>
                             <option value="<?= e($sc->id) ?>" <?= ($prefilledIncident !== null && $prefilledIncident->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
@@ -61,7 +61,7 @@
 
                 <div class="form-group">
                     <label for="assigned_user_id" style="font-weight:600;">Zuweisung (Problem Manager / Agent)</label>
-                    <select id="assigned_user_id" name="assigned_user_id" class="form-control">
+                    <select id="assigned_user_id" name="assigned_user_id" class="form-control" data-searchable="true">
                         <option value="">– Nicht zugewiesen (Offene Queue) –</option>
                         <?php foreach ($assignableStaff as $staff): ?>
                             <option value="<?= e($staff->id) ?>">
@@ -79,7 +79,7 @@
             </div>
 
             <hr style="border:0;border-top:1px solid var(--border-color);margin:1.5rem 0;">
-            <h3 style="font-size:0.95rem;margin:0 0 1rem 0;">Optionale Vorab-Erfassung (Ursache &amp; Workaround)</h3>
+            <h3 style="font-size:0.95rem;margin:0 0 1rem 0;">Optionale Vorab-Erfassung (Ursache &amp; Übergangslösung)</h3>
 
             <div class="form-group">
                 <label for="root_cause" style="font-weight:600;">Vermutete oder bekannte Grundursache (Root Cause)</label>
@@ -96,7 +96,7 @@
             <?php if (!empty($assets)): ?>
                 <div class="form-group">
                     <label for="ci_item_ids" style="font-weight:600;">Betroffene CMDB-Assets (CIs)</label>
-                    <select id="ci_item_ids" name="ci_item_ids[]" class="form-control" multiple size="4" style="height:auto;">
+                    <select id="ci_item_ids" name="ci_item_ids[]" class="form-control" multiple data-searchable="true">
                         <?php foreach ($assets as $asset): ?>
                             <option value="<?= e($asset->id) ?>">
                                 <?= e($asset->name) ?> (<?= e($asset->type->label()) ?>)<?= $asset->assetTag ? ' – ' . e($asset->assetTag) : '' ?>

@@ -133,9 +133,9 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                         <label for="timeline-sort-select" style="font-size:0.75rem;margin:0;color:var(--text-muted);display:flex;align-items:center;gap:0.25rem;">
                             Sortierung:
                             <select id="timeline-sort-select" class="form-control" style="padding:2px 8px;font-size:0.75rem;height:auto;display:inline-block;width:auto;" onchange="changeTimelineSort(this.value)">
-                                <option value="pinned_first" <?= ($currentSort ?? 'pinned_first') === 'pinned_first' ? 'selected' : '' ?>>📌 Gepinnte zuerst</option>
-                                <option value="desc" <?= ($currentSort ?? '') === 'desc' ? 'selected' : '' ?>>⏱️ Neueste zuerst</option>
-                                <option value="asc" <?= ($currentSort ?? '') === 'asc' ? 'selected' : '' ?>>⏱️ Älteste zuerst</option>
+                                <option value="pinned_first" <?= ($currentSort ?? 'pinned_first') === 'pinned_first' ? 'selected' : '' ?>>Gepinnte zuerst</option>
+                                <option value="desc" <?= ($currentSort ?? '') === 'desc' ? 'selected' : '' ?>>Neueste zuerst</option>
+                                <option value="asc" <?= ($currentSort ?? '') === 'asc' ? 'selected' : '' ?>>Älteste zuerst</option>
                             </select>
                         </label>
                         <span class="text-muted" style="font-size:0.75rem;" id="auto-refresh-indicator">Auto-Refresh: aktiv (10s)</span>

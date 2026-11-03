@@ -109,7 +109,7 @@ if ($editMacro !== null && $editMacro->actions !== []) {
                 </p>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table table-hover">
                         <thead>
                             <tr>
                                 <th>Makro-Name &amp; Beschreibung</th>
@@ -132,7 +132,11 @@ if ($editMacro !== null && $editMacro->actions !== []) {
                                     </td>
                                     <td>
                                         <span class="badge badge-neutral">
-                                            <?= $macro->isGlobal() ? '🌐 Global' : '🏢 ' . e($macro->serviceCenterName ?? 'Center #' . $macro->serviceCenterId) ?>
+                                            <?php if ($macro->isGlobal()): ?>
+                                                <?= svg_icon('globe', ['class' => 'icon', 'style' => 'width:12px;height:12px;vertical-align:-1px;margin-right:2px;']) ?> Global
+                                            <?php else: ?>
+                                                <?= svg_icon('building', ['class' => 'icon', 'style' => 'width:12px;height:12px;vertical-align:-1px;margin-right:2px;']) ?> <?= e($macro->serviceCenterName ?? 'Center #' . $macro->serviceCenterId) ?>
+                                            <?php endif; ?>
                                         </span>
                                     </td>
                                     <td>
@@ -216,13 +220,13 @@ if ($editMacro !== null && $editMacro->actions !== []) {
 
                     <div class="form-group">
                         <label for="macro-sc">Gültigkeitsbereich (Service-Center)</label>
-                        <select id="macro-sc" name="service_center_id" class="form-control">
+                        <select id="macro-sc" name="service_center_id" class="form-control" data-searchable="true">
                             <?php if ($roleSlug === 'admin'): ?>
-                                <option value="">🌐 Global (Alle Service-Center)</option>
+                                <option value="">Global (Alle Service-Center)</option>
                             <?php endif; ?>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= e($sc->id) ?>" <?= ($editMacro?->serviceCenterId === $sc->id) ? 'selected' : '' ?>>
-                                    🏢 <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)
+                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -289,7 +293,7 @@ function renderMacroStepParams(idx, type, val) {
             <div class="form-group mb-0">
                 <label style="font-size:0.78rem;">Zuweisen an *</label>
                 <select name="actions[${idx}][assign_to]" class="form-control form-control-sm">
-                    <option value="current_user" ${(!val.assign_to || val.assign_to === 'current_user') ? 'selected' : ''}>⚡ Aktueller Bearbeiter ("Mir zuweisen")</option>
+                    <option value="current_user" ${(!val.assign_to || val.assign_to === 'current_user') ? 'selected' : ''}>Aktueller Bearbeiter ("Mir zuweisen")</option>
                     <option value="unassign" ${val.assign_to === 'unassign' ? 'selected' : ''}>– Zuweisung aufheben –</option>
                     ${staffOpts}
                 </select>

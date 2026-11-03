@@ -202,7 +202,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
             <div class="card" style="border-top:3px solid var(--warning);">
                 <div class="card-header flex-between">
                     <h2 style="font-size:0.95rem;margin:0;display:flex;align-items:center;gap:0.4rem;color:var(--warning);">
-                        🔧 Umgehungslösung (Workaround)
+                        <?= svg_icon('tool', ['class' => 'icon', 'style' => 'width:16px;height:16px;']) ?> Übergangslösung (Workaround)
                     </h2>
                     <?php if ($problem->workaroundPublishedAt !== null): ?>
                         <span class="text-muted" style="font-size:0.75rem;">
@@ -255,7 +255,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
             <div class="card" style="border-top:3px solid var(--success);">
                 <div class="card-header flex-between">
                     <h2 style="font-size:0.95rem;margin:0;display:flex;align-items:center;gap:0.4rem;color:var(--success);">
-                        ✅ Endgültige Behebung (Resolution)
+                        <?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:16px;height:16px;']) ?> Endgültige Behebung (Resolution)
                     </h2>
                 </div>
                 <div class="card-body">
@@ -373,7 +373,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="data-table" style="width:100%;">
+                    <table class="table table-hover" style="width:100%;">
                         <thead>
                             <tr>
                                 <th style="width:140px;">Ticket-Nr.</th>
@@ -471,7 +471,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="data-table" style="width:100%;">
+                    <table class="table table-hover" style="width:100%;">
                         <thead>
                             <tr>
                                 <th>Asset-Name</th>
@@ -523,7 +523,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
             <div class="card-body">
                 <form method="post" action="/problems/<?= e($problem->id) ?>/link-asset" style="display:flex;gap:0.5rem;align-items:center;">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                    <select name="ci_item_id" class="form-control form-control-sm" required style="flex:1;">
+                    <select name="ci_item_id" class="form-control form-control-sm" data-searchable="true" required style="flex:1;">
                         <option value="">– Asset auswählen –</option>
                         <?php foreach ($allAssets as $ast): ?>
                             <option value="<?= e($ast->id) ?>">
@@ -555,7 +555,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="data-table" style="width:100%;">
+                    <table class="table table-hover" style="width:100%;">
                         <thead>
                             <tr>
                                 <th style="width:140px;">Zeitpunkt</th>

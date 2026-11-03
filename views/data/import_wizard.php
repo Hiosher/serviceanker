@@ -109,21 +109,21 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
                         <div style="font-size:1.5rem;font-weight:700;"><?= $preview->totalRows ?></div>
                         <div style="font-size:0.8rem;color:var(--text-muted);">Gesamtzeilen</div>
                     </div>
-                    <div class="stat-card" style="background:#f0fdf4;padding:1rem;border-radius:6px;border:1px solid #bbf7d0;text-align:center;">
-                        <div style="font-size:1.5rem;font-weight:700;color:#16a34a;"><?= $preview->insertCount ?></div>
-                        <div style="font-size:0.8rem;color:#166534;">🟢 Neu (Insert)</div>
+                    <div class="stat-card" style="background:var(--bg-subtle,#f0fdf4);padding:1rem;border-radius:6px;border:1px solid var(--border-color,#bbf7d0);text-align:center;">
+                        <div style="font-size:1.5rem;font-weight:700;color:var(--success);"><?= $preview->insertCount ?></div>
+                        <div style="font-size:0.8rem;color:var(--success);">Neu (Insert)</div>
                     </div>
-                    <div class="stat-card" style="background:#fefce8;padding:1rem;border-radius:6px;border:1px solid #fef08a;text-align:center;">
-                        <div style="font-size:1.5rem;font-weight:700;color:#ca8a04;"><?= $preview->updateCount ?></div>
-                        <div style="font-size:0.8rem;color:#854d0e;">🟡 Aktualisierung (Update)</div>
+                    <div class="stat-card" style="background:var(--bg-subtle,#fefce8);padding:1rem;border-radius:6px;border:1px solid var(--border-color,#fef08a);text-align:center;">
+                        <div style="font-size:1.5rem;font-weight:700;color:var(--warning);"><?= $preview->updateCount ?></div>
+                        <div style="font-size:0.8rem;color:var(--warning);">Aktualisierung (Update)</div>
                     </div>
                     <div class="stat-card" style="background:var(--bg-subtle,#f8fafc);padding:1rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);text-align:center;">
                         <div style="font-size:1.5rem;font-weight:700;color:var(--text-muted);"><?= $preview->skipCount ?></div>
-                        <div style="font-size:0.8rem;color:var(--text-muted);">⚪ Übersprungen</div>
+                        <div style="font-size:0.8rem;color:var(--text-muted);">Übersprungen</div>
                     </div>
-                    <div class="stat-card" style="background:<?= $preview->errorCount > 0 ? '#fef2f2' : 'var(--bg-subtle,#f8fafc)' ?>;padding:1rem;border-radius:6px;border:1px solid <?= $preview->errorCount > 0 ? '#fecaca' : 'var(--border-color,#e2e8f0)' ?>;text-align:center;">
-                        <div style="font-size:1.5rem;font-weight:700;color:<?= $preview->errorCount > 0 ? '#dc2626' : 'var(--text-muted)' ?>;"><?= $preview->errorCount ?></div>
-                        <div style="font-size:0.8rem;color:<?= $preview->errorCount > 0 ? '#991b1b' : 'var(--text-muted)' ?>;">🔴 Fehlerhaft</div>
+                    <div class="stat-card" style="background:<?= $preview->errorCount > 0 ? 'var(--bg-subtle,#fef2f2)' : 'var(--bg-subtle,#f8fafc)' ?>;padding:1rem;border-radius:6px;border:1px solid <?= $preview->errorCount > 0 ? 'var(--danger,#fecaca)' : 'var(--border-color,#e2e8f0)' ?>;text-align:center;">
+                        <div style="font-size:1.5rem;font-weight:700;color:<?= $preview->errorCount > 0 ? 'var(--danger)' : 'var(--text-muted)' ?>;"><?= $preview->errorCount ?></div>
+                        <div style="font-size:0.8rem;color:<?= $preview->errorCount > 0 ? 'var(--danger)' : 'var(--text-muted)' ?>;">Fehlerhaft</div>
                     </div>
                 </div>
 
@@ -139,7 +139,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
                 <!-- Vorschautabelle der Zeilen -->
                 <h4 style="margin-bottom:0.5rem;">Zeilen-Prüfung (Auszug der ersten <?= count($preview->sampleRows) ?> Zeilen)</h4>
                 <div style="max-height:350px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);border-radius:6px;margin-bottom:1.5rem;">
-                    <table class="table table-sm" style="margin-bottom:0;">
+                    <table class="table table-hover table-sm" style="margin-bottom:0;">
                         <thead>
                             <tr>
                                 <th style="width:70px;">Zeile</th>
@@ -154,13 +154,13 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
                                     <td><strong>#<?= $row->rowNumber ?></strong></td>
                                     <td>
                                         <?php if ($row->action === 'insert'): ?>
-                                            <span class="badge badge-success">🟢 Neu</span>
+                                            <span class="badge badge-success">Neu</span>
                                         <?php elseif ($row->action === 'update'): ?>
-                                            <span class="badge badge-warning">🟡 Update</span>
+                                            <span class="badge badge-warning">Update</span>
                                         <?php elseif ($row->action === 'skip'): ?>
-                                            <span class="badge badge-secondary">⚪ Skip</span>
+                                            <span class="badge badge-secondary">Skip</span>
                                         <?php else: ?>
-                                            <span class="badge badge-danger">🔴 Fehler</span>
+                                            <span class="badge badge-danger">Fehler</span>
                                         <?php endif; ?>
                                     </td>
                                     <td>

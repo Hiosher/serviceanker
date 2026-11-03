@@ -93,7 +93,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
-                        <table class="table mb-0 align-middle">
+                        <table class="table table-hover mb-0 align-middle">
                             <thead>
                                 <tr>
                                     <th>Name</th>
@@ -199,7 +199,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                     </div>
                 <?php else: ?>
                     <div class="table-responsive">
-                        <table class="table mb-0 align-middle">
+                        <table class="table table-hover mb-0 align-middle">
                             <thead>
                                 <tr>
                                     <th>IdP-Gruppenname</th>

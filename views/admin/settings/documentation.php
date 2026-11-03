@@ -28,7 +28,7 @@ $currentBasePath = $docBasePath ?? '/documentation/admin';
 
         <div class="doc-explorer-list" id="doc-catalog-list">
             <?php if (!empty($docCatalog['master'])): ?>
-                <div class="doc-category-title">📘 Master-Dokumentation</div>
+                <div class="doc-category-title"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Master-Dokumentation</div>
                 <?php foreach ($docCatalog['master'] as $doc): ?>
                     <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e($doc['title']) ?></span>
@@ -41,7 +41,7 @@ $currentBasePath = $docBasePath ?? '/documentation/admin';
             <?php endif; ?>
 
             <?php if (!empty($docCatalog['architecture'])): ?>
-                <div class="doc-category-title">🏛️ Architektur &amp; Richtlinien</div>
+                <div class="doc-category-title"><?= svg_icon('shield', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Architektur &amp; Richtlinien</div>
                 <?php foreach ($docCatalog['architecture'] as $doc): ?>
                     <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e($doc['title']) ?></span>
@@ -54,7 +54,7 @@ $currentBasePath = $docBasePath ?? '/documentation/admin';
             <?php endif; ?>
 
             <?php if (!empty($docCatalog['features'])): ?>
-                <div class="doc-category-title">✨ Feature-Spezifikationen</div>
+                <div class="doc-category-title"><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Feature-Spezifikationen</div>
                 <?php foreach ($docCatalog['features'] as $doc): ?>
                     <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e($doc['title']) ?></span>

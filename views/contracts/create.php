@@ -68,7 +68,7 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                 </div>
                 <div class="form-group">
                     <label for="responsible_user_id">Fachlicher Verantwortlicher *</label>
-                    <select id="responsible_user_id" name="responsible_user_id" class="form-control" required>
+                    <select id="responsible_user_id" name="responsible_user_id" class="form-control" data-searchable="true" required>
                         <option value="">-- Verantwortlichen auswählen --</option>
                         <?php foreach ($users as $u): ?>
                             <option value="<?= e($u->id) ?>" <?= $u->id === $currentUserId ? 'selected' : '' ?>>

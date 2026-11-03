@@ -13,9 +13,9 @@ $canViewAdminManual = \App\Core\Session::hasPermission('system.settings') || \Ap
     </div>
     <div class="d-flex align-items-center gap-2">
         <?php if ($manualType === 'user' && $canViewAdminManual): ?>
-            <a href="/kb/manual/admin" class="btn btn-secondary btn-sm">🛠️ Zum Administrator-Handbuch</a>
+            <a href="/kb/manual/admin" class="btn btn-secondary btn-sm"><?= svg_icon('tool', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-2px;margin-right:4px;']) ?> Zum Administrator-Handbuch</a>
         <?php elseif ($manualType === 'admin'): ?>
-            <a href="/kb/manual/user" class="btn btn-secondary btn-sm">📘 Zum Benutzer-Handbuch</a>
+            <a href="/kb/manual/user" class="btn btn-secondary btn-sm"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-2px;margin-right:4px;']) ?> Zum Benutzer-Handbuch</a>
         <?php endif; ?>
         <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">
             <?= svg_icon('file-text') ?> Drucken / PDF

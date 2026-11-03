@@ -40,7 +40,7 @@
                 </p>
             <?php else: ?>
                 <div class="table-responsive mb-md">
-                    <table class="table" style="width: 100%; border-collapse: collapse;">
+                    <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
                         <thead>
                             <tr style="border-bottom: 2px solid var(--border-color); text-align: left; font-size: 0.85rem;">
                                 <th style="padding: 0.5rem;">Stellvertreter</th>
@@ -147,7 +147,7 @@
                 </p>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table" style="width: 100%; border-collapse: collapse;">
+                    <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
                         <thead>
                             <tr style="border-bottom: 2px solid var(--border-color); text-align: left; font-size: 0.85rem;">
                                 <th style="padding: 0.5rem;">Vertretene Person</th>

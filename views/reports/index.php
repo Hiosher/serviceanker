@@ -52,7 +52,7 @@
             <h3>Offene Tickets nach Priorität</h3>
         </div>
         <div class="card-body">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr><th>Priorität</th><th>Offene Tickets</th><th>Status</th></tr>
                 </thead>
@@ -88,7 +88,7 @@
             <h3>Gesamtvolumen nach Ticket-Art</h3>
         </div>
         <div class="card-body">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr><th>Art</th><th>Gesamt</th><th>Anteil</th></tr>
                 </thead>

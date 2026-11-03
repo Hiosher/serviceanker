@@ -43,7 +43,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
         </div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Center</th>
@@ -553,7 +553,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                             Noch keine Gruppen erstellt.
                         </div>
                     <?php else: ?>
-                        <table class="table" style="margin:0;font-size:0.85rem;">
+                        <table class="table table-hover" style="margin:0;font-size:0.85rem;">
                             <tbody>
                                 <?php foreach ($customGroups as $cg): ?>
                                     <tr>

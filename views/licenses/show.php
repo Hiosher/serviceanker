@@ -132,7 +132,7 @@
         <?php endif; ?>
     </div>
     <div class="table-responsive">
-        <table class="table mb-0">
+        <table class="table table-hover mb-0">
             <thead>
                 <tr>
                     <th>Typ</th>
@@ -191,7 +191,7 @@
 
 <!-- Modal: Lizenz zuweisen -->
 <div id="modal-assign-license" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
-    <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
+    <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:var(--bg-surface); border:1px solid var(--border-color); padding:24px; border-radius:var(--radius);">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3 class="h5 mb-0">Lizenz zuweisen</h3>
             <button type="button" class="btn btn-link" onclick="document.getElementById('modal-assign-license').style.display='none'"><?= svg_icon('x') ?></button>
@@ -215,7 +215,7 @@
 
             <div class="form-group" id="group-user">
                 <label for="assign_user_id">Benutzer auswählen</label>
-                <select id="assign_user_id" name="user_id" class="form-control">
+                <select id="assign_user_id" name="user_id" class="form-control" data-searchable="true">
                     <option value="">-- Benutzer auswählen --</option>
                     <?php foreach ($users as $u): ?>
                         <option value="<?= e($u->id) ?>">
@@ -227,7 +227,7 @@
 
             <div class="form-group" id="group-ci" style="display:none;">
                 <label for="assign_ci_item_id">Configuration Item auswählen</label>
-                <select id="assign_ci_item_id" name="ci_item_id" class="form-control">
+                <select id="assign_ci_item_id" name="ci_item_id" class="form-control" data-searchable="true">
                     <option value="">-- CI auswählen --</option>
                     <?php foreach ($cis as $c): ?>
                         <option value="<?= e($c->id) ?>">

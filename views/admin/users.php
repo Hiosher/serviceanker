@@ -67,7 +67,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
         </div>
 
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>ID</th>
@@ -257,9 +257,9 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
             Der Benutzer kann sich nach der Deaktivierung nicht mehr anmelden.
         </p>
 
-        <div class="form-group" style="background: #f8fafc; padding: 0.85rem; border-radius: 6px; border: 1px solid #e2e8f0;">
+        <div class="form-group" style="background: var(--bg-body); padding: 0.85rem; border-radius: var(--radius); border: 1px solid var(--border-color);">
             <label for="reassign_tickets_to" style="font-weight: 600;">Offene Tickets übertragen:</label>
-            <select id="reassign_tickets_to" name="reassign_tickets_to" class="form-control" style="margin-top: 0.35rem;">
+            <select id="reassign_tickets_to" name="reassign_tickets_to" class="form-control" data-searchable="true" style="margin-top: 0.35rem;">
                 <option value="">– Zuweisung aufheben –</option>
                 <?php foreach ($assignableStaff as $staff): ?>
                     <option value="<?= e($staff->id) ?>">

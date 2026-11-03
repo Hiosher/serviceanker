@@ -31,7 +31,7 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
         </div>
 
         <div class="table-responsive">
-            <table class="table" style="width: 100%; border-collapse: collapse;">
+            <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
                 <thead>
                     <tr>
                         <th>Service-Center</th>

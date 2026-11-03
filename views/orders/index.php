@@ -64,7 +64,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         <div class="card">
             <?php if (empty($userEntitlements)): ?>
                 <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted, #64748b);">
-                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">📋</div>
+                    <div style="color:var(--text-muted);margin-bottom:0.5rem;"><?= svg_icon('clipboard', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
                     <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main, #0f172a); margin-bottom: 0.25rem;">
                         Keine aktiven Aufträge oder Berechtigungen
                     </div>
@@ -134,7 +134,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         <div class="card">
             <?php if (empty($campaigns)): ?>
                 <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted, #64748b);">
-                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">✅</div>
+                    <div style="color:var(--success);margin-bottom:0.5rem;"><?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
                     <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main, #0f172a); margin-bottom: 0.25rem;">
                         Alles erledigt
                     </div>
@@ -186,7 +186,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
             </div>
             <?php if (empty($pendingQueueItems)): ?>
                 <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted, #64748b);">
-                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">⚡</div>
+                    <div style="color:var(--primary);margin-bottom:0.5rem;"><?= svg_icon('zap', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
                     <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main, #0f172a); margin-bottom: 0.25rem;">
                         Keine offenen Aufgaben
                     </div>

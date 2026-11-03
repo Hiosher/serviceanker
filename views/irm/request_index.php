@@ -32,7 +32,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
         <!-- Schritt 1: Anwendung wählen -->
         <div class="form-group">
             <label for="ci_id">1. Anwendung / System (CI) *</label>
-            <select id="ci_id" name="ci_id" class="form-control" required onchange="filterEntitlements(this.value)">
+            <select id="ci_id" name="ci_id" class="form-control" data-searchable="true" required onchange="filterEntitlements(this.value)">
                 <option value="">-- Anwendung auswählen --</option>
                 <?php foreach ($cis as $ci): ?>
                     <option value="<?= e($ci->id) ?>" <?= $selectedCiId === $ci->id ? 'selected' : '' ?>>
@@ -50,7 +50,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
                 ? array_values(array_filter($allEntitlements ?? [], static fn($e) => $e->ciId === $selectedCiId))
                 : [];
             ?>
-            <select id="entitlement_id" name="entitlement_id" class="form-control" required <?= $selectedCiId > 0 && !empty($initialMatching) ? '' : 'disabled' ?> onchange="showEntitlementDescription(this.value)">
+            <select id="entitlement_id" name="entitlement_id" class="form-control" data-searchable="true" required <?= $selectedCiId > 0 && !empty($initialMatching) ? '' : 'disabled' ?> onchange="showEntitlementDescription(this.value)">
                 <?php if ($selectedCiId > 0): ?>
                     <?php if (empty($initialMatching)): ?>
                         <option value="">-- Keine Berechtigungen für diese Anwendung vorhanden --</option>
@@ -90,7 +90,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
 
             <!-- Variante A: Organisatorische Stelle (Standard) -->
             <div id="position_recipient_wrapper">
-                <select id="target_position_id" name="target_position_id" class="form-control" required>
+                <select id="target_position_id" name="target_position_id" class="form-control" data-searchable="true" required>
                     <option value="">-- Organisatorische Stelle auswählen --</option>
                     <?php foreach ($allPositions as $pos): ?>
                         <option value="<?= e($pos->id) ?>">
@@ -115,7 +115,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
 
                 <div class="form-group" style="margin-bottom: 0.85rem;">
                     <label for="target_user_id">Person auswählen *</label>
-                    <select id="target_user_id" name="target_user_id" class="form-control">
+                    <select id="target_user_id" name="target_user_id" class="form-control" data-searchable="true">
                         <option value="<?= e($currentUserId) ?>">Für mich selbst beantragen</option>
                         <?php foreach ($allUsers as $u): ?>
                             <?php if ($u->id !== $currentUserId): ?>

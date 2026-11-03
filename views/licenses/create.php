@@ -45,7 +45,7 @@
             <div class="grid-two-col">
                 <div class="form-group">
                     <label for="contract_id">Zugehöriger Vertrag (optional)</label>
-                    <select id="contract_id" name="contract_id" class="form-control">
+                    <select id="contract_id" name="contract_id" class="form-control" data-searchable="true">
                         <option value="">-- Kein Vertrag zugeordnet --</option>
                         <?php foreach ($contracts as $c): ?>
                             <option value="<?= e($c->id) ?>">

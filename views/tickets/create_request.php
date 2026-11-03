@@ -170,7 +170,7 @@ $selectedCategory = $selectedCategory ?? '';
                 <?php if (!empty($serviceCenters)): ?>
                     <div class="form-group">
                         <label for="service_center_id">Service-Center</label>
-                        <select id="service_center_id" name="service_center_id" class="form-control">
+                        <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= e($sc->id) ?>" <?= ($activeItem->defaultServiceCenterId !== null && $sc->id === $activeItem->defaultServiceCenterId) || ($activeItem->defaultServiceCenterId === null && $sc->slug === 'it') ? 'selected' : '' ?>>
                                     <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
@@ -247,6 +247,7 @@ $selectedCategory = $selectedCategory ?? '';
                                         <select id="<?= e($inputId) ?>"
                                                 name="custom_fields[<?= e($fName) ?>]"
                                                 class="form-control cmdb-ci-select"
+                                                data-searchable="true"
                                                 data-cf-input
                                                 data-field-name="<?= e($fName) ?>"
                                                 data-ci-type="<?= e($ciType) ?>"

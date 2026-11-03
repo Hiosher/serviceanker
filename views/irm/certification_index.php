@@ -52,7 +52,7 @@ $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
 
             <div class="form-group" style="margin-bottom: 0;">
                 <label for="ci_id">Zu rezertifizierendes CI *</label>
-                <select id="ci_id" name="ci_id" class="form-control" required onchange="filterSnapshotsByCi(this.value)">
+                <select id="ci_id" name="ci_id" class="form-control" data-searchable="true" required onchange="filterSnapshotsByCi(this.value)">
                     <option value="">-- CI auswählen --</option>
                     <?php foreach ($cis as $ci): ?>
                         <option value="<?= e($ci->id) ?>" <?= $preSelectedCiId === $ci->id ? 'selected' : '' ?>>
@@ -64,7 +64,7 @@ $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
 
             <div class="form-group" id="snapshot_field_group" style="margin-bottom: 0; <?= $preSelectedType === 'soll_ist' ? '' : 'display: none;' ?>">
                 <label for="target_snapshot_id">Zielsystem-Snapshot (Ist-Stand) *</label>
-                <select id="target_snapshot_id" name="target_snapshot_id" class="form-control">
+                <select id="target_snapshot_id" name="target_snapshot_id" class="form-control" data-searchable="true">
                     <option value="">-- Snapshot auswählen --</option>
                     <?php foreach ($snapshots as $snap): ?>
                         <option value="<?= e($snap->id) ?>" data-ci="<?= e($snap->ciId) ?>" <?= $preSelectedSnapshotId === $snap->id ? 'selected' : '' ?>>
@@ -76,7 +76,7 @@ $preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
 
             <div class="form-group" style="margin-bottom: 0;">
                 <label for="reviewer_id">Prüfer (Fachverantwortlicher) *</label>
-                <select id="reviewer_id" name="reviewer_id" class="form-control" required>
+                <select id="reviewer_id" name="reviewer_id" class="form-control" data-searchable="true" required>
                     <option value="">-- Prüfer auswählen --</option>
                     <?php foreach ($users as $u): ?>
                         <option value="<?= e($u->id) ?>" <?= $u->id === (int) \App\Core\Session::get('user_id') ? 'selected' : '' ?>>

@@ -172,7 +172,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
     <?php if ($tab === 'queue'): ?>
         <div class="card">
             <div class="table-responsive">
-                <table class="table" style="width: 100%; border-collapse: collapse;">
+                <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr>
                             <th>ID &amp; Center</th>
@@ -277,7 +277,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
         <!-- Tab 2: Ingest Logs -->
         <div class="card">
             <div class="table-responsive">
-                <table class="table" style="width: 100%; border-collapse: collapse;">
+                <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr>
                             <th>ID &amp; Center</th>

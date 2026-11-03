@@ -39,7 +39,7 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
             <h2>Zugeordnete Stellen (<?= count($userPositions) ?>)</h2>
         </div>
         <div class="table-responsive">
-            <table class="table">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Stelle</th>

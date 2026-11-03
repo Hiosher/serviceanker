@@ -132,7 +132,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
         <h3 style="font-size:1.15rem;border-bottom:1px solid var(--border-color);padding-bottom:0.4rem;margin-bottom:0.75rem;">
             2. Beteiligtes Swarm-Team
         </h3>
-        <table class="table" style="font-size:0.88rem;">
+        <table class="table table-hover" style="font-size:0.88rem;">
             <thead>
                 <tr>
                     <th>Rolle im Incident</th>
@@ -199,7 +199,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
         <h3 style="font-size:1.15rem;border-bottom:1px solid var(--border-color);padding-bottom:0.4rem;margin-bottom:0.75rem;">
             4. Chronologischer Ablauf &amp; Entscheidungs-Protokoll
         </h3>
-        <table class="table" style="font-size:0.85rem;">
+        <table class="table table-hover" style="font-size:0.85rem;">
             <thead>
                 <tr>
                     <th style="width:140px;">Zeitstempel</th>
