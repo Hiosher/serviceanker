@@ -19,7 +19,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| *Aktuell keine offenen Erweiterungen im Backlog.* | – | – | – | – |
+| **F-040** | **Topbar-Ergonomie: Benutzerdefinierte Schnellzugriffe & Modulübergreifende Globale Suche**<br>Dauerhaft präsente, rollen- und modulbewusste Schnellsuche (`Strg + K` / Spotlight) für Tickets, CMDB-Assets, KB-Artikel und Personen sowie individuell anpinn- und verwaltbare Schnellzugriffe (Quick-Links/Pins) in der Applikations-Topbar. | Service Desk, Incident Management, Service Request Management, Continual Improvement | [`040-topbar-quick-access-and-global-search.md`](features/040-topbar-quick-access-and-global-search.md) | 📝 Konzeption / Geplant |
 
 
 

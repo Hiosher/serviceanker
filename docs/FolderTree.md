@@ -912,6 +912,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 037-unified-role-based-documentation-center.md
 │   │   ├── 038-modular-notification-preferences.md
 │   │   ├── 039-extended-approvals-positions-groups-deputies.md
+│   │   ├── 040-topbar-quick-access-and-global-search.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
