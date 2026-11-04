@@ -2109,97 +2109,107 @@ if ($catalogItem !== null) {
                 <?php endif; ?>
             </div>
 
-            <!-- Haupt-Aktionsleiste: Immer sichtbar am Bildschirmrand -->
+            <!-- Haupt-Aktionsleiste: Immer sichtbar am Bildschirmrand (2-zeiliges festes Raster für konsistente Ergonomie) -->
             <div class="ticket-sticky-footer">
-                <div class="ticket-sticky-actions-group">
-                    <?php if ($canChangeStatus): ?>
-                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" id="form-sticky-status" class="ticket-sticky-actions-group" data-collision-watch="true">
-                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+                <?php if ($canChangeStatus || $canTransferSc): ?>
+                    <!-- Zeile 1: Ticket-Lebenszyklus (Status & Service-Center) -->
+                    <div class="ticket-sticky-row">
+                        <?php if ($canChangeStatus): ?>
+                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/status" id="form-sticky-status" class="ticket-sticky-actions-group" data-collision-watch="true">
+                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
 
-                            <div class="ticket-sticky-label">
-                                <?= svg_icon('rotate-ccw') ?> Status:
-                            </div>
+                                <div class="ticket-sticky-label ticket-sticky-label-primary">
+                                    <?= svg_icon('rotate-ccw') ?> Status:
+                                </div>
 
-                            <select id="next-status" name="status" class="form-control form-control-sm" required style="width:auto;min-width:170px;">
-                                <?php foreach ($allowedNextStatuses as $nextStatus): ?>
-                                    <option value="<?= e($nextStatus->value) ?>"
-                                            data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
-                                            data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
-                                        &rarr; <?= e($nextStatus->label()) ?>
-                                        <?= $nextStatus->pausesSla() ? ' (pausiert)' : '' ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                                <select id="next-status" name="status" class="form-control form-control-sm" required style="width:auto;min-width:170px;">
+                                    <?php foreach ($allowedNextStatuses as $nextStatus): ?>
+                                        <option value="<?= e($nextStatus->value) ?>"
+                                                data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
+                                                data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
+                                            &rarr; <?= e($nextStatus->label()) ?>
+                                            <?= $nextStatus->pausesSla() ? ' (pausiert)' : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
 
-                            <button type="button" id="btn-toggle-status-details" class="btn btn-outline btn-sm" title="Lösungstext oder Kommentar ergänzen">
-                                <?= svg_icon('edit') ?> Details ▾
-                            </button>
-
-                            <button type="submit" class="btn btn-primary btn-sm">
-                                Status ändern
-                            </button>
-                        </form>
-                    <?php endif; ?>
-                </div>
-
-                <div class="ticket-sticky-actions-group">
-                    <?php if ($canAssign): ?>
-                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/assign" id="form-sticky-assign" class="ticket-sticky-actions-group">
-                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
-
-                            <div class="ticket-sticky-label">
-                                <?= svg_icon('user') ?> Zuweisung:
-                            </div>
-
-                            <select id="assigned_agent_id" name="assigned_agent_id" class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:170px;">
-                                <option value="">– Nicht zugewiesen –</option>
-                                <?php foreach ($assignableStaff as $staffUser): ?>
-                                    <option value="<?= e($staffUser->id) ?>" <?= $ticket->assignedAgentId === $staffUser->id ? 'selected' : '' ?>>
-                                        <?= e($staffUser->fullName()) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-
-                            <button type="submit" class="btn btn-outline btn-sm">Zuweisen</button>
-
-                            <?php if ($ticket->assignedAgentId !== $currentUserId && $currentUserId > 0): ?>
-                                <button type="button" id="btn-assign-to-me" class="btn btn-outline btn-sm" title="Mir selbst zuweisen" data-user-id="<?= e($currentUserId) ?>">
-                                    <?= svg_icon('check') ?> Mir zuweisen
+                                <button type="button" id="btn-toggle-status-details" class="btn btn-outline btn-sm" title="Lösungstext oder Kommentar ergänzen">
+                                    <?= svg_icon('edit') ?> Details ▾
                                 </button>
+
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    Status ändern
+                                </button>
+                            </form>
+                        <?php endif; ?>
+
+                        <?php if ($canTransferSc): ?>
+                            <?php if ($canChangeStatus): ?>
+                                <div class="ticket-sticky-divider"></div>
                             <?php endif; ?>
-                        </form>
-                    <?php endif; ?>
-
-                    <?php if ($canTransferSc): ?>
-                        <div class="ticket-sticky-divider"></div>
-                        <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-transfer-sc" title="Ticket an ein anderes Service-Center übergeben">
-                            <?= svg_icon('corner-up-right') ?> Center wechseln ▾
-                        </button>
-                    <?php endif; ?>
-
-                    <?php if ($canExecuteMacro): ?>
-                        <div class="ticket-sticky-divider"></div>
-                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="ticket-sticky-actions-group" data-confirm="Gewähltes Makro jetzt für dieses Ticket ausführen?" data-confirm-title="Makro ausführen" data-confirm-type="primary" data-confirm-btn="Ausführen">
-                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <div class="ticket-sticky-label" title="1-Klick-Aktions-Makro ausführen (F-032)">
-                                <?= svg_icon('zap') ?> Makro:
-                            </div>
-                            <select name="macro_id" id="sticky-macro-select" class="form-control form-control-sm" data-searchable="true" required style="width:auto;min-width:170px;">
-                                <option value="">– Makro wählen –</option>
-                                <?php foreach ($availableMacros as $macroItem): ?>
-                                    <option value="<?= e($macroItem->id) ?>" title="<?= e($macroItem->description ?? '') ?>">
-                                        <?= e($macroItem->name) ?> (<?= count($macroItem->actions) ?> Schritte)
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                            <button type="submit" class="btn btn-outline btn-sm">
-                                Makro ausführen
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-transfer-sc" title="Ticket an ein anderes Service-Center übergeben">
+                                <?= svg_icon('corner-up-right') ?> Center wechseln ▾
                             </button>
-                        </form>
-                    <?php endif; ?>
-                </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($canAssign || $canExecuteMacro): ?>
+                    <!-- Zeile 2: Zuständigkeit & Schnellaktionen (Bearbeiter & Makros) -->
+                    <div class="ticket-sticky-row">
+                        <?php if ($canAssign): ?>
+                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/assign" id="form-sticky-assign" class="ticket-sticky-actions-group">
+                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                <input type="hidden" name="version" value="<?= e($ticket->version) ?>">
+
+                                <div class="ticket-sticky-label ticket-sticky-label-primary">
+                                    <?= svg_icon('user') ?> Zuweisung:
+                                </div>
+
+                                <select id="assigned_agent_id" name="assigned_agent_id" class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:170px;">
+                                    <option value="">– Nicht zugewiesen –</option>
+                                    <?php foreach ($assignableStaff as $staffUser): ?>
+                                        <option value="<?= e($staffUser->id) ?>" <?= $ticket->assignedAgentId === $staffUser->id ? 'selected' : '' ?>>
+                                            <?= e($staffUser->fullName()) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+
+                                <button type="submit" class="btn btn-outline btn-sm">Zuweisen</button>
+
+                                <?php if ($ticket->assignedAgentId !== $currentUserId && $currentUserId > 0): ?>
+                                    <button type="button" id="btn-assign-to-me" class="btn btn-outline btn-sm" title="Mir selbst zuweisen" data-user-id="<?= e($currentUserId) ?>">
+                                        <?= svg_icon('check') ?> Mir zuweisen
+                                    </button>
+                                <?php endif; ?>
+                            </form>
+                        <?php endif; ?>
+
+                        <?php if ($canExecuteMacro): ?>
+                            <?php if ($canAssign): ?>
+                                <div class="ticket-sticky-divider"></div>
+                            <?php endif; ?>
+                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="ticket-sticky-actions-group" data-confirm="Gewähltes Makro jetzt für dieses Ticket ausführen?" data-confirm-title="Makro ausführen" data-confirm-type="primary" data-confirm-btn="Ausführen">
+                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                <div class="ticket-sticky-label" title="1-Klick-Aktions-Makro ausführen (F-032)">
+                                    <?= svg_icon('zap') ?> Makro:
+                                </div>
+                                <select name="macro_id" id="sticky-macro-select" class="form-control form-control-sm" data-searchable="true" required style="width:auto;min-width:170px;">
+                                    <option value="">– Makro wählen –</option>
+                                    <?php foreach ($availableMacros as $macroItem): ?>
+                                        <option value="<?= e($macroItem->id) ?>" title="<?= e($macroItem->description ?? '') ?>">
+                                            <?= e($macroItem->name) ?> (<?= count($macroItem->actions) ?> Schritte)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    Makro ausführen
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     <?php endif; ?>

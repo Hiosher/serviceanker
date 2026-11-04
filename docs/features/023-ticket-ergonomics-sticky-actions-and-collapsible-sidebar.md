@@ -68,9 +68,10 @@ Die Verarbeitung erfolgt über die bestehenden atomaren Services:
 * **Views (`views/tickets/show.php`):**
   * Umstellung der Seitenleistenkarten auf `<details class="card card-collapsible">` mit `<summary class="card-header cursor-pointer flex-between">`.
   * Integration der fixen Fußzeile `<div class="ticket-sticky-footer">` mit Schnellzugriffen auf Status, Zuweisung („Mir zuweisen“) und Service-Center-Transfer mit aufklappbarem Drawer.
+  * Ergonomische 2-Zeilen-Struktur (`.ticket-sticky-row`): Zeile 1 für Ticket-Lebenszyklus (Status & Center-Wechsel) und Zeile 2 für Zuständigkeit & Schnellaktionen (Zuweisung & Makros), um Layout-Shifts beim Ein-/Ausklappen der Haupt-Sidebar zu eliminieren.
 * **Styles (`public/assets/css/components.css`):**
   * `.card-collapsible`: Styling für `<details>` und `<summary>` inklusive rotierendem Chevron und sauberem Border-Handling im geöffneten Zustand.
-  * `.ticket-sticky-footer`: Fixierung am unteren Viewport (`position: sticky; bottom: 0;`), Schatten, Responsive Wrapping, Drawer-Panel für Pflichtfelder.
+  * `.ticket-sticky-footer`: Fixierung am unteren Viewport (`position: sticky; bottom: 0;`), Schatten, 2-zeiliges Flex-Spalten-Layout (`.ticket-sticky-row`), Drawer-Panel für Pflichtfelder.
 * **JavaScript (`public/assets/js/modules/collision.js` & `public/assets/js/modules/ticket_actions.js`):**
   * Automatisches Aufklappen des Drawers, falls der neu gewählte Status Pflichtfelder (Lösungstext) erfordert.
   * 1-Klick-Handling für „Mir zuweisen“.
