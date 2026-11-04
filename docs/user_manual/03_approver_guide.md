@@ -1,0 +1,138 @@
+# ServiceAnker – Leitfaden für Freigabeberechtigte & Manager (Approver / CAB)
+
+> **Version:** 1.0 Enterprise Edition  
+> **Zielgruppe:** Disziplinarische Vorgesetzte, Kostenstellen- und Budgetverantwortliche, Mitglieder des Change Advisory Boards (CAB) & IRM-Prüfer  
+> **Gültigkeitsbereich:** Freigaben von Service Requests, RFC-Genehmigungen im CAB, Berechtigungs-Rezertifizierung & Stellvertreter
+
+---
+
+## Inhaltsverzeichnis
+
+1. [Rollen & Verantwortung im Freigabeprozess](#1-rollen--verantwortung-im-freigabeprozess)
+2. [Genehmigung von Serviceanfragen & Bestellungen](#2-genehmigung-von-serviceanfragen--bestellungen)
+   - 2.1 [E-Mail-Benachrichtigung mit Direktlink](#21-e-mail-benachrichtigung-mit-direktlink)
+   - 2.2 [Entscheidung im Web-Portal](#22-entscheidung-im-web-portal)
+   - 2.3 [Ablehnung mit Begründungspflicht](#23-ablehnung-mit-begründungspflicht)
+3. [Change Advisory Board (CAB): Änderungen freigeben](#3-change-advisory-board-cab-änderungen-freigeben)
+   - 3.1 [Prüfkriterien für CAB-Mitglieder](#31-prüfkriterien-für-cab-mitglieder)
+   - 3.2 [Voting & Entscheidungsprozess](#32-voting--entscheidungsprozess)
+   - 3.3 [Kollisionsprüfung im Change-Kalender](#33-kollisionsprüfung-im-change-kalender)
+4. [Rezertifizierung von Berechtigungen (IRM Kampagnen)](#4-rezertifizierung-von-berechtigungen-irm-kampagnen)
+   - 4.1 [Hintergrund: Periodische Audit-Prüfung & Soll-Ist-Abgleich](#41-hintergrund-periodische-audit-prüfung--soll-ist-abgleich)
+   - 4.2 [Strukturierte Kampagnenansicht](#42-strukturierte-kampagnenansicht)
+   - 4.3 [Entscheidungsfindung (Single-Action)](#43-entscheidungsfindung-single-action)
+   - 4.4 [Korrekturmöglichkeit während laufender Kampagnen](#44-korrekturmöglichkeit-während-laufender-kampagnen)
+   - 4.5 [Revisionssicherer Abschluss](#45-revisionssicherer-abschluss)
+5. [Persönliche Stellvertreter-Regelung (Urlaub & Abwesenheiten)](#5-persönliche-stellvertreter-regelung-urlaub--abwesenheiten)
+6. [Häufige Fragen & Antworten für Genehmigende](#6-häufige-fragen--antworten-für-genehmigende)
+
+---
+
+## 1. Rollen & Verantwortung im Freigabeprozess
+
+ServiceAnker implementiert strenge ITIL- und Compliance-Vorgaben nach dem **Vier-Augen-Prinzip (Dual Control)**:
+* **Keine Eigenfreigaben:** Ein Antragsteller kann niemals seine eigene Serviceanfrage, seinen eigenen Change oder seinen eigenen Berechtigungsantrag genehmigen.
+* **Transparenter Audit-Trail:** Jede Genehmigung und jede Ablehnung wird manipulationssicher mit Zeitstempel, Benutzer-ID und Begründung im Audit-Log dokumentiert.
+* **Fristgerechte Entscheidung:** Ausstehende Genehmigungen blockieren nachfolgende Bereitstellungsschritte (z. B. Beschaffung oder Rollout) – eine zeitnahe Prüfung stellt reibungslose Betriebsabläufe sicher.
+
+---
+
+## 2. Genehmigung von Serviceanfragen & Bestellungen
+
+Als Vorgesetzter oder Kostenstellenverantwortlicher werden Ihnen Anträge vorgelegt, sobald ein Mitarbeiter eine kostenpflichtige oder genehmigungspflichtige Leistung anfordert (z. B. neues Smartphone, Software-Lizenz, Hardware-Erweiterung).
+
+### 2.1 E-Mail-Benachrichtigung mit Direktlink
+* Bei Eingang eines Antrags erhalten Sie automatisch eine formatierte E-Mail-Benachrichtigung.
+* Die E-Mail enthält:
+  * Name und Abteilung des Antragstellers
+  * Bezeichnung der Leistung und geschätzte Kosten
+  * Begründung des Antragstellers
+  * Einen sicheren Direktlink zum Vorgang im Portal.
+
+### 2.2 Entscheidung im Web-Portal
+1. Öffnen Sie das Ticket (`/tickets/{id}`) oder wechseln Sie in die Auftragsübersicht (`/orders`).
+2. Im oberen Bereich der Detailansicht wird der **Genehmigungs-Kasten (Approval Banner)** eingeblendet.
+3. Prüfen Sie die Angaben (Kostenstelle, Bedarf, Spezifikation).
+4. Klicken Sie auf **„Freigeben (Approve)“**. Der Status wechselt sofort auf genehmigt, und das Support-Team kann mit der Bereitstellung beginnen.
+
+### 2.3 Ablehnung mit Begründungspflicht
+* Sollte der Antrag unberechtigt sein oder das Budget überschreiten, klicken Sie auf **„Ablehnen (Reject)“**.
+* **Begründungspflicht:** Das System verlangt zwingend die Eingabe eines Ablehnungsgrundes.
+* Der Melder erhält automatisch eine Benachrichtigung mit Ihrer Begründung, und das Ticket wird geschlossen oder storniert.
+
+---
+
+## 3. Change Advisory Board (CAB): Änderungen freigeben
+
+Das **Change Advisory Board (CAB)** ist das zentrale Gremium zur Bewertung risikobehafteter IT-Änderungen (`/changes`, `ChangeController`).
+
+### 3.1 Prüfkriterien für CAB-Mitglieder
+Vor der Freigabe eines Normal-Changes prüfen Mitglieder folgende Kernfragen:
+* **Geschäftliche Notwendigkeit (Business Justification):** Welchen Nutzen bringt die Änderung, welches Risiko besteht beim Verzicht?
+* **Risiko- & Auswirkungsanalyse:** Welche Systeme, Geschäftsbereiche oder Kundendienste sind potenziell betroffen?
+* **Zeitfenster:** Liegt das geplante Rollout-Fenster außerhalb der Kernarbeitszeiten?
+* **Rollback- & Notfallplan:** Gibt es einen praxiserprobten Plan zur Rückabwicklung, falls der Change fehlschlägt?
+* **Testnachweis:** Wurde die Änderung in einer Test- oder Staging-Umgebung erfolgreich verifiziert?
+
+### 3.2 Voting & Entscheidungsprozess
+1. Öffnen Sie den Bereich **Changes** (`/changes`).
+2. Wählen Sie den Filter **„Wartet auf CAB-Freigabe“** und öffnen Sie den betreffenden Change Request (`/changes/{id}`).
+3. Im Genehmigungsbereich hinterlassen Sie Ihr Votum (*Freigabe* oder *Ablehnung*) sowie optionale Auflagen oder Bedingungen.
+4. Nach Erreichen des geforderten CAB-Quorums wechselt der Change automatisch in den Status *Genehmigt / Bereit zur Implementierung*.
+
+### 3.3 Kollisionsprüfung im Change-Kalender
+* Wechseln Sie in den **Change-Kalender** (`/changes/calendar`), um zeitliche Überschneidungen mit anderen Infrastrukturarbeiten zu erkennen.
+* Parallele Änderungen an denselben Netz- oder Serversegmenten (Freeze-Phasen) werden im Kalender visuell hervorgehoben.
+
+---
+
+## 4. Rezertifizierung von Berechtigungen (IRM Kampagnen)
+
+Führungskräfte und IT-Auditoren sind verpflichtet, in periodischen Abständen die Systemberechtigungen der ihnen unterstellten Mitarbeiter zu überprüfen (`/irm/certifications`).
+
+### 4.1 Hintergrund: Periodische Audit-Prüfung & Soll-Ist-Abgleich
+* **Sicherheit & Compliance:** Verhindert schleichenden Rechte-Wildwuchs und unberechtigte Konten ausgeschiedener Mitarbeiter (Orphan Accounts).
+* **Soll-Ist-Abgleich:** Das System vergleicht die im Berechtigungskonzept hinterlegten Soll-Rechte mit tatsächlichen Snapshots aus den Zielsystemen (z. B. Active Directory oder SAP).
+
+### 4.2 Strukturierte Kampagnenansicht
+1. Öffnen Sie **IRM → Rezertifizierung** (`/irm/certifications`) und wählen Sie Ihre aktive Kampagne.
+2. Die Berechtigungen sind übersichtlich gegliedert:
+   * **Sonder- & Adminberechtigungen:** Privilegierte Zugriffe mit erhöhter Prüfpflicht.
+   * **Standardrechte:** Rollenbasierte Grundberechtigungen.
+   * **Unberechtigter Wildwuchs (Rogue Accounts):** Im Zielsystem gefundene Rechte ohne geschäftlichen Antrag.
+   * **Verwaiste Konten (Orphans):** Konten ohne aktiven Mitarbeiterbezug.
+
+### 4.3 Entscheidungsfindung (Single-Action)
+Pro Eintrag treffen Sie eine eindeutige Entscheidung:
+* **„Bestätigen“:** Das Recht ist fachlich legitimiert und wird für den nächsten Prüfzeitraum verlängert.
+* **„Entziehen“ bzw. „Bereinigen / Löschen“:** Das Recht wird zur sofortigen Deprovisionierung vorgemerkt. Es wird automatisch eine Bereinigungsaufgabe für den IT-Betrieb erstellt.
+* **„Legitimieren“:** Bei unberechtigtem Wildwuchs kann das Recht unter Angabe einer Begründung und Frist nachträglich als begründete Ausnahme bewilligt werden.
+
+### 4.4 Korrekturmöglichkeit während laufender Kampagnen
+* Solange eine Kampagne aktiv ist, können versehentliche Fehlklicks jederzeit korrigiert werden.
+* Über die Schaltfläche **„In Bearbeitung nehmen“** lässt sich ein bereits entschiedener Eintrag wieder auf *Ausstehend* zurücksetzen.
+
+### 4.5 Revisionssicherer Abschluss
+* Sobald alle Positionen entschieden sind oder das Kampagnen-Enddatum erreicht ist, wird die Kampagne schreibgeschützt abgeschlossen.
+* Ein detaillierter Revisionsbericht kann für interne und externe Auditoren als PDF/CSV heruntergeladen werden.
+
+---
+
+## 5. Persönliche Stellvertreter-Regelung (Urlaub & Abwesenheiten)
+
+Damit Freigaben während Ihres Urlaubs oder bei Krankheit nicht liegenbleiben:
+1. Öffnen Sie Ihr **Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`).
+2. Klicken Sie auf **„Stellvertreter hinzufügen“**.
+3. Wählen Sie die vertretende Person und tragen Sie Start- und Enddatum ein.
+4. Während dieser Zeitspanne kann Ihre Vertretung alle an Sie gerichteten Genehmigungen gleichberechtigt freigeben oder ablehnen. Im Audit-Trail wird vermerkt: *„Freigegeben durch Max Mustermann i.V. für Erika Musterfrau“*.
+
+---
+
+## 6. Häufige Fragen & Antworten für Genehmigende
+
+### Was passiert, wenn ich eine Freigabe versehentlich abgelehnt habe?
+**Antwort:** Eine Ablehnung ist aus Compliance-Gründen sofort wirksam und schließt den Freigabevorgang ab. Der Melder muss die Anfrage neu einreichen, oder der Administrator kann bei Tickets im Bedarfsfall den Status manuell korrigieren.
+
+### Kann ich Genehmigungen per Smartphone durchführen?
+**Antwort:** Ja, die ServiceAnker-Oberfläche ist voll responsiv gestaltet. Sie können über den Link in der E-Mail auf Ihrem Mobilgerät direkt entscheiden.
+

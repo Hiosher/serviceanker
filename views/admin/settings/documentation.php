@@ -21,7 +21,7 @@ $currentBasePath = $docBasePath ?? '/documentation/admin';
         <div class="doc-explorer-sidebar-header">
             <strong class="doc-explorer-sidebar-title">Dokumente (/docs)</strong>
             <span class="badge badge-secondary" style="font-size:0.7rem;">
-                <?= (count($docCatalog['master'] ?? []) + count($docCatalog['architecture'] ?? []) + count($docCatalog['features'] ?? [])) ?> Dateien
+                <?= (count($docCatalog['master'] ?? []) + count($docCatalog['user_manuals'] ?? []) + count($docCatalog['architecture'] ?? []) + count($docCatalog['features'] ?? [])) ?> Dateien
             </span>
         </div>
         <input type="search" id="doc-filter-input" class="form-control form-control-sm doc-explorer-search" placeholder="Dokument suchen..." oninput="filterDocCatalog(this.value)">
@@ -30,6 +30,19 @@ $currentBasePath = $docBasePath ?? '/documentation/admin';
             <?php if (!empty($docCatalog['master'])): ?>
                 <div class="doc-category-title"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Master-Dokumentation</div>
                 <?php foreach ($docCatalog['master'] as $doc): ?>
+                    <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
+                        <span class="doc-item-title"><?= e($doc['title']) ?></span>
+                        <div class="doc-item-meta">
+                            <span><?= e($doc['filename']) ?></span>
+                            <span><?= number_format($doc['size'] / 1024, 1, ',', '.') ?> KB</span>
+                        </div>
+                    </a>
+                <?php endforeach; ?>
+            <?php endif; ?>
+
+            <?php if (!empty($docCatalog['user_manuals'])): ?>
+                <div class="doc-category-title"><?= svg_icon('users', ['class' => 'icon', 'style' => 'width:14px;height:14px;vertical-align:-1px;margin-right:4px;']) ?> Rollen-Handbücher</div>
+                <?php foreach ($docCatalog['user_manuals'] as $doc): ?>
                     <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode($doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= strtolower(e($doc['title'] . ' ' . $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e($doc['title']) ?></span>
                         <div class="doc-item-meta">

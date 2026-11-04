@@ -936,7 +936,12 @@ serviceanker/                       # Repository-Root
 │   ├── roadmap.md                          # Produkt-Roadmap & Status geplanter Features
 │   ├── specifications_v3.md                # Historische V3-Basis-Spezifikation
 │   ├── TECHNICAL_DOCUMENTATION.md          # Technische Gesamtdokumentation (Master-Referenz)
-│   └── USER_MANUAL.md                      # Benutzer-Handbuch für Endanwender, Bearbeiter & Genehmigende
+│   ├── user_manual/                        # Modulare Benutzer-Handbücher nach Rollen & Zielgruppen
+│   │   ├── 01_requester_guide.md           # Leitfaden für Endanwender & Ticketersteller (Self-Service)
+│   │   ├── 02_agent_guide.md               # Handbuch für Ticketbearbeiter & Support-Teams (Desk & Agents)
+│   │   ├── 03_approver_guide.md            # Leitfaden für Freigabeberechtigte & Manager (Approver / CAB)
+│   │   └── 04_itil_specialist_guide.md     # Handbuch für ITIL-Spezialisten & Revisoren (ECM, MIM, Problem, CMDB & SAM)
+│   └── USER_MANUAL.md                      # Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)
 ├── public/                                 # DOCUMENT ROOT des Webservers (einziger öffentlich erreichbarer Ordner)
 │   ├── .htaccess                           # Apache URL-Rewriting auf index.php
 │   ├── assets/                             # Statische Web-Assets (CSS, JS, Icons)

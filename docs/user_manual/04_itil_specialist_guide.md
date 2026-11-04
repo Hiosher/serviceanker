@@ -1,0 +1,263 @@
+# ServiceAnker – Handbuch für ITIL-Spezialisten & Revisoren (ECM, MIM, Problem, CMDB, SAM & Revision)
+
+> **Version:** 1.0 Enterprise Edition  
+> **Zielgruppe:** Change Manager, Problem Manager, Incident Commander, Asset- & Lizenzmanager, Auditoren & Revisoren  
+> **Gültigkeitsbereich:** Enterprise Change Management (ECM), Major Incident Management (MIM), Root Cause Analysis (RCA), CMDB, Software Asset Management (SAM) & Revisionsprüfungen
+
+---
+
+## Inhaltsverzeichnis
+
+1. [Enterprise Change Management (ECM)](#1-enterprise-change-management-ecm)
+   - 1.1 [Änderungsantrag erstellen (RFC)](#11-änderungsantrag-erstellen-rfc)
+   - 1.2 [Der 7-Phasen-Lebenszyklus eines Changes](#12-der-7-phasen-lebenszyklus-eines-changes)
+   - 1.3 [Change-Kalender & Kollisionsprüfung](#13-change-kalender--kollisionsprüfung)
+   - 1.4 [Post-Implementation Review (PIR) abschließen](#14-post-implementation-review-pir-abschließen)
+2. [Problem Management & Ursachenanalyse (RCA / KEDB)](#2-problem-management--ursachenanalyse-rca--kedb)
+   - 2.1 [Übersicht & Lebenszyklus eines Problems](#21-übersicht--lebenszyklus-eines-problems)
+   - 2.2 [Problem erfassen & Störungen (Incidents) verknüpfen](#22-problem-erfassen--störungen-incidents-verknüpfen)
+   - 2.3 [Ursachenanalyse (RCA) & 5-Why-Methodik](#23-ursachenanalyse-rca--5-why-methodik)
+   - 2.4 [Workaround broadcasten & Störungen aktualisieren](#24-workaround-broadcasten--störungen-aktualisieren)
+   - 2.5 [Problem lösen & Auto-Closing verknüpfter Incidents](#25-problem-lösen--auto-closing-verknüpfter-incidents)
+   - 2.6 [Known Error Database (KEDB) & Change Request (RFC) erstellen](#26-known-error-database-kedb--change-request-rfc-erstellen)
+3. [Major Incident Management (MIM) & Live-War-Room (F-033)](#3-major-incident-management-mim--live-war-room-f-033)
+   - 3.1 [Krisen-Cockpit (/major-incidents)](#31-krisen-cockpit-major-incidents)
+   - 3.2 [Major Incident deklarieren](#32-major-incident-deklarieren)
+   - 3.3 [Der Live-War-Room (/major-incidents/{id}/war-room)](#33-der-live-war-room-major-incidentsidwar-room)
+   - 3.4 [Post-Incident Review (PIR) & Lessons Learned](#34-post-incident-review-pir--lessons-learned)
+4. [CMDB & Asset-Verwaltung im Alltag](#4-cmdb--asset-verwaltung-im-alltag)
+   - 4.1 [Assets suchen & Detailansicht verstehen](#41-assets-suchen--detailansicht-verstehen)
+   - 4.2 [Assets mit Tickets verknüpfen](#42-assets-mit-tickets-verknüpfen)
+   - 4.3 [Beziehungen & Auswirkungsanalyse visualisieren](#43-beziehungen--auswirkungsanalyse-visualisieren)
+   - 4.4 [Mobiler Inventur-Scan via QR-Code](#44-mobiler-inventur-scan-via-qr-code)
+   - 4.5 [Revisionssicherer DIN 66399 Entsorgungsnachweis](#45-revisionssicherer-din-66399-entsorgungsnachweis)
+5. [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)](#5-it-vertragsmanagement--software-lizenz-compliance-sam-f-035)
+   - 5.1 [Vertragsverwaltung & Fristen-Monitor (ContractController, /contracts)](#51-vertragsverwaltung--fristen-monitor-contractcontroller-contracts)
+   - 5.2 [Software-Lizenz-Compliance (SAM) (LicenseController, /licenses)](#52-software-lizenz-compliance-sam-licensecontroller-licenses)
+6. [Für Revisoren & Auditoren (Revisor)](#6-für-revisoren--auditoren-revisor)
+   - 6.1 [Das Read-Only- und Self-Service-Verhalten des Systems](#61-das-read-only--und-self-service-verhalten-des-systems)
+   - 6.2 [Revisionssicheres Audit-Log durchsuchen & filtern](#62-revisionssicheres-audit-log-durchsuchen--filtern)
+   - 6.3 [Export von Revisionsberichten](#63-export-von-revisionsberichten)
+7. [Datenverwaltung (Import & Export)](#7-datenverwaltung-import--export)
+   - 7.1 [Daten exportieren (CSV & JSON)](#71-daten-exportieren-csv--json)
+   - 7.2 [Geführter Import-Assistent](#72-geführter-import-assistent)
+8. [Reporting & ITIL-Kennzahlen (ReportController, /reports)](#8-reporting--itil-kennzahlen-reportcontroller-reports)
+
+---
+
+## 1. Enterprise Change Management (ECM)
+
+Das Enterprise Change Management (`ChangeController`, `/changes`) steuert die kontrollierte und risikominimierte Durchführung aller Modifikationen an der IT-Infrastruktur.
+
+### 1.1 Änderungsantrag erstellen (RFC)
+Klicken Sie auf **Changes → Change erstellen** (`/changes/create`):
+* **Change-Typ:** Wählen Sie *Standard* (vorab genehmigt, risikoarm), *Normal* (erfordert detailliertes CAB-Assessment) oder *Emergency* (akuter Notfall-Fix zur Wiederherstellung kritischer Dienste).
+* **Begründung (Business Justification):** Welcher geschäftliche Bedarf erfordert diese Maßnahme?
+* **Risiko & Kritikalität:** Einstufung nach Ausfallwahrscheinlichkeit und Schadenspotenzial.
+* **Geplanter Zeitraum:** Wartungsfenster mit Start- und Endzeitpunkt.
+* **Rollout-Plan & Fallback-Plan:** Schritt-für-Schritt-Ablauf der Implementierung sowie konkreter Plan zur Rückabwicklung bei unvorhergesehenen Fehlern.
+
+### 1.2 Der 7-Phasen-Lebenszyklus eines Changes
+Ein Change durchläuft sieben verbindliche ITIL-Phasen:
+1. **Entwurf (Draft):** Initialer Entwurf und Erfassung aller technischen Details durch den Change Owner.
+2. **Bewertung (Assessment):** Technische und fachliche Machbarkeitsprüfung sowie Auswirkungsanalyse.
+3. **CAB-Genehmigung (CAB Approval):** Prüfung und Votierung durch das Change Advisory Board.
+4. **Planung (Scheduling):** Festlegung des verbindlichen Wartungsfensters im Change-Kalender.
+5. **Umsetzung (Implementation):** Praktische Ausführung der Arbeiten während des genehmigten Zeitfensters.
+6. **Nachbereitung (Review / PIR):** Überprüfung der Zielerreichung und Lessons Learned.
+7. **Geschlossen (Closed):** Erfolgreicher revisionssicherer Abschluss des Vorgangs.
+
+### 1.3 Change-Kalender & Kollisionsprüfung
+Unter `/changes/calendar`:
+* Grafische Kalenderübersicht aller anstehenden und abgeschlossenen Änderungen.
+* **Automatische Kollisionserkennung:** Das System schlägt automatisch Alarm, wenn zwei Änderungen zur selben Zeit an denselben Configuration Items (CIs) oder in überschneidenden Systembereichen (Freeze-Phasen) geplant sind.
+
+### 1.4 Post-Implementation Review (PIR) abschließen
+Vor dem endgültigen Schließen erfasst der Change-Owner eine standardisierte Nachbetrachtung:
+* Wurde die Änderung im Zeitfenster erfolgreich implementiert?
+* Gab es unvorhergesehene Ausfälle oder Servicebeeinträchtigungen?
+* Müssen nachgelagerte Anpassungen an Dokumentation oder Monitoring erfolgen?
+
+---
+
+## 2. Problem Management & Ursachenanalyse (RCA / KEDB)
+
+Das Problem-Management (`ProblemController`, `/problems`) dient der nachhaltigen Ursachenanalyse (Root Cause Analysis, RCA) und dauerhaften Behebung wiederkehrender Störungen gemäß ITIL v4.
+
+### 2.1 Übersicht & Lebenszyklus eines Problems
+In der Problem-Übersicht (`/problems`) finden Problem Manager und Support-Teams:
+* **KPI-Karten:** Schneller Überblick über *Offene Probleme*, *In Untersuchung*, *Workaround gefunden*, *Known Error (KEDB)* und *Gelöst*.
+* **Filterleiste:** Filter nach Status, Priorität (P1–P4), Service-Center und Volltextsuche über Titel, PRB-Nummer und Root-Cause-Inhalte.
+* **Lebenszyklus:**
+  1. **Entwurf (Draft):** Initiales Anlegen des Problem-Vorgangs.
+  2. **In Untersuchung (Under Investigation):** Aktive Ursachenforschung und Auswertung von Log-Dateien.
+  3. **Workaround gefunden (Workaround Found):** Eine temporäre Umgehungslösung ist dokumentiert und einsatzbereit.
+  4. **Bekannter Fehler (Known Error):** Die Grundursache ist identifiziert und im Known Error Record (KEDB) festgehalten.
+  5. **Gelöst (Resolved):** Die nachhaltige Lösung wurde erarbeitet und implementiert (z. B. via Change).
+  6. **Geschlossen (Closed):** Finaler Abschluss des Problem-Vorgangs nach erfolgreicher Verifikation.
+
+### 2.2 Problem erfassen & Störungen (Incidents) verknüpfen
+Ein neues Problem kann auf zwei Wegen angelegt werden:
+1. **Über das Problem-Menü:** Klick auf **Probleme → Problem anlegen** (`/problems/create`).
+2. **Direkt aus einem Störungsticket (Incident):** In der Ticket-Detailansicht (`/tickets/{id}`) befindet sich in der rechten Seitenleiste die Karte **„Problem Management“**. Über den Button *„Neues Problem aus Störung erstellen“* wird das Problem-Formular aufgerufen und die Störung direkt vorausgewählt.
+* Nach dem Anlegen können in der Tab-Ansicht **„Verknüpfte Störungen“** weitere Incidents über ein Inline-Suchfeld mit 1 Klick hinzugefügt oder getrennt werden.
+* In der Tab-Ansicht **„Betroffene CIs“** lassen sich Configuration Items aus der CMDB direkt zuweisen.
+
+### 2.3 Ursachenanalyse (RCA) & 5-Why-Methodik
+Im Tab **„Ursachenanalyse (RCA)“** erfassen Bearbeiter:
+* **Ursachenkategorie (Root Cause Category):** Softwarefehler, Hardwaredefekt, Konfigurationsfehler, Netzwerk/Infrastruktur, Menschlicher Fehler oder Drittanbieter/Lieferant.
+* **Detaillierte Ursachenanalyse:** Ausführliche technische Beschreibung der festgestellten Schwachstelle.
+* **5-Why-Kausalkette:** Bis zu fünf aufeinander aufbauende Kausalfragen (*„Warum ist der Vorfall eingetreten?“* bis *„Warum hat der Sicherheitsmechanismus nicht gegriffen?“*), um von der primären Auswirkung bis zur organisatorischen oder technischen Wurzelursache vorzudringen.
+
+### 2.4 Workaround broadcasten & Störungen aktualisieren
+Wird während der Untersuchung eine funktionierende Umgehungslösung gefunden:
+1. Erfassen Sie den Workaround im Tab **„Workaround & Lösung“**.
+2. Klicken Sie auf **„Workaround an verknüpfte Störungen verteilen (Broadcast)“**.
+3. Wählen Sie im Dialog:
+   - **Sichtbarkeit:** Als *Öffentlicher Kommentar* (für Endanwender im Portal sichtbar) oder als *Interne Notiz* (nur für Bearbeiter).
+   - **Statuswechsel:** Optional können alle noch offenen verknüpften Störungen automatisch auf den Status *„Warten auf Kunde“ (Pending Customer)* gesetzt werden.
+4. Alle verknüpften Incidents erhalten sofort den Workaround-Text im Verlauf und verweisen transparent auf die PRB-Nummer.
+
+### 2.5 Problem lösen & Auto-Closing verknüpfter Incidents
+Sobald eine permanente Lösung implementiert wurde:
+1. Tragen Sie im Lösungs-Drawer die **Dauerhafte Lösung (Resolution Summary)** ein.
+2. Aktivieren Sie bei Bedarf die Checkbox **„Alle verknüpften offenen Störungen automatisch auf Gelöst setzen“**.
+3. Das System schließt in einer atomaren Datenbanktransaktion alle verbundenen Incidents ab, hinterlegt die Lösungsbeschreibung und benachrichtigt die betroffenen Melder.
+
+### 2.6 Known Error Database (KEDB) & Change Request (RFC) erstellen
+* **In KEDB publizieren:** Über die Aktion **„In KEDB publizieren“** wird aus Problembeschreibung, Ursache und Workaround automatisch ein veröffentlichungsreifer Wissensartikel im Service-Center erstellt.
+* **Change Request (RFC) erstellen:** Über **„Change Request erstellen“** wechselt der Bearbeiter in das Change-Formular (`/changes/create?problem_id={id}`). Die Problem-Referenz wird automatisch übergeben und nach dem Speichern bidirektional im Problem hinterlegt.
+
+---
+
+## 3. Major Incident Management (MIM) & Live-War-Room (F-033)
+
+Das Modul Major Incident Management (`MajorIncidentController`, `/major-incidents`) unterstützt Support- und IT-Krisenteams bei der strukturierten Bewältigung kritischer Betriebsstörungen (P1) mit schwerwiegenden Auswirkungen auf Geschäftsprozesse.
+
+### 3.1 Krisen-Cockpit (`/major-incidents`)
+Über den Hauptmenüpunkt **Major Incidents** im Bereich Betrieb & ITIL gelangen Bearbeiter und Teamleads zum Krisen-Cockpit:
+* **KPI-Kennzahlen:** Überblick über offene Krisen, aktive Incident Commander, überfällige Stakeholder-Updates und die durchschnittliche Entstörzeit (MTTR).
+* **Krisen-Tabelle:** Auflistung aller deklarierten Großstörungen mit aktuellem Status (`Aktiv`, `Monitoring`, `Eingedämmt`, `Gelöst`, `Geschlossen`), Ticket-Referenz, Business Impact, nächstem geplanten Broadcast und Schnellzugriff auf den War-Room.
+* **Filterung:** Schnelles Umschalten zwischen offenen (`status=open`) und geschlossenen Major Incidents.
+
+### 3.2 Major Incident deklarieren
+Ein berechtigter Bearbeiter (`major_incident.declare`) kann reguläre Incidents direkt aus der Ticket-Detailansicht zu einem Major Incident erheben:
+1. In der Ticket-Detailansicht (`/tickets/{id}`) in der rechten Seitenleiste oder Fußzeile die Aktion **„Als Major Incident deklarieren“** wählen.
+2. Das Ausklappformular ausfüllen:
+   - **Business Impact & Schadensausmaß:** Beschreibung der betroffenen Standorte, Kunden oder Kernprozesse.
+   - **Konferenz-Bridge:** Link zum virtuellen Krisenraum (MS Teams, Webex, Zoom).
+   - **Broadcast-Fälligkeitstakt:** Update-Zyklus für Management- und Stakeholder-Meldungen (z. B. 15, 30 oder 60 Minuten).
+3. Nach Absenden wird das Ticket automatisch auf Priorität `P1 (Critical)` gesetzt, ein Initial-Broadcast auf der Status-Seite veröffentlicht, der Live-War-Room initialisiert und das Incident-Swarm-Team alarmiert.
+
+### 3.3 Der Live-War-Room (`/major-incidents/{id}/war-room`)
+Der Live-War-Room ist die zentrale Kollaborations-Zentrale für das Krisenteam während des aktiven Vorfalls:
+* **Realtime-Lageticker:** Chronologische, millisekundengenaue Dokumentation aller Aktivitäten, getroffenen Entscheidungen, Erkenntnisse und Statusänderungen. Der Ticker aktualisiert sich automatisch im Hintergrund (Polling via API).
+* **Incident-Swarming & Rollen:**
+  - **Incident Commander:** Führt den Krisenstab, trifft Leitentscheidungen und moderiert die Bridge.
+  - **Tech Lead:** Koordiniert technische Analyse, Tracing, Logs und Fehlerbehebung.
+  - **Communications Lead:** Verantwortlich für Stakeholder-Updates, Status-Page-Broadcasts und Kundeninformation.
+  - **Scribe:** Protokolliert technische Details, Testergebnisse und Zeitstempel im Lagemelder.
+* **Stakeholder-Broadcast auslösen:** Das Kommunikationsteam kann direkt aus dem War-Room heraus zeitgesteuerte Lagemeldungen erfassen, die optional auf der öffentlichen Status-Seite publiziert und als Portal-Banner für alle Endanwender eingeblendet werden.
+* **Status-Fortschritt:** Umschalten des Lebenszyklus von `Aktiv` über `Monitoring` und `Eingedämmt` bis hin zu `Gelöst`.
+
+### 3.4 Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)
+Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident ab (`/major-incidents/{id}/close`) und dokumentiert:
+* **Ursachenanalyse & Root Cause:** Detaillierte technische Feststellung des Primärauslösers.
+* **Präventivmaßnahmen (Action Items):** Geplante Korrekturen (z. B. Monitoring-Schwellenwerte, Redundanzen, Code-Fixes) inklusive Verknüpfung zu Change Requests (RFC) oder Problem-Tickets.
+* **Automatisierter PIR-Bericht:** Unter `/major-incidents/{id}/pir` steht ein druckoptimierter ITIL-Post-Incident-Review mit exakter Zeitachse, MTTR-Metrik, Respondern und Lessons Learned zur Verfügung.
+
+---
+
+## 4. CMDB & Asset-Verwaltung im Alltag
+
+Die Configuration Management Database (`CmdbController`, `/cmdb`) bildet sämtliche IT-Assets und deren Abhängigkeiten ab.
+
+### 4.1 Assets suchen & Detailansicht verstehen
+Unter **CMDB** (`/cmdb`):
+* Durchsuchen Sie die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
+* Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
+
+### 4.2 Assets mit Tickets verknüpfen
+* Beim Erstellen oder Bearbeiten eines Tickets können Sie betroffene CIs im Feld **Asset / CI** auswählen.
+* Dadurch sehen Techniker sofort die Historie aller vergangenen Störungen an diesem Gerät.
+
+### 4.3 Beziehungen & Auswirkungsanalyse visualisieren
+* In der CI-Detailansicht visualisiert der Beziehungs-Graph alle Abhängigkeiten:
+  * Welcher Server betreibt welche Datenbank?
+  * Welche Anwendung hängt von diesem Switch ab?
+* Ideal zur Abschätzung von Ausfallrisiken vor Wartungsarbeiten.
+
+### 4.4 Mobiler Inventur-Scan via QR-Code
+1. Scannen Sie den QR-Code auf dem Geräte-Etikett mit Ihrem Smartphone oder Tablet.
+2. Sie werden direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
+3. Sie können vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
+
+### 4.5 Revisionssicherer DIN 66399 Entsorgungsnachweis
+* **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
+* **Zertifikatshinterlegung:** Unter Angabe von Entsorgungsfachbetrieb, Vernichtungszertifikatsnummer und Sicherheitsstufe (z. B. `H-5` für Festplatten/Elektronik) wird das Asset unwiderruflich auf `decommissioned` (Außer Betrieb) gesetzt und im Audit-Trail dokumentiert.
+
+---
+
+## 5. IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)
+
+### 5.1 Vertragsverwaltung & Fristen-Monitor (`ContractController`, `/contracts`)
+* **Vertragsliste & Ampel-Monitor:** Unter `/contracts` sehen Einkäufer und IT-Leiter alle Wartungs-, Leasing-, SaaS- und Dienstleistungsverträge mit Status, Kündigungsstichtag und Farb-Ampel (rot/gelb/grün).
+* **Vertrag anlegen:** Über `/contracts/create` erfassen Sie Verträge mit Vertragsnummer, Partner/Lieferant, Kostenbetrag, Zahlungsintervall, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage).
+* **Asset- & Lizenzverknüpfung:** In der Vertrags-Detailansicht (`/contracts/{id}`) können Configuration Items (CIs) aus der CMDB direkt mit dem Vertrag verknüpft werden.
+* **Automatischer Fristen-Monitor:** Der tägliche Hintergrunddienst warnt 90, 60 und 30 Tage vor Erreichen des Kündigungsstichtags automatisch per E-Mail, um ungewollte Verlängerungen zu vermeiden.
+
+### 5.2 Software-Lizenz-Compliance (SAM) (`LicenseController`, `/licenses`)
+* **Compliance-Cockpit:** Unter `/licenses` visualisiert das Dashboard Kennzahlen wie erfasste Lizenzen, zugewiesene Seats, die Gesamt-Compliance-Rate und warnt rot hervorgehoben vor Unterlizenzierung (`assigned > total_quantity`).
+* **Lizenzpool anlegen:** Unter `/licenses/create` erfassen Sie Lizenzpools mit Software-Name, Hersteller, Lizenzmodell (`named_user`, `device`, `per_core`, `site_enterprise`) und Sitzanzahl.
+* **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weisen Sie Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
+
+---
+
+## 6. Für Revisoren & Auditoren (Revisor)
+
+Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
+
+### 6.1 Das Read-Only- und Self-Service-Verhalten des Systems
+* Revisoren besitzen systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Verträge, Lizenzen, IRM-Strukturen und Audit-Logs.
+* Als Mitarbeiter können Revisoren eigene Störungen melden (`ticket.create`), eigene Anträge verfolgen (`ticket.view.own`) sowie als disziplinarische Vorgesetzte Genehmigungen erteilen (`approval.decide`).
+* Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
+
+### 6.2 Revisionssicheres Audit-Log durchsuchen & filtern
+Unter **Audit-Log** (`AuditLogController`, `/audit-log`):
+* Vollständiges, manipulationssicheres Verzeichnis aller Aktionen im System (Append-Only).
+* Filterbar nach Benutzer, Aktion (`status_change`, `assignment`, `approval_granted`), Entität und Zeitraum.
+* **Detail-Vergleich:** Klick auf einen Eintrag zeigt exakt alte Werte (`old_values`) und neue Werte (`new_values`). Passwörter und kryptografische Schlüssel werden automatisch maskiert (`[GEÄNDERT]`).
+
+### 6.3 Export von Revisionsberichten
+Audit-Logs und Ticket-Listen können für externe Wirtschaftsprüfer oder BSI-Audits als CSV- oder PDF-Berichte exportiert werden.
+
+---
+
+## 7. Datenverwaltung (Import & Export)
+
+Unter **Datenverwaltung** (`DataManagementController`, `/data`):
+
+### 7.1 Daten exportieren (CSV & JSON)
+Unter `/data/export`:
+* Exportieren Sie Tickets, CMDB-Assets oder IRM-Rollen.
+* Alle Exporte sind durch Neutralisierung führender Sonderzeichen (`=`, `+`, `-`, `@`) vor CSV Formula Injection geschützt.
+
+### 7.2 Geführter Import-Assistent
+Unter `/data/import`:
+1. **Datei hochladen:** Wählen Sie eine CSV- oder JSON-Datei.
+2. **Vorschau & Feld-Mapping:** Weisen Sie die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
+3. **Validierung:** Das System prüft Datentypen und zeigt eventuelle Fehler vorab an.
+4. **Ausführung:** Der Import wird ausgeführt; fehlerhafte Zeilen können in einer separaten Fehlerdatei heruntergeladen werden.
+
+---
+
+## 8. Reporting & ITIL-Kennzahlen (`ReportController`, `/reports`)
+
+Über den Bereich **Reporting** (`ReportController`, `/reports`):
+* Analyse zentraler ITIL-Service-Desk-Metriken:
+  * First Contact Resolution (FCR) Rate
+  * Durchschnittliche Reaktions- und Lösungszeiten (MTTA / MTTR)
+  * SLA-Erfüllungsquoten und Trendkurven
+  * Incident-Verteilung nach Kategorien, Service-Centern und Prioritäten
+* Exportierbar für Management-Präsentationen und kontinuierliche Serviceverbesserung (CSI).
+

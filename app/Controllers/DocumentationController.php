@@ -28,29 +28,47 @@ final class DocumentationController
     private const ROLE_ALLOWED_DOCS = [
         'requester' => [
             'USER_MANUAL.md',
+            'user_manual/01_requester_guide.md',
         ],
         'agent' => [
             'USER_MANUAL.md',
+            'user_manual/01_requester_guide.md',
+            'user_manual/02_agent_guide.md',
+            'user_manual/03_approver_guide.md',
+            'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
         ],
         'teamlead' => [
             'USER_MANUAL.md',
+            'user_manual/01_requester_guide.md',
+            'user_manual/02_agent_guide.md',
+            'user_manual/03_approver_guide.md',
+            'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
         ],
         'approver' => [
             'USER_MANUAL.md',
+            'user_manual/01_requester_guide.md',
+            'user_manual/03_approver_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
         ],
         'asset_manager' => [
             'USER_MANUAL.md',
+            'user_manual/01_requester_guide.md',
+            'user_manual/02_agent_guide.md',
+            'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
         ],
         'revisor' => [
             'USER_MANUAL.md',
+            'user_manual/01_requester_guide.md',
+            'user_manual/02_agent_guide.md',
+            'user_manual/03_approver_guide.md',
+            'user_manual/04_itil_specialist_guide.md',
             'ADMIN_MANUAL.md',
             'PERMISSIONS.md',
             'hardening.md',
@@ -242,6 +260,13 @@ final class DocumentationController
             'roadmap.md',
         ];
 
+        $userManualDocs = [
+            'user_manual/01_requester_guide.md',
+            'user_manual/02_agent_guide.md',
+            'user_manual/03_approver_guide.md',
+            'user_manual/04_itil_specialist_guide.md',
+        ];
+
         $architectureDocs = [
             'hardening.md',
             'architecture_decisions.md',
@@ -253,6 +278,7 @@ final class DocumentationController
 
         $catalog = [
             'master'       => [],
+            'user_manuals' => [],
             'architecture' => [],
             'features'     => [],
         ];
@@ -266,6 +292,21 @@ final class DocumentationController
                 $catalog['master'][] = [
                     'path'     => $file,
                     'filename' => $file,
+                    'title'    => $this->extractDocTitle($path),
+                    'size'     => filesize($path) ?: 0,
+                ];
+            }
+        }
+
+        foreach ($userManualDocs as $file) {
+            if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
+                continue;
+            }
+            $path = $docsDir . '/' . $file;
+            if (file_exists($path)) {
+                $catalog['user_manuals'][] = [
+                    'path'     => $file,
+                    'filename' => basename($file),
                     'title'    => $this->extractDocTitle($path),
                     'size'     => filesize($path) ?: 0,
                 ];

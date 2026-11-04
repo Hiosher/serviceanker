@@ -3,7 +3,7 @@
 Dieses Projekt folgt strikten Architektur-, Sicherheits- und Dokumentationsregeln:
 
 ## 1. Documentation-as-Code (Pflicht)
-- Bei **JEDER** Änderung an Controllern, Services, Models, Repositories, Migrationen, CLI-Skripten oder `.env.example` **MUSS** `docs/TECHNICAL_DOCUMENTATION.md` (bei Admin-Funktionen `docs/ADMIN_MANUAL.md`, bei Endanwender-/Bearbeiterfunktionen `docs/USER_MANUAL.md` und bei Berechtigungen `docs/PERMISSIONS.md`) im selben Arbeitsschritt aktualisiert werden.
+- Bei **JEDER** Änderung an Controllern, Services, Models, Repositories, Migrationen, CLI-Skripten oder `.env.example` **MUSS** `docs/TECHNICAL_DOCUMENTATION.md` (bei Admin-Funktionen `docs/ADMIN_MANUAL.md`, bei Endanwender-/Bearbeiterfunktionen `docs/USER_MANUAL.md` und den modularen Rollen-Handbüchern in `docs/user_manual/` sowie bei Berechtigungen `docs/PERMISSIONS.md`) im selben Arbeitsschritt aktualisiert werden.
 - **Konzeptions- & Roadmap-Pflicht:** Jedes neue Feature MUSS vor Implementierungsbeginn anhand der Vorlage `docs/features/_template.md` unter `docs/features/XXX-feature-name.md` spezifiziert und in `docs/roadmap.md` registriert werden (nach Fertigstellung als `✅ Abgeschlossen`).
 - Führe vor Beendigung der Arbeit stets `php bin/verify_docs.php` aus. Der Task ist erst abgeschlossen, wenn alle Checks bestanden sind.
 

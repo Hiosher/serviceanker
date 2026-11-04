@@ -243,6 +243,39 @@ final class DocumentationIntegrityTest
                 $this->assertions++;
             }
         }
+
+        // Modulare Rollen-Handbücher in docs/user_manual/ prüfen
+        $subManuals = [
+            'docs/user_manual/01_requester_guide.md',
+            'docs/user_manual/02_agent_guide.md',
+            'docs/user_manual/03_approver_guide.md',
+            'docs/user_manual/04_itil_specialist_guide.md',
+        ];
+        $allSubManualsContent = '';
+        foreach ($subManuals as $subManual) {
+            $subPath = $this->rootDir . '/' . $subManual;
+            if (!file_exists($subPath)) {
+                throw new RuntimeException("Modulares Benutzer-Handbuch '$subManual' existiert nicht.");
+            }
+            $this->assertions++;
+            $subSize = filesize($subPath);
+            if ($subSize === false || $subSize < 2000) {
+                throw new RuntimeException("Modulares Benutzer-Handbuch '$subManual' ist zu klein (< 2 KB).");
+            }
+            $this->assertions++;
+            $allSubManualsContent .= "\n" . (string) file_get_contents($subPath);
+        }
+
+        // Sicherstellen, dass jeder Fach-Controller auch in den Rollen-Handbüchern abgedeckt ist
+        if ($coreControllers !== false) {
+            foreach ($coreControllers as $file) {
+                $class = basename($file, '.php');
+                if (!str_contains($allSubManualsContent, $class)) {
+                    throw new RuntimeException("Fach-Controller '$class' ist nicht in den modularen Rollen-Handbüchern (docs/user_manual/) dokumentiert.");
+                }
+                $this->assertions++;
+            }
+        }
     }
 
     private function testRoadmapExistsAndCoversAllFeatureDocuments(): void

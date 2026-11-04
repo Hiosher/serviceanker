@@ -159,7 +159,7 @@ if (!file_exists($adminDocPath)) {
     }
 }
 
-// 7. Prüfe Benutzer-Handbuch (docs/USER_MANUAL.md) & Fach-Controller
+// 7. Prüfe Benutzer-Handbuch (docs/USER_MANUAL.md), modulare Handbücher (docs/user_manual/) & Fach-Controller
 if (!file_exists($userDocPath)) {
     $errors[] = "docs/USER_MANUAL.md wurde nicht gefunden!";
 } else {
@@ -177,10 +177,43 @@ if (!file_exists($userDocPath)) {
                 }
             }
         }
+
+        // Modulare Rollen-Handbücher prüfen
+        $requiredSubManuals = [
+            'docs/user_manual/01_requester_guide.md' => 'Leitfaden für Endanwender (Self-Service)',
+            'docs/user_manual/02_agent_guide.md' => 'Handbuch für Bearbeiter & Support-Teams',
+            'docs/user_manual/03_approver_guide.md' => 'Leitfaden für Freigabeberechtigte & Manager',
+            'docs/user_manual/04_itil_specialist_guide.md' => 'Handbuch für ITIL-Spezialisten & Revisoren',
+        ];
+        $missingSubManuals = [];
+        $allSubManualsContent = '';
+        foreach ($requiredSubManuals as $relSubPath => $desc) {
+            $subPath = $rootDir . '/' . $relSubPath;
+            if (!file_exists($subPath) || (filesize($subPath) ?: 0) < 2000) {
+                $missingSubManuals[] = "$relSubPath ($desc)";
+            } else {
+                $allSubManualsContent .= "\n" . (string) file_get_contents($subPath);
+            }
+        }
+
+        $missingInSubManuals = [];
+        if ($coreControllers !== false) {
+            foreach ($coreControllers as $ctrlFile) {
+                $ctrlName = basename($ctrlFile, '.php');
+                if (strpos($allSubManualsContent, $ctrlName) === false) {
+                    $missingInSubManuals[] = $ctrlName;
+                }
+            }
+        }
+
         if (!empty($missingCoreControllers)) {
             $errors[] = "Fehlende Dokumentation in docs/USER_MANUAL.md für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingCoreControllers);
+        } elseif (!empty($missingSubManuals)) {
+            $errors[] = "Fehlende oder unvollständige modulare Benutzer-Handbücher in docs/user_manual/:\n  - " . implode("\n  - ", $missingSubManuals);
+        } elseif (!empty($missingInSubManuals)) {
+            $errors[] = "Fehlende Dokumentation in den modularen Rollen-Handbüchern (docs/user_manual/*.md) für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingInSubManuals);
         } else {
-            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes) und alle " . count($coreControllers ?: []) . " Fach-Controller sind dokumentiert." . PHP_EOL;
+            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes), 4 modulare Rollen-Handbücher verifiziert und alle " . count($coreControllers ?: []) . " Fach-Controller sind vollständig in Gesamtreferenz & Rollen-Handbüchern dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }

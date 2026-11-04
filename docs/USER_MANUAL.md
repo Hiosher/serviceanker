@@ -1,12 +1,25 @@
-# ServiceAnker – Benutzer-Handbuch
+# ServiceAnker – Benutzer-Handbuch (Gesamtreferenz & Modul-Übersicht)
 
 > **Version:** 1.0 Enterprise Edition  
 > **Zielgruppe:** Endanwender (Requester), Support-Mitarbeiter (Agents), Teamleiter (Teamleads), Freigabeberechtigte (Approver / CAB) & Auditoren (Revisoren)  
-> **Gültigkeitsbereich:** Bedienung aller Fachfunktionen der ServiceAnker Web-Oberfläche
+> **Gültigkeitsbereich:** Bedienung aller Fachfunktionen der ServiceAnker Web-Oberfläche sowie modulare Rollen-Leitfäden
 
 ---
 
-## Inhaltsverzeichnis
+## Modulare Rollen-Handbücher (Zielgruppen-Leitfäden)
+
+Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die ServiceAnker-Benutzerdokumentation zusätzlich in vier spezialisierte Rollen-Handbücher unterteilt:
+
+| Leitfaden | Zielgruppe & Fachbereich | Kerninhalte | Direkter Link |
+| :--- | :--- | :--- | :--- |
+| **01. Leitfaden für Endanwender (Self-Service)** | Melder, Kunden, Mitarbeiter | Störung melden, Servicekatalog/Bestellungen, Tickets verfolgen, KB & Feedback | [`docs/user_manual/01_requester_guide.md`](user_manual/01_requester_guide.md) |
+| **02. Handbuch für Bearbeiter & Support-Teams** | Service Desk, 1st/2nd Level Agents, Teamleads | Queues, ITIL-Statusmatrix, SLAs, Notizen/E-Mail, Subtasks, Makros & KI-Assistenz | [`docs/user_manual/02_agent_guide.md`](user_manual/02_agent_guide.md) |
+| **03. Leitfaden für Freigabeberechtigte & Manager** | Vorgesetzte, Budgetverantwortliche, CAB-Mitglieder | Antragsgenehmigungen, CAB-Votings, IRM-Rezertifizierung & Stellvertreter | [`docs/user_manual/03_approver_guide.md`](user_manual/03_approver_guide.md) |
+| **04. Handbuch für ITIL-Spezialisten & Revisoren** | Change/Problem Manager, Incident Commander, CMDB, SAM, Auditoren | ECM (RFCs), War-Room (MIM), Problem/KEDB, CMDB, SAM-Lizenzen, Revisions-Logs | [`docs/user_manual/04_itil_specialist_guide.md`](user_manual/04_itil_specialist_guide.md) |
+
+---
+
+## Inhaltsverzeichnis (Gesamtreferenz)
 
 1. [Erste Schritte & Navigation](#1-erste-schritte--navigation)
    - 1.1 [Anmeldung & Abmeldung](#11-anmeldung--abmeldung)
@@ -216,6 +229,8 @@ Um über alle Browser und Betriebssysteme hinweg ein einheitliches, ruhiges und 
 
 ## 2. Für Endanwender & Kunden (Requester)
 
+> 💡 **Eigenständiger Leitfaden:** Ein kompakter, fokussierter Leitfaden speziell für Melder und Endanwender steht unter [`docs/user_manual/01_requester_guide.md`](user_manual/01_requester_guide.md) zur Verfügung.
+
 ### 2.0 Universelle Auftrags- & Antragsverwaltung (`/orders`)
 Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert ist (z. B. bei reinem IRM-Betrieb), tritt an die Stelle des Menüpunkts **Tickets** der schlanke Bereich **Aufträge** (`/orders`):
 * **Meine Aufträge & Rechte:** Vollständige Übersicht aller beantragten und zugewiesenen Berechtigungen, Herkunft (Sollkonzept vs. Direktantrag) und Bearbeitungsstatus.
@@ -307,6 +322,8 @@ Unter **IRM → Zugriffsantrag** (`/irm/access-requests`):
 ---
 
 ## 3. Für Bearbeiter & Support-Teams (Agents & Teamleads)
+
+> 💡 **Eigenständiges Handbuch:** Ein detailliertes Praxishandbuch speziell für Service-Desk-Bearbeiter und Teamleiter steht unter [`docs/user_manual/02_agent_guide.md`](user_manual/02_agent_guide.md) zur Verfügung.
 
 ### 3.1 Ticket-Warteschlangen, Aktivitätstracking & Ergonomie der Ticket-Übersicht
 In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transparenz über aktuelle Aktivitäten und ausstehende Rückmeldungen:
@@ -528,6 +545,8 @@ ServiceAnker stellt Bearbeitern fünf spezialisierte KI-Assistenten zur Verfügu
 
 ## 4. Für Freigabeberechtigte & Manager (Approver / CAB)
 
+> 💡 **Eigenständiger Leitfaden:** Ein kompakter Leitfaden speziell für Freigabeberechtigte, Budgetverantwortliche und CAB-Mitglieder steht unter [`docs/user_manual/03_approver_guide.md`](user_manual/03_approver_guide.md) zur Verfügung.
+
 ### 4.1 Genehmigung von Serviceanfragen
 Als Kostenstellenverantwortlicher oder Vorgesetzter erhalten Sie Genehmigungsanträge:
 * **E-Mail-Benachrichtigung:** Sie erhalten eine E-Mail mit Details zum Antragsteller, der angeforderten Leistung und den Kosten.
@@ -561,6 +580,8 @@ Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die System
 ---
 
 ## 5. Enterprise Change Management (ECM)
+
+> 💡 **Eigenständiges Handbuch:** Ein umfassendes Handbuch für alle ITIL-Spezialdisziplinen (ECM, MIM, Problem Management, CMDB, SAM & Audit) steht unter [`docs/user_manual/04_itil_specialist_guide.md`](user_manual/04_itil_specialist_guide.md) zur Verfügung.
 
 ### 5.1 Änderungsantrag erstellen (RFC)
 Klicken Sie auf **Changes → Change erstellen** (`/changes/create`):
