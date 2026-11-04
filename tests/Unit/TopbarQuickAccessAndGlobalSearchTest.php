@@ -482,11 +482,20 @@ final class TopbarQuickAccessAndGlobalSearchTest
     private function createMockPdo(): PDO
     {
         return new class extends PDO {
+            private bool $inTx = false;
             public function __construct() {}
-            public function beginTransaction(): bool { return true; }
-            public function commit(): bool { return true; }
-            public function rollBack(): bool { return true; }
-            public function inTransaction(): bool { return false; }
+            public function beginTransaction(): bool { $this->inTx = true; return true; }
+            public function commit(): bool {
+                if (!$this->inTx) throw new \PDOException('There is no active transaction');
+                $this->inTx = false;
+                return true;
+            }
+            public function rollBack(): bool {
+                if (!$this->inTx) throw new \PDOException('There is no active transaction');
+                $this->inTx = false;
+                return true;
+            }
+            public function inTransaction(): bool { return $this->inTx; }
         };
     }
 }

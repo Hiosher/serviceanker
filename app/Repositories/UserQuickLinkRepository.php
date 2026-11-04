@@ -99,8 +99,6 @@ class UserQuickLinkRepository
 
     public function create(QuickLinkCreateDto $dto): UserQuickLink
     {
-        $this->ensureTableExists();
-
         $stmt = $this->pdo->prepare("
             INSERT INTO user_quick_links (user_id, title, url, icon, sort_order, created_at, updated_at)
             VALUES (:user_id, :title, :url, :icon, :sort_order, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
@@ -188,6 +186,10 @@ class UserQuickLinkRepository
 
     private function ensureTableExists(): void
     {
+        if ($this->pdo->inTransaction()) {
+            return;
+        }
+
         try {
             $this->pdo->exec("
                 CREATE TABLE IF NOT EXISTS user_quick_links (

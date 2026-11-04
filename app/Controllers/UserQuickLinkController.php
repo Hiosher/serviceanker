@@ -55,7 +55,7 @@ final readonly class UserQuickLinkController
             $link = $this->quickLinkService->createQuickLink($dto, $userId);
             Response::jsonSuccess([
                 'quick_link' => $link->toArray(),
-            ], 'Schnellzugriff erfolgreich hinzugefügt.', 201);
+            ], 201);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
@@ -90,7 +90,7 @@ final readonly class UserQuickLinkController
             $updated = $this->quickLinkService->updateQuickLink($dto, $userId);
             Response::jsonSuccess([
                 'quick_link' => $updated->toArray(),
-            ], 'Schnellzugriff erfolgreich aktualisiert.');
+            ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
@@ -115,7 +115,7 @@ final readonly class UserQuickLinkController
                 return;
             }
 
-            Response::jsonSuccess(null, 'Schnellzugriff erfolgreich entfernt.');
+            Response::jsonSuccess([]);
         } catch (Throwable $e) {
             Response::jsonError('Fehler beim Entfernen: ' . $e->getMessage(), 500);
         }
@@ -139,7 +139,7 @@ final readonly class UserQuickLinkController
 
         try {
             $this->quickLinkService->reorderQuickLinks($userId, $intIds, $userId);
-            Response::jsonSuccess(null, 'Reihenfolge erfolgreich aktualisiert.');
+            Response::jsonSuccess([]);
         } catch (Throwable $e) {
             Response::jsonError('Fehler beim Aktualisieren der Reihenfolge: ' . $e->getMessage(), 500);
         }
