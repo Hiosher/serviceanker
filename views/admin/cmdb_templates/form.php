@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var \App\Enums\CiType $ciType
  * @var \App\Models\CmdbTypeTemplate $template
  * @var list<\App\Enums\CustomFieldType> $customFieldTypes

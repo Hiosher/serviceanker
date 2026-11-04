@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var \App\Models\ConfigurationItem $ci
  * @var list<\App\Models\CiRelationship> $relationships
  * @var list<\App\Models\ConfigurationItem> $allCis

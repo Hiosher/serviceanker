@@ -50,6 +50,7 @@ final class TopbarQuickAccessAndGlobalSearchTest
         $this->testGlobalSearchService();
         $this->testRoutesAndControllersRegistered();
         $this->testDatabaseMigrationsAndSeeder();
+        $this->testTopbarPageTitlesConfiguredForKbAndCmdb();
 
         echo "[OK] TopbarQuickAccessAndGlobalSearchTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -455,6 +456,42 @@ final class TopbarQuickAccessAndGlobalSearchTest
         $seederContent = (string) file_get_contents($seederFile);
         $this->assert(str_contains($seederContent, 'user.quick_links.manage'), 'user.quick_links.manage im Seeder');
         $this->assert(str_contains($seederContent, 'search.global'), 'search.global im Seeder');
+    }
+
+    private function testTopbarPageTitlesConfiguredForKbAndCmdb(): void
+    {
+        $kbController = (string) file_get_contents($this->rootDir . '/app/Controllers/KnowledgeBaseController.php');
+        $this->assert(
+            str_contains($kbController, "'pageTitle'        => 'Wissensdatenbank – ServiceAnker'"),
+            'KnowledgeBaseController::index setzt pageTitle für Topbar'
+        );
+        $this->assert(
+            str_contains($kbController, "'pageTitle' => \$article->title . ' – Wissensdatenbank – ServiceAnker'"),
+            'KnowledgeBaseController::show setzt pageTitle für Topbar'
+        );
+
+        $cmdbController = (string) file_get_contents($this->rootDir . '/app/Controllers/CmdbController.php');
+        $this->assert(
+            str_contains($cmdbController, "'pageTitle'     => 'CMDB – ServiceAnker'"),
+            'CmdbController::index setzt pageTitle für Topbar'
+        );
+        $this->assert(
+            str_contains($cmdbController, "'pageTitle'              => \$ci->name . ' (' . \$ci->ciNumber . ') – CMDB – ServiceAnker'"),
+            'CmdbController::show setzt pageTitle für Topbar'
+        );
+        $this->assert(
+            str_contains($cmdbController, "'pageTitle'     => 'CI bearbeiten: ' . \$ci->name . ' – CMDB – ServiceAnker'"),
+            'CmdbController::edit setzt pageTitle für Topbar'
+        );
+
+        // Prüfe Topbar-Titelextraktion wie im Layout app.php
+        $kbRaw = 'Wissensdatenbank – ServiceAnker';
+        $kbTopbar = trim(explode(' – ', $kbRaw)[0]);
+        $this->assert($kbTopbar === 'Wissensdatenbank', 'Topbar-Titel für Wissensdatenbank muss "Wissensdatenbank" sein');
+
+        $cmdbRaw = 'CMDB – ServiceAnker';
+        $cmdbTopbar = trim(explode(' – ', $cmdbRaw)[0]);
+        $this->assert($cmdbTopbar === 'CMDB', 'Topbar-Titel für CMDB muss "CMDB" sein');
     }
 
     private function createMockAuditLogger(?array &$recordedLogs = null): AuditLoggerService

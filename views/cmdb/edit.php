@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var \App\Models\ConfigurationItem $ci
  * @var list<\App\Enums\CiType> $ciTypes
  * @var list<\App\Enums\CiStatus> $ciStatuses

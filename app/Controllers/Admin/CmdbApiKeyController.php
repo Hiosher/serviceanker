@@ -25,8 +25,9 @@ final readonly class CmdbApiKeyController
         $keys = $this->discoveryService->getAllApiKeys();
 
         View::render('admin/cmdb_api_keys', [
-            'keys'    => $keys,
-            'ciTypes' => CiType::cases(),
+            'pageTitle' => 'CMDB API-Schlüssel – ServiceAnker',
+            'keys'      => $keys,
+            'ciTypes'   => CiType::cases(),
         ]);
     }
 

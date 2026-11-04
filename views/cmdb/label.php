@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var \App\Models\ConfigurationItem $ci
  * @var string $labelSvg
  * @var string $scanUrl

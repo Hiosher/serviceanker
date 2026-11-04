@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var list<\App\Models\KbArticle> $articles
  * @var string $selectedCategory
  * @var string $search

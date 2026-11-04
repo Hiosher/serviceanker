@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var \App\Models\ConfigurationItem $ci
  * @var list<array<string, mixed>> $recentTickets
  * @var list<\App\Enums\CiStatus> $ciStatuses

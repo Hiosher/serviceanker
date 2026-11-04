@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var list<\App\Models\ConfigurationItem> $cis
  * @var string $selectedType
  * @var string $selectedStatus

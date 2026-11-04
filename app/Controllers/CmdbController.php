@@ -53,6 +53,7 @@ final readonly class CmdbController
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/index', [
+            'pageTitle'     => 'CMDB – ServiceAnker',
             'cis'           => $cis,
             'selectedType'  => $typeRaw,
             'selectedStatus'=> $statusRaw,
@@ -97,6 +98,7 @@ final readonly class CmdbController
         $disposal = $dispService->getDisposalForCi($id);
 
         View::render('cmdb/show', [
+            'pageTitle'              => $ci->name . ' (' . $ci->ciNumber . ') – CMDB – ServiceAnker',
             'ci'                     => $ci,
             'relationships'          => $relationships,
             'allCis'                 => $allCis,
@@ -162,6 +164,7 @@ final readonly class CmdbController
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/edit', [
+            'pageTitle'     => 'CI bearbeiten: ' . $ci->name . ' – CMDB – ServiceAnker',
             'ci'            => $ci,
             'ciTypes'       => CiType::cases(),
             'ciStatuses'    => CiStatus::cases(),
@@ -389,6 +392,7 @@ final readonly class CmdbController
         }
 
         View::render('cmdb/label', [
+            'pageTitle'  => 'Asset-Etikett: ' . $ci->name . ' – CMDB – ServiceAnker',
             'ci'         => $ci,
             'labelSvg'   => $labelSvg,
             'scanUrl'    => $scanUrl,
@@ -414,6 +418,7 @@ final readonly class CmdbController
         $recentTickets = $this->cmdbService->getRecentTicketsForCi($ci->id, 10);
 
         View::render('cmdb/mobile_scan', [
+            'pageTitle'     => 'Asset-Scan: ' . $ci->name . ' – CMDB – ServiceAnker',
             'ci'            => $ci,
             'recentTickets' => $recentTickets,
             'ciStatuses'    => CiStatus::cases(),

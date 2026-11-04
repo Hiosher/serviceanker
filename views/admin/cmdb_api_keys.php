@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var list<\App\Models\CmdbApiKey> $keys
  * @var list<\App\Enums\CiType> $ciTypes
  */

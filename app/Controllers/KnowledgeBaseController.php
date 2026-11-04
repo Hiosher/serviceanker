@@ -38,6 +38,7 @@ final readonly class KnowledgeBaseController
         }
 
         View::render('kb/index', [
+            'pageTitle'        => 'Wissensdatenbank – ServiceAnker',
             'articles'        => $articles,
             'selectedCategory'=> $category,
             'search'          => $search,
@@ -67,7 +68,8 @@ final readonly class KnowledgeBaseController
         }
 
         View::render('kb/show', [
-            'article' => $article,
+            'pageTitle' => $article->title . ' – Wissensdatenbank – ServiceAnker',
+            'article'   => $article,
         ]);
     }
 

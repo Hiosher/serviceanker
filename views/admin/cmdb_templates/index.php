@@ -1,5 +1,6 @@
 <?php
 /**
+ * @var string|null $pageTitle
  * @var array<string, \App\Models\CmdbTypeTemplate> $templates
  * @var list<\App\Enums\CiType> $ciTypes
  */

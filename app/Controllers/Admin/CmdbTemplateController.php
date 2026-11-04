@@ -25,6 +25,7 @@ final readonly class CmdbTemplateController
         $templates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('admin/cmdb_templates/index', [
+            'pageTitle' => 'CMDB-Vorlagen – ServiceAnker',
             'templates' => $templates,
             'ciTypes'   => CiType::cases(),
         ]);
@@ -46,6 +47,7 @@ final readonly class CmdbTemplateController
         );
 
         View::render('admin/cmdb_templates/form', [
+            'pageTitle'        => 'CMDB-Vorlage: ' . $ciType->label() . ' – ServiceAnker',
             'ciType'           => $ciType,
             'template'         => $template,
             'customFieldTypes' => [
