@@ -449,7 +449,9 @@ Unter **Administration → Ticket-Vorlagen** (`/admin/templates`) erstellen und 
 
 ### 5.2 Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung
 Im Servicekatalog können für spezifische Anfragen (z. B. *„Neuer Arbeitsplatz“*, *„Software-Lizenz anfordern“*) strukturierte Formulare definiert werden:
-* **Feldtypen:** Textzeile, Textbereich, Dropdown-Auswahl, Kontrollkästchen, Datumsfeld, Datei-Upload.
+* **Feldtypen:** Textzeile, Textbereich, Dropdown-Auswahl, Kontrollkästchen, Datumsfeld, Datei-Upload, CMDB-CI-Auswahl und abgeleitete Attribute.
+* **Einheitlicher Formular- & Workflow-Builder:** Zusatzfelder und Workflowschritte besitzen eine harmonisierte Feldstruktur (*Bezeichnung*, *Schlüssel (Key)*, *Typ*). Bei Eingabe der Bezeichnung wird der technische Schlüssel automatisch vorgeschlagen.
+* **Bedingte Sichtbarkeit & Workflow-Abhängigkeiten:** Bei Zusatzfeldern (`depends_on`) sowie bei Workflowschritten (Bedingte Ausführung) können Abhängigkeiten komfortabel über ein Dropdown der bereits definierten Zusatzfelder gewählt werden.
 * **Pflichtfelder & Validierung:** Die Felddefinitionen werden als JSON-Schema hinterlegt. Beim Absenden prüft der [`ServiceCatalogValidator`](../app/Services/ServiceCatalogValidator.php) die Eingaben serverseitig gegen das Schema.
 
 ### 5.3 CMDB CI-Typ-Vorlagen & Attributdefinitionen

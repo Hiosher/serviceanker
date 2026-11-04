@@ -410,16 +410,16 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
 
         <div class="grid-two-col">
             <div class="form-group mb-sm">
-                <label>Schlüssel (nur a-z, 0-9, _) *</label>
-                <input type="text" class="form-control form-control-sm field-key" required
-                       placeholder="z.B. cost_center oder laptop_model"
-                       pattern="^[a-z0-9_]{2,50}$">
-            </div>
-
-            <div class="form-group mb-sm">
                 <label>Bezeichnung *</label>
                 <input type="text" class="form-control form-control-sm field-label" required
                        placeholder="z.B. Kostenstelle oder Modell-Auswahl">
+            </div>
+
+            <div class="form-group mb-sm">
+                <label>Schlüssel (Key) *</label>
+                <input type="text" class="form-control form-control-sm field-key" required
+                       placeholder="z.B. cost_center oder laptop_model"
+                       pattern="^[a-z0-9_]{2,50}$">
             </div>
         </div>
 
@@ -488,12 +488,14 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
         <div style="border-top:1px dashed #e2e8f0;margin-top:0.75rem;padding-top:0.5rem;">
             <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
                 <input type="checkbox" class="field-depends-enabled" value="1">
-                <span>Bedingte Sichtbarkeit (depends_on)</span>
+                <span>Bedingte Sichtbarkeit (Abhängigkeit von anderem Zusatzfeld)</span>
             </label>
             <div class="field-depends-group grid-two-col mt-xs" style="display:none;background:#f8fafc;padding:0.5rem;border-radius:4px;gap:0.5rem;">
                 <div class="form-group mb-0">
-                    <label style="font-size:0.78rem;">Abhängig von Feld (Key)</label>
-                    <input type="text" class="form-control form-control-sm field-depends-field" placeholder="z.B. hardware_type">
+                    <label style="font-size:0.78rem;">Abhängig von Zusatzfeld</label>
+                    <select class="form-control form-control-sm field-depends-field">
+                        <option value="">– Zusatzfeld auswählen –</option>
+                    </select>
                 </div>
                 <div class="form-group mb-0">
                     <label style="font-size:0.78rem;">Operator</label>
@@ -537,7 +539,18 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
 
         <div class="grid-two-col">
             <div class="form-group mb-sm">
-                <label>Schritt-Typ *</label>
+                <label>Bezeichnung *</label>
+                <input type="text" class="form-control form-control-sm step-name" required placeholder="z.B. Fachbereichsgenehmigung oder Hardware-Bereitstellung">
+            </div>
+            <div class="form-group mb-sm">
+                <label>Schlüssel (Key) *</label>
+                <input type="text" class="form-control form-control-sm step-key" required placeholder="z.B. manager_approval" pattern="^[a-z0-9_]{2,50}$">
+            </div>
+        </div>
+
+        <div class="grid-two-col">
+            <div class="form-group mb-sm">
+                <label>Typ *</label>
                 <select class="form-control form-control-sm step-type">
                     <option value="approval">Genehmigung (Approval)</option>
                     <option value="sub_request">Unterauftrag (Child-Ticket)</option>
@@ -545,15 +558,12 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
                     <option value="webhook">Automatisierte Aktion (Webhook)</option>
                 </select>
             </div>
-            <div class="form-group mb-sm">
-                <label>Technischer Key (Schritt-ID) *</label>
-                <input type="text" class="form-control form-control-sm step-key" required placeholder="z.B. manager_approval">
+            <div class="form-group mb-sm" style="display:flex;align-items:flex-end;padding-bottom:0.35rem;">
+                <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;margin-bottom:0;">
+                    <input type="checkbox" class="step-visible-requester" value="1" checked>
+                    <span>Für Ticket-Ersteller (Melder) sichtbar (Transparenz)</span>
+                </label>
             </div>
-        </div>
-
-        <div class="form-group mb-sm">
-            <label>Bezeichnung des Schritts *</label>
-            <input type="text" class="form-control form-control-sm step-name" required placeholder="z.B. Fachbereichsgenehmigung oder Hardware-Bereitstellung">
         </div>
 
         <!-- 1. Konfiguration für Genehmigungen (approval) -->
@@ -689,24 +699,18 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             </div>
         </div>
 
-        <!-- Sichtbarkeit für Ticket-Ersteller -->
-        <div class="mb-sm">
-            <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
-                <input type="checkbox" class="step-visible-requester" value="1" checked>
-                <span>Für Ticket-Ersteller (Melder) sichtbar (Transparenz)</span>
-            </label>
-        </div>
-
         <!-- Bedingte Schrittausführung -->
         <div style="border-top:1px dashed #e2e8f0;padding-top:0.5rem;">
             <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
                 <input type="checkbox" class="step-cond-enabled" value="1">
-                <span>Schritt nur bei bestimmter Formularbedingung ausführen</span>
+                <span>Bedingte Ausführung (Abhängigkeit von Zusatzfeld)</span>
             </label>
             <div class="step-cond-group grid-two-col mt-xs" style="display:none;background:#f8fafc;padding:0.5rem;border-radius:4px;gap:0.5rem;">
                 <div class="form-group mb-0">
-                    <label style="font-size:0.78rem;">Feldname (Key)</label>
-                    <input type="text" class="form-control form-control-sm step-cond-field" placeholder="z.B. software_category">
+                    <label style="font-size:0.78rem;">Abhängig von Zusatzfeld</label>
+                    <select class="form-control form-control-sm step-cond-field">
+                        <option value="">– Zusatzfeld auswählen –</option>
+                    </select>
                 </div>
                 <div class="form-group mb-0">
                     <label style="font-size:0.78rem;">Operator</label>
@@ -714,7 +718,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
                         <option value="equals">Gleich (=)</option>
                         <option value="not_equals">Ungleich (!=)</option>
                         <option value="is_not_empty">Nicht leer</option>
-                        <option value="in">Enthalten in</option>
+                        <option value="in">Enthalten in Liste</option>
                     </select>
                 </div>
                 <div class="form-group mb-0" style="grid-column:1 / -1;">
@@ -816,6 +820,72 @@ const container = document.getElementById('fields-container');
 const template = document.getElementById('field-row-template');
 const notice = document.getElementById('no-fields-notice');
 
+function populateCustomFieldSelect(selectElem, excludeKey, selectedValue) {
+    if (!selectElem) return;
+    const currentVal = selectedValue !== undefined && selectedValue !== null ? String(selectedValue) : String(selectElem.value || '');
+    selectElem.innerHTML = '';
+
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = '';
+    defaultOpt.textContent = fields.length === 0 ? '– Keine Zusatzfelder vorhanden –' : '– Zusatzfeld auswählen –';
+    selectElem.appendChild(defaultOpt);
+
+    let foundSelected = false;
+    fields.forEach(f => {
+        const key = f.key || f.name;
+        if (!key) return;
+        if (excludeKey && (key === excludeKey || f.key === excludeKey || f.name === excludeKey)) {
+            return;
+        }
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `${f.label || key} (${key})`;
+        if (key === currentVal) {
+            opt.selected = true;
+            foundSelected = true;
+        }
+        selectElem.appendChild(opt);
+    });
+
+    if (currentVal && currentVal !== '' && !foundSelected) {
+        const customOpt = document.createElement('option');
+        customOpt.value = currentVal;
+        customOpt.textContent = `${currentVal} (benutzerdefiniert)`;
+        customOpt.selected = true;
+        selectElem.appendChild(customOpt);
+    }
+}
+
+function updateAllDependencyDropdowns() {
+    // 1. Zusatzfelder-Abhängigkeiten aktualisieren
+    if (container) {
+        const fieldRows = container.querySelectorAll('.field-row');
+        fieldRows.forEach((r, idx) => {
+            const field = fields[idx];
+            if (!field) return;
+            const sel = r.querySelector('.field-depends-field');
+            if (sel) {
+                const currentSelected = (field.depends_on && field.depends_on.field !== undefined) ? field.depends_on.field : sel.value;
+                populateCustomFieldSelect(sel, field.key || field.name, currentSelected);
+            }
+        });
+    }
+
+    // 2. Workflowschritte-Bedingungen aktualisieren
+    if (wfContainer) {
+        const stepRows = wfContainer.querySelectorAll('.step-row');
+        stepRows.forEach((r, idx) => {
+            const step = workflowSteps[idx];
+            if (!step) return;
+            const sel = r.querySelector('.step-cond-field');
+            if (sel) {
+                const currentSelected = (step.condition && step.condition.field !== undefined) ? step.condition.field : sel.value;
+                populateCustomFieldSelect(sel, null, currentSelected);
+            }
+        });
+    }
+}
+
 function renderFields() {
     container.innerHTML = '';
     if (fields.length === 0) {
@@ -868,14 +938,17 @@ function renderFields() {
         // Depends on
         const dependsCheck = row.querySelector('.field-depends-enabled');
         const dependsGroup = row.querySelector('.field-depends-group');
-        const dependsFieldInput = row.querySelector('.field-depends-field');
+        const dependsFieldSelect = row.querySelector('.field-depends-field');
         const dependsOpSelect = row.querySelector('.field-depends-operator');
         const dependsValInput = row.querySelector('.field-depends-value');
+
+        const savedDependsField = (field.depends_on && typeof field.depends_on === 'object') ? (field.depends_on.field || '') : '';
+        populateCustomFieldSelect(dependsFieldSelect, field.key || field.name, savedDependsField);
 
         if (field.depends_on && typeof field.depends_on === 'object') {
             dependsCheck.checked = true;
             dependsGroup.style.display = 'grid';
-            dependsFieldInput.value = field.depends_on.field || '';
+            dependsFieldSelect.value = savedDependsField;
             dependsOpSelect.value = field.depends_on.operator || 'equals';
             dependsValInput.value = field.depends_on.value !== undefined ? (Array.isArray(field.depends_on.value) ? field.depends_on.value.join(', ') : field.depends_on.value) : '';
         }
@@ -884,7 +957,7 @@ function renderFields() {
             if (dependsCheck.checked) {
                 dependsGroup.style.display = 'grid';
                 field.depends_on = {
-                    field: dependsFieldInput.value.trim(),
+                    field: dependsFieldSelect.value.trim(),
                     operator: dependsOpSelect.value,
                     value: dependsValInput.value
                 };
@@ -895,17 +968,32 @@ function renderFields() {
         }
 
         dependsCheck.addEventListener('change', updateFieldDepends);
-        dependsFieldInput.addEventListener('input', updateFieldDepends);
+        dependsFieldSelect.addEventListener('change', updateFieldDepends);
         dependsOpSelect.addEventListener('change', updateFieldDepends);
         dependsValInput.addEventListener('input', updateFieldDepends);
 
         // Event-Bindings
-        row.querySelector('.field-key').addEventListener('input', (e) => {
-            field.key = e.target.value;
-            field.name = e.target.value;
-        });
         row.querySelector('.field-label').addEventListener('input', (e) => {
             field.label = e.target.value;
+            const keyInput = row.querySelector('.field-key');
+            if (!field._customKey && (field.key === '' || field.key.startsWith('field_'))) {
+                const slug = e.target.value.toLowerCase()
+                    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+                    .replace(/[^a-z0-9_]+/g, '_')
+                    .replace(/^_+|_+$/g, '');
+                if (slug) {
+                    field.key = slug;
+                    field.name = slug;
+                    keyInput.value = slug;
+                }
+            }
+            updateAllDependencyDropdowns();
+        });
+        row.querySelector('.field-key').addEventListener('input', (e) => {
+            field._customKey = true;
+            field.key = e.target.value;
+            field.name = e.target.value;
+            updateAllDependencyDropdowns();
         });
         row.querySelector('.field-type').addEventListener('change', (e) => {
             field.type = e.target.value;
@@ -936,6 +1024,7 @@ function renderFields() {
         row.querySelector('.delete-field-btn').addEventListener('click', () => {
             fields.splice(index, 1);
             renderFields();
+            updateAllDependencyDropdowns();
         });
 
         container.appendChild(clone);
@@ -943,10 +1032,11 @@ function renderFields() {
 }
 
 function addFieldRow() {
+    const nextNum = fields.length + 1;
     fields.push({
-        key: 'field_' + (fields.length + 1),
-        name: 'field_' + (fields.length + 1),
-        label: 'Neues Zusatzfeld ' + (fields.length + 1),
+        key: 'field_' + nextNum,
+        name: 'field_' + nextNum,
+        label: 'Zusatzfeld ' + nextNum,
         type: 'text',
         required: false,
         placeholder: '',
@@ -958,6 +1048,7 @@ function addFieldRow() {
         read_only: false
     });
     renderFields();
+    updateAllDependencyDropdowns();
 }
 
 function onFieldTypeChange(selectElem) {
@@ -1121,27 +1212,62 @@ function renderWorkflowSteps() {
         // Bedingung
         const condEnabled = row.querySelector('.step-cond-enabled');
         const condGroup = row.querySelector('.step-cond-group');
-        const condField = row.querySelector('.step-cond-field');
+        const condFieldSelect = row.querySelector('.step-cond-field');
         const condOp = row.querySelector('.step-cond-operator');
         const condVal = row.querySelector('.step-cond-value');
+
+        const savedCondField = (step.condition && typeof step.condition === 'object') ? (step.condition.field || '') : '';
+        populateCustomFieldSelect(condFieldSelect, null, savedCondField);
 
         if (step.condition && typeof step.condition === 'object') {
             condEnabled.checked = true;
             condGroup.style.display = 'grid';
-            condField.value = step.condition.field || '';
+            condFieldSelect.value = savedCondField;
             condOp.value = step.condition.operator || 'equals';
             condVal.value = step.condition.value !== undefined ? step.condition.value : '';
         }
 
+        function updateCondition() {
+            if (condEnabled.checked) {
+                condGroup.style.display = 'grid';
+                step.condition = {
+                    field: condFieldSelect.value.trim(),
+                    operator: condOp.value,
+                    value: condVal.value
+                };
+            } else {
+                condGroup.style.display = 'none';
+                step.condition = null;
+            }
+        }
+        condEnabled.addEventListener('change', updateCondition);
+        condFieldSelect.addEventListener('change', updateCondition);
+        condOp.addEventListener('change', updateCondition);
+        condVal.addEventListener('input', updateCondition);
+
         // Event-Listeners
+        row.querySelector('.step-name').addEventListener('input', e => {
+            step.name = e.target.value;
+            const keyInput = row.querySelector('.step-key');
+            if (!step._customKey && (step.step_key === '' || step.step_key.startsWith('step_'))) {
+                const slug = e.target.value.toLowerCase()
+                    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+                    .replace(/[^a-z0-9_]+/g, '_')
+                    .replace(/^_+|_+$/g, '');
+                if (slug) {
+                    step.step_key = slug;
+                    keyInput.value = slug;
+                }
+            }
+        });
         row.querySelector('.step-key').addEventListener('input', e => {
+            step._customKey = true;
             step.step_key = e.target.value.trim();
         });
         row.querySelector('.step-type').addEventListener('change', e => {
             step.step_type = e.target.value;
             updateTypeConfig(e.target.value);
         });
-        row.querySelector('.step-name').addEventListener('input', e => { step.name = e.target.value; });
         row.querySelector('.step-visible-requester').addEventListener('change', e => {
             step.is_visible_to_requester = e.target.checked;
         });
@@ -1178,24 +1304,6 @@ function renderWorkflowSteps() {
         if (webhookEvent) {
             webhookEvent.addEventListener('input', e => { step.webhook_event = e.target.value; });
         }
-
-        function updateCondition() {
-            if (condEnabled.checked) {
-                condGroup.style.display = 'grid';
-                step.condition = {
-                    field: condField.value.trim(),
-                    operator: condOp.value,
-                    value: condVal.value
-                };
-            } else {
-                condGroup.style.display = 'none';
-                step.condition = null;
-            }
-        }
-        condEnabled.addEventListener('change', updateCondition);
-        condField.addEventListener('input', updateCondition);
-        condOp.addEventListener('change', updateCondition);
-        condVal.addEventListener('input', updateCondition);
 
         row.querySelector('.delete-step-btn').addEventListener('click', () => {
             workflowSteps.splice(index, 1);
@@ -1311,4 +1419,5 @@ onTemplateTypeChanged();
 renderFields();
 renderWorkflowSteps();
 renderSubtasks();
+updateAllDependencyDropdowns();
 </script>
