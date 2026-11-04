@@ -927,6 +927,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 038-modular-notification-preferences.md
 │   │   ├── 039-extended-approvals-positions-groups-deputies.md
 │   │   ├── 040-topbar-quick-access-and-global-search.md
+│   │   ├── 041-unified-modal-and-toast-system.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -954,6 +955,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── docs.js
 │   │       │   ├── forms.js
 │   │       │   ├── ldap.js
+│   │       │   ├── modal.js
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js

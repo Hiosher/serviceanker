@@ -499,7 +499,10 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.action-retry-queue').forEach(btn => {
         btn.addEventListener('click', async function() {
             const id = this.dataset.id;
-            if (!confirm('Möchten Sie diesen Queue-Eintrag #' + id + ' erneut senden?')) return;
+            const ok = window.ServiceAnker?.confirm
+                ? await window.ServiceAnker.confirm('Möchten Sie diesen Queue-Eintrag #' + id + ' erneut senden?', { title: 'Queue-Eintrag erneut senden', type: 'primary', confirmText: 'Erneut senden' })
+                : confirm('Möchten Sie diesen Queue-Eintrag #' + id + ' erneut senden?');
+            if (!ok) return;
             this.disabled = true;
 
             try {
@@ -526,7 +529,9 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.action-cancel-queue').forEach(btn => {
         btn.addEventListener('click', async function() {
             const id = this.dataset.id;
-            const reason = prompt('Begründung für die Stornierung (optional):', 'Manuell im Mail-Monitor abgebrochen');
+            const reason = window.ServiceAnker?.prompt
+                ? await window.ServiceAnker.prompt('Begründung für die Stornierung (optional):', 'Manuell im Mail-Monitor abgebrochen', { title: 'Versand stornieren', confirmText: 'Stornieren', cancelText: 'Abbrechen' })
+                : prompt('Begründung für die Stornierung (optional):', 'Manuell im Mail-Monitor abgebrochen');
             if (reason === null) return;
             this.disabled = true;
 
@@ -555,7 +560,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnBatchRetry = document.getElementById('btn-batch-retry');
     if (btnBatchRetry) {
         btnBatchRetry.addEventListener('click', async function() {
-            if (!confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?')) return;
+            const ok = window.ServiceAnker?.confirm
+                ? await window.ServiceAnker.confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' })
+                : confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?');
+            if (!ok) return;
             this.disabled = true;
 
             try {

@@ -104,6 +104,12 @@ final readonly class ServiceCenterController
         $ldapGroupsRaw = (array) $request->input('ldap_groups', []);
         $ldapGroupNames = array_values(array_unique(array_filter(array_map('trim', $ldapGroupsRaw))));
 
+        $newCustomLdap = trim((string) $request->input('new_ldap_group', ''));
+        if ($newCustomLdap !== '') {
+            $ldapGroupNames[] = $newCustomLdap;
+            $ldapGroupNames = array_values(array_unique($ldapGroupNames));
+        }
+
         $primaryUserId = $request->input('primary_user_id') !== null && is_numeric($request->input('primary_user_id'))
             ? (int) $request->input('primary_user_id')
             : null;
@@ -195,7 +201,6 @@ final readonly class ServiceCenterController
         $ldapGroupsRaw = (array) $request->input('ldap_groups', []);
         $ldapGroupNames = array_values(array_unique(array_filter(array_map('trim', $ldapGroupsRaw))));
 
-        // Zusätzliche neue LDAP-Gruppe aus Freitextfeld
         $newCustomLdap = trim((string) $request->input('new_ldap_group', ''));
         if ($newCustomLdap !== '') {
             $ldapGroupNames[] = $newCustomLdap;

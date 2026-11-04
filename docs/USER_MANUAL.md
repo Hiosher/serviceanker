@@ -15,6 +15,8 @@
    - 1.4 [Das Dashboard im Überblick](#14-das-dashboard-im-überblick)
    - 1.5 [Das Rollen- und Berechtigungskonzept](#15-das-rollen--und-berechtigungskonzept)
    - 1.6 [Übersicht der Anwendungsbereiche und Controller](#16-übersicht-der-anwendungsbereiche-und-controller)
+   - 1.7 [Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Schnellzugriffe (F-040)](#17-topbar-ergonomie-globale-schnellsuche-strg--k--individuelle-schnellzugriffe-f-040)
+   - 1.8 [Barrierefreie Bestätigungsdialoge & Toast-Benachrichtigungen (F-041)](#18-barrierefreie-bestätigungsdialoge--toast-benachrichtigungen-f-041)
 2. [Für Endanwender & Kunden (Requester)](#2-für-endanwender--kunden-requester)
    - 2.0 [Universelle Auftrags- & Antragsverwaltung (/orders)](#20-universelle-auftrags---antragsverwaltung-orders)
    - 2.1 [Störung melden (Incident) mit Live-Lösungssuche](#21-störung-melden-incident-mit-live-lösungssuche)
@@ -203,6 +205,12 @@ Die Applikations-Topbar am oberen Bildschirmrand steht jedem Benutzer permanent 
   * Schnellzugriffe mit den Pfeiltasten `↑` und `↓` in der Anzeigereihenfolge verschieben.
   * Namen und verknüpfte Icons (Ticket, Server, Wissen, Stern, Ordner etc.) anpassen.
   * Nicht mehr benötigte Schnellzugriffe mit einem Klick entfernen.
+
+### 1.8 Barrierefreie Bestätigungsdialoge & Toast-Benachrichtigungen (F-041)
+
+Um über alle Browser und Betriebssysteme hinweg ein einheitliches, ruhiges und sicheres Arbeitsumfeld zu gewährleisten, verwendet ServiceAnker keine nativen Browser-Popups:
+* **Modale Bestätigungsdialoge:** Bei sicherheitskritischen Aktionen (z. B. Stellvertretung löschen, MFA deaktivieren, Ticket an ein anderes Center übergeben oder Krisen-War-Room eröffnen) öffnet sich ein zentrierter Dialog im ServiceAnker-Design. Um Fehlbedienungen zu vermeiden, liegt bei Löschaktionen der Tastaturfokus standardmäßig auf **„Abbrechen“**. Sie können jeden Dialog jederzeit mit der `Escape`-Taste abbrechen oder mit `Enter` bestätigen.
+* **Klicksparende Toast-Meldungen:** Asynchrone Rückmeldungen (wie das Kopieren von Links, erfolgreiches Anheften von Schnellzugriffen oder Validierungshinweise) erscheinen als dezente Kacheln in der rechten unteren Bildschirmecke und schließen sich nach wenigen Sekunden automatisch, ohne Ihren Lesefluss zu unterbrechen.
 
 ---
 

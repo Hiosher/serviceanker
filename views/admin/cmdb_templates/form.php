@@ -241,17 +241,23 @@ document.getElementById('template-form').addEventListener('submit', function(e) 
     saveCurrentDomToFields();
     for (let i = 0; i < fields.length; i++) {
         if (!fields[i].key) {
-            alert(`Feld #${i + 1}: Bitte geben Sie einen Schlüssel (Key) an.`);
+            if (window.ServiceAnker?.toast?.error) {
+                window.ServiceAnker.toast.error(`Feld #${i + 1}: Bitte geben Sie einen Schlüssel (Key) an.`);
+            }
             e.preventDefault();
             return;
         }
         if (!fields[i].label) {
-            alert(`Feld #${i + 1}: Bitte geben Sie ein Label an.`);
+            if (window.ServiceAnker?.toast?.error) {
+                window.ServiceAnker.toast.error(`Feld #${i + 1}: Bitte geben Sie ein Label an.`);
+            }
             e.preventDefault();
             return;
         }
         if (fields[i].type === 'select' && (!fields[i].options || fields[i].options.length === 0)) {
-            alert(`Feld #${i + 1} (${fields[i].label}): Für ein Auswahlfeld muss mindestens eine Option angegeben werden.`);
+            if (window.ServiceAnker?.toast?.error) {
+                window.ServiceAnker.toast.error(`Feld #${i + 1} (${fields[i].label}): Für ein Auswahlfeld muss mindestens eine Option angegeben werden.`);
+            }
             e.preventDefault();
             return;
         }

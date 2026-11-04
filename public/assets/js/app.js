@@ -11,10 +11,16 @@ import { initTicketActions } from './modules/ticket_actions.js';
 import { initUserMenu } from './modules/user_menu.js';
 import { initMarkdownDocs } from './modules/docs.js';
 import { initTopbar } from './modules/topbar.js';
+import { confirm, alert, prompt, toast, initModalInterception } from './modules/modal.js';
 
 window.ServiceAnker = {
     apiRequest,
     initSearchableSelect,
+    confirm,
+    alert,
+    prompt,
+    toast,
+    modal: { confirm, alert, prompt }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -30,4 +36,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initCatalog();
     initSearchableSelect();
     initMarkdownDocs();
+    initModalInterception();
 });

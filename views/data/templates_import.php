@@ -96,7 +96,7 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
                                     <a href="/data/templates/<?= $tpl->id ?>/edit" class="btn btn-sm btn-ghost" title="Bearbeiten">
                                         <?= svg_icon('edit', ['style' => 'width:14px;height:14px;']) ?>
                                     </a>
-                                    <form method="post" action="/data/templates/<?= $tpl->id ?>/delete" style="display:inline;" onsubmit="return confirm('Möchten Sie diese Vorlage wirklich löschen?');">
+                                    <form method="post" action="/data/templates/<?= $tpl->id ?>/delete" style="display:inline;" data-confirm="Möchten Sie diese Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen">
                                         <?= \App\Core\Csrf::fields() ?>
                                         <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen">
                                             <?= svg_icon('trash', ['style' => 'width:14px;height:14px;']) ?>

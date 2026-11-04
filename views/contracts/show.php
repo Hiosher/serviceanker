@@ -18,7 +18,7 @@ $deadline = $contract->getCancellationDeadline();
             </a>
         <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('contract.delete')): ?>
-            <form method="post" action="/contracts/<?= e($contract->id) ?>/delete" onsubmit="return confirm('Möchten Sie diesen Vertrag wirklich unwiderruflich löschen?');" style="display:inline;">
+            <form method="post" action="/contracts/<?= e($contract->id) ?>/delete" data-confirm="Möchten Sie diesen Vertrag wirklich unwiderruflich löschen?" data-confirm-title="Vertrag löschen" style="display:inline;">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <button type="submit" class="btn btn-outline-danger btn-sm">
                     <?= svg_icon('trash') ?> Löschen
@@ -217,7 +217,7 @@ $deadline = $contract->getCancellationDeadline();
                             <td><?= e(\App\Core\View::formatLocal(new DateTimeImmutable((string) $asset['linked_at']), 'd.m.Y H:i')) ?></td>
                             <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
                                 <td class="text-end">
-                                    <form method="post" action="/contracts/<?= e($contract->id) ?>/unlink-ci" style="display:inline;" onsubmit="return confirm('Verknüpfung zu diesem CI entfernen?');">
+                                    <form method="post" action="/contracts/<?= e($contract->id) ?>/unlink-ci" style="display:inline;" data-confirm="Verknüpfung zu diesem CI entfernen?" data-confirm-title="Verknüpfung lösen">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <input type="hidden" name="ci_item_id" value="<?= e($asset['id']) ?>">
                                         <button type="submit" class="btn btn-link text-danger btn-xs p-0">Verknüpfung lösen</button>

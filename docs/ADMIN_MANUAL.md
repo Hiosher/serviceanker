@@ -12,6 +12,7 @@
    - 1.1 [Zweck des Handbuchs & Sicherheitsphilosophie](#11-zweck-des-handbuchs--sicherheitsphilosophie)
    - 1.2 [Erstanmeldung, Zugangsdaten & Seeding-Auswahl](#12-erstanmeldung-zugangsdaten--seeding-auswahl)
    - 1.3 [Übersicht der Administrations-Bereiche](#13-übersicht-der-administrations-bereiche)
+   - 1.4 [Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen (F-041)](#14-ergonomie-einheitliche-bestätigungsdialoge--toast-meldungen-f-041)
 2. [System-Setup & Basis-Konfiguration](#2-system-setup--basis-konfiguration)
    - 2.1 [Umgebungskonfiguration (.env)](#21-umgebungskonfiguration-env)
    - 2.2 [Kryptografischer Schlüssel (APP_KEY)](#22-kryptografischer-schlüssel-app_key)
@@ -160,6 +161,11 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **DSGVO / GDPR Bereinigung** | `/admin/gdpr` | `GdprController` | `can:system.settings` |
 | **Webhooks & Token-Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
 | **System-Health Diagnose** | `/admin/system/health` | `SystemHealthService` (via Dashboard) | `can:system.settings` |
+
+### 1.4 Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen (F-041)
+Die Administrationsoberfläche verwendet anstelle von nativen Browser-Popups ein einheitliches, barrierefreies Dialog- und Toast-System (`public/assets/js/modules/modal.js`):
+* **Sicherheits-Bestätigungen vor kritischen Aktionen:** Vor dem Löschen oder Deaktivieren von Rollen, Postfächern, Vorlagen, Zertifikaten oder SCIM-Tokens erscheint ein klarer Modaldialog mit Gefahren-Icon. Bei destruktiven Aktionen liegt der Standardfokus sicherheitshalber auf dem **„Abbrechen“**-Button, um ein versehentliches Absenden per Enter-Taste zu verhindern. Dialoge lassen sich jederzeit mit der `Escape`-Taste abbrechen.
+* **Klicksparende Toast-Benachrichtigungen:** Kurze Statusrückmeldungen (z. B. *„API-Schlüssel in die Zwischenablage kopiert!“*, *„Schnellzugriff gespeichert“*) erscheinen als nicht-blockierende Toast-Karten in der rechten unteren Bildschirmecke und blenden sich nach 3,5 Sekunden automatisch aus.
 
 ---
 
@@ -413,8 +419,9 @@ Unter **Administration → Service Center** (`/admin/service-centers`) unterteil
 * Tickets und Servicekataloge sind an das jeweilige Service-Center gebunden, wodurch sensible Daten (z. B. Personalanträge) vor unbefugtem Zugriff geschützt sind.
 
 ### 4.2 Zuweisungsgruppen & Routing-Teams
-Innerhalb eines Service-Centers können unter `/admin/service-centers/{id}/groups` spezialisierte Teams gebildet werden:
+Innerhalb eines Service-Centers können spezialisierte Bearbeiter und Teams zugewiesen und verwaltet werden:
 * *1st Level Support*, *Infrastruktur & Netzwerke*, *SAP Basis*, *Gebäudetechnik*.
+* **Durchsuchbare Multi-Select-Auswahllisten:** Die Zuweisung von Bearbeitern, benutzerdefinierten Gruppen und LDAP-Sicherheitsgruppen erfolgt sowohl bei Neuanlage als auch in der Bearbeiter-Verwaltung über ergonomische, durchsuchbare Auswahllisten mit Chip-Tags und 1-Klick-Entfernung. Dadurch bleibt die Übersicht auch bei großen Personal- und Gruppenbeständen jederzeit gewährleistet.
 * Agenten können Mitglied mehrerer Gruppen sein.
 * Tickets können gezielt an Gruppen zugewiesen werden; Agenten des Teams erhalten automatische Benachrichtigungen.
 

@@ -84,7 +84,7 @@
                                                 <?= $deputy->isActive ? 'Pausieren' : 'Aktivieren' ?>
                                             </button>
                                         </form>
-                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" style="display: inline-block;" onsubmit="return confirm('Möchten Sie diese Stellvertretung wirklich entfernen?');">
+                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" style="display: inline-block;" data-confirm="Möchten Sie diese Stellvertretung wirklich entfernen?" data-confirm-title="Stellvertretung entfernen">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-danger" title="Löschen">
                                                 <?= svg_icon('trash') ?>

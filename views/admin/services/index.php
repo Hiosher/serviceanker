@@ -93,7 +93,7 @@ $cis = $cis ?? [];
                                     <td style="text-align:right;white-space:nowrap;">
                                         <?php if ($canManage): ?>
                                             <?php if ($bc->isActive()): ?>
-                                                <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/resolve" style="display:inline;" onsubmit="return confirm('Meldung als behoben markieren?');">
+                                                <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/resolve" style="display:inline;" data-confirm="Meldung als behoben markieren?" data-confirm-title="Meldung beheben" data-confirm-type="primary" data-confirm-btn="Beheben">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline" style="color:#059669;border-color:#10b981;" title="Als behoben markieren">
                                                         <?= svg_icon('check') ?> Beheben
@@ -117,7 +117,7 @@ $cis = $cis ?? [];
                                                 <?= svg_icon('edit') ?>
                                             </button>
 
-                                            <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Meldung löschen?');">
+                                            <form method="post" action="/admin/services/broadcast/<?= e($bc->id) ?>/delete" style="display:inline;" data-confirm="Meldung löschen?" data-confirm-title="Meldung löschen">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen"><?= svg_icon('trash') ?></button>
                                             </form>
@@ -204,7 +204,7 @@ $cis = $cis ?? [];
                                                 <?= svg_icon('edit') ?>
                                             </button>
 
-                                            <form method="post" action="/admin/services/<?= e($srv->id) ?>/delete" style="display:inline;" onsubmit="return confirm('Dienst wirklich löschen?');">
+                                            <form method="post" action="/admin/services/<?= e($srv->id) ?>/delete" style="display:inline;" data-confirm="Dienst wirklich löschen?" data-confirm-title="Dienst löschen">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen"><?= svg_icon('trash') ?></button>
                                             </form>

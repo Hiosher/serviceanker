@@ -1850,7 +1850,7 @@ if ($catalogItem !== null) {
                                 </div>
                             <?php endif; ?>
                             <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('problem.link_incident')): ?>
-                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/unlink-problem" onsubmit="return confirm('Verknüpfung zu diesem Problem wirklich aufheben?');">
+                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/unlink-problem" data-confirm="Verknüpfung zu diesem Problem wirklich aufheben?" data-confirm-title="Problem-Verknüpfung trennen">
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                     <input type="hidden" name="problem_id" value="<?= e($linkedProblem->id) ?>">
                                     <button type="submit" class="btn btn-outline btn-xs text-danger" style="width:100%;">
@@ -1954,7 +1954,7 @@ if ($catalogItem !== null) {
                                             <input type="checkbox" name="broadcast_webhook" value="1" checked> Krisen-Webhook senden
                                         </label>
                                     </div>
-                                    <button type="submit" class="btn btn-danger btn-xs btn-block" onclick="return confirm('Soll dieser Incident wirklich zur P1-Großstörung hochgestuft und der War-Room eröffnet werden?');">
+                                    <button type="submit" class="btn btn-danger btn-xs btn-block" data-confirm="Soll dieser Incident wirklich zur P1-Großstörung hochgestuft und der War-Room eröffnet werden?" data-confirm-title="Krisen-Workflow starten" data-confirm-btn="War-Room eröffnen">
                                         Krisen-Workflow starten
                                     </button>
                                 </form>
@@ -2100,7 +2100,7 @@ if ($catalogItem !== null) {
 
                             <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
                                 <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-transfer-drawer">Abbrechen</button>
-                                <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Ticket wirklich an das gewählte Service-Center übergeben?');">
+                                <button type="submit" class="btn btn-warning btn-sm" data-confirm="Ticket wirklich an das gewählte Service-Center übergeben?" data-confirm-title="Service-Center-Transfer" data-confirm-type="warning" data-confirm-btn="Übergeben">
                                     Übergeben
                                 </button>
                             </div>
@@ -2181,7 +2181,7 @@ if ($catalogItem !== null) {
 
                     <?php if ($canExecuteMacro): ?>
                         <div class="ticket-sticky-divider"></div>
-                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="ticket-sticky-actions-group" onsubmit="return confirm('Gewähltes Makro jetzt für dieses Ticket ausführen?');">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="ticket-sticky-actions-group" data-confirm="Gewähltes Makro jetzt für dieses Ticket ausführen?" data-confirm-title="Makro ausführen" data-confirm-type="primary" data-confirm-btn="Ausführen">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <div class="ticket-sticky-label" title="1-Klick-Aktions-Makro ausführen (F-032)">
                                 <?= svg_icon('zap') ?> Makro:

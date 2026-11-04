@@ -1,4 +1,5 @@
 import { apiRequest } from './api.js';
+import { confirm, toast } from './modal.js';
 
 let quickLinksCache = [];
 let selectedSearchIndex = -1;
@@ -191,8 +192,9 @@ function initQuickLinks() {
                         pinBtn.setAttribute('data-is-pinned', '0');
                         pinBtn.setAttribute('title', 'Aktuelle Ansicht als Schnellzugriff anheften');
                         await loadQuickLinks();
+                        toast.success('Schnellzugriff entfernt.');
                     } catch (err) {
-                        alert('Fehler beim Entfernen: ' + err.message);
+                        toast.error('Fehler beim Entfernen: ' + err.message);
                     }
                 }
             } else {
@@ -210,8 +212,9 @@ function initQuickLinks() {
                     pinBtn.setAttribute('data-is-pinned', '1');
                     pinBtn.setAttribute('title', 'Aus Schnellzugriffen entfernen');
                     await loadQuickLinks();
+                    toast.success('Als Schnellzugriff angeheftet.');
                 } catch (err) {
-                    alert('Fehler beim Anheften: ' + err.message);
+                    toast.error('Fehler beim Anheften: ' + err.message);
                 }
             }
         });
@@ -261,8 +264,9 @@ function initQuickLinks() {
                 resetForm();
                 await loadQuickLinks();
                 renderManageModalList();
+                toast.success('Schnellzugriff gespeichert.');
             } catch (err) {
-                alert('Fehler beim Speichern: ' + err.message);
+                toast.error('Fehler beim Speichern: ' + err.message);
             }
         });
     }
@@ -393,7 +397,7 @@ function initQuickLinks() {
             updateTopbarChips(quickLinksCache);
             renderManageModalList();
         } catch (err) {
-            alert('Fehler beim Sortieren: ' + err.message);
+            toast.error('Fehler beim Sortieren: ' + err.message);
         }
     }
 
@@ -412,14 +416,20 @@ function initQuickLinks() {
     }
 
     async function deleteItem(id) {
-        if (!confirm('Diesen Schnellzugriff wirklich aus der Topbar entfernen?')) return;
+        const ok = await confirm('Diesen Schnellzugriff wirklich aus der Topbar entfernen?', {
+            title: 'Schnellzugriff entfernen',
+            confirmText: 'Entfernen',
+            type: 'danger'
+        });
+        if (!ok) return;
 
         try {
             await apiRequest(`/api/quick-links/${id}/delete`, { method: 'POST' });
             await loadQuickLinks();
             renderManageModalList();
+            toast.success('Schnellzugriff gelöscht.');
         } catch (err) {
-            alert('Fehler beim Löschen: ' + err.message);
+            toast.error('Fehler beim Löschen: ' + err.message);
         }
     }
 }

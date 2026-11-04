@@ -168,7 +168,7 @@ if ($editMacro !== null && $editMacro->actions !== []) {
                                                 </button>
                                             </form>
                                             <form method="post" action="/admin/macros/<?= e($macro->id) ?>/delete" style="display:inline;"
-                                                  onsubmit="return confirm('Aktions-Makro wirklich löschen?');">
+                                                  data-confirm="Aktions-Makro wirklich löschen?" data-confirm-title="Makro löschen">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-outline btn-xs text-danger">
                                                     <?= svg_icon('trash') ?>

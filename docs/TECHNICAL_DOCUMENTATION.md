@@ -112,7 +112,8 @@ graph TD
 
 ### Frontend
 * **Standard:** Semantisches HTML5, native CSS Custom Properties (`--bg-surface`, `--primary`, etc.).
-* **JavaScript:** Vanilla JS (ES6+), Fetch API, keine externen CDN-Abhängigkeiten (100% DSGVO-konform und offline-fähig).
+* **JavaScript:** Modulares Vanilla JS (ES6+ Module unter `public/assets/js/modules/`), Fetch API, keine externen CDN-Abhängigkeiten (100% DSGVO-konform und offline-fähig).
+* **Dialog- & Benachrichtigungssystem (F-041):** Zentrales Modalsystem (`modal.js`) für barrierefreie Bestätigungen (`confirm`, `alert`, `prompt`) und nicht-blockierende Toast-Meldungen (`toast.success/error`) sowie deklaratives `data-confirm`-Interception ohne Inline-JavaScript.
 * **Icons:** Inline-SVG-Rendering über `App\Core\IconHelper`.
 
 ### Container & Infrastruktur

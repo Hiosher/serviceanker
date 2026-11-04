@@ -174,7 +174,7 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                             </td>
                             <td style="text-align: right;">
                                 <?php if ($canManage): ?>
-                                    <form method="POST" action="/irm/actual-entitlements/templates/<?= e($tmpl->id) ?>/delete" onsubmit="return confirm('Vorlage wirklich löschen?')" style="display: inline;">
+                                    <form method="POST" action="/irm/actual-entitlements/templates/<?= e($tmpl->id) ?>/delete" data-confirm="Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen" style="display: inline;">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <button type="submit" class="btn btn-xs btn-outline text-danger" title="Vorlage löschen">
                                             <?= svg_icon('trash') ?> Löschen

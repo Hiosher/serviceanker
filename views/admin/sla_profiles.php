@@ -29,7 +29,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <button type="submit" form="form-priority-matrix" class="btn btn-primary btn-sm">
                     Matrix speichern
                 </button>
-                <form method="post" action="/admin/sla/matrix/reset" onsubmit="return confirm('Prioritätsmatrix wirklich auf die ITIL-Standardwerte zurücksetzen?');" style="margin:0;">
+                <form method="post" action="/admin/sla/matrix/reset" data-confirm="Prioritätsmatrix wirklich auf die ITIL-Standardwerte zurücksetzen?" data-confirm-title="Prioritätsmatrix zurücksetzen" data-confirm-type="warning" data-confirm-btn="Zurücksetzen" style="margin:0;">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                     <button type="submit" class="btn btn-outline btn-sm">
                         Auf ITIL-Standard zurücksetzen
@@ -307,7 +307,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                             style="padding:0.2rem 0.4rem; font-size:0.75rem;">
                                             Bearbeiten
                                         </button>
-                                        <form method="post" action="/admin/sla/holidays/delete" style="display:inline;" onsubmit="return confirm('Feiertag \'<?= e(addslashes($holiday->name)) ?>\' wirklich löschen?');">
+                                        <form method="post" action="/admin/sla/holidays/delete" style="display:inline;" data-confirm="Feiertag '<?= e(addslashes($holiday->name)) ?>' wirklich löschen?" data-confirm-title="Feiertag löschen">
                                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="holiday_id" value="<?= e($holiday->id) ?>">
                                             <button type="submit" class="btn btn-outline btn-sm text-danger" style="padding:0.2rem 0.4rem; font-size:0.75rem;">

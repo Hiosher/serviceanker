@@ -104,7 +104,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         Bearbeiten
                                     </button>
 
-                                    <form method="post" action="/admin/routing/rules/delete" onsubmit="return confirm('Routing-Regel \'<?= e(addslashes($rule->name)) ?>\' wirklich löschen?');" style="margin:0;">
+                                    <form method="post" action="/admin/routing/rules/delete" data-confirm="Routing-Regel '<?= e(addslashes($rule->name)) ?>' wirklich löschen?" data-confirm-title="Routing-Regel löschen" style="margin:0;">
                                         <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                         <input type="hidden" name="rule_id" value="<?= e($rule->id) ?>">
                                         <button type="submit" class="btn btn-outline btn-sm text-danger" style="font-size:0.8rem; padding:0.25rem 0.6rem;">

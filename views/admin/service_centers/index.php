@@ -152,7 +152,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                                 </button>
                                             <?php else: ?>
                                                 <form method="post" action="/admin/service-centers/<?= e($c->id) ?>/reactivate" style="display:inline;"
-                                                      onsubmit="return confirm('Möchten Sie das Service-Center \'<?= e(addslashes($c->name)) ?>\' wirklich wieder in Betrieb nehmen?');">
+                                                      data-confirm="Möchten Sie das Service-Center '<?= e(addslashes($c->name)) ?>' wirklich wieder in Betrieb nehmen?" data-confirm-title="Service-Center reaktivieren" data-confirm-type="primary" data-confirm-btn="Reaktivieren">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline text-success"
                                                             title="Wieder in Betrieb nehmen (Reaktivieren)">
@@ -256,45 +256,47 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 <!-- Benutzerdefinierte Gruppen zuweisen -->
                 <?php if (!empty($customGroups)): ?>
                     <div class="form-group">
-                        <label><strong>Benutzerdefinierte Gruppen</strong> als Bearbeiter</label>
-                        <div style="max-height:130px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;background:#f8fafc;">
+                        <label for="create_custom_group_ids"><strong>Benutzerdefinierte Gruppen</strong> als Bearbeiter</label>
+                        <select id="create_custom_group_ids" name="custom_group_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Gruppen auswählen –">
                             <?php foreach ($customGroups as $cg): ?>
-                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;margin-bottom:0.25rem;cursor:pointer;">
-                                    <input type="checkbox" name="custom_group_ids[]" value="<?= e($cg->id) ?>">
-                                    <span><?= e($cg->name) ?></span>
-                                    <span class="text-muted">(<?= e($cg->memberCount) ?> Mitglieder)</span>
-                                </label>
+                                <option value="<?= e($cg->id) ?>" data-badge="<?= e($cg->name) ?>">
+                                    <?= e($cg->name) ?> (<?= e($cg->memberCount) ?> <?= $cg->memberCount === 1 ? 'Mitglied' : 'Mitglieder' ?>)
+                                </option>
                             <?php endforeach; ?>
-                        </div>
+                        </select>
+                        <small class="text-muted" style="display:block;margin-top:0.25rem;">Mehrfachauswahl &bull; Durchsuchbar</small>
                     </div>
                 <?php endif; ?>
 
                 <!-- LDAP-Gruppen zuweisen -->
                 <?php if (!empty($knownLdapGroups)): ?>
                     <div class="form-group">
-                        <label><strong>LDAP-Gruppen</strong> als Bearbeiter</label>
-                        <div style="max-height:120px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;background:#f8fafc;">
+                        <label for="create_ldap_groups"><strong>LDAP-Gruppen</strong> als Bearbeiter</label>
+                        <select id="create_ldap_groups" name="ldap_groups[]" class="form-control" multiple data-searchable="true" data-placeholder="– LDAP-Gruppen auswählen –">
                             <?php foreach ($knownLdapGroups as $lgName): ?>
-                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;margin-bottom:0.25rem;cursor:pointer;">
-                                    <input type="checkbox" name="ldap_groups[]" value="<?= e($lgName) ?>">
-                                    <span><?= svg_icon('users') ?> <?= e($lgName) ?></span>
-                                </label>
+                                <option value="<?= e($lgName) ?>" data-badge="<?= e($lgName) ?>">
+                                    <?= e($lgName) ?>
+                                </option>
                             <?php endforeach; ?>
+                        </select>
+                        <div style="margin-top:0.35rem;">
+                            <input type="text" name="new_ldap_group" class="form-control" style="font-size:0.82rem;padding:0.35rem 0.5rem;"
+                                   placeholder="+ Weitere LDAP-Gruppe (optional)">
                         </div>
                     </div>
                 <?php endif; ?>
 
                 <!-- Einzelne Bearbeiter zuweisen -->
                 <div class="form-group">
-                    <label><strong>Einzelne Bearbeiter</strong> zuweisen</label>
-                    <div style="max-height:140px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;">
+                    <label for="create_agent_user_ids"><strong>Einzelne Bearbeiter</strong> zuweisen</label>
+                    <select id="create_agent_user_ids" name="agent_user_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Bearbeiter auswählen –">
                         <?php foreach ($staffUsers as $staff): ?>
-                            <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;margin-bottom:0.3rem;cursor:pointer;">
-                                <input type="checkbox" name="agent_user_ids[]" value="<?= e($staff->id) ?>">
-                                <?= e($staff->fullName()) ?> (<?= e($staff->role->value) ?>)
-                            </label>
+                            <option value="<?= e($staff->id) ?>" data-badge="<?= e($staff->fullName()) ?>">
+                                <?= e($staff->fullName()) ?> (<?= e($staff->role->value) ?> &bull; <?= e($staff->email) ?>)
+                            </option>
                         <?php endforeach; ?>
-                    </div>
+                    </select>
+                    <small class="text-muted" style="display:block;margin-top:0.25rem;">Mehrfachauswahl &bull; Durchsuchbar</small>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block">Service-Center anlegen</button>
@@ -316,7 +318,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
         ?>
 
         <!-- Dialog 1: Bearbeiter & Gruppen zuweisen -->
-        <dialog id="dialog-agents-<?= e($c->id) ?>" class="card" style="max-width:620px;width:100%;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <dialog id="dialog-agents-<?= e($c->id) ?>" class="card" style="max-width:620px;width:100%;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);overflow:visible;">
             <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color);">
                 <div>
                     <h3 style="margin:0;font-size:1.15rem;">Bearbeiter &amp; Gruppen: <?= e($c->name) ?></h3>
@@ -330,63 +332,59 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
 
                 <!-- Sektion A: Benutzerdefinierte Gruppen -->
                 <div class="form-group">
-                    <label style="font-weight:600;display:flex;justify-content:space-between;align-items:center;">
+                    <label for="agents_custom_group_ids_<?= e($c->id) ?>" style="font-weight:600;display:flex;justify-content:space-between;align-items:center;">
                         <span>Benutzerdefinierte Gruppen</span>
                         <a href="javascript:void(0)" onclick="openDialog('dialog-manage-groups')" style="font-size:0.78rem;font-weight:normal;color:var(--primary-color);">+ Gruppen verwalten</a>
                     </label>
-                    <div style="max-height:140px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;background:#f8fafc;">
-                        <?php if (empty($customGroups)): ?>
-                            <div class="text-muted" style="font-size:0.82rem;">Keine benutzerdefinierten Gruppen vorhanden.</div>
-                        <?php else: ?>
+                    <?php if (empty($customGroups)): ?>
+                        <div class="text-muted" style="font-size:0.82rem;">Keine benutzerdefinierten Gruppen vorhanden.</div>
+                    <?php else: ?>
+                        <select id="agents_custom_group_ids_<?= e($c->id) ?>" name="custom_group_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Gruppen auswählen –">
                             <?php foreach ($customGroups as $cg): ?>
                                 <?php $isAssignedCg = in_array($cg->id, $assignedCustomIds, true); ?>
-                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;margin-bottom:0.35rem;cursor:pointer;">
-                                    <input type="checkbox" name="custom_group_ids[]" value="<?= e($cg->id) ?>" <?= $isAssignedCg ? 'checked' : '' ?>>
-                                    <strong><?= e($cg->name) ?></strong>
-                                    <span class="text-muted">(<?= e($cg->memberCount) ?> Mitglieder)</span>
-                                </label>
+                                <option value="<?= e($cg->id) ?>" data-badge="<?= e($cg->name) ?>" <?= $isAssignedCg ? 'selected' : '' ?>>
+                                    <?= e($cg->name) ?> (<?= e($cg->memberCount) ?> <?= $cg->memberCount === 1 ? 'Mitglied' : 'Mitglieder' ?>)
+                                </option>
                             <?php endforeach; ?>
-                        <?php endif; ?>
-                    </div>
+                        </select>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Sektion B: LDAP-Gruppen -->
                 <div class="form-group">
-                    <label style="font-weight:600;">LDAP-Sicherheitsgruppen</label>
-                    <div style="max-height:140px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;background:#f8fafc;">
-                        <?php if (empty($knownLdapGroups)): ?>
-                            <div class="text-muted" style="font-size:0.82rem;margin-bottom:0.5rem;">Keine LDAP-Gruppen aus Mappings bekannt.</div>
-                        <?php else: ?>
+                    <label for="agents_ldap_groups_<?= e($c->id) ?>" style="font-weight:600;">LDAP-Sicherheitsgruppen</label>
+                    <?php if (empty($knownLdapGroups)): ?>
+                        <div class="text-muted" style="font-size:0.82rem;margin-bottom:0.5rem;">Keine LDAP-Gruppen aus Mappings bekannt.</div>
+                    <?php else: ?>
+                        <select id="agents_ldap_groups_<?= e($c->id) ?>" name="ldap_groups[]" class="form-control" multiple data-searchable="true" data-placeholder="– LDAP-Gruppen auswählen –">
                             <?php foreach ($knownLdapGroups as $lgName): ?>
                                 <?php $isAssignedLdap = in_array($lgName, $assignedLdapNames, true); ?>
-                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;margin-bottom:0.35rem;cursor:pointer;">
-                                    <input type="checkbox" name="ldap_groups[]" value="<?= e($lgName) ?>" <?= $isAssignedLdap ? 'checked' : '' ?>>
-                                    <span><?= svg_icon('users') ?> <strong><?= e($lgName) ?></strong></span>
-                                </label>
+                                <option value="<?= e($lgName) ?>" data-badge="<?= e($lgName) ?>" <?= $isAssignedLdap ? 'selected' : '' ?>>
+                                    <?= e($lgName) ?>
+                                </option>
                             <?php endforeach; ?>
-                        <?php endif; ?>
+                        </select>
+                    <?php endif; ?>
 
-                        <!-- Freitextfeld für weitere LDAP-Gruppe -->
-                        <div style="margin-top:0.4rem;padding-top:0.4rem;border-top:1px dashed var(--border-color,#e2e8f0);">
-                            <input type="text" name="new_ldap_group" class="form-control" style="font-size:0.82rem;padding:0.3rem 0.5rem;"
-                                   placeholder="+ Weitere LDAP-Gruppe hinzufügen (z.B. SG_IT_Specialists)">
-                        </div>
+                    <!-- Freitextfeld für weitere LDAP-Gruppe -->
+                    <div style="margin-top:0.4rem;">
+                        <input type="text" name="new_ldap_group" class="form-control" style="font-size:0.82rem;padding:0.35rem 0.5rem;"
+                               placeholder="+ Weitere LDAP-Gruppe hinzufügen (z.B. SG_IT_Specialists)">
                     </div>
                 </div>
 
                 <!-- Sektion C: Einzelne Bearbeiter (Direktzuweisung) -->
                 <div class="form-group">
-                    <label style="font-weight:600;">Direkt zugewiesene Bearbeiter</label>
-                    <div style="max-height:160px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.5rem;border-radius:4px;">
+                    <label for="agents_user_ids_<?= e($c->id) ?>" style="font-weight:600;">Direkt zugewiesene Bearbeiter</label>
+                    <select id="agents_user_ids_<?= e($c->id) ?>" name="agent_user_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Bearbeiter auswählen –">
                         <?php foreach ($staffUsers as $staff): ?>
                             <?php $isAssignedUser = in_array($staff->id, $assignedIds, true); ?>
-                            <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.85rem;margin-bottom:0.35rem;cursor:pointer;">
-                                <input type="checkbox" name="agent_user_ids[]" value="<?= e($staff->id) ?>" <?= $isAssignedUser ? 'checked' : '' ?>>
-                                <span><?= e($staff->fullName()) ?></span>
-                                <span class="text-muted">(<?= e($staff->role->value) ?> &bull; <?= e($staff->email) ?>)</span>
-                            </label>
+                            <option value="<?= e($staff->id) ?>" data-badge="<?= e($staff->fullName()) ?>" <?= $isAssignedUser ? 'selected' : '' ?>>
+                                <?= e($staff->fullName()) ?> (<?= e($staff->role->value) ?> &bull; <?= e($staff->email) ?>)
+                            </option>
                         <?php endforeach; ?>
-                    </div>
+                    </select>
+                    <small class="text-muted" style="display:block;margin-top:0.25rem;">Mehrfachauswahl &bull; Durchsuchbar</small>
                 </div>
 
                 <div class="flex-between" style="margin-top:1rem;">
@@ -534,7 +532,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
     <?php endforeach; ?>
 
     <!-- Dialog 4: Benutzerdefinierte Gruppen verwalten -->
-    <dialog id="dialog-manage-groups" class="card" style="max-width:760px;width:100%;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+    <dialog id="dialog-manage-groups" class="card" style="max-width:760px;width:100%;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);overflow:visible;">
         <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color);">
             <div>
                 <h3 style="margin:0;font-size:1.2rem;">Benutzerdefinierte Gruppen (<?= count($customGroups) ?>)</h3>
@@ -567,7 +565,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                                 <?= svg_icon('edit') ?>
                                             </button>
                                             <form method="post" action="/admin/service-centers/groups/<?= e($cg->id) ?>/delete" style="display:inline;"
-                                                  onsubmit="return confirm('Gruppe wirklich löschen?');">
+                                                  data-confirm="Gruppe wirklich löschen?" data-confirm-title="Gruppe löschen">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-sm btn-outline text-danger">
                                                     <?= svg_icon('trash') ?>
@@ -604,15 +602,15 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                     </div>
 
                     <div class="form-group">
-                        <label>Mitglieder zuweisen</label>
-                        <div style="max-height:120px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.4rem;border-radius:4px;">
+                        <label for="cg_members">Mitglieder zuweisen</label>
+                        <select id="cg_members" name="member_user_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Mitglieder auswählen –">
                             <?php foreach ($staffUsers as $staff): ?>
-                                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.82rem;margin-bottom:0.25rem;cursor:pointer;">
-                                    <input type="checkbox" name="member_user_ids[]" value="<?= e($staff->id) ?>">
-                                    <?= e($staff->fullName()) ?>
-                                </label>
+                                <option value="<?= e($staff->id) ?>" data-badge="<?= e($staff->fullName()) ?>">
+                                    <?= e($staff->fullName()) ?> (<?= e($staff->role->value) ?> &bull; <?= e($staff->email) ?>)
+                                </option>
                             <?php endforeach; ?>
-                        </div>
+                        </select>
+                        <small class="text-muted" style="display:block;margin-top:0.25rem;">Mehrfachauswahl &bull; Durchsuchbar</small>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-block">Gruppe erstellen</button>
@@ -627,7 +625,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
 
     <!-- Dialoge zum Bearbeiten jeder benutzerdefinierten Gruppe -->
     <?php foreach ($customGroups as $cg): ?>
-        <dialog id="dialog-edit-group-<?= e($cg->id) ?>" class="card" style="max-width:520px;width:100%;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <dialog id="dialog-edit-group-<?= e($cg->id) ?>" class="card" style="max-width:520px;width:100%;padding:1.5rem;border:1px solid var(--border-color);border-radius:var(--radius,8px);box-shadow:0 10px 25px rgba(0,0,0,0.2);overflow:visible;">
             <div class="card-header flex-between" style="margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border-color);">
                 <h3 style="margin:0;font-size:1.15rem;">Gruppe bearbeiten: <?= e($cg->name) ?></h3>
                 <button type="button" class="btn btn-sm btn-link" onclick="closeDialog('dialog-edit-group-<?= e($cg->id) ?>')"><?= svg_icon('x') ?></button>
@@ -652,16 +650,16 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                 </div>
 
                 <div class="form-group">
-                    <label>Mitglieder verwalten</label>
-                    <div style="max-height:160px;overflow-y:auto;border:1px solid var(--border-color,#e2e8f0);padding:0.4rem;border-radius:4px;">
+                    <label for="edit_cg_members_<?= e($cg->id) ?>">Mitglieder verwalten</label>
+                    <select id="edit_cg_members_<?= e($cg->id) ?>" name="member_user_ids[]" class="form-control" multiple data-searchable="true" data-placeholder="– Mitglieder auswählen –">
                         <?php foreach ($staffUsers as $staff): ?>
                             <?php $isMember = in_array($staff->id, $cg->memberUserIds, true); ?>
-                            <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.82rem;margin-bottom:0.25rem;cursor:pointer;">
-                                <input type="checkbox" name="member_user_ids[]" value="<?= e($staff->id) ?>" <?= $isMember ? 'checked' : '' ?>>
-                                <?= e($staff->fullName()) ?>
-                            </label>
+                            <option value="<?= e($staff->id) ?>" data-badge="<?= e($staff->fullName()) ?>" <?= $isMember ? 'selected' : '' ?>>
+                                <?= e($staff->fullName()) ?> (<?= e($staff->role->value) ?> &bull; <?= e($staff->email) ?>)
+                            </option>
                         <?php endforeach; ?>
-                    </div>
+                    </select>
+                    <small class="text-muted" style="display:block;margin-top:0.25rem;">Mehrfachauswahl &bull; Durchsuchbar</small>
                 </div>
 
                 <div class="flex-between" style="margin-top:1rem;">

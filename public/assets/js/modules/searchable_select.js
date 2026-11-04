@@ -585,19 +585,24 @@ export class SearchableSelect {
             const placeholder = this.select.dataset.placeholder || '– Bitte auswählen –';
             this.displayEl.textContent = placeholder;
             this.displayEl.classList.add('is-placeholder');
+            this.displayEl.classList.remove('has-tags');
             this.clearBtn.style.display = 'none';
         } else {
             this.displayEl.classList.remove('is-placeholder');
+            this.displayEl.classList.add('has-tags');
             const tagsWrap = document.createElement('span');
             tagsWrap.className = 'searchable-select-tags';
 
             selected.forEach((opt) => {
                 const tag = document.createElement('span');
                 tag.className = 'searchable-select-tag';
+                if (opt.text) {
+                    tag.title = opt.text;
+                }
 
                 const label = document.createElement('span');
                 label.className = 'searchable-select-tag-label';
-                label.textContent = opt.text;
+                label.textContent = opt.dataset.badge || opt.dataset.label || opt.text;
                 tag.appendChild(label);
 
                 if (!this.select.disabled) {

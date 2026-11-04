@@ -42,7 +42,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
             <?php endif; ?>
 
             <?php if ($canDelete): ?>
-                <form method="post" action="/problems/<?= e($problem->id) ?>/delete" onsubmit="return confirm('Möchten Sie dieses Problem-Ticket wirklich unwiderruflich löschen? Alle Verknüpfungen werden entfernt.');" style="display:inline;">
+                <form method="post" action="/problems/<?= e($problem->id) ?>/delete" data-confirm="Möchten Sie dieses Problem-Ticket wirklich unwiderruflich löschen? Alle Verknüpfungen werden entfernt." data-confirm-title="Problem löschen" style="display:inline;">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <button type="submit" class="btn btn-outline btn-sm text-danger" title="Problem löschen">
                         <?= svg_icon('trash') ?>
@@ -322,7 +322,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                                 <form method="post" action="/problems/<?= e($problem->id) ?>/publish-kedb">
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                     <button type="submit" class="btn btn-outline btn-sm btn-block" style="display:inline-flex;align-items:center;justify-content:center;gap:0.3rem;"
-                                            onclick="return confirm('Aus diesem Problem einen Bekannten Fehler (KEDB) erstellen?');">
+                                            data-confirm="Aus diesem Problem einen Bekannten Fehler (KEDB) erstellen?" data-confirm-title="In KEDB veröffentlichen" data-confirm-type="primary" data-confirm-btn="Veröffentlichen">
                                         <?= svg_icon('book-open') ?> In KEDB veröffentlichen
                                     </button>
                                 </form>
@@ -420,7 +420,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                                     </td>
                                     <td style="text-align:right;">
                                         <?php if ($canLinkIncident): ?>
-                                            <form method="post" action="/problems/<?= e($problem->id) ?>/unlink-incident/<?= e($link->incidentId) ?>" onsubmit="return confirm('Verknüpfung zu diesem Incident wirklich aufheben?');" style="display:inline;">
+                                            <form method="post" action="/problems/<?= e($problem->id) ?>/unlink-incident/<?= e($link->incidentId) ?>" data-confirm="Verknüpfung zu diesem Incident wirklich aufheben?" data-confirm-title="Verknüpfung aufheben" style="display:inline;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-outline btn-xs text-danger" title="Trennen">
                                                     <?= svg_icon('x') ?>
@@ -498,7 +498,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                                     </td>
                                     <td style="text-align:right;">
                                         <?php if ($canEdit): ?>
-                                            <form method="post" action="/problems/<?= e($problem->id) ?>/unlink-asset/<?= e($al->ciItemId) ?>" onsubmit="return confirm('Asset-Verknüpfung aufheben?');" style="display:inline;">
+                                            <form method="post" action="/problems/<?= e($problem->id) ?>/unlink-asset/<?= e($al->ciItemId) ?>" data-confirm="Asset-Verknüpfung aufheben?" data-confirm-title="Asset-Verknüpfung aufheben" style="display:inline;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-outline btn-xs text-danger" title="Trennen">
                                                     <?= svg_icon('x') ?>

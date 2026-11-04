@@ -90,7 +90,11 @@ async function runAiReplySuggestion(ticketId) {
         textarea.focus();
         textarea.setSelectionRange(0, 0);
     } catch (err) {
-        alert('KI-Assistenz: ' + err.message);
+        if (window.ServiceAnker?.toast?.error) {
+            window.ServiceAnker.toast.error('KI-Assistenz: ' + err.message);
+        } else {
+            console.error('KI-Assistenz:', err);
+        }
     } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -159,7 +163,11 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
             btnText.innerText = 'Aktualisieren';
         }
     } catch (err) {
-        alert('KI-Zusammenfassung: ' + err.message);
+        if (window.ServiceAnker?.toast?.error) {
+            window.ServiceAnker.toast.error('KI-Zusammenfassung: ' + err.message);
+        } else {
+            console.error('KI-Zusammenfassung:', err);
+        }
     } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -226,7 +234,11 @@ async function runAiTriage(ticketId) {
 
         resultBox.style.display = 'block';
     } catch (err) {
-        alert('KI-Triage: ' + err.message);
+        if (window.ServiceAnker?.toast?.error) {
+            window.ServiceAnker.toast.error('KI-Triage: ' + err.message);
+        } else {
+            console.error('KI-Triage:', err);
+        }
     } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -272,7 +284,11 @@ async function applyAiTriage(ticketId, version) {
         // Seite neu laden zur Aktualisierung von Badges, Fristen und Audit-Trail
         window.location.reload();
     } catch (err) {
-        alert('Fehler beim Übernehmen: ' + err.message);
+        if (window.ServiceAnker?.toast?.error) {
+            window.ServiceAnker.toast.error('Fehler beim Übernehmen: ' + err.message);
+        } else {
+            console.error('Fehler beim Übernehmen:', err);
+        }
         applyBtn.disabled = false;
         applyBtn.innerText = 'Übernehmen';
     }
@@ -320,7 +336,11 @@ async function runAiKbDraft(ticketId) {
             modal.style.display = 'flex';
         }
     } catch (err) {
-        alert('KI-Wissensmanagement: ' + err.message);
+        if (window.ServiceAnker?.toast?.error) {
+            window.ServiceAnker.toast.error('KI-Wissensmanagement: ' + err.message);
+        } else {
+            console.error('KI-Wissensmanagement:', err);
+        }
     } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;

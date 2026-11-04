@@ -129,7 +129,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const val = parseInt(ratingInput.value, 10);
         if (!val || val < 1 || val > 5) {
             e.preventDefault();
-            alert('Bitte wählen Sie vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
+            if (window.ServiceAnker?.toast?.warning) {
+                window.ServiceAnker.toast.warning('Bitte wählen Sie vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
+            } else {
+                alert('Bitte wählen Sie vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
+            }
         }
     });
 

@@ -30,7 +30,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_token_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newMonitoringToken) ?>" readonly>
-            <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('new_token_field').value); alert('Token in die Zwischenablage kopiert.');">
+            <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('new_token_field').value); window.ServiceAnker ? window.ServiceAnker.toast.success('Token in die Zwischenablage kopiert.') : null;">
                 Kopieren
             </button>
         </div>
@@ -126,7 +126,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                                         <?= $sub->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
                                                     </button>
                                                 </form>
-                                                <form method="post" action="/admin/webhooks/<?= e($sub->id) ?>/delete" class="d-inline" onsubmit="return confirm('Möchten Sie dieses Webhook-Abonnement wirklich löschen?');">
+                                                <form method="post" action="/admin/webhooks/<?= e($sub->id) ?>/delete" class="d-inline" data-confirm="Möchten Sie dieses Webhook-Abonnement wirklich löschen?" data-confirm-title="Webhook-Abonnement löschen">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <button type="submit" class="btn btn-sm btn-danger">Löschen</button>
                                                 </form>
@@ -262,7 +262,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                                         <?= $tok->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
                                                     </button>
                                                 </form>
-                                                <form method="post" action="/admin/webhooks/tokens/<?= e($tok->id) ?>/delete" class="d-inline" onsubmit="return confirm('Monitoring-Token wirklich löschen?');">
+                                                <form method="post" action="/admin/webhooks/tokens/<?= e($tok->id) ?>/delete" class="d-inline" data-confirm="Monitoring-Token wirklich löschen?" data-confirm-title="Monitoring-Token löschen">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <button type="submit" class="btn btn-sm btn-danger">Löschen</button>
                                                 </form>

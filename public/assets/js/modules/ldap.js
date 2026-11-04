@@ -2,6 +2,7 @@
  * ServiceAnker: LDAP & Active Directory WebGUI Administration (F-003)
  */
 import { apiRequest } from './api.js';
+import { confirm } from './modal.js';
 
 export function initLdapAdmin() {
     const ldapForm = document.getElementById('ldap-config-form');
@@ -181,7 +182,12 @@ export function initLdapAdmin() {
     const btnSyncNow = document.getElementById('btn-sync-now');
     if (btnSyncNow) {
         btnSyncNow.addEventListener('click', async () => {
-            if (!confirm('Synchronisation jetzt starten?')) {
+            const ok = await confirm('Möchten Sie die LDAP-Synchronisation jetzt starten?', {
+                title: 'Synchronisation starten',
+                confirmText: 'Jetzt starten',
+                type: 'primary'
+            });
+            if (!ok) {
                 return;
             }
 

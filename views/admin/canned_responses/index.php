@@ -156,7 +156,7 @@ $roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
                                                 </button>
                                             </form>
                                             <form method="post" action="/admin/canned-responses/<?= e($cr->id) ?>/delete" style="display:inline;"
-                                                  onsubmit="return confirm('Textbaustein wirklich unwiderruflich löschen?');">
+                                                  data-confirm="Textbaustein wirklich unwiderruflich löschen?" data-confirm-title="Textbaustein löschen">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-outline btn-xs text-danger" title="Löschen">
                                                     <?= svg_icon('trash') ?>

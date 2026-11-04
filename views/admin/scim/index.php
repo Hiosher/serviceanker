@@ -32,7 +32,7 @@ $newScimToken = Session::getFlash('new_scim_token');
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_scim_token_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newScimToken) ?>" readonly>
-            <button type="button" class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('new_scim_token_field').value); alert('SCIM-Token in die Zwischenablage kopiert!');">
+            <button type="button" class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('new_scim_token_field').value); window.ServiceAnker ? window.ServiceAnker.toast.success('SCIM-Token in die Zwischenablage kopiert!') : null;">
                 <?= svg_icon('copy') ?> Kopieren
             </button>
         </div>
@@ -57,7 +57,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                 <label class="form-label text-muted small">SCIM 2.0 Basis-URL (Endpoint)</label>
                 <div class="d-flex align-items-center gap-2">
                     <input type="text" class="form-control font-monospace text-sm" value="<?= e($scimBaseUrl) ?>" readonly id="scim_base_url_field">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('scim_base_url_field').value); alert('Basis-URL kopiert!');">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('scim_base_url_field').value); window.ServiceAnker ? window.ServiceAnker.toast.success('Basis-URL kopiert!') : null;">
                         <?= svg_icon('copy') ?>
                     </button>
                 </div>
@@ -131,7 +131,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                                         </td>
                                         <td class="text-end">
                                             <?php if ($t->isActive): ?>
-                                                <form action="/admin/scim/tokens/<?= $t->id ?>/revoke" method="POST" onsubmit="return confirm('Möchten Sie dieses SCIM-Token wirklich widerrufen? Eingehende IdP-Synchronisationen über dieses Token werden sofort blockiert.');" style="display:inline;">
+                                                <form action="/admin/scim/tokens/<?= $t->id ?>/revoke" method="POST" data-confirm="Möchten Sie dieses SCIM-Token wirklich widerrufen? Eingehende IdP-Synchronisationen über dieses Token werden sofort blockiert." data-confirm-title="SCIM-Token widerrufen" style="display:inline;">
                                                     <?= CsrfMiddleware::field() ?>
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Token widerrufen">
                                                         Widerrufen
@@ -219,7 +219,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                                             <?= $m->serviceCenterName ? e($m->serviceCenterName) : '<span class="text-muted">–</span>' ?>
                                         </td>
                                         <td class="text-end">
-                                            <form action="/admin/scim/mappings/<?= $m->id ?>/delete" method="POST" onsubmit="return confirm('Möchten Sie dieses Gruppen-Mapping wirklich löschen?');" style="display:inline;">
+                                            <form action="/admin/scim/mappings/<?= $m->id ?>/delete" method="POST" data-confirm="Möchten Sie dieses Gruppen-Mapping wirklich löschen?" data-confirm-title="Gruppen-Mapping löschen" style="display:inline;">
                                                 <?= CsrfMiddleware::field() ?>
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">
                                                     Löschen

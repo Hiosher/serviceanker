@@ -389,8 +389,16 @@ function insertVariable(textareaId, variableName) {
     textarea.selectionStart = textarea.selectionEnd = startPos + variableName.length;
 }
 
-function confirmResetPrompt(taskKey) {
-    if (confirm('Möchten Sie den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?')) {
+async function confirmResetPrompt(taskKey) {
+    const ok = window.ServiceAnker?.confirm
+        ? await window.ServiceAnker.confirm('Möchten Sie den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?', {
+            title: 'System-Prompt zurücksetzen',
+            confirmText: 'Zurücksetzen',
+            type: 'warning'
+        })
+        : confirm('Möchten Sie den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?');
+
+    if (ok) {
         document.getElementById('form-reset-' + taskKey).submit();
     }
 }
@@ -547,7 +555,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
             } catch (e) {
-                alert('Fehler beim Abruf der Modelle: ' + e.message);
+                if (window.ServiceAnker?.toast?.error) {
+                    window.ServiceAnker.toast.error('Fehler beim Abruf der Modelle: ' + e.message);
+                } else {
+                    console.error('Fehler beim Abruf der Modelle:', e);
+                }
             } finally {
                 btnFetchModels.disabled = false;
                 btnFetchModels.innerHTML = '<?= addslashes(svg_icon('refresh', ['style' => 'width:14px;height:14px;vertical-align:-2px;margin-right:4px;'])) ?> <span>Modelle abrufen</span>';

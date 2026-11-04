@@ -53,7 +53,7 @@
                 <div style="display: flex; gap: 0.5rem;">
                     <form method="post" action="/profile/mfa/recovery-codes">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <button type="submit" class="btn btn-secondary" onclick="return confirm('Möchten Sie wirklich neue Notfall-Codes generieren? Alte Codes werden dadurch ungültig.')">
+                        <button type="submit" class="btn btn-secondary" data-confirm="Möchten Sie wirklich neue Notfall-Codes generieren? Alte Codes werden dadurch ungültig." data-confirm-title="Notfall-Codes erzeugen" data-confirm-type="warning" data-confirm-btn="Neue Codes erzeugen">
                             <?= svg_icon('refresh') ?> Neue Notfall-Codes erzeugen
                         </button>
                     </form>
@@ -76,7 +76,7 @@
                         </div>
                     <?php endif; ?>
 
-                    <button type="submit" class="btn btn-danger" onclick="return confirm('Möchten Sie MFA wirklich deaktivieren?')">
+                    <button type="submit" class="btn btn-danger" data-confirm="Möchten Sie MFA wirklich deaktivieren?" data-confirm-title="MFA deaktivieren" data-confirm-btn="MFA deaktivieren">
                         <?= svg_icon('trash') ?> Zwei-Faktor-Authentifizierung deaktivieren
                     </button>
                 </form>

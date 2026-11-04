@@ -291,7 +291,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                                     </span>
                                 </div>
                                 <?php if ($isCommander && $resp->userId !== $incident->commanderUserId): ?>
-                                    <form method="post" action="/major-incidents/<?= e($incident->id) ?>/responders/<?= e($resp->userId) ?>/delete" onsubmit="return confirm('Mitglied wirklich aus dem Team entfernen?');">
+                                    <form method="post" action="/major-incidents/<?= e($incident->id) ?>/responders/<?= e($resp->userId) ?>/delete" data-confirm="Mitglied wirklich aus dem Team entfernen?" data-confirm-title="Mitglied entfernen">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <button type="submit" class="btn btn-outline btn-xs text-danger" title="Entfernen">
                                             <?= svg_icon('x') ?>

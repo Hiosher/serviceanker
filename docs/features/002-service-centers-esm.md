@@ -156,7 +156,7 @@ ALTER TABLE `tickets`
   * `GET /admin/service-centers` – Liste aller Service-Center (IT, Orga, HR etc.) inkl. Status (Aktiv / Außer Betrieb), Anzahl zugewiesener Bearbeiter/Gruppen und offener Tickets.
   * `POST /admin/service-centers` – Neues Service-Center anlegen.
   * `POST /admin/service-centers/{id}` – Service-Center Stammdaten aktualisieren.
-  * `POST /admin/service-centers/{id}/agents` – Zuweisung von Einzel-Bearbeitern, benutzerdefinierten Gruppen und LDAP-Gruppen an das Service-Center.
+  * `POST /admin/service-centers/{id}/agents` – Zuweisung von Einzel-Bearbeitern, benutzerdefinierten Gruppen und LDAP-Gruppen an das Service-Center (mittels ergonomischer, durchsuchbarer Multi-Select-Auswahllisten).
   * `POST /admin/service-centers/{id}/decommission` – Außerbetriebnahme eines Service-Centers mit Zwang zur Übernahme offener Tickets auf ein aktives Ziel-Center.
   * `POST /admin/service-centers/{id}/reactivate` – Wiederinbetriebnahme eines außer Betrieb genommenen Service-Centers.
   * `POST /admin/service-centers/groups` – Benutzerdefinierte Gruppen verwalten (anlegen, bearbeiten, löschen, Mitglieder zuweisen).

@@ -176,7 +176,7 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                                         <?= svg_icon('check-circle') ?> Rezertifizieren
                                     </a>
                                     <?php if ($canManage): ?>
-                                        <form method="POST" action="/irm/actual-entitlements/<?= e($snap->id) ?>/delete" onsubmit="return confirm('Snapshot wirklich löschen?')" style="display: inline;">
+                                        <form method="POST" action="/irm/actual-entitlements/<?= e($snap->id) ?>/delete" data-confirm="Snapshot wirklich löschen?" data-confirm-title="Snapshot löschen" style="display: inline;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-xs btn-outline text-danger" title="Snapshot löschen">
                                                 <?= svg_icon('trash') ?>

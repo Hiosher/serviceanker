@@ -20,7 +20,7 @@
             <a href="/licenses/<?= e($license->id) ?>/edit" class="btn btn-primary btn-sm">
                 <?= svg_icon('edit') ?> Bearbeiten
             </a>
-            <form method="post" action="/licenses/<?= e($license->id) ?>/delete" onsubmit="return confirm('Möchten Sie diesen Lizenzpool wirklich löschen? Alle Zuweisungen werden aufgehoben.');" style="display:inline;">
+            <form method="post" action="/licenses/<?= e($license->id) ?>/delete" data-confirm="Möchten Sie diesen Lizenzpool wirklich löschen? Alle Zuweisungen werden aufgehoben." data-confirm-title="Lizenzpool löschen" style="display:inline;">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <button type="submit" class="btn btn-outline-danger btn-sm">
                     <?= svg_icon('trash') ?> Löschen
@@ -174,7 +174,7 @@
                             <td><?= e(\App\Core\View::formatLocal($a->assignedAt, 'd.m.Y H:i')) ?></td>
                             <?php if (\App\Core\Session::hasPermission('license.assign')): ?>
                                 <td class="text-end">
-                                    <form method="post" action="/licenses/<?= e($license->id) ?>/unassign" style="display:inline;" onsubmit="return confirm('Möchten Sie diese Lizenzzuweisung wirklich aufheben?');">
+                                    <form method="post" action="/licenses/<?= e($license->id) ?>/unassign" style="display:inline;" data-confirm="Möchten Sie diese Lizenzzuweisung wirklich aufheben?" data-confirm-title="Lizenzzuweisung aufheben">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <input type="hidden" name="assignment_id" value="<?= e($a->id) ?>">
                                         <button type="submit" class="btn btn-link text-danger btn-xs p-0">Entziehen</button>

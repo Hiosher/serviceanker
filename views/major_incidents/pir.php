@@ -186,7 +186,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
                             <input type="checkbox" name="close_basis_ticket" value="1" checked> Basis-Ticket <?= e($mi->ticketNumber) ?> ebenfalls als gelöst markieren
                         </label>
                     </div>
-                    <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('PIR jetzt freigeben und Major Incident abschließen?');">
+                    <button type="submit" class="btn btn-success btn-sm" data-confirm="PIR jetzt freigeben und Major Incident abschließen?" data-confirm-title="PIR freigeben" data-confirm-type="primary" data-confirm-btn="PIR freigeben">
                         <?= svg_icon('check-circle') ?> PIR freigeben &amp; Krise offiziell beenden
                     </button>
                 </form>

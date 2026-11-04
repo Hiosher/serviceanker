@@ -326,6 +326,53 @@ Das Melder-Portal (Self-Service) fokussiert die schnellstmögliche Orientierung.
   * `transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;`
   * Beim Hovern sanftes Anheben (`transform: translateY(-3px);`), vertiefter Schatten (`box-shadow: 0 10px 20px -5px rgba(15, 23, 42, 0.1);`) und farblicher Rahmen-Akzent (`border-color: var(--primary);`).
 
+### 5.9 Modale Dialoge, Bestätigungen & Toast-Benachrichtigungen (`.sa-modal-*`, `.sa-toast-*`)
+
+Native Browser-Dialoge (`window.confirm()`, `window.alert()`, `window.prompt()`) sowie Inline-Script-Bestätigungen (`onsubmit="return confirm(...)"`) sind in der WebGUI **vollständig untersagt**. Stattdessen kommt das modulare Dialog- und Toast-System (`public/assets/js/modules/modal.js`) zum Einsatz:
+
+#### 5.9.1 Modale Bestätigungs- & Eingabedialoge (`.sa-modal-*`)
+* **Verwendungszweck:** Für unumkehrbare oder folgenreiche Benutzeraktionen (Löschen, Statuswechsel, War-Room-Start, Passwort-Reset) sowie gezielte Prompts (z. B. Stornierungsgrund im Mail-Monitor).
+* **Gestaltung & Semantik:**
+  * **Backdrop:** Dunkles Halbtransparent mit dezentem Weichzeichner (`rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px);`).
+  * **Modal-Card:** Weißer Hintergrund (`var(--bg-surface)`), Rand (`var(--border-color)`), abgerundete Ecken (`var(--radius)`), Pop-In-Animation (`animation: saModalPop 0.15s cubic-bezier(...)`).
+  * **Fokus-Sicherheit bei destruktiven Aktionen:** Bei Typ `danger` (z. B. Datensätze löschen) liegt der initiale Tastaturfokus immer auf dem Button **„Abbrechen“**, um ein versehentliches Auslösen per Enter-Taste zuverlässig zu verhindern.
+  * **Barrierefreiheit (WCAG 2.1 AA):** `role="alertdialog"` / `role="dialog"`, `aria-modal="true"`, Fokus-Falle (Tab-Navigation bleibt im Modal gefangen), Schließen mit `Escape`, Bestätigung mit `Enter`.
+* **Deklarative HTML-Syntax:**
+  ```html
+  <form method="post" action="/admin/roles/1/delete"
+        data-confirm="Möchten Sie diese Rolle wirklich löschen?"
+        data-confirm-title="Rolle löschen"
+        data-confirm-type="danger"
+        data-confirm-btn="Löschen">
+      <button type="submit" class="btn btn-outline text-danger">Löschen</button>
+  </form>
+  ```
+* **Programmatische JavaScript-API:**
+  ```javascript
+  const ok = await ServiceAnker.confirm('Möchten Sie den Vorgang starten?', {
+      title: 'Aktion bestätigen',
+      type: 'primary' // 'danger' | 'warning' | 'primary'
+  });
+  if (!ok) return;
+
+  const reason = await ServiceAnker.prompt('Bitte geben Sie einen Grund an:', 'Standardwert', {
+      title: 'Begründung erforderlich'
+  });
+  ```
+
+#### 5.9.2 Toast-Benachrichtigungen (`.sa-toast-*`)
+* **Verwendungszweck:** Für asynchrone, nicht-blockierende Rückmeldungen (z. B. *„In Zwischenablage kopiert“*, *„Schnellzugriff gespeichert“*, API-Validierungsfehler). Sie sparen Klicks, da der Anwender nicht manuell auf „OK“ klicken muss.
+* **Positionierung & Verhalten:**
+  * Schwebender Container in der rechten unteren Bildschirmecke (`bottom: 1.5rem; right: 1.5rem; z-index: 2000;`).
+  * Automatisches Ausblenden nach 3,5 Sekunden (pausiert beim Mouse-Hover) oder manuell über das `×`-Schließensymbol.
+  * Farbliche Akzentlinie links: Grün (`--success`), Rot (`--danger`), Gelb (`--warning`), Blau (`--primary`).
+* **JavaScript-API:**
+  ```javascript
+  ServiceAnker.toast.success('In die Zwischenablage kopiert!');
+  ServiceAnker.toast.error('Netzwerkfehler: Vorgang fehlgeschlagen.');
+  ServiceAnker.toast.warning('Mindestens eine Zeile muss erhalten bleiben.');
+  ```
+
 ---
 
 ## 6. Sprache, Tonalität & Glossar in der GUI

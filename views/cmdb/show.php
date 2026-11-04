@@ -420,7 +420,7 @@ $ciAttributes = $ci->attributes ?? [];
 
             <div class="d-flex justify-content-end gap-2 mt-4">
                 <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-dispose-asset').style.display='none'">Abbrechen</button>
-                <button type="submit" class="btn btn-danger" onclick="return confirm('Sind Sie sicher? Der CI-Status wird irreversibel auf decommissioned gesetzt.');">Ausmusterung verbindlich buchen</button>
+                <button type="submit" class="btn btn-danger" data-confirm="Sind Sie sicher? Der CI-Status wird irreversibel auf decommissioned gesetzt." data-confirm-title="Ausmusterung buchen" data-confirm-btn="Ausmusterung buchen">Ausmusterung verbindlich buchen</button>
             </div>
         </form>
     </div>

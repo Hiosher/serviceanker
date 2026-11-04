@@ -22,7 +22,7 @@ $newApiKey = Session::getFlash('new_api_key');
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_key_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newApiKey) ?>" readonly>
-            <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('new_key_field').value); alert('API-Schlüssel kopiert!');">
+            <button type="button" class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.getElementById('new_key_field').value); window.ServiceAnker ? window.ServiceAnker.toast.success('API-Schlüssel in Zwischenablage kopiert!') : null;">
                 <?= svg_icon('copy') ?> Kopieren
             </button>
         </div>
@@ -86,7 +86,7 @@ $newApiKey = Session::getFlash('new_api_key');
                                                     <?= $k->isActive ? svg_icon('pause') : svg_icon('play') ?>
                                                 </button>
                                             </form>
-                                            <form method="post" action="/admin/cmdb/api-keys/<?= e($k->id) ?>/delete" class="d-inline" onsubmit="return confirm('API-Schlüssel wirklich löschen?');">
+                                            <form method="post" action="/admin/cmdb/api-keys/<?= e($k->id) ?>/delete" class="d-inline" data-confirm="API-Schlüssel wirklich löschen?" data-confirm-title="API-Schlüssel löschen">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(Session::getCsrfToken()) ?>">
                                                 <button type="submit" class="btn btn-outline btn-sm text-danger" title="Löschen">
                                                     <?= svg_icon('trash') ?>

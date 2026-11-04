@@ -156,9 +156,9 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                                 <?php if ($canManageRoles): ?>
                                     <?php if (!$r->isSystem): ?>
                                         <?php if ($assigned === 0): ?>
-                                            <form method="post" action="/admin/roles/<?= e($r->id) ?>/delete" style="display: inline-block;">
+                                            <form method="post" action="/admin/roles/<?= e($r->id) ?>/delete" style="display: inline-block;" data-confirm="Möchten Sie die Rolle '<?= e(addslashes($r->name)) ?>' wirklich löschen?" data-confirm-title="Rolle löschen">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <button type="submit" class="btn btn-sm btn-outline text-danger" onclick="return confirm('Möchten Sie die Rolle \'<?= e(addslashes($r->name)) ?>\' wirklich löschen?');">
+                                                <button type="submit" class="btn btn-sm btn-outline text-danger">
                                                     <?= svg_icon('trash') ?> Löschen
                                                 </button>
                                             </form>

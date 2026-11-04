@@ -342,7 +342,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                             <a href="/admin/mail-accounts/<?= $acc->id ?>/edit" class="btn btn-sm btn-outline" title="Bearbeiten">
                                                 <?= svg_icon('edit') ?>
                                             </a>
-                                            <form action="/admin/mail-accounts/<?= $acc->id ?>/delete" method="POST" style="display:inline;" onsubmit="return confirm('Möchten Sie das Postfach \'<?= e(addslashes($acc->name)) ?>\' wirklich löschen?');">
+                                            <form action="/admin/mail-accounts/<?= $acc->id ?>/delete" method="POST" style="display:inline;" data-confirm="Möchten Sie das Postfach '<?= e(addslashes($acc->name)) ?>' wirklich löschen?" data-confirm-title="Postfach löschen">
                                                 <?= \App\Core\Csrf::tokenField() ?>
                                                 <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen">
                                                     <?= svg_icon('trash') ?>
@@ -1102,7 +1102,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.action-retry-queue').forEach(btn => {
         btn.addEventListener('click', async function() {
             const id = this.dataset.id;
-            if (!confirm('E-Mail #' + id + ' erneut senden?')) return;
+            const ok = window.ServiceAnker?.confirm
+                ? await window.ServiceAnker.confirm('E-Mail #' + id + ' erneut senden?', { title: 'E-Mail erneut senden', type: 'primary', confirmText: 'Erneut senden' })
+                : confirm('E-Mail #' + id + ' erneut senden?');
+            if (!ok) return;
             this.disabled = true;
 
             try {
@@ -1129,7 +1132,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.action-cancel-queue').forEach(btn => {
         btn.addEventListener('click', async function() {
             const id = this.dataset.id;
-            if (!confirm('Versand für E-Mail #' + id + ' abbrechen?')) return;
+            const ok = window.ServiceAnker?.confirm
+                ? await window.ServiceAnker.confirm('Versand für E-Mail #' + id + ' abbrechen?', { title: 'Versand abbrechen', type: 'danger', confirmText: 'Versand abbrechen' })
+                : confirm('Versand für E-Mail #' + id + ' abbrechen?');
+            if (!ok) return;
             this.disabled = true;
 
             try {
@@ -1156,7 +1162,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnBatchRetry = document.getElementById('btn-batch-retry');
     if (btnBatchRetry) {
         btnBatchRetry.addEventListener('click', async function() {
-            if (!confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?')) return;
+            const ok = window.ServiceAnker?.confirm
+                ? await window.ServiceAnker.confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' })
+                : confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?');
+            if (!ok) return;
             this.disabled = true;
 
             try {

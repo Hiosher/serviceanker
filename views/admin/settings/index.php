@@ -532,7 +532,7 @@ $maint = $maintenanceStatus ?? [
                                             </span>
                                         <?php else: ?>
                                             <div style="display:inline-flex;gap:0.35rem;justify-content:flex-end;">
-                                                <form method="POST" action="/admin/settings/modules/review" style="display:inline;" onsubmit="return confirm('Möchten Sie diesen Antrag genehmigen und das Modul umschalten?');">
+                                                <form method="POST" action="/admin/settings/modules/review" style="display:inline;" data-confirm="Möchten Sie diesen Antrag genehmigen und das Modul umschalten?" data-confirm-title="Antrag genehmigen" data-confirm-type="primary" data-confirm-btn="Genehmigen">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <input type="hidden" name="request_id" value="<?= e((string)$req->id) ?>">
                                                     <input type="hidden" name="decision" value="approve">
@@ -830,7 +830,7 @@ $maint = $maintenanceStatus ?? [
                         Legen Sie fest, ob Ticket-Statuswechsel strikt nach dem mehrstufigen <strong>ITIL-v4-Regelwerk</strong> geprüft werden oder ob Ihr Betrieb eine <strong>individuell angepasste Übergangs-Matrix</strong> nutzt (z. B. um aus dem Status <em>„Neu“</em> direkt auf <em>„Warten auf Kunde“</em> oder <em>„Geschlossen“</em> zu wechseln).
                     </p>
                 </div>
-                <form method="post" action="/admin/settings/transitions/reset" onsubmit="return confirm('Möchten Sie die Ticket-Statusübergänge wirklich auf das strikte ITIL-v4-Standardregelwerk zurücksetzen?');">
+                <form method="post" action="/admin/settings/transitions/reset" data-confirm="Möchten Sie die Ticket-Statusübergänge wirklich auf das strikte ITIL-v4-Standardregelwerk zurücksetzen?" data-confirm-title="Statusübergänge zurücksetzen" data-confirm-type="warning" data-confirm-btn="Zurücksetzen">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <button type="submit" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;">
                         <?= svg_icon('rotate-ccw', ['style' => 'width:14px;height:14px;']) ?> Auf ITIL-Standard zurücksetzen
@@ -1466,7 +1466,7 @@ $maint = $maintenanceStatus ?? [
                         <span class="text-muted" style="font-size:0.85rem;">
                             <?= $cert->hasChain ? svg_icon('check-circle', ['style' => 'width:14px;height:14px;color:#16a34a;margin-right:0.25rem;']) . ' Zertifikatskette (Intermediate) hinterlegt' : svg_icon('info') . ' Keine separate Zertifikatskette hinterlegt' ?>
                         </span>
-                        <form method="post" action="/admin/settings/ssl/delete" onsubmit="return confirm('Möchten Sie dieses SSL/TLS-Zertifikat wirklich entfernen?\n\nHinweis: Die HTTPS-Erzwingung wird dabei automatisch deaktiviert.');">
+                        <form method="post" action="/admin/settings/ssl/delete" data-confirm="Möchten Sie dieses SSL/TLS-Zertifikat wirklich entfernen?&#10;&#10;Hinweis: Die HTTPS-Erzwingung wird dabei automatisch deaktiviert." data-confirm-title="Zertifikat entfernen">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <button type="submit" class="btn btn-outline btn-sm text-danger">
                                 <?= svg_icon('trash', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Zertifikat entfernen
@@ -2327,7 +2327,15 @@ async function runConnectionTest() {
 }
 
 async function startLiveMigration() {
-    if (!confirm('ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?')) {
+    const ok = window.ServiceAnker?.confirm
+        ? await window.ServiceAnker.confirm('ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?', {
+            title: 'Live-Migration starten',
+            type: 'warning',
+            confirmText: 'Migration starten'
+        })
+        : confirm('ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?');
+
+    if (!ok) {
         return;
     }
 
@@ -2440,7 +2448,15 @@ async function startLiveMigration() {
 }
 
 async function cancelMigration() {
-    if (!confirm('Möchten Sie den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?')) return;
+    const ok = window.ServiceAnker?.confirm
+        ? await window.ServiceAnker.confirm('Möchten Sie den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?', {
+            title: 'Migration abbrechen',
+            type: 'warning',
+            confirmText: 'Abbrechen'
+        })
+        : confirm('Möchten Sie den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?');
+    if (!ok) return;
+
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     try {
         const res = await fetch('/api/admin/database/cancel', {
@@ -2448,10 +2464,16 @@ async function cancelMigration() {
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }
         });
         const data = await res.json();
-        alert(data.data?.message || 'Wartungsmodus deaktiviert.');
-        window.location.reload();
+        if (window.ServiceAnker?.toast?.success) {
+            window.ServiceAnker.toast.success(data.data?.message || 'Wartungsmodus deaktiviert.');
+        }
+        setTimeout(() => window.location.reload(), 800);
     } catch (e) {
-        alert('Fehler: ' + e.message);
+        if (window.ServiceAnker?.toast?.error) {
+            window.ServiceAnker.toast.error('Fehler: ' + e.message);
+        } else {
+            console.error('Fehler:', e);
+        }
     }
 }
 </script>
@@ -2527,10 +2549,18 @@ async function generateHardeningGrants() {
                 <strong>${escapeHtmlText(json.data.tier_label)}:</strong> ${escapeHtmlText(json.data.summary)}
             `;
         } else {
-            alert('Fehler: ' + (json.error?.message || json.message || 'Unbekannter Fehler'));
+            if (window.ServiceAnker?.toast?.error) {
+                window.ServiceAnker.toast.error('Fehler: ' + (json.error?.message || json.message || 'Unbekannter Fehler'));
+            } else {
+                console.error('Fehler:', json);
+            }
         }
     } catch (e) {
-        alert('Netzwerkfehler: ' + e.message);
+        if (window.ServiceAnker?.toast?.error) {
+            window.ServiceAnker.toast.error('Netzwerkfehler: ' + e.message);
+        } else {
+            console.error('Netzwerkfehler:', e);
+        }
     }
 }
 

@@ -328,7 +328,8 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                                     <button type="submit"
                                                             formaction="/admin/ldap/mappings/<?= e($m->id) ?>/delete"
                                                             class="btn btn-sm btn-danger"
-                                                            onclick="return confirm('Soll dieses Gruppen-Mapping wirklich gelöscht werden?');">
+                                                            data-confirm="Soll dieses Gruppen-Mapping wirklich gelöscht werden?"
+                                                            data-confirm-title="Gruppen-Mapping löschen">
                                                         Löschen
                                                     </button>
                                                 </td>

@@ -145,7 +145,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                     <?php if ($u->isActive && !$u->isManagedExternally()): ?>
                                         <form method="post" action="/admin/users/<?= e($u->id) ?>/send-password-reset" style="display: inline-block;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline" title="Kennwortreset per Mail anstoßen" onclick="return confirm('Möchten Sie wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($u->email)) ?> senden?');">
+                                            <button type="submit" class="btn btn-sm btn-outline" title="Kennwortreset per Mail anstoßen" data-confirm="Möchten Sie wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($u->email)) ?> senden?" data-confirm-title="Kennwortreset anfordern" data-confirm-type="primary" data-confirm-btn="E-Mail senden">
                                                 <?= svg_icon('key') ?> Reset-Mail
                                             </button>
                                         </form>
@@ -153,7 +153,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                     <?php if ($u->totpEnabled && \App\Core\Session::hasPermission('auth_security.manage')): ?>
                                         <form method="post" action="/admin/users/<?= e($u->id) ?>/reset-mfa" style="display: inline-block;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline text-warning" title="MFA zurücksetzen" onclick="return confirm('Möchten Sie die Zwei-Faktor-Authentifizierung für <?= e(addslashes($u->username)) ?> wirklich zurücksetzen?');">
+                                            <button type="submit" class="btn btn-sm btn-outline text-warning" title="MFA zurücksetzen" data-confirm="Möchten Sie die Zwei-Faktor-Authentifizierung für <?= e(addslashes($u->username)) ?> wirklich zurücksetzen?" data-confirm-title="MFA zurücksetzen" data-confirm-type="warning" data-confirm-btn="MFA zurücksetzen">
                                                 <?= svg_icon('shield') ?> MFA-Reset
                                             </button>
                                         </form>
@@ -166,7 +166,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                         <form method="post" action="/admin/users/<?= e($u->id) ?>/toggle-active" style="display: inline-block;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="deactivate" value="0">
-                                            <button type="submit" class="btn btn-sm btn-outline" style="color: var(--success);" onclick="return confirm('Benutzerkonto wirklich reaktivieren?');">
+                                            <button type="submit" class="btn btn-sm btn-outline" style="color: var(--success);" data-confirm="Benutzerkonto wirklich reaktivieren?" data-confirm-title="Benutzerkonto reaktivieren" data-confirm-type="primary" data-confirm-btn="Reaktivieren">
                                                 <?= svg_icon('check') ?> Reaktivieren
                                             </button>
                                         </form>
