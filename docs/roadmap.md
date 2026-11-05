@@ -19,7 +19,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| *Aktuell keine offenen Erweiterungen im Backlog.* | – | – | – | – |
+| **F-043** | **Service Configuration Management (SACM) – Baselines, Drift-Erkennung, Interaktive Topologie & Change-Kopplung**<br>Einfrieren freigegebener Soll-Zustände (Configuration Baselines & Snapshots), automatisierte Drift-Erkennung bei unautorisierten Änderungen aus Discovery/Ingest, interaktiver nativer Topologie- & Blast-Radius-Graph (Upstream/Downstream-Impact-Analyse), automatische Attribut-Aktualisierung aus genehmigten Changes sowie Configuration Health & Compliance-Regelwerk. | Service Configuration Management (SACM / CMDB), Change Enablement, Incident Management, Problem Management | [`043-service-configuration-management-sacm.md`](features/043-service-configuration-management-sacm.md) | 📝 Konzeption / Geplant |
 
 
 

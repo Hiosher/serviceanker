@@ -936,6 +936,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 040-topbar-quick-access-and-global-search.md
 │   │   ├── 041-unified-modal-and-toast-system.md
 │   │   ├── 042-dynamic-dual-control-permissions-and-privileged-roles.md
+│   │   ├── 043-service-configuration-management-sacm.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
