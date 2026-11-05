@@ -367,6 +367,11 @@ Unter **Administration → Rollen** (`/admin/roles`) können zusätzliche Rollen
 ### 3.3 Granulare Berechtigungen & Schutz vor Self-Lockout
 Jeder Rolle können unter `/admin/roles/{id}/permissions` detaillierte Berechtigungen zugewiesen werden (z. B. `ticket.create`, `ticket.assign`, `cmdb.manage`, `irm.admin`, `system.settings`).
 
+Die Berechtigungsmatrix ist für optimale Übersichtlichkeit in ein- und ausklappbare Funktionsbereiche (`<details class="card-collapsible">`) unterteilt:
+* **Bereiche ein-/ausklappen:** Über globale Schaltflächen (*„Alle aufklappen“* / *„Alle einklappen“*) oder Klick auf die jeweilige Bereichs-Kopfzeile können Abschnitte kompakt zusammengefasst werden. Der Status wird lokal im Browser gespeichert (`localStorage`).
+* **Aktivitäts-Zähler:** Jeder Bereich zeigt bereits im eingeklappten Zustand an, wie viele Berechtigungen darin aktiv zugewiesen sind (z. B. *„5 / 5 aktiv“*).
+* **Live-Filterung:** Ein Suchfeld ermöglicht das direkte Filtern von Berechtigungs-Schlüsseln und Beschreibungen bei automatischer Öffnung relevanter Bereiche.
+
 > **Detaillierte Berechtigungs- & Rollenreferenz (`docs/PERMISSIONS.md`):**  
 > Eine vollständige Beschreibung aller **93 aktiven Berechtigungen** in 18 Funktionsmodulen, deren exakter technischer und fachlicher Zweck sowie die Gesamt-Matrix über alle Systemrollen hinweg finden Sie im Referenzdokument [`docs/PERMISSIONS.md`](PERMISSIONS.md) (auch direkt im Dokumentations-Explorer unter `/admin/documentation?doc=PERMISSIONS.md` abrufbar).
 
@@ -374,11 +379,25 @@ Jeder Rolle können unter `/admin/roles/{id}/permissions` detaillierte Berechtig
 > **Schutz vor administrativem Self-Lockout (Self-Lockout Prevention):**  
 > Das System garantiert auf Service-Ebene ([`UserService`](../app/Services/UserService.php), [`RoleService`](../app/Services/RoleService.php)), dass der letzte verbleibende Administrator weder deaktiviert, gelöscht noch in seinen Administrationsrechten degradiert werden kann.
 
-### 3.4 Vier-Augen-Prinzip (Dual Control) für kritische Rechtevergaben
-Für hochsensible Berechtigungen (z. B. administrative Rollenvergabe, Einsicht in externe Audit-IPs) erzwingt ServiceAnker auf Wunsch das **4-Augen-Prinzip**:
-* Eine Berechtigungsänderung wird als Antrag (`permission_grant_requests`) gespeichert.
-* Ein zweiter Administrator muss den Antrag unter `/admin/roles` explizit freigeben (`approvePermissionGrant`), bevor die Berechtigung aktiv wird.
-* Der antragstellende Administrator kann seinen eigenen Antrag nicht selbst freigeben.
+### 3.4 Vier-Augen-Prinzip (Dual Control) für kritische Rechte & privilegierte Rollen (PAM, F-042)
+Für hochsensible Berechtigungen erzwingt ServiceAnker ein striktes technisches **4-Augen-Prinzip (Dual Control)**:
+
+1. **Dynamische Konfiguration (`/admin/roles/dual-control`):**
+   * Unter **Administration → Rollen → 4-Augen-Prinzip verwalten** können Administratoren für jede der Berechtigungen einzeln per Umschalter festlegen, ob deren Vergabe dem Vier-Augen-Prinzip unterliegt (`permissions.requires_dual_control`).
+   * Die Konfiguration ist mit einer Live-Suche und ein-/ausklappbaren Modul-Karten ausgestattet; Änderungen werden atomar im Audit-Log historisiert.
+
+2. **Privilegierte Rollen (Kaskadierender Schutz / Inherited Dual Control):**
+   * Jede Rolle, die mindestens eine 4AP-geschützte Berechtigung enthält, wird vom System automatisch als **privilegierte 4AP-Rolle** (`🛡️ 4AP-Rolle`) markiert.
+   * Werden an einer solchen privilegierten Rolle Berechtigungen hinzugefügt oder geändert, entsteht zwingend ein 4AP-Freigabeantrag.
+
+3. **Schutz vor Privilege Escalation bei der Benutzerzuweisung:**
+   * Weist ein Administrator in der Benutzerverwaltung (`/admin/users/{id}/edit`) einem Benutzer eine privilegierte 4AP-Rolle zu, wird dieser Rollenwechsel **nicht sofort aktiv**, sondern erzeugt einen Zuweisungsantrag (`permission_grant_requests` mit `grant_type = 'role_assignment'`).
+   * Der Benutzer verbleibt bis zur Zweitfreigabe in seiner bisherigen Rolle.
+
+4. **Entscheidung im 4-Augen-Cockpit (`/admin/roles`):**
+   * Alle offenen Anträge (sowohl Rechte-Neuvergaben als auch privilegierte Rollenzuweisungen) werden im Cockpit prominent aufgelistet.
+   * Ein zweiter Administrator kann den Antrag prüfen, einen Begründungsvermerk erfassen und freigeben (`approvePermissionGrant`) oder ablehnen (`rejectPermissionGrant`).
+   * **Strikte Selbstfreigabeschnittstelle:** Der antragstellende Administrator kann seinen eigenen Antrag niemals selbst freigeben.
 
 ### 3.5 Passwort-Richtlinien & sichere Reset-Tokens
 * Passwörter werden mit `password_hash()` unter Nutzung von **Bcrypt** bzw. **Argon2id** gehasht.

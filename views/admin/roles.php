@@ -42,8 +42,15 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                                 <code style="font-size: 0.78rem; display: block; color: #475569;"><?= e($grant->roleSlug ?? '') ?></code>
                             </td>
                             <td>
-                                <code><?= e($grant->permissionSlug) ?></code>
-                                <div class="text-muted small"><?= e($grant->permissionDescription ?? 'Sensible Berechtigung') ?></div>
+                                <?php if ($grant->grantType === \App\Enums\PermissionGrantType::ROLE_ASSIGNMENT): ?>
+                                    <span class="badge badge-revisor" style="font-size: 0.72rem;">Privilegierte Rollenzuweisung</span>
+                                    <div class="text-muted small" style="margin-top: 3px;">
+                                        Ziel-Benutzer: <strong><?= e($grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId)) ?></strong>
+                                    </div>
+                                <?php else: ?>
+                                    <code><?= e($grant->permissionSlug) ?></code>
+                                    <div class="text-muted small"><?= e($grant->permissionDescription ?? 'Sensible Berechtigung') ?></div>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?= e($grant->requesterName ?? ('Benutzer #' . $grant->requestedByUserId)) ?>
@@ -86,11 +93,14 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
 
 <div class="grid-admin-users">
     <section class="card">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
             <div>
                 <h2>Rollen &amp; Berechtigungen (<?= count($roles) ?>)</h2>
             </div>
-            <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
+            <div style="display: flex; gap: 0.5rem;">
+                <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> 4-Augen-Prinzip verwalten</a>
+                <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
+            </div>
         </div>
 
         <div class="table-responsive">
@@ -131,6 +141,13 @@ $canManageRoles = \App\Core\Session::hasPermission('role.manage')
                                     <span class="badge" style="background: #fef3c7; color: #92400e;">
                                         Eigene Rolle
                                     </span>
+                                <?php endif; ?>
+                                <?php if ($r->isPrivileged($dualControlSlugs ?? [])): ?>
+                                    <div style="margin-top: 4px;">
+                                        <span class="badge badge-revisor" style="font-size: 0.68rem;" title="Enthält 4-Augen-pflichtige Berechtigungen">
+                                            <?= svg_icon('shield', ['style' => 'width:12px;height:12px;vertical-align:-1px;']) ?> 4AP-Rolle
+                                        </span>
+                                    </div>
                                 <?php endif; ?>
                             </td>
                             <td>

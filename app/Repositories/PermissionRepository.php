@@ -75,16 +75,55 @@ class PermissionRepository
     }
 
     /**
+     * @return list<string>
+     */
+    public function findDualControlSlugs(): array
+    {
+        try {
+            $stmt = $this->pdo->query("
+                SELECT `slug`
+                FROM `permissions`
+                WHERE `requires_dual_control` = 1
+                ORDER BY `slug` ASC
+            ");
+
+            return $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        } catch (\Throwable) {
+            // Fallback für Umgebungen vor der Migration
+            return ['audit.view_ip'];
+        }
+    }
+
+    /**
+     * @param list<string> $activeSlugs
+     */
+    public function updateDualControlSettings(array $activeSlugs): void
+    {
+        $this->pdo->exec("UPDATE `permissions` SET `requires_dual_control` = 0");
+
+        if ($activeSlugs !== []) {
+            $placeholders = implode(',', array_fill(0, count($activeSlugs), '?'));
+            $stmt = $this->pdo->prepare("
+                UPDATE `permissions`
+                SET `requires_dual_control` = 1
+                WHERE `slug` IN ({$placeholders})
+            ");
+            $stmt->execute(array_values($activeSlugs));
+        }
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function hydrate(array $row): Permission
     {
         return new Permission(
-            id:          (int) $row['id'],
-            slug:        (string) $row['slug'],
-            module:      (string) $row['module'],
-            description: (string) $row['description'],
-            createdAt:   new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            id:                  (int) $row['id'],
+            slug:                (string) $row['slug'],
+            module:              (string) $row['module'],
+            description:         (string) $row['description'],
+            createdAt:           new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            requiresDualControl: !empty($row['requires_dual_control']),
         );
     }
 }

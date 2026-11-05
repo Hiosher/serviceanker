@@ -303,6 +303,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `046_create_user_notification_preferences.sql` | Tabelle `user_notification_preferences` für modulare benutzerspezifische E-Mail-Benachrichtigungs-Präferenzen nach Fachbereich und Ereignis (F-038) sowie RBAC-Recht `user.notifications.manage` für alle Standardrollen |
 | `047_extend_approvals_with_positions_groups_and_deputies.sql` | Erweiterung von `ticket_approvals` um `approver_source`, `deputy_user_id`, `decided_by_user_id`, `position_id`, `custom_group_id`, `ldap_group_name` sowie Tabelle `user_deputies` für profil- und schrittbasierte Stellvertretungen (F-039) und RBAC-Recht `user.deputies.manage` |
 | `048_create_user_quick_links.sql` | Tabelle `user_quick_links` für benutzerdefinierte Schnellzugriffs-Pins in der Topbar (F-040) sowie RBAC-Rechte `user.quick_links.manage` und `search.global` für alle Standardrollen |
+| `049_create_dynamic_dual_control_and_privileged_roles.sql` | Dynamische 4-Augen-Prinzip-Verwaltung (`requires_dual_control` in `permissions`) sowie Erweiterung von `permission_grant_requests` um `grant_type` und `target_user_id` für privilegierte Rollenzuweisungen (F-042) |
 
 ---
 
@@ -529,6 +530,12 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 * **CSV Formula Injection (CWE-1236):** Exportfelder, die mit `=`, `+`, `-`, `@`, `\t` oder `\r` beginnen, werden durch ein führendes Apostroph (`'`) neutralisiert.
 * **Sicheres Dateimanagement:** Uploads werden via `finfo_file` auf Magic-Bytes geprüft, außerhalb des Webroots (`storage/attachments/`) unter zufälligen UUIDs gespeichert und nur über authentifizierte Controller mit `Content-Disposition: attachment` gestreamt.
 * **Transportverschlüsselung:** HSTS (`Strict-Transport-Security`) mit automatischer HTTPS-Erzwingung nach kryptografischer Schlüsselvalidierung.
+
+### 9.4 Technisches Vier-Augen-Prinzip (Dual Control) & Privilegierte Rollen (PAM, F-042)
+* **Dynamische 4AP-Konfiguration:** Für jede der feingranularen Berechtigungen kann unter `/admin/roles/dual-control` festgelegt werden, ob deren Zuweisung dem 4-Augen-Prinzip unterliegt (`permissions.requires_dual_control = 1`).
+* **Privilegierte Rollen (Kaskadierender Schutz):** Rollen, die mindestens eine 4AP-Berechtigung enthalten (`$role->isPrivileged($dualControlSlugs)`), werden automatisch als privilegierte 4AP-Rollen eingestuft.
+* **Schutz vor Privilege Escalation (User-to-Role Assignment):** Weist ein Administrator einem Benutzer in `/admin/users` eine privilegierte 4AP-Rolle zu, wird dies nicht sofort aktiv, sondern erzeugt einen Freigabeantrag (`permission_grant_requests` mit `grant_type = 'role_assignment'`). Erst nach Genehmigung durch einen zweiten Administrator im 4-Augen-Cockpit erhält der Benutzer die Zielrolle.
+* **Strikte Selbstfreigabeschnittstelle (Self-Approval Prevention):** Der antragstellende Administrator kann seinen eigenen Freigabeantrag niemals selbst genehmigen oder bearbeiten (technisch forciert in `RoleService::decidePermissionGrant`).
 
 ---
 

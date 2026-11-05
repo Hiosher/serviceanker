@@ -8,15 +8,20 @@ use App\DTOs\CreateRoleDto;
 use App\DTOs\DecidePermissionGrantDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\RequestPermissionGrantDto;
+use App\DTOs\RequestRoleAssignmentGrantDto;
+use App\DTOs\UpdateDualControlPermissionsDto;
 use App\DTOs\UpdateRoleDto;
 use App\DTOs\UpdateRolePermissionsDto;
 use App\Enums\PermissionGrantStatus;
+use App\Enums\PermissionGrantType;
+use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Models\PermissionGrantRequest;
 use App\Models\Role;
 use App\Repositories\PermissionGrantRequestRepository;
 use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
+use App\Repositories\UserRepository;
 use App\Services\AuditLoggerService;
 use PDO;
 use RuntimeException;
@@ -35,6 +40,7 @@ final class RoleService
     ];
 
     private readonly PermissionGrantRequestRepository $permissionGrantRepo;
+    private readonly UserRepository $userRepository;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -43,8 +49,10 @@ final class RoleService
         private readonly AuditLoggerService $auditLogger,
         private readonly ClockInterface $clock,
         ?PermissionGrantRequestRepository $permissionGrantRepository = null,
+        ?UserRepository $userRepository = null,
     ) {
         $this->permissionGrantRepo = $permissionGrantRepository ?? new PermissionGrantRequestRepository($this->pdo);
+        $this->userRepository = $userRepository ?? new UserRepository($this->pdo);
     }
 
     /**
@@ -185,11 +193,115 @@ final class RoleService
     }
 
     /**
+     * Gibt alle Permission-Slugs zurück, die aktuell dem Vier-Augen-Prinzip unterliegen.
+     *
+     * @return list<string>
+     */
+    public function getDualControlPermissionSlugs(): array
+    {
+        $slugs = $this->permissionRepository->findDualControlSlugs();
+        return $slugs !== [] ? $slugs : self::DUAL_CONTROL_PERMISSIONS;
+    }
+
+    /**
+     * Aktualisiert die 4-Augen-Prinzip (Dual Control) Konfiguration für Berechtigungen atomar.
+     */
+    public function updateDualControlPermissions(UpdateDualControlPermissionsDto $dto): void
+    {
+        $allPermissions = $this->permissionRepository->findAll();
+        $validSlugs = array_map(fn($p) => $p->slug, $allPermissions);
+
+        $cleanSlugs = [];
+        foreach ($dto->dualControlSlugs as $slug) {
+            if (is_string($slug) && in_array($slug, $validSlugs, true) && !in_array($slug, $cleanSlugs, true)) {
+                $cleanSlugs[] = $slug;
+            }
+        }
+
+        $oldSlugs = $this->permissionRepository->findDualControlSlugs();
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->permissionRepository->updateDualControlSettings($cleanSlugs);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'dual_control_configuration',
+                entityId:    0,
+                action:      'dual_control_permissions_updated',
+                oldValues:   ['dual_control_permissions' => $oldSlugs],
+                newValues:   ['dual_control_permissions' => $cleanSlugs],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Stellt einen Freigabeantrag für die Zuweisung eines Benutzers zu einer privilegierten 4AP-Rolle.
+     */
+    public function requestRoleAssignment(RequestRoleAssignmentGrantDto $dto): int
+    {
+        $role = $this->roleRepository->findById($dto->roleId);
+        if ($role === null) {
+            throw new ValidationException('Rolle nicht gefunden.');
+        }
+
+        $targetUser = $this->userRepository->findById($dto->targetUserId);
+        if ($targetUser === null) {
+            throw new ValidationException('Benutzer nicht gefunden.');
+        }
+
+        $existing = $this->permissionGrantRepo->findPendingRoleAssignmentByRoleAndUser($role->id, $targetUser->id);
+        if ($existing !== null) {
+            return $existing->id;
+        }
+
+        $now = $this->clock->now();
+        $this->pdo->beginTransaction();
+        try {
+            $reqId = $this->permissionGrantRepo->insertRoleAssignment($dto, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->requestedByUserId,
+                entityType:  'permission_grant_request',
+                entityId:    $reqId,
+                action:      'role_assignment_requested',
+                oldValues:   ['current_role_id' => $targetUser->roleId],
+                newValues:   [
+                    'role_id'               => $role->id,
+                    'role_name'             => $role->name,
+                    'target_user_id'        => $targetUser->id,
+                    'target_user_name'      => $targetUser->fullName(),
+                    'grant_type'            => PermissionGrantType::ROLE_ASSIGNMENT->value,
+                    'requires_dual_control' => true,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+            return $reqId;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Aktualisiert die Berechtigungs-Matrix einer Rolle.
      * Verhindert das Entfernen von Kernberechtigungen der Admin-Rolle.
-     * Sensible Rechte (wie audit.view_ip) unterliegen dem Vier-Augen-Prinzip
-     * und werden bei einer Neuvergabe nicht sofort aktiv, sondern erzeugen
-     * einen Freigabeantrag (Pending Dual Control).
+     * Sensible Rechte (dynamisches 4-Augen-Prinzip) und Änderungen an privilegierten Rollen
+     * erfordern eine Vier-Augen-Freigabe (Pending Dual Control).
      *
      * @return array{dual_control_requested: bool, requested_permissions: list<string>}
      */
@@ -213,20 +325,31 @@ final class RoleService
 
         $now = $this->clock->now();
         $oldPermissions = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
+        $dualControlPerms = $this->getDualControlPermissionSlugs();
+
+        // Prüfen, ob die Rolle bereits mindestens eine 4AP-Berechtigung besitzt
+        $isRoleAlreadyPrivileged = false;
+        foreach ($oldPermissions as $p) {
+            if (in_array($p, $dualControlPerms, true)) {
+                $isRoleAlreadyPrivileged = true;
+                break;
+            }
+        }
 
         // Vier-Augen-Prinzip: Prüfen, ob sensible Berechtigungen neu vergeben werden sollen
+        // oder ob an einer privilegierten Rolle neue Rechte hinzugefügt werden
         $effectivePermissionsToSync = [];
         $requestedDualControl = [];
 
         foreach ($dto->permissionSlugs as $slug) {
-            if (in_array($slug, self::DUAL_CONTROL_PERMISSIONS, true)) {
-                // Wenn die Rolle das Recht bereits aktiv besitzt, bleibt es erhalten
-                if (in_array($slug, $oldPermissions, true)) {
-                    $effectivePermissionsToSync[] = $slug;
-                } else {
-                    // Neuvergabe erfordert Vier-Augen-Freigabe!
-                    $requestedDualControl[] = $slug;
-                }
+            $isDualControl = in_array($slug, $dualControlPerms, true);
+            $alreadyHad = in_array($slug, $oldPermissions, true);
+
+            if ($alreadyHad) {
+                $effectivePermissionsToSync[] = $slug;
+            } elseif ($isDualControl || $isRoleAlreadyPrivileged) {
+                // Neuvergabe eines 4AP-Rechts oder Hinzufügen von Rechten zu einer privilegierten Rolle erfordert 4AP!
+                $requestedDualControl[] = $slug;
             } else {
                 $effectivePermissionsToSync[] = $slug;
             }
@@ -239,7 +362,7 @@ final class RoleService
 
             // Falls Berechtigungen entzogen wurden, die dem Vier-Augen-Prinzip unterliegen,
             // etwaige offene Anträge auf 'revoked' setzen
-            foreach (self::DUAL_CONTROL_PERMISSIONS as $dcPerm) {
+            foreach ($dualControlPerms as $dcPerm) {
                 if (in_array($dcPerm, $oldPermissions, true) && !in_array($dcPerm, $effectivePermissionsToSync, true)) {
                     $this->permissionGrantRepo->revokeForRoleAndPermission($role->id, $dcPerm, $now);
                 }
@@ -345,39 +468,68 @@ final class RoleService
             );
 
             if ($dto->decision === PermissionGrantStatus::APPROVED) {
-                // Berechtigung der Rolle zuweisen
-                $permIds = $this->permissionRepository->findIdsBySlugs([$request->permissionSlug]);
-                if (isset($permIds[0])) {
-                    $this->roleRepository->assignPermission($request->roleId, $permIds[0]);
+                if ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT && $request->targetUserId !== null) {
+                    // Privilegierte Rolle dem Ziel-Benutzer zuweisen
+                    $this->userRepository->updateUserRole($request->targetUserId, $request->roleId, $now);
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $dto->reviewerUserId,
+                        entityType:  'permission_grant_request',
+                        entityId:    $request->id,
+                        action:      'role_assignment_approved',
+                        oldValues:   ['status' => PermissionGrantStatus::PENDING->value],
+                        newValues:   [
+                            'status'         => PermissionGrantStatus::APPROVED->value,
+                            'role_id'        => $request->roleId,
+                            'target_user_id' => $request->targetUserId,
+                            'reviewed_by'    => $dto->reviewerUserId,
+                            'comment'        => $dto->comment,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
+                } else {
+                    // Berechtigung der Rolle zuweisen
+                    if ($request->permissionSlug !== null && $request->permissionSlug !== '') {
+                        $permIds = $this->permissionRepository->findIdsBySlugs([$request->permissionSlug]);
+                        if (isset($permIds[0])) {
+                            $this->roleRepository->assignPermission($request->roleId, $permIds[0]);
+                        }
+                    }
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $dto->reviewerUserId,
+                        entityType:  'permission_grant_request',
+                        entityId:    $request->id,
+                        action:      'permission_grant_approved',
+                        oldValues:   ['status' => PermissionGrantStatus::PENDING->value],
+                        newValues:   [
+                            'status'          => PermissionGrantStatus::APPROVED->value,
+                            'role_id'         => $request->roleId,
+                            'permission_slug' => $request->permissionSlug,
+                            'reviewed_by'     => $dto->reviewerUserId,
+                            'comment'         => $dto->comment,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
                 }
+            } else {
+                $actionName = ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT)
+                    ? 'role_assignment_rejected'
+                    : 'permission_grant_rejected';
 
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: $dto->reviewerUserId,
                     entityType:  'permission_grant_request',
                     entityId:    $request->id,
-                    action:      'permission_grant_approved',
-                    oldValues:   ['status' => PermissionGrantStatus::PENDING->value],
-                    newValues:   [
-                        'status'          => PermissionGrantStatus::APPROVED->value,
-                        'role_id'         => $request->roleId,
-                        'permission_slug' => $request->permissionSlug,
-                        'reviewed_by'     => $dto->reviewerUserId,
-                        'comment'         => $dto->comment,
-                    ],
-                    ipAddress:   $dto->ipAddress,
-                    userAgent:   $dto->userAgent,
-                ));
-            } else {
-                $this->auditLogger->record(new RecordAuditLogDto(
-                    actorUserId: $dto->reviewerUserId,
-                    entityType:  'permission_grant_request',
-                    entityId:    $request->id,
-                    action:      'permission_grant_rejected',
+                    action:      $actionName,
                     oldValues:   ['status' => PermissionGrantStatus::PENDING->value],
                     newValues:   [
                         'status'          => PermissionGrantStatus::REJECTED->value,
                         'role_id'         => $request->roleId,
                         'permission_slug' => $request->permissionSlug,
+                        'target_user_id'  => $request->targetUserId,
                         'reviewed_by'     => $dto->reviewerUserId,
                         'comment'         => $dto->comment,
                     ],

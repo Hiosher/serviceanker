@@ -26,4 +26,24 @@ final readonly class Role
     {
         return !$this->isSystem && $assignedUsersCount === 0;
     }
+
+    /**
+     * Prüft, ob die Rolle mindestens eine 4-Augen-pflichtige Berechtigung besitzt.
+     *
+     * @param list<string> $dualControlSlugs
+     */
+    public function isPrivileged(array $dualControlSlugs): bool
+    {
+        if ($dualControlSlugs === [] || $this->permissionSlugs === []) {
+            return false;
+        }
+
+        foreach ($this->permissionSlugs as $slug) {
+            if (in_array($slug, $dualControlSlugs, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

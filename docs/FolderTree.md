@@ -253,6 +253,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ReprocessIngestLogDto.php
 │   │   ├── RequestEntitlementDto.php
 │   │   ├── RequestPermissionGrantDto.php
+│   │   ├── RequestRoleAssignmentGrantDto.php
 │   │   ├── RetryMailQueueBatchDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCustomGroupDto.php
@@ -296,6 +297,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateCmdbApiKeyDto.php
 │   │   ├── UpdateConfigurationItemDto.php
 │   │   ├── UpdateConfigurationItemStatusDto.php
+│   │   ├── UpdateDualControlPermissionsDto.php
 │   │   ├── UpdateHolidayDto.php
 │   │   ├── UpdateIrmEntitlementDto.php
 │   │   ├── UpdateLlmConfigDto.php
@@ -371,6 +373,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── NotificationEvent.php
 │   │   ├── NotificationPreset.php
 │   │   ├── PermissionGrantStatus.php
+│   │   ├── PermissionGrantType.php
 │   │   ├── Priority.php
 │   │   ├── ProblemStatus.php
 │   │   ├── ReportType.php
@@ -724,6 +727,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 046_create_user_notification_preferences.sql
 │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   ├── 048_create_user_quick_links.sql
+│   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -771,7 +775,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 045_create_scim_provisioning.sql
 │   │   │   ├── 046_create_user_notification_preferences.sql
 │   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
-│   │   │   └── 048_create_user_quick_links.sql
+│   │   │   ├── 048_create_user_quick_links.sql
+│   │   │   └── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -819,7 +824,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 045_create_scim_provisioning.sql
 │   │   │   ├── 046_create_user_notification_preferences.sql
 │   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
-│   │   │   └── 048_create_user_quick_links.sql
+│   │   │   ├── 048_create_user_quick_links.sql
+│   │   │   └── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -867,7 +873,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 045_create_scim_provisioning.sql
 │   │       ├── 046_create_user_notification_preferences.sql
 │   │       ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
-│   │       └── 048_create_user_quick_links.sql
+│   │       ├── 048_create_user_quick_links.sql
+│   │       └── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -928,6 +935,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 039-extended-approvals-positions-groups-deputies.md
 │   │   ├── 040-topbar-quick-access-and-global-search.md
 │   │   ├── 041-unified-modal-and-toast-system.md
+│   │   ├── 042-dynamic-dual-control-permissions-and-privileged-roles.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1005,6 +1013,7 @@ serviceanker/                       # Repository-Root
 │       ├── CsatFeedbackLoopTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
 │       ├── DocumentationIntegrityTest.php
+│       ├── DynamicDualControlAndPrivilegedRolesTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
 │       ├── EnterpriseChangeManagementTest.php
 │       ├── ExtendedApprovalsAndDeputiesTest.php
@@ -1080,6 +1089,7 @@ serviceanker/                       # Repository-Root
     │   │   ├── form.php
     │   │   └── index.php
     │   ├── roles.php
+    │   ├── role_dual_control.php
     │   ├── role_permissions.php
     │   ├── routing_rules.php
     │   ├── scim/

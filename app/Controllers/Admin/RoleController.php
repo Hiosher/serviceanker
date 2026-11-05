@@ -9,8 +9,10 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\CreateRoleDto;
 use App\DTOs\DecidePermissionGrantDto;
+use App\DTOs\UpdateDualControlPermissionsDto;
 use App\DTOs\UpdateRolePermissionsDto;
 use App\Enums\PermissionGrantStatus;
+use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Repositories\PermissionRepository;
@@ -34,11 +36,12 @@ final readonly class RoleController
         }
 
         View::render('admin/roles', [
-            'pageTitle'     => 'Rollen- & Berechtigungsverwaltung – ServiceAnker ITSM',
-            'roles'         => $roles,
-            'userCounts'    => $userCounts,
-            'baseRoles'     => UserRole::cases(),
-            'pendingGrants' => $this->roleService->getPendingPermissionGrants(),
+            'pageTitle'        => 'Rollen- & Berechtigungsverwaltung – ServiceAnker ITSM',
+            'roles'            => $roles,
+            'userCounts'       => $userCounts,
+            'baseRoles'        => UserRole::cases(),
+            'pendingGrants'    => $this->roleService->getPendingPermissionGrants(),
+            'dualControlSlugs' => $this->permissionRepository->findDualControlSlugs(),
         ]);
     }
 
@@ -98,6 +101,7 @@ final readonly class RoleController
             'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
             'rolePermissions'    => $this->roleRepository->findPermissionSlugsByRoleId($roleId),
             'rolePendingGrants'  => $this->roleService->getPermissionGrantsForRole($roleId),
+            'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
         ]);
     }
 
@@ -138,6 +142,42 @@ final readonly class RoleController
         Response::redirect("/admin/roles/{$roleId}/permissions");
     }
 
+    public function dualControlSettings(Request $request): void
+    {
+        View::render('admin/role_dual_control', [
+            'pageTitle'          => '4-Augen-Prinzip (Dual Control) Konfiguration – ServiceAnker ITSM',
+            'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
+            'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
+        ]);
+    }
+
+    public function updateDualControlSettings(Request $request): void
+    {
+        $selectedSlugs = (array) $request->input('dual_control_slugs', []);
+        $cleanSlugs = [];
+        foreach ($selectedSlugs as $slug) {
+            if (is_string($slug) && $slug !== '') {
+                $cleanSlugs[] = $slug;
+            }
+        }
+
+        $dto = new UpdateDualControlPermissionsDto(
+            actorUserId:      (int) Session::get('user_id', 0),
+            dualControlSlugs: $cleanSlugs,
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+        );
+
+        try {
+            $this->roleService->updateDualControlPermissions($dto);
+            Session::flash('success', '4-Augen-Prinzip (Dual Control) Konfiguration erfolgreich gespeichert.');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/roles/dual-control');
+    }
+
     public function approvePermissionGrant(Request $request, string $id): void
     {
         $requestId = (int) $id;
@@ -155,7 +195,13 @@ final readonly class RoleController
 
         try {
             $grant = $this->roleService->decidePermissionGrant($dto);
-            Session::flash('success', "Die Berechtigung '{$grant->permissionSlug}' wurde im Vier-Augen-Prinzip erfolgreich freigegeben.");
+            if ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
+                $userName = $grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId);
+                $roleName = $grant->roleName ?? ('Rolle #' . $grant->roleId);
+                Session::flash('success', "Die Zuweisung von '{$userName}' zur privilegierten 4AP-Rolle '{$roleName}' wurde im Vier-Augen-Prinzip erfolgreich freigegeben.");
+            } else {
+                Session::flash('success', "Die Berechtigung '{$grant->permissionSlug}' wurde im Vier-Augen-Prinzip erfolgreich freigegeben.");
+            }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -181,7 +227,13 @@ final readonly class RoleController
 
         try {
             $grant = $this->roleService->decidePermissionGrant($dto);
-            Session::flash('warning', "Der Freigabeantrag für '{$grant->permissionSlug}' wurde abgelehnt.");
+            if ($grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
+                $userName = $grant->targetUserName ?? ('Benutzer #' . $grant->targetUserId);
+                $roleName = $grant->roleName ?? ('Rolle #' . $grant->roleId);
+                Session::flash('warning', "Der Freigabeantrag für die Zuweisung von '{$userName}' zur Rolle '{$roleName}' wurde abgelehnt.");
+            } else {
+                Session::flash('warning', "Der Freigabeantrag für die Berechtigung '{$grant->permissionSlug}' wurde abgelehnt.");
+            }
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

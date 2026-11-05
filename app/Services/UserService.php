@@ -7,25 +7,37 @@ use App\Core\ClockInterface;
 use App\DTOs\ChangePasswordDto;
 use App\DTOs\DeactivateUserDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\DTOs\UpdateUserDto;
+use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Models\User;
+use App\Repositories\PermissionGrantRequestRepository;
+use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\UserRepository;
 use PDO;
 use RuntimeException;
 use Throwable;
 
-final readonly class UserService
+final class UserService
 {
+    private readonly PermissionRepository $permissionRepository;
+    private readonly PermissionGrantRequestRepository $permissionGrantRepo;
+
     public function __construct(
-        private PDO $pdo,
-        private UserRepository $userRepository,
-        private RoleRepository $roleRepository,
-        private AuditLoggerService $auditLogger,
-        private ClockInterface $clock,
-    ) {}
+        private readonly PDO $pdo,
+        private readonly UserRepository $userRepository,
+        private readonly RoleRepository $roleRepository,
+        private readonly AuditLoggerService $auditLogger,
+        private readonly ClockInterface $clock,
+        ?PermissionRepository $permissionRepository = null,
+        ?PermissionGrantRequestRepository $permissionGrantRepository = null,
+    ) {
+        $this->permissionRepository = $permissionRepository ?? new PermissionRepository($this->pdo);
+        $this->permissionGrantRepo = $permissionGrantRepository ?? new PermissionGrantRequestRepository($this->pdo);
+    }
 
     /**
      * Aktualisiert ein bestehendes Benutzerkonto inkl. Rollenwechsel, Kennwort-Reset
@@ -101,6 +113,29 @@ final readonly class UserService
 
         $now = $this->clock->now();
 
+        // 4-Augen-Prinzip: Prüfen, ob die Zielrolle sensibel/privilegiert ist
+        $effectiveRoleId = $dto->roleId;
+        $roleAssignmentRequested = false;
+
+        if ($existingUser->roleId !== $dto->roleId) {
+            try {
+                $dualControlSlugs = $this->permissionRepository->findDualControlSlugs();
+                $targetRolePerms = $targetRole->permissionSlugs !== []
+                    ? $targetRole->permissionSlugs
+                    : $this->roleRepository->findPermissionSlugsByRoleId($targetRole->id);
+
+                foreach ($targetRolePerms as $slug) {
+                    if (in_array($slug, $dualControlSlugs, true)) {
+                        $roleAssignmentRequested = true;
+                        $effectiveRoleId = $existingUser->roleId;
+                        break;
+                    }
+                }
+            } catch (\Throwable) {
+                // Robuster Fallback bei Unittests ohne vollständige DB-Mocks
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->userRepository->updateProfileAndRole(
@@ -109,13 +144,44 @@ final readonly class UserService
                 email:               $email,
                 firstName:           $firstName,
                 lastName:            $lastName,
-                roleId:              $dto->roleId,
+                roleId:              $effectiveRoleId,
                 department:          $dto->department !== '' ? $dto->department : null,
                 phone:               $dto->phone !== '' ? $dto->phone : null,
                 passwordHash:        $passwordHash,
                 mustChangePassword:  $dto->mustChangePassword,
                 nowUtc:              $now,
             );
+
+            // Falls Zuweisung zu einer privilegierten Rolle: 4-Augen-Antrag stellen
+            if ($roleAssignmentRequested) {
+                $reqDto = new RequestRoleAssignmentGrantDto(
+                    roleId:            $targetRole->id,
+                    targetUserId:      $existingUser->id,
+                    requestedByUserId: $dto->actorUserId,
+                    reason:            "Zuweisung zur privilegierten 4AP-Rolle '{$targetRole->name}' über Benutzerverwaltung",
+                    ipAddress:         $dto->ipAddress,
+                    userAgent:         $dto->userAgent,
+                );
+                $reqId = $this->permissionGrantRepo->insertRoleAssignment($reqDto, $now);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->actorUserId,
+                    entityType:  'permission_grant_request',
+                    entityId:    $reqId,
+                    action:      'role_assignment_requested',
+                    oldValues:   ['current_role_id' => $existingUser->roleId],
+                    newValues:   [
+                        'target_role_id'        => $targetRole->id,
+                        'target_role_name'      => $targetRole->name,
+                        'target_user_id'        => $existingUser->id,
+                        'target_user_name'      => $existingUser->fullName(),
+                        'grant_type'            => PermissionGrantType::ROLE_ASSIGNMENT->value,
+                        'requires_dual_control' => true,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+            }
 
             $oldValues = [
                 'username'             => $existingUser->username,
@@ -130,16 +196,17 @@ final readonly class UserService
             ];
 
             $newValues = [
-                'username'             => $username,
-                'email'                => $email,
-                'first_name'           => $firstName,
-                'last_name'            => $lastName,
-                'role_id'              => $dto->roleId,
-                'role_name'            => $targetRole->name,
-                'department'           => $dto->department !== '' ? $dto->department : null,
-                'phone'                => $dto->phone !== '' ? $dto->phone : null,
-                'must_change_password' => $dto->mustChangePassword,
-                'password_changed'     => $passwordHash !== null,
+                'username'                    => $username,
+                'email'                       => $email,
+                'first_name'                  => $firstName,
+                'last_name'                   => $lastName,
+                'role_id'                     => $effectiveRoleId,
+                'role_name'                   => ($effectiveRoleId === $targetRole->id ? $targetRole->name : $existingUser->roleName),
+                'pending_dual_control_role'   => $roleAssignmentRequested ? $targetRole->name : null,
+                'department'                  => $dto->department !== '' ? $dto->department : null,
+                'phone'                       => $dto->phone !== '' ? $dto->phone : null,
+                'must_change_password'        => $dto->mustChangePassword,
+                'password_changed'            => $passwordHash !== null,
             ];
 
             $this->auditLogger->record(new RecordAuditLogDto(

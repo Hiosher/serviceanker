@@ -11,8 +11,8 @@ final readonly class DecidePermissionGrantDto
         public int $requestId,
         public int $reviewerUserId,
         public PermissionGrantStatus $decision,
-        public ?string $comment,
-        public string $ipAddress,
-        public string $userAgent,
+        public ?string $comment = null,
+        public string $ipAddress = '127.0.0.1',
+        public string $userAgent = 'CLI',
     ) {}
 }

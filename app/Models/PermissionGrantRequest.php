@@ -4,13 +4,14 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\PermissionGrantStatus;
+use App\Enums\PermissionGrantType;
 use DateTimeImmutable;
 
 final readonly class PermissionGrantRequest
 {
     public function __construct(
         public int $id,
-        public string $permissionSlug,
+        public ?string $permissionSlug,
         public int $roleId,
         public int $requestedByUserId,
         public PermissionGrantStatus $status,
@@ -20,6 +21,9 @@ final readonly class PermissionGrantRequest
         public ?string $reviewComment,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public PermissionGrantType $grantType = PermissionGrantType::PERMISSION,
+        public ?int $targetUserId = null,
+        public ?string $targetUserName = null,
         public ?string $roleName = null,
         public ?string $roleSlug = null,
         public ?string $requesterName = null,

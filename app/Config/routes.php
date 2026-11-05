@@ -264,9 +264,11 @@ $router->get('/admin/security/sso', [OidcSecurityController::class, 'index'], [A
 $router->post('/admin/security/sso', [OidcSecurityController::class, 'save'], [AuthMiddleware::class, 'can:auth_security.manage']);
 $router->post('/api/security/sso/test', [OidcSecurityController::class, 'testConnection'], [AuthMiddleware::class, 'can:auth_security.manage']);
 
-// F-004: Rollen- & Berechtigungsverwaltung
+// F-004 & F-042: Rollen- & Berechtigungsverwaltung sowie dynamisches 4-Augen-Prinzip
 $router->get('/admin/roles', [RoleController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/roles', [RoleController::class, 'store'], [AuthMiddleware::class, 'can:role.manage']);
+$router->get('/admin/roles/dual-control', [RoleController::class, 'dualControlSettings'], [AuthMiddleware::class, 'can:user.view']);
+$router->post('/admin/roles/dual-control', [RoleController::class, 'updateDualControlSettings'], [AuthMiddleware::class, 'can:role.manage']);
 $router->get('/admin/roles/{id}/permissions', [RoleController::class, 'editPermissions'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/roles/{id}/permissions', [RoleController::class, 'updatePermissions'], [AuthMiddleware::class, 'can:role.manage']);
 $router->post('/admin/roles/{id}/delete', [RoleController::class, 'delete'], [AuthMiddleware::class, 'can:role.manage']);

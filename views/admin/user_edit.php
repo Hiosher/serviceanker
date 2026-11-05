@@ -84,11 +84,15 @@
                 <label for="role_id">Zugewiesene Rolle *</label>
                 <select id="role_id" name="role_id" class="form-control" required>
                     <?php foreach ($roles as $r): ?>
+                        <?php $isPriv = $r->isPrivileged($dualControlSlugs ?? []); ?>
                         <option value="<?= e($r->id) ?>" <?= $user->roleId === $r->id ? 'selected' : '' ?>>
-                            <?= e($r->name) ?>
+                            <?= e($r->name) ?><?= $isPriv ? ' (🛡️ 4-Augen-Freigabe erforderlich)' : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
+                <div class="text-muted small" style="margin-top: 4px;">
+                    Hinweis: Rollen mit dem Symbol 🛡️ enthalten geschützte Berechtigungen. Ein Rollenwechsel wird erst nach Zweitprüfung im 4-Augen-Cockpit aktiv.
+                </div>
             </div>
         </fieldset>
 

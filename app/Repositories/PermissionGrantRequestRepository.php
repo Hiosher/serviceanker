@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTOs\RequestPermissionGrantDto;
+use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\Enums\PermissionGrantStatus;
+use App\Enums\PermissionGrantType;
 use App\Models\PermissionGrantRequest;
 use DateTimeImmutable;
 use PDO;
@@ -18,11 +20,12 @@ class PermissionGrantRequestRepository
     public function insert(RequestPermissionGrantDto $dto, DateTimeImmutable $nowUtc): int
     {
         $sql = "INSERT INTO `permission_grant_requests`
-                (`permission_slug`, `role_id`, `requested_by_user_id`, `status`, `reason`, `created_at`, `updated_at`)
-                VALUES (:permission_slug, :role_id, :requested_by_user_id, :status, :reason, :created_at, :updated_at)";
+                (`grant_type`, `permission_slug`, `role_id`, `requested_by_user_id`, `status`, `reason`, `created_at`, `updated_at`)
+                VALUES (:grant_type, :permission_slug, :role_id, :requested_by_user_id, :status, :reason, :created_at, :updated_at)";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
+            ':grant_type'            => PermissionGrantType::PERMISSION->value,
             ':permission_slug'       => $dto->permissionSlug,
             ':role_id'               => $dto->roleId,
             ':requested_by_user_id'  => $dto->requestedByUserId,
@@ -33,6 +36,46 @@ class PermissionGrantRequestRepository
         ]);
 
         return (int) $this->pdo->lastInsertId();
+    }
+
+    public function insertRoleAssignment(RequestRoleAssignmentGrantDto $dto, DateTimeImmutable $nowUtc): int
+    {
+        $sql = "INSERT INTO `permission_grant_requests`
+                (`grant_type`, `permission_slug`, `role_id`, `target_user_id`, `requested_by_user_id`, `status`, `reason`, `created_at`, `updated_at`)
+                VALUES (:grant_type, NULL, :role_id, :target_user_id, :requested_by_user_id, :status, :reason, :created_at, :updated_at)";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':grant_type'           => PermissionGrantType::ROLE_ASSIGNMENT->value,
+            ':role_id'              => $dto->roleId,
+            ':target_user_id'       => $dto->targetUserId,
+            ':requested_by_user_id' => $dto->requestedByUserId,
+            ':status'               => PermissionGrantStatus::PENDING->value,
+            ':reason'               => $dto->reason,
+            ':created_at'           => $nowUtc->format('Y-m-d H:i:s'),
+            ':updated_at'           => $nowUtc->format('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function findPendingRoleAssignmentByRoleAndUser(int $roleId, int $userId): ?PermissionGrantRequest
+    {
+        $sql = $this->baseSelect() . " WHERE pgr.`role_id` = :role_id
+                                       AND pgr.`target_user_id` = :user_id
+                                       AND pgr.`grant_type` = :grant_type
+                                       AND pgr.`status` = :status
+                                       ORDER BY pgr.`id` DESC LIMIT 1";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':role_id'    => $roleId,
+            ':user_id'    => $userId,
+            ':grant_type' => PermissionGrantType::ROLE_ASSIGNMENT->value,
+            ':status'     => PermissionGrantStatus::PENDING->value,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row !== false ? $this->hydrate($row) : null;
     }
 
     public function findById(int $id): ?PermissionGrantRequest
@@ -156,11 +199,13 @@ class PermissionGrantRequestRepository
                        r.`slug` AS role_slug,
                        CONCAT(u_req.`first_name`, ' ', u_req.`last_name`) AS requester_name,
                        CONCAT(u_rev.`first_name`, ' ', u_rev.`last_name`) AS reviewer_name,
+                       CONCAT(u_tgt.`first_name`, ' ', u_tgt.`last_name`) AS target_user_name,
                        p.`description` AS permission_description
                 FROM `permission_grant_requests` pgr
                 INNER JOIN `roles` r ON r.`id` = pgr.`role_id`
                 INNER JOIN `users` u_req ON u_req.`id` = pgr.`requested_by_user_id`
                 LEFT JOIN `users` u_rev ON u_rev.`id` = pgr.`reviewed_by_user_id`
+                LEFT JOIN `users` u_tgt ON u_tgt.`id` = pgr.`target_user_id`
                 LEFT JOIN `permissions` p ON p.`slug` = pgr.`permission_slug`";
     }
 
@@ -169,9 +214,13 @@ class PermissionGrantRequestRepository
      */
     protected function hydrate(array $row): PermissionGrantRequest
     {
+        $grantTypeValue = isset($row['grant_type']) && is_string($row['grant_type']) && $row['grant_type'] !== ''
+            ? $row['grant_type']
+            : PermissionGrantType::PERMISSION->value;
+
         return new PermissionGrantRequest(
             id:                    (int) $row['id'],
-            permissionSlug:        (string) $row['permission_slug'],
+            permissionSlug:        isset($row['permission_slug']) && $row['permission_slug'] !== null ? (string) $row['permission_slug'] : null,
             roleId:                (int) $row['role_id'],
             requestedByUserId:     (int) $row['requested_by_user_id'],
             status:                PermissionGrantStatus::from((string) $row['status']),
@@ -181,6 +230,9 @@ class PermissionGrantRequestRepository
             reviewComment:         isset($row['review_comment']) && $row['review_comment'] !== null ? (string) $row['review_comment'] : null,
             createdAt:             new DateTimeImmutable((string) $row['created_at']),
             updatedAt:             new DateTimeImmutable((string) $row['updated_at']),
+            grantType:             PermissionGrantType::tryFrom($grantTypeValue) ?? PermissionGrantType::PERMISSION,
+            targetUserId:          isset($row['target_user_id']) && $row['target_user_id'] !== null ? (int) $row['target_user_id'] : null,
+            targetUserName:        isset($row['target_user_name']) ? (string) $row['target_user_name'] : null,
             roleName:              isset($row['role_name']) ? (string) $row['role_name'] : null,
             roleSlug:              isset($row['role_slug']) ? (string) $row['role_slug'] : null,
             requesterName:         isset($row['requester_name']) ? (string) $row['requester_name'] : null,

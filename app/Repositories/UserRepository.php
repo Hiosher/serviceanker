@@ -396,6 +396,22 @@ class UserRepository
         }
     }
 
+    public function updateUserRole(int $userId, int $roleId, DateTimeImmutable $nowUtc): void
+    {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `role_id` = :role_id,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':role_id'    => $roleId,
+            ':updated_at' => $timestamp,
+            ':id'         => $userId,
+        ]);
+    }
+
     public function updatePassword(
         int $userId,
         string $passwordHash,

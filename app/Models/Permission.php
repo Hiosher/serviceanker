@@ -13,5 +13,6 @@ final readonly class Permission
         public string $module,
         public string $description,
         public DateTimeImmutable $createdAt,
+        public bool $requiresDualControl = false,
     ) {}
 }

@@ -12,6 +12,7 @@ use App\DTOs\DeactivateUserDto;
 use App\DTOs\UpdateUserDto;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
+use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
@@ -26,6 +27,7 @@ final readonly class UserController
         private UserRepository $userRepository,
         private RoleRepository $roleRepository,
         private ?PasswordResetService $passwordResetService = null,
+        private ?PermissionRepository $permissionRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -113,10 +115,14 @@ final readonly class UserController
             Response::redirect('/admin/users');
         }
 
+        $permRepo = $this->permissionRepository ?? \App\Core\Container::getInstance()->get(PermissionRepository::class);
+        $dualControlSlugs = $permRepo->findDualControlSlugs();
+
         View::render('admin/user_edit', [
-            'pageTitle' => "Benutzer bearbeiten: {$user->fullName()} – ServiceAnker ITSM",
-            'user'      => $user,
-            'roles'     => $this->roleRepository->findAll(),
+            'pageTitle'        => "Benutzer bearbeiten: {$user->fullName()} – ServiceAnker ITSM",
+            'user'             => $user,
+            'roles'            => $this->roleRepository->findAll(),
+            'dualControlSlugs' => $dualControlSlugs,
         ]);
     }
 
@@ -143,10 +149,19 @@ final readonly class UserController
 
         try {
             $updated = $this->userService->updateUser($dto);
-            Session::flash(
-                'success',
-                "Benutzer '{$updated->username}' wurde erfolgreich aktualisiert und im Audit-Log vermerkt."
-            );
+            if ($updated->roleId !== $dto->roleId) {
+                $targetRole = $this->roleRepository->findById($dto->roleId);
+                $targetRoleName = $targetRole?->name ?? "Rolle #{$dto->roleId}";
+                Session::flash(
+                    'info',
+                    "Benutzerdaten aktualisiert. Die Zuweisung zur privilegierten 4AP-Rolle '{$targetRoleName}' erfordert eine Vier-Augen-Freigabe durch einen zweiten Administrator."
+                );
+            } else {
+                Session::flash(
+                    'success',
+                    "Benutzer '{$updated->username}' wurde erfolgreich aktualisiert und im Audit-Log vermerkt."
+                );
+            }
             Response::redirect('/admin/users');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
