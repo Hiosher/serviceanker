@@ -44,6 +44,11 @@ $ciAttributes = $ci->attributes ?? [];
         <a href="/cmdb/scan/<?= e($ci->assetTag ?: $ci->ciNumber) ?>" class="btn btn-outline btn-sm">
             <?= svg_icon('smartphone') ?> Mobile Ansicht
         </a>
+        <?php if (!empty($ci->externalUrl)): ?>
+            <a href="<?= e($ci->externalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-info btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;">
+                <?= svg_icon('external-link') ?> Im Quellsystem öffnen ↗
+            </a>
+        <?php endif; ?>
         <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm">
             Etikett drucken
         </a>
@@ -84,6 +89,16 @@ $ciAttributes = $ci->attributes ?? [];
             <div>
                 <h2><?= e($ci->name) ?></h2>
                 <div class="text-muted font-monospace"><?= e($ci->ciNumber) ?></div>
+                <?php if (!empty($ci->externalSource)): ?>
+                    <div style="font-size:0.8rem;margin-top:0.25rem;">
+                        <span class="badge" style="background:#e0f2fe;color:#0369a1;padding:0.15rem 0.4rem;border-radius:4px;font-size:0.75rem;font-weight:600;">
+                            Föderiert: <?= e(strtoupper($ci->externalSource)) ?> (ID: <?= e($ci->externalId) ?>)
+                        </span>
+                        <span class="badge" style="background:#f1f5f9;color:#475569;padding:0.15rem 0.4rem;border-radius:4px;font-size:0.75rem;">
+                            Sync: <?= e($ci->syncStatus ?? 'synced') ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
             </div>
             <span class="badge <?= e($ci->status->badgeClass()) ?> fs-6">
                 <?= e($ci->status->label()) ?>

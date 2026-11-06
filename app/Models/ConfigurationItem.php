@@ -42,6 +42,12 @@ final readonly class ConfigurationItem
         public ?int $accessManagerPositionId = null,
         public ?string $accessManagerPositionName = null,
         public ?string $accessManagerPositionCode = null,
+        public ?string $externalSource = null,
+        public ?string $externalId = null,
+        public ?string $externalUrl = null,
+        public ?string $syncStatus = null,
+        public ?DateTimeImmutable $lastSyncedAt = null,
+        public ?string $externalSyncHash = null,
     ) {}
 
     /**
@@ -82,6 +88,11 @@ final readonly class ConfigurationItem
             $lastSync = new DateTimeImmutable((string) $data['last_discovery_sync_at']);
         }
 
+        $lastExternalSync = null;
+        if (!empty($data['last_synced_at'])) {
+            $lastExternalSync = new DateTimeImmutable((string) $data['last_synced_at']);
+        }
+
         return new self(
             id: (int) $data['id'],
             ciNumber: (string) $data['ci_number'],
@@ -112,6 +123,12 @@ final readonly class ConfigurationItem
             accessManagerPositionId: isset($data['access_manager_position_id']) && $data['access_manager_position_id'] !== null ? (int) $data['access_manager_position_id'] : null,
             accessManagerPositionName: isset($data['access_manager_position_name']) && $data['access_manager_position_name'] !== null ? (string) $data['access_manager_position_name'] : null,
             accessManagerPositionCode: isset($data['access_manager_position_code']) && $data['access_manager_position_code'] !== null ? (string) $data['access_manager_position_code'] : null,
+            externalSource: isset($data['external_source']) && $data['external_source'] !== null ? (string) $data['external_source'] : null,
+            externalId: isset($data['external_id']) && $data['external_id'] !== null ? (string) $data['external_id'] : null,
+            externalUrl: isset($data['external_url']) && $data['external_url'] !== null ? (string) $data['external_url'] : null,
+            syncStatus: isset($data['sync_status']) && $data['sync_status'] !== null ? (string) $data['sync_status'] : null,
+            lastSyncedAt: $lastExternalSync,
+            externalSyncHash: isset($data['external_sync_hash']) && $data['external_sync_hash'] !== null ? (string) $data['external_sync_hash'] : null,
         );
     }
 

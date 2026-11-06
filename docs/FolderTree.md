@@ -33,6 +33,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── CmdbTemplateController.php
 │   │   │   ├── CsatController.php
 │   │   │   ├── DeploymentTypeController.php
+│   │   │   ├── ExternalCmdbController.php
 │   │   │   ├── GdprController.php
 │   │   │   ├── LdapController.php
 │   │   │   ├── LlmController.php
@@ -60,6 +61,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── DatabaseMigrationApiController.php
 │   │   │   ├── DataManagementApiController.php
 │   │   │   ├── DeflectionController.php
+│   │   │   ├── ExternalCmdbApiController.php
 │   │   │   ├── KpiController.php
 │   │   │   ├── LdapApiController.php
 │   │   │   ├── LlmApiController.php
@@ -148,6 +150,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── ChangePasswordDto.php
 │   │   ├── ChangeTicketStatusDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
+│   │   ├── CmdbWriteBackPayloadDto.php
+│   │   ├── ConnectionTestResultDto.php
 │   │   ├── Contract/
 │   │   │   ├── AssignLicenseDto.php
 │   │   │   ├── CreateContractDto.php
@@ -198,6 +202,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── EvaluateCiPolicyResultDto.php
 │   │   ├── ExportDocumentDto.php
 │   │   ├── ExportExecutionRequestDto.php
+│   │   ├── ExternalAssetDto.php
 │   │   ├── FieldMappingItemDto.php
 │   │   ├── GdprAnonymizationRequestDto.php
 │   │   ├── GdprAnonymizationResultDto.php
@@ -262,11 +267,13 @@ serviceanker/                       # Repository-Root
 │   │   ├── RequestPermissionGrantDto.php
 │   │   ├── RequestRoleAssignmentGrantDto.php
 │   │   ├── ResolveCiDriftDto.php
+│   │   ├── ResolveConflictDto.php
 │   │   ├── RetryMailQueueBatchDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCategoryDto.php
 │   │   ├── SaveCustomGroupDto.php
 │   │   ├── SaveDeploymentTypeDto.php
+│   │   ├── SaveExternalConnectorDto.php
 │   │   ├── SaveGlobalMailSettingsDto.php
 │   │   ├── SaveHttpsEnforcementDto.php
 │   │   ├── SaveImportExportTemplateDto.php
@@ -342,6 +349,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiRelationType.php
 │   │   ├── CiStatus.php
 │   │   ├── CiType.php
+│   │   ├── CmdbConflictStatus.php
+│   │   ├── CmdbProviderType.php
+│   │   ├── CmdbQueueStatus.php
+│   │   ├── CmdbSyncMode.php
+│   │   ├── CmdbSyncStatus.php
 │   │   ├── CollisionMode.php
 │   │   ├── ContractStatus.php
 │   │   ├── ContractType.php
@@ -463,6 +475,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiTopologyEdge.php
 │   │   ├── CiTopologyNode.php
 │   │   ├── CmdbApiKey.php
+│   │   ├── CmdbExternalConnector.php
+│   │   ├── CmdbSyncConflict.php
+│   │   ├── CmdbSyncQueueItem.php
 │   │   ├── CmdbTypeTemplate.php
 │   │   ├── ConfigurationItem.php
 │   │   ├── Contract.php
@@ -548,7 +563,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiPolicyRepository.php
 │   │   ├── CiTopologyRepository.php
 │   │   ├── CmdbApiKeyRepository.php
+│   │   ├── CmdbExternalConnectorRepository.php
 │   │   ├── CmdbRepository.php
+│   │   ├── CmdbSyncConflictRepository.php
+│   │   ├── CmdbSyncQueueRepository.php
 │   │   ├── CmdbTypeTemplateRepository.php
 │   │   ├── ContractRepository.php
 │   │   ├── CsatRepository.php
@@ -613,6 +631,10 @@ serviceanker/                       # Repository-Root
 │       ├── CiDriftDetectionService.php
 │       ├── CiPolicyEvaluationService.php
 │       ├── CiTopologyService.php
+│       ├── Cmdb/
+│       │   ├── ExternalCmdbAdapterFactory.php
+│       │   ├── ExternalCmdbAdapterInterface.php
+│       │   └── IdoitJsonRpcAdapter.php
 │       ├── CmdbDiscoveryService.php
 │       ├── CmdbService.php
 │       ├── Contracts/                      # Service-Interfaces & Verträge
@@ -624,6 +646,9 @@ serviceanker/                       # Repository-Root
 │       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
 │       ├── ExportService.php
+│       ├── ExternalCmdbConflictService.php
+│       ├── ExternalCmdbSyncService.php
+│       ├── ExternalCmdbWriteBackService.php
 │       ├── GdprAnonymizerService.php
 │       ├── GlobalSearchService.php
 │       ├── ImapIngestService.php
@@ -698,6 +723,7 @@ serviceanker/                       # Repository-Root
 ├── cli/                                    # Konsolenskripte & Cronjob-Worker (CLI-Ausführung)
 │   ├── bootstrap_cli.php
 │   ├── cron_contract_monitor.php
+│   ├── cron_external_cmdb_sync.php
 │   ├── cron_gdpr_cleanup.php
 │   ├── cron_irm_lifecycle.php
 │   ├── cron_irm_provision.php
@@ -712,7 +738,8 @@ serviceanker/                       # Repository-Root
 │   ├── migrate.php                         # Führt neue SQL-Migrationen transaktional aus
 │   ├── seed.php                            # Spielt Basis-Rollen und Test-User ein
 │   ├── seed_irm.php
-│   └── setup_baremetal.php
+│   ├── setup_baremetal.php
+│   └── worker_cmdb_sync_queue.php
 ├── database/                               # Datenbank-Versionierung & Seeds
 │   ├── migrations/                         # Chronologisch nummerierte SQL-Migrationen
 │   │   ├── .gitkeep
@@ -766,6 +793,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   ├── 050_create_service_configuration_management_sacm.sql
 │   │   ├── 051_create_category_management_and_service_center_mapping.sql
+│   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -816,7 +844,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 048_create_user_quick_links.sql
 │   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   │   ├── 050_create_service_configuration_management_sacm.sql
-│   │   │   └── 051_create_category_management_and_service_center_mapping.sql
+│   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
+│   │   │   └── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -867,7 +896,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 048_create_user_quick_links.sql
 │   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   │   ├── 050_create_service_configuration_management_sacm.sql
-│   │   │   └── 051_create_category_management_and_service_center_mapping.sql
+│   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
+│   │   │   └── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -918,7 +948,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 048_create_user_quick_links.sql
 │   │       ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │       ├── 050_create_service_configuration_management_sacm.sql
-│   │       └── 051_create_category_management_and_service_center_mapping.sql
+│   │       ├── 051_create_category_management_and_service_center_mapping.sql
+│   │       └── 052_external_cmdb_connectors_and_sync_queue.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1065,6 +1096,7 @@ serviceanker/                       # Repository-Root
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
 │       ├── EnterpriseChangeManagementTest.php
 │       ├── ExtendedApprovalsAndDeputiesTest.php
+│       ├── ExternalCmdbIntegrationTest.php
 │       ├── ExternalDatabaseSupportTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmSollIstReconciliationTest.php
@@ -1120,6 +1152,10 @@ serviceanker/                       # Repository-Root
     │   ├── change_deployment_types/
     │   │   └── index.php
     │   ├── cmdb_api_keys.php
+    │   ├── cmdb_external/
+    │   │   ├── conflicts.php
+    │   │   ├── form.php
+    │   │   └── index.php
     │   ├── cmdb_templates/
     │   │   ├── form.php
     │   │   └── index.php

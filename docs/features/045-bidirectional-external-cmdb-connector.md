@@ -1,6 +1,6 @@
 # [F-045] Bidirektionaler externer CMDB-Connector & i-doit-Integration (Federated ITAM/SACM)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Configuration Management (SACM / CMDB), Change Enablement, IT Asset Management (ITAM), Service Desk
 * **Verwandte Features:** [`F-010 (Asset-Tracking & Discovery-API)`](010-asset-tracking-and-cmdb-discovery.md), [`F-015 (Dynamische Vorlagen & CMDB-Workflows)`](015-dynamic-templates-cmdb-workflows.md), [`F-018 (Change Management)`](018-enterprise-change-management.md), [`F-019 (Modulare Architektur & Modulverwaltung)`](019-modular-architecture-and-module-management.md), [`F-043 (Service Configuration Management SACM)`](043-service-configuration-management-sacm.md)
 
@@ -229,13 +229,13 @@ CREATE TABLE cmdb_sync_conflicts (
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Dateien.
-- [ ] DTOs für alle Datenübergaben zwischen Controllern, Services und Adaptern.
-- [ ] Erfolgreicher Verbindungstest gegen eine i-doit JSON-RPC 2.0 Testinstanz.
-- [ ] Inbound-Sync überträgt CIs fehlerfrei in `cmdb_cis` und setzt `external_source` und `external_id`.
-- [ ] Outbound-Write-Back: Bei Abschluss eines Changes mit Attributänderung wird ein Queue-Eintrag erzeugt und erfolgreich an i-doit übertragen.
-- [ ] Konflikterkennung: Werden Attribute lokal und extern gleichzeitig modifiziert, wird der Write-Back gestoppt und ein Konflikteintrag erzeugt.
-- [ ] Deep-Links in der CI-Detailansicht führen direkt zur korrekten Objekt-URL in i-doit.
-- [ ] Alle Aktionen erzeugen atomare Einträge in `audit_logs`.
-- [ ] Vollständige Konsistenzprüfung via `php bin/verify_docs.php`.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Dateien.
+- [x] DTOs für alle Datenübergaben zwischen Controllern, Services und Adaptern.
+- [x] Erfolgreicher Verbindungstest gegen eine i-doit JSON-RPC 2.0 Testinstanz.
+- [x] Inbound-Sync überträgt CIs fehlerfrei in `configuration_items` und setzt `external_source` und `external_id`.
+- [x] Outbound-Write-Back: Bei Abschluss eines Changes mit Attributänderung wird ein Queue-Eintrag erzeugt und erfolgreich an i-doit übertragen.
+- [x] Konflikterkennung: Werden Attribute lokal und extern gleichzeitig modifiziert, wird der Write-Back gestoppt und ein Konflikteintrag erzeugt.
+- [x] Deep-Links in der CI-Detailansicht führen direkt zur korrekten Objekt-URL in i-doit.
+- [x] Alle Aktionen erzeugen atomare Einträge in `audit_logs`.
+- [x] Vollständige Konsistenzprüfung via `php bin/verify_docs.php`.
 

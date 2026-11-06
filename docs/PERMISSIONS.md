@@ -259,6 +259,9 @@ Steuert die Verwaltung von Hardware-, Software-, Netzwerk- und Infrastruktur-Ass
 | **`cmdb.drift_view`** | Erkannte Configuration Drifts und Abweichungen einsehen | Erlaubt das Einsehen offener und historischer Configuration Drifts im Cockpit (`/cmdb/drifts`) sowie der Drift-Warnungen an einzelnen CIs (F-043). | `agent`, `teamlead`, `revisor`, `admin` |
 | **`cmdb.policy_manage`** | Configuration Health & Policy-Regeln verwalten und manuell ausführen | Erlaubt den Zugriff auf das CMDB-Health-Dashboard (`/cmdb/health`) sowie das Ausführen manueller Policy-Audits (`POST /cmdb/health/run`, F-043). | `admin` |
 | **`cmdb.topology_view`** | Interaktive Topologie- und Blast-Radius-Karten einsehen | Erlaubt den Zugriff auf den interaktiven Topologie-Graphen (`/cmdb/{id}/topology`, `/api/v1/cmdb/{id}/topology`) und die Blast-Radius-Kaskadenanalyse (F-043). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`cmdb.external.manage`** | Externe CMDB-Connectors verwalten und Credentials pflegen | Erlaubt die vollständige Verwaltung externer CMDB-Verbindungen (`/admin/cmdb/external`), das Anlegen/Bearbeiten von Providern (z. B. i-doit), Hinterlegen verschlüsselter API-Tokens und Konfigurieren von Abrufintervallen (F-045). | `admin` |
+| **`cmdb.external.sync`** | Manuelle CMDB-Synchronisation auslösen und Status prüfen | Erlaubt das Auslösen manueller Inbound-Synchronisationen (`POST /admin/cmdb/external/{id}/sync-now`) sowie das Einsehen von Synchronisationsstatus und Verbindungsdiagnosen (F-045). | `teamlead`, `admin` |
+| **`cmdb.external.resolve_conflicts`** | CMDB-Attributkonflikte einsehen und auflösen | Berechtigt zum Einsehen der Konfliktliste (`/admin/cmdb/external/conflicts`) und zur Durchführung manueller Konfliktauflösungen (`local_wins`, `remote_wins`, `ignore`, F-045). | `teamlead`, `admin` |
 
 ---
 
@@ -486,7 +489,10 @@ Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelief
 | 17 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | – | ✅ |
 | 18 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
 | 19 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 20 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
+| 20 | `cmdb.external.manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 21 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
+| 22 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
+| 23 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 21 | `cmdb.policy_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
 | 22 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 23 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |

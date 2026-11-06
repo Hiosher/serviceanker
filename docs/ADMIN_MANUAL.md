@@ -151,6 +151,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Ticket-Routing & Dispatching** | `/admin/routing` | `RoutingRuleController` | `can:system.settings` |
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/templates/create`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
+| **Externe CMDB-Connectors & Föderierung** | `/admin/cmdb/external` | `ExternalCmdbController` | `can:cmdb.external.manage` / `can:cmdb.external.sync` |
 | **Change-Deployment-Typen** | `/admin/deployment-types` | `DeploymentTypeController` | `can:system.settings` |
 | **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
@@ -590,6 +591,13 @@ Unter `/cmdb/baselines`, `/cmdb/drifts` und `/cmdb/health` steuern Administrator
 * **Interaktive Topologie & Blast-Radius (`/cmdb/{id}/topology`):** Native SVG-Karten visualisieren Kaskadenauswirkungen im Ausfallfall und listen direkt gefährdete Business Services auf.
 * **Configuration Health & Policies (`/cmdb/health`):** Definition und Überwachung von Qualitätsregeln (`missing_owner`, `missing_relationship`, `unlinked_contract`, `lifecycle_stale`) mit manuellem Sofort-Audit und periodischem CLI-Lauf (`cli/cron_sacm_policy_audit.php`).
 * **Change-Attribut-Synchronisation:** In Change-Tickets geplante CI-Attribute (`ci_change_attributes`) werden bei Abschluss des Changes automatisch und atomar in die CMDB übertragen.
+
+### 7.5 Externe CMDB-Connectors & i-doit Föderierung (F-045)
+Unter **Administration → Externe CMDB** (`/admin/cmdb/external`, verwaltet über `ExternalCmdbController`) richtest du bidirektionale Kopplungen zu externen Asset-Management- und Dokumentationssystemen ein:
+* **System-Anbindung & Provider:** Unterstützung von i-doit via JSON-RPC 2.0 API (`src/jsonrpc.php`) mit verschlüsselter API-Key-Verwaltung und interaktivem 1-Klick-Verbindungstest.
+* **Inbound-Synchronisation (Shadow-Cache):** Automatisierter Import und laufender Abgleich externer CIs in die lokale `configuration_items`-Tabelle (`external_source`, `external_id`). CIs erhalten Deep-Links (*„In i-doit öffnen ↗“*) und stehen sofort in Tickets, Vorlagen und Changes zur Verfügung.
+* **Outbound Write-Back:** Bei Abschluss von Changes (`CiChangeExecutionService`) oder Statusänderungen werden neue Attributwerte asynchron in die Queue eingereiht und an das Quellsystem zurückgemeldet (`cli/worker_cmdb_sync_queue.php`).
+* **Konfliktmanagement:** Erkennung gleichzeitiger Änderungen mit geführter Konfliktlösung (`/admin/cmdb/external/conflicts`) – wahlweise setzt sich ServiceAnker durch (*Lokal gewinnt*), das Quellsystem (*Remote gewinnt*) oder der Konflikt wird ignoriert.
 
 ---
 

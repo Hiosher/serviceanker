@@ -306,6 +306,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `049_create_dynamic_dual_control_and_privileged_roles.sql` | Dynamische 4-Augen-Prinzip-Verwaltung (`requires_dual_control` in `permissions`) sowie Erweiterung von `permission_grant_requests` um `grant_type` und `target_user_id` für privilegierte Rollenzuweisungen (F-042) |
 | `050_create_service_configuration_management_sacm.sql` | Service Configuration Management (SACM) – Tabellen für Baselines (`ci_baselines`, `ci_baseline_items`), Drift-Tracking (`ci_drifts`), geplante Change-Attribute (`ci_change_attributes`) und Policy-Regeln/Verstöße (`ci_policy_rules`, `ci_policy_violations`) (F-043) |
 | `051_create_category_management_and_service_center_mapping.sql` | Zentrales Kategorien-Management & n:m Service-Center-Zuordnung – Tabellen `ticket_categories` und `category_service_centers` inkl. Scopes (`tickets`, `kb`), Standard-Kategorien-Seeding und RBAC-Rechten (`category.manage`, `category.view`) (F-044) |
+| `052_external_cmdb_connectors_and_sync_queue.sql` | Bidirektionaler externer CMDB-Connector & i-doit-Integration (Federated ITAM/SACM) – Tabellen `cmdb_external_connectors`, `cmdb_sync_queue` und `cmdb_sync_conflicts`, Erweiterung von `configuration_items` um `external_source`, `external_id`, `sync_status` etc. sowie RBAC-Rechte `cmdb.external.manage`, `cmdb.external.sync`, `cmdb.external.resolve_conflicts` (F-045) |
 
 ---
 
@@ -498,6 +499,8 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 | `cli/cron_irm_provision.php`| Alle 5 Minuten | Arbeitet anstehende automatische Bereitstellungsaufträge für Zielsysteme ab. |
 | `cli/cron_contract_monitor.php`| Täglich | Überprüft aktive IT-Verträge auf Kündigungsfristen (90, 60, 30 Tage Vorwarnung) und stellt Alerts in die mail_queue ein. |
 | `cli/cron_sacm_policy_audit.php`| Täglich / Periodisch | Führt automatisierte Prüfungen aller aktiven Configuration Policy Rules aus und aktualisiert Datenqualitätsverstöße in der CMDB (F-043). |
+| `cli/cron_external_cmdb_sync.php` | Periodisch / Zyklisch | Führt den Inbound-Abgleich aller aktiven externen CMDB-Connectors (z. B. i-doit) in den lokalen Shadow-Cache aus (F-045). |
+| `cli/worker_cmdb_sync_queue.php` | Kontinuierlich / Cron | Verarbeitet fällige Outbound-Write-Backs an Quellsysteme aus der asynchronen Synchronisationswarteschlange (F-045). |
 | `cli/cron_gdpr_cleanup.php` | Täglich (02:00) | Pseudonymisiert geschlossene Altdaten gemäß den konfigurierten DSGVO-Aufbewahrungsfristen. |
 | `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
 | `cli/setup_baremetal.php` | Einmalig / On-Demand | Nativer Bare-Metal-Setup-Assistent (Pre-Flight, DB-Init, VHost- & Systemd-Generatoren). |
@@ -636,6 +639,9 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `DatabaseGrantGeneratorService` | Generierung von RDBMS-Berechtigungsskripten für das 3-User-Rollenmodell (Principle of Least Privilege & Audit-Härtung, F-030) | MySQL, PostgreSQL, SQL Server Dialekte |
 | `DatabaseMigrationService` | Ausführung & Protokollierung von Multi-DB-Migrationen | `schema_migrations`, DDL-Dialekte |
 | `ExportService` | CSV- & JSON-Exporte mit Schutz vor Formula Injection | `ImportExportTemplateRepository` |
+| `ExternalCmdbConflictService` | Erkennung und Auflösung von Synchronisationskollisionen zwischen ServiceAnker und Quellsystemen (`local_wins`, `remote_wins`, `ignore`, F-045) | `CmdbSyncConflictRepository`, `CmdbRepository`, `ExternalCmdbWriteBackService`, `AuditLogRepository` |
+| `ExternalCmdbSyncService` | Inbound-Synchronisation externer CIs (z. B. aus i-doit JSON-RPC) in den lokalen Shadow-Cache inkl. Hashing und Konflikterkennung (F-045) | `CmdbExternalConnectorRepository`, `CmdbRepository`, `CmdbSyncConflictRepository`, `AuditLogRepository`, `ExternalCmdbAdapterFactory` |
+| `ExternalCmdbWriteBackService` | Asynchrones Queuing und API-Pushing operativer CI-Änderungen (z. B. Change-Abschluss, Statuswechsel) an externe Quellsysteme (F-045) | `CmdbRepository`, `CmdbExternalConnectorRepository`, `CmdbSyncQueueRepository`, `AuditLogRepository`, `ExternalCmdbAdapterFactory` |
 | `GdprAnonymizerService` | BSI-/DSGVO-Pseudonymisierung geschlossener Altdaten | `UserRepository`, `TicketRepository` |
 | `GlobalSearchService` | Modulübergreifende Spotlight-Schnellsuche (Tickets, CMDB-Assets, Wissensdatenbank, Benutzer/Kontakte, Changes, Problems) unter Berücksichtigung aktiver Module und Sichtbarkeitsberechtigungen | `tickets`, `configuration_items`, `kb_articles`, `users`, `changes`, `problems` |
 | `ImapIngestService` | Automatisiertes E-Mail-Parsing & Ticket-Erstellung via IMAP | `MailAccountRepository`, `MailIngestLog` |

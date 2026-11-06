@@ -6,6 +6,7 @@ use App\Controllers\Admin\CmdbApiKeyController;
 use App\Controllers\Admin\CmdbTemplateController;
 use App\Controllers\Admin\CsatController;
 use App\Controllers\Admin\DeploymentTypeController;
+use App\Controllers\Admin\ExternalCmdbController;
 use App\Controllers\Admin\GdprController;
 use App\Controllers\Admin\OidcSecurityController;
 use App\Controllers\Admin\RoleController;
@@ -22,6 +23,7 @@ use App\Controllers\Api\CiTopologyApiController;
 use App\Controllers\Api\CmdbDiscoveryApiController;
 use App\Controllers\Api\CollisionController;
 use App\Controllers\Api\DeflectionController;
+use App\Controllers\Api\ExternalCmdbApiController;
 use App\Controllers\Api\KpiController;
 use App\Controllers\Api\ScimApiController;
 use App\Controllers\Api\TemplateApiController;
@@ -342,6 +344,22 @@ $router->post('/admin/categories/{id}/delete', [CategoryController::class, 'dele
 
 // F-044 API: Kategorien für Service-Center / Scopes
 $router->get('/api/categories', [CategoryApiController::class, 'index'], [AuthMiddleware::class]);
+
+// F-045: Bidirektionaler externer CMDB-Connector & i-doit-Integration
+$router->get('/admin/cmdb/external', [ExternalCmdbController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->get('/admin/cmdb/external/create', [ExternalCmdbController::class, 'create'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->post('/admin/cmdb/external', [ExternalCmdbController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->get('/admin/cmdb/external/{id}/edit', [ExternalCmdbController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->post('/admin/cmdb/external/{id}', [ExternalCmdbController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->post('/admin/cmdb/external/{id}/toggle', [ExternalCmdbController::class, 'toggle'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->post('/admin/cmdb/external/{id}/delete', [ExternalCmdbController::class, 'delete'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->post('/admin/cmdb/external/{id}/test', [ExternalCmdbController::class, 'testConnection'], [AuthMiddleware::class, 'can:cmdb.external.manage']);
+$router->post('/admin/cmdb/external/{id}/sync-now', [ExternalCmdbController::class, 'syncNow'], [AuthMiddleware::class, 'can:cmdb.external.sync']);
+$router->get('/admin/cmdb/external/conflicts', [ExternalCmdbController::class, 'conflicts'], [AuthMiddleware::class, 'can:cmdb.external.resolve_conflicts']);
+$router->post('/admin/cmdb/external/conflicts/{id}/resolve', [ExternalCmdbController::class, 'resolveConflict'], [AuthMiddleware::class, 'can:cmdb.external.resolve_conflicts']);
+
+// F-045 API: Externer CMDB Webhook
+$router->post('/api/cmdb/external/webhook', [ExternalCmdbApiController::class, 'webhook']);
 
 // F-002: Multi-Service-Center (ESM) Administration & Agent-Zuweisung
 $router->get('/admin/service-centers', [ServiceCenterController::class, 'index'], [AuthMiddleware::class, 'can:service_center.manage']);

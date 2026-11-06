@@ -18,6 +18,7 @@ class CiChangeExecutionService
         private CmdbRepository $cmdbRepository,
         private AuditLogRepository $auditLogger,
         private PDO $pdo,
+        private ?ExternalCmdbWriteBackService $writeBackService = null,
     ) {}
 
     public function addPlannedAttribute(CreateCiChangeAttributeDto $dto, int $userId): int
@@ -146,6 +147,15 @@ class CiChangeExecutionService
                 ));
 
                 $appliedCount++;
+
+                if ($this->writeBackService !== null && !empty($ci->externalSource) && !empty($ci->externalId)) {
+                    $this->writeBackService->queueWriteBack(new \App\DTOs\CmdbWriteBackPayloadDto(
+                        ciId: $ci->id,
+                        operation: 'change_execution',
+                        attributes: [$key => $val],
+                        comment: "Automatischer Write-Back aus Change #{$changeId}"
+                    ), $userId);
+                }
             }
 
             $this->pdo->commit();
