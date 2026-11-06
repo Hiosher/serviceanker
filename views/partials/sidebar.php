@@ -332,6 +332,9 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
                     <?php if ($isCmdbEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings'))): ?>
                         <a href="/admin/cmdb/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/cmdb/templates') ? 'active' : '' ?>">CMDB-Vorlagen</a>
                     <?php endif; ?>
+                    <?php if ($isCmdbEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('cmdb.external.manage'))): ?>
+                        <a href="/admin/cmdb/external" class="nav-link <?= str_starts_with($currentPath, '/admin/cmdb/external') ? 'active' : '' ?>">Externe CMDB</a>
+                    <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('webhook.manage')): ?>
                         <a href="/admin/webhooks" class="nav-link <?= str_starts_with($currentPath, '/admin/webhooks') ? 'active' : '' ?>">Schnittstellen &amp; Webhooks</a>
                     <?php endif; ?>

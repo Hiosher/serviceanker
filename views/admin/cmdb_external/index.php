@@ -63,7 +63,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
     <?php if (empty($connectors)): ?>
         <div class="empty-state text-center" style="padding:3rem 1rem;">
-            <?= svg_icon('server', 48) ?>
+            <?= svg_icon('server', ['style' => 'width:48px;height:48px;color:#94a3b8;']) ?>
             <h3 style="margin-top:1rem;">Keine externen CMDB-Connectors eingerichtet</h3>
             <p class="text-muted">Binden Sie bestehende Systeme wie i-doit an, um CIs synchron zu halten.</p>
             <?php if ($canManage): ?>

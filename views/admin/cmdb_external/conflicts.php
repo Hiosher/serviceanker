@@ -23,7 +23,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
     <?php if (empty($conflicts)): ?>
         <div class="empty-state text-center" style="padding:3rem 1rem;">
-            <?= svg_icon('check-circle', 48) ?>
+            <?= svg_icon('check-circle', ['style' => 'width:48px;height:48px;color:#16a34a;']) ?>
             <h3 style="margin-top:1rem;color:#16a34a;">Keine offenen Konflikte</h3>
             <p class="text-muted">Alle Konfigurationselemente befinden sich im synchronen Zustand.</p>
         </div>

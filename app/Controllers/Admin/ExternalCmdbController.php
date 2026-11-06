@@ -35,9 +35,16 @@ final readonly class ExternalCmdbController
 
     public function index(Request $request): void
     {
-        $connectors = $this->connectorRepository->findAll();
-        $pendingQueueCount = $this->queueRepository->countPending();
-        $openConflictCount = $this->conflictRepository->countOpen();
+        try {
+            $connectors = $this->connectorRepository->findAll();
+            $pendingQueueCount = $this->queueRepository->countPending();
+            $openConflictCount = $this->conflictRepository->countOpen();
+        } catch (Throwable $e) {
+            $connectors = [];
+            $pendingQueueCount = 0;
+            $openConflictCount = 0;
+            Session::setFlash('error', 'Hinweis: Die Datenbanktabellen für externe CMDB-Connectors sind noch nicht initialisiert. Bitte führen Sie die Migration 052 aus (z. B. via php cli/migrate.php).');
+        }
 
         View::render('admin/cmdb_external/index', [
             'connectors'        => $connectors,
@@ -233,7 +240,12 @@ final readonly class ExternalCmdbController
 
     public function conflicts(Request $request): void
     {
-        $conflicts = $this->conflictService->listOpenConflicts();
+        try {
+            $conflicts = $this->conflictService->listOpenConflicts();
+        } catch (Throwable $e) {
+            $conflicts = [];
+            Session::setFlash('error', 'Hinweis: Die Konflikttabelle ist noch nicht initialisiert. Bitte führen Sie Migration 052 aus.');
+        }
 
         View::render('admin/cmdb_external/conflicts', [
             'conflicts'    => $conflicts,
