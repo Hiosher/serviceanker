@@ -68,6 +68,11 @@ class CmdbRepository
         return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
     }
 
+    public function findCiById(int $id): ?ConfigurationItem
+    {
+        return $this->findById($id);
+    }
+
     public function findByCiNumber(string $ciNumber): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("
@@ -165,6 +170,14 @@ class CmdbRepository
     public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array
     {
         return $this->findPaged($type, $status, $search, 500, 0);
+    }
+
+    /**
+     * @return list<ConfigurationItem>
+     */
+    public function findAllCis(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array
+    {
+        return $this->findAll($type, $status, $search);
     }
 
     public function findPaged(?CiType $type = null, ?CiStatus $status = null, ?string $search = null, int $limit = 500, int $offset = 0): array

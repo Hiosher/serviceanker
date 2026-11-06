@@ -1,0 +1,308 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Database;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\CreateCiBaselineDto;
+use App\DTOs\CreateCiChangeAttributeDto;
+use App\DTOs\ResolveCiDriftDto;
+use App\Enums\CiBaselineStatus;
+use App\Enums\CiDriftStatus;
+use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CiBaselineRepository;
+use App\Repositories\CiChangeAttributeRepository;
+use App\Repositories\CiDriftRepository;
+use App\Repositories\CiPolicyRepository;
+use App\Repositories\CiTopologyRepository;
+use App\Repositories\CmdbRepository;
+use App\Services\CiBaselineService;
+use App\Services\CiChangeExecutionService;
+use App\Services\CiDriftDetectionService;
+use App\Services\CiPolicyEvaluationService;
+use App\Services\CiTopologyService;
+use PDO;
+use Throwable;
+
+final readonly class SacmController
+{
+    private CiBaselineService $baselineService;
+    private CiDriftDetectionService $driftService;
+    private CiTopologyService $topologyService;
+    private CiPolicyEvaluationService $policyService;
+    private CiChangeExecutionService $changeExecutionService;
+    private CmdbRepository $cmdbRepository;
+
+    public function __construct(
+        ?CiBaselineService $baselineService = null,
+        ?CiDriftDetectionService $driftService = null,
+        ?CiTopologyService $topologyService = null,
+        ?CiPolicyEvaluationService $policyService = null,
+        ?CiChangeExecutionService $changeExecutionService = null,
+        ?CmdbRepository $cmdbRepository = null,
+    ) {
+        $pdo = null;
+        try {
+            $pdo = Database::getConnection();
+        } catch (Throwable) {
+            $pdo = new PDO('sqlite::memory:');
+        }
+
+        $cmdbRepo = $cmdbRepository ?? new CmdbRepository($pdo);
+        $baseRepo = new CiBaselineRepository($pdo);
+        $driftRepo = new CiDriftRepository($pdo);
+        $changeAttrRepo = new CiChangeAttributeRepository($pdo);
+        $policyRepo = new CiPolicyRepository($pdo);
+        $topologyRepo = new CiTopologyRepository($pdo);
+        $auditRepo = new AuditLogRepository($pdo);
+
+        $this->cmdbRepository = $cmdbRepo;
+        $this->baselineService = $baselineService ?? new CiBaselineService($baseRepo, $cmdbRepo, $auditRepo, $pdo);
+        $this->driftService = $driftService ?? new CiDriftDetectionService($driftRepo, $baseRepo, $cmdbRepo, $auditRepo, $pdo);
+        $this->topologyService = $topologyService ?? new CiTopologyService($topologyRepo, $cmdbRepo);
+        $this->policyService = $policyService ?? new CiPolicyEvaluationService($policyRepo, $cmdbRepo, $auditRepo, $pdo);
+        $this->changeExecutionService = $changeExecutionService ?? new CiChangeExecutionService($changeAttrRepo, $cmdbRepo, $auditRepo, $pdo);
+    }
+
+    // =========================================================================
+    // 1. Baselines
+    // =========================================================================
+
+    public function baselines(Request $request): void
+    {
+        $statusRaw = trim((string) $request->input('status', ''));
+        $baselines = $this->baselineService->getAllBaselines($statusRaw !== '' ? $statusRaw : null);
+        $services = $this->cmdbRepository->findAll();
+
+        View::render('cmdb/baselines', [
+            'pageTitle'      => 'Configuration Baselines – CMDB',
+            'baselines'      => $baselines,
+            'selectedStatus' => $statusRaw,
+            'services'       => $services,
+            'openDriftsCount'=> $this->driftService->getOpenDriftCount(),
+        ]);
+    }
+
+    public function createBaseline(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 1);
+
+        $name = trim((string) $request->input('name', ''));
+        $desc = trim((string) $request->input('description', ''));
+        $serviceCiIdRaw = $request->input('service_ci_id');
+        $serviceCiId = !empty($serviceCiIdRaw) ? (int) $serviceCiIdRaw : null;
+        $ciIdsRaw = $request->input('ci_ids', []);
+
+        $ciIds = is_array($ciIdsRaw) ? array_map('intval', $ciIdsRaw) : [];
+
+        try {
+            $dto = new CreateCiBaselineDto(
+                name:        $name,
+                description: $desc !== '' ? $desc : null,
+                serviceCiId: $serviceCiId,
+                ciIds:       $ciIds,
+            );
+
+            $baseline = $this->baselineService->createBaseline($dto, $userId);
+            Session::flash('success', "Konfigurations-Baseline {$baseline->baselineNumber} erfolgreich als Entwurf erstellt.");
+            Response::redirect("/cmdb/baselines/{$baseline->id}");
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/cmdb/baselines');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Erstellen der Baseline: ' . $e->getMessage());
+            Response::redirect('/cmdb/baselines');
+        }
+    }
+
+    public function showBaseline(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $baseline = $this->baselineService->getBaseline($id);
+        if (!$baseline) {
+            Session::flash('error', 'Baseline nicht gefunden.');
+            Response::redirect('/cmdb/baselines');
+            return;
+        }
+
+        $items = $this->baselineService->getBaselineItems($id);
+        $allBaselines = $this->baselineService->getAllBaselines();
+
+        View::render('cmdb/baseline_detail', [
+            'pageTitle'    => "Baseline {$baseline->baselineNumber} – Details",
+            'baseline'     => $baseline,
+            'items'        => $items,
+            'allBaselines' => $allBaselines,
+        ]);
+    }
+
+    public function diffBaseline(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $compareWithRaw = $request->input('compare_with');
+        $compareBaselineId = !empty($compareWithRaw) ? (int) $compareWithRaw : null;
+
+        try {
+            $diffResult = $this->baselineService->compareBaseline($id, $compareBaselineId);
+            $allBaselines = $this->baselineService->getAllBaselines();
+
+            View::render('cmdb/baseline_diff', [
+                'pageTitle'         => "Baseline Diff – {$diffResult['baseline_a']->baselineNumber}",
+                'diffResult'        => $diffResult,
+                'baseline'          => $diffResult['baseline_a'],
+                'compareBaselineId' => $compareBaselineId,
+                'allBaselines'      => $allBaselines,
+            ]);
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Vergleichen der Baseline: ' . $e->getMessage());
+            Response::redirect("/cmdb/baselines/{$id}");
+        }
+    }
+
+    public function approveBaseline(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $userId = (int) Session::get('user_id', 1);
+
+        try {
+            $this->baselineService->approveBaseline($id, $userId);
+            Session::flash('success', 'Baseline wurde erfolgreich freigegeben und als aktiv markiert.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Freigabe fehlgeschlagen: ' . $e->getMessage());
+        }
+
+        Response::redirect("/cmdb/baselines/{$id}");
+    }
+
+    // =========================================================================
+    // 2. Drift Cockpit
+    // =========================================================================
+
+    public function drifts(Request $request): void
+    {
+        $ciIdRaw = $request->input('ci_id');
+        $ciId = !empty($ciIdRaw) ? (int) $ciIdRaw : null;
+
+        $drifts = $this->driftService->getOpenDrifts($ciId);
+        $allCis = $this->cmdbRepository->findAll();
+
+        View::render('cmdb/drifts', [
+            'pageTitle'    => 'Configuration Drift Cockpit – CMDB',
+            'drifts'       => $drifts,
+            'selectedCiId' => $ciId,
+            'allCis'       => $allCis,
+        ]);
+    }
+
+    public function resolveDrift(Request $request, array $params): void
+    {
+        $id = (int) ($params['id'] ?? 0);
+        $userId = (int) Session::get('user_id', 1);
+
+        $actionRaw = (string) $request->input('action', 'acknowledged');
+        $notes = trim((string) $request->input('notes', ''));
+
+        $status = match ($actionRaw) {
+            'accepted'     => CiDriftStatus::ACCEPTED_AS_BASELINE,
+            'reverted'     => CiDriftStatus::REVERTED,
+            'acknowledged' => CiDriftStatus::ACKNOWLEDGED,
+            default        => CiDriftStatus::ACKNOWLEDGED,
+        };
+
+        try {
+            $this->driftService->resolveDrift(new ResolveCiDriftDto(
+                driftId:         $id,
+                status:          $status,
+                resolutionNotes: $notes !== '' ? $notes : null,
+            ), $userId);
+
+            Session::flash('success', "Drift-Meldung wurde als '{$status->label()}' markiert.");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Auflösen des Drifts: ' . $e->getMessage());
+        }
+
+        Response::redirect('/cmdb/drifts');
+    }
+
+    // =========================================================================
+    // 3. Configuration Health & Policies
+    // =========================================================================
+
+    public function health(Request $request): void
+    {
+        $data = $this->policyService->getHealthDashboardStats();
+
+        View::render('cmdb/health', [
+            'pageTitle'  => 'Configuration Health & Policies – CMDB',
+            'rules'      => $data['rules'],
+            'violations' => $data['violations'],
+            'stats'      => $data['stats'],
+            'totalOpen'  => $data['total_violations'],
+        ]);
+    }
+
+    public function runHealthAudit(Request $request): void
+    {
+        try {
+            $result = $this->policyService->evaluateAllRules();
+            Session::flash(
+                'success',
+                "Audit abgeschlossen: {$result->evaluatedCisCount} CIs geprüft, {$result->activeRulesCount} Regeln angewendet. Offene Verstöße: {$result->totalViolationsCount}."
+            );
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler bei der Policy-Prüfung: ' . $e->getMessage());
+        }
+
+        Response::redirect('/cmdb/health');
+    }
+
+    // =========================================================================
+    // 4. Interaktive Topologie
+    // =========================================================================
+
+    public function topology(Request $request, array $params): void
+    {
+        $ciId = (int) ($params['id'] ?? 0);
+        $ci = $this->cmdbRepository->findById($ciId);
+        if (!$ci) {
+            Session::flash('error', 'Configuration Item nicht gefunden.');
+            Response::redirect('/cmdb');
+            return;
+        }
+
+        $graph = $this->topologyService->getTopologyGraph($ciId, depth: 3);
+        $blastRadius = $this->topologyService->calculateBlastRadius($ciId);
+
+        View::render('cmdb/topology', [
+            'pageTitle'   => "Topologie & Blast-Radius: {$ci->name}",
+            'ci'          => $ci,
+            'graph'       => $graph,
+            'blastRadius' => $blastRadius,
+        ]);
+    }
+
+    // =========================================================================
+    // 5. Change Control: Planned Attributes
+    // =========================================================================
+
+    public function applyChangeAttributes(Request $request, array $params): void
+    {
+        $changeId = (int) ($params['id'] ?? 0);
+        $userId = (int) Session::get('user_id', 1);
+
+        try {
+            $count = $this->changeExecutionService->applyPlannedChangeAttributes($changeId, $userId);
+            Session::flash('success', "{$count} geplante CI-Attribute wurden erfolgreich in die CMDB übernommen.");
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Übernehmen der Change-Attribute: ' . $e->getMessage());
+        }
+
+        Response::redirect("/changes/{$changeId}");
+    }
+}
+

@@ -196,6 +196,13 @@ Unter **CMDB** (`/cmdb`):
 * **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
 * **Zertifikatshinterlegung:** Unter Angabe von Entsorgungsfachbetrieb, Vernichtungszertifikatsnummer und Sicherheitsstufe (z. B. `H-5` für Festplatten/Elektronik) wird das Asset unwiderruflich auf `decommissioned` (Außer Betrieb) gesetzt und im Audit-Trail dokumentiert.
 
+### 4.6 Service Configuration Management (SACM, `SacmController`, F-043)
+* **Configuration Baselines (`/cmdb/baselines`):** Revisionssicheres Einfrieren freigegebener Soll-Zustände für IT-Services oder Systemverbünde mit Versionierung (`Entwurf` &rarr; `Aktiv` &rarr; `Abgelöst`) und Snapshot-Speicherung.
+* **Side-by-Side Diff (`/cmdb/baselines/{id}/diff`):** Visueller Abgleich zwischen Baseline-Soll und Live-Ist-Stand zur schnellen Erkennung modifizierter oder gelöschter CIs.
+* **Drift Cockpit (`/cmdb/drifts`):** Überwachung unautorisierter Änderungen mit 1-Klick-Behebung (Übernahme in die Baseline oder Rücksetzen auf den Soll-Wert).
+* **Interaktive Topologie & Blast-Radius (`/cmdb/{id}/topology`):** Native SVG-Kaskadenanalyse zur Erkennung gefährdeter Services und SLAs im Störungs- oder Wartungsfall.
+* **Health & Policies (`/cmdb/health`):** Zentrale Übersicht über automatisierte Prüfregeln zur CMDB-Datenqualität inkl. manuellem Audit-Start.
+
 ---
 
 ## 5. IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)

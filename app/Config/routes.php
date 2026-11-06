@@ -16,6 +16,7 @@ use App\Controllers\Admin\SystemSettingsController;
 use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
 use App\Controllers\Api\ChangeApiController;
+use App\Controllers\Api\CiTopologyApiController;
 use App\Controllers\Api\CmdbDiscoveryApiController;
 use App\Controllers\Api\CollisionController;
 use App\Controllers\Api\DeflectionController;
@@ -41,6 +42,7 @@ use App\Controllers\PasswordResetController;
 use App\Controllers\ProfileController;
 use App\Controllers\ProfileMfaController;
 use App\Controllers\ReportController;
+use App\Controllers\SacmController;
 use App\Controllers\TicketController;
 use App\Middleware\AuthMiddleware;
 
@@ -172,12 +174,23 @@ $router->post('/tickets/{id}/apply-macro', [\App\Controllers\Api\MacroApiControl
 // Meilenstein 4: CMDB & Configuration Items
 $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'module:cmdb']);
 $router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class, 'module:cmdb']);
-$router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
-$router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMiddleware::class, 'can:asset.dispose', 'module:contract_and_license_management']);
+
+// F-043: Service Configuration Management (SACM) – Spezifische Routen vor Wildcard /cmdb/{id}
+$router->get('/cmdb/baselines', [SacmController::class, 'baselines'], [AuthMiddleware::class, 'module:cmdb']);
+$router->post('/cmdb/baselines', [SacmController::class, 'createBaseline'], [AuthMiddleware::class, 'can:cmdb.baseline_manage', 'module:cmdb']);
+$router->get('/cmdb/baselines/{id}', [SacmController::class, 'showBaseline'], [AuthMiddleware::class, 'module:cmdb']);
+$router->get('/cmdb/baselines/{id}/diff', [SacmController::class, 'diffBaseline'], [AuthMiddleware::class, 'module:cmdb']);
+$router->post('/cmdb/baselines/{id}/approve', [SacmController::class, 'approveBaseline'], [AuthMiddleware::class, 'can:cmdb.baseline_manage', 'module:cmdb']);
+$router->get('/cmdb/drifts', [SacmController::class, 'drifts'], [AuthMiddleware::class, 'can:cmdb.drift_view', 'module:cmdb']);
+$router->post('/cmdb/drifts/{id}/resolve', [SacmController::class, 'resolveDrift'], [AuthMiddleware::class, 'can:cmdb.drift_manage', 'module:cmdb']);
+$router->get('/cmdb/health', [SacmController::class, 'health'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
+$router->post('/cmdb/health/run', [SacmController::class, 'runHealthAudit'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
+$router->get('/cmdb/{id}/topology', [SacmController::class, 'topology'], [AuthMiddleware::class, 'can:cmdb.topology_view', 'module:cmdb']);
+$router->post('/cmdb/changes/{id}/apply-attributes', [SacmController::class, 'applyChangeAttributes'], [AuthMiddleware::class, 'can:change.edit', 'module:change_management']);
+
+// F-043 API: Topologie & Blast-Radius
+$router->get('/api/v1/cmdb/{id}/topology', [CiTopologyApiController::class, 'graph'], [AuthMiddleware::class, 'can:cmdb.topology_view']);
+$router->get('/api/v1/cmdb/{id}/blast-radius', [CiTopologyApiController::class, 'blastRadius'], [AuthMiddleware::class, 'can:cmdb.topology_view']);
 
 // F-010: Automatisches Asset- & CMDB-Lifecycle-Tracking (Barcode/QR & Discovery)
 $router->get('/admin/cmdb/{id}/label', [CmdbController::class, 'showLabel'], [AuthMiddleware::class]);
@@ -201,6 +214,14 @@ $router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest
 // F-015: CMDB Options & Attributes API für dynamische Formulare
 $router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class]);
 $router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class]);
+
+// CI-Detailansichten & Modifikationen (Wildcard /cmdb/{id} muss nach allen spezifischen /cmdb/* Routen stehen)
+$router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMiddleware::class, 'can:asset.dispose', 'module:contract_and_license_management']);
+$router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class, 'module:cmdb']);
 
 // Meilenstein 4: Wissensdatenbank (Knowledge Base & Handbücher)
 $router->get('/kb', [KnowledgeBaseController::class, 'index'], [AuthMiddleware::class, 'module:knowledge_base']);

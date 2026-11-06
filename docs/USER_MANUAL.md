@@ -183,6 +183,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
+| **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Revisor, Admin |
 | **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
 | **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Lizenzmanager, Revisor |
 | **Wissensdatenbank** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
@@ -791,6 +792,18 @@ Das Modul für Vertragsmanagement und Software-Lizenz-Compliance erweitert Servi
 ### 10.3.3 Revisionssicherer DIN 66399 Entsorgungsnachweis (`CmdbController`, `/cmdb/{id}`)
 * **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
 * **Zertifikatshinterlegung:** Unter Angabe von Entsorgungsfachbetrieb, Vernichtungszertifikatsnummer und Sicherheitsstufe (z. B. `H-5` für Festplatten/Elektronik) wird das Asset unwiderruflich auf `decommissioned` (Außer Betrieb) gesetzt und im Audit-Trail dokumentiert.
+
+---
+
+### 10.4 Service Configuration Management (SACM, `SacmController`, F-043)
+
+Das SACM-Modul erweitert das Asset-Inventar um eine umfassende Steuerung und Verifikation von Konfigurationen:
+
+* **Configuration Baselines (`/cmdb/baselines`):** Revisionssicheres Einfrieren freigegebener Soll-Zustände für IT-Services oder Systemverbünde. Unterstützt Versionierung (`Entwurf` &rarr; `Aktiv` &rarr; `Abgelöst`) und Snapshot-Speicherung aller Attribute und Relationen.
+* **Side-by-Side Diff-Engine (`/cmdb/baselines/{id}/diff`):** Direkter Abgleich einer Baseline gegen den aktuellen Live-Ist-Stand oder gegen frühere Baselines mit visueller Kennzeichnung von Attribut-Abweichungen.
+* **Drift Cockpit (`/cmdb/drifts`):** Automatische Erkennung unautorisierter Abweichungen (*Configuration Drift*) zwischen Ist-Zustand (z. B. aus Discovery-Scans) und genehmigtem Soll. Bietet 1-Klick-Aktionen zur Soll-Übernahme in die Baseline oder Rückabwicklung im CI.
+* **Interaktiver Topologie- & Blast-Radius-Graph (`/cmdb/{id}/topology`):** Native SVG-Visualisierung von System- und Service-Abhängigkeiten mit Zoom/Pan und automatischer Kaskadenanalyse zur Ermittlung gefährdeter übergeordneter Business Services und SLAs im Störungs- oder Wartungsfall.
+* **Configuration Health & Policies (`/cmdb/health`):** Zentrale Übersicht über automatisierte Prüfregeln zur CMDB-Datenqualität (fehlende Verantwortliche, verwaiste CIs, fehlende Wartungsverträge, veraltete Datenbestände) inkl. manuellem Audit-Start.
 
 ---
 

@@ -177,7 +177,10 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
                         <a href="/kb" class="nav-link <?= str_starts_with($currentPath, '/kb') ? 'active' : '' ?>">Wissensdatenbank</a>
                     <?php endif; ?>
                     <?php if ($isCmdbEnabled): ?>
-                        <a href="/cmdb" class="nav-link <?= str_starts_with($currentPath, '/cmdb') ? 'active' : '' ?>">Inventar</a>
+                        <a href="/cmdb" class="nav-link <?= $currentPath === '/cmdb' ? 'active' : '' ?>">Inventar</a>
+                        <a href="/cmdb/baselines" class="nav-link <?= str_starts_with($currentPath, '/cmdb/baselines') ? 'active' : '' ?>">Baselines</a>
+                        <a href="/cmdb/drifts" class="nav-link <?= str_starts_with($currentPath, '/cmdb/drifts') ? 'active' : '' ?>">Drift Cockpit</a>
+                        <a href="/cmdb/health" class="nav-link <?= str_starts_with($currentPath, '/cmdb/health') ? 'active' : '' ?>">Health & Policies</a>
                     <?php endif; ?>
                 </div>
             </details>

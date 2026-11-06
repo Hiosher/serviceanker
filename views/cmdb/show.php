@@ -27,6 +27,12 @@ $ciAttributes = $ci->attributes ?? [];
 <div class="mb-3 flex-between">
     <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück</a>
     <div class="d-flex gap-2">
+        <a href="/cmdb/<?= (int) $ci->id ?>/topology" class="btn btn-primary btn-sm">
+            Topologie & Blast-Radius
+        </a>
+        <a href="/cmdb/drifts?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-sm">
+            Drifts
+        </a>
         <?php if ($disposal === null && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED && \App\Core\Session::hasPermission('asset.dispose')): ?>
             <button type="button" class="btn btn-outline-danger btn-sm" onclick="document.getElementById('modal-dispose-asset').style.display='block'">
                 <?= svg_icon('trash') ?> DIN 66399 Ausmusterung

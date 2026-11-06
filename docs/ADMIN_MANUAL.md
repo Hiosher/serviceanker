@@ -566,6 +566,14 @@ Für automatische Netzwerk-Scanner und Ingest-Agenten:
 * Das Token wird als gehashter Schlüssel gespeichert.
 * Scan-Agenten senden Inventardaten per `POST /api/cmdb/discovery`. Das System führt anhand von MAC-Adresse oder UUID ein automatisches Upsert durch.
 
+### 7.4 Service Configuration Management (SACM, F-043)
+Unter `/cmdb/baselines`, `/cmdb/drifts` und `/cmdb/health` steuern Administratoren und Configuration Manager die logische Integrität und Soll-Konfigurationen:
+* **Configuration Baselines (`/cmdb/baselines`):** Einfrieren geprüfter Soll-Konfigurationen für geschäftskritische IT-Services inkl. Snapshot-Archivierung und Statuszyklus (`Entwurf` &rarr; `Aktiv` &rarr; `Abgelöst`). Über `/cmdb/baselines/{id}/diff` führen Sie visuelle Soll-Ist-Vergleiche durch.
+* **Drift Cockpit (`/cmdb/drifts`):** Schleichende Fehlkonfigurationen oder unautorisierte Änderungen aus Scanner-Läufen werden automatisch als Drifts erfasst. Mit Rechten (`cmdb.drift_manage`) können Werte als neuer Soll-Zustand akzeptiert oder im CI auf den erwarteten Wert zurückgesetzt werden.
+* **Interaktive Topologie & Blast-Radius (`/cmdb/{id}/topology`):** Native SVG-Karten visualisieren Kaskadenauswirkungen im Ausfallfall und listen direkt gefährdete Business Services auf.
+* **Configuration Health & Policies (`/cmdb/health`):** Definition und Überwachung von Qualitätsregeln (`missing_owner`, `missing_relationship`, `unlinked_contract`, `lifecycle_stale`) mit manuellem Sofort-Audit und periodischem CLI-Lauf (`cli/cron_sacm_policy_audit.php`).
+* **Change-Attribut-Synchronisation:** In Change-Tickets geplante CI-Attribute (`ci_change_attributes`) werden bei Abschluss des Changes automatisch und atomar in die CMDB übertragen.
+
 ---
 
 ## 8. Identity & Rights Management (IRM) Administration

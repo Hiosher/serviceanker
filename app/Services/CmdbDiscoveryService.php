@@ -28,6 +28,7 @@ final readonly class CmdbDiscoveryService
         private CmdbApiKeyRepository $apiKeyRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
+        private ?CiDriftDetectionService $driftDetectionService = null,
     ) {}
 
     /**
@@ -273,6 +274,13 @@ final readonly class CmdbDiscoveryService
                     $res = $this->syncExistingCi($matchedCi, $dto, $now, $actorUserId);
                     if ($res['changed']) {
                         $updatedCount++;
+                        if ($this->driftDetectionService !== null) {
+                            $incomingDiff = [];
+                            foreach ($res['changes'] as $fName => $valDiff) {
+                                $incomingDiff[$fName] = is_array($valDiff) && array_key_exists('new', $valDiff) ? $valDiff['new'] : $valDiff;
+                            }
+                            $this->driftDetectionService->checkDiscoveryDrift($matchedCi->id, $incomingDiff);
+                        }
                     } else {
                         $unchangedCount++;
                     }

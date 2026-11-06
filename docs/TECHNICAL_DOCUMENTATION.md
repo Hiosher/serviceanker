@@ -304,6 +304,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `047_extend_approvals_with_positions_groups_and_deputies.sql` | Erweiterung von `ticket_approvals` um `approver_source`, `deputy_user_id`, `decided_by_user_id`, `position_id`, `custom_group_id`, `ldap_group_name` sowie Tabelle `user_deputies` für profil- und schrittbasierte Stellvertretungen (F-039) und RBAC-Recht `user.deputies.manage` |
 | `048_create_user_quick_links.sql` | Tabelle `user_quick_links` für benutzerdefinierte Schnellzugriffs-Pins in der Topbar (F-040) sowie RBAC-Rechte `user.quick_links.manage` und `search.global` für alle Standardrollen |
 | `049_create_dynamic_dual_control_and_privileged_roles.sql` | Dynamische 4-Augen-Prinzip-Verwaltung (`requires_dual_control` in `permissions`) sowie Erweiterung von `permission_grant_requests` um `grant_type` und `target_user_id` für privilegierte Rollenzuweisungen (F-042) |
+| `050_create_service_configuration_management_sacm.sql` | Service Configuration Management (SACM) – Tabellen für Baselines (`ci_baselines`, `ci_baseline_items`), Drift-Tracking (`ci_drifts`), geplante Change-Attribute (`ci_change_attributes`) und Policy-Regeln/Verstöße (`ci_policy_rules`, `ci_policy_violations`) (F-043) |
 
 ---
 
@@ -354,6 +355,12 @@ Das CMDB-Modul (`App\Services\CmdbService`, `App\Services\CmdbDiscoveryService`,
 * **Auto-Discovery API (`/api/cmdb/discovery`):** Authentifizierter Endpunkt für Netzwerk-Scanner und Ingest-Agenten. Unterstützt Upsert-Logik basierend auf MAC-Adresse, Seriennummer oder UUID.
 * **QR-Codes & Asset-Labels:** On-the-Fly-Generierung von QR-Codes für mobile Inventur und Druckoptimierte PDF/SVG-Etiketten.
 * **Dynamische CI-Typ-Vorlagen:** Benutzerdefinierte JSON-Attribut-Schemas je CI-Klasse (`App\Repositories\CmdbTypeTemplateRepository`).
+* **Service Configuration Management (SACM, F-043):**
+  * **Configuration Baselines (`ci_baselines`, `ci_baseline_items`):** Revisionssicheres Einfrieren freigegebener Soll-Zustände (`CiBaselineService`) für Services oder CI-Verbünde inkl. Versionierung (`draft`, `active`, `superseded`) und Side-by-Side Diff-Engine gegen den Live-Bestand.
+  * **Drift Detection Engine (`ci_drifts`, `CiDriftDetectionService`):** Automatisierter Abgleich eingehender Discovery-Scanner-Daten und manueller Änderungen gegen aktive Baselines; Erkennung unautorisierter Abweichungen (*Unauthorized Changes*) mit 1-Klick-Aktionen zur Soll-Übernahme oder Rückabwicklung.
+  * **Interaktiver Topologie- & Blast-Radius-Graph (`CiTopologyService`, `SacmController`):** Native SVG-basierte Graphen-Visualisierung mit rekursiver Kaskadenanalyse zur Ermittlung gefährdeter übergeordneter Business Services und SLAs im Störungsfall.
+  * **Configuration Health & Policies (`ci_policy_rules`, `ci_policy_violations`, `CiPolicyEvaluationService`):** Automatisiertes Regelwerk (`missing_owner`, `missing_relationship`, `unlinked_contract`, `lifecycle_stale`) mit Severity-Dashboard und CLI-Runner (`cli/cron_sacm_policy_audit.php`).
+  * **Change-Attribut-Synchronisation (`ci_change_attributes`, `CiChangeExecutionService`):** Erfassung geplanter Zielwerte im Change-Ticket und atomare Übernahme in die CMDB bei Change-Abschluss.
 
 ### 6.5 Identity & Rights Management (IRM)
 Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`, `App\Services\IrmLifecycleService`, `App\Services\IrmProvisioningService`) dient dem Berechtigungsmanagement und der Compliance:
@@ -489,6 +496,7 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 | `cli/cron_irm_lifecycle.php`| Alle 15 Minuten | Überprüft zeitlich befristete IRM-Rechte, Berechtigungsabläufe und Rezertifizierungsfristen. |
 | `cli/cron_irm_provision.php`| Alle 5 Minuten | Arbeitet anstehende automatische Bereitstellungsaufträge für Zielsysteme ab. |
 | `cli/cron_contract_monitor.php`| Täglich | Überprüft aktive IT-Verträge auf Kündigungsfristen (90, 60, 30 Tage Vorwarnung) und stellt Alerts in die mail_queue ein. |
+| `cli/cron_sacm_policy_audit.php`| Täglich / Periodisch | Führt automatisierte Prüfungen aller aktiven Configuration Policy Rules aus und aktualisiert Datenqualitätsverstöße in der CMDB (F-043). |
 | `cli/cron_gdpr_cleanup.php` | Täglich (02:00) | Pseudonymisiert geschlossene Altdaten gemäß den konfigurierten DSGVO-Aufbewahrungsfristen. |
 | `cli/ldap_sync.php` | Stündlich | Führt den automatischen Vollabgleich mit konfigurierten LDAP-/Active-Directory-Servern durch. |
 | `cli/setup_baremetal.php` | Einmalig / On-Demand | Nativer Bare-Metal-Setup-Assistent (Pre-Flight, DB-Init, VHost- & Systemd-Generatoren). |
@@ -615,6 +623,11 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `Change` |
 | `CmdbDiscoveryService` | Auto-Discovery-Ingest für Hardwarescans & Netzwerk-Agenten | `CmdbApiKeyRepository`, `CmdbRepository` |
 | `CmdbService` | CI-Inventar, Beziehungen, Lebenszyklen & Verantwortlichkeiten | `CmdbRepository`, `CmdbTypeTemplateRepository` |
+| `CiBaselineService` | Erstellung, Freigabe, Versionierung und Side-by-Side Diffs von Konfigurations-Baselines (Soll-Zustände, F-043) | `CiBaselineRepository`, `CmdbRepository`, `AuditLogRepository` |
+| `CiDriftDetectionService` | Automatische Erkennung unautorisierter Abweichungen (Configuration Drift) aus Discovery/Ingest und Workflows zur Auflösung (F-043) | `CiDriftRepository`, `CiBaselineRepository`, `CmdbRepository`, `AuditLogRepository` |
+| `CiTopologyService` | Rekursive Graphtraversierung für interaktive Topologie-Karten und Berechnung des Kaskadenauswirkungsbereichs (Blast Radius, F-043) | `CiTopologyRepository`, `CmdbRepository` |
+| `CiPolicyEvaluationService` | Zyklische Audit-Engine zur Validierung von CMDB-Datenqualitätsregeln (`missing_owner`, `missing_relationship`, etc., F-043) | `CiPolicyRepository`, `CmdbRepository`, `AuditLogRepository` |
+| `CiChangeExecutionService` | Verwaltung geplanter CI-Attributänderungen im Change Management und atomare Übernahme in die CMDB bei Change-Abschluss (F-043) | `CiChangeAttributeRepository`, `CmdbRepository`, `AuditLogRepository` |
 | `ContractService` | Lifecycle von IT-Verträgen, Fristenberechnung (Kündigungsvorwarnung 90/60/30 Tage), Asset-Verknüpfung | `ContractRepository`, `UserRepository`, `AuditLogRepository` |
 | `CsatService` | Customer Satisfaction Feedback-Loops mit kryptografischen Tokens | `CsatRepository`, `TicketFeedback` |
 | `CustomGroupService` | Zuweisungsgruppen innerhalb von Service-Centern (ESM) | `CustomGroupRepository`, `ServiceCenterGroup` |

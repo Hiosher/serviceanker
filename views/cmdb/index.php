@@ -19,9 +19,13 @@ if (!empty($typeTemplates)) {
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Inventar</h2>
+            <h2>Inventar & CMDB</h2>
         </div>
         <div class="d-flex gap-2">
+            <a href="/cmdb" class="btn btn-primary btn-sm">Inventar</a>
+            <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
+            <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Drift Cockpit</a>
+            <a href="/cmdb/health" class="btn btn-outline btn-sm">Health & Policies</a>
             <?php if (\App\Core\Session::hasPermission('cmdb.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                 <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">
                     Attribut-Vorlagen

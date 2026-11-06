@@ -52,6 +52,7 @@ serviceanker/                       # Repository-Root
 │   │   │   └── WebhookController.php
 │   │   ├── Api/                            # API- & Fetch-Endpunkte (JSON-Responses)
 │   │   │   ├── ChangeApiController.php
+│   │   │   ├── CiTopologyApiController.php
 │   │   │   ├── CmdbDiscoveryApiController.php
 │   │   │   ├── CollisionController.php
 │   │   │   ├── DatabaseMigrationApiController.php
@@ -101,6 +102,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProfileMfaController.php
 │   │   ├── ProfileNotificationController.php
 │   │   ├── ReportController.php
+│   │   ├── SacmController.php
 │   │   ├── StatusPageController.php
 │   │   ├── TicketController.php
 │   │   └── UserQuickLinkController.php
@@ -153,6 +155,8 @@ serviceanker/                       # Repository-Root
 │   │   │   └── UpdateSoftwareLicenseDto.php
 │   │   ├── CreateCertificationCampaignDto.php
 │   │   ├── CreateChangeRequestDto.php
+│   │   ├── CreateCiBaselineDto.php
+│   │   ├── CreateCiChangeAttributeDto.php
 │   │   ├── CreateCiRelationshipDto.php
 │   │   ├── CreateCmdbApiKeyDto.php
 │   │   ├── CreateConfigurationItemDto.php
@@ -189,6 +193,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── DeflectionSuggestionDto.php
 │   │   ├── EnqueueMailDto.php
 │   │   ├── EnqueueWebhookDto.php
+│   │   ├── EvaluateCiPolicyResultDto.php
 │   │   ├── ExportDocumentDto.php
 │   │   ├── ExportExecutionRequestDto.php
 │   │   ├── FieldMappingItemDto.php
@@ -254,6 +259,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── RequestEntitlementDto.php
 │   │   ├── RequestPermissionGrantDto.php
 │   │   ├── RequestRoleAssignmentGrantDto.php
+│   │   ├── ResolveCiDriftDto.php
 │   │   ├── RetryMailQueueBatchDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCustomGroupDto.php
@@ -325,6 +331,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── ChangePhase.php
 │   │   ├── ChangeRiskLevel.php
 │   │   ├── ChangeTargetType.php
+│   │   ├── CiBaselineStatus.php
+│   │   ├── CiDriftStatus.php
+│   │   ├── CiDriftType.php
+│   │   ├── CiPolicyRuleType.php
+│   │   ├── CiPolicySeverity.php
 │   │   ├── CiRelationType.php
 │   │   ├── CiStatus.php
 │   │   ├── CiType.php
@@ -439,7 +450,15 @@ serviceanker/                       # Repository-Root
 │   │   ├── CannedResponse.php
 │   │   ├── ChangeDeploymentType.php
 │   │   ├── ChangeRequestDetail.php
+│   │   ├── CiBaseline.php
+│   │   ├── CiBaselineItem.php
+│   │   ├── CiChangeAttribute.php
+│   │   ├── CiDrift.php
+│   │   ├── CiPolicyRule.php
+│   │   ├── CiPolicyViolation.php
 │   │   ├── CiRelationship.php
+│   │   ├── CiTopologyEdge.php
+│   │   ├── CiTopologyNode.php
 │   │   ├── CmdbApiKey.php
 │   │   ├── CmdbTypeTemplate.php
 │   │   ├── ConfigurationItem.php
@@ -519,6 +538,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── AuditLogRepository.php
 │   │   ├── CannedResponseRepository.php
 │   │   ├── ChangeManagementRepository.php
+│   │   ├── CiBaselineRepository.php
+│   │   ├── CiChangeAttributeRepository.php
+│   │   ├── CiDriftRepository.php
+│   │   ├── CiPolicyRepository.php
+│   │   ├── CiTopologyRepository.php
 │   │   ├── CmdbApiKeyRepository.php
 │   │   ├── CmdbRepository.php
 │   │   ├── CmdbTypeTemplateRepository.php
@@ -578,6 +602,11 @@ serviceanker/                       # Repository-Root
 │       ├── BareMetalSetupService.php
 │       ├── CannedResponseService.php
 │       ├── ChangeManagementService.php
+│       ├── CiBaselineService.php
+│       ├── CiChangeExecutionService.php
+│       ├── CiDriftDetectionService.php
+│       ├── CiPolicyEvaluationService.php
+│       ├── CiTopologyService.php
 │       ├── CmdbDiscoveryService.php
 │       ├── CmdbService.php
 │       ├── Contracts/                      # Service-Interfaces & Verträge
@@ -668,6 +697,7 @@ serviceanker/                       # Repository-Root
 │   ├── cron_irm_provision.php
 │   ├── cron_mail_ingest.php
 │   ├── cron_mail_queue.php
+│   ├── cron_sacm_policy_audit.php
 │   ├── cron_sla_check.php
 │   ├── cron_webhook_queue.php
 │   ├── generate_db_grants.php
@@ -728,6 +758,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   ├── 048_create_user_quick_links.sql
 │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
+│   │   ├── 050_create_service_configuration_management_sacm.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -776,7 +807,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 046_create_user_notification_preferences.sql
 │   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   │   ├── 048_create_user_quick_links.sql
-│   │   │   └── 049_create_dynamic_dual_control_and_privileged_roles.sql
+│   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
+│   │   │   └── 050_create_service_configuration_management_sacm.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -825,7 +857,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 046_create_user_notification_preferences.sql
 │   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   │   ├── 048_create_user_quick_links.sql
-│   │   │   └── 049_create_dynamic_dual_control_and_privileged_roles.sql
+│   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
+│   │   │   └── 050_create_service_configuration_management_sacm.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -874,7 +907,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 046_create_user_notification_preferences.sql
 │   │       ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │       ├── 048_create_user_quick_links.sql
-│   │       └── 049_create_dynamic_dual_control_and_privileged_roles.sql
+│   │       ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
+│   │       └── 050_create_service_configuration_management_sacm.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1041,6 +1075,7 @@ serviceanker/                       # Repository-Root
 │       ├── RequestTest.php
 │       ├── RoleBasedDocumentationCenterTest.php
 │       ├── RoutingRuleServiceTest.php
+│       ├── SacmServiceTest.php
 │       ├── ScimProvisioningTest.php
 │       ├── SecurityHardeningTest.php
 │       ├── SelectiveSeedingTest.php
@@ -1123,11 +1158,17 @@ serviceanker/                       # Repository-Root
     │   ├── calendar.php
     │   └── index.php
     ├── cmdb/
+    │   ├── baselines.php
+    │   ├── baseline_detail.php
+    │   ├── baseline_diff.php
+    │   ├── drifts.php
     │   ├── edit.php
+    │   ├── health.php
     │   ├── index.php
     │   ├── label.php
     │   ├── mobile_scan.php
-    │   └── show.php
+    │   ├── show.php
+    │   └── topology.php
     ├── contracts/
     │   ├── create.php
     │   ├── edit.php

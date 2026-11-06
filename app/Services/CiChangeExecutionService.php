@@ -1,0 +1,160 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\DTOs\CreateCiChangeAttributeDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CiChangeAttributeRepository;
+use App\Repositories\CmdbRepository;
+use PDO;
+
+class CiChangeExecutionService
+{
+    public function __construct(
+        private CiChangeAttributeRepository $changeAttributeRepository,
+        private CmdbRepository $cmdbRepository,
+        private AuditLogRepository $auditLogger,
+        private PDO $pdo,
+    ) {}
+
+    public function addPlannedAttribute(CreateCiChangeAttributeDto $dto, int $userId): int
+    {
+        $key = trim($dto->attributeKey);
+        $val = trim($dto->plannedValue);
+        if ($key === '' || $val === '') {
+            throw new ValidationException('Attribut-Schlüssel und geplanter Zielwert dürfen nicht leer sein.');
+        }
+
+        $ci = $this->cmdbRepository->findById($dto->ciId);
+        if (!$ci) {
+            throw new ValidationException('Das angegebene Configuration Item existiert nicht.');
+        }
+
+        // Aktuellen Wert ermitteln
+        $currentVal = null;
+        if (str_starts_with($key, 'attribut:')) {
+            $sub = substr($key, strlen('attribut:'));
+            $currentVal = isset($ci->attributes[$sub]) ? (string) $ci->attributes[$sub] : null;
+        } else {
+            $currentVal = match ($key) {
+                'name'       => $ci->name,
+                'location'   => $ci->location,
+                'ip_address' => $ci->ipAddress,
+                'status'     => $ci->status->value,
+                default      => null,
+            };
+        }
+
+        $id = $this->changeAttributeRepository->create(
+            changeId:      $dto->changeId,
+            ciId:          $dto->ciId,
+            attributeKey:  $key,
+            plannedValue:  $val,
+            previousValue: $currentVal,
+        );
+
+        $this->auditLogger->record(new RecordAuditLogDto(
+            actorUserId: $userId,
+            entityType:  'ci_change_attribute',
+            entityId:    $id,
+            action:      'create',
+            oldValues:   null,
+            newValues:   [
+                'change_id'     => $dto->changeId,
+                'ci_id'         => $dto->ciId,
+                'attribute_key' => $key,
+                'planned_value' => $val,
+            ],
+        ));
+
+        return $id;
+    }
+
+    /**
+     * @return list<\App\Models\CiChangeAttribute>
+     */
+    public function getPlannedAttributes(int $changeId): array
+    {
+        return $this->changeAttributeRepository->findByChangeId($changeId);
+    }
+
+    /**
+     * Übernimmt geplante Attributänderungen atomar in die CMDB.
+     * @return int Anzahl übernommener Attribute
+     */
+    public function applyPlannedChangeAttributes(int $changeId, int $userId): int
+    {
+        $pending = $this->changeAttributeRepository->findPendingByChangeId($changeId);
+        if (empty($pending)) {
+            return 0;
+        }
+
+        $appliedCount = 0;
+        $this->pdo->beginTransaction();
+        try {
+            foreach ($pending as $item) {
+                $ci = $this->cmdbRepository->findById($item->ciId);
+                if (!$ci) {
+                    continue;
+                }
+
+                $key = $item->attributeKey;
+                $val = $item->plannedValue;
+                $prev = null;
+
+                if (str_starts_with($key, 'attribut:')) {
+                    $attrKey = substr($key, strlen('attribut:'));
+                    $attrs = $ci->attributes ?? [];
+                    $prev = isset($attrs[$attrKey]) ? (string) $attrs[$attrKey] : '';
+                    $attrs[$attrKey] = $val;
+
+                    $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET attributes = :attrs, updated_at = NOW() WHERE id = :id");
+                    $stmt->execute(['attrs' => json_encode($attrs), 'id' => $ci->id]);
+                } else {
+                    $allowedCols = ['name', 'location', 'ip_address', 'status', 'asset_tag'];
+                    if (in_array($key, $allowedCols, true)) {
+                        $prev = match ($key) {
+                            'name'       => $ci->name,
+                            'location'   => (string) ($ci->location ?? ''),
+                            'ip_address' => (string) ($ci->ipAddress ?? ''),
+                            'status'     => $ci->status->value,
+                            'asset_tag'  => (string) ($ci->assetTag ?? ''),
+                            default      => '',
+                        };
+
+                        $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$key}` = :val, updated_at = NOW() WHERE id = :id");
+                        $stmt->execute(['val' => $val, 'id' => $ci->id]);
+                    }
+                }
+
+                $this->changeAttributeRepository->markApplied($item->id, $prev ?? '');
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $userId,
+                    entityType:  'ci_change_attribute',
+                    entityId:    $item->id,
+                    action:      'apply_to_cmdb',
+                    oldValues:   ['value' => $prev],
+                    newValues:   [
+                        'value'     => $val,
+                        'change_id' => $changeId,
+                        'ci_id'     => $ci->id,
+                    ],
+                ));
+
+                $appliedCount++;
+            }
+
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+
+        return $appliedCount;
+    }
+}
+

@@ -1,0 +1,105 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Repositories\CiTopologyRepository;
+use App\Repositories\CmdbRepository;
+
+class CiTopologyService
+{
+    public function __construct(
+        private CiTopologyRepository $topologyRepository,
+        private CmdbRepository $cmdbRepository,
+    ) {}
+
+    /**
+     * @return array{
+     *     root_ci: array<string, mixed>|null,
+     *     nodes: list<array<string, mixed>>,
+     *     edges: list<array<string, mixed>>,
+     *     summary: array{node_count: int, edge_count: int, has_drifts: bool}
+     * }
+     */
+    public function getTopologyGraph(int $rootCiId, int $depth = 2): array
+    {
+        $rootCi = $this->cmdbRepository->findById($rootCiId);
+        $graph = $this->topologyRepository->getGraphForCi($rootCiId, $depth);
+
+        $nodeArrays = array_map(fn($n) => $n->toArray(), $graph['nodes']);
+        $edgeArrays = array_map(fn($e) => $e->toArray(), $graph['edges']);
+
+        $hasDrifts = false;
+        foreach ($graph['nodes'] as $n) {
+            if ($n->hasDrift) {
+                $hasDrifts = true;
+                break;
+            }
+        }
+
+        return [
+            'root_ci' => $rootCi ? [
+                'id'        => $rootCi->id,
+                'ci_number' => $rootCi->ciNumber,
+                'name'      => $rootCi->name,
+                'type'      => $rootCi->type->value,
+                'status'    => $rootCi->status->value,
+            ] : null,
+            'nodes'   => $nodeArrays,
+            'edges'   => $edgeArrays,
+            'summary' => [
+                'node_count' => count($nodeArrays),
+                'edge_count' => count($edgeArrays),
+                'has_drifts' => $hasDrifts,
+            ],
+        ];
+    }
+
+    /**
+     * Berechnet den Kaskaden-Auswirkungsbereich (Blast Radius) bei Ausfall oder Wartung eines CIs.
+     * @return array{
+     *     source_ci: array<string, mixed>|null,
+     *     total_impacted_count: int,
+     *     impacted_services: list<array<string, mixed>>,
+     *     impacted_applications: list<array<string, mixed>>,
+     *     impacted_infrastructure: list<array<string, mixed>>,
+     *     all_impacted: list<array<string, mixed>>
+     * }
+     */
+    public function calculateBlastRadius(int $sourceCiId, int $maxDistance = 4): array
+    {
+        $sourceCi = $this->cmdbRepository->findById($sourceCiId);
+        $impacted = $this->topologyRepository->getImpactedCis($sourceCiId, $maxDistance);
+
+        $services = [];
+        $apps = [];
+        $infra = [];
+
+        foreach ($impacted as $item) {
+            $type = $item['type'];
+            if ($type === 'service') {
+                $services[] = $item;
+            } elseif (in_array($type, ['software', 'database'], true)) {
+                $apps[] = $item;
+            } else {
+                $infra[] = $item;
+            }
+        }
+
+        return [
+            'source_ci'               => $sourceCi ? [
+                'id'        => $sourceCi->id,
+                'ci_number' => $sourceCi->ciNumber,
+                'name'      => $sourceCi->name,
+                'type'      => $sourceCi->type->value,
+                'status'    => $sourceCi->status->value,
+            ] : null,
+            'total_impacted_count'    => count($impacted),
+            'impacted_services'       => $services,
+            'impacted_applications'   => $apps,
+            'impacted_infrastructure' => $infra,
+            'all_impacted'            => $impacted,
+        ];
+    }
+}
+

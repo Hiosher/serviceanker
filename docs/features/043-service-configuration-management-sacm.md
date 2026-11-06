@@ -1,6 +1,6 @@
 # [F-043] Service Configuration Management (SACM) – Baselines, Drift-Erkennung, Interaktive Topologie & Change-Kopplung
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Configuration Management (SACM / CMDB), Change Enablement, Incident Management, Problem Management, Continual Improvement
 * **Verwandte Features:** [`F-010 (Asset-Tracking & Discovery-API)`](010-asset-tracking-and-cmdb-discovery.md), [`F-015 (Dynamische Vorlagen & CMDB-Workflows)`](015-dynamic-templates-cmdb-workflows.md), [`F-018 (Change Management)`](018-enterprise-change-management.md), [`F-031 (Problem Management & RCA)`](031-problem-management-and-rca.md), [`F-035 (Verträge & Lizenzen SAM)`](035-contract-and-license-management-sam.md)
 
@@ -267,12 +267,12 @@ Gemäß den ServiceAnker-GUI-Richtlinien (Zero-Dependency, semantisches HTML, na
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
-- [ ] DTOs sind ausnahmslos als `readonly class` implementiert.
-- [ ] Vollständige Audit-Trail-Protokollierung aller SACM-Aktionen.
-- [ ] Drift Detection greift bei Ingest über die Discovery-API sowie bei manuellen Änderungen.
-- [ ] Topologie-Engine berechnet Upstream-/Downstream-Pfade deterministisch ohne Endlosschleifen bei zyklischen Relationen.
-- [ ] Keine externen JavaScript-Frameworks im Frontend; native SVG/Canvas-Lösung.
-- [ ] Dokumentation in `docs/TECHNICAL_DOCUMENTATION.md`, Handbüchern und `docs/PERMISSIONS.md` synchronisiert.
-- [ ] `php bin/verify_docs.php` schließt fehlerfrei mit Exit-Code 0 ab.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
+- [x] DTOs sind ausnahmslos als `readonly class` implementiert.
+- [x] Vollständige Audit-Trail-Protokollierung aller SACM-Aktionen.
+- [x] Drift Detection greift bei Ingest über die Discovery-API sowie bei manuellen Änderungen.
+- [x] Topologie-Engine berechnet Upstream-/Downstream-Pfade deterministisch ohne Endlosschleifen bei zyklischen Relationen.
+- [x] Keine externen JavaScript-Frameworks im Frontend; native SVG/Canvas-Lösung.
+- [x] Dokumentation in `docs/TECHNICAL_DOCUMENTATION.md`, Handbüchern und `docs/PERMISSIONS.md` synchronisiert.
+- [x] `php bin/verify_docs.php` schließt fehlerfrei mit Exit-Code 0 ab.
 

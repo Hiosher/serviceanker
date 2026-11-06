@@ -253,6 +253,11 @@ Steuert die Verwaltung von Hardware-, Software-, Netzwerk- und Infrastruktur-Ass
 | **`cmdb.view`** | Configuration Items (Assets) und Abhängigkeiten einsehen | Erlaubt den Lesezugriff auf das CMDB-Inventarverzeichnis (`/cmdb`), die Asset-Detailansicht (`/cmdb/{id}`) inkl. Topologie-/Abhängigkeitsbaum (`ci_relationships`), den Druck von QR-/Barcode-Etiketten (`/cmdb/{id}/label`) sowie die mobile Scan-Ansicht (`/cmdb/scan/{assetTag}`). | `agent`, `teamlead`, `approver`, `revisor`, `asset_manager`, `admin` |
 | **`cmdb.manage`** | Configuration Items anlegen und bearbeiten | Erlaubt die vollständige Verwaltung von Configuration Items, die Pflege von typspezifischen JSON-Attribut-Vorlagen (`/admin/cmdb/templates`, `/admin/cmdb/templates/{type}`) sowie die Verwaltung der API-Schlüssel für externe Discovery-Scanner (`/admin/cmdb/api-keys`). | `agent`, `teamlead`, `asset_manager`, `admin` |
 | **`cmdb.api_ingest`** | CMDB Ingest-API für Discovery-Scanner nutzen | Technische Berechtigung für das automatisierte Einspielen von Hardware- und Software-Inventardaten über die REST-Schnittstelle `POST /api/v1/cmdb/ingest` (z. B. durch Lansweeper, Microsoft Intune, OCS Inventory oder Ansible Facts). | `asset_manager`, `admin` |
+| **`cmdb.baseline_manage`** | Konfigurations-Baselines anlegen, einfrieren, freigeben und vergleichen | Erlaubt das Erstellen und Verwalten von Soll-Konfigurationsständen (`/cmdb/baselines`), das Genehmigen von Baselines (`POST /cmdb/baselines/{id}/approve`) und das Berechnen von Side-by-Side Diffs (`/cmdb/baselines/{id}/diff`, F-043). | `teamlead`, `approver`, `admin` |
+| **`cmdb.drift_manage`** | Erkannte Configuration Drifts auflösen, akzeptieren oder korrigieren | Berechtigt im Drift-Cockpit (`/cmdb/drifts`, `POST /cmdb/drifts/{id}/resolve`) zur Behebung unautorisierter Änderungen durch Soll-Übernahme in die Baseline oder Rückabwicklung (F-043). | `admin` |
+| **`cmdb.drift_view`** | Erkannte Configuration Drifts und Abweichungen einsehen | Erlaubt das Einsehen offener und historischer Configuration Drifts im Cockpit (`/cmdb/drifts`) sowie der Drift-Warnungen an einzelnen CIs (F-043). | `agent`, `teamlead`, `revisor`, `admin` |
+| **`cmdb.policy_manage`** | Configuration Health & Policy-Regeln verwalten und manuell ausführen | Erlaubt den Zugriff auf das CMDB-Health-Dashboard (`/cmdb/health`) sowie das Ausführen manueller Policy-Audits (`POST /cmdb/health/run`, F-043). | `admin` |
+| **`cmdb.topology_view`** | Interaktive Topologie- und Blast-Radius-Karten einsehen | Erlaubt den Zugriff auf den interaktiven Topologie-Graphen (`/cmdb/{id}/topology`, `/api/v1/cmdb/{id}/topology`) und die Blast-Radius-Kaskadenanalyse (F-043). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 
 ---
 
@@ -474,8 +479,13 @@ Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelief
 | 14 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |
 | 15 | `change.view` | `change` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 16 | `cmdb.api_ingest` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
-| 17 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
-| 18 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 17 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | – | ✅ |
+| 18 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 19 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 20 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
+| 21 | `cmdb.policy_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 22 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 23 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 19 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
 | 20 | `contract.delete` | `contract_and_license_management` | – | – | – | – | – | – | ✅ |
 | 21 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
