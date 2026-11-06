@@ -103,7 +103,7 @@
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <small class="text-muted">Halten Sie Strg (Windows/Linux) oder Cmd (Mac) gedrückt, um mehrere Assets auszuwählen.</small>
+                    <small class="text-muted">Halte Strg (Windows/Linux) oder Cmd (Mac) gedrückt, um mehrere Assets auszuwählen.</small>
                 </div>
             <?php endif; ?>
 

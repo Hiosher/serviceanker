@@ -60,7 +60,7 @@ if ($editMacro !== null && $editMacro->actions !== []) {
         ],
         [
             'action_type'  => MacroActionType::ADD_COMMENT->value,
-            'action_value' => ['body' => "Guten Tag {{requester.name}},\n\nwir benötigen zu Ihrem Vorgang {{ticket.number}} noch weitere Angaben.\n\nFreundliche Grüße\n{{agent.name}}", 'is_internal' => false],
+            'action_value' => ['body' => "Hallo {{requester.name}},\n\nwir benötigen zu deinem Vorgang {{ticket.number}} noch weitere Angaben.\n\nViele Grüße\n{{agent.name}}", 'is_internal' => false],
             'sort_order'   => 2,
         ],
     ];

@@ -179,7 +179,7 @@ Karten strukturieren die Arbeitsfläche in logische Einheiten.
   ```
 * **Kennzeichnung von Pflichtfeldern:** Immer ein einheitlich **rotes Asterisk `*`** im `<label>` (`<span class="text-danger">*</span>` bzw. automatische Hervorhebung von `*` in Labels).
 * **Hilfetexte (`<small class="text-muted">`):**
-  * Verboten, wenn sie nur das Offensichtliche wiederholen (z. B. „Geben Sie Ihren Namen ein“).
+  * Verboten, wenn sie nur das Offensichtliche wiederholen (z. B. „Gib deinen Namen ein“).
   * Erlaubt nur bei echten technischen Einschränkungen: `max. 10 MB`, `Format: YYYY-MM-DD`.
 * **Fokus-Zustand:** Alle interaktiven Felder müssen beim Fokussieren einen deutlichen blauen Rahmen mit feinem Schatten erhalten (`outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15)`).
 
@@ -266,7 +266,7 @@ Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Ben
     * `.alert-success`: Erfolgreiche Aktionen („Ticket gespeichert.“).
     * `.alert-danger`: Fehler und Validierungsprobleme.
     * `.alert-warning`: Frist-Pausen, veraltete Ticketversionen (Collision Detection).
-  * Permanente Erklär-Alerts („Hier können Sie Tickets bearbeiten...“) sind untersagt.
+  * Permanente Erklär-Alerts („Hier kannst du Tickets bearbeiten...“) sind untersagt.
 * **Systemstatus- & Broadcast-Banner (`.broadcast-banners-container`):**
   * **Nur bei aktiven Vorfällen anzeigen:** Banner für Systemstatus oder Großstörungen werden **ausschließlich dann gerendert, wenn akute Beeinträchtigungen, Störungen oder Wartungsfenster vorliegen**.
   * **Kein „Alles OK“-Füllbanner:** Läuft der Betrieb störungsfrei, wird der Systemstatus-Block auf der Startseite vollständig **ausgeblendet**, um den Melder nicht abzulenken und die kognitive Last minimal zu halten.
@@ -291,7 +291,7 @@ Das Melder-Portal (Self-Service) fokussiert die schnellstmögliche Orientierung.
 +---------------------------------------------------------------------------------+
 | 1. Systemstatus-Banner (nur bei Störung / Wartung sichtbar, sonst ausgeblendet) |
 +---------------------------------------------------------------------------------+
-| 2. Suchschlitz: Ticket Deflection („Wie können wir Ihnen helfen?“)              |
+| 2. Suchschlitz: Ticket Deflection („Wie können wir dir helfen?“)                |
 +---------------------------------------------------------------------------------+
 | 3. Wegweiser-Bereich („Art des Problems“)                                       |
 |    +-----------------------------+   +-----------------------------+            |
@@ -340,7 +340,7 @@ Native Browser-Dialoge (`window.confirm()`, `window.alert()`, `window.prompt()`)
 * **Deklarative HTML-Syntax:**
   ```html
   <form method="post" action="/admin/roles/1/delete"
-        data-confirm="Möchten Sie diese Rolle wirklich löschen?"
+        data-confirm="Möchtest du diese Rolle wirklich löschen?"
         data-confirm-title="Rolle löschen"
         data-confirm-type="danger"
         data-confirm-btn="Löschen">
@@ -349,13 +349,13 @@ Native Browser-Dialoge (`window.confirm()`, `window.alert()`, `window.prompt()`)
   ```
 * **Programmatische JavaScript-API:**
   ```javascript
-  const ok = await ServiceAnker.confirm('Möchten Sie den Vorgang starten?', {
+  const ok = await ServiceAnker.confirm('Möchtest du den Vorgang starten?', {
       title: 'Aktion bestätigen',
       type: 'primary' // 'danger' | 'warning' | 'primary'
   });
   if (!ok) return;
 
-  const reason = await ServiceAnker.prompt('Bitte geben Sie einen Grund an:', 'Standardwert', {
+  const reason = await ServiceAnker.prompt('Bitte gib einen Grund an:', 'Standardwert', {
       title: 'Begründung erforderlich'
   });
   ```
@@ -377,7 +377,11 @@ Native Browser-Dialoge (`window.confirm()`, `window.alert()`, `window.prompt()`)
 
 ## 6. Sprache, Tonalität & Glossar in der GUI
 
-Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch**. Englische ITIL-Fachbegriffe sind durch verständliche Alltagsbegriffe ersetzt.
+Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** im **informellen „Du“** (du, dir, dich, dein/deine). Englische ITIL-Fachbegriffe sind durch verständliche Alltagsbegriffe ersetzt.
+
+### Anrede & Tonalität:
+* In der gesamten GUI, in allen Systemmeldungen, Dialogen, E-Mail-Benachrichtigungen und Handbüchern wird durchgängig das **informelle „Du“** verwendet (z. B. *„Dein Benutzerkonto“*, *„Bitte wähle...“*, *„Möchtest du fortfahren?“*, *„Gib deine E-Mail-Adresse ein“*).
+* Höfliche, aber direkte und handlungsorientierte Sprache; Verzicht auf formelles „Sie / Ihr / Ihnen“.
 
 ### Verbindliches Glossar:
 * `Incident` $\rightarrow$ **Störung**

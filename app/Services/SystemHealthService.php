@@ -409,7 +409,7 @@ final class SystemHealthService
                 'is_mariadb'          => false,
                 'status'              => 'danger',
                 'status_label'        => 'Fehler bei Verbindungsaufbau',
-                'recommendation'      => 'Prüfen Sie DB_HOST, DB_PORT und Zugangsdaten in der .env-Datei.',
+                'recommendation'      => 'Prüfe DB_HOST, DB_PORT und Zugangsdaten in der .env-Datei.',
                 'charset'             => null,
                 'collation'           => null,
                 'total_migrations'    => 0,

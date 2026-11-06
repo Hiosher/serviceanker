@@ -61,7 +61,7 @@
                 </div>
             </div>
             <p class="text-muted" style="font-size: 0.8rem; margin-top: 0.75rem; margin-bottom: 0;">
-                Stammdaten können von Ihrem Systemadministrator unter <em>Administration &rarr; Benutzer</em> angepasst werden.
+                Stammdaten können von deinem Systemadministrator unter <em>Administration &rarr; Benutzer</em> angepasst werden.
             </p>
         </fieldset>
 
@@ -79,7 +79,7 @@
                         <?php endif; ?>
                     </div>
                     <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
-                        <?= $user->totpEnabled ? 'Ihr Benutzerkonto ist durch zeitbasierte Einmalkennwörter (RFC 6238) geschützt.' : 'Aktivieren Sie TOTP-Einmalkennwörter für erhöhte Kontosicherheit.' ?>
+                        <?= $user->totpEnabled ? 'Dein Benutzerkonto ist durch zeitbasierte Einmalkennwörter (RFC 6238) geschützt.' : 'Aktiviere TOTP-Einmalkennwörter für erhöhte Kontosicherheit.' ?>
                     </p>
                 </div>
                 <div>
@@ -100,7 +100,7 @@
                         <span class="badge" style="background: #e0e7ff; color: #3730a3;">Modular nach Modul &amp; Event</span>
                     </div>
                     <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
-                        Passen Sie Ihre Benachrichtigungen an (z. B. nur Notfälle, Zuweisungen an mich oder vollständiger Feed) oder schalten Sie Routine-Mails stumm.
+                        Passe deine Benachrichtigungen an (z. B. nur Notfälle, Zuweisungen an mich oder vollständiger Feed) oder schalte Routine-Mails stumm.
                     </p>
                 </div>
                 <div>
@@ -121,7 +121,7 @@
                         <span class="badge" style="background: #e0e7ff; color: #3730a3;">Revisionssicher &amp; Audit-protokolliert</span>
                     </div>
                     <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
-                        Hinterlegen Sie Kollegen als Stellvertreter für Urlaubs- oder Abwesenheitszeiten, um Genehmigungen und Freigaben unterbrechungsfrei entscheiden zu lassen.
+                        Hinterlege Kollegen als Stellvertreter für Urlaubs- oder Abwesenheitszeiten, um Genehmigungen und Freigaben unterbrechungsfrei entscheiden zu lassen.
                     </p>
                 </div>
                 <div>
@@ -138,12 +138,12 @@
             <?php if ($user->isManagedExternally()): ?>
                 <div class="alert alert-info" style="margin-bottom: 0;">
                     <?= svg_icon('lock') ?>
-                    <span>Dieses Benutzerkonto wird über einen externen Verzeichnisdienst (LDAP / Active Directory) authentifiziert. Bitte ändern Sie Ihr Kennwort über Ihre zentrale IT-Infrastruktur.</span>
+                    <span>Dieses Benutzerkonto wird über einen externen Verzeichnisdienst (LDAP / Active Directory) authentifiziert. Bitte ändere dein Kennwort über deine zentrale IT-Infrastruktur.</span>
                 </div>
             <?php else: ?>
                 <?php if ($user->mustChangePassword): ?>
                     <div class="alert alert-warning" style="margin-bottom: 1rem;">
-                        <strong>Sicherheitshinweis:</strong> Für Ihr Konto wurde eine Kennwortänderung angefordert. Bitte vergeben Sie ein neues, sicheres Kennwort.
+                        <strong>Sicherheitshinweis:</strong> Für dein Konto wurde eine Kennwortänderung angefordert. Bitte vergib ein neues, sicheres Kennwort.
                     </div>
                 <?php endif; ?>
 
@@ -152,7 +152,7 @@
 
                     <div class="form-group" style="margin-bottom: 1rem;">
                         <label for="current_password">Aktuelles Kennwort *</label>
-                        <input type="password" id="current_password" name="current_password" class="form-control" required autocomplete="current-password" placeholder="Ihr bisheriges Kennwort">
+                        <input type="password" id="current_password" name="current_password" class="form-control" required autocomplete="current-password" placeholder="Dein bisheriges Kennwort">
                     </div>
 
                     <div class="grid-two-col" style="margin-bottom: 1rem;">

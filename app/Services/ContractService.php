@@ -327,7 +327,7 @@ class ContractService
             );
 
             $body = sprintf(
-                "Hallo %s,\n\nder Vertrag \"%s\" (Vertragsnummer: %s, Lieferant: %s) erreicht in %d Tagen seinen Kündigungsstichtag am %s.\n\nKündigungsfrist: %d Tage\nLaufzeit bis: %s\n\nBitte prüfen Sie rechtzeitig, ob der Vertrag verlängert, nachverhandelt oder gekündigt werden soll.\n\nIhr ServiceAnker-System",
+                "Hallo %s,\n\nder Vertrag \"%s\" (Vertragsnummer: %s, Lieferant: %s) erreicht in %d Tagen seinen Kündigungsstichtag am %s.\n\nKündigungsfrist: %d Tage\nLaufzeit bis: %s\n\nBitte prüfe rechtzeitig, ob der Vertrag verlängert, nachverhandelt oder gekündigt werden soll.\n\nDein ServiceAnker-System",
                 $userName,
                 $contract->title,
                 $contract->contractNumber,
@@ -471,7 +471,7 @@ class ContractService
         }
 
         if ($responsibleUserId <= 0) {
-            $errors['responsible_user_id'] = 'Bitte wählen Sie einen verantwortlichen Benutzer aus.';
+            $errors['responsible_user_id'] = 'Bitte wähle einen verantwortlichen Benutzer aus.';
         }
 
         if (!empty($errors)) {

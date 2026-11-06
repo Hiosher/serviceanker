@@ -169,8 +169,8 @@ class ModuleManagementService
         $reason = trim($dto->reason);
         if (strlen($reason) < 5) {
             throw new ValidationException(
-                'Bitte geben Sie eine aussagekräftige Begründung (mindestens 5 Zeichen) an.',
-                ['reason' => 'Bitte geben Sie eine aussagekräftige Begründung (mindestens 5 Zeichen) an.']
+                'Bitte gib eine aussagekräftige Begründung (mindestens 5 Zeichen) an.',
+                ['reason' => 'Bitte gib eine aussagekräftige Begründung (mindestens 5 Zeichen) an.']
             );
         }
 
@@ -247,8 +247,8 @@ class ModuleManagementService
 
         if ($dto->decision === ModuleRequestStatus::PENDING) {
             throw new ValidationException(
-                'Bitte wählen Sie Genehmigen oder Ablehnen.',
-                ['decision' => 'Bitte wählen Sie Genehmigen oder Ablehnen.']
+                'Bitte wähle Genehmigen oder Ablehnen.',
+                ['decision' => 'Bitte wähle Genehmigen oder Ablehnen.']
             );
         }
 

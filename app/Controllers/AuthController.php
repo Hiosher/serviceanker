@@ -77,7 +77,7 @@ final readonly class AuthController
             ]);
 
             if ($user->mustChangePassword) {
-                Session::flash('warning', "Willkommen, {$user->fullName()}! Für Ihr Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergeben Sie ein neues Kennwort.");
+                Session::flash('warning', "Willkommen, {$user->fullName()}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.");
                 Response::redirect('/profile');
             }
 
@@ -322,7 +322,7 @@ final readonly class AuthController
 
         Session::destroy();
         Session::start();
-        Session::flash('info', 'Sie wurden erfolgreich abgemeldet.');
+        Session::flash('info', 'Du wurdest erfolgreich abgemeldet.');
         Response::redirect('/login');
     }
 

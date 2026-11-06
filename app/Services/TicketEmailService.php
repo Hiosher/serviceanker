@@ -131,7 +131,7 @@ final readonly class TicketEmailService
     {
         // 1. RBAC-Prüfung
         if (!$dto->authorRole->isStaff()) {
-            throw new AuthorizationException('Sie besitzen keine Berechtigung zum Versenden von E-Mails aus Tickets.');
+            throw new AuthorizationException('Du besitzt keine Berechtigung zum Versenden von E-Mails aus Tickets.');
         }
 
         // 2. Eingabe-Validierungen

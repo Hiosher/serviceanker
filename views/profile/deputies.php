@@ -10,7 +10,7 @@
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <div>
             <h2>Genehmigungs-Stellvertreter (Deputies)</h2>
-            <p class="text-muted">Hinterlegen Sie Kollegen, die bei Abwesenheit oder Urlaub Freigaben und Genehmigungsschritte in Ihrem Namen durchführen dürfen.</p>
+            <p class="text-muted">Hinterlege Kollegen, die bei Abwesenheit oder Urlaub Freigaben und Genehmigungsschritte in deinem Namen durchführen dürfen.</p>
         </div>
         <div>
             <a href="/profile" class="btn btn-secondary">
@@ -26,7 +26,7 @@
                 <?= svg_icon('shield') ?>
             </div>
             <div style="font-size: 0.88rem; color: var(--text-muted, #475569);">
-                <strong>Revisionssichere Vertretung:</strong> Wenn Ihr Stellvertreter eine Genehmigung für Sie erteilt oder ablehnt, wird dies im Audit-Trail und im Vorgangsverlauf transparent dokumentiert (<em>„in Stellvertretung entschieden durch...“</em>).
+                <strong>Revisionssichere Vertretung:</strong> Wenn dein Stellvertreter eine Genehmigung für dich erteilt oder ablehnt, wird dies im Audit-Trail und im Vorgangsverlauf transparent dokumentiert (<em>„in Stellvertretung entschieden durch...“</em>).
             </div>
         </div>
 
@@ -36,7 +36,7 @@
 
             <?php if (empty($myDeputies)): ?>
                 <p class="text-muted" style="margin: 0.5rem 0 1rem; font-size: 0.9rem;">
-                    Sie haben derzeit keine Stellvertreter hinterlegt. Anstehende Genehmigungsschritte können nur von Ihnen selbst oder System-Administratoren entschieden werden.
+                    Du hast derzeit keine Stellvertreter hinterlegt. Anstehende Genehmigungsschritte können nur von dir selbst oder System-Administratoren entschieden werden.
                 </p>
             <?php else: ?>
                 <div class="table-responsive mb-md">
@@ -84,7 +84,7 @@
                                                 <?= $deputy->isActive ? 'Pausieren' : 'Aktivieren' ?>
                                             </button>
                                         </form>
-                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" style="display: inline-block;" data-confirm="Möchten Sie diese Stellvertretung wirklich entfernen?" data-confirm-title="Stellvertretung entfernen">
+                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" style="display: inline-block;" data-confirm="Möchtest du diese Stellvertretung wirklich entfernen?" data-confirm-title="Stellvertretung entfernen">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-danger" title="Löschen">
                                                 <?= svg_icon('trash') ?>
@@ -143,7 +143,7 @@
 
             <?php if (empty($representedByMe)): ?>
                 <p class="text-muted" style="margin: 0.5rem 0 0; font-size: 0.9rem;">
-                    Sie sind derzeit von keinem Kollegen als Stellvertreter benannt.
+                    Du bist derzeit von keinem Kollegen als Stellvertreter benannt.
                 </p>
             <?php else: ?>
                 <div class="table-responsive">

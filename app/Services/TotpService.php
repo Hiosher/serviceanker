@@ -216,7 +216,7 @@ final class TotpService
         string $userAgent
     ): array {
         if (!$this->verifyCode($secret, $confirmationCode)) {
-            throw new ValidationException('Ungültiger Bestätigungscode. Bitte überprüfen Sie den 6-stelligen Code in Ihrer Authenticator-App.');
+            throw new ValidationException('Ungültiger Bestätigungscode. Bitte überprüfe den 6-stelligen Code in deiner Authenticator-App.');
         }
 
         $user = $this->userRepository->findById($userId);

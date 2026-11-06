@@ -225,7 +225,7 @@ final readonly class CsatService
     public function submitFeedback(SubmitFeedbackDto $dto, DateTimeImmutable $now): void
     {
         if ($dto->rating < 1 || $dto->rating > 5) {
-            throw new ValidationException('Bitte wählen Sie eine Bewertung zwischen 1 und 5 Sternen aus.');
+            throw new ValidationException('Bitte wähle eine Bewertung zwischen 1 und 5 Sternen aus.');
         }
 
         $feedback = $this->getFeedbackByToken($dto->token);
@@ -234,7 +234,7 @@ final readonly class CsatService
         }
 
         if ($feedback->isSubmitted()) {
-            throw new ConflictException('Diese Bewertung wurde bereits übermittelt. Vielen Dank für Ihre Rückmeldung!');
+            throw new ConflictException('Diese Bewertung wurde bereits übermittelt. Vielen Dank für deine Rückmeldung!');
         }
 
         if ($feedback->isExpired($now)) {
@@ -391,28 +391,28 @@ final readonly class CsatService
         $feedbackUrl = "{$baseUrl}/feedback/{$token}";
 
         $subject = sprintf(
-            '[%s] Ihre Meinung ist uns wichtig: Wie bewerten Sie unseren Service?',
+            '[%s] Deine Meinung ist uns wichtig: Wie bewertest du unseren Service?',
             $ticket->ticketNumber
         );
 
         $bodyLines = [
             "Hallo {$requester->fullName()},",
             "",
-            "Ihr Ticket [{$ticket->ticketNumber}] '{$ticket->title}' wurde gelöst.",
+            "Dein Ticket [{$ticket->ticketNumber}] '{$ticket->title}' wurde gelöst.",
             "",
-            "Um unseren Service kontinuierlich zu verbessern, möchten wir gerne erfahren, wie zufrieden Sie mit der Bearbeitung waren.",
+            "Um unseren Service kontinuierlich zu verbessern, möchten wir gerne erfahren, wie zufrieden du mit der Bearbeitung warst.",
             "",
-            "Geben Sie Ihre Bewertung bitte mit einem Klick ab:",
+            "Gib deine Bewertung bitte mit einem Klick ab:",
             "  * [ 5 Sterne - Sehr zufrieden ] -> {$feedbackUrl}?rating=5",
             "  * [ 4 Sterne - Zufrieden      ] -> {$feedbackUrl}?rating=4",
             "  * [ 3 Sterne - Neutral        ] -> {$feedbackUrl}?rating=3",
             "  * [ 2 Sterne - Unzufrieden    ] -> {$feedbackUrl}?rating=2",
             "  * [ 1 Stern  - Sehr unzufrieden] -> {$feedbackUrl}?rating=1",
             "",
-            "Alternativ können Sie direkt das Feedback-Formular aufrufen und einen kurzen Kommentar hinterlassen:",
+            "Alternativ kannst du direkt das Feedback-Formular aufrufen und einen kurzen Kommentar hinterlassen:",
             "{$feedbackUrl}",
             "",
-            "Vielen Dank für Ihre Unterstützung!",
+            "Vielen Dank für deine Unterstützung!",
             "",
             "-- ",
             "ServiceAnker IT Service Desk",

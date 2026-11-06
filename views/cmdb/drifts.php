@@ -97,7 +97,7 @@
                                         <button type="submit" name="action" value="accepted" class="btn btn-outline btn-xs" title="Ist-Wert als neuen Baseline-Standard akzeptieren">
                                             Als Soll übernehmen
                                         </button>
-                                        <button type="submit" name="action" value="reverted" class="btn btn-danger btn-xs" title="Wert im CI auf den erwarteten Soll-Wert zurücksetzen" onclick="return confirm('Möchten Sie das Attribut im CI wirklich auf den Soll-Wert zurücksetzen?');">
+                                        <button type="submit" name="action" value="reverted" class="btn btn-danger btn-xs" title="Wert im CI auf den erwarteten Soll-Wert zurücksetzen" onclick="return confirm('Möchtest du das Attribut im CI wirklich auf den Soll-Wert zurücksetzen?');">
                                             Zurücksetzen
                                         </button>
                                     </form>

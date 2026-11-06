@@ -18,7 +18,7 @@
 
     <?php if (isset($feedback) && $feedback->isSubmitted() && $feedback->rating !== null): ?>
         <div style="background:#f8fafc;padding:1rem;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:1.5rem;display:inline-block;">
-            <div style="font-size:0.85rem;color:#64748b;margin-bottom:0.25rem;">Ihre abgegebene Bewertung:</div>
+            <div style="font-size:0.85rem;color:#64748b;margin-bottom:0.25rem;">Deine abgegebene Bewertung:</div>
             <div style="display:flex;justify-content:center;gap:0.25rem;color:#f59e0b;">
                 <?php for ($i = 1; $i <= 5; $i++): ?>
                     <?= svg_icon($i <= $feedback->rating ? 'star-filled' : 'star', ['style' => 'width:22px;height:22px;color:' . ($i <= $feedback->rating ? '#f59e0b' : '#cbd5e1') . ';']) ?>

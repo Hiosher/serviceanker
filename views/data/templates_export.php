@@ -48,7 +48,7 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
             <div class="alert alert-info" style="display:flex;align-items:center;gap:0.75rem;">
                 <?= svg_icon('info', ['style' => 'width:18px;height:18px;flex-shrink:0;']) ?>
                 <div>
-                    Bisher sind keine Export-Vorlagen hinterlegt. Erstellen Sie eine Vorlage, um Datenfelder standardisiert in CSV oder JSON zu exportieren.
+                    Bisher sind keine Export-Vorlagen hinterlegt. Erstelle eine Vorlage, um Datenfelder standardisiert in CSV oder JSON zu exportieren.
                 </div>
             </div>
         <?php else: ?>
@@ -96,7 +96,7 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
                                     <a href="/data/templates/<?= $tpl->id ?>/edit" class="btn btn-sm btn-ghost" title="Bearbeiten">
                                         <?= svg_icon('edit', ['style' => 'width:14px;height:14px;']) ?>
                                     </a>
-                                    <form method="post" action="/data/templates/<?= $tpl->id ?>/delete" style="display:inline;" data-confirm="Möchten Sie diese Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen">
+                                    <form method="post" action="/data/templates/<?= $tpl->id ?>/delete" style="display:inline;" data-confirm="Möchtest du diese Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen">
                                         <?= \App\Core\Csrf::fields() ?>
                                         <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen">
                                             <?= svg_icon('trash', ['style' => 'width:14px;height:14px;']) ?>

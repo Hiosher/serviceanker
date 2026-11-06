@@ -19,7 +19,7 @@ $newApiKey = Session::getFlash('new_api_key');
     <div class="alert alert-warning mb-4" style="border-left: 5px solid #f59e0b; background: #fffbeb; padding: 1.25rem;">
         <h4 style="color: #b45309; margin-top:0; display:flex; align-items:center; gap:0.4rem;"><?= svg_icon('warning') ?> Neuer API-Schlüssel</h4>
         <p class="mb-2">
-            Kopieren Sie diesen Schlüssel jetzt. Er wird danach nicht mehr angezeigt.
+            Kopiere diesen Schlüssel jetzt. Er wird danach nicht mehr angezeigt.
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_key_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newApiKey) ?>" readonly>

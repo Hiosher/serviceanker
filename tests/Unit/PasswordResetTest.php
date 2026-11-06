@@ -109,7 +109,7 @@ final class PasswordResetTest
         $mail = $enqueuedMails[0];
         $this->assertSame('max@example.com', $mail->recipientEmail, 'Empfänger-E-Mail muss stimmen');
         $this->assertSame('Max Mustermann', $mail->recipientName, 'Empfänger-Name muss stimmen');
-        $this->assertSame('[ServiceAnker] Zurücksetzen Ihres Kennworts', $mail->subject, 'Betreff muss stimmen');
+        $this->assertSame('[ServiceAnker] Zurücksetzen deines Kennworts', $mail->subject, 'Betreff muss stimmen');
         $this->assertSame('auth.password_reset', $mail->eventName, 'Event-Name muss auth.password_reset sein');
         $this->assertStringContains('/password-reset/' . $rawToken, $mail->bodyText, 'E-Mail-Text muss Reset-Link enthalten');
 

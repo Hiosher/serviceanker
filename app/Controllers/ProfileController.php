@@ -50,7 +50,7 @@ final readonly class ProfileController
 
         try {
             $this->userService->changePassword($dto);
-            Session::flash('success', 'Ihr Kennwort wurde erfolgreich aktualisiert.');
+            Session::flash('success', 'Dein Kennwort wurde erfolgreich aktualisiert.');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

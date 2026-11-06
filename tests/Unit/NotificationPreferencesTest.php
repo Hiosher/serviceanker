@@ -247,7 +247,7 @@ final class NotificationPreferencesTest
 
         $this->assert(count($enqueuedMails) === 1, 'E-Mail wurde für TicketAssignedEvent erfolgreich eingereiht.');
         $this->assert($enqueuedMails[0]->eventName === 'ticket.assigned', 'Event-Name der eingereihten Mail ist ticket.assigned.');
-        $this->assert(str_contains($enqueuedMails[0]->subject, 'Zuweisung an Sie'), 'Betreff enthält Zuweisungshinweis.');
+        $this->assert(str_contains($enqueuedMails[0]->subject, 'Zuweisung an dich'), 'Betreff enthält Zuweisungshinweis.');
     }
 
     private function testRoutesAndControllerRegistered(): void

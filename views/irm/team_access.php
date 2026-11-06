@@ -8,14 +8,14 @@
         <div>
             <h2>Berechtigungs-Übersicht unterstellter Mitarbeiter (Teamlead-View)</h2>
             <p class="text-muted" style="margin: 0; font-size: 0.85rem;">
-                Einsicht in alle Standard- und Sonderrechte der Ihnen disziplinarisch unterstellten Mitarbeiter.
+                Einsicht in alle Standard- und Sonderrechte der dir disziplinarisch unterstellten Mitarbeiter.
             </p>
         </div>
     </div>
 
     <?php if (empty($teamMembers)): ?>
         <div style="padding: 3rem; text-align: center;" class="text-muted">
-            Aktuell sind Ihrem Benutzerkonto über die Stellenhierarchie keine Mitarbeiter unterstellt.
+            Aktuell sind deinem Benutzerkonto über die Stellenhierarchie keine Mitarbeiter unterstellt.
         </div>
     <?php else: ?>
         <div style="padding: 1rem 1.25rem;">

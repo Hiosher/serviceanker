@@ -500,8 +500,8 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.addEventListener('click', async function() {
             const id = this.dataset.id;
             const ok = window.ServiceAnker?.confirm
-                ? await window.ServiceAnker.confirm('Möchten Sie diesen Queue-Eintrag #' + id + ' erneut senden?', { title: 'Queue-Eintrag erneut senden', type: 'primary', confirmText: 'Erneut senden' })
-                : confirm('Möchten Sie diesen Queue-Eintrag #' + id + ' erneut senden?');
+                ? await window.ServiceAnker.confirm('Möchtest du diesen Queue-Eintrag #' + id + ' erneut senden?', { title: 'Queue-Eintrag erneut senden', type: 'primary', confirmText: 'Erneut senden' })
+                : confirm('Möchtest du diesen Queue-Eintrag #' + id + ' erneut senden?');
             if (!ok) return;
             this.disabled = true;
 
@@ -561,8 +561,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (btnBatchRetry) {
         btnBatchRetry.addEventListener('click', async function() {
             const ok = window.ServiceAnker?.confirm
-                ? await window.ServiceAnker.confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' })
-                : confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?');
+                ? await window.ServiceAnker.confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' })
+                : confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?');
             if (!ok) return;
             this.disabled = true;
 

@@ -526,12 +526,12 @@ final readonly class CannedResponseService
                     throw new ValidationException('Das ausgewählte Service-Center existiert nicht.');
                 }
                 if (!$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $actorUserId)) {
-                    throw new AuthorizationException('Sie können nur Textbausteine für Ihr eigenes Service-Center verwalten.');
+                    throw new AuthorizationException('Du kannst nur Textbausteine für dein eigenes Service-Center verwalten.');
                 }
             }
             return;
         }
 
-        throw new AuthorizationException('Sie besitzen keine Berechtigung zum Verwalten von Textbausteinen.');
+        throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Textbausteinen.');
     }
 }

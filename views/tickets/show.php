@@ -418,7 +418,7 @@ if ($catalogItem !== null) {
 
                                 <?php if ($canDecideActiveApproval): ?>
                                     <p style="font-size:0.85rem;color:var(--text-muted);margin:0 0 0.75rem;">
-                                        Als berechtigtes Mitglied des CAB bzw. der Teamleitung können Sie diesen Change prüfen und freigeben oder mit Begründung ablehnen:
+                                        Als berechtigtes Mitglied des CAB bzw. der Teamleitung kannst du diesen Change prüfen und freigeben oder mit Begründung ablehnen:
                                     </p>
                                     <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -965,7 +965,7 @@ if ($catalogItem !== null) {
                                 <?php endif; ?>
                             </div>
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
-                                      placeholder="Ihre Nachricht...<?= ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? ' (Tipp: / tippen für Textbausteine)' : '' ?>"></textarea>
+                                      placeholder="Deine Nachricht...<?= ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? ' (Tipp: / tippen für Textbausteine)' : '' ?>"></textarea>
                             <div id="comment-screenshot-preview" style="display:none;"></div>
                             <small class="form-text text-muted" style="color:var(--text-muted);font-size:0.8rem;margin-top:0.25rem;display:block;">
                                 <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
@@ -1100,7 +1100,7 @@ if ($catalogItem !== null) {
                                 </div>
                                 <input type="hidden" name="ai_assisted" id="email-ai-assisted" value="0">
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
-                                          placeholder="Ihre Nachricht..." required></textarea>
+                                          placeholder="Deine Nachricht..." required></textarea>
                                 <div id="email-screenshot-preview" style="display:none;"></div>
                                 <small class="form-text text-muted" style="color:var(--text-muted);font-size:0.8rem;margin-top:0.25rem;display:block;">
                                     <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.

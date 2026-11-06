@@ -127,7 +127,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
 
                 <div class="form-group" style="margin-bottom: 0;">
                     <label for="exception_justification">Gesonderte Begründung für das Sonderrecht (Ausnahme) *</label>
-                    <textarea id="exception_justification" name="exception_justification" class="form-control" rows="3" placeholder="Bitte begründen Sie separat, warum dieses Recht direkt der Person und nicht der organisatorischen Stelle zugewiesen werden muss (z. B. befristetes Sonderprojekt, Vertretung)..."></textarea>
+                    <textarea id="exception_justification" name="exception_justification" class="form-control" rows="3" placeholder="Bitte begründe separat, warum dieses Recht direkt der Person und nicht der organisatorischen Stelle zugewiesen werden muss (z. B. befristetes Sonderprojekt, Vertretung)..."></textarea>
                 </div>
             </div>
         </div>
@@ -150,7 +150,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
         <!-- Schritt 5: Begründung -->
         <div class="form-group">
             <label for="justification">5. Fachliche Begründung *</label>
-            <textarea id="justification" name="justification" class="form-control" rows="4" placeholder="Bitte begründen Sie den Bedarf für diese Berechtigung (z. B. Aufgabenübernahme, Tätigkeitsbereich)..." required></textarea>
+            <textarea id="justification" name="justification" class="form-control" rows="4" placeholder="Bitte begründe den Bedarf für diese Berechtigung (z. B. Aufgabenübernahme, Tätigkeitsbereich)..." required></textarea>
         </div>
 
         <div style="text-align: right; border-top: 1px solid var(--border-color); padding-top: 1.25rem;">

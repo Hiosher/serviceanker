@@ -3,7 +3,7 @@
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>
         <h1>Kennwort vergessen</h1>
         <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.9rem; line-height: 1.4;">
-            Geben Sie Ihren Benutzernamen oder Ihre hinterlegte E-Mail-Adresse ein. Wir senden Ihnen einen sicheren Link zur Kennwortvergabe per E-Mail.
+            Gib deinen Benutzernamen oder deine hinterlegte E-Mail-Adresse ein. Wir senden dir einen sicheren Link zur Kennwortvergabe per E-Mail.
         </p>
     </div>
 

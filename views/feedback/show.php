@@ -10,7 +10,7 @@
         <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:rgba(30,58,138,0.1);color:var(--primary,#1e3a8a);margin-bottom:0.75rem;">
             <?= svg_icon('star', ['style' => 'width:28px;height:28px;']) ?>
         </div>
-        <h2 style="margin:0 0 0.5rem 0;font-size:1.4rem;">Ihre Zufriedenheit</h2>
+        <h2 style="margin:0 0 0.5rem 0;font-size:1.4rem;">Deine Zufriedenheit</h2>
         <p class="text-muted" style="margin:0;font-size:0.9rem;">
             Vorgang <strong><?= e($feedback->ticketNumber) ?></strong>: <?= e($feedback->ticketTitle) ?>
         </p>
@@ -27,7 +27,7 @@
 
         <div class="form-group" style="text-align:center;margin-bottom:1.5rem;">
             <label style="display:block;font-weight:600;margin-bottom:0.75rem;font-size:1rem;">
-                Wie zufrieden waren Sie mit der Bearbeitung? *
+                Wie zufrieden warst du mit der Bearbeitung? *
             </label>
 
             <div class="csat-star-rating" style="display:inline-flex;gap:0.5rem;justify-content:center;cursor:pointer;" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen">
@@ -56,7 +56,7 @@
 
         <div class="form-group" style="margin-bottom:1.5rem;">
             <label for="comment" style="font-weight:600;display:block;margin-bottom:0.4rem;">
-                Ihr Kommentar (optional)
+                Dein Kommentar (optional)
             </label>
             <textarea id="comment" name="comment" rows="4" class="form-control"
                       placeholder="Was lief besonders gut oder was können wir künftig besser machen?"
@@ -130,9 +130,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!val || val < 1 || val > 5) {
             e.preventDefault();
             if (window.ServiceAnker?.toast?.warning) {
-                window.ServiceAnker.toast.warning('Bitte wählen Sie vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
+                window.ServiceAnker.toast.warning('Bitte wähle vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
             } else {
-                alert('Bitte wählen Sie vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
+                alert('Bitte wähle vor dem Absenden eine Bewertung von 1 bis 5 Sternen aus.');
             }
         }
     });

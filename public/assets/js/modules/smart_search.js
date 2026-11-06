@@ -290,7 +290,7 @@ window.ServiceAnkerResolveKb = async function(btn, kbId, query) {
                         <span>Wunderbar!</span>
                     </div>
                     <div style="font-size:0.85rem;margin-top:0.25rem;">
-                        Vielen Dank für Ihre Rückmeldung. Es wurde kein Support-Ticket erforderlich.
+                        Vielen Dank für deine Rückmeldung. Es wurde kein Support-Ticket erforderlich.
                     </div>
                 </div>
             `;

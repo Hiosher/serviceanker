@@ -56,13 +56,13 @@ final readonly class AccessRequestController
         $justification = (string) $request->input('justification', '');
 
         if ($ciId <= 0) {
-            Session::flash('error', 'Bitte wählen Sie eine Anwendung / ein System (CI) aus.');
+            Session::flash('error', 'Bitte wähle eine Anwendung / ein System (CI) aus.');
             Response::redirect('/irm/request');
             return;
         }
 
         if ($entitlementId <= 0) {
-            Session::flash('error', 'Bitte wählen Sie eine gültige Berechtigung oder Rolle aus.');
+            Session::flash('error', 'Bitte wähle eine gültige Berechtigung oder Rolle aus.');
             Response::redirect('/irm/request');
             return;
         }
@@ -74,7 +74,7 @@ final readonly class AccessRequestController
         if ($recipientType === 'user') {
             $targetUserId = (int) $request->input('target_user_id', 0);
             if ($targetUserId <= 0) {
-                Session::flash('error', 'Bitte wählen Sie eine Person als Berechtigungsempfänger aus.');
+                Session::flash('error', 'Bitte wähle eine Person als Berechtigungsempfänger aus.');
                 Response::redirect('/irm/request');
                 return;
             }
@@ -88,7 +88,7 @@ final readonly class AccessRequestController
             $recipientType = 'position';
             $targetPositionId = (int) $request->input('target_position_id', 0);
             if ($targetPositionId <= 0) {
-                Session::flash('error', 'Bitte wählen Sie eine organisatorische Stelle als Berechtigungsempfänger aus.');
+                Session::flash('error', 'Bitte wähle eine organisatorische Stelle als Berechtigungsempfänger aus.');
                 Response::redirect('/irm/request');
                 return;
             }

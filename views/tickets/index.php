@@ -42,7 +42,7 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
         <span class="stat-bar-label">Tickets gesamt</span>
         <div class="stat-bar-metric">
             <span class="stat-bar-value"><?= e($stats['total']) ?></span>
-            <span class="stat-bar-meta"><?= $canViewAll ? 'Alle Tickets' : 'Ihre Tickets' ?></span>
+            <span class="stat-bar-meta"><?= $canViewAll ? 'Alle Tickets' : 'Deine Tickets' ?></span>
         </div>
     </a>
     <div class="stat-bar-divider"></div>
@@ -319,7 +319,7 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                     <tr>
                         <td colspan="10" class="text-center text-muted" style="padding:2.5rem 1rem;">
                             <div style="font-size:1.05rem;margin-bottom:0.35rem;">Keine Tickets gefunden.</div>
-                            <div style="font-size:0.85rem;">Passen Sie die Filter an oder setzen Sie diese zurück.</div>
+                            <div style="font-size:0.85rem;">Passe die Filter an oder setze diese zurück.</div>
                         </td>
                     </tr>
                 <?php else: ?>

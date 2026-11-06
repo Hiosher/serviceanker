@@ -90,7 +90,7 @@ if ($modeCheck) {
         echo "[ERFOLG] Pre-Flight-Prüfung bestanden! Das System ist bereit für Bare-Metal." . PHP_EOL;
         exit(0);
     } else {
-        echo "[FEHLER] Pre-Flight-Prüfung fehlgeschlagen. Bitte beheben Sie die markierten Punkte." . PHP_EOL;
+        echo "[FEHLER] Pre-Flight-Prüfung fehlgeschlagen. Bitte behebe die markierten Punkte." . PHP_EOL;
         exit(1);
     }
 }
@@ -186,7 +186,7 @@ if ($test['success']) {
     }
 } else {
     echo "⚠️  Verbindungstest fehlgeschlagen: " . $test['message'] . PHP_EOL;
-    $cont = $ask("Möchten Sie die Konfiguration trotzdem speichern? [j/N]", "n");
+    $cont = $ask("Möchtest du die Konfiguration trotzdem speichern? [j/N]", "n");
     if (strtolower($cont) !== 'j' && strtolower($cont) !== 'y') {
         echo "Abbruch durch Benutzer." . PHP_EOL;
         exit(1);
@@ -210,7 +210,7 @@ if (strtolower($doMigrate) === 'j' || strtolower($doMigrate) === 'y') {
     echo "  Seeding-Umfang wählen:" . PHP_EOL;
     echo "   [1] Nur Basis: 6 ITIL-Standardrollen, Berechtigungen & Admin-Konto (Empfohlen für Produktion)" . PHP_EOL;
     echo "   [2] Zusätzliche Testdaten einspielen (Demo-Tickets, Test-Benutzer, CMDB, KEDB & IRM)" . PHP_EOL;
-    $seedScope = $ask("  Ihre Auswahl [1/2]", "1");
+    $seedScope = $ask("  Deine Auswahl [1/2]", "1");
     $withTestData = ($seedScope === '2');
 
     // Neu geladene Umgebung sicherstellen
@@ -256,7 +256,7 @@ echo "C. Hintergrund-Worker (Systemd):" . PHP_EOL;
 echo "   sudo cp {$baseDir}/storage/install/serviceanker-worker.service /etc/systemd/system/" . PHP_EOL;
 echo "   sudo systemctl daemon-reload && sudo systemctl enable --now serviceanker-worker.service" . PHP_EOL . PHP_EOL;
 echo "D. RDBMS-Sicherheit & Privilegientrennung (Least Privilege & Audit-Härtung gemäß F-030):" . PHP_EOL;
-echo "   Zur Erzeugung gehärteter SQL-Grant-Skripte für Ihr RDBMS ({$driver}):" . PHP_EOL;
+echo "   Zur Erzeugung gehärteter SQL-Grant-Skripte für dein RDBMS ({$driver}):" . PHP_EOL;
 echo "   php bin/generate_db_grants.php --driver={$driver} --db={$dbName} --app-user={$dbUser}" . PHP_EOL;
 echo "   Siehe docs/hardening.md für Details zur Datenbank-Privilegientrennung." . PHP_EOL . PHP_EOL;
 exit(0);

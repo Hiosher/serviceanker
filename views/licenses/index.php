@@ -73,7 +73,7 @@
             <strong>
                 <?= implode(', ', array_map(static fn($p) => e($p->name) . ' (' . $p->assignedCount . '/' . $p->totalQuantity . ')', $overview['underlicensedPools'])) ?>
             </strong>.
-            Bitte weisen Sie zusätzliche Lizenzen zu oder entziehen Sie ungenutzte Zuweisungen.
+            Bitte weise zusätzliche Lizenzen zu oder entziehe ungenutzte Zuweisungen.
         </p>
     </div>
 <?php endif; ?>

@@ -351,7 +351,7 @@ final class UserService
         }
 
         if ($dto->currentPassword === '') {
-            throw new ValidationException('Bitte geben Sie Ihr aktuelles Kennwort ein.', [
+            throw new ValidationException('Bitte gib dein aktuelles Kennwort ein.', [
                 'current_password' => 'Pflichtfeld',
             ]);
         }

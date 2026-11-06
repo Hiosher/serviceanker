@@ -41,9 +41,9 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 ## 4. Verbindlicher Prozess für neue Erweiterungen (Feature-Erfassung)
 
 Jede neue funktionale Erweiterung unterliegt dem **Documentation-as-Code**-Prinzip:
-1. **Vorlage kopieren:** Erstellen Sie unter [`docs/features/`](features/) eine neue Spezifikationsdatei auf Basis von [`docs/features/_template.md`](features/_template.md) mit der nächsten fortlaufenden dreistelligen Nummer (z. B. `020-neues-feature.md`).
-2. **Roadmap-Eintrag:** Tragen Sie das Feature sofort in dieser Roadmap unter **„2. Geplante funktionale Erweiterungen“** mit Status `📝 Konzeption / Geplant` ein.
-3. **Architektur-Check:** Prüfen Sie das Konzept gegen die 13 Kernregeln in [`docs/architecture_decisions.md`](architecture_decisions.md).
+1. **Vorlage kopieren:** Erstelle unter [`docs/features/`](features/) eine neue Spezifikationsdatei auf Basis von [`docs/features/_template.md`](features/_template.md) mit der nächsten fortlaufenden dreistelligen Nummer (z. B. `020-neues-feature.md`).
+2. **Roadmap-Eintrag:** Trage das Feature sofort in dieser Roadmap unter **„2. Geplante funktionale Erweiterungen“** mit Status `📝 Konzeption / Geplant` ein.
+3. **Architektur-Check:** Prüfe das Konzept gegen die 13 Kernregeln in [`docs/architecture_decisions.md`](architecture_decisions.md).
 4. **Umsetzungsphasen:** Während der aktiven Entwicklung wird der Status auf `🚧 In Umsetzung` gesetzt; nach vollständiger Implementierung und Testabdeckung wandert der Eintrag nach **„5. Abgeschlossene Erweiterungen“** (`✅ Abgeschlossen`).
 
 ---

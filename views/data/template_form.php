@@ -123,7 +123,7 @@ $pageTitle = $isEdit ? "Vorlage bearbeiten: " . $template->name : "Neue " . ($ty
                 <div>
                     <h3 style="margin:0 0 0.25rem;">Spalten-Zuordnung (Mapping)</h3>
                     <div style="font-size:0.85rem;color:var(--text-muted);">
-                        Definieren Sie, wie die Spalten der Datei den Attributen des Systems entsprechen.
+                        Definiere, wie die Spalten der Datei den Attributen des Systems entsprechen.
                     </div>
                 </div>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-add-mapping">

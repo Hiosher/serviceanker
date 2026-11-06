@@ -3,13 +3,13 @@
         <div class="auth-logo" style="color: var(--color-primary, #0284c7);"><?= svg_icon('shield') ?></div>
         <h1>Zwei-Faktor-Authentifizierung</h1>
         <p class="text-muted" style="margin-top: 0.25rem; font-size: 0.9rem;">
-            <?= $isSetup ? 'MFA-Einrichtung für Ihr Konto erforderlich' : 'Sicherheitsüberprüfung für ' . e($user->username) ?>
+            <?= $isSetup ? 'MFA-Einrichtung für dein Konto erforderlich' : 'Sicherheitsüberprüfung für ' . e($user->username) ?>
         </p>
     </div>
 
     <?php if (!empty($isSetup)): ?>
         <div class="alert alert-warning" style="margin-bottom: 1.25rem; font-size: 0.88rem;">
-            <strong>MFA-Pflicht:</strong> Für Ihre Rolle (<strong><?= e($user->role->label()) ?></strong>) ist die Zwei-Faktor-Authentifizierung verpflichtend. Bitte scannen Sie den QR-Code mit einer Authenticator-App (z.&nbsp;B. Microsoft Authenticator, Google Authenticator, FreeOTP).
+            <strong>MFA-Pflicht:</strong> Für deine Rolle (<strong><?= e($user->role->label()) ?></strong>) ist die Zwei-Faktor-Authentifizierung verpflichtend. Bitte scanne den QR-Code mit einer Authenticator-App (z.&nbsp;B. Microsoft Authenticator, Google Authenticator, FreeOTP).
         </div>
 
         <div style="text-align: center; margin-bottom: 1.25rem; background: #ffffff; padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border-color);">
@@ -25,7 +25,7 @@
         </div>
     <?php else: ?>
         <p style="font-size: 0.9rem; margin-bottom: 1.25rem; text-align: center; color: var(--text-color);">
-            Bitte geben Sie den 6-stelligen Bestätigungscode aus Ihrer Authenticator-App oder einen Notfall-Wiederherstellungscode ein.
+            Bitte gib den 6-stelligen Bestätigungscode aus deiner Authenticator-App oder einen Notfall-Wiederherstellungscode ein.
         </p>
     <?php endif; ?>
 

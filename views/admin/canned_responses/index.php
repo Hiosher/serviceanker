@@ -231,7 +231,7 @@ $roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
                     <div class="form-group">
                         <label for="cr-content">Vorlagentext (inkl. Platzhalter) *</label>
                         <textarea id="cr-content" name="content" rows="7" class="form-control" required
-                                  placeholder="Guten Tag {{requester.name}},&#10;&#10;bezugnehmend auf Ihr Ticket {{ticket.number}} ({{ticket.title}})...&#10;&#10;Mit freundlichen Grüßen&#10;{{agent.name}}"><?= e($editItem?->content ?? '') ?></textarea>
+                                  placeholder="Hallo {{requester.name}},&#10;&#10;bezugnehmend auf dein Ticket {{ticket.number}} ({{ticket.title}})...&#10;&#10;Viele Grüße&#10;{{agent.name}}"><?= e($editItem?->content ?? '') ?></textarea>
                     </div>
 
                     <div class="form-group">
@@ -254,7 +254,7 @@ $roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
                 <strong style="font-size:0.95rem;">Verfügbare Platzhalter (Klick zum Einfügen)</strong>
             </div>
             <p class="text-muted" style="font-size:0.8rem;margin:0 0 0.75rem;">
-                Klicken Sie auf einen Platzhalter, um ihn direkt an der Cursor-Position in das Textfeld einzufügen:
+                Klicke auf einen Platzhalter, um ihn direkt an der Cursor-Position in das Textfeld einzufügen:
             </p>
             <div style="display:flex;flex-direction:column;gap:0.4rem;">
                 <?php foreach ($placeholders as $phKey => $phDesc): ?>

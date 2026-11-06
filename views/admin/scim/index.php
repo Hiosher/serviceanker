@@ -28,7 +28,7 @@ $newScimToken = Session::getFlash('new_scim_token');
             <?= svg_icon('shield') ?> Neues SCIM Bearer-Token generiert
         </h4>
         <p class="mb-2" style="color: #92400e; font-size: 0.95rem;">
-            <strong>Wichtig:</strong> Kopieren Sie dieses Bearer-Token jetzt. Aus Sicherheitsgründen wird es im Klartext <strong>nicht wieder angezeigt</strong>!
+            <strong>Wichtig:</strong> Kopiere dieses Bearer-Token jetzt. Aus Sicherheitsgründen wird es im Klartext <strong>nicht wieder angezeigt</strong>!
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_scim_token_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newScimToken) ?>" readonly>
@@ -72,7 +72,7 @@ $newScimToken = Session::getFlash('new_scim_token');
         <?php if (!$status->isEnabled): ?>
             <div class="alert alert-info mt-3 mb-0" style="font-size:0.9rem;">
                 Hinweis: Das SCIM-Modul ist derzeit in den Systemeinstellungen deaktiviert. Alle Anfragen an <code>/api/scim/v2/*</code> antworten mit HTTP 503.
-                Sie können das Modul unter <a href="/admin/settings?tab=modules">Systemeinstellungen &rarr; Modulverwaltung</a> über das Vier-Augen-Prinzip aktivieren.
+                Du kannst das Modul unter <a href="/admin/settings?tab=modules">Systemeinstellungen &rarr; Modulverwaltung</a> über das Vier-Augen-Prinzip aktivieren.
             </div>
         <?php endif; ?>
     </div>
@@ -131,7 +131,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                                         </td>
                                         <td class="text-end">
                                             <?php if ($t->isActive): ?>
-                                                <form action="/admin/scim/tokens/<?= $t->id ?>/revoke" method="POST" data-confirm="Möchten Sie dieses SCIM-Token wirklich widerrufen? Eingehende IdP-Synchronisationen über dieses Token werden sofort blockiert." data-confirm-title="SCIM-Token widerrufen" style="display:inline;">
+                                                <form action="/admin/scim/tokens/<?= $t->id ?>/revoke" method="POST" data-confirm="Möchtest du dieses SCIM-Token wirklich widerrufen? Eingehende IdP-Synchronisationen über dieses Token werden sofort blockiert." data-confirm-title="SCIM-Token widerrufen" style="display:inline;">
                                                     <?= CsrfMiddleware::field() ?>
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Token widerrufen">
                                                         Widerrufen
@@ -219,7 +219,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                                             <?= $m->serviceCenterName ? e($m->serviceCenterName) : '<span class="text-muted">–</span>' ?>
                                         </td>
                                         <td class="text-end">
-                                            <form action="/admin/scim/mappings/<?= $m->id ?>/delete" method="POST" data-confirm="Möchten Sie dieses Gruppen-Mapping wirklich löschen?" data-confirm-title="Gruppen-Mapping löschen" style="display:inline;">
+                                            <form action="/admin/scim/mappings/<?= $m->id ?>/delete" method="POST" data-confirm="Möchtest du dieses Gruppen-Mapping wirklich löschen?" data-confirm-title="Gruppen-Mapping löschen" style="display:inline;">
                                                 <?= CsrfMiddleware::field() ?>
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">
                                                     Löschen

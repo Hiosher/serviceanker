@@ -8,7 +8,7 @@
 <div class="mb-4 flex-between">
     <div>
         <h2>CMDB Attribut-Vorlagen</h2>
-        <p class="text-muted mb-0">Definieren Sie typ-spezifische Zusatzfelder für Configuration Items. Diese erscheinen beim Anlegen, Bearbeiten und in der Detailansicht als strukturierte Formularfelder.</p>
+        <p class="text-muted mb-0">Definiere typ-spezifische Zusatzfelder für Configuration Items. Diese erscheinen beim Anlegen, Bearbeiten und in der Detailansicht als strukturierte Formularfelder.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
         <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück zum Inventar</a>

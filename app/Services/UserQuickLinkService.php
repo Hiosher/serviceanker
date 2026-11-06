@@ -43,7 +43,7 @@ final readonly class UserQuickLinkService
 
         $currentCount = $this->repository->countByUserId($dto->userId);
         if ($currentCount >= self::MAX_QUICK_LINKS_PER_USER) {
-            throw new ValidationException('Sie können maximal ' . self::MAX_QUICK_LINKS_PER_USER . ' Schnellzugriffe in der Topbar hinterlegen.');
+            throw new ValidationException('Du kannst maximal ' . self::MAX_QUICK_LINKS_PER_USER . ' Schnellzugriffe in der Topbar hinterlegen.');
         }
 
         $existing = $this->repository->findByUserAndUrl($dto->userId, $dto->url);

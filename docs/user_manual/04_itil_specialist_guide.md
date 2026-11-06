@@ -50,8 +50,8 @@
 Das Enterprise Change Management (`ChangeController`, `/changes`) steuert die kontrollierte und risikominimierte Durchführung aller Modifikationen an der IT-Infrastruktur.
 
 ### 1.1 Änderungsantrag erstellen (RFC)
-Klicken Sie auf **Changes → Change erstellen** (`/changes/create`):
-* **Change-Typ:** Wählen Sie *Standard* (vorab genehmigt, risikoarm), *Normal* (erfordert detailliertes CAB-Assessment) oder *Emergency* (akuter Notfall-Fix zur Wiederherstellung kritischer Dienste).
+Klicke auf **Changes → Change erstellen** (`/changes/create`):
+* **Change-Typ:** Wähle *Standard* (vorab genehmigt, risikoarm), *Normal* (erfordert detailliertes CAB-Assessment) oder *Emergency* (akuter Notfall-Fix zur Wiederherstellung kritischer Dienste).
 * **Begründung (Business Justification):** Welcher geschäftliche Bedarf erfordert diese Maßnahme?
 * **Risiko & Kritikalität:** Einstufung nach Ausfallwahrscheinlichkeit und Schadenspotenzial.
 * **Geplanter Zeitraum:** Wartungsfenster mit Start- und Endzeitpunkt.
@@ -111,17 +111,17 @@ Im Tab **„Ursachenanalyse (RCA)“** erfassen Bearbeiter:
 
 ### 2.4 Workaround broadcasten & Störungen aktualisieren
 Wird während der Untersuchung eine funktionierende Umgehungslösung gefunden:
-1. Erfassen Sie den Workaround im Tab **„Workaround & Lösung“**.
-2. Klicken Sie auf **„Workaround an verknüpfte Störungen verteilen (Broadcast)“**.
-3. Wählen Sie im Dialog:
+1. Erfasse den Workaround im Tab **„Workaround & Lösung“**.
+2. Klicke auf **„Workaround an verknüpfte Störungen verteilen (Broadcast)“**.
+3. Wähle im Dialog:
    - **Sichtbarkeit:** Als *Öffentlicher Kommentar* (für Endanwender im Portal sichtbar) oder als *Interne Notiz* (nur für Bearbeiter).
    - **Statuswechsel:** Optional können alle noch offenen verknüpften Störungen automatisch auf den Status *„Warten auf Kunde“ (Pending Customer)* gesetzt werden.
 4. Alle verknüpften Incidents erhalten sofort den Workaround-Text im Verlauf und verweisen transparent auf die PRB-Nummer.
 
 ### 2.5 Problem lösen & Auto-Closing verknüpfter Incidents
 Sobald eine permanente Lösung implementiert wurde:
-1. Tragen Sie im Lösungs-Drawer die **Dauerhafte Lösung (Resolution Summary)** ein.
-2. Aktivieren Sie bei Bedarf die Checkbox **„Alle verknüpften offenen Störungen automatisch auf Gelöst setzen“**.
+1. Trage im Lösungs-Drawer die **Dauerhafte Lösung (Resolution Summary)** ein.
+2. Aktiviere bei Bedarf die Checkbox **„Alle verknüpften offenen Störungen automatisch auf Gelöst setzen“**.
 3. Das System schließt in einer atomaren Datenbanktransaktion alle verbundenen Incidents ab, hinterlegt die Lösungsbeschreibung und benachrichtigt die betroffenen Melder.
 
 ### 2.6 Known Error Database (KEDB) & Change Request (RFC) erstellen
@@ -174,11 +174,11 @@ Die Configuration Management Database (`CmdbController`, `/cmdb`) bildet sämtli
 
 ### 4.1 Assets suchen & Detailansicht verstehen
 Unter **CMDB** (`/cmdb`):
-* Durchsuchen Sie die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
+* Durchsuche die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
 * Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
 
 ### 4.2 Assets mit Tickets verknüpfen
-* Beim Erstellen oder Bearbeiten eines Tickets können Sie betroffene CIs im Feld **Asset / CI** auswählen.
+* Beim Erstellen oder Bearbeiten eines Tickets kannst du betroffene CIs im Feld **Asset / CI** auswählen.
 * Dadurch sehen Techniker sofort die Historie aller vergangenen Störungen an diesem Gerät.
 
 ### 4.3 Beziehungen & Auswirkungsanalyse visualisieren
@@ -188,9 +188,9 @@ Unter **CMDB** (`/cmdb`):
 * Ideal zur Abschätzung von Ausfallrisiken vor Wartungsarbeiten.
 
 ### 4.4 Mobiler Inventur-Scan via QR-Code
-1. Scannen Sie den QR-Code auf dem Geräte-Etikett mit Ihrem Smartphone oder Tablet.
-2. Sie werden direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
-3. Sie können vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
+1. Scanne den QR-Code auf dem Geräte-Etikett mit deinem Smartphone oder Tablet.
+2. Du wirst direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
+3. Du kannst vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
 
 ### 4.5 Revisionssicherer DIN 66399 Entsorgungsnachweis
 * **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
@@ -209,14 +209,14 @@ Unter **CMDB** (`/cmdb`):
 
 ### 5.1 Vertragsverwaltung & Fristen-Monitor (`ContractController`, `/contracts`)
 * **Vertragsliste & Ampel-Monitor:** Unter `/contracts` sehen Einkäufer und IT-Leiter alle Wartungs-, Leasing-, SaaS- und Dienstleistungsverträge mit Status, Kündigungsstichtag und Farb-Ampel (rot/gelb/grün).
-* **Vertrag anlegen:** Über `/contracts/create` erfassen Sie Verträge mit Vertragsnummer, Partner/Lieferant, Kostenbetrag, Zahlungsintervall, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage).
+* **Vertrag anlegen:** Über `/contracts/create` erfasst du Verträge mit Vertragsnummer, Partner/Lieferant, Kostenbetrag, Zahlungsintervall, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage).
 * **Asset- & Lizenzverknüpfung:** In der Vertrags-Detailansicht (`/contracts/{id}`) können Configuration Items (CIs) aus der CMDB direkt mit dem Vertrag verknüpft werden.
 * **Automatischer Fristen-Monitor:** Der tägliche Hintergrunddienst warnt 90, 60 und 30 Tage vor Erreichen des Kündigungsstichtags automatisch per E-Mail, um ungewollte Verlängerungen zu vermeiden.
 
 ### 5.2 Software-Lizenz-Compliance (SAM) (`LicenseController`, `/licenses`)
 * **Compliance-Cockpit:** Unter `/licenses` visualisiert das Dashboard Kennzahlen wie erfasste Lizenzen, zugewiesene Seats, die Gesamt-Compliance-Rate und warnt rot hervorgehoben vor Unterlizenzierung (`assigned > total_quantity`).
-* **Lizenzpool anlegen:** Unter `/licenses/create` erfassen Sie Lizenzpools mit Software-Name, Hersteller, Lizenzmodell (`named_user`, `device`, `per_core`, `site_enterprise`) und Sitzanzahl.
-* **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weisen Sie Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
+* **Lizenzpool anlegen:** Unter `/licenses/create` erfasst du Lizenzpools mit Software-Name, Hersteller, Lizenzmodell (`named_user`, `device`, `per_core`, `site_enterprise`) und Sitzanzahl.
+* **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weist du Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
 
 ---
 
@@ -246,13 +246,13 @@ Unter **Datenverwaltung** (`DataManagementController`, `/data`):
 
 ### 7.1 Daten exportieren (CSV & JSON)
 Unter `/data/export`:
-* Exportieren Sie Tickets, CMDB-Assets oder IRM-Rollen.
+* Exportiere Tickets, CMDB-Assets oder IRM-Rollen.
 * Alle Exporte sind durch Neutralisierung führender Sonderzeichen (`=`, `+`, `-`, `@`) vor CSV Formula Injection geschützt.
 
 ### 7.2 Geführter Import-Assistent
 Unter `/data/import`:
-1. **Datei hochladen:** Wählen Sie eine CSV- oder JSON-Datei.
-2. **Vorschau & Feld-Mapping:** Weisen Sie die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
+1. **Datei hochladen:** Wähle eine CSV- oder JSON-Datei.
+2. **Vorschau & Feld-Mapping:** Weise die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
 3. **Validierung:** Das System prüft Datentypen und zeigt eventuelle Fehler vorab an.
 4. **Ausführung:** Der Import wird ausgeführt; fehlerhafte Zeilen können in einer separaten Fehlerdatei heruntergeladen werden.
 

@@ -178,9 +178,9 @@ Erweiterung des interaktiven Pre-Flight-Checks:
  [1] Integrierte Docker-Datenbank (MySQL 8.4) verwenden [Standard]
  [2] Externe Unternehmens-Datenbank anbinden (MS-SQL, PostgreSQL, MySQL)
 --------------------------------------------------------------------
-Ihre Auswahl [1]: 2
+Deine Auswahl [1]: 2
 
-Wählen Sie das Datenbanksystem:
+Wähle das Datenbanksystem:
  [1] Microsoft SQL Server (T-SQL / sqlsrv)
  [2] PostgreSQL
  [3] Externes MySQL / MariaDB

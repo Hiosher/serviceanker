@@ -19,7 +19,7 @@ $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNIC
             <span><?= $ciType->icon() ?></span>
             <h2 class="mb-0"><?= $isCreate ? 'Neue CMDB-Vorlage erstellen' : 'Vorlage für ' . e($ciType->label()) ?></h2>
         </div>
-        <p class="text-muted mb-0"><?= $isCreate ? 'Wählen Sie einen Gerätetyp und definieren Sie dessen typ-spezifische Zusatzfelder.' : 'Definieren Sie die Zusatzfelder für diesen Gerätetyp (gespeichert als JSON in der CMDB).' ?></p>
+        <p class="text-muted mb-0"><?= $isCreate ? 'Wähle einen Gerätetyp und definiere dessen typ-spezifische Zusatzfelder.' : 'Definiere die Zusatzfelder für diesen Gerätetyp (gespeichert als JSON in der CMDB).' ?></p>
     </div>
     <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">&larr; Zurück zur Übersicht</a>
 </div>
@@ -54,7 +54,7 @@ $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNIC
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <small class="text-muted d-block mt-1">Wählen Sie den Ziel-Gerätetyp aus. Beim Wechsel werden eventuell bereits vorhandene Felder geladen.</small>
+                    <small class="text-muted d-block mt-1">Wähle den Ziel-Gerätetyp aus. Beim Wechsel werden eventuell bereits vorhandene Felder geladen.</small>
                 </div>
             <?php else: ?>
                 <input type="hidden" name="ci_type" value="<?= e($ciType->value) ?>">
@@ -135,7 +135,7 @@ $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNIC
             <label style="font-size: 0.85rem; font-weight: 600;">Auswahloptionen (kommagetrennt) *</label>
             <input type="text" class="form-control form-control-sm field-options"
                    placeholder="Option 1, Option 2, Option 3">
-            <small class="text-muted">Geben Sie die Optionen durch Komma getrennt ein.</small>
+            <small class="text-muted">Gib die Optionen durch Komma getrennt ein.</small>
         </div>
 
         <div class="mt-2">
@@ -270,14 +270,14 @@ document.getElementById('template-form').addEventListener('submit', function(e) 
     for (let i = 0; i < fields.length; i++) {
         if (!fields[i].key) {
             if (window.ServiceAnker?.toast?.error) {
-                window.ServiceAnker.toast.error(`Feld #${i + 1}: Bitte geben Sie einen Schlüssel (Key) an.`);
+                window.ServiceAnker.toast.error(`Feld #${i + 1}: Bitte gib einen Schlüssel (Key) an.`);
             }
             e.preventDefault();
             return;
         }
         if (!fields[i].label) {
             if (window.ServiceAnker?.toast?.error) {
-                window.ServiceAnker.toast.error(`Feld #${i + 1}: Bitte geben Sie ein Label an.`);
+                window.ServiceAnker.toast.error(`Feld #${i + 1}: Bitte gib ein Label an.`);
             }
             e.preventDefault();
             return;

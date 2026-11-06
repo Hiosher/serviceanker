@@ -78,7 +78,7 @@ $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | J
             <h3>Knoten-Inspektor</h3>
         </div>
         <div id="node-inspector" class="p-md">
-            <div class="text-muted text-sm">Klicken Sie auf einen Knoten im Topologie-Graphen, um Details, IP-Adressen und Abhängigkeiten anzuzeigen.</div>
+            <div class="text-muted text-sm">Klicke auf einen Knoten im Topologie-Graphen, um Details, IP-Adressen und Abhängigkeiten anzuzeigen.</div>
             <div id="inspector-content" style="display: none;" class="mt-md">
                 <h4 id="insp-name" class="font-bold text-lg mb-xs"></h4>
                 <div class="mb-sm">

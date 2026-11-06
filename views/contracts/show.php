@@ -18,7 +18,7 @@ $deadline = $contract->getCancellationDeadline();
             </a>
         <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('contract.delete')): ?>
-            <form method="post" action="/contracts/<?= e($contract->id) ?>/delete" data-confirm="Möchten Sie diesen Vertrag wirklich unwiderruflich löschen?" data-confirm-title="Vertrag löschen" style="display:inline;">
+            <form method="post" action="/contracts/<?= e($contract->id) ?>/delete" data-confirm="Möchtest du diesen Vertrag wirklich unwiderruflich löschen?" data-confirm-title="Vertrag löschen" style="display:inline;">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <button type="submit" class="btn btn-outline-danger btn-sm">
                     <?= svg_icon('trash') ?> Löschen

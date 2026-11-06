@@ -91,7 +91,7 @@
                     <?php if (empty($violations)): ?>
                         <tr>
                             <td colspan="5" class="text-center text-success py-lg">
-                                Keine Richtlinien-Verstöße vorhanden. Ihre CMDB ist zu 100% konform!
+                                Keine Richtlinien-Verstöße vorhanden. Deine CMDB ist zu 100% konform!
                             </td>
                         </tr>
                     <?php else: ?>

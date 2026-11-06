@@ -131,7 +131,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
                     <div class="alert alert-danger" style="margin-bottom:1.5rem;display:flex;align-items:center;gap:0.75rem;">
                         <?= svg_icon('warning', ['style' => 'width:20px;height:20px;flex-shrink:0;']) ?>
                         <div>
-                            <strong>Validierungsfehler festgestellt:</strong> Da der strikte Transaktionsmodus (All-or-Nothing) gewählt wurde, ist die Ausführung blockiert. Bitte korrigieren Sie die Quelldatei oder wählen Sie im vorherigen Schritt den Modus „Fehlerhafte Zeilen überspringen“.
+                            <strong>Validierungsfehler festgestellt:</strong> Da der strikte Transaktionsmodus (All-or-Nothing) gewählt wurde, ist die Ausführung blockiert. Bitte korrigiere die Quelldatei oder wähle im vorherigen Schritt den Modus „Fehlerhafte Zeilen überspringen“.
                         </div>
                     </div>
                 <?php endif; ?>

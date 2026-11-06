@@ -115,7 +115,7 @@ MODULE_STATUS_PAGE_ENABLED=true
   ```
 * Bei inaktivem Modul: HTTP 403 Forbidden mit dediziertem Template `views/errors/module_disabled.php`:
   * Anzeige des Modulnamens.
-  * Hinweis: *„Dieses Modul ist in Ihrer ServiceAnker-Instanz derzeit nicht aktiviert. Wenden Sie sich an Ihren Administrator.“*
+  * Hinweis: *„Dieses Modul ist in deiner ServiceAnker-Instanz derzeit nicht aktiviert. Wende dich an deinen Administrator.“*
   * Für Administratoren: Direkter Aktionslink zur Modulverwaltung.
 
 ### 2. Hintergrundprozesse (CLI)

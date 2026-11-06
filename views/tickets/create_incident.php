@@ -105,7 +105,7 @@ $selectedCi = $selectedCi ?? null;
                     <option value="critical">P1 – Kritisch (Ausfall betrifft gesamte Abteilung oder dringende Frist)</option>
                 </select>
                 <small class="form-text text-muted" style="color:var(--text-muted,#64748b);font-size:0.85rem;margin-top:0.25rem;display:block;">
-                    Wählen Sie Ihre persönliche Einschätzung. Die verbindliche ITIL-Einwertung nach Auswirkung &amp; Dringlichkeit erfolgt durch den IT-Support bei Ticket-Übernahme.
+                    Wähle deine persönliche Einschätzung. Die verbindliche ITIL-Einwertung nach Auswirkung &amp; Dringlichkeit erfolgt durch den IT-Support bei Ticket-Übernahme.
                 </small>
                 <input type="hidden" id="impact" name="impact" value="low">
                 <input type="hidden" id="urgency" name="urgency" value="low">

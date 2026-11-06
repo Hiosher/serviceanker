@@ -135,7 +135,7 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
         <div>
             <h2 style="margin: 0;">Meine CI-Verantwortlichkeiten (<?= $uniqueCount ?> <?= $uniqueCount === 1 ? 'Configuration Item' : 'Configuration Items' ?>)</h2>
             <p class="text-muted" style="margin: 0.25rem 0 0; font-size: 0.85rem;">
-                Übersicht aller Systeme &amp; Anwendungen, für die Sie direkt oder über Ihre Stellen Verantwortung tragen.
+                Übersicht aller Systeme &amp; Anwendungen, für die du direkt oder über deine Stellen Verantwortung trägst.
             </p>
         </div>
         <div style="display: flex; gap: 0.5rem;">
@@ -148,7 +148,7 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
         <div style="padding: 2.5rem 1rem; text-align: center;" class="text-muted">
             <div style="font-size: 1.1rem; font-weight: 500; margin-bottom: 0.5rem; color: var(--text-color, #1e293b);">Keine CI-Verantwortlichkeiten gefunden</div>
             <p style="margin: 0; max-width: 560px; margin-inline: auto; font-size: 0.9rem;">
-                Ihnen sind aktuell weder persönlich noch über Ihre zugewiesenen Organisationsstellen Configuration Items (CIs) in fachlicher, technischer oder Berechtigungsmanager-Verantwortung zugeordnet.
+                Dir sind aktuell weder persönlich noch über deine zugewiesenen Organisationsstellen Configuration Items (CIs) in fachlicher, technischer oder Berechtigungsmanager-Verantwortung zugeordnet.
             </p>
         </div>
     <?php else: ?>

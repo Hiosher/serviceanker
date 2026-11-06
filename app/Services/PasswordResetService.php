@@ -90,17 +90,17 @@ class PasswordResetService
             $baseUrl = rtrim((string) Env::get('APP_URL', 'http://localhost:8080'), '/');
             $resetUrl = "{$baseUrl}/password-reset/{$rawToken}";
 
-            $subject = '[ServiceAnker] Zurücksetzen Ihres Kennworts';
+            $subject = '[ServiceAnker] Zurücksetzen deines Kennworts';
             $body = implode("\n", [
                 "Hallo {$user->fullName()},",
                 "",
-                "für Ihr Benutzerkonto bei ServiceAnker ({$user->username}) wurde das Zurücksetzen Ihres Kennworts angefordert.",
+                "für dein Benutzerkonto bei ServiceAnker ({$user->username}) wurde das Zurücksetzen deines Kennworts angefordert.",
                 "",
-                "Bitte klicken Sie auf den folgenden Link, um ein neues Kennwort festzulegen:",
+                "Bitte klicke auf den folgenden Link, um ein neues Kennwort festzulegen:",
                 $resetUrl,
                 "",
                 "Hinweis: Dieser Link ist aus Sicherheitsgründen " . self::TOKEN_VALIDITY_HOURS . " Stunden gültig.",
-                "Falls Sie diese Anfrage nicht ausgelöst oder veranlasst haben, wenden Sie sich bitte an Ihren Administrator oder ignorieren Sie diese E-Mail. Ihr Kennwort bleibt unverändert.",
+                "Falls du diese Anfrage nicht ausgelöst oder veranlasst hast, wende dich bitte an deinen Administrator oder ignoriere diese E-Mail. Dein Kennwort bleibt unverändert.",
                 "",
                 "-- ",
                 "ServiceAnker IT Service Desk",

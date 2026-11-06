@@ -83,7 +83,7 @@ class ProblemService
         }
 
         if ($dto->serviceCenterId <= 0) {
-            throw new ValidationException('Bitte wählen Sie ein gültiges Service-Center aus.', ['service_center_id' => 'Ungültiges Service-Center']);
+            throw new ValidationException('Bitte wähle ein gültiges Service-Center aus.', ['service_center_id' => 'Ungültiges Service-Center']);
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);
@@ -308,7 +308,7 @@ class ProblemService
 
         $workaround = trim($dto->workaround);
         if ($workaround === '' || strlen($workaround) < 5) {
-            throw new ValidationException('Bitte geben Sie einen aussagekräftigen Workaround (mindestens 5 Zeichen) an.', ['workaround' => 'Workaround zu kurz']);
+            throw new ValidationException('Bitte gib einen aussagekräftigen Workaround (mindestens 5 Zeichen) an.', ['workaround' => 'Workaround zu kurz']);
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);
@@ -403,7 +403,7 @@ class ProblemService
 
         $resolution = trim($dto->resolution);
         if ($resolution === '' || strlen($resolution) < 5) {
-            throw new ValidationException('Bitte dokumentieren Sie die endgültige Lösung (mindestens 5 Zeichen).', ['resolution' => 'Lösung zu kurz']);
+            throw new ValidationException('Bitte dokumentiere die endgültige Lösung (mindestens 5 Zeichen).', ['resolution' => 'Lösung zu kurz']);
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);

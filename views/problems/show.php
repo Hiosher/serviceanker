@@ -42,7 +42,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
             <?php endif; ?>
 
             <?php if ($canDelete): ?>
-                <form method="post" action="/problems/<?= e($problem->id) ?>/delete" data-confirm="Möchten Sie dieses Problem-Ticket wirklich unwiderruflich löschen? Alle Verknüpfungen werden entfernt." data-confirm-title="Problem löschen" style="display:inline;">
+                <form method="post" action="/problems/<?= e($problem->id) ?>/delete" data-confirm="Möchtest du dieses Problem-Ticket wirklich unwiderruflich löschen? Alle Verknüpfungen werden entfernt." data-confirm-title="Problem löschen" style="display:inline;">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <button type="submit" class="btn btn-outline btn-sm text-danger" title="Problem löschen">
                         <?= svg_icon('trash') ?>

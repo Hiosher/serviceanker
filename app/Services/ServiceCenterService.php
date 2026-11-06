@@ -350,7 +350,7 @@ final readonly class ServiceCenterService
             if ($dto->targetCenterId === null || $dto->targetCenterId <= 0) {
                 throw new ValidationException(
                     "Das Service-Center '{$center->name}' besitzt noch {$openTicketCount} offene(s) Ticket(s). " .
-                    "Bitte wählen Sie ein aktives Ziel-Service-Center zur Übernahme der offenen Tickets aus."
+                    "Bitte wähle ein aktives Ziel-Service-Center zur Übernahme der offenen Tickets aus."
                 );
             }
 

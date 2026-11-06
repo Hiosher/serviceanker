@@ -77,8 +77,8 @@
                 </div>
 
                 <div class="alert alert-info" style="font-size: 0.85rem; margin-bottom: 1rem;">
-                    <strong>Redirect-URI für Ihren Identity-Provider:</strong><br>
-                    Tragen Sie in Microsoft Entra ID / Keycloak folgende URL als autorisierte Umleitungs-URI ein:<br>
+                    <strong>Redirect-URI für deinen Identity-Provider:</strong><br>
+                    Trage in Microsoft Entra ID / Keycloak folgende URL als autorisierte Umleitungs-URI ein:<br>
                     <code style="display: inline-block; margin-top: 0.35rem; padding: 0.2rem 0.5rem; background: #ffffff; border-radius: 4px; border: 1px solid var(--border-color); user-select: all;">
                         <?= e($redirectUri) ?>
                     </code>
@@ -132,7 +132,7 @@
                     Claim- &amp; Rollen-Mapping
                 </legend>
                 <p class="text-muted" style="font-size: 0.85rem; margin-top: 0;">
-                    Ordnen Sie OIDC-Token-Claims den Feldern des ServiceAnker-Benutzerkontos zu.
+                    Ordne OIDC-Token-Claims den Feldern des ServiceAnker-Benutzerkontos zu.
                 </p>
 
                 <?php
@@ -167,7 +167,7 @@
                     <?= svg_icon('lock') ?> MFA-Erzwingung bei lokalem Login
                 </legend>
                 <p class="text-muted" style="font-size: 0.85rem; margin-top: 0;">
-                    Legen Sie fest, für welche Benutzerrollen die Multi-Faktor-Authentifizierung (TOTP nach RFC 6238) beim lokalen Login verpflichtend vorgeschrieben ist.
+                    Lege fest, für welche Benutzerrollen die Multi-Faktor-Authentifizierung (TOTP nach RFC 6238) beim lokalen Login verpflichtend vorgeschrieben ist.
                 </p>
 
                 <?php
@@ -210,7 +210,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!url) {
                 resultBox.style.display = 'block';
                 resultBox.className = 'alert alert-danger';
-                resultBox.innerText = 'Bitte geben Sie zuerst eine Discovery-URL ein.';
+                resultBox.innerText = 'Bitte gib zuerst eine Discovery-URL ein.';
                 return;
             }
 

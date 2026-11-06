@@ -19,12 +19,12 @@
 
         <div>
             <p style="color:var(--text-muted);margin-bottom:1.5rem;">
-                Wählen Sie eine definierte Export-Vorlage aus, um aktuelle Datensätze strukturiert als CSV oder JSON herunterzuladen.
+                Wähle eine definierte Export-Vorlage aus, um aktuelle Datensätze strukturiert als CSV oder JSON herunterzuladen.
             </p>
 
             <?php if (empty($templates)): ?>
                 <div class="alert alert-info">
-                    Es sind noch keine Export-Vorlagen eingerichtet. Bitte erstellen Sie zuerst unter <a href="/data/templates/export">Export-Vorlagen</a> eine Definition.
+                    Es sind noch keine Export-Vorlagen eingerichtet. Bitte erstelle zuerst unter <a href="/data/templates/export">Export-Vorlagen</a> eine Definition.
                 </div>
             <?php else: ?>
                 <form method="post" action="/data/export/download" class="form">

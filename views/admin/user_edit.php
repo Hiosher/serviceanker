@@ -123,7 +123,7 @@
                             <strong style="display: block; font-size: 0.9rem;">Kennwortreset per E-Mail</strong>
                             <span class="text-muted" style="font-size: 0.82rem;">Sendet dem Benutzer einen sicheren Einmal-Link an <strong><?= e($user->email) ?></strong> zur Kennwortvergabe (Gültigkeit: 24 Std.).</span>
                         </div>
-                        <button type="submit" form="form-reset-password-mail" class="btn btn-outline btn-sm" data-confirm="Möchten Sie wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($user->email)) ?> senden?" data-confirm-title="Kennwortreset anfordern" data-confirm-type="primary" data-confirm-btn="E-Mail senden">
+                        <button type="submit" form="form-reset-password-mail" class="btn btn-outline btn-sm" data-confirm="Möchtest du wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($user->email)) ?> senden?" data-confirm-title="Kennwortreset anfordern" data-confirm-type="primary" data-confirm-btn="E-Mail senden">
                             <?= svg_icon('key') ?> Kennwortreset per Mail anstoßen
                         </button>
                     </div>

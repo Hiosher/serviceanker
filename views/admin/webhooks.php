@@ -26,7 +26,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
     <div class="alert alert-warning mb-4" style="border-left: 5px solid #f59e0b; background: #fffbeb; padding: 1.25rem;">
         <h4 style="color: #b45309; margin-top:0;">Neuer Monitoring-API-Token</h4>
         <p class="mb-2">
-            Kopieren Sie diesen Token jetzt. Er wird danach nicht mehr angezeigt.
+            Kopiere diesen Token jetzt. Er wird danach nicht mehr angezeigt.
         </p>
         <div class="d-flex align-items-center gap-2">
             <input type="text" id="new_token_field" class="form-control font-monospace" style="font-weight:700; background:#ffffff; color:#0f172a;" value="<?= e($newMonitoringToken) ?>" readonly>
@@ -126,7 +126,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                                         <?= $sub->isActive ? 'Deaktivieren' : 'Aktivieren' ?>
                                                     </button>
                                                 </form>
-                                                <form method="post" action="/admin/webhooks/<?= e($sub->id) ?>/delete" class="d-inline" data-confirm="Möchten Sie dieses Webhook-Abonnement wirklich löschen?" data-confirm-title="Webhook-Abonnement löschen">
+                                                <form method="post" action="/admin/webhooks/<?= e($sub->id) ?>/delete" class="d-inline" data-confirm="Möchtest du dieses Webhook-Abonnement wirklich löschen?" data-confirm-title="Webhook-Abonnement löschen">
                                                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <button type="submit" class="btn btn-sm btn-danger">Löschen</button>
                                                 </form>

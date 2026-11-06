@@ -127,7 +127,7 @@ $selectedCategory = $selectedCategory ?? '';
                         <?= svg_icon('search', ['class' => 'icon', 'style' => 'width: 2.5rem; height: 2.5rem;']) ?>
                     </div>
                     <h3 style="margin-bottom: 0.25rem;">Keine Leistungen gefunden</h3>
-                    <p class="text-muted" style="margin-bottom: 1rem;">Für Ihren Suchbegriff bzw. Filter wurden keine passenden Leistungen gefunden.</p>
+                    <p class="text-muted" style="margin-bottom: 1rem;">Für deinen Suchbegriff bzw. Filter wurden keine passenden Leistungen gefunden.</p>
                     <button type="button" class="btn btn-outline btn-sm" id="catalog-reset-filters">Filter zurücksetzen</button>
                 </div>
             </div>

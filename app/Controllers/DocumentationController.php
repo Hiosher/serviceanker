@@ -186,7 +186,7 @@ final class DocumentationController
 
         // Prüfung: Darf diese Rolle das angeforderte Dokument sehen?
         if ($allowedDocs !== null && !in_array($requestedDoc, $allowedDocs, true)) {
-            Session::flash('error', "Zugriff verweigert: Das Dokument '{$requestedDoc}' ist für Ihre Rolle nicht freigegeben.");
+            Session::flash('error', "Zugriff verweigert: Das Dokument '{$requestedDoc}' ist für deine Rolle nicht freigegeben.");
             Response::redirect($docBasePath . '?doc=' . urlencode($defaultDoc));
             return;
         }

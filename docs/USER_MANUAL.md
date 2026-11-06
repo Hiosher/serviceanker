@@ -109,54 +109,54 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
 ## 1. Erste Schritte & Navigation
 
 ### 1.1 Anmeldung & Abmeldung
-* **Aufruf:** Öffnen Sie die URL Ihres ServiceAnker-Systems (z. B. `http://localhost:8080/login`).
-* **Anmeldung:** Geben Sie Ihren Benutzernamen (oder E-Mail-Adresse) und Ihr Kennwort ein.
-* **Abmeldung:** Klicken Sie oben rechts in der Navigationsleiste auf Ihren Benutzernamen und wählen Sie **Abmelden**.
+* **Aufruf:** Öffne die URL deines ServiceAnker-Systems (z. B. `http://localhost:8080/login`).
+* **Anmeldung:** Gib deinen Benutzernamen (oder E-Mail-Adresse) und dein Kennwort ein.
+* **Abmeldung:** Klicke oben rechts in der Navigationsleiste auf deinen Benutzernamen und wähle **Abmelden**.
 
 ### 1.2 Kennwort vergessen & Kennwort zurücksetzen
-Haben Sie Ihr Kennwort vergessen, können Sie es selbstständig zurücksetzen:
-1. Klicken Sie auf der Login-Seite auf **„Kennwort vergessen?“** (`/password-reset`).
-2. Tragen Sie Ihre registrierte E-Mail-Adresse ein und klicken Sie auf **„Reset-Link anfordern“**.
-3. Sie erhalten eine E-Mail mit einem sicheren Einmal-Link (Gültigkeit: 30 Minuten).
-4. Klicken Sie auf den Link in der E-Mail, vergeben Sie ein neues Kennwort und bestätigen Sie die Eingabe.
+Hast du dein Kennwort vergessen, kannst du es selbstständig zurücksetzen:
+1. Klicke auf der Login-Seite auf **„Kennwort vergessen?“** (`/password-reset`).
+2. Trage deine registrierte E-Mail-Adresse ein und klicke auf **„Reset-Link anfordern“**.
+3. Du erhältst eine E-Mail mit einem sicheren Einmal-Link (Gültigkeit: 30 Minuten).
+4. Klicke auf den Link in der E-Mail, vergib ein neues Kennwort und bestätige die Eingabe.
 
 ### 1.3 Eigenes Profil & Passwort ändern
 Unter **Mein Profil** (`/profile`):
-* Sehen Sie Ihren Benutzernamen, Ihre E-Mail-Adresse, Ihre zugewiesene Rolle sowie Ihre Organisationsposition.
-* **Kennwort ändern:** Geben Sie Ihr aktuelles Kennwort und zweimal das neue Kennwort ein. Das Kennwort muss den betrieblichen Komplexitätsanforderungen genügen.
+* Hier siehst du deinen Benutzernamen, deine E-Mail-Adresse, deine zugewiesene Rolle sowie deine Organisationsposition.
+* **Kennwort ändern:** Gib dein aktuelles Kennwort und zweimal das neue Kennwort ein. Das Kennwort muss den betrieblichen Komplexitätsanforderungen genügen.
 
 ### 1.3.1 Zwei-Faktor-Authentifizierung (MFA / TOTP) einrichten
 Unter **Mein Profil → MFA** (`/profile/mfa`, `ProfileMfaController`):
-* Schützen Sie Ihr Benutzerkonto mit zeitbasierten Einmalkennwörtern (**TOTP nach RFC 6238**).
-* **Einrichtung per QR-Code:** Scannen Sie den angezeigten QR-Code mit einer Authenticator-App (z. B. Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden oder FreeOTP). Geben Sie zur Bestätigung den aktuellen 6-stelligen Code ein.
-* **Notfall-Wiederherstellungscodes:** Nach der Aktivierung erhalten Sie 8 persönliche Recovery-Codes (Format `xxxx-xxxx`). Speichern Sie diese an einem sicheren Ort. Sollten Sie Ihr Smartphone verlieren, können Sie sich mit einem Recovery-Code anmelden. Jeder Code ist genau einmal gültig.
-* **MFA verwalten & Deaktivieren:** Sie können jederzeit neue Recovery-Codes generieren oder die Zwei-Faktor-Authentifizierung unter Eingabe Ihres Kennworts deaktivieren.
+* Schütze dein Benutzerkonto mit zeitbasierten Einmalkennwörtern (**TOTP nach RFC 6238**).
+* **Einrichtung per QR-Code:** Scanne den angezeigten QR-Code mit einer Authenticator-App (z. B. Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden oder FreeOTP). Gib zur Bestätigung den aktuellen 6-stelligen Code ein.
+* **Notfall-Wiederherstellungscodes:** Nach der Aktivierung erhältst du 8 persönliche Recovery-Codes (Format `xxxx-xxxx`). Speichere diese an einem sicheren Ort. Solltest du dein Smartphone verlieren, kannst du dich mit einem Recovery-Code anmelden. Jeder Code ist genau einmal gültig.
+* **MFA verwalten & Deaktivieren:** Du kannst jederzeit neue Recovery-Codes generieren oder die Zwei-Faktor-Authentifizierung unter Eingabe deines Kennworts deaktivieren.
 
 ### 1.3.2 Modulare Benachrichtigungs-Präferenzen (E-Mail-Steuerung)
 Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `ProfileNotificationController`, Feature `F-038`):
-* **Steuerung nach Modulen und Ereignissen:** Sie können für jedes Modul (Ticketing, SLAs, Genehmigungen, Changes, Major Incidents, Verträge) granular festlegen, ob Sie bei Ereignissen per E-Mail benachrichtigt werden möchten.
+* **Steuerung nach Modulen und Ereignissen:** Du kannst für jedes Modul (Ticketing, SLAs, Genehmigungen, Changes, Major Incidents, Verträge) granular festlegen, ob du bei Ereignissen per E-Mail benachrichtigt werden möchtest.
 * **1-Klick-Schnellvoreinstellungen (Presets):**
-  * **Nur Notfälle & Zuweisungen (Empfohlen für 2nd/3rd-Level):** Benachrichtigt Sie sofort bei Ihnen direkt zugewiesenen Tickets (`ticket.assigned`), SLA-Eskalationen, offenen Genehmigungsanträgen und Major Incident Broadcasts – schaltet jedoch Routine-Mails (Statuswechsel, Kommentare) stumm.
-  * **Standard / Meine Vorgänge (Empfohlen für aktive Bearbeiter):** Aktiviert E-Mails für alle Vorgänge, bei denen Sie Bearbeiter, Melder oder Genehmiger sind.
+  * **Nur Notfälle & Zuweisungen (Empfohlen für 2nd/3rd-Level):** Benachrichtigt dich sofort bei dir direkt zugewiesenen Tickets (`ticket.assigned`), SLA-Eskalationen, offenen Genehmigungsanträgen und Major Incident Broadcasts – schaltet jedoch Routine-Mails (Statuswechsel, Kommentare) stumm.
+  * **Standard / Meine Vorgänge (Empfohlen für aktive Bearbeiter):** Aktiviert E-Mails für alle Vorgänge, bei denen du Bearbeiter, Melder oder Genehmiger bist.
   * **Vollständiger Feed (Alles):** Schaltet sämtliche Benachrichtigungen inklusive Center-Transfers ein.
   * **Keine E-Mails (Stummschaltung):** Deaktiviert alle E-Mail-Benachrichtigungen.
 * **Sicherheits-Pflichtbenachrichtigungen:** Transaktionale Sicherheits- und Account-Mails (z. B. Passwort-Reset-Links) sind als Pflichtbenachrichtigungen markiert und können aus Sicherheitsgründen niemals deaktiviert werden.
 
 ### 1.3.3 Persönliche Stellvertreter-Regelung (Freigaben & Abwesenheiten)
 Unter **Mein Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`, Feature `F-039`):
-* **Stellvertreter für Genehmigungen hinterlegen:** Fügen Sie einen oder mehrere aktive Kollegen hinzu, die während Ihres Urlaubs oder bei Abwesenheit anstehende Freigaben in Tickets (Service Requests, Changes) in Ihrem Namen entscheiden dürfen.
-* **Gültigkeitszeitraum (Von / Bis):** Definieren Sie optional ein Start- und Enddatum für die Vertretung (z. B. den konkreten Urlaubszeitraum). Ohne Datumsangabe gilt die Stellvertretung dauerhaft, bis sie deaktiviert oder gelöscht wird.
+* **Stellvertreter für Genehmigungen hinterlegen:** Füge einen oder mehrere aktive Kollegen hinzu, die während deines Urlaubs oder bei Abwesenheit anstehende Freigaben in Tickets (Service Requests, Changes) in deinem Namen entscheiden dürfen.
+* **Gültigkeitszeitraum (Von / Bis):** Definiere optional ein Start- und Enddatum für die Vertretung (z. B. den konkreten Urlaubszeitraum). Ohne Datumsangabe gilt die Stellvertretung dauerhaft, bis sie deaktiviert oder gelöscht wird.
 * **Sofortige Aktivierung/Deaktivierung:** Über einen einfachen Klick auf *Deaktivieren* / *Aktivieren* lässt sich jede Stellvertretung temporär pausieren, ohne die Konfiguration löschen zu müssen.
-* **Transparente Übersicht aktiver Vertretungen:** Die untere Tabelle listet alle Kollegen auf, für die Sie aktuell als Stellvertreter berechtigt sind, inklusive Gültigkeitszeitraum.
+* **Transparente Übersicht aktiver Vertretungen:** Die untere Tabelle listet alle Kollegen auf, für die du aktuell als Stellvertreter berechtigt bist, inklusive Gültigkeitszeitraum.
 * **Revisionssicherheit & Audit-Trail:** Bei Entscheidungen durch einen Stellvertreter bleibt der primär zugewiesene Genehmiger unverändert im Datensatz vermerkt. Der tatsächlich handelnde Benutzer wird dauerhaft in `decided_by_user_id` festgehalten und im Ticket-Verlauf sowie Audit-Log mit dem Hinweis *(in Vertretung)* transparent ausgewiesen.
 
 ### 1.4 Das Dashboard im Überblick
-Nach der Anmeldung gelangen Sie auf das persönliche Dashboard (`/`):
-* **Als Endanwender (Requester):** Sie sehen Ihre offenen Tickets, den aktuellen Bearbeitungsstatus und Schnellzugriffe zum Melden einer Störung oder Bestellen einer Leistung.
-* **Als Bearbeiter (Agent / Teamlead):** Sie sehen Ihre zugewiesenen Tickets, ungeklärte Tickets in Ihren Gruppen, nahende SLA-Fristen (Eskalationswarnungen) sowie KPI-Kacheln (MTTR, SLA-Erfüllung).
+Nach der Anmeldung gelangst du auf das persönliche Dashboard (`/`):
+* **Als Endanwender (Requester):** Du siehst deine offenen Tickets, den aktuellen Bearbeitungsstatus und Schnellzugriffe zum Melden einer Störung oder Bestellen einer Leistung.
+* **Als Bearbeiter (Agent / Teamlead):** Du siehst deine zugewiesenen Tickets, ungeklärte Tickets in deinen Gruppen, nahende SLA-Fristen (Eskalationswarnungen) sowie KPI-Kacheln (MTTR, SLA-Erfüllung).
 
 ### 1.5 Das Rollen- und Berechtigungskonzept
-ServiceAnker passt die Menüführung und sichtbare Funktionen dynamisch an Ihre Rolle an:
+ServiceAnker passt die Menüführung und sichtbare Funktionen dynamisch an deine Rolle an:
 * **Requester:** Kann eigene Anfragen stellen, bearbeiten und Feedback abgeben.
 * **Agent:** Bearbeitet Tickets, führt CIs und pflegt die Wissensdatenbank.
 * **Teamlead:** Verwaltet Team-Tickets, priorisiert und übernimmt Eskalationen.
@@ -203,17 +203,17 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 Die Applikations-Topbar am oberen Bildschirmrand steht jedem Benutzer permanent zur Verfügung und bietet zwei zentrale Produktivitätswerkzeuge:
 
 #### 1.7.1 Globale Spotlight-Suche (`GlobalSearchController`, `Strg + K`)
-* **Tastenkürzel:** Drücken Sie an beliebiger Stelle im System **`Strg + K`** (bzw. `Cmd + K` auf macOS) oder klicken Sie auf das zentrierte Suchfeld in der Topbar (`🔍 Suchen...`), um das schwebende Spotlight-Suchfenster zu öffnen.
-* **Modulübergreifende Sofort-Ergebnisse:** Ab der Eingabe von 2 Zeichen durchsucht das System simultan alle aktiven und für Ihre Rolle freigegebenen Bereiche:
+* **Tastenkürzel:** Drücke an beliebiger Stelle im System **`Strg + K`** (bzw. `Cmd + K` auf macOS) oder klicke auf das zentrierte Suchfeld in der Topbar (`🔍 Suchen...`), um das schwebende Spotlight-Suchfenster zu öffnen.
+* **Modulübergreifende Sofort-Ergebnisse:** Ab der Eingabe von 2 Zeichen durchsucht das System simultan alle aktiven und für deine Rolle freigegebenen Bereiche:
   * **Tickets:** Direktsuche nach Ticket-Nummern (z. B. `#1042` oder `INC#2026-001`) oder Schlagworten im Betreff.
   * **CMDB-Assets:** Auffinden von Servern, Arbeitsplätzen und Geräten nach Hostname, Asset-Tag, Seriennummer oder IP-Adresse.
   * **Wissensdatenbank:** Schneller Zugriff auf veröffentlichte Anleitungen und Standard-Lösungen.
   * **Benutzer & Kontakte:** Finden von Kollegen und Teammitgliedern nach Name oder E-Mail-Adresse.
   * **Changes & Problems:** Relevante RFCs und Problem-Tickets im Schnellzugriff.
-* **Tastaturnavigation:** Navigieren Sie mit den `Pfeiltasten (Hoch/Runter)` durch die Trefferliste und drücken Sie `Enter`, um direkt zum gewählten Vorgang zu springen. Mit `Esc` schließen Sie das Suchfenster jederzeit.
+* **Tastaturnavigation:** Navigiere mit den `Pfeiltasten (Hoch/Runter)` durch die Trefferliste und drücke `Enter`, um direkt zum gewählten Vorgang zu springen. Mit `Esc` schließt du das Suchfenster jederzeit.
 
 #### 1.7.2 Individuelle Schnellzugriffe & Bookmarks (`UserQuickLinkController`)
-* **1-Klick-Anheften (`[📌]`-Icon):** Neben dem Seitentitel in der Topbar befindet sich eine Stecknadel. Ein Klick darauf pinnt die aktuell geöffnete Ansicht (z. B. eine gefilterte Ticketliste oder ein CMDB-Register) als Chip in Ihre persönliche Topbar-Leiste.
+* **1-Klick-Anheften (`[📌]`-Icon):** Neben dem Seitentitel in der Topbar befindet sich eine Stecknadel. Ein Klick darauf pinnt die aktuell geöffnete Ansicht (z. B. eine gefilterte Ticketliste oder ein CMDB-Register) als Chip in deine persönliche Topbar-Leiste.
 * **Dauerhafte Persistenz:** Bis zu 8 persönliche Schnellzugriffe bleiben pro Benutzer in der Datenbank gespeichert und stehen geräteübergreifend zur Verfügung.
 * **Verwaltung & Sortierung (`[+]`-Icon):** Über den Button `[+]` am Ende der Schnellzugriffsleiste öffnet sich der Verwaltungsdialog:
   * Schnellzugriffe mit den Pfeiltasten `↑` und `↓` in der Anzeigereihenfolge verschieben.
@@ -223,8 +223,8 @@ Die Applikations-Topbar am oberen Bildschirmrand steht jedem Benutzer permanent 
 ### 1.8 Barrierefreie Bestätigungsdialoge & Toast-Benachrichtigungen (F-041)
 
 Um über alle Browser und Betriebssysteme hinweg ein einheitliches, ruhiges und sicheres Arbeitsumfeld zu gewährleisten, verwendet ServiceAnker keine nativen Browser-Popups:
-* **Modale Bestätigungsdialoge:** Bei sicherheitskritischen Aktionen (z. B. Stellvertretung löschen, MFA deaktivieren, Ticket an ein anderes Center übergeben oder Krisen-War-Room eröffnen) öffnet sich ein zentrierter Dialog im ServiceAnker-Design. Um Fehlbedienungen zu vermeiden, liegt bei Löschaktionen der Tastaturfokus standardmäßig auf **„Abbrechen“**. Sie können jeden Dialog jederzeit mit der `Escape`-Taste abbrechen oder mit `Enter` bestätigen.
-* **Klicksparende Toast-Meldungen:** Asynchrone Rückmeldungen (wie das Kopieren von Links, erfolgreiches Anheften von Schnellzugriffen oder Validierungshinweise) erscheinen als dezente Kacheln in der rechten unteren Bildschirmecke und schließen sich nach wenigen Sekunden automatisch, ohne Ihren Lesefluss zu unterbrechen.
+* **Modale Bestätigungsdialoge:** Bei sicherheitskritischen Aktionen (z. B. Stellvertretung löschen, MFA deaktivieren, Ticket an ein anderes Center übergeben oder Krisen-War-Room eröffnen) öffnet sich ein zentrierter Dialog im ServiceAnker-Design. Um Fehlbedienungen zu vermeiden, liegt bei Löschaktionen der Tastaturfokus standardmäßig auf **„Abbrechen“**. Du kannst jeden Dialog jederzeit mit der `Escape`-Taste abbrechen oder mit `Enter` bestätigen.
+* **Klicksparende Toast-Meldungen:** Asynchrone Rückmeldungen (wie das Kopieren von Links, erfolgreiches Anheften von Schnellzugriffen oder Validierungshinweise) erscheinen als dezente Kacheln in der rechten unteren Bildschirmecke und schließen sich nach wenigen Sekunden automatisch, ohne deinen Lesefluss zu unterbrechen.
 
 ---
 
@@ -235,24 +235,24 @@ Um über alle Browser und Betriebssysteme hinweg ein einheitliches, ruhiges und 
 ### 2.0 Universelle Auftrags- & Antragsverwaltung (`/orders`)
 Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert ist (z. B. bei reinem IRM-Betrieb), tritt an die Stelle des Menüpunkts **Tickets** der schlanke Bereich **Aufträge** (`/orders`):
 * **Meine Aufträge & Rechte:** Vollständige Übersicht aller beantragten und zugewiesenen Berechtigungen, Herkunft (Sollkonzept vs. Direktantrag) und Bearbeitungsstatus.
-* **Neuer Antrag:** Über den Button *„Neuer Antrag / Berechtigung anfordern“* gelangen Sie direkt in den Berechtigungskatalog (`/irm/request`).
+* **Neuer Antrag:** Über den Button *„Neuer Antrag / Berechtigung anfordern“* gelangst du direkt in den Berechtigungskatalog (`/irm/request`).
 * **Genehmigungen:** Führungskräfte und Prüfer sehen hier alle zur Zweitfreigabe anstehenden Anträge.
 * **Bereitstellung:** IT-Bearbeiter erhalten direkten Zugriff auf noch ausstehende Provisionierungsaufgaben.
 
 ### 2.1 Störung melden (Incident) mit Live-Lösungssuche
 Eine Störung liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fehlerhaft arbeitet (z. B. Drucker streikt, Outlook startet nicht).
 
-1. Klicken Sie in der Navigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
-2. Wählen Sie das passende **Service-Center** (z. B. *IT Service Desk*).
-3. Geben Sie einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
+1. Klicke in der Navigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
+2. Wähle das passende **Service-Center** (z. B. *IT Service Desk*).
+3. Gib einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
 4. **Smart-Search Ticket Deflection:** Bereits während des Tippens durchsucht das System im Hintergrund die Wissensdatenbank:
-   * Erscheint ein passender Lösungsvorschlag, klicken Sie darauf.
-   * Konnte das Problem gelöst werden, klicken Sie auf **„Problem gelöst (kein Ticket nötig)“** – Sie sparen Wartezeit und entlasten den Support!
+   * Erscheint ein passender Lösungsvorschlag, klicke darauf.
+   * Konnte das Problem gelöst werden, klicke auf **„Problem gelöst (kein Ticket nötig)“** – Du sparst Wartezeit und entlastest den Support!
 5. Falls keine Sofortlösung vorliegt:
-   * Beschreiben Sie das Problem im Feld **Beschreibung**.
-   * Wählen Sie **Auswirkung** (*Betrifft nur mich* bis *Ganze Abteilung*) und **Dringlichkeit**.
-   * Hängen Sie Screenshots oder Fehlermeldungen an.
-6. Klicken Sie auf **„Störung absenden“**. Sie erhalten umgehend eine standardisierte Ticketnummer (z. B. `INC#2026-10-27-0001`).
+   * Beschreibe das Problem im Feld **Beschreibung**.
+   * Wähle **Auswirkung** (*Betrifft nur mich* bis *Ganze Abteilung*) und **Dringlichkeit**.
+   * Hänge Screenshots oder Fehlermeldungen an.
+6. Klicke auf **„Störung absenden“**. Du erhältst umgehend eine standardisierte Ticketnummer (z. B. `INC#2026-10-27-0001`).
 
 ### 2.1.1 Einheitliches Ticketnummern-Format
 In ServiceAnker werden Vorgangsnummern nach einem einheitlichen ITIL-Schema geführt:
@@ -262,63 +262,63 @@ In ServiceAnker werden Vorgangsnummern nach einem einheitlichen ITIL-Schema gef�
 * **IRM-Aufträge (Berechtigungen):** `IRM#YYYY-MM-DD-lfd.Nummer` (z. B. `IRM#2026-10-27-0001`)
 
 ### 2.2 Serviceanfrage stellen (Service Request über Katalog)
-Eine Serviceanfrage liegt vor, wenn Sie etwas Neues bestellen oder anfordern möchten (z. B. neuer Monitor, Softwarelizenz, Gast-WLAN-Zugang).
+Eine Serviceanfrage liegt vor, wenn du etwas Neues bestellen oder anfordern möchtest (z. B. neuer Monitor, Softwarelizenz, Gast-WLAN-Zugang).
 
-1. Klicken Sie auf **Tickets → Serviceanfrage stellen** (`/tickets/create-request`).
-2. Wählen Sie die gewünschte Leistung aus dem **Servicekatalog**.
-3. Füllen Sie die spezifischen Formularfelder aus (z. B. Lieferort, Kostenstelle, Begründung).
-4. Klicken Sie auf **„Anfrage einreichen“**. Falls für die Leistung eine Freigabe erforderlich ist, wird das Ticket automatisch Ihrem Vorgesetzten zur Genehmigung vorgelegt.
+1. Klicke auf **Tickets → Serviceanfrage stellen** (`/tickets/create-request`).
+2. Wähle die gewünschte Leistung aus dem **Servicekatalog**.
+3. Fülle die spezifischen Formularfelder aus (z. B. Lieferort, Kostenstelle, Begründung).
+4. Klicke auf **„Anfrage einreichen“**. Falls für die Leistung eine Freigabe erforderlich ist, wird das Ticket automatisch deinem Vorgesetzten zur Genehmigung vorgelegt.
 
 ### 2.3 Eigene Tickets einsehen & verfolgen
-Unter **Tickets** (`/tickets`) sehen Sie alle Ihre Vorgänge:
+Unter **Tickets** (`/tickets`) siehst du alle deine Vorgänge:
 * **Farbige Status-Badges:**
   * <span style="color:blue">Neu (New):</span> Ticket ist eingegangen und wartet auf Erstzuweisung.
-  * <span style="color:orange">In Bearbeitung (In Progress):</span> Ein Support-Mitarbeiter arbeitet an Ihrem Ticket.
-  * <span style="color:purple">Warten auf Rückmeldung (Pending Customer):</span> Der Support benötigt zusätzliche Informationen von Ihnen. **Bitte antworten Sie zeitnah!**
+  * <span style="color:orange">In Bearbeitung (In Progress):</span> Ein Support-Mitarbeiter arbeitet an deinem Ticket.
+  * <span style="color:purple">Warten auf Rückmeldung (Pending Customer):</span> Der Support benötigt zusätzliche Informationen von dir. **Bitte antworte zeitnah!**
   * <span style="color:green">Gelöst (Resolved):</span> Eine Lösung wurde bereitgestellt.
   * <span style="color:gray">Geschlossen (Closed):</span> Der Vorgang ist endgültig abgeschlossen.
 
 ### 2.4 Mit dem Support kommunizieren (Kommentare & E-Mail)
-Sie können jederzeit auf Rückfragen des Supports antworten:
-* **Über das Web-Portal:** Öffnen Sie das Ticket, scrollen Sie zum Bereich **Kommentare**, tragen Sie Ihre Nachricht ein und klicken Sie auf **„Kommentar hinzufügen“**.
-* **Per E-Mail:** Antworten Sie einfach direkt auf die Benachrichtigungs-E-Mail Ihres E-Mail-Clients. ServiceAnker ordnet Ihre Antwort automatisch dem Ticket zu.
+Du kannst jederzeit auf Rückfragen des Supports antworten:
+* **Über das Web-Portal:** Öffne das Ticket, scrolle zum Bereich **Kommentare**, trage deine Nachricht ein und klicke auf **„Kommentar hinzufügen“**.
+* **Per E-Mail:** Antworte einfach direkt auf die Benachrichtigungs-E-Mail deines E-Mail-Clients. ServiceAnker ordnet deine Antwort automatisch dem Ticket zu.
 
 ### 2.5 Dateianhänge hochladen & herunterladen
-* Klicken Sie im Kommentar- oder Erstellungsformular auf **„Datei auswählen“**.
+* Klicke im Kommentar- oder Erstellungsformular auf **„Datei auswählen“**.
 * Erlaubt sind gängige Formate (PNG, JPG, PDF, TXT, LOG, ZIP).
 * Dateianhänge werden aus Sicherheitsgründen auf schädliche Dateiinhalte geprüft.
-* Herunterladen: Klicken Sie im Ticketverlauf einfach auf den Dateinamen des Anhangs.
+* Herunterladen: Klicke im Ticketverlauf einfach auf den Dateinamen des Anhangs.
 
 ### 2.6 Lösung bestätigen oder Ticket wiedereröffnen
-Sobald der Support Ihr Ticket auf **Gelöst (Resolved)** setzt, erhalten Sie eine Benachrichtigung mit der Lösungsbeschreibung:
-* **Funktioniert alles wieder?** Klicken Sie im Ticket auf **„Lösung bestätigen & Schließen“**.
-* **Besteht das Problem weiterhin?** Klicken Sie auf **„Wiedereröffnen“**, geben Sie den Grund an, warum die Lösung nicht funktioniert hat, und das Ticket geht automatisch zurück an den Bearbeiter.
+Sobald der Support dein Ticket auf **Gelöst (Resolved)** setzt, erhältst du eine Benachrichtigung mit der Lösungsbeschreibung:
+* **Funktioniert alles wieder?** Klicke im Ticket auf **„Lösung bestätigen & Schließen“**.
+* **Besteht das Problem weiterhin?** Klicke auf **„Wiedereröffnen“**, gib den Grund an, warum die Lösung nicht funktioniert hat, und das Ticket geht automatisch zurück an den Bearbeiter.
 
 ### 2.7 Zufriedenheitsbewertung abgeben (CSAT)
-Nach Schließung des Tickets erhalten Sie eine kurze Zufriedenheitsumfrage:
-* Vergeben Sie **1 bis 5 Sterne** für die Qualität und Geschwindigkeit des Supports.
-* Optional: Hinterlassen Sie ein kurzes Lob oder Verbesserungsvorschläge im Kommentarfeld.
-* Ihre Rückmeldung hilft dem Support-Team, den Service kontinuierlich zu verbessern!
+Nach Schließung des Tickets erhältst du eine kurze Zufriedenheitsumfrage:
+* Vergib **1 bis 5 Sterne** für die Qualität und Geschwindigkeit des Supports.
+* Optional: Hinterlasse ein kurzes Lob oder Verbesserungsvorschläge im Kommentarfeld.
+* Deine Rückmeldung hilft dem Support-Team, den Service kontinuierlich zu verbessern!
 
 ### 2.8 Wissensdatenbank & FAQ nutzen
 Unter **Wissensdatenbank** (`/kb`):
-* Finden Sie Anleitungen, Software-Hilfen und bekannte Problemlösungen geordnet nach Kategorien.
-* Nutzen Sie die Volltextsuche, um selbstständig und ohne Wartezeit Hilfe zu finden.
-* **Integriertes Dokumentations-Center (`DocumentationController`, `/documentation`):** Über die Kachel *„Dokumentations-Center & Handbücher öffnen“* oder über den Link *„ServiceAnker Dokumentation“* ganz unten in der Navigationsleiste gelangen Sie direkt in das moderne 2-Spalten-Dokumentations-Center:
+* Finde Anleitungen, Software-Hilfen und bekannte Problemlösungen geordnet nach Kategorien.
+* Nutze die Volltextsuche, um selbstständig und ohne Wartezeit Hilfe zu finden.
+* **Integriertes Dokumentations-Center (`DocumentationController`, `/documentation`):** Über die Kachel *„Dokumentations-Center & Handbücher öffnen“* oder über den Link *„ServiceAnker Dokumentation“* ganz unten in der Navigationsleiste gelangst du direkt in das moderne 2-Spalten-Dokumentations-Center:
   * **Endanwender & Bearbeiter (`/documentation/user`):** Zeigt das Benutzer-Handbuch, Berechtigungen und Roadmap mit komfortabler Schnellsuche und druckoptimierter Leseansicht.
   * **Administratoren & Revisoren (`/documentation/admin`):** Bietet vollumfänglichen Zugriff auf Master-, Architektur-, Richtlinien- und Feature-Spezifikationen.
   * Alle internen Querverweise und Markdown-Links werden automatisch dynamisch standardisiert.
 
 ### 2.9 Statusseite bei Systemstörungen prüfen
 Funktioniert ein zentraler Dienst (z. B. E-Mail, ERP, Internet) nicht?
-* Prüfen Sie zuerst die **Statusseite** (`/status`).
+* Prüfe zuerst die **Statusseite** (`/status`).
 * Dort informiert die IT-Abteilung in Echtzeit über bekannte Großstörungen, Ausfälle und geplante Wartungsfenster.
 
 ### 2.10 Neue Berechtigungen beantragen (IRM)
 Unter **IRM → Zugriffsantrag** (`/irm/access-requests`):
-* Beantragen Sie Berechtigungen für Fachanwendungen (SAP, CRM, Netzlaufwerke).
-* Wählen Sie das Zielsystem und die gewünschte Berechtigung aus und geben Sie eine geschäftliche Begründung an.
-* Ihr Vorgesetzter bzw. der System-Eigentümer erhält den Antrag automatisch zur Genehmigung.
+* Beantrage Berechtigungen für Fachanwendungen (SAP, CRM, Netzlaufwerke).
+* Wähle das Zielsystem und die gewünschte Berechtigung aus und gib eine geschäftliche Begründung an.
+* Dein Vorgesetzter bzw. der System-Eigentümer erhält den Antrag automatisch zur Genehmigung.
 
 ---
 
@@ -347,20 +347,20 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
   * Ein 3,5px breiter Farbstreifen am linken Zeilenrand signalisiert sofort die Dringlichkeit (Rot = Frist überschritten / Notfall, Gelb/Orange = Warnung vor Fristablauf / Pausiert).
 * **Standardsortierung nach letzter Aktivität (`updated_at`):** Tickets mit kürzlichen Änderungen, neuen Kundenantworten oder internen Updates stehen automatisch ganz oben.
 * **Aktivitäts-Schnellfilter (Ansichts-Buttons mit Session-Persistence):**
-  * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn Sie ein Ticket öffnen, bearbeiten und über die Navigation oder Zurück-Funktion zur Liste zurückkehren.
-  * **Alle Tickets:** Gesamter Arbeitsvorrat Ihres Service-Centers (hebt die Ansichtsbeschränkung wieder auf).
+  * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn du ein Ticket öffnest, bearbeitest und über die Navigation oder Zurück-Funktion zur Liste zurückkehrst.
+  * **Alle Tickets:** Gesamter Arbeitsvorrat deines Service-Centers (hebt die Ansichtsbeschränkung wieder auf).
   * **Aktion erforderlich:** Hebt alle Tickets hervor, bei denen eine neue Kundenrückmeldung eingegangen ist oder ungelesene Änderungen vorliegen.
   * **Warten auf Rückmeldung:** Zeigt Tickets im Status *„Warten auf Kunde“* oder *„Warten auf Drittanbieter“*, bei denen der Ball noch beim Anfragenden liegt.
-  * **Ungelesen:** Filtert auf Vorgänge mit seit Ihrem letzten Aufruf ungesehenen Updates.
+  * **Ungelesen:** Filtert auf Vorgänge mit seit deinem letzten Aufruf ungesehenen Updates.
 * **Visuelle Antwort- & Ungelesen-Indikatoren:**
-  * **Blauer Punkt:** Kennzeichnet Tickets mit neuen, von Ihnen noch nicht geöffneten Aktivitäten.
+  * **Blauer Punkt:** Kennzeichnet Tickets mit neuen, von dir noch nicht geöffneten Aktivitäten.
   * **Badge `Kundenantwort`:** Signalisiert sofort, dass der Melder auf eine Rückfrage geantwortet hat – ideal, um aus mehreren pausierten Tickets sofort diejenigen mit neuem Klärungsstand zu erfassen.
   * **Badge `Warten auf Antwort`:** Signalisiert, dass das Ticket auf die Zuarbeit des Melders wartet.
-* **Erweiterte Filter:** Filtern Sie nach Status, Priorität (P1–P4), Service-Center, Typ sowie Sortierung nach Erstelldatum oder Priorität.
+* **Erweiterte Filter:** Filtere nach Status, Priorität (P1–P4), Service-Center, Typ sowie Sortierung nach Erstelldatum oder Priorität.
 
 ### 3.2 Ticket übernehmen & Zuweisung steuern
-* **Ticket übernehmen:** In der fixen Schnellaktions-Fußzeile am unteren Bildschirmrand genügt ein Klick auf **„Mir zuweisen“**. Das Ticket wird sofort atomar auf Ihr Benutzerkonto gebucht.
-* **Weiterleiten:** Wählen Sie in der Fußzeile unter *Zuweisung* den gewünschten Kollegen aus und klicken Sie auf **„Zuweisen“**.
+* **Ticket übernehmen:** In der fixen Schnellaktions-Fußzeile am unteren Bildschirmrand genügt ein Klick auf **„Mir zuweisen“**. Das Ticket wird sofort atomar auf dein Benutzerkonto gebucht.
+* **Weiterleiten:** Wähle in der Fußzeile unter *Zuweisung* den gewünschten Kollegen aus und klicke auf **„Zuweisen“**.
 * **Service-Center wechseln:** Über die Schaltfläche **„Center wechseln ▾“** in der Fußzeile öffnet sich das Transfer-Panel. Nach Auswahl des Ziel-Centers und Eingabe einer Begründung wird das Ticket an den zuständigen Fachbereich übergeben.
 
 ### 3.3 Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen (F-036)
@@ -422,7 +422,7 @@ Neben dem expliziten Status-Dropdown führen folgende Aktionen automatisch einen
 
 #### 3.3.4 Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)
 
-Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrolle (eine vollständige Gesamtreferenz aller **93 Systemberechtigungen** über sämtliche 18 Module hinweg finden Sie in [`docs/PERMISSIONS.md`](PERMISSIONS.md)):
+Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrolle (eine vollständige Gesamtreferenz aller **93 Systemberechtigungen** über sämtliche 18 Module hinweg findest du in [`docs/PERMISSIONS.md`](PERMISSIONS.md)):
 
 | Funktion / Aktion am Ticket | Technisches Recht (`Permission`) | `requester`<br>(Melder) | `approver`<br>(Genehmiger) | `agent`<br>(Bearbeiter) | `teamlead`<br>(Teamleiter) | `revisor`<br>(Prüfer) | `admin`<br>(Admin) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -450,15 +450,15 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 
 ### 3.5 Netto-SLA-Fristen & automatisches Pausieren
 * Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
-* **Automatisches Pausieren:** Setzen Sie den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
-* **Wiederaufnahme:** Sobald der Kunde antwortet oder Sie den Status zurück auf `in_progress` setzen, läuft die SLA-Uhr weiter.
+* **Automatisches Pausieren:** Setzt du den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
+* **Wiederaufnahme:** Sobald der Kunde antwortet oder du den Status zurück auf `in_progress` setzt, läuft die SLA-Uhr weiter.
 * **Fristfreie Vorgänge (F-029):** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
 * **Optionale SLA-Reaktivierung bei Prioritätsänderung:** Bearbeiter mit der Berechtigung `sla.override` können bei einer manuellen Prioritätsanpassung über die Checkbox *„Fristen & SLA für dieses Ticket aktivieren“* dem Vorgang bei Bedarf begründet ein reguläres SLA-Profil zuweisen. Im Standard bleibt ein fristfreies Ticket jedoch auch bei Prioritätsänderungen fristfrei.
 
 ### 3.6 Öffentliche Kommentare vs. Interne Notizen
-Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
+Beim Hinzufügen eines Kommentars kannst du den Sichtbarkeitsmodus wählen:
 * **Öffentlicher Kommentar:** Für den Kunden im Portal sichtbar und wird per E-Mail an den Kunden versendet.
-* **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutzen Sie interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
+* **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutze interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
 
 ### 3.7 Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht (F-026)
 Für maximale Übersichtlichkeit in langen Kommunikationsverläufen ist der Ticket-Verlauf als intelligentes Akkordeon aufgebaut:
@@ -470,13 +470,13 @@ Für maximale Übersichtlichkeit in langen Kommunikationsverläufen ist der Tick
 
 ### 3.8 E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten
 Über den Tab **„E-Mail“** bzw. die Schnellaktionen im Ticketverlauf (`/tickets/{id}`):
-* **Allgemeine E-Mail verfassen:** Verfassen Sie E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
+* **Allgemeine E-Mail verfassen:** Verfasse E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
 * **Auf eingegangene E-Mails antworten (Reply):**
-  * Klicken Sie bei einer eingegangenen E-Mail im Verlauf oder in der Ticket-Erstanfragebox auf **„Antworten“**.
+  * Klicke bei einer eingegangenen E-Mail im Verlauf oder in der Ticket-Erstanfragebox auf **„Antworten“**.
   * Das System wechselt automatisch zum E-Mail-Formular, wählt den korrekten Empfänger (Melder oder externer Dritter) aus, ergänzt den Betreff um `Re:` (unter Beibehaltung des Ticket-Tags z. B. `[INC#2026-10-27-0001]`) und zitiert den ursprünglichen E-Mail-Text sauber mit Absender- und Datumszeile.
-  * Der Cursor wird sofort am Textanfang positioniert, und die RFC-5322-Threading-Header (`In-Reply-To`, `References`) verknüpfen Ihre Antwort nahtlos im E-Mail-Programm des Empfängers.
+  * Der Cursor wird sofort am Textanfang positioniert, und die RFC-5322-Threading-Header (`In-Reply-To`, `References`) verknüpfen deine Antwort nahtlos im E-Mail-Programm des Empfängers.
 * **Eingegangene E-Mails weiterleiten (Forward):**
-  * Klicken Sie auf **„Weiterleiten“**, um eine E-Mail an Kollegen oder externe Partner (z. B. 2nd-Level-Support, Hersteller-Techniker) weiterzusenden.
+  * Klicke auf **„Weiterleiten“**, um eine E-Mail an Kollegen oder externe Partner (z. B. 2nd-Level-Support, Hersteller-Techniker) weiterzusenden.
   * Das System stellt den Empfängermodus auf *Externer Empfänger*, leert das Adressfeld zur Eingabe der Zieladresse, setzt das Betreff-Präfix `WG:` und fügt den vollständigen Weiterleitungs-Header ein.
 * **Kontext-Banner & Zurücksetzen:** Ein Hinweisbanner oberhalb des Formulars zeigt den aktiven Antwort- oder Weiterleitungs-Kontext an. Über *„Zurücksetzen“* kann das Formular jederzeit wieder in den Standardmodus zurückgeführt werden.
 * **Absender-Zuordnung im Verlauf:** Antworten vom Melder erscheinen unter dessen Namen mit dem Badge `Melder`. Weicht die eingehende E-Mail-Adresse vom Melder ab (z. B. Antwort eines externen Dritten oder Herstellers), wird der Verlaufseintrag automatisch mit dem Absendernamen der E-Mail (bzw. der E-Mail-Adresse) und dem Badge `Extern` gekennzeichnet. Ausgehende Antworten und Weiterleitungen werden im Verlauf explizit als `[E-Mail-Antwort an ...]` bzw. `[E-Mail-Weiterleitung an ...]` protokolliert.
@@ -488,24 +488,24 @@ Dies verhindert, dass Agenten versehentlich an derselben Störung arbeiten oder 
 
 ### 3.10 Teilaufgaben (Subtasks) abhaken & verwalten
 Für komplexe Tickets können strukturierte Teilaufgaben hinterlegt sein:
-* Haken Sie erledigte Schritte per Checkbox ab.
+* Hake erledigte Schritte per Checkbox ab.
 * Das Ticket kann erst gelöst werden, wenn alle obligatorischen Subtasks abgeschlossen sind.
 
 ### 3.11 Master-/Child-Tickets & Workarounds verknüpfen
 Bei Großstörungen (z. B. Ausfall des Firmennetzwerks mit 50 gleichartigen Kunden-Tickets):
-1. Bestimmen Sie das primäre Ticket als **Master-Ticket**.
-2. Verknüpfen Sie die übrigen Tickets als **Child-Tickets**.
+1. Bestimme das primäre Ticket als **Master-Ticket**.
+2. Verknüpfe die übrigen Tickets als **Child-Tickets**.
 3. **Lösungsvererbung:** Wird das Master-Ticket gelöst, werden alle verknüpften Child-Tickets automatisch mit demselben Lösungstext geschlossen.
 4. **Workarounds:** Existiert ein temporärer Workaround, kann dieser mit einem Klick auf alle verknüpften Vorfälle angewendet werden.
 
 ### 3.12 Tickets zwischen Service-Centern übergeben (Transfer)
 Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Management):
-* Nutzen Sie die Funktion **„In anderes Service-Center übergeben“**.
-* Wählen Sie das Ziel-Center und tragen Sie eine Übergabebegründung ein. Das Ticket wird umgebucht und im Audit-Log dokumentiert.
+* Nutze die Funktion **„In anderes Service-Center übergeben“**.
+* Wähle das Ziel-Center und trage eine Übergabebegründung ein. Das Ticket wird umgebucht und im Audit-Log dokumentiert.
 
 ### 3.13 Wissensartikel & Known Errors verfassen
-Haben Sie eine wiederkehrende Lösung erarbeitet:
-* Klicken Sie im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
+Hast du eine wiederkehrende Lösung erarbeitet:
+* Klicke im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
 * Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/knowledge-base`.
 
 ### 3.14 KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)
@@ -516,20 +516,20 @@ ServiceAnker stellt Bearbeitern fünf spezialisierte KI-Assistenten zur Verfügu
 > Ist für ein Service-Center die Option *„KI-Unterstützung aktivieren“* durch den Administrator deaktiviert (z. B. in sensiblen Bereichen wie HR oder Legal), werden für dessen Tickets automatisch alle KI-Funktionen ausgeblendet.
 
 * **3.14.1 Intelligente 3-Punkte-Ticketzusammenfassung (`ticket_summary`):**
-  * Oberhalb des Ticketverlaufs finden Sie die Karte **„KI-Zusammenfassung“**.
+  * Oberhalb des Ticketverlaufs findest du die Karte **„KI-Zusammenfassung“**.
   * Ein Klick auf **„Zusammenfassen“** generiert eine prägnante 3-Punkte-Übersicht (1. Kernproblem/Anliegen, 2. Bisheriger Stand/Maßnahmen, 3. Nächster offener Schritt).
   * Die Zusammenfassung wird am Ticket zwischengespeichert (Caching). Gehen nach der Generierung neue Nachrichten oder Kommentare ein, signalisiert ein Badge *„Veraltet“*, dass die Übersicht per Klick aktualisiert werden kann.
 
 * **3.14.2 Formulierungshilfe & Antwortvorschläge (`ticket_reply`):**
-  * Im Tab **„E-Mail“** steht Ihnen die Leiste **„KI-Formulierungshilfe“** mit Intent-Vorlagen zur Verfügung:
+  * Im Tab **„E-Mail“** steht dir die Leiste **„KI-Formulierungshilfe“** mit Intent-Vorlagen zur Verfügung:
     * *Lösung erläutern* (erklärt die Behebung verständlich für den Melder)
     * *Rückfrage stellen* (formuliert gezielte, höfliche Fragen zu fehlenden Informationen)
     * *Zwischenstand melden* (informiert sachlich über die laufende Analyse)
-  * Nach Klick auf eine Vorlage wird der Entwurf direkt in das Nachrichtenfeld übertragen. Sie können den Text vor dem Absenden beliebig anpassen oder verfeinern.
+  * Nach Klick auf eine Vorlage wird der Entwurf direkt in das Nachrichtenfeld übertragen. Du kannst den Text vor dem Absenden beliebig anpassen oder verfeinern.
   * Beim Versenden wird im Audit-Trail vermerkt, dass die Antwort KI-gestützt verfasst wurde (`ai_assisted: true`).
 
 * **3.14.3 Triage- & Klassifikationsempfehlungen (`ticket_triage`):**
-  * In der rechten Seitenleiste unter **„Klassifizierung“** können Sie über **„KI-Vorschlag laden“** eine Analyse des Tickets anfordern.
+  * In der rechten Seitenleiste unter **„Klassifizierung“** kannst du über **„KI-Vorschlag laden“** eine Analyse des Tickets anfordern.
   * Die KI analysiert Titel, Erstanfrage und Service-Center und empfiehlt:
     * Vorgangstyp (Störung vs. Serviceanfrage)
     * Priorität (P1 bis P4)
@@ -549,27 +549,27 @@ ServiceAnker stellt Bearbeitern fünf spezialisierte KI-Assistenten zur Verfügu
 > 💡 **Eigenständiger Leitfaden:** Ein kompakter Leitfaden speziell für Freigabeberechtigte, Budgetverantwortliche und CAB-Mitglieder steht unter [`docs/user_manual/03_approver_guide.md`](user_manual/03_approver_guide.md) zur Verfügung.
 
 ### 4.1 Genehmigung von Serviceanfragen
-Als Kostenstellenverantwortlicher oder Vorgesetzter erhalten Sie Genehmigungsanträge:
-* **E-Mail-Benachrichtigung:** Sie erhalten eine E-Mail mit Details zum Antragsteller, der angeforderten Leistung und den Kosten.
+Als Kostenstellenverantwortlicher oder Vorgesetzter erhältst du Genehmigungsanträge:
+* **E-Mail-Benachrichtigung:** Du erhältst eine E-Mail mit Details zum Antragsteller, der angeforderten Leistung und den Kosten.
 * **Entscheidung im Portal:**
-  1. Öffnen Sie das Ticket unter `/tickets/{id}`.
-  2. Im Genehmigungs-Kasten sehen Sie die Details.
-  3. Klicken Sie auf **„Freigeben (Approve)“** oder **„Ablehnen (Reject)“**.
+  1. Öffne das Ticket unter `/tickets/{id}`.
+  2. Im Genehmigungs-Kasten siehst du die Details.
+  3. Klicke auf **„Freigeben (Approve)“** oder **„Ablehnen (Reject)“**.
   4. Bei Ablehnung ist die Angabe einer Begründung verpflichtend.
 
 ### 4.2 Change Advisory Board (CAB): Änderungen freigeben
 Als Mitglied des Change Advisory Boards (CAB):
-1. Öffnen Sie den Bereich **Changes** (`/changes`).
-2. Unter **„Wartet auf CAB-Freigabe“** sehen Sie anstehende Änderungen.
-3. Prüfen Sie:
+1. Öffne den Bereich **Changes** (`/changes`).
+2. Unter **„Wartet auf CAB-Freigabe“** siehst du anstehende Änderungen.
+3. Prüfe:
    * **Risiko- & Auswirkungsanalyse:** Welche Systeme sind betroffen?
    * **Rollout- & Zeitplan:** Liegt die Änderung im Wartungsfenster?
    * **Rollback-Plan:** Wie schnell kann im Fehlerfall der Ursprungszustand wiederhergestellt werden?
-4. Stimmen Sie für Freigabe oder Ablehnung ab.
+4. Stimme für Freigabe oder Ablehnung ab.
 
 ### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)
 Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die Systemberechtigungen ihrer Mitarbeiter bzw. den Soll-Ist-Abgleich gegen Zielsystem-Snapshots bestätigen:
-1. Öffnen Sie **IRM → Rezertifizierung** (`/irm/certifications`) und wählen Sie eine aktive Kampagne aus.
+1. Öffne **IRM → Rezertifizierung** (`/irm/certifications`) und wähle eine aktive Kampagne aus.
 2. In der Detailansicht werden Berechtigungen nach Kategorien strukturiert angezeigt (u. a. Sonderberechtigungen, stellenbasierte Standardrechte sowie bei Soll-Ist-Abgleichen: unberechtigter Wildwuchs, verwaiste Konten und konforme Rechte).
 3. **Entscheidungsfindung (Single-Action):** Pro Eintrag kann genau eine Aktion gewählt werden:
    * **„Bestätigen“**: Das Recht ist weiterhin fachlich legitimiert und bleibt aktiv.
@@ -585,8 +585,8 @@ Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die System
 > 💡 **Eigenständiges Handbuch:** Ein umfassendes Handbuch für alle ITIL-Spezialdisziplinen (ECM, MIM, Problem Management, CMDB, SAM & Audit) steht unter [`docs/user_manual/04_itil_specialist_guide.md`](user_manual/04_itil_specialist_guide.md) zur Verfügung.
 
 ### 5.1 Änderungsantrag erstellen (RFC)
-Klicken Sie auf **Changes → Change erstellen** (`/changes/create`):
-* **Change-Typ:** Wählen Sie *Standard* (vorab genehmigt), *Normal* (erfordert CAB) oder *Emergency* (Notfall-Fix).
+Klicke auf **Changes → Change erstellen** (`/changes/create`):
+* **Change-Typ:** Wähle *Standard* (vorab genehmigt), *Normal* (erfordert CAB) oder *Emergency* (Notfall-Fix).
 * **Begründung (Business Justification):** Warum ist die Änderung notwendig?
 * **Risiko & Kritikalität:** Niedrig, Mittel, Hoch.
 * **Geplanter Zeitraum:** Start- und Endzeitpunkt.
@@ -645,17 +645,17 @@ Im Tab **„Ursachenanalyse (RCA)“** erfassen Bearbeiter:
 
 ### 6.4 Workaround broadcasten & Störungen aktualisieren
 Wird während der Untersuchung eine funktionierende Umgehungslösung gefunden:
-1. Erfassen Sie den Workaround im Tab **„Workaround & Lösung“**.
-2. Klicken Sie auf **„Workaround an verknüpfte Störungen verteilen (Broadcast)“**.
-3. Wählen Sie im Dialog:
+1. Erfasse den Workaround im Tab **„Workaround & Lösung“**.
+2. Klicke auf **„Workaround an verknüpfte Störungen verteilen (Broadcast)“**.
+3. Wähle im Dialog:
    - **Sichtbarkeit:** Als *Öffentlicher Kommentar* (für Endanwender im Portal sichtbar) oder als *Interne Notiz* (nur für Bearbeiter).
    - **Statuswechsel:** Optional können alle noch offenen verknüpften Störungen automatisch auf den Status *„Warten auf Kunde“ (Pending Customer)* gesetzt werden.
 4. Alle verknüpften Incidents erhalten sofort den Workaround-Text im Verlauf und verweisen transparent auf die PRB-Nummer.
 
 ### 6.5 Problem lösen & Auto-Closing verknüpfter Incidents
 Sobald eine permanente Lösung implementiert wurde:
-1. Tragen Sie im Lösungs-Drawer die **Dauerhafte Lösung (Resolution Summary)** ein.
-2. Aktivieren Sie bei Bedarf die Checkbox **„Alle verknüpften offenen Störungen automatisch auf Gelöst setzen“**.
+1. Trage im Lösungs-Drawer die **Dauerhafte Lösung (Resolution Summary)** ein.
+2. Aktiviere bei Bedarf die Checkbox **„Alle verknüpften offenen Störungen automatisch auf Gelöst setzen“**.
 3. Das System schließt in einer atomaren Datenbanktransaktion alle verbundenen Incidents ab, hinterlegt die Lösungsbeschreibung und benachrichtigt die betroffenen Melder.
 
 ### 6.6 Known Error Database (KEDB) & Change Request (RFC) erstellen
@@ -715,11 +715,11 @@ Ist das Modul **Textbausteine & Aktions-Makros** aktiviert, stehen Service-Desk-
 
 ### 8.1 Assets suchen & Detailansicht verstehen
 Unter **CMDB** (`/cmdb`):
-* Durchsuchen Sie die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
+* Durchsuche die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
 * Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
 
 ### 8.2 Assets mit Tickets verknüpfen
-* Beim Erstellen oder Bearbeiten eines Tickets können Sie betroffene CIs im Feld **Asset / CI** auswählen.
+* Beim Erstellen oder Bearbeiten eines Tickets kannst du betroffene CIs im Feld **Asset / CI** auswählen.
 * Dadurch sehen Techniker sofort die Historie aller vergangenen Störungen an diesem Gerät.
 
 ### 8.3 Beziehungen & Auswirkungsanalyse visualisieren
@@ -729,9 +729,9 @@ Unter **CMDB** (`/cmdb`):
 * Ideal zur Abschätzung von Ausfallrisiken vor Wartungsarbeiten.
 
 ### 8.4 Mobiler Inventur-Scan via QR-Code
-1. Scannen Sie den QR-Code auf dem Geräte-Etikett mit Ihrem Smartphone oder Tablet.
-2. Sie werden direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
-3. Sie können vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
+1. Scanne den QR-Code auf dem Geräte-Etikett mit deinem Smartphone oder Tablet.
+2. Du wirst direkt auf die mobile Asset-Seite (`/cmdb/scan/{assetTag}`) weitergeleitet.
+3. Du kannst vor Ort den Standort aktualisieren, den Status auf *„In Wartung“* setzen oder ein Störungsticket öffnen.
 
 ---
 
@@ -739,7 +739,7 @@ Unter **CMDB** (`/cmdb`):
 
 ### 9.1 Das Read-Only- und Self-Service-Verhalten des Systems
 Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
-* Sie haben systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Verträge, Lizenzen, IRM-Strukturen und Audit-Logs.
+* Du hast systemweiten Lesezugriff auf alle Tickets, Changes, Assets, Verträge, Lizenzen, IRM-Strukturen und Audit-Logs.
 * Als Mitarbeiter können Revisoren eigene Störungen und Service Requests melden (`ticket.create`), eigene Anträge verfolgen (`ticket.view.own`), Berechtigungen anfordern (`irm.catalog.request`) sowie als disziplinarische Vorgesetzte Genehmigungen für unterstellte Teammitglieder erteilen (`approval.decide`, `irm.requests.approve_supervisor`).
 * Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
@@ -762,13 +762,13 @@ Audit-Logs und Ticket-Listen können für externe Wirtschaftsprüfer oder BSI-Au
 
 ### 10.1 Daten exportieren (CSV & JSON)
 Unter **Datenverwaltung → Export** (`/data/export`):
-* Exportieren Sie Tickets, CMDB-Assets oder IRM-Rollen.
+* Exportiere Tickets, CMDB-Assets oder IRM-Rollen.
 * Alle Exporte sind durch Neutralisierung führender Sonderzeichen vor CSV Formula Injection geschützt.
 
 ### 10.2 Geführter Import-Assistent
 Unter **Datenverwaltung → Import** (`/data/import`):
-1. **Datei hochladen:** Wählen Sie eine CSV- oder JSON-Datei.
-2. **Vorschau & Feld-Mapping:** Weisen Sie die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
+1. **Datei hochladen:** Wähle eine CSV- oder JSON-Datei.
+2. **Vorschau & Feld-Mapping:** Weise die Spalten der Quell-Datei den Feldern in ServiceAnker zu.
 3. **Validierung:** Das System prüft Datentypen und zeigt eventuelle Fehler vorab an.
 4. **Ausführung:** Der Import wird ausgeführt; fehlerhafte Zeilen können in einer separaten Fehlerdatei heruntergeladen werden.
 
@@ -780,14 +780,14 @@ Das Modul für Vertragsmanagement und Software-Lizenz-Compliance erweitert Servi
 
 ### 10.3.1 Vertragsverwaltung & Fristen-Monitor (`ContractController`, `/contracts`)
 * **Vertragsliste & Ampel-Monitor:** Unter `/contracts` sehen Einkäufer und IT-Leiter alle Wartungs-, Leasing-, SaaS- und Dienstleistungsverträge mit Status, Kündigungsstichtag und Farb-Ampel (rot/gelb/grün).
-* **Vertrag anlegen:** Über `/contracts/create` erfassen Sie Verträge mit Vertragsnummer, Partner/Lieferant, Kostenbetrag, Zahlungsintervall, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage).
+* **Vertrag anlegen:** Über `/contracts/create` erfasst du Verträge mit Vertragsnummer, Partner/Lieferant, Kostenbetrag, Zahlungsintervall, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage).
 * **Asset- & Lizenzverknüpfung:** In der Vertrags-Detailansicht (`/contracts/{id}`) können Configuration Items (CIs) aus der CMDB direkt mit dem Vertrag verknüpft werden.
 * **Automatischer Fristen-Monitor:** Der tägliche Hintergrunddienst warnt 90, 60 und 30 Tage vor Erreichen des Kündigungsstichtags automatisch per E-Mail, um ungewollte Verlängerungen zu vermeiden.
 
 ### 10.3.2 Software-Lizenz-Compliance (SAM) (`LicenseController`, `/licenses`)
 * **Compliance-Cockpit:** Unter `/licenses` visualisiert das Dashboard Kennzahlen wie erfasste Lizenzen, zugewiesene Seats, die Gesamt-Compliance-Rate und warnt rot hervorgehoben vor Unterlizenzierung (`assigned > total_quantity`).
-* **Lizenzpool anlegen:** Unter `/licenses/create` erfassen Sie Lizenzpools mit Software-Name, Hersteller, Lizenzmodell (`named_user`, `device`, `per_core`, `site_enterprise`) und Sitzanzahl.
-* **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weisen Sie Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
+* **Lizenzpool anlegen:** Unter `/licenses/create` erfasst du Lizenzpools mit Software-Name, Hersteller, Lizenzmodell (`named_user`, `device`, `per_core`, `site_enterprise`) und Sitzanzahl.
+* **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weist du Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
 
 ### 10.3.3 Revisionssicherer DIN 66399 Entsorgungsnachweis (`CmdbController`, `/cmdb/{id}`)
 * **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
@@ -810,16 +810,16 @@ Das SACM-Modul erweitert das Asset-Inventar um eine umfassende Steuerung und Ver
 ## 11. Häufige Fragen & Fehlerbehebung (FAQ)
 
 ### 11.1 Warum kann ein Ticket nicht auf „Gelöst“, „Geschlossen“ oder „Warten auf Kunde“ gesetzt werden?
-**Antwort:** Prüfen Sie, ob Sie das Feld **Lösungstext (Resolution Summary)** (bei *Gelöst*/*Geschlossen*) bzw. einen **Rückfrage-Kommentar** (bei *Warten auf Kunde*) ausgefüllt haben. Befindet sich das Ticket noch im Status **Neu (`new`)** und Ihr System nutzt das **strikte ITIL-Regelwerk**, muss das Ticket zuerst zugewiesen oder auf *In Bearbeitung* gesetzt werden. Administratoren können dieses Verhalten unter **Administration → Einstellungen → Ticket-Statusübergänge** (`/admin/settings?tab=transitions`) auf das flexible **Praxis-/KMU-Profil** umstellen. Prüfen Sie zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
+**Antwort:** Prüfe, ob du das Feld **Lösungstext (Resolution Summary)** (bei *Gelöst*/*Geschlossen*) bzw. einen **Rückfrage-Kommentar** (bei *Warten auf Kunde*) ausgefüllt hast. Befindet sich das Ticket noch im Status **Neu (`new`)** und dein System nutzt das **strikte ITIL-Regelwerk**, muss das Ticket zuerst zugewiesen oder auf *In Bearbeitung* gesetzt werden. Administratoren können dieses Verhalten unter **Administration → Einstellungen → Ticket-Statusübergänge** (`/admin/settings?tab=transitions`) auf das flexible **Praxis-/KMU-Profil** umstellen. Prüfe zudem, ob alle offenen Teilaufgaben (Subtasks) abgehakt sind.
 
 ### 11.2 Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?
 **Antwort:** Das Ticket befindet sich vermutlich im Status `pending_customer` (Warten auf Kundenrückmeldung) oder `pending_vendor` (Warten auf Drittanbieter). In diesen Status pausiert die SLA-Uhr automatisch.
 
 ### 11.3 Warum erscheint eine Warnung, dass ein Kollege das Ticket bearbeitet?
-**Antwort:** Dies ist die **Agent Collision Detection**. Sie verhindert, dass zwei Bearbeiter versehentlich gleichzeitig Änderungen speichern. Stimmen Sie sich kurz mit dem Kollegen ab.
+**Antwort:** Dies ist die **Agent Collision Detection**. Sie verhindert, dass zwei Bearbeiter versehentlich gleichzeitig Änderungen speichern. Stimme dich kurz mit dem Kollegen ab.
 
 ### 11.4 Warum sehe ich den Hinweis „Wartungsmodus aktiv (HTTP 503)“?
 **Antwort:** Das System führt aktuell planmäßige Wartungsarbeiten oder Datenbank-Updates durch. Sobald der Administrator die Wartung beendet hat, steht das System wieder uneingeschränkt zur Verfügung.
 
 ### 11.5 Wo finde ich meine bisher geschlossenen Tickets?
-**Antwort:** Gehen Sie auf **Tickets** (`/tickets`), öffnen Sie den Filter **Status** und wählen Sie *„Geschlossen“* oder *„Alle Status“* aus.
+**Antwort:** Gehe auf **Tickets** (`/tickets`), öffne den Filter **Status** und wähle *„Geschlossen“* oder *„Alle Status“* aus.

@@ -112,7 +112,7 @@ $csrfToken = \App\Core\Session::get('csrf_token', '');
                     Nachricht
                 </label>
                 <textarea name="auto_reply_body_template" id="auto_reply_body_template" class="form-control" rows="4" style="width: 100%;"
-                          placeholder="Guten Tag {requester_name}, vielen Dank für Ihre Nachricht. Ihr Anliegen wurde unter Ticket {ticket_number} erfasst..."><?= e($profile?->autoReplyBodyTemplate ?? '') ?></textarea>
+                          placeholder="Hallo {requester_name}, vielen Dank für deine Nachricht. Dein Anliegen wurde unter Ticket {ticket_number} erfasst..."><?= e($profile?->autoReplyBodyTemplate ?? '') ?></textarea>
                 <small class="text-muted">Platzhalter: <code>{ticket_number}</code>, <code>{subject}</code>, <code>{requester_name}</code>, <code>{service_center}</code></small>
             </div>
         </div>

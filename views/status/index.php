@@ -95,7 +95,7 @@
                             <div style="background:var(--bg-subtle, #f8fafc);padding:0.75rem 1rem;border-radius:6px;border:1px solid var(--border-color, #e2e8f0);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
                                 <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
                                     <strong>Betroffen von dieser Störung?</strong>
-                                    Registrieren Sie sich für automatische Updates bei Behebung.
+                                    Registriere dich für automatische Updates bei Behebung.
                                     <?php if ($broadcast->subscriberCount > 0): ?>
                                         <span class="text-mono">(<?= e($broadcast->subscriberCount) ?> Abonnent<?= $broadcast->subscriberCount > 1 ? 'en' : '' ?>)</span>
                                     <?php endif; ?>
@@ -104,7 +104,7 @@
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                     <input type="hidden" name="broadcast_id" value="<?= e($broadcast->id) ?>">
                                     <?php if (!$isLoggedIn): ?>
-                                        <input type="email" name="email" class="form-control form-control-sm" placeholder="Ihre E-Mail-Adresse..." required style="max-width:220px;">
+                                        <input type="email" name="email" class="form-control form-control-sm" placeholder="Deine E-Mail-Adresse..." required style="max-width:220px;">
                                     <?php endif; ?>
                                     <button type="submit" class="btn btn-primary btn-sm">
                                         <?= $isLoggedIn ? 'Ich bin auch betroffen' : 'Benachrichtigen' ?>

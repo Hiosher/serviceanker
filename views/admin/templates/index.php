@@ -179,7 +179,7 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
 
                                         <!-- Löschen -->
                                         <form method="post" action="/admin/templates/<?= e($t->id) ?>/delete" style="display:inline;"
-                                              data-confirm="Möchten Sie die Vorlage '<?= e(addslashes($t->name)) ?>' wirklich löschen?" data-confirm-title="Vorlage löschen">
+                                              data-confirm="Möchtest du die Vorlage '<?= e(addslashes($t->name)) ?>' wirklich löschen?" data-confirm-title="Vorlage löschen">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen"><?= svg_icon('trash') ?></button>
                                         </form>

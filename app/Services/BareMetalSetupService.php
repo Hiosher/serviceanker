@@ -33,7 +33,7 @@ final class BareMetalSetupService
         if (!$phpVersionOk) {
             $errors[] = "PHP Version {$phpVersion} ist nicht kompatibel. ServiceAnker benötigt mindestens PHP 8.2.0 (empfohlen: PHP 8.4 LTS).";
         } elseif (version_compare($phpVersion, '8.4.0', '<')) {
-            $warnings[] = "Sie verwenden PHP {$phpVersion}. Für maximale Sicherheit und Performance wird PHP 8.4 LTS empfohlen.";
+            $warnings[] = "Du verwendest PHP {$phpVersion}. Für maximale Sicherheit und Performance wird PHP 8.4 LTS empfohlen.";
         }
 
         $definitions = [

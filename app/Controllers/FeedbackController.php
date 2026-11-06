@@ -46,7 +46,7 @@ final readonly class FeedbackController
             View::render('feedback/invalid', [
                 'pageTitle' => 'Bereits bewertet – ServiceAnker',
                 'title'     => 'Bewertung bereits abgegeben',
-                'message'   => 'Sie haben dieses Ticket bereits bewertet. Vielen Dank für Ihre Rückmeldung!',
+                'message'   => 'Du hast dieses Ticket bereits bewertet. Vielen Dank für deine Rückmeldung!',
                 'feedback'  => $feedback,
             ], 'layouts/guest');
             return;
@@ -93,7 +93,7 @@ final readonly class FeedbackController
             $this->csatService->submitFeedback($dto, $this->clock->now());
 
             View::render('feedback/success', [
-                'pageTitle' => 'Vielen Dank für Ihre Bewertung! – ServiceAnker',
+                'pageTitle' => 'Vielen Dank für deine Bewertung! – ServiceAnker',
                 'rating'    => $rating,
             ], 'layouts/guest');
         } catch (ValidationException $e) {

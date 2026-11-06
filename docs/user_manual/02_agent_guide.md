@@ -55,23 +55,23 @@ In der Ticket-Übersicht (`/tickets`, `TicketController`) haben Bearbeiter stets
   * Ein 3,5px breiter Farbstreifen am linken Zeilenrand signalisiert sofort die Dringlichkeit (Rot = Frist überschritten / Notfall, Gelb/Orange = Warnung vor Fristablauf / Pausiert).
 * **Standardsortierung nach letzter Aktivität (`updated_at`):** Tickets mit kürzlichen Änderungen, neuen Kundenantworten oder internen Updates stehen automatisch ganz oben.
 * **Aktivitäts-Schnellfilter (Ansichts-Buttons mit Session-Persistence):**
-  * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn Sie ein Ticket öffnen, bearbeiten und über die Navigation oder Zurück-Funktion zur Liste zurückkehren.
-  * **Alle Tickets:** Gesamter Arbeitsvorrat Ihres Service-Centers (hebt die Ansichtsbeschränkung wieder auf).
+  * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn du ein Ticket öffnest, bearbeitest und über die Navigation oder Zurück-Funktion zur Liste zurückkehrst.
+  * **Alle Tickets:** Gesamter Arbeitsvorrat deines Service-Centers (hebt die Ansichtsbeschränkung wieder auf).
   * **Aktion erforderlich:** Hebt alle Tickets hervor, bei denen eine neue Kundenrückmeldung eingegangen ist oder ungelesene Änderungen vorliegen.
   * **Warten auf Rückmeldung:** Zeigt Tickets im Status *„Warten auf Kunde“* oder *„Warten auf Drittanbieter“*, bei denen der Ball noch beim Anfragenden liegt.
-  * **Ungelesen:** Filtert auf Vorgänge mit seit Ihrem letzten Aufruf ungesehenen Updates.
+  * **Ungelesen:** Filtert auf Vorgänge mit seit deinem letzten Aufruf ungesehenen Updates.
 * **Visuelle Antwort- & Ungelesen-Indikatoren:**
-  * **Blauer Punkt:** Kennzeichnet Tickets mit neuen, von Ihnen noch nicht geöffneten Aktivitäten.
+  * **Blauer Punkt:** Kennzeichnet Tickets mit neuen, von dir noch nicht geöffneten Aktivitäten.
   * **Badge `Kundenantwort`:** Signalisiert sofort, dass der Melder auf eine Rückfrage geantwortet hat – ideal, um aus mehreren pausierten Tickets sofort diejenigen mit neuem Klärungsstand zu erfassen.
   * **Badge `Warten auf Antwort`:** Signalisiert, dass das Ticket auf die Zuarbeit des Melders wartet.
-* **Erweiterte Filter:** Filtern Sie nach Status, Priorität (P1–P4), Service-Center, Typ sowie Sortierung nach Erstelldatum oder Priorität.
+* **Erweiterte Filter:** Filtere nach Status, Priorität (P1–P4), Service-Center, Typ sowie Sortierung nach Erstelldatum oder Priorität.
 
 ---
 
 ## 2. Ticket übernehmen & Zuweisung steuern
 
-* **Ticket übernehmen:** In der fixen Schnellaktions-Fußzeile am unteren Bildschirmrand genügt ein Klick auf **„Mir zuweisen“**. Das Ticket wird sofort atomar auf Ihr Benutzerkonto gebucht.
-* **Weiterleiten:** Wählen Sie in der Fußzeile unter *Zuweisung* den gewünschten Kollegen aus und klicken Sie auf **„Zuweisen“**.
+* **Ticket übernehmen:** In der fixen Schnellaktions-Fußzeile am unteren Bildschirmrand genügt ein Klick auf **„Mir zuweisen“**. Das Ticket wird sofort atomar auf dein Benutzerkonto gebucht.
+* **Weiterleiten:** Wähle in der Fußzeile unter *Zuweisung* den gewünschten Kollegen aus und klicke auf **„Zuweisen“**.
 * **Service-Center wechseln:** Über die Schaltfläche **„Center wechseln ▾“** in der Fußzeile öffnet sich das Transfer-Panel. Nach Auswahl des Ziel-Centers und Eingabe einer Begründung wird das Ticket an den zuständigen Fachbereich übergeben.
 
 ---
@@ -168,8 +168,8 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 ## 5. Netto-SLA-Fristen & automatisches Pausieren
 
 * Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
-* **Automatisches Pausieren:** Setzen Sie den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
-* **Wiederaufnahme:** Sobald der Kunde antwortet oder Sie den Status zurück auf `in_progress` setzen, läuft die SLA-Uhr weiter.
+* **Automatisches Pausieren:** Setzt du den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
+* **Wiederaufnahme:** Sobald der Kunde antwortet oder du den Status zurück auf `in_progress` setzt, läuft die SLA-Uhr weiter.
 * **Fristfreie Vorgänge (F-029):** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
 * **Optionale SLA-Reaktivierung bei Prioritätsänderung:** Bearbeiter mit der Berechtigung `sla.override` können bei einer manuellen Prioritätsanpassung über die Checkbox *„Fristen & SLA für dieses Ticket aktivieren“* dem Vorgang bei Bedarf ein reguläres SLA-Profil zuweisen.
 
@@ -177,9 +177,9 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 
 ## 6. Öffentliche Kommentare vs. Interne Notizen
 
-Beim Hinzufügen eines Kommentars können Sie den Sichtbarkeitsmodus wählen:
+Beim Hinzufügen eines Kommentars kannst du den Sichtbarkeitsmodus wählen:
 * **Öffentlicher Kommentar:** Für den Kunden im Portal sichtbar und wird per E-Mail an den Kunden versendet.
-* **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutzen Sie interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
+* **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutze interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
 
 ---
 
@@ -197,13 +197,13 @@ Für maximale Übersichtlichkeit in langen Kommunikationsverläufen ist der Tick
 ## 8. E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten
 
 Über den Tab **„E-Mail“** bzw. die Schnellaktionen im Ticketverlauf (`/tickets/{id}`):
-* **Allgemeine E-Mail verfassen:** Verfassen Sie E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
+* **Allgemeine E-Mail verfassen:** Verfasse E-Mails an den Melder oder externe Dienstleister über die autorisierte Absenderadresse des zuständigen Service-Centers.
 * **Auf eingegangene E-Mails antworten (Reply):**
-  * Klicken Sie bei einer eingegangenen E-Mail im Verlauf oder in der Ticket-Erstanfragebox auf **„Antworten“**.
+  * Klicke bei einer eingegangenen E-Mail im Verlauf oder in der Ticket-Erstanfragebox auf **„Antworten“**.
   * Das System wechselt automatisch zum E-Mail-Formular, wählt den korrekten Empfänger (Melder oder externer Dritter) aus, ergänzt den Betreff um `Re:` (unter Beibehaltung des Ticket-Tags z. B. `[INC#2026-10-27-0001]`) und zitiert den ursprünglichen E-Mail-Text sauber mit Absender- und Datumszeile.
-  * Der Cursor wird sofort am Textanfang positioniert, und die RFC-5322-Threading-Header (`In-Reply-To`, `References`) verknüpfen Ihre Antwort nahtlos im E-Mail-Programm des Empfängers.
+  * Der Cursor wird sofort am Textanfang positioniert, und die RFC-5322-Threading-Header (`In-Reply-To`, `References`) verknüpfen deine Antwort nahtlos im E-Mail-Programm des Empfängers.
 * **Eingegangene E-Mails weiterleiten (Forward):**
-  * Klicken Sie auf **„Weiterleiten“**, um eine E-Mail an Kollegen oder externe Partner (z. B. 2nd-Level-Support, Hersteller-Techniker) weiterzusenden.
+  * Klicke auf **„Weiterleiten“**, um eine E-Mail an Kollegen oder externe Partner (z. B. 2nd-Level-Support, Hersteller-Techniker) weiterzusenden.
   * Das System stellt den Empfängermodus auf *Externer Empfänger*, leert das Adressfeld zur Eingabe der Zieladresse, setzt das Betreff-Präfix `WG:` und fügt den vollständigen Weiterleitungs-Header ein.
 * **Kontext-Banner & Zurücksetzen:** Ein Hinweisbanner oberhalb des Formulars zeigt den aktiven Antwort- oder Weiterleitungs-Kontext an. Über *„Zurücksetzen“* kann das Formular jederzeit wieder in den Standardmodus zurückgeführt werden.
 * **Absender-Zuordnung im Verlauf:** Antworten vom Melder erscheinen unter dessen Namen mit dem Badge `Melder`. Weicht die eingehende E-Mail-Adresse vom Melder ab (z. B. Antwort eines externen Dritten oder Herstellers), wird der Verlaufseintrag automatisch mit dem Absendernamen der E-Mail (bzw. der E-Mail-Adresse) und dem Badge `Extern` gekennzeichnet. Ausgehende Antworten und Weiterleitungen werden im Verlauf explizit als `[E-Mail-Antwort an ...]` bzw. `[E-Mail-Weiterleitung an ...]` protokolliert.
@@ -221,7 +221,7 @@ Dies verhindert, dass Agenten versehentlich an derselben Störung arbeiten oder 
 ## 10. Teilaufgaben (Subtasks) abhaken & verwalten
 
 Für komplexe Tickets können strukturierte Teilaufgaben hinterlegt sein:
-* Haken Sie erledigte Schritte per Checkbox ab.
+* Hake erledigte Schritte per Checkbox ab.
 * Das Ticket kann erst gelöst werden, wenn alle obligatorischen Subtasks abgeschlossen sind.
 
 ---
@@ -229,8 +229,8 @@ Für komplexe Tickets können strukturierte Teilaufgaben hinterlegt sein:
 ## 11. Master-/Child-Tickets & Workarounds verknüpfen
 
 Bei Großstörungen (z. B. Ausfall des Firmennetzwerks mit 50 gleichartigen Kunden-Tickets):
-1. Bestimmen Sie das primäre Ticket als **Master-Ticket**.
-2. Verknüpfen Sie die übrigen Tickets als **Child-Tickets**.
+1. Bestimme das primäre Ticket als **Master-Ticket**.
+2. Verknüpfe die übrigen Tickets als **Child-Tickets**.
 3. **Lösungsvererbung:** Wird das Master-Ticket gelöst, werden alle verknüpften Child-Tickets automatisch mit demselben Lösungstext geschlossen.
 4. **Workarounds:** Existiert ein temporärer Workaround, kann dieser mit einem Klick auf alle verknüpften Vorfälle angewendet werden.
 
@@ -239,8 +239,8 @@ Bei Großstörungen (z. B. Ausfall des Firmennetzwerks mit 50 gleichartigen Kund
 ## 12. Tickets zwischen Service-Centern übergeben (Transfer)
 
 Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Management):
-* Nutzen Sie die Funktion **„In anderes Service-Center übergeben“**.
-* Wählen Sie das Ziel-Center und tragen Sie eine Übergabebegründung ein. Das Ticket wird umgebucht und im Audit-Log dokumentiert.
+* Nutze die Funktion **„In anderes Service-Center übergeben“**.
+* Wähle das Ziel-Center und trage eine Übergabebegründung ein. Das Ticket wird umgebucht und im Audit-Log dokumentiert.
 
 ---
 
@@ -258,8 +258,8 @@ Ist das Modul **Textbausteine & Aktions-Makros** aktiviert, stehen Bearbeitern i
 
 ## 14. Wissensartikel & Known Errors verfassen
 
-Haben Sie eine wiederkehrende Lösung erarbeitet:
-* Klicken Sie im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
+Hast du eine wiederkehrende Lösung erarbeitet:
+* Klicke im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
 * Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/kb`.
 
 ---
@@ -273,20 +273,20 @@ ServiceAnker stellt Bearbeitern spezialisierte KI-Assistenten zur Verfügung (Fe
 > Ist für ein Service-Center die Option *„KI-Unterstützung aktivieren“* durch den Administrator deaktiviert (z. B. in sensiblen Bereichen wie HR oder Legal), werden für dessen Tickets automatisch alle KI-Funktionen ausgeblendet.
 
 * **15.1 Intelligente 3-Punkte-Ticketzusammenfassung (`ticket_summary`):**
-  * Oberhalb des Ticketverlaufs finden Sie die Karte **„KI-Zusammenfassung“**.
+  * Oberhalb des Ticketverlaufs findest du die Karte **„KI-Zusammenfassung“**.
   * Ein Klick auf **„Zusammenfassen“** generiert eine prägnante 3-Punkte-Übersicht (1. Kernproblem/Anliegen, 2. Bisheriger Stand/Maßnahmen, 3. Nächster offener Schritt).
   * Die Zusammenfassung wird am Ticket zwischengespeichert (Caching). Gehen nach der Generierung neue Nachrichten oder Kommentare ein, signalisiert ein Badge *„Veraltet“*, dass die Übersicht per Klick aktualisiert werden kann.
 
 * **15.2 Formulierungshilfe & Antwortvorschläge (`ticket_reply`):**
-  * Im Tab **„E-Mail“** steht Ihnen die Leiste **„KI-Formulierungshilfe“** mit Intent-Vorlagen zur Verfügung:
+  * Im Tab **„E-Mail“** steht dir die Leiste **„KI-Formulierungshilfe“** mit Intent-Vorlagen zur Verfügung:
     * *Lösung erläutern* (erklärt die Behebung verständlich für den Melder)
     * *Rückfrage stellen* (formuliert gezielte, höfliche Fragen zu fehlenden Informationen)
     * *Zwischenstand melden* (informiert sachlich über die laufende Analyse)
-  * Nach Klick auf eine Vorlage wird der Entwurf direkt in das Nachrichtenfeld übertragen. Sie können den Text vor dem Absenden beliebig anpassen oder verfeinern.
+  * Nach Klick auf eine Vorlage wird der Entwurf direkt in das Nachrichtenfeld übertragen. Du kannst den Text vor dem Absenden beliebig anpassen oder verfeinern.
   * Beim Versenden wird im Audit-Trail vermerkt, dass die Antwort KI-gestützt verfasst wurde (`ai_assisted: true`).
 
 * **15.3 Triage- & Klassifikationsempfehlungen (`ticket_triage`):**
-  * In der rechten Seitenleiste unter **„Klassifizierung“** können Sie über **„KI-Vorschlag laden“** eine Analyse des Tickets anfordern.
+  * In der rechten Seitenleiste unter **„Klassifizierung“** kannst du über **„KI-Vorschlag laden“** eine Analyse des Tickets anfordern.
   * Die KI analysiert Titel, Erstanfrage und Service-Center und empfiehlt Vorgangstyp, Priorität, Kategorie und Begründung.
   * Über **„1-Klick Anwenden“** werden die vorgeschlagenen Werte direkt übernommen.
 
@@ -308,5 +308,5 @@ ServiceAnker stellt Bearbeitern spezialisierte KI-Assistenten zur Verfügung (Fe
 **Antwort:** Das Ticket befindet sich im Status `pending_customer` oder `pending_vendor` (Netto-SLA pausiert) oder das Ticket basiert auf einer fristfreien Vorlage (`is_sla_exempt`).
 
 ### Warum erscheint eine Kollisionswarnung?
-**Antwort:** Ein Kollege betrachtet oder bearbeitet das Ticket zeitgleich. Stimmen Sie sich ab, um Überschreiben zu verhindern.
+**Antwort:** Ein Kollege betrachtet oder bearbeitet das Ticket zeitgleich. Stimme dich ab, um Überschreiben zu verhindern.
 

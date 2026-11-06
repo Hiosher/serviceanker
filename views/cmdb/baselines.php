@@ -155,7 +155,7 @@
 
                     <div class="form-group mb-md">
                         <label class="required">Einzuschließende Configuration Items (Schnappschuss)</label>
-                        <p class="text-xs text-muted mb-xs">Wählen Sie alle Komponenten aus, deren Ist-Stand in diese Baseline eingefroren werden soll.</p>
+                        <p class="text-xs text-muted mb-xs">Wähle alle Komponenten aus, deren Ist-Stand in diese Baseline eingefroren werden soll.</p>
                         <div class="border rounded p-sm" style="max-height: 220px; overflow-y: auto;">
                             <?php foreach ($services as $c): ?>
                                 <label class="d-flex align-items-center gap-2 mb-xs text-sm">

@@ -111,7 +111,7 @@ final readonly class KnowledgeBaseController
             return;
         }
 
-        Session::flash('success', 'Vielen Dank für Ihre Rückmeldung!');
+        Session::flash('success', 'Vielen Dank für deine Rückmeldung!');
         Response::redirect("/kb/{$id}");
     }
 

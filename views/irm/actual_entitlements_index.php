@@ -39,7 +39,7 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
             <?= svg_icon('upload') ?> Neuen Zielsystem-Ist-Stand importieren
         </h2>
         <p class="text-muted" style="margin: 0; font-size: 0.82rem;">
-            Laden Sie eine CSV-Exportdatei aus der Zielanwendung (z. B. SAP, Active Directory, Jira, Salesforce) hoch.
+            Lade eine CSV-Exportdatei aus der Zielanwendung (z. B. SAP, Active Directory, Jira, Salesforce) hoch.
         </p>
     </div>
     <div style="padding: 1.25rem;">
@@ -133,7 +133,7 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                 <?php if (empty($snapshots)): ?>
                     <tr>
                         <td colspan="9" class="text-center text-muted" style="padding: 2rem;">
-                            Noch keine Zielsystem-Snapshots vorhanden. Laden Sie oben eine CSV-Datei hoch, um einen Stichtags-Stand zu erfassen.
+                            Noch keine Zielsystem-Snapshots vorhanden. Lade oben eine CSV-Datei hoch, um einen Stichtags-Stand zu erfassen.
                         </td>
                     </tr>
                 <?php else: ?>

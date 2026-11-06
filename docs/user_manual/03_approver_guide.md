@@ -39,10 +39,10 @@ ServiceAnker implementiert strenge ITIL- und Compliance-Vorgaben nach dem **Vier
 
 ## 2. Genehmigung von Serviceanfragen & Bestellungen
 
-Als Vorgesetzter oder Kostenstellenverantwortlicher werden Ihnen Anträge vorgelegt, sobald ein Mitarbeiter eine kostenpflichtige oder genehmigungspflichtige Leistung anfordert (z. B. neues Smartphone, Software-Lizenz, Hardware-Erweiterung).
+Als Vorgesetzter oder Kostenstellenverantwortlicher werden dir Anträge vorgelegt, sobald ein Mitarbeiter eine kostenpflichtige oder genehmigungspflichtige Leistung anfordert (z. B. neues Smartphone, Software-Lizenz, Hardware-Erweiterung).
 
 ### 2.1 E-Mail-Benachrichtigung mit Direktlink
-* Bei Eingang eines Antrags erhalten Sie automatisch eine formatierte E-Mail-Benachrichtigung.
+* Bei Eingang eines Antrags erhältst du automatisch eine formatierte E-Mail-Benachrichtigung.
 * Die E-Mail enthält:
   * Name und Abteilung des Antragstellers
   * Bezeichnung der Leistung und geschätzte Kosten
@@ -50,13 +50,13 @@ Als Vorgesetzter oder Kostenstellenverantwortlicher werden Ihnen Anträge vorgel
   * Einen sicheren Direktlink zum Vorgang im Portal.
 
 ### 2.2 Entscheidung im Web-Portal
-1. Öffnen Sie das Ticket (`/tickets/{id}`) oder wechseln Sie in die Auftragsübersicht (`/orders`).
+1. Öffne das Ticket (`/tickets/{id}`) oder wechsle in die Auftragsübersicht (`/orders`).
 2. Im oberen Bereich der Detailansicht wird der **Genehmigungs-Kasten (Approval Banner)** eingeblendet.
-3. Prüfen Sie die Angaben (Kostenstelle, Bedarf, Spezifikation).
-4. Klicken Sie auf **„Freigeben (Approve)“**. Der Status wechselt sofort auf genehmigt, und das Support-Team kann mit der Bereitstellung beginnen.
+3. Prüfe die Angaben (Kostenstelle, Bedarf, Spezifikation).
+4. Klicke auf **„Freigeben (Approve)“**. Der Status wechselt sofort auf genehmigt, und das Support-Team kann mit der Bereitstellung beginnen.
 
 ### 2.3 Ablehnung mit Begründungspflicht
-* Sollte der Antrag unberechtigt sein oder das Budget überschreiten, klicken Sie auf **„Ablehnen (Reject)“**.
+* Sollte der Antrag unberechtigt sein oder das Budget überschreiten, klicke auf **„Ablehnen (Reject)“**.
 * **Begründungspflicht:** Das System verlangt zwingend die Eingabe eines Ablehnungsgrundes.
 * Der Melder erhält automatisch eine Benachrichtigung mit Ihrer Begründung, und das Ticket wird geschlossen oder storniert.
 
@@ -75,13 +75,13 @@ Vor der Freigabe eines Normal-Changes prüfen Mitglieder folgende Kernfragen:
 * **Testnachweis:** Wurde die Änderung in einer Test- oder Staging-Umgebung erfolgreich verifiziert?
 
 ### 3.2 Voting & Entscheidungsprozess
-1. Öffnen Sie den Bereich **Changes** (`/changes`).
-2. Wählen Sie den Filter **„Wartet auf CAB-Freigabe“** und öffnen Sie den betreffenden Change Request (`/changes/{id}`).
-3. Im Genehmigungsbereich hinterlassen Sie Ihr Votum (*Freigabe* oder *Ablehnung*) sowie optionale Auflagen oder Bedingungen.
+1. Öffne den Bereich **Changes** (`/changes`).
+2. Wähle den Filter **„Wartet auf CAB-Freigabe“** und öffne den betreffenden Change Request (`/changes/{id}`).
+3. Im Genehmigungsbereich hinterlässt du dein Votum (*Freigabe* oder *Ablehnung*) sowie optionale Auflagen oder Bedingungen.
 4. Nach Erreichen des geforderten CAB-Quorums wechselt der Change automatisch in den Status *Genehmigt / Bereit zur Implementierung*.
 
 ### 3.3 Kollisionsprüfung im Change-Kalender
-* Wechseln Sie in den **Change-Kalender** (`/changes/calendar`), um zeitliche Überschneidungen mit anderen Infrastrukturarbeiten zu erkennen.
+* Wechsle in den **Change-Kalender** (`/changes/calendar`), um zeitliche Überschneidungen mit anderen Infrastrukturarbeiten zu erkennen.
 * Parallele Änderungen an denselben Netz- oder Serversegmenten (Freeze-Phasen) werden im Kalender visuell hervorgehoben.
 
 ---
@@ -95,7 +95,7 @@ Führungskräfte und IT-Auditoren sind verpflichtet, in periodischen Abständen 
 * **Soll-Ist-Abgleich:** Das System vergleicht die im Berechtigungskonzept hinterlegten Soll-Rechte mit tatsächlichen Snapshots aus den Zielsystemen (z. B. Active Directory oder SAP).
 
 ### 4.2 Strukturierte Kampagnenansicht
-1. Öffnen Sie **IRM → Rezertifizierung** (`/irm/certifications`) und wählen Sie Ihre aktive Kampagne.
+1. Öffne **IRM → Rezertifizierung** (`/irm/certifications`) und wähle deine aktive Kampagne.
 2. Die Berechtigungen sind übersichtlich gegliedert:
    * **Sonder- & Adminberechtigungen:** Privilegierte Zugriffe mit erhöhter Prüfpflicht.
    * **Standardrechte:** Rollenbasierte Grundberechtigungen.
@@ -103,7 +103,7 @@ Führungskräfte und IT-Auditoren sind verpflichtet, in periodischen Abständen 
    * **Verwaiste Konten (Orphans):** Konten ohne aktiven Mitarbeiterbezug.
 
 ### 4.3 Entscheidungsfindung (Single-Action)
-Pro Eintrag treffen Sie eine eindeutige Entscheidung:
+Pro Eintrag triffst du eine eindeutige Entscheidung:
 * **„Bestätigen“:** Das Recht ist fachlich legitimiert und wird für den nächsten Prüfzeitraum verlängert.
 * **„Entziehen“ bzw. „Bereinigen / Löschen“:** Das Recht wird zur sofortigen Deprovisionierung vorgemerkt. Es wird automatisch eine Bereinigungsaufgabe für den IT-Betrieb erstellt.
 * **„Legitimieren“:** Bei unberechtigtem Wildwuchs kann das Recht unter Angabe einer Begründung und Frist nachträglich als begründete Ausnahme bewilligt werden.
@@ -120,11 +120,11 @@ Pro Eintrag treffen Sie eine eindeutige Entscheidung:
 
 ## 5. Persönliche Stellvertreter-Regelung (Urlaub & Abwesenheiten)
 
-Damit Freigaben während Ihres Urlaubs oder bei Krankheit nicht liegenbleiben:
-1. Öffnen Sie Ihr **Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`).
-2. Klicken Sie auf **„Stellvertreter hinzufügen“**.
-3. Wählen Sie die vertretende Person und tragen Sie Start- und Enddatum ein.
-4. Während dieser Zeitspanne kann Ihre Vertretung alle an Sie gerichteten Genehmigungen gleichberechtigt freigeben oder ablehnen. Im Audit-Trail wird vermerkt: *„Freigegeben durch Max Mustermann i.V. für Erika Musterfrau“*.
+Damit Freigaben während deines Urlaubs oder bei Krankheit nicht liegenbleiben:
+1. Öffne dein **Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`).
+2. Klicke auf **„Stellvertreter hinzufügen“**.
+3. Wähle die vertretende Person und trage Start- und Enddatum ein.
+4. Während dieser Zeitspanne kann deine Vertretung alle an dich gerichteten Genehmigungen gleichberechtigt freigeben oder ablehnen. Im Audit-Trail wird vermerkt: *„Freigegeben durch Max Mustermann i.V. für Erika Musterfrau“*.
 
 ---
 
@@ -134,5 +134,5 @@ Damit Freigaben während Ihres Urlaubs oder bei Krankheit nicht liegenbleiben:
 **Antwort:** Eine Ablehnung ist aus Compliance-Gründen sofort wirksam und schließt den Freigabevorgang ab. Der Melder muss die Anfrage neu einreichen, oder der Administrator kann bei Tickets im Bedarfsfall den Status manuell korrigieren.
 
 ### Kann ich Genehmigungen per Smartphone durchführen?
-**Antwort:** Ja, die ServiceAnker-Oberfläche ist voll responsiv gestaltet. Sie können über den Link in der E-Mail auf Ihrem Mobilgerät direkt entscheiden.
+**Antwort:** Ja, die ServiceAnker-Oberfläche ist voll responsiv gestaltet. Du kannst über den Link in der E-Mail auf deinem Mobilgerät direkt entscheiden.
 

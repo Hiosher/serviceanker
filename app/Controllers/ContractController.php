@@ -268,7 +268,7 @@ final readonly class ContractController
         $ciItemId = (int) $request->input('ci_item_id', 0);
 
         if ($ciItemId <= 0) {
-            Session::flash('error', 'Bitte wählen Sie ein gültiges CI aus.');
+            Session::flash('error', 'Bitte wähle ein gültiges CI aus.');
             Response::redirect('/contracts/' . $contractId);
             return;
         }

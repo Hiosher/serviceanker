@@ -145,7 +145,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                     <?php if ($u->isActive && !$u->isManagedExternally()): ?>
                                         <form method="post" action="/admin/users/<?= e($u->id) ?>/send-password-reset" style="display: inline-block;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline" title="Kennwortreset per Mail anstoßen" data-confirm="Möchten Sie wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($u->email)) ?> senden?" data-confirm-title="Kennwortreset anfordern" data-confirm-type="primary" data-confirm-btn="E-Mail senden">
+                                            <button type="submit" class="btn btn-sm btn-outline" title="Kennwortreset per Mail anstoßen" data-confirm="Möchtest du wirklich eine Kennwort-Reset-E-Mail an <?= e(addslashes($u->email)) ?> senden?" data-confirm-title="Kennwortreset anfordern" data-confirm-type="primary" data-confirm-btn="E-Mail senden">
                                                 <?= svg_icon('key') ?> Reset-Mail
                                             </button>
                                         </form>
@@ -153,7 +153,7 @@ $canManageUsers = \App\Core\Session::hasPermission('user.manage')
                                     <?php if ($u->totpEnabled && \App\Core\Session::hasPermission('auth_security.manage')): ?>
                                         <form method="post" action="/admin/users/<?= e($u->id) ?>/reset-mfa" style="display: inline-block;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline text-warning" title="MFA zurücksetzen" data-confirm="Möchten Sie die Zwei-Faktor-Authentifizierung für <?= e(addslashes($u->username)) ?> wirklich zurücksetzen?" data-confirm-title="MFA zurücksetzen" data-confirm-type="warning" data-confirm-btn="MFA zurücksetzen">
+                                            <button type="submit" class="btn btn-sm btn-outline text-warning" title="MFA zurücksetzen" data-confirm="Möchtest du die Zwei-Faktor-Authentifizierung für <?= e(addslashes($u->username)) ?> wirklich zurücksetzen?" data-confirm-title="MFA zurücksetzen" data-confirm-type="warning" data-confirm-btn="MFA zurücksetzen">
                                                 <?= svg_icon('shield') ?> MFA-Reset
                                             </button>
                                         </form>
@@ -283,7 +283,7 @@ function openDeactivateModal(userId, userName) {
     const nameEl = document.getElementById('deactivateUserName');
 
     form.action = '/admin/users/' + encodeURIComponent(userId) + '/toggle-active';
-    nameEl.textContent = 'Möchten Sie das Konto von "' + userName + '" wirklich deaktivieren?';
+    nameEl.textContent = 'Möchtest du das Konto von "' + userName + '" wirklich deaktivieren?';
 
     if (typeof dialog.showModal === 'function') {
         dialog.showModal();

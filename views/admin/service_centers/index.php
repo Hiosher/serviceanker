@@ -152,7 +152,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                                                 </button>
                                             <?php else: ?>
                                                 <form method="post" action="/admin/service-centers/<?= e($c->id) ?>/reactivate" style="display:inline;"
-                                                      data-confirm="Möchten Sie das Service-Center '<?= e(addslashes($c->name)) ?>' wirklich wieder in Betrieb nehmen?" data-confirm-title="Service-Center reaktivieren" data-confirm-type="primary" data-confirm-btn="Reaktivieren">
+                                                      data-confirm="Möchtest du das Service-Center '<?= e(addslashes($c->name)) ?>' wirklich wieder in Betrieb nehmen?" data-confirm-title="Service-Center reaktivieren" data-confirm-type="primary" data-confirm-btn="Reaktivieren">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline text-success"
                                                             title="Wieder in Betrieb nehmen (Reaktivieren)">
@@ -498,7 +498,7 @@ $canManage = \App\Core\Session::hasPermission('service_center.manage')
                             <?= svg_icon('warning') ?> Achtung: <?= e($c->openTicketCount) ?> offene(s) Ticket(s) vorhanden!
                         </div>
                         <div class="text-danger" style="font-size:0.85rem;margin-bottom:0.75rem;">
-                            Bitte wählen Sie ein aktives Ziel-Service-Center aus, auf das alle noch offenen Tickets und Service-Katalog-Vorlagen automatisch übertragen werden sollen.
+                            Bitte wähle ein aktives Ziel-Service-Center aus, auf das alle noch offenen Tickets und Service-Katalog-Vorlagen automatisch übertragen werden sollen.
                         </div>
 
                         <div class="form-group" style="margin:0;">

@@ -9,7 +9,7 @@
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <div>
             <h2>Benachrichtigungs-Präferenzen</h2>
-            <p class="text-muted">Steuern Sie modular, zu welchen Ereignissen Sie E-Mail-Benachrichtigungen erhalten.</p>
+            <p class="text-muted">Steuere modular, zu welchen Ereignissen du E-Mail-Benachrichtigungen erhältst.</p>
         </div>
         <div>
             <a href="/profile" class="btn btn-secondary">
@@ -24,7 +24,7 @@
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
                 <div>
                     <h3 style="margin: 0; font-size: 1.05rem;">Schnell-Voreinstellungen (Presets)</h3>
-                    <p class="text-muted" style="margin: 0.25rem 0 0; font-size: 0.85rem;">Wählen Sie eine erprobte Konfiguration oder passen Sie die Schalter individuell an.</p>
+                    <p class="text-muted" style="margin: 0.25rem 0 0; font-size: 0.85rem;">Wähle eine erprobte Konfiguration oder passe die Schalter individuell an.</p>
                 </div>
                 <div>
                     <span class="badge" style="background: #e0e7ff; color: #3730a3; font-size: 0.85rem; padding: 0.35rem 0.65rem;">

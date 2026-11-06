@@ -65,11 +65,11 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $subject = sprintf('[%s] Zuweisung an Sie: %s', $ticket->ticketNumber, $ticket->title);
+        $subject = sprintf('[%s] Zuweisung an dich: %s', $ticket->ticketNumber, $ticket->title);
         $body    = implode("\n", [
             "Hallo {$agent->fullName()},",
             "",
-            "Ihnen wurde ein Vorgang zur Bearbeitung zugewiesen:",
+            "Dir wurde ein Vorgang zur Bearbeitung zugewiesen:",
             "",
             "Ticket-Nummer: {$ticket->ticketNumber}",
             "Betreff:       {$ticket->title}",
@@ -78,7 +78,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             "Status:        {$ticket->status->label()}",
             "Kategorie:     {$ticket->category}",
             "",
-            "Bitte öffnen Sie ServiceAnker, um den Vorgang zu bearbeiten.",
+            "Bitte öffne ServiceAnker, um den Vorgang zu bearbeiten.",
             "",
             "-- ",
             "ServiceAnker IT Service Desk",
@@ -116,7 +116,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         $body    = implode("\n", [
             "Hallo {$requester->fullName()},",
             "",
-            "vielen Dank für Ihre Meldung. Ihr Vorgang wurde im ServiceAnker ITSM-System registriert:",
+            "vielen Dank für deine Meldung. Dein Vorgang wurde im ServiceAnker ITSM-System registriert:",
             "",
             "Ticket-Nummer: {$ticket->ticketNumber}",
             "Prozesstyp:    {$ticket->type->label()}",
@@ -124,7 +124,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             "Priorität:     {$ticket->priority->label()}",
             "Status:        {$ticket->status->label()}",
             "",
-            "Sie können auf diese E-Mail antworten (bitte das Tag [{$ticket->ticketNumber}] im Betreff belassen),",
+            "Du kannst auf diese E-Mail antworten (bitte das Tag [{$ticket->ticketNumber}] im Betreff belassen),",
             "um weitere Informationen direkt zum Vorgang hinzuzufügen.",
             "",
             "-- ",
@@ -168,14 +168,14 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         $lines = [
             "Hallo {$requester->fullName()},",
             "",
-            "der Status Ihres Tickets {$ticket->ticketNumber} hat sich geändert:",
+            "der Status deines Tickets {$ticket->ticketNumber} hat sich geändert:",
             "",
             "Vorheriger Status: {$event->previousStatus->label()}",
             "Neuer Status:      {$event->newStatus->label()}",
         ];
 
         if ($event->newStatus->pausesSla()) {
-            $lines[] = "SLA-Hinweis:       ⏸ Die SLA-Bearbeitungszeit pausiert, bis Ihre Rückmeldung vorliegt.";
+            $lines[] = "SLA-Hinweis:       ⏸ Die SLA-Bearbeitungszeit pausiert, bis deine Rückmeldung vorliegt.";
         }
 
         if ($event->comment !== null && trim($event->comment) !== '') {
@@ -229,7 +229,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         $lines = [
             "Hallo Team {$targetCenter->name},",
             "",
-            "an Ihr Service-Center wurde ein Ticket aus dem Service-Center '{$sourceCenter->name}' übertragen:",
+            "an dein Service-Center wurde ein Ticket aus dem Service-Center '{$sourceCenter->name}' übertragen:",
             "",
             "Ticket-Nummer: {$ticket->ticketNumber}",
             "Betreff:       {$ticket->title}",
@@ -237,7 +237,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             "Aktueller Status: {$ticket->status->label()}",
             "Übergabenotiz: {$event->transferReason}",
             "",
-            "Bitte prüfen Sie den Vorgang in Ihrer Queue.",
+            "Bitte prüfe den Vorgang in deiner Queue.",
             "",
             "-- ",
             "ServiceAnker ITSM & Enterprise Service Management",

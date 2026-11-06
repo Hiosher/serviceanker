@@ -1062,7 +1062,7 @@ final readonly class TicketController
 
         $numOrId = trim((string) $request->input('problem_number', ''));
         if ($numOrId === '') {
-            Session::flash('error', 'Bitte geben Sie eine Problem-Nummer oder ID an.');
+            Session::flash('error', 'Bitte gib eine Problem-Nummer oder ID an.');
             Response::redirect('/tickets/' . $ticketId);
         }
 

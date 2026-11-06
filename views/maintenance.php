@@ -32,6 +32,6 @@ header('Retry-After: 300');
     </div>
 
     <div style="margin-top:1.5rem;font-size:0.8rem;color:var(--text-muted);">
-        Voraussichtliche Dauer: wenige Minuten. Vielen Dank für Ihre Geduld!
+        Voraussichtliche Dauer: wenige Minuten. Vielen Dank für deine Geduld!
     </div>
 </div>

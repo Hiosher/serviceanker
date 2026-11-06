@@ -20,7 +20,7 @@
 
         <p style="color: var(--text-muted, #64748b); font-size: 0.925rem; line-height: 1.5; margin-bottom: 2rem;">
             <?= e($module->description()) ?><br>
-            Wenn Sie Zugriff auf diese Funktion benötigen, wenden Sie sich bitte an Ihren zuständigen Systemadministrator.
+            Wenn du Zugriff auf diese Funktion benötigst, wende dich bitte an deinen zuständigen Systemadministrator.
         </p>
 
         <?php if ($isAdmin): ?>
@@ -29,7 +29,7 @@
                     Hinweis für Administratoren
                 </div>
                 <div style="font-size: 0.85rem; color: var(--text-muted, #64748b);">
-                    Sie können dieses Modul in den Systemeinstellungen unter <strong>Module &amp; Funktionen</strong> aktivieren. Die Aktivierung unterliegt dem technischen Vier-Augen-Prinzip.
+                    Du kannst dieses Modul in den Systemeinstellungen unter <strong>Module &amp; Funktionen</strong> aktivieren. Die Aktivierung unterliegt dem technischen Vier-Augen-Prinzip.
                 </div>
                 <div style="margin-top: 0.75rem;">
                     <a href="/admin/settings?tab=modules" class="btn btn-secondary btn-sm">

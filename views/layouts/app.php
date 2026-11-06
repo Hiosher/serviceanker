@@ -158,7 +158,7 @@ if ($userId > 0) {
             </div>
             <div class="spotlight-body" id="global-search-results">
                 <div class="spotlight-hint">
-                    Geben Sie mindestens 2 Zeichen ein, um Tickets, Assets, Wissen und Kontakte zu durchsuchen.
+                    Gib mindestens 2 Zeichen ein, um Tickets, Assets, Wissen und Kontakte zu durchsuchen.
                 </div>
             </div>
             <div class="spotlight-footer">

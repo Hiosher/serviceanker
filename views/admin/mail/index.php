@@ -142,7 +142,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
                     <p class="text-muted" style="font-size:0.88rem;margin-bottom:1.5rem;">
                         <strong><?= count($accounts) ?> Postfächer</strong> konfiguriert (Microsoft Graph &amp; IMAP/SMTP).
-                        Steuern Sie den periodischen Abruf sowie die Ausgehend-Berechtigung.
+                        Steuere den periodischen Abruf sowie die Ausgehend-Berechtigung.
                     </p>
                 </div>
                 <?php if ($canViewAccounts): ?>
@@ -176,7 +176,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         <h3 style="margin:0;font-size:1.15rem;">Warteschlange &amp; Ingest</h3>
                     </div>
                     <p class="text-muted" style="font-size:0.88rem;margin-bottom:1.5rem;">
-                        Überwachen Sie asynchrone Versandversuche und eingehende E-Mails. Status:
+                        Überwache asynchrone Versandversuche und eingehende E-Mails. Status:
                         <strong><?= $stats->failedCount > 0 ? e($stats->failedCount) . ' fehlerhafte E-Mails' : 'Reibungsloser Versand' ?></strong>.
                     </p>
                 </div>
@@ -342,7 +342,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                             <a href="/admin/mail-accounts/<?= $acc->id ?>/edit" class="btn btn-sm btn-outline" title="Bearbeiten">
                                                 <?= svg_icon('edit') ?>
                                             </a>
-                                            <form action="/admin/mail-accounts/<?= $acc->id ?>/delete" method="POST" style="display:inline;" data-confirm="Möchten Sie das Postfach '<?= e(addslashes($acc->name)) ?>' wirklich löschen?" data-confirm-title="Postfach löschen">
+                                            <form action="/admin/mail-accounts/<?= $acc->id ?>/delete" method="POST" style="display:inline;" data-confirm="Möchtest du das Postfach '<?= e(addslashes($acc->name)) ?>' wirklich löschen?" data-confirm-title="Postfach löschen">
                                                 <?= \App\Core\Csrf::tokenField() ?>
                                                 <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen">
                                                     <?= svg_icon('trash') ?>
@@ -1163,8 +1163,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnBatchRetry) {
         btnBatchRetry.addEventListener('click', async function() {
             const ok = window.ServiceAnker?.confirm
-                ? await window.ServiceAnker.confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' })
-                : confirm('Möchten Sie alle derzeit fehlgeschlagenen E-Mails erneut einreihen?');
+                ? await window.ServiceAnker.confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' })
+                : confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?');
             if (!ok) return;
             this.disabled = true;
 

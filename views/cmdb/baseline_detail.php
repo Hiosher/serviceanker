@@ -19,7 +19,7 @@
             <a href="/cmdb/baselines" class="btn btn-outline btn-sm">&larr; Zurück zu Baselines</a>
             <a href="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="btn btn-primary btn-sm">Live-Diff berechnen</a>
             <?php if ($baseline->status === \App\Enums\CiBaselineStatus::DRAFT && (\App\Core\Session::hasPermission('cmdb.baseline_manage') || \App\Core\Session::hasPermission('cmdb.manage'))): ?>
-                <form method="post" action="/cmdb/baselines/<?= (int) $baseline->id ?>/approve" onsubmit="return confirm('Möchten Sie diese Baseline freigeben? Eine bestehende aktive Baseline für diesen Service wird automatisch abgelöst.');" style="display:inline;">
+                <form method="post" action="/cmdb/baselines/<?= (int) $baseline->id ?>/approve" onsubmit="return confirm('Möchtest du diese Baseline freigeben? Eine bestehende aktive Baseline für diesen Service wird automatisch abgelöst.');" style="display:inline;">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <button type="submit" class="btn btn-success btn-sm">Freigeben & Aktivieren</button>
                 </form>

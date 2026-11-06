@@ -203,7 +203,7 @@ final readonly class TicketService
         }
 
         if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
-            throw new AuthorizationException('Sie sind nur berechtigt, Ihre eigenen gemeldeten Tickets einzusehen.');
+            throw new AuthorizationException('Du bist nur berechtigt, deine eigenen gemeldeten Tickets einzusehen.');
         }
 
         // Vertraulichkeitssperre für Service-Center prüfen (z.B. HR-Tickets)
@@ -221,7 +221,7 @@ final readonly class TicketService
                     }
                 }
                 if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $viewerUserId)) {
-                    throw new AuthorizationException('Sie besitzen keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
+                    throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
                 }
             }
         }
@@ -541,7 +541,7 @@ final readonly class TicketService
         $ticket = $this->requireTicketById($dto->ticketId);
 
         if (!$dto->actorRole->isStaff() && $ticket->requesterId !== $dto->actorUserId) {
-            throw new AuthorizationException('Sie sind nicht berechtigt, den Status dieses Tickets zu ändern.');
+            throw new AuthorizationException('Du bist nicht berechtigt, den Status dieses Tickets zu ändern.');
         }
 
         $this->stateMachine->assertTransitionAllowed(
@@ -964,7 +964,7 @@ final readonly class TicketService
         $ticket = $this->requireTicketById($dto->ticketId);
 
         if (!$dto->isEmail && !$dto->authorRole->isStaff() && $ticket->requesterId !== $dto->authorId) {
-            throw new AuthorizationException('Sie sind nicht berechtigt, dieses Ticket zu kommentieren.');
+            throw new AuthorizationException('Du bist nicht berechtigt, dieses Ticket zu kommentieren.');
         }
 
         if ($dto->isInternal && !$dto->authorRole->isStaff()) {

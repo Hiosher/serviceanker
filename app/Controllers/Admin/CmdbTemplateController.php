@@ -76,7 +76,7 @@ final readonly class CmdbTemplateController
         $typeStr = (string) $request->input('ci_type', '');
         $ciType = CiType::tryFrom($typeStr);
         if ($ciType === null) {
-            Session::flash('error', "Bitte wählen Sie einen gültigen CI-Typ aus.");
+            Session::flash('error', "Bitte wähle einen gültigen CI-Typ aus.");
             Response::redirect('/admin/cmdb/templates/create');
             return;
         }

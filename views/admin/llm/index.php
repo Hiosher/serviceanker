@@ -208,7 +208,7 @@
                         </span>
                     <?php endforeach; ?>
                 <?php else: ?>
-                    <span class="text-muted small">Klicken Sie auf <em>„Modelle abrufen“</em> zur Live-Erkennung.</span>
+                    <span class="text-muted small">Klicke auf <em>„Modelle abrufen“</em> zur Live-Erkennung.</span>
                 <?php endif; ?>
             </div>
         </div>
@@ -391,12 +391,12 @@ function insertVariable(textareaId, variableName) {
 
 async function confirmResetPrompt(taskKey) {
     const ok = window.ServiceAnker?.confirm
-        ? await window.ServiceAnker.confirm('Möchten Sie den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?', {
+        ? await window.ServiceAnker.confirm('Möchtest du den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?', {
             title: 'System-Prompt zurücksetzen',
             confirmText: 'Zurücksetzen',
             type: 'warning'
         })
-        : confirm('Möchten Sie den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?');
+        : confirm('Möchtest du den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?');
 
     if (ok) {
         document.getElementById('form-reset-' + taskKey).submit();

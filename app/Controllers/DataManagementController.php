@@ -224,7 +224,7 @@ final readonly class DataManagementController
         $txMode = ImportTransactionMode::tryFrom($txModeStr) ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
 
         if (empty($_FILES['import_file']['tmp_name'])) {
-            Session::flash('error', "Bitte wählen Sie eine Import-Datei aus.");
+            Session::flash('error', "Bitte wähle eine Import-Datei aus.");
             Response::redirect('/data/import');
         }
 

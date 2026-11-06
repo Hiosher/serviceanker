@@ -49,7 +49,7 @@
             <div style="color:var(--primary);"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
             <div>
                 <h4 class="h5 mb-1 text-primary">ServiceAnker Dokumentations-Center &amp; Handbücher</h4>
-                <p class="small text-muted mb-0">Zentraler Zugriff auf das Benutzer-Handbuch, Systemrichtlinien und weiterführende Dokumentationen für Ihre Rolle.</p>
+                <p class="small text-muted mb-0">Zentraler Zugriff auf das Benutzer-Handbuch, Systemrichtlinien und weiterführende Dokumentationen für deine Rolle.</p>
             </div>
         </div>
         <div>

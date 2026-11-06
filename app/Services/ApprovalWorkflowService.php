@@ -875,7 +875,7 @@ final class ApprovalWorkflowService
 
         if (!$this->canUserDecideApproval($approval, $dto->userId, $dto->userRoleSlug)) {
             throw new AuthorizationException(
-                "Sie besitzen nicht die erforderliche Berechtigung für diese Freigabe."
+                "Du besitzt nicht die erforderliche Berechtigung für diese Freigabe."
             );
         }
 

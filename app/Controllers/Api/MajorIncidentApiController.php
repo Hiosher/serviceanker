@@ -65,7 +65,7 @@ final readonly class MajorIncidentApiController
         $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $actorUserId);
 
         if (!$hasContribute && !$isResponder) {
-            Response::json(['success' => false, 'error' => 'Zugriff verweigert: Sie sind nicht berechtigt, im War-Room-Protokoll zu schreiben.'], 403);
+            Response::json(['success' => false, 'error' => 'Zugriff verweigert: Du bist nicht berechtigt, im War-Room-Protokoll zu schreiben.'], 403);
             return;
         }
 

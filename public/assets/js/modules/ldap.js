@@ -182,7 +182,7 @@ export function initLdapAdmin() {
     const btnSyncNow = document.getElementById('btn-sync-now');
     if (btnSyncNow) {
         btnSyncNow.addEventListener('click', async () => {
-            const ok = await confirm('Möchten Sie die LDAP-Synchronisation jetzt starten?', {
+            const ok = await confirm('Möchtest du die LDAP-Synchronisation jetzt starten?', {
                 title: 'Synchronisation starten',
                 confirmText: 'Jetzt starten',
                 type: 'primary'

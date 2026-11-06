@@ -53,7 +53,7 @@ foreach ($groupedPermissions as $perms) {
         <div>
             <h2>Vier-Augen-Prinzip (Dual Control) Konfiguration</h2>
             <div class="text-muted small" style="margin-top: 4px;">
-                Aktivieren Sie das 4-Augen-Prinzip für sensible Berechtigungen. Die Vergabe an Rollen sowie die Zuweisung von Benutzern zu Rollen mit 4AP-Rechten erfordert zwingend eine Zweitfreigabe.
+                Aktiviere das 4-Augen-Prinzip für sensible Berechtigungen. Die Vergabe an Rollen sowie die Zuweisung von Benutzern zu Rollen mit 4AP-Rechten erfordert zwingend eine Zweitfreigabe.
             </div>
         </div>
         <span class="badge" style="background: #fef3c7; color: #92400e;">Privileged Access Management</span>

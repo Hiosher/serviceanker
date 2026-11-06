@@ -60,7 +60,7 @@ final readonly class ProfileDeputyController
         $validUntil = trim((string) $request->input('valid_until', ''));
 
         if ($deputyUserId <= 0) {
-            Session::flash('error', 'Bitte wählen Sie einen gültigen Stellvertreter aus.');
+            Session::flash('error', 'Bitte wähle einen gültigen Stellvertreter aus.');
             Response::redirect('/profile/deputies');
             return;
         }

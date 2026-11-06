@@ -371,7 +371,7 @@ final readonly class TemplateManagementService
 
         if ($this->repository->hasReferencedTickets($id)) {
             throw new ConflictException(
-                "Die Vorlage '{$existing->name}' kann nicht gelöscht werden, da sie von bestehenden Tickets referenziert wird. Deaktivieren Sie die Vorlage stattdessen."
+                "Die Vorlage '{$existing->name}' kann nicht gelöscht werden, da sie von bestehenden Tickets referenziert wird. Deaktiviere die Vorlage stattdessen."
             );
         }
 

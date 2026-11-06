@@ -191,7 +191,7 @@ final class SystemSettingsController
                     ipAddress:   $request->ip(),
                     userAgent:   $request->userAgent(),
                 );
-                Session::flash('success', 'Wartungsmodus aktiviert (/storage/maintenance.flag gesetzt). Bitte warten Sie die Ruhe-Prüfung ab, bevor Sie Wartungsarbeiten starten.');
+                Session::flash('success', 'Wartungsmodus aktiviert (/storage/maintenance.flag gesetzt). Bitte warte die Ruhe-Prüfung ab, bevor du Wartungsarbeiten startest.');
             } else {
                 $this->maintenanceService->disable(
                     actorUserId: $userId,

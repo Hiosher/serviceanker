@@ -777,7 +777,7 @@ final class DatabaseSeeder
                         'category'                     => 'IT-Sicherheit & Zugriff',
                         'description'                  => 'Sofortige Meldung potentieller Phishing- und Social-Engineering-Angriffe an das IT-Sicherheitsteam.',
                         'default_title_prefix'         => '[Security] Phishing-Verdacht: ',
-                        'default_description_template' => "Sicherheits-Checkliste:\n- Wurde auf einen Link geklickt? [ ] Ja [ ] Nein\n- Wurden Zugangsdaten eingegeben? [ ] Ja [ ] Nein\n- Absender-Adresse der verdächtigen E-Mail:\n- Betreffzeile der E-Mail:\n- Bitte hängen Sie die E-Mail idealerweise als .eml oder .msg an.",
+                        'default_description_template' => "Sicherheits-Checkliste:\n- Wurde auf einen Link geklickt? [ ] Ja [ ] Nein\n- Wurden Zugangsdaten eingegeben? [ ] Ja [ ] Nein\n- Absender-Adresse der verdächtigen E-Mail:\n- Betreffzeile der E-Mail:\n- Bitte hänge die E-Mail idealerweise als .eml oder .msg an.",
                         'default_impact'               => 'high',
                         'default_urgency'              => 'high',
                         'default_priority'             => 'p2_high',
@@ -920,7 +920,7 @@ final class DatabaseSeeder
                             $stmtComment->execute([
                                 ':ticket_id'   => $srqId,
                                 ':author_id'   => $agentId,
-                                ':body'        => 'Bitte teilen Sie uns noch die Seriennummer Ihres Dienst-Notebooks mit, damit wir das VPN-Zertifikat ausstellen können (Status auf Warten auf Kunde gesetzt).',
+                                ':body'        => 'Bitte teile uns noch die Seriennummer deines Dienst-Notebooks mit, damit wir das VPN-Zertifikat ausstellen können (Status auf Warten auf Kunde gesetzt).',
                                 ':is_internal' => 0,
                             ]);
                         }
@@ -1281,7 +1281,7 @@ final class DatabaseSeeder
                             ':slug'    => 'vpn-verbindung-bricht-ab',
                             ':cat'     => 'Netzwerk & Remote Access',
                             ':content' => 'Bei der Einwahl ins Firmennetzwerk über den VPN Client bricht die Authentifizierung mit einem Timeout ab oder die Verbindung wird nach wenigen Minuten getrennt.',
-                            ':sol'     => "1. Prüfen Sie, ob Ihre Internetverbindung stabil ist.\n2. Öffnen Sie die VPN-Client Einstellungen und stellen Sie die MTU auf 1380 ein.\n3. Führen Sie einen Re-Connect durch und bestätigen Sie die MFA-Aufforderung innerhalb von 30 Sekunden.",
+                            ':sol'     => "1. Prüfe, ob deine Internetverbindung stabil ist.\n2. Öffne die VPN-Client Einstellungen und stelle die MTU auf 1380 ein.\n3. Führe einen Re-Connect durch und bestätige die MFA-Aufforderung innerhalb von 30 Sekunden.",
                             ':public'  => 1,
                             ':author'  => $agentId,
                             ':views'   => 45,
@@ -1291,8 +1291,8 @@ final class DatabaseSeeder
                             ':title'   => 'Passwort-Reset und Self-Service-Entsperrung',
                             ':slug'    => 'passwort-reset-self-service',
                             ':cat'     => 'Benutzerkonto & Zugriff',
-                            ':content' => 'Ihr Domain-Benutzerkonto ist nach mehrfacher Falscheingabe gesperrt oder das Kennwort ist abgelaufen.',
-                            ':sol'     => "1. Rufen Sie das Identitätsportal https://idm.serviceanker.local auf.\n2. Wählen Sie 'Passwort vergessen / entsperren'.\n3. Geben Sie den per SMS oder Authenticator-App übermittelten Einmalcode ein und vergeben Sie ein neues Kennwort nach Richtlinie.",
+                            ':content' => 'Dein Domain-Benutzerkonto ist nach mehrfacher Falscheingabe gesperrt oder das Kennwort ist abgelaufen.',
+                            ':sol'     => "1. Rufe das Identitätsportal https://idm.serviceanker.local auf.\n2. Wähle 'Passwort vergessen / entsperren'.\n3. Gib den per SMS oder Authenticator-App übermittelten Einmalcode ein und vergib ein neues Kennwort nach Richtlinie.",
                             ':public'  => 1,
                             ':author'  => $adminId,
                             ':views'   => 88,

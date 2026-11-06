@@ -502,7 +502,7 @@ final readonly class StatusPageService
     {
         $email = strtolower(trim($dto->email));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new ValidationException('Bitte geben Sie eine gültige E-Mail-Adresse für Benachrichtigungen ein.');
+            throw new ValidationException('Bitte gib eine gültige E-Mail-Adresse für Benachrichtigungen ein.');
         }
 
         $broadcast = $this->repository->findBroadcastById($dto->broadcastId);
@@ -591,7 +591,7 @@ final readonly class StatusPageService
               . "Betreff: {$title}\n\n"
               . "Der Service steht ab sofort wieder regulär zur Verfügung.\n\n"
               . "Mit freundlichen Grüßen,\n"
-              . "Ihr ServiceAnker IT Service Desk";
+              . "Dein ServiceAnker IT Service Desk";
 
         foreach ($subscribers as $sub) {
             $mailDto = new EnqueueMailDto(

@@ -23,7 +23,7 @@ function initGlobalSearch() {
         modal.style.display = 'flex';
         input.value = '';
         selectedSearchIndex = -1;
-        resultsContainer.innerHTML = '<div class="spotlight-hint">Geben Sie mindestens 2 Zeichen ein, um Tickets (#123), Assets, Wissen und Kontakte zu durchsuchen.</div>';
+        resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um Tickets (#123), Assets, Wissen und Kontakte zu durchsuchen.</div>';
         setTimeout(() => input.focus(), 50);
     }
 
@@ -65,7 +65,7 @@ function initGlobalSearch() {
 
         if (query.length < 2) {
             selectedSearchIndex = -1;
-            resultsContainer.innerHTML = '<div class="spotlight-hint">Geben Sie mindestens 2 Zeichen ein, um Tickets, Assets, Wissen und Kontakte zu durchsuchen.</div>';
+            resultsContainer.innerHTML = '<div class="spotlight-hint">Gib mindestens 2 Zeichen ein, um Tickets, Assets, Wissen und Kontakte zu durchsuchen.</div>';
             return;
         }
 
@@ -333,7 +333,7 @@ function initQuickLinks() {
         if (!manageList) return;
 
         if (!quickLinksCache.length) {
-            manageList.innerHTML = '<div class="empty-state-notice">Noch keine Schnellzugriffe vorhanden. Heften Sie Seiten über das Stecknadel-Icon an oder erstellen Sie unten einen neuen Eintrag.</div>';
+            manageList.innerHTML = '<div class="empty-state-notice">Noch keine Schnellzugriffe vorhanden. Hefte Seiten über das Stecknadel-Icon an oder erstelle unten einen neuen Eintrag.</div>';
             return;
         }
 

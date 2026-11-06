@@ -16,7 +16,7 @@ ITIL v4 verlangt einen kontinuierlichen Verbesserungsprozess (*Continual Service
    * **Je Service-Center:** Unabhängiges Ein-/Ausschalten pro Fachbereich (`service_centers`, z. B. IT aktiv, vertrauliches HR inaktiv).
    * **Je Leistung:** Granulare Steuerung auf Ebene des Service-Katalogs (`service_catalog_items`, z. B. für Hardware-Bestellungen aktiv, für rein administrative Aufgaben inaktiv).
 3. **Barrierefreies Ausfüllen:** Requester müssen sich für die Abgabe der Bewertung nicht zwingend anmelden (sicheres, einmalig gültiges Token mit Ablaufdatum).
-4. **Konfigurierbare Fragebögen je Service-Center:** IT kann andere Fragen stellen (z. B. *„War die technische Lösung verständlich?“*) als HR (z. B. *„Wurde Ihr Anliegen vertraulich behandelt?“*).
+4. **Konfigurierbare Fragebögen je Service-Center:** IT kann andere Fragen stellen (z. B. *„War die technische Lösung verständlich?“*) als HR (z. B. *„Wurde dein Anliegen vertraulich behandelt?“*).
 5. **Analytisches CSAT-Dashboard:** Auswertung von Zufriedenheitstrends nach Service-Center, Agent, Leistung/Kategorie und Zeitraum zur gezielten Schulung und Prozessoptimierung.
 
 ```mermaid

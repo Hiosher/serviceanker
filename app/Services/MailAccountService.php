@@ -295,7 +295,7 @@ final class MailAccountService
             . "Postfach: {$account->name} ({$account->emailAddress})\n"
             . "Provider: {$account->providerType->label()}\n"
             . "Zeitpunkt: " . gmdate('Y-m-d H:i:s') . " UTC\n\n"
-            . "Wenn Sie diese E-Mail erhalten, ist der ausgehende Versand über dieses Postfach betriebsbereit.";
+            . "Wenn du diese E-Mail erhältst, ist der ausgehende Versand über dieses Postfach betriebsbereit.";
 
         if ($account->providerType === MailProviderType::MS_GRAPH) {
             $accessToken = $this->getValidAccessToken($account);

@@ -17,7 +17,7 @@ Endanwender und Melder (*Requester*) stehen beim Öffnen eines Service-Desk-Port
 Dies führt oft zu Fehlkategorisierungen, redundanten Tickets für bereits dokumentierte Standardprobleme (hohe Belastung des First-Level-Supports) und Frustration auf Anwenderseite.
 
 **Ziel des Features F-012:**
-1. **Zentraler „Single Search“-Einstiegspunkt für Melder:** Das Portal empfängt den Anwender mit einem prominenten, aufgeräumten Eingabefeld (*„Wie können wir Ihnen heute helfen?“*), in das das Anliegen in natürlicher Sprache eingegeben werden kann.
+1. **Zentraler „Single Search“-Einstiegspunkt für Melder:** Das Portal empfängt den Anwender mit einem prominenten, aufgeräumten Eingabefeld (*„Wie können wir dir heute helfen?“*), in das das Anliegen in natürlicher Sprache eingegeben werden kann.
 2. **Duale Ticket-Deflection (KB-Artikel & Katalog-Leistungen):**
    * **Wissensdatenbank (Self-Service):** Treffende Lösungsartikel werden sofort angezeigt. Ein Klick auf *„Das hat mein Problem gelöst!“* verhindert die Ticketerstellung (Deflection-Erfolg) und erhöht den Hilfreich-Zähler.
    * **Service-Katalog-Leistungen:** Passende standardisierte Vorlagen (z. B. *„Neues Headset bestellen“*, *„VPN-Zugang beantragen“*) werden direkt vorgeschlagen und leiten den Anwender mit einem Klick in das strukturierte Antragsformular.
@@ -324,7 +324,7 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web- vs. API-Controller, einheitlic
 
 ### Web-Controller (`App\Controllers\*`) & Views
 * **Melder-Portal-Startseite (`views/dashboard/index.php` bzw. `views/portal/index.php`):**
-  * Wenn der angemeldete Benutzer die Rolle `Requester` hat, erscheint prominent im oberen Bereich die **Smart Search Box** (*„Wie können wir Ihnen heute helfen?“*).
+  * Wenn der angemeldete Benutzer die Rolle `Requester` hat, erscheint prominent im oberen Bereich die **Smart Search Box** (*„Wie können wir dir heute helfen?“*).
   * Darunter: Schnelleinstieg in die wichtigsten Kategorien und Übersicht über die eigenen offenen Tickets.
 * **Service-Vorlagen-Editor (`views/admin/templates/form.php`):**
   * Neues Formularfeld: *„Such-Schlagwörter / Tags (kommagetrennt, z. B. maus, tastatur, peripherie, display)“*.
@@ -349,7 +349,7 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web- vs. API-Controller, einheitlic
           {
             "id": 14,
             "title": "Drucker reinigen und Druckkopf ausrichten",
-            "snippet": "Wenn der Ausdruck Streifen aufweist, führen Sie folgende Schritte aus...",
+            "snippet": "Wenn der Ausdruck Streifen aufweist, führe folgende Schritte aus...",
             "category": "Hardware / Peripherie",
             "action_url": "/kb/14-drucker-reinigen"
           }

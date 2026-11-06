@@ -110,7 +110,7 @@ echo "=============================================================" . PHP_EOL;
 // Prüfen ob IRM-Tabellen existieren
 $hasIrmTables = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'org_positions'")->fetchColumn();
 if ($hasIrmTables === 0) {
-    fwrite(STDERR, "[FEHLER] IRM-Tabellen nicht gefunden. Bitte führen Sie zuerst die Migrationen aus: php cli/migrate.php" . PHP_EOL);
+    fwrite(STDERR, "[FEHLER] IRM-Tabellen nicht gefunden. Bitte führe zuerst die Migrationen aus: php cli/migrate.php" . PHP_EOL);
     exit(1);
 }
 

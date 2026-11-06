@@ -189,7 +189,7 @@ class SslCertificateService
 
         $parsed = @openssl_x509_parse($certPem, true);
         if ($parsed === false || !is_array($parsed)) {
-            throw new ValidationException('Das SSL/TLS-Zertifikat konnte nicht geparst werden. Bitte überprüfen Sie die Zertifikatsdaten.');
+            throw new ValidationException('Das SSL/TLS-Zertifikat konnte nicht geparst werden. Bitte überprüfe die Zertifikatsdaten.');
         }
 
         // 2. Privaten Schlüssel prüfen
@@ -371,7 +371,7 @@ class SslCertificateService
 
         // Sicherheitsprüfung: HTTPS-Erzwingung darf nur aktiviert werden, wenn ein Zertifikat vorhanden ist
         if ($dto->forceHttps && !$installed) {
-            throw new ValidationException('HTTPS kann nicht erzwungen werden, solange kein gültiges SSL/TLS-Zertifikat hinterlegt ist. Bitte binden Sie zuerst ein Zertifikat ein.');
+            throw new ValidationException('HTTPS kann nicht erzwungen werden, solange kein gültiges SSL/TLS-Zertifikat hinterlegt ist. Bitte binde zuerst ein Zertifikat ein.');
         }
 
         $oldSettings = $this->getSettings();

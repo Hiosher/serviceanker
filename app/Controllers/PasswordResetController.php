@@ -82,7 +82,7 @@ final readonly class PasswordResetController
 
             Session::flash(
                 'success',
-                'Ihr Kennwort wurde erfolgreich aktualisiert. Sie können sich jetzt mit Ihrem neuen Kennwort anmelden.'
+                'Dein Kennwort wurde erfolgreich aktualisiert. Du kannst dich jetzt mit deinem neuen Kennwort anmelden.'
             );
             Response::redirect('/login');
         } catch (ValidationException $e) {

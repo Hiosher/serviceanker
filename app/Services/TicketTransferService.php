@@ -59,12 +59,12 @@ final readonly class TicketTransferService
         $permissions = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
         $hasTransferPerm = in_array('ticket.transfer_center', $permissions, true) || $actor->role === UserRole::ADMIN;
         if (!$hasTransferPerm) {
-            throw new AuthorizationException('Sie besitzen keine Berechtigung zum Verschieben von Tickets (ticket.transfer_center fehlt).');
+            throw new AuthorizationException('Du besitzt keine Berechtigung zum Verschieben von Tickets (ticket.transfer_center fehlt).');
         }
 
         $hasViewAllPerm = in_array('service_center.view_all', $permissions, true) || $actor->role === UserRole::ADMIN;
         if (!$hasViewAllPerm && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->actorUserId)) {
-            throw new AuthorizationException('Sie sind nicht Mitglied des Quell-Service-Centers dieses Tickets.');
+            throw new AuthorizationException('Du bist nicht Mitglied des Quell-Service-Centers dieses Tickets.');
         }
 
         // 3. Quell- und Ziel-Service-Center prüfen
@@ -156,7 +156,7 @@ final readonly class TicketTransferService
             );
 
             if (!$updated) {
-                throw new ConflictException('Das Ticket wurde zwischenzeitlich durch einen anderen Benutzer geändert (Versionskonflikt). Bitte laden Sie die Seite neu.');
+                throw new ConflictException('Das Ticket wurde zwischenzeitlich durch einen anderen Benutzer geändert (Versionskonflikt). Bitte lade die Seite neu.');
             }
 
             // Internen Übergabe-Kommentar hinterlegen

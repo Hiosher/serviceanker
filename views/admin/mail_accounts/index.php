@@ -154,7 +154,7 @@ $canManage = \App\Core\Session::hasPermission('mail_account.manage')
                                         <a href="/admin/mail-accounts/<?= $acc->id ?>/edit" class="btn btn-sm btn-outline" title="Bearbeiten">
                                             <?= svg_icon('edit') ?>
                                         </a>
-                                        <form action="/admin/mail-accounts/<?= $acc->id ?>/delete" method="POST" style="display: inline;" data-confirm="Möchten Sie das Postfach '<?= e(addslashes($acc->name)) ?>' wirklich löschen?" data-confirm-title="Postfach löschen">
+                                        <form action="/admin/mail-accounts/<?= $acc->id ?>/delete" method="POST" style="display: inline;" data-confirm="Möchtest du das Postfach '<?= e(addslashes($acc->name)) ?>' wirklich löschen?" data-confirm-title="Postfach löschen">
                                             <?= \App\Core\Csrf::tokenField() ?>
                                             <button type="submit" class="btn btn-sm btn-outline text-danger" title="Löschen">
                                                 <?= svg_icon('trash') ?>

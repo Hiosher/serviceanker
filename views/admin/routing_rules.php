@@ -27,7 +27,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     <div class="form-stack" style="padding: 1.25rem;">
         <?php if ($routingRules === []): ?>
             <div class="text-center text-muted" style="padding: 3rem 1rem; background: var(--bg-body, #f8fafc); border-radius: 6px; border: 1px dashed var(--border-color, #cbd5e1);">
-                Keine aktiven Routing-Regeln definiert. Klicken Sie oben auf <strong>„+ Neue Routing-Regel“</strong>, um Regeln anzulegen.
+                Keine aktiven Routing-Regeln definiert. Klicke oben auf <strong>„+ Neue Routing-Regel“</strong>, um Regeln anzulegen.
             </div>
         <?php else: ?>
             <div style="display: flex; flex-direction: column; gap: 0.85rem;">

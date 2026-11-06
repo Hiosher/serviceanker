@@ -41,7 +41,7 @@ final readonly class MajorIncidentController
         $isResponder = $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
 
         if (!$hasGlobalView && !$isResponder) {
-            Session::flash('error', 'Zugriff verweigert: Sie haben keine Berechtigung für das Krisen-Cockpit.');
+            Session::flash('error', 'Zugriff verweigert: Du hast keine Berechtigung für das Krisen-Cockpit.');
             Response::redirect('/tickets');
             return;
         }
@@ -140,7 +140,7 @@ final readonly class MajorIncidentController
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $userId) !== null;
 
         if (!$hasGlobalView && !$isResponder) {
-            Session::flash('error', 'Zugriff verweigert: Sie sind kein zugewiesener Responder für diesen War-Room.');
+            Session::flash('error', 'Zugriff verweigert: Du bist kein zugewiesener Responder für diesen War-Room.');
             Response::redirect('/tickets');
             return;
         }
@@ -186,7 +186,7 @@ final readonly class MajorIncidentController
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $actorUserId) !== null;
 
         if (!$hasContribute && !$isResponder) {
-            Session::flash('error', 'Zugriff verweigert: Sie sind nicht berechtigt, im War-Room-Protokoll zu schreiben.');
+            Session::flash('error', 'Zugriff verweigert: Du bist nicht berechtigt, im War-Room-Protokoll zu schreiben.');
             Response::redirect("/major-incidents/{$miId}/war-room");
             return;
         }

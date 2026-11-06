@@ -516,7 +516,7 @@ $maint = $maintenanceStatus ?? [
                                     <td>
                                         <?= e($req->requesterName ?? ('Benutzer #' . $req->requestedByUserId)) ?>
                                         <?php if ($isSelf): ?>
-                                            <span class="badge badge-secondary" style="font-size:0.7rem;margin-left:0.25rem;">Ihr Antrag</span>
+                                            <span class="badge badge-secondary" style="font-size:0.7rem;margin-left:0.25rem;">Dein Antrag</span>
                                         <?php endif; ?>
                                     </td>
                                     <td style="max-width:280px;font-size:0.875rem;line-height:1.4;">
@@ -527,12 +527,12 @@ $maint = $maintenanceStatus ?? [
                                     </td>
                                     <td style="text-align:right;">
                                         <?php if ($isSelf): ?>
-                                            <span class="badge badge-secondary" style="background:#94a3b8;color:#fff;" title="Vier-Augen-Prinzip: Sie können eigene Anträge nicht selbst freigeben.">
+                                            <span class="badge badge-secondary" style="background:#94a3b8;color:#fff;" title="Vier-Augen-Prinzip: Du kannst eigene Anträge nicht selbst freigeben.">
                                                 Keine Selbstfreigabe
                                             </span>
                                         <?php else: ?>
                                             <div style="display:inline-flex;gap:0.35rem;justify-content:flex-end;">
-                                                <form method="POST" action="/admin/settings/modules/review" style="display:inline;" data-confirm="Möchten Sie diesen Antrag genehmigen und das Modul umschalten?" data-confirm-title="Antrag genehmigen" data-confirm-type="primary" data-confirm-btn="Genehmigen">
+                                                <form method="POST" action="/admin/settings/modules/review" style="display:inline;" data-confirm="Möchtest du diesen Antrag genehmigen und das Modul umschalten?" data-confirm-title="Antrag genehmigen" data-confirm-type="primary" data-confirm-btn="Genehmigen">
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <input type="hidden" name="request_id" value="<?= e((string)$req->id) ?>">
                                                     <input type="hidden" name="decision" value="approve">
@@ -744,7 +744,7 @@ $maint = $maintenanceStatus ?? [
                 <div>
                     <strong style="font-size:1rem;color:var(--text, #1e293b);">Startseiten-Widgets individualisieren</strong>
                     <p style="margin:0.25rem 0 0;font-size:0.875rem;color:var(--text-muted, #64748b);line-height:1.45;">
-                        Aktivieren oder deaktivieren Sie die Bausteine auf der zentralen Startseite für alle Benutzer. 
+                        Aktiviere oder deaktiviere die Bausteine auf der zentralen Startseite für alle Benutzer. 
                         <strong>Wichtig:</strong> Ist ein für ein Widget erforderliches Modul inaktiv geschaltet, wird das Widget automatisch auf der Startseite unterdrückt, unabhängig vom hier gewählten Schalterzustand.
                     </p>
                 </div>
@@ -827,10 +827,10 @@ $maint = $maintenanceStatus ?? [
                         </span>
                     </div>
                     <p class="text-muted" style="margin:0;font-size:0.88rem;line-height:1.5;">
-                        Legen Sie fest, ob Ticket-Statuswechsel strikt nach dem mehrstufigen <strong>ITIL-v4-Regelwerk</strong> geprüft werden oder ob Ihr Betrieb eine <strong>individuell angepasste Übergangs-Matrix</strong> nutzt (z. B. um aus dem Status <em>„Neu“</em> direkt auf <em>„Warten auf Kunde“</em> oder <em>„Geschlossen“</em> zu wechseln).
+                        Lege fest, ob Ticket-Statuswechsel strikt nach dem mehrstufigen <strong>ITIL-v4-Regelwerk</strong> geprüft werden oder ob dein Betrieb eine <strong>individuell angepasste Übergangs-Matrix</strong> nutzt (z. B. um aus dem Status <em>„Neu“</em> direkt auf <em>„Warten auf Kunde“</em> oder <em>„Geschlossen“</em> zu wechseln).
                     </p>
                 </div>
-                <form method="post" action="/admin/settings/transitions/reset" data-confirm="Möchten Sie die Ticket-Statusübergänge wirklich auf das strikte ITIL-v4-Standardregelwerk zurücksetzen?" data-confirm-title="Statusübergänge zurücksetzen" data-confirm-type="warning" data-confirm-btn="Zurücksetzen">
+                <form method="post" action="/admin/settings/transitions/reset" data-confirm="Möchtest du die Ticket-Statusübergänge wirklich auf das strikte ITIL-v4-Standardregelwerk zurücksetzen?" data-confirm-title="Statusübergänge zurücksetzen" data-confirm-type="warning" data-confirm-btn="Zurücksetzen">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                     <button type="submit" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;">
                         <?= svg_icon('rotate-ccw', ['style' => 'width:14px;height:14px;']) ?> Auf ITIL-Standard zurücksetzen
@@ -1198,9 +1198,9 @@ $maint = $maintenanceStatus ?? [
                         <?php if ($mState === 'ready'): ?>
                             Flag <code>/storage/maintenance.flag</code> ist gesetzt, Benutzer werden auf die Wartungsseite umgeleitet und es laufen keine Hintergrund-Worker oder DB-Prozesse mehr.
                         <?php elseif ($mState === 'draining'): ?>
-                            Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warten Sie mit den Arbeiten auf das grüne OK.
+                            Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warte mit den Arbeiten auf das grüne OK.
                         <?php else: ?>
-                            Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktivieren Sie den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.
+                            Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktiviere den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.
                         <?php endif; ?>
                     </div>
                 </div>
@@ -1466,7 +1466,7 @@ $maint = $maintenanceStatus ?? [
                         <span class="text-muted" style="font-size:0.85rem;">
                             <?= $cert->hasChain ? svg_icon('check-circle', ['style' => 'width:14px;height:14px;color:#16a34a;margin-right:0.25rem;']) . ' Zertifikatskette (Intermediate) hinterlegt' : svg_icon('info') . ' Keine separate Zertifikatskette hinterlegt' ?>
                         </span>
-                        <form method="post" action="/admin/settings/ssl/delete" data-confirm="Möchten Sie dieses SSL/TLS-Zertifikat wirklich entfernen?&#10;&#10;Hinweis: Die HTTPS-Erzwingung wird dabei automatisch deaktiviert." data-confirm-title="Zertifikat entfernen">
+                        <form method="post" action="/admin/settings/ssl/delete" data-confirm="Möchtest du dieses SSL/TLS-Zertifikat wirklich entfernen?&#10;&#10;Hinweis: Die HTTPS-Erzwingung wird dabei automatisch deaktiviert." data-confirm-title="Zertifikat entfernen">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <button type="submit" class="btn btn-outline btn-sm text-danger">
                                 <?= svg_icon('trash', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Zertifikat entfernen
@@ -1481,7 +1481,7 @@ $maint = $maintenanceStatus ?? [
                         <div>
                             <div style="font-weight:600;font-size:0.95rem;margin-bottom:0.25rem;">Kein SSL/TLS-Zertifikat installiert</div>
                             <div class="text-muted" style="font-size:0.88rem;line-height:1.4;">
-                                Binden Sie nachfolgend Ihr X.509-Zertifikat und den privaten Schlüssel ein, um die Datenübertragung zu verschlüsseln und HTTPS systemweit erzwingen zu können.
+                                Binde nachfolgend dein X.509-Zertifikat und den privaten Schlüssel ein, um die Datenübertragung zu verschlüsseln und HTTPS systemweit erzwingen zu können.
                             </div>
                         </div>
                     </div>
@@ -1552,7 +1552,7 @@ $maint = $maintenanceStatus ?? [
                 <div style="background:#fffbeb;padding:0.75rem 1rem;border-radius:6px;border:1px solid #fef3c7;margin-top:0.5rem;display:flex;gap:0.6rem;align-items:flex-start;">
                     <?= svg_icon('warning', ['style' => 'width:18px;height:18px;color:#d97706;flex-shrink:0;margin-top:0.1rem;']) ?>
                     <div style="font-size:0.82rem;color:#92400e;line-height:1.4;">
-                        <strong>Sicherheitshinweis:</strong> Stellen Sie sicher, dass Ihr Webserver (Apache/Nginx) oder Reverse-Proxy auf Port 443 erreichbar ist, bevor Sie die HTTPS-Erzwingung aktivieren, um versehentliche Aussperrungen zu vermeiden.
+                        <strong>Sicherheitshinweis:</strong> Stelle sicher, dass dein Webserver (Apache/Nginx) oder Reverse-Proxy auf Port 443 erreichbar ist, bevor du die HTTPS-Erzwingung aktivierst, um versehentliche Aussperrungen zu vermeiden.
                     </div>
                 </div>
 
@@ -1572,7 +1572,7 @@ $maint = $maintenanceStatus ?? [
                 <legend><?= svg_icon('key') ?> SSL/TLS-Zertifikat einbinden oder aktualisieren</legend>
 
                 <p class="text-muted" style="font-size:0.9rem;margin-top:0;margin-bottom:1.25rem;">
-                    Laden Sie Ihr X.509-Zertifikat und den zugehörigen privaten Schlüssel entweder als Datei hoch oder fügen Sie den PEM-Text direkt ein.
+                    Lade dein X.509-Zertifikat und den zugehörigen privaten Schlüssel entweder als Datei hoch oder füge den PEM-Text direkt ein.
                     Der private Schlüssel wird verschlüsselt gespeichert und vor dem Speichern kryptografisch mit dem Zertifikat abgeglichen.
                 </p>
 
@@ -1953,7 +1953,7 @@ $maint = $maintenanceStatus ?? [
                         </div>
 
                         <div style="font-size:0.82rem;color:#64748b;line-height:1.4;">
-                            ℹ️ <strong>Nächste Schritte:</strong> Führen Sie das SQL-Skript als Datenbank-Administrator (z. B. <code>root</code> / <code>sa</code> / <code>postgres</code>) in Ihrem RDBMS aus. Hinterlegen Sie anschließend die angezeigten Zeilen in Ihrer <code>.env</code>-Datei und führen Sie <code>php bin/migrate.php</code> aus.
+                            ℹ️ <strong>Nächste Schritte:</strong> Führe das SQL-Skript als Datenbank-Administrator (z. B. <code>root</code> / <code>sa</code> / <code>postgres</code>) in deinem RDBMS aus. Hinterlege anschließend die angezeigten Zeilen in deiner <code>.env</code>-Datei und führe <code>php bin/migrate.php</code> aus.
                         </div>
                     </div>
 
@@ -1996,7 +1996,7 @@ $maint = $maintenanceStatus ?? [
                                 <option value="pgsql">PostgreSQL 14+ (pdo_pgsql)</option>
                                 <option value="mysql">Externes MySQL 8.x / MariaDB (pdo_mysql)</option>
                             </select>
-                            <small class="text-muted">Wählen Sie das Ziel-RDBMS Ihres Unternehmens.</small>
+                            <small class="text-muted">Wähle das Ziel-RDBMS deines Unternehmens.</small>
                         </div>
 
                         <div>
@@ -2449,12 +2449,12 @@ async function startLiveMigration() {
 
 async function cancelMigration() {
     const ok = window.ServiceAnker?.confirm
-        ? await window.ServiceAnker.confirm('Möchten Sie den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?', {
+        ? await window.ServiceAnker.confirm('Möchtest du den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?', {
             title: 'Migration abbrechen',
             type: 'warning',
             confirmText: 'Abbrechen'
         })
-        : confirm('Möchten Sie den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?');
+        : confirm('Möchtest du den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?');
     if (!ok) return;
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -2731,14 +2731,14 @@ function renderMaintenanceUI(data) {
             banner.style.color = '#92400e';
             icon.innerHTML = <?= json_encode(svg_icon('hourglass', ['style' => 'width:28px;height:28px;color:#d97706;'])) ?>;
             headline.textContent = 'Wartungsmodus aktiv – Warte auf laufende Hintergrundprozesse (Drain-Phase)...';
-            subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warten Sie mit den Arbeiten auf das grüne OK.';
+            subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warte mit den Arbeiten auf das grüne OK.';
         } else {
             banner.style.background = '#f1f5f9';
             banner.style.borderColor = '#cbd5e1';
             banner.style.color = '#334155';
             icon.innerHTML = <?= json_encode(svg_icon('status-dot', ['style' => 'width:28px;height:28px;color:#16a34a;'])) ?>;
             headline.textContent = 'Normalbetrieb – Wartungsmodus ist deaktiviert';
-            subline.textContent = 'Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktivieren Sie den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.';
+            subline.textContent = 'Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktiviere den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.';
         }
     }
 

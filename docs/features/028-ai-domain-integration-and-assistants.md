@@ -117,7 +117,7 @@ In F-012 wurde die semantische Absichts- und Keyword-Erkennung eingeführt und i
      ```
 4. Das LLM liefert den formulierten deutschen Antworttext.
 5. Das JavaScript setzt den generierten Text in das Textarea (`#email-body`) ein und blendet direkt darüber ein editierbares Hinweis-Banner ein:
-   > ℹ️ **KI-Antwortvorschlag generiert (Modell: llama3.2 / mistral):** Bitte prüfen Sie den Text sorgfältig und passen Sie ihn bei Bedarf an.
+   > ℹ️ **KI-Antwortvorschlag generiert (Modell: llama3.2 / mistral):** Bitte prüfe den Text sorgfältig und passe ihn bei Bedarf an.
 6. Beim Absenden der E-Mail über das reguläre Formular wird ein verstecktes Flag `ai_assisted=1` mitgesendet, das im `AuditLogRepository` für Revisionszwecke vermerkt wird.
 
 ---

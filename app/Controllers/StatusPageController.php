@@ -54,7 +54,7 @@ final readonly class StatusPageController
                 email:       $email,
             ));
 
-            Session::flash('success', 'Sie wurden erfolgreich registriert. Wir benachrichtigen Sie per E-Mail, sobald die Störung behoben ist.');
+            Session::flash('success', 'Du wurdest erfolgreich registriert. Wir benachrichtigen dich per E-Mail, sobald die Störung behoben ist.');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {

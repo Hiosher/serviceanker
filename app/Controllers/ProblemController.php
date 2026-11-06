@@ -371,7 +371,7 @@ final readonly class ProblemController
         }
 
         if ($incidentId <= 0) {
-            Session::flash('error', 'Bitte wählen Sie eine gültige Störung (Incident) aus.');
+            Session::flash('error', 'Bitte wähle eine gültige Störung (Incident) aus.');
             Response::redirect('/problems/' . $problemId . '?tab=incidents');
         }
 
@@ -410,7 +410,7 @@ final readonly class ProblemController
         $userId = (int) Session::get('user_id', 0);
 
         if ($ciItemId <= 0) {
-            Session::flash('error', 'Bitte wählen Sie ein gültiges CMDB-Asset aus.');
+            Session::flash('error', 'Bitte wähle ein gültiges CMDB-Asset aus.');
             Response::redirect('/problems/' . $problemId . '?tab=assets');
         }
 
@@ -483,7 +483,7 @@ final readonly class ProblemController
     {
         $token = (string) $request->input('_csrf_token', '');
         if (!Session::verifyCsrfToken($token)) {
-            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF). Bitte versuchen Sie es erneut.');
+            Session::flash('error', 'Ungültiges Sicherheitstoken (CSRF). Bitte versuche es erneut.');
             Response::redirect('/problems');
         }
     }

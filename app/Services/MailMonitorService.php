@@ -400,7 +400,7 @@ final readonly class MailMonitorService
 
         if ($this->serviceCenterRepository !== null && !$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $actingUserId)) {
             throw new ValidationException(
-                "Zugriff verweigert: Sie sind als Teamlead nicht für das Service-Center (ID {$serviceCenterId}) autorisiert."
+                "Zugriff verweigert: Du bist als Teamlead nicht für das Service-Center (ID {$serviceCenterId}) autorisiert."
             );
         }
     }

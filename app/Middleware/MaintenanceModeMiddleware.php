@@ -72,7 +72,7 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             Response::json([
                 'success' => false,
                 'status'  => 'maintenance',
-                'message' => 'Das System befindet sich aktuell im geplanten Wartungsmodus. Bitte versuchen Sie es in wenigen Minuten erneut.',
+                'message' => 'Das System befindet sich aktuell im geplanten Wartungsmodus. Bitte versuche es in wenigen Minuten erneut.',
             ], 503);
         }
 

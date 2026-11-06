@@ -37,7 +37,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
         <div style="background: var(--bg-surface, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-left: 4px solid var(--primary, #0284c7); border-radius: var(--radius, 6px); padding: 0.875rem 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
             <span style="font-size: 1.25rem;">ℹ️</span>
             <div style="font-size: 0.875rem; color: var(--text-secondary, #475569);">
-                <strong>Schlanke Auftragsansicht aktiv:</strong> Das Incident- &amp; Request-Ticketing ist in dieser Instanz deaktiviert. Ihre Anforderungen und Berechtigungen werden direkt über diese Auftragszentrale gesteuert.
+                <strong>Schlanke Auftragsansicht aktiv:</strong> Das Incident- &amp; Request-Ticketing ist in dieser Instanz deaktiviert. Deine Anforderungen und Berechtigungen werden direkt über diese Auftragszentrale gesteuert.
             </div>
         </div>
     <?php endif; ?>
@@ -69,7 +69,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                         Keine aktiven Aufträge oder Berechtigungen
                     </div>
                     <p style="margin: 0; max-width: 460px; margin: 0 auto;">
-                        Sie haben aktuell keine zugewiesenen Berechtigungen oder offenen Anträge vorliegen.
+                        Du hast aktuell keine zugewiesenen Berechtigungen oder offenen Anträge vorliegen.
                     </p>
                     <?php if ($isIrmEnabled): ?>
                         <div style="margin-top: 1.25rem;">
@@ -138,7 +138,7 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                     <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main, #0f172a); margin-bottom: 0.25rem;">
                         Alles erledigt
                     </div>
-                    <p style="margin: 0;">Aktuell liegen keine offenen Genehmigungs- oder Rezertifizierungsprüfungen für Sie vor.</p>
+                    <p style="margin: 0;">Aktuell liegen keine offenen Genehmigungs- oder Rezertifizierungsprüfungen für dich vor.</p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">

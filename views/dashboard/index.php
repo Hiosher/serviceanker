@@ -23,10 +23,10 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
 <section class="card smart-search-card mb-lg" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;padding:2rem 2.5rem;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1),0 8px 10px -6px rgba(0,0,0,0.1);">
     <div style="width:100%;margin:0 auto;text-align:center;">
         <h1 style="font-size:1.75rem;font-weight:700;margin-bottom:0.5rem;color:#f8fafc;">
-            Wie können wir Ihnen heute helfen?
+            Wie können wir dir heute helfen?
         </h1>
         <p style="color:#94a3b8;font-size:1rem;margin-bottom:1.5rem;">
-            Geben Sie Ihr Anliegen ein, um passende Lösungen oder Anträge zu finden.
+            Gib dein Anliegen ein, um passende Lösungen oder Anträge zu finden.
         </p>
 
         <div class="smart-search-wrapper" style="position:relative;text-align:left;">

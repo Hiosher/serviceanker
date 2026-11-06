@@ -1068,12 +1068,12 @@ final readonly class MacroExecutionService
                     throw new ValidationException('Das ausgewählte Service-Center existiert nicht.');
                 }
                 if (!$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $actorUserId)) {
-                    throw new AuthorizationException('Sie können nur Aktions-Makros für Ihr eigenes Service-Center verwalten.');
+                    throw new AuthorizationException('Du kannst nur Aktions-Makros für dein eigenes Service-Center verwalten.');
                 }
             }
             return;
         }
 
-        throw new AuthorizationException('Sie besitzen keine Berechtigung zum Verwalten von Aktions-Makros.');
+        throw new AuthorizationException('Du besitzt keine Berechtigung zum Verwalten von Aktions-Makros.');
     }
 }

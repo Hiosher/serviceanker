@@ -41,7 +41,7 @@ final readonly class StatusApiController
 
             Response::jsonSuccess([
                 'subscribed' => true,
-                'message'    => 'Sie wurden erfolgreich registriert. Wir informieren Sie automatisch, sobald die Störung behoben ist.',
+                'message'    => 'Du wurdest erfolgreich registriert. Wir informieren dich automatisch, sobald die Störung behoben ist.',
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);

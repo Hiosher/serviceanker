@@ -82,7 +82,7 @@ final readonly class ProfileNotificationController
 
         $this->preferenceService->savePreferences($dto);
 
-        Session::flash('success', 'Ihre Benachrichtigungs-Präferenzen wurden erfolgreich aktualisiert.');
+        Session::flash('success', 'Deine Benachrichtigungs-Präferenzen wurden erfolgreich aktualisiert.');
         Response::redirect('/profile/notifications');
     }
 }
