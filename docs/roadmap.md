@@ -19,7 +19,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| *Aktuell keine offenen Erweiterungen im Backlog.* | – | – | – | – |
+| **F-044** | **Zentrales Kategorien-Management & n:m Service-Center-Zuordnung**<br>Zentrale Verwaltung von Ticket- und Wissenskategorien unter `/admin/categories`, n:m-Verknüpfung mit Service-Centern (`category_service_centers`) inkl. optionaler globaler Gültigkeit (`is_global`), kaskadierende Dropdown-Filterung in Vorlagen und Formularen, Scopes für Tickets und Wissensdatenbank sowie vollständige Revisionssicherheit. | Service Request Management, Incident Management, Knowledge Management, Service Desk, Continual Improvement | [`044-central-category-management-and-service-center-mapping.md`](features/044-central-category-management-and-service-center-mapping.md) | 📝 Konzeption / Geplant |
 
 
 
