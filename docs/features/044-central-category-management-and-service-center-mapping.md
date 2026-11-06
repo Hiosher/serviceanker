@@ -1,6 +1,6 @@
 # [F-044] Zentrales Kategorien-Management & n:m Service-Center-Zuordnung
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management, Incident Management, Knowledge Management, Service Desk, Continual Improvement
 * **Verwandte Features:** [F-001](001-ticket-templates-webgui.md) (Service- & Incident-Vorlagen), [F-002](002-service-centers-esm.md) (Multi-Service-Center ESM), [F-032](032-canned-responses-and-macros.md) (Textbausteine & Makros)
 
@@ -173,14 +173,14 @@ CREATE TABLE IF NOT EXISTS `category_service_centers` (
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
-- [ ] DTOs für alle Datenübergaben zwischen Controllern und Service (`SaveCategoryDto`).
-- [ ] Migrationen für MySQL, PostgreSQL und MS SQL Server vorhanden.
-- [ ] n:m-Tabelle `category_service_centers` stellt Verknüpfungen mit Fremdschlüsseln sicher.
-- [ ] Flag `is_global = 1` stellt sicher, dass Kategorien für ausnahmslos alle Service-Center bereitstehen.
-- [ ] Im Vorlagen-Formular (`/admin/templates/create` bzw. edit) werden bei Auswahl eines Service-Centers nur die damit verknüpften Kategorien (plus globale) angeboten.
-- [ ] Im Incident-Formular (`/tickets/create-incident`) und Service-Request-Formular filtern die Kategorien synchron zum gewählten Service-Center.
-- [ ] Änderungen an Kategorien und deren Verknüpfungen werden atomar im `audit_logs` protokolliert.
-- [ ] Berechtigungsprüfung (`category.manage`, `category.view`) schützt alle Endpunkte.
-- [ ] Dokumentation synchronisiert (`php bin/verify_docs.php` meldet Erfolg mit Exit-Code 0).
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
+- [x] DTOs für alle Datenübergaben zwischen Controllern und Service (`SaveCategoryDto`).
+- [x] Migrationen für MySQL, PostgreSQL und MS SQL Server vorhanden.
+- [x] n:m-Tabelle `category_service_centers` stellt Verknüpfungen mit Fremdschlüsseln sicher.
+- [x] Flag `is_global = 1` stellt sicher, dass Kategorien für ausnahmslos alle Service-Center bereitstehen.
+- [x] Im Vorlagen-Formular (`/admin/templates/create` bzw. edit) werden bei Auswahl eines Service-Centers nur die damit verknüpften Kategorien (plus globale) angeboten.
+- [x] Im Incident-Formular (`/tickets/create-incident`) und Service-Request-Formular filtern die Kategorien synchron zum gewählten Service-Center.
+- [x] Änderungen an Kategorien und deren Verknüpfungen werden atomar im `audit_logs` protokolliert.
+- [x] Berechtigungsprüfung (`category.manage`, `category.view`) schützt alle Endpunkte.
+- [x] Dokumentation synchronisiert (`php bin/verify_docs.php` meldet Erfolg mit Exit-Code 0).
 

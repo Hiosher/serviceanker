@@ -314,6 +314,9 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
                     <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings'))): ?>
                         <a href="/admin/routing" class="nav-link <?= str_starts_with($currentPath, '/admin/routing') ? 'active' : '' ?>">Ticket-Routing</a>
                     <?php endif; ?>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('category.manage') || \App\Core\Session::hasPermission('category.view')): ?>
+                        <a href="/admin/categories" class="nav-link <?= str_starts_with($currentPath, '/admin/categories') ? 'active' : '' ?>">Kategorien</a>
+                    <?php endif; ?>
                     <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('system.settings')): ?>
                         <a href="/admin/templates" class="nav-link <?= str_starts_with($currentPath, '/admin/templates') ? 'active' : '' ?>">Vorlagen</a>
                         <?php if ($isChangeEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('change.manage'))): ?>

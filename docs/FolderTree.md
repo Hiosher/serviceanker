@@ -28,6 +28,7 @@ serviceanker/                       # Repository-Root
 │   ├── Controllers/                        # Controller (Request-Handling, Service-Aufrufe, HTML/JSON)
 │   │   ├── Admin/                          # Admin-spezifische Controller für Systemverwaltung
 │   │   │   ├── CannedResponseAdminController.php
+│   │   │   ├── CategoryController.php
 │   │   │   ├── CmdbApiKeyController.php
 │   │   │   ├── CmdbTemplateController.php
 │   │   │   ├── CsatController.php
@@ -51,6 +52,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── UserController.php
 │   │   │   └── WebhookController.php
 │   │   ├── Api/                            # API- & Fetch-Endpunkte (JSON-Responses)
+│   │   │   ├── CategoryApiController.php
 │   │   │   ├── ChangeApiController.php
 │   │   │   ├── CiTopologyApiController.php
 │   │   │   ├── CmdbDiscoveryApiController.php
@@ -262,6 +264,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ResolveCiDriftDto.php
 │   │   ├── RetryMailQueueBatchDto.php
 │   │   ├── SaveBroadcastDto.php
+│   │   ├── SaveCategoryDto.php
 │   │   ├── SaveCustomGroupDto.php
 │   │   ├── SaveDeploymentTypeDto.php
 │   │   ├── SaveGlobalMailSettingsDto.php
@@ -516,6 +519,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketApproval.php
 │   │   ├── TicketAssetLink.php
 │   │   ├── TicketAttachment.php
+│   │   ├── TicketCategory.php
 │   │   ├── TicketComment.php
 │   │   ├── TicketDeflectionLog.php
 │   │   ├── TicketEmail.php
@@ -582,6 +586,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SoftwareLicenseRepository.php
 │   │   ├── SslSettingsRepository.php
 │   │   ├── StatusPageRepository.php
+│   │   ├── TicketCategoryRepository.php
 │   │   ├── TicketDeflectionLogRepository.php
 │   │   ├── TicketEmailRepository.php
 │   │   ├── TicketMacroRepository.php
@@ -601,6 +606,7 @@ serviceanker/                       # Repository-Root
 │       ├── AuthService.php
 │       ├── BareMetalSetupService.php
 │       ├── CannedResponseService.php
+│       ├── CategoryService.php
 │       ├── ChangeManagementService.php
 │       ├── CiBaselineService.php
 │       ├── CiChangeExecutionService.php
@@ -759,6 +765,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 048_create_user_quick_links.sql
 │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   ├── 050_create_service_configuration_management_sacm.sql
+│   │   ├── 051_create_category_management_and_service_center_mapping.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -808,7 +815,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   │   ├── 048_create_user_quick_links.sql
 │   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
-│   │   │   └── 050_create_service_configuration_management_sacm.sql
+│   │   │   ├── 050_create_service_configuration_management_sacm.sql
+│   │   │   └── 051_create_category_management_and_service_center_mapping.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -858,7 +866,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │   │   ├── 048_create_user_quick_links.sql
 │   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
-│   │   │   └── 050_create_service_configuration_management_sacm.sql
+│   │   │   ├── 050_create_service_configuration_management_sacm.sql
+│   │   │   └── 051_create_category_management_and_service_center_mapping.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -908,7 +917,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 047_extend_approvals_with_positions_groups_and_deputies.sql
 │   │       ├── 048_create_user_quick_links.sql
 │   │       ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
-│   │       └── 050_create_service_configuration_management_sacm.sql
+│   │       ├── 050_create_service_configuration_management_sacm.sql
+│   │       └── 051_create_category_management_and_service_center_mapping.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1039,6 +1049,7 @@ serviceanker/                       # Repository-Root
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
 │       ├── CannedResponsesAndMacrosTest.php
+│       ├── CategoryManagementTest.php
 │       ├── CmdbAssetTrackingAndDiscoveryTest.php
 │       ├── CmdbPositionResponsibilitiesAndEditTest.php
 │       ├── CmdbTypeTemplatesTest.php
@@ -1101,6 +1112,9 @@ serviceanker/                       # Repository-Root
 └── views/                                  # Serverseitige HTML-Templates (PHP Views)
     ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
     │   ├── canned_responses/
+    │   │   └── index.php
+    │   ├── categories/
+    │   │   ├── form.php
     │   │   └── index.php
     │   ├── change_deployment_types/
     │   │   └── index.php

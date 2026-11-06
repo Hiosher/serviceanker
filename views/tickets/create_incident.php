@@ -67,7 +67,7 @@ $selectedCi = $selectedCi ?? null;
         <?php if (!empty($serviceCenters)): ?>
             <div class="form-group">
                 <label for="service_center_id">Service-Center</label>
-                <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
+                <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true" onchange="filterIncidentCategories()">
                     <?php foreach ($serviceCenters as $sc): ?>
                         <option value="<?= e($sc->id) ?>" <?= $sc->slug === 'it' ? 'selected' : '' ?>>
                             <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? ' (Vertraulich)' : '' ?>
@@ -81,9 +81,19 @@ $selectedCi = $selectedCi ?? null;
             <div class="form-group">
                 <label for="category">Kategorie *</label>
                 <select id="category" name="category" class="form-control" data-searchable="true" required>
-                    <?php foreach ($categories as $cat): ?>
-                        <option value="<?= e($cat) ?>"><?= e($cat) ?></option>
-                    <?php endforeach; ?>
+                    <?php if (!empty($structuredCategories)): ?>
+                        <?php foreach ($structuredCategories as $scat): ?>
+                            <option value="<?= e($scat->name) ?>"
+                                    data-global="<?= $scat->isGlobal ? '1' : '0' ?>"
+                                    data-centers="<?= e(implode(',', $scat->serviceCenterIds)) ?>">
+                                <?= e($scat->name) ?><?= $scat->isGlobal ? ' (Global)' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <?php foreach ($categories as $cat): ?>
+                            <option value="<?= e($cat) ?>"><?= e($cat) ?></option>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </select>
             </div>
 
@@ -333,6 +343,47 @@ function enableScreenshotPaste(textareaId, fileInputId, previewContainerId) {
     });
 }
 enableScreenshotPaste('description', 'attachment', 'description-screenshot-preview');
+function filterIncidentCategories() {
+    const scSelect = document.getElementById('service_center_id');
+    const catSelect = document.getElementById('category');
+    if (!catSelect || !scSelect) return;
+
+    const selectedScId = scSelect.value;
+    const currentVal = catSelect.value;
+    let hasCurrentVisible = false;
+
+    for (let i = 0; i < catSelect.options.length; i++) {
+        const opt = catSelect.options[i];
+        if (!opt.value) continue;
+        const isGlobal = opt.getAttribute('data-global') === '1';
+        const centersStr = opt.getAttribute('data-centers');
+        if (centersStr === null) continue;
+
+        const centers = centersStr ? centersStr.split(',') : [];
+        let visible = false;
+        if (!selectedScId || isGlobal || centers.includes(selectedScId)) {
+            visible = true;
+        }
+
+        opt.hidden = !visible;
+        opt.disabled = !visible;
+
+        if (visible && opt.value === currentVal) {
+            hasCurrentVisible = true;
+        }
+    }
+
+    if (!hasCurrentVisible) {
+        for (let i = 0; i < catSelect.options.length; i++) {
+            if (!catSelect.options[i].hidden && !catSelect.options[i].disabled) {
+                catSelect.value = catSelect.options[i].value;
+                break;
+            }
+        }
+    }
+}
+document.addEventListener('DOMContentLoaded', filterIncidentCategories);
+filterIncidentCategories();
 </script>
 
 <script type="module">

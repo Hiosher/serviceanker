@@ -243,7 +243,7 @@ Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert
 Eine Störung liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fehlerhaft arbeitet (z. B. Drucker streikt, Outlook startet nicht).
 
 1. Klicke in der Navigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
-2. Wähle das passende **Service-Center** (z. B. *IT Service Desk*).
+2. Wähle das passende **Service-Center** (z. B. *IT Service Desk*). Die Auswahl der **Kategorie** passt sich dabei automatisch an und filtert dynamisch auf die für dieses Center freigegebenen Kategorien (F-044).
 3. Gib einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
 4. **Smart-Search Ticket Deflection:** Bereits während des Tippens durchsucht das System im Hintergrund die Wissensdatenbank:
    * Erscheint ein passender Lösungsvorschlag, klicke darauf.

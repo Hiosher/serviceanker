@@ -107,7 +107,7 @@ Eine Störung (Incident) liegt vor, wenn ein bestehender IT-Dienst unterbrochen 
 
 ### 3.1 Schritt-für-Schritt-Anleitung
 1. Klicke in der Hauptnavigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
-2. Wähle das zuständige **Service-Center** (z. B. *IT Service Desk*).
+2. Wähle das zuständige **Service-Center** (z. B. *IT Service Desk*). Die auswählbaren **Kategorien** passen sich automatisch dynamisch an den gewählten Bereich an (F-044).
 3. Gib einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
 4. **Smart-Search Ticket Deflection (Live-Lösungssuche):**
    * Bereits während des Tippens durchsucht das System im Hintergrund die Wissensdatenbank nach passenden Artikeln.

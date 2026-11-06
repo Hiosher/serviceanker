@@ -144,6 +144,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
 | **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
+| **Kategorien-Verwaltung** | `/admin/categories` | `CategoryController` | `can:category.view` / `can:category.manage` |
 | **Ticket- & Katalog-Vorlagen** | `/admin/templates` | `TemplateController` | `can:template.manage` |
 | **Textbausteine (Canned Responses)** | `/admin/canned-responses` | `CannedResponseAdminController` | `can:canned_response.manage` / `can:canned_response.view` |
 | **1-Klick-Aktions-Makros** | `/admin/macros` | `MacroAdminController` | `can:macro.manage` / `can:macro.view` |
@@ -480,7 +481,16 @@ Im Servicekatalog können für spezifische Anfragen (z. B. *„Neuer Arbeitsplat
 * **Bedingte Sichtbarkeit & Workflow-Abhängigkeiten:** Bei Zusatzfeldern (`depends_on`) sowie bei Workflowschritten (Bedingte Ausführung) können Abhängigkeiten komfortabel über ein Dropdown der bereits definierten Zusatzfelder gewählt werden.
 * **Pflichtfelder & Validierung:** Die Felddefinitionen werden als JSON-Schema hinterlegt. Beim Absenden prüft der [`ServiceCatalogValidator`](../app/Services/ServiceCatalogValidator.php) die Eingaben serverseitig gegen das Schema.
 
-### 5.3 CMDB CI-Typ-Vorlagen & Attributdefinitionen
+### 5.3 Zentrales Kategorien-Management & n:m Service-Center-Zuordnung (F-044)
+Unter **Administration → Kategorien** (`/admin/categories`, verwaltet über `CategoryController`) pflegst du den einheitlichen Kategorienstamm für Tickets und Wissensartikel:
+* **Zentrale Pflege & Schreibweisen-Konsistenz:** Kategorien werden mit Name, eindeutigem Slug, optionaler Beschreibung, Icon und Farb-Badge definiert. Dies verhindert Tippfehler und Wildwuchs bei der Ticketerfassung.
+* **n:m-Verknüpfung mit Service-Centern:** Eine Kategorie kann flexibel genau einem oder mehreren Service-Centern zugeordnet werden (z. B. IT und Liegenschaften teilen sich *„Arbeitsplatz & Ergonomie“*).
+* **Globale Kategorien (`is_global`):** Übergreifende Themen (*„Allgemeine Anfrage“*, *„Feedback“*) können als global markiert werden und stehen automatisch in ausnahmslos jedem Service-Center bereit.
+* **Kaskadierende Formularauswahl:** Wählt ein Administrator beim Erstellen einer Vorlage (`/admin/templates`) oder ein Anwender im Störungsformular (`/tickets/create-incident`) ein Service-Center aus, filtert das Kategorie-Dropdown dynamisch auf die für dieses Center gültigen Kategorien (plus globale).
+* **Gültigkeitsbereiche (Scopes):** Kategorien können granular für Tickets (Incidents & Service Requests), für die Wissensdatenbank (KB) oder für beide Bereiche freigegeben werden.
+* **Revisionssicherheit & Status-Steuerung:** Jede Erstellung, Bearbeitung, Deaktivierung und Löschung wird atomar im Audit-Log (`entity_type = 'category'`) historisiert. Veraltete Kategorien können deaktiviert werden, wodurch historische Tickets unverändert bleiben, neue Vorgänge die Kategorie jedoch nicht mehr auswählen können.
+
+### 5.4 CMDB CI-Typ-Vorlagen & Attributdefinitionen
 Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) definierst du benutzerdefinierte Attribute je Asset-Klasse:
 * **Übersicht aller CI-Typen:** Anzeige der definierten Zusatzfelder pro Gerätetyp (`server`, `workstation`, `network`, `software`, `cloud_service`, `database`) mit Feld-Vorschau und Änderungszeitstempel.
 * **Neue Vorlage erstellen:** Über den Button *„+ Neue Vorlage erstellen“* (`/admin/cmdb/templates/create`) bzw. *„+ Vorlage erstellen“* bei noch unkonfigurierten CI-Typen können neue strukturierte Feld-Schemata angelegt und gespeichert werden. Ein praktisches Dropdown erlaubt den direkten Gerätetyp-Wechsel.

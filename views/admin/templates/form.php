@@ -99,22 +99,39 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             <div class="grid-two-col">
                 <div class="form-group">
                     <label for="category">Kategorie *</label>
-                    <input type="text" id="category" name="category" class="form-control" required maxlength="100"
-                           value="<?= e($item?->category ?? '') ?>"
-                           list="category-suggestions"
-                           placeholder="z.B. Netzwerk &amp; VPN, Arbeitsplatz, Cloud...">
-                    <datalist id="category-suggestions">
-                        <?php foreach ($categories as $cat): ?>
-                            <option value="<?= e($cat) ?>">
-                        <?php endforeach; ?>
-                        <option value="Netzwerk & VPN">
-                        <option value="Arbeitsplatz & Hardware">
-                        <option value="Server & Cloud-Infrastruktur">
-                        <option value="E-Mail & Kommunikation">
-                        <option value="ERP & Fachanwendungen">
-                        <option value="IT-Sicherheit & Zugriff">
-                        <option value="Benutzer & Berechtigungen">
-                    </datalist>
+                    <?php if (!empty($structuredCategories)): ?>
+                        <select id="category" name="category" class="form-control" required>
+                            <option value="">– Kategorie auswählen –</option>
+                            <?php 
+                            $foundCurrent = false;
+                            foreach ($structuredCategories as $scat): 
+                                $isSelected = ($item?->category === $scat->name);
+                                if ($isSelected) { $foundCurrent = true; }
+                            ?>
+                                <option value="<?= e($scat->name) ?>"
+                                        data-global="<?= $scat->isGlobal ? '1' : '0' ?>"
+                                        data-centers="<?= e(implode(',', $scat->serviceCenterIds)) ?>"
+                                        <?= $isSelected ? 'selected' : '' ?>>
+                                    <?= e($scat->name) ?><?= $scat->isGlobal ? ' (Global)' : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                            <?php if ($item && !empty($item->category) && !$foundCurrent): ?>
+                                <option value="<?= e($item->category) ?>" selected data-global="1">
+                                    <?= e($item->category) ?> (Bestand)
+                                </option>
+                            <?php endif; ?>
+                        </select>
+                    <?php else: ?>
+                        <input type="text" id="category" name="category" class="form-control" required maxlength="100"
+                               value="<?= e($item?->category ?? '') ?>"
+                               list="category-suggestions"
+                               placeholder="z.B. Netzwerk &amp; VPN, Arbeitsplatz, Cloud...">
+                        <datalist id="category-suggestions">
+                            <?php foreach ($categories as $cat): ?>
+                                <option value="<?= e($cat) ?>">
+                            <?php endforeach; ?>
+                        </datalist>
+                    <?php endif; ?>
                 </div>
 
                 <div class="form-group">
@@ -133,7 +150,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             <div class="grid-two-col">
                 <div class="form-group">
                     <label for="default_service_center_id">Standard-Service-Center (Zielzuordnung)</label>
-                    <select id="default_service_center_id" name="default_service_center_id" class="form-control">
+                    <select id="default_service_center_id" name="default_service_center_id" class="form-control" onchange="filterCategoriesByServiceCenter()">
                         <option value="">– Kein spezielles Center (Fallback) –</option>
                         <?php foreach ($serviceCenters as $sc): ?>
                             <option value="<?= e($sc->id) ?>" <?= ($item?->defaultServiceCenterId === $sc->id) ? 'selected' : '' ?>>
@@ -1413,6 +1430,45 @@ document.getElementById('template-form').addEventListener('submit', function(e) 
     document.getElementById('subtask_templates_json').value = JSON.stringify(validSubtasks);
 });
 
+function filterCategoriesByServiceCenter() {
+    const scSelect = document.getElementById('default_service_center_id');
+    const catSelect = document.getElementById('category');
+    if (!catSelect || catSelect.tagName !== 'SELECT') return;
+
+    const selectedScId = scSelect ? scSelect.value : '';
+    const currentVal = catSelect.value;
+    let hasCurrentVisible = false;
+
+    for (let i = 0; i < catSelect.options.length; i++) {
+        const opt = catSelect.options[i];
+        if (!opt.value) continue;
+        const isGlobal = opt.getAttribute('data-global') === '1';
+        const centersStr = opt.getAttribute('data-centers') || '';
+        const centers = centersStr ? centersStr.split(',') : [];
+
+        let visible = false;
+        if (!selectedScId) {
+            visible = true;
+        } else if (isGlobal || centers.includes(selectedScId)) {
+            visible = true;
+        }
+
+        opt.hidden = !visible;
+        opt.disabled = !visible;
+
+        if (visible && opt.value === currentVal) {
+            hasCurrentVisible = true;
+        }
+    }
+
+    if (!hasCurrentVisible && currentVal) {
+        const selectedOpt = catSelect.querySelector(`option[value="${CSS.escape(currentVal)}"]`);
+        if (selectedOpt && selectedOpt.hidden) {
+            catSelect.value = '';
+        }
+    }
+}
+
 // Initialisierung
 updateCalculatedPriority();
 onTemplateTypeChanged();
@@ -1420,4 +1476,5 @@ renderFields();
 renderWorkflowSteps();
 renderSubtasks();
 updateAllDependencyDropdowns();
+filterCategoriesByServiceCenter();
 </script>

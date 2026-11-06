@@ -170,8 +170,18 @@ final readonly class TicketController
             ? $this->templateService->listActiveTemplates(TicketType::INCIDENT, onlyPublic: !$isStaff)
             : [];
 
-        // Kategorien aus aktiven Vorlagen ergänzen
+        // Kategorien aus zentraler Verwaltung laden (F-044)
+        $structuredCategories = [];
+        try {
+            $catService = \App\Core\Container::getInstance()->get(\App\Services\CategoryService::class);
+            $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
+        } catch (\Throwable) {
+            // Tolerant
+        }
+
+        // Kategorien aus aktiven Vorlagen & Standardkategorien ergänzen
         $templateCategories = array_map(fn($t) => $t->category, $templates);
+        $centralCategoryNames = array_map(fn($c) => $c->name, $structuredCategories);
         $defaultCategories = [
             'Netzwerk & VPN',
             'Arbeitsplatz & Hardware',
@@ -180,7 +190,7 @@ final readonly class TicketController
             'ERP & Fachanwendungen',
             'IT-Sicherheit & Zugriff',
         ];
-        $allCategories = array_values(array_unique(array_merge($defaultCategories, $templateCategories)));
+        $allCategories = array_values(array_unique(array_merge($centralCategoryNames, $defaultCategories, $templateCategories)));
 
         $activeServiceCenters = $this->serviceCenterService !== null
             ? $this->serviceCenterService->listActiveCenters()
@@ -200,12 +210,13 @@ final readonly class TicketController
         }
 
         View::render('tickets/create_incident', [
-            'pageTitle'          => 'Neue Störung melden (Incident Management) – ServiceAnker',
-            'impacts'            => Impact::cases(),
-            'urgencies'          => Urgency::cases(),
-            'templates'          => $templates,
-            'categories'         => $allCategories,
-            'serviceCenters'     => $activeServiceCenters,
+            'pageTitle'            => 'Neue Störung melden (Incident Management) – ServiceAnker',
+            'impacts'              => Impact::cases(),
+            'urgencies'            => Urgency::cases(),
+            'templates'            => $templates,
+            'categories'           => $allCategories,
+            'structuredCategories' => $structuredCategories,
+            'serviceCenters'       => $activeServiceCenters,
             'activeBanners'      => $activeBanners,
             'selectedCi'         => $selectedCi,
             'initialTitle'       => (string) ($request->query('title') ?? $request->input('title', '')),

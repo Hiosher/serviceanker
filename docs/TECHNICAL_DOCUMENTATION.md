@@ -305,6 +305,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `048_create_user_quick_links.sql` | Tabelle `user_quick_links` für benutzerdefinierte Schnellzugriffs-Pins in der Topbar (F-040) sowie RBAC-Rechte `user.quick_links.manage` und `search.global` für alle Standardrollen |
 | `049_create_dynamic_dual_control_and_privileged_roles.sql` | Dynamische 4-Augen-Prinzip-Verwaltung (`requires_dual_control` in `permissions`) sowie Erweiterung von `permission_grant_requests` um `grant_type` und `target_user_id` für privilegierte Rollenzuweisungen (F-042) |
 | `050_create_service_configuration_management_sacm.sql` | Service Configuration Management (SACM) – Tabellen für Baselines (`ci_baselines`, `ci_baseline_items`), Drift-Tracking (`ci_drifts`), geplante Change-Attribute (`ci_change_attributes`) und Policy-Regeln/Verstöße (`ci_policy_rules`, `ci_policy_violations`) (F-043) |
+| `051_create_category_management_and_service_center_mapping.sql` | Zentrales Kategorien-Management & n:m Service-Center-Zuordnung – Tabellen `ticket_categories` und `category_service_centers` inkl. Scopes (`tickets`, `kb`), Standard-Kategorien-Seeding und RBAC-Rechten (`category.manage`, `category.view`) (F-044) |
 
 ---
 
@@ -620,6 +621,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `AuthService` | Benutzerauthentifizierung, Session-Init & Brute-Force-Schutz | `UserRepository`, `User` |
 | `BareMetalSetupService` | Pre-Flight-Prüfung, .env-Setup & Konfigurations-Generatoren für Bare-Metal (Apache/Nginx/Systemd) | `BareMetalPreFlightResultDto`, `storage/install/` |
 | `CannedResponseService` | Verwaltung wiederverwendbarer Textbausteine (Canned Responses), Shortcut-Validierung & XSS-sichere Single-Pass Platzhalter-Interpolation (`PlaceholderEngine`, F-032) | `CannedResponseRepository`, `ServiceCenterRepository`, `UserRepository`, `AuditLoggerService` |
+| `CategoryService` | Zentrales Kategorien-Management, Validierung, Slug-Generierung, n:m Service-Center-Zuordnung, Scopes und transaktionssicheres Audit-Logging (F-044) | `TicketCategoryRepository`, `AuditLoggerService` |
 | `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `Change` |
 | `CmdbDiscoveryService` | Auto-Discovery-Ingest für Hardwarescans & Netzwerk-Agenten | `CmdbApiKeyRepository`, `CmdbRepository` |
 | `CmdbService` | CI-Inventar, Beziehungen, Lebenszyklen & Verantwortlichkeiten | `CmdbRepository`, `CmdbTypeTemplateRepository` |

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\Admin\CategoryController;
 use App\Controllers\Admin\CmdbApiKeyController;
 use App\Controllers\Admin\CmdbTemplateController;
 use App\Controllers\Admin\CsatController;
@@ -15,6 +16,7 @@ use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\SystemSettingsController;
 use App\Controllers\Admin\TemplateController;
 use App\Controllers\Admin\UserController;
+use App\Controllers\Api\CategoryApiController;
 use App\Controllers\Api\ChangeApiController;
 use App\Controllers\Api\CiTopologyApiController;
 use App\Controllers\Api\CmdbDiscoveryApiController;
@@ -328,6 +330,18 @@ $router->get('/admin/change-deployment-types', [DeploymentTypeController::class,
 $router->post('/admin/change-deployment-types', [DeploymentTypeController::class, 'store'], [AuthMiddleware::class, 'can:template.manage']);
 $router->post('/admin/change-deployment-types/{id}', [DeploymentTypeController::class, 'update'], [AuthMiddleware::class, 'can:template.manage']);
 $router->post('/admin/change-deployment-types/{id}/toggle', [DeploymentTypeController::class, 'toggle'], [AuthMiddleware::class, 'can:template.manage']);
+
+// F-044: Zentrales Kategorien-Management & n:m Service-Center-Zuordnung
+$router->get('/admin/categories', [CategoryController::class, 'index'], [AuthMiddleware::class, 'can:category.view']);
+$router->get('/admin/categories/create', [CategoryController::class, 'create'], [AuthMiddleware::class, 'can:category.manage']);
+$router->post('/admin/categories', [CategoryController::class, 'store'], [AuthMiddleware::class, 'can:category.manage']);
+$router->get('/admin/categories/{id}/edit', [CategoryController::class, 'edit'], [AuthMiddleware::class, 'can:category.manage']);
+$router->post('/admin/categories/{id}', [CategoryController::class, 'update'], [AuthMiddleware::class, 'can:category.manage']);
+$router->post('/admin/categories/{id}/toggle', [CategoryController::class, 'toggle'], [AuthMiddleware::class, 'can:category.manage']);
+$router->post('/admin/categories/{id}/delete', [CategoryController::class, 'delete'], [AuthMiddleware::class, 'can:category.manage']);
+
+// F-044 API: Kategorien für Service-Center / Scopes
+$router->get('/api/categories', [CategoryApiController::class, 'index'], [AuthMiddleware::class]);
 
 // F-002: Multi-Service-Center (ESM) Administration & Agent-Zuweisung
 $router->get('/admin/service-centers', [ServiceCenterController::class, 'index'], [AuthMiddleware::class, 'can:service_center.manage']);

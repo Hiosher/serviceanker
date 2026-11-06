@@ -25,6 +25,7 @@ use App\Repositories\IrmRepository;
 use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
+use App\Services\CategoryService;
 use App\Services\TemplateManagementService;
 
 /**
@@ -41,6 +42,7 @@ final readonly class TemplateController
         private ?IrmRepository $irmRepository = null,
         private ?CustomGroupRepository $customGroupRepository = null,
         private ?LdapGroupMappingRepository $ldapGroupMappingRepository = null,
+        private ?CategoryService $categoryService = null,
     ) {}
 
     public function index(Request $request): void
@@ -90,15 +92,18 @@ final readonly class TemplateController
         $allCustomGroups = $this->customGroupRepository?->findAll(onlyActive: true) ?? [];
         $allLdapGroups = $this->ldapGroupMappingRepository?->findAll() ?? [];
         $allUsers = $this->userRepository?->findAllActive() ?? [];
+        $catService = $this->categoryService ?? \App\Core\Container::getInstance()->get(CategoryService::class);
+        $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
 
         View::render('admin/templates/form', [
-            'pageTitle'        => 'Neue Ticket-Vorlage anlegen – ServiceAnker ITSM',
-            'isEdit'           => false,
-            'item'             => null,
-            'defaultType'      => $defaultType,
-            'impacts'          => Impact::cases(),
-            'urgencies'        => Urgency::cases(),
-            'categories'       => $this->templateService->listCategories(),
+            'pageTitle'            => 'Neue Ticket-Vorlage anlegen – ServiceAnker ITSM',
+            'isEdit'               => false,
+            'item'                 => null,
+            'defaultType'          => $defaultType,
+            'impacts'              => Impact::cases(),
+            'urgencies'            => Urgency::cases(),
+            'categories'           => $this->templateService->listCategories(),
+            'structuredCategories' => $structuredCategories,
             'customFieldTypes' => CustomFieldType::cases(),
             'serviceCenters'   => $serviceCenters,
             'allTemplates'     => $allTemplates,
@@ -146,15 +151,18 @@ final readonly class TemplateController
             $allCustomGroups = $this->customGroupRepository?->findAll(onlyActive: true) ?? [];
             $allLdapGroups = $this->ldapGroupMappingRepository?->findAll() ?? [];
             $allUsers = $this->userRepository?->findAllActive() ?? [];
+            $catService = $this->categoryService ?? \App\Core\Container::getInstance()->get(CategoryService::class);
+            $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
 
             View::render('admin/templates/form', [
-                'pageTitle'        => "Vorlage bearbeiten: {$item->name} – ServiceAnker ITSM",
-                'isEdit'           => true,
-                'item'             => $item,
-                'defaultType'      => $item->templateType,
-                'impacts'          => Impact::cases(),
-                'urgencies'        => Urgency::cases(),
-                'categories'       => $this->templateService->listCategories(),
+                'pageTitle'            => "Vorlage bearbeiten: {$item->name} – ServiceAnker ITSM",
+                'isEdit'               => true,
+                'item'                 => $item,
+                'defaultType'          => $item->templateType,
+                'impacts'              => Impact::cases(),
+                'urgencies'            => Urgency::cases(),
+                'categories'           => $this->templateService->listCategories(),
+                'structuredCategories' => $structuredCategories,
                 'customFieldTypes' => CustomFieldType::cases(),
                 'serviceCenters'   => $serviceCenters,
                 'allTemplates'     => $allTemplates,
