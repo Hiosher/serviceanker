@@ -19,7 +19,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| *Aktuell keine offenen Erweiterungen im Backlog.* | – | – | – | – |
+| **F-045** | **Bidirektionaler externer CMDB-Connector & i-doit-Integration (Federated ITAM/SACM)**<br>Optionale Einbindung externer CMDB-/ITAM-Systeme (Fokus: i-doit JSON-RPC API), automatisierter Inbound-Delta-Sync (Shadow-Cache), asynchroner Outbound-Write-Back für Change-Rollouts und Statusänderungen, Konflikterkennung und Deep-Links ins Quellsystem. | Service Configuration Management (SACM / CMDB), Change Enablement, IT Asset Management (ITAM), Service Desk | [`045-bidirectional-external-cmdb-connector.md`](features/045-bidirectional-external-cmdb-connector.md) | 📝 Konzeption / Geplant |
 
 
 

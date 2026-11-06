@@ -982,6 +982,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 042-dynamic-dual-control-permissions-and-privileged-roles.md
 │   │   ├── 043-service-configuration-management-sacm.md
 │   │   ├── 044-central-category-management-and-service-center-mapping.md
+│   │   ├── 045-bidirectional-external-cmdb-connector.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
