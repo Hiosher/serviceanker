@@ -14,8 +14,15 @@ final class Response
         }
     }
 
+    /** @var (\Closure(string, int): never)|null */
+    public static ?\Closure $htmlHandler = null;
+
     public static function html(string $content, int $statusCode = 200): never
     {
+        if (self::$htmlHandler !== null) {
+            (self::$htmlHandler)($content, $statusCode);
+        }
+
         self::sendSecurityHeaders();
         http_response_code($statusCode);
         header('Content-Type: text/html; charset=utf-8');

@@ -205,6 +205,8 @@ $router->post('/admin/cmdb/api-keys/{id}/delete', [CmdbApiKeyController::class, 
 
 // CMDB Attribut-Vorlagen je CI-Typ
 $router->get('/admin/cmdb/templates', [CmdbTemplateController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->get('/admin/cmdb/templates/create', [CmdbTemplateController::class, 'create'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->post('/admin/cmdb/templates', [CmdbTemplateController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->get('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->post('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.manage']);
 

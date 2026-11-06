@@ -4,16 +4,22 @@
  * @var \App\Enums\CiType $ciType
  * @var \App\Models\CmdbTypeTemplate $template
  * @var list<\App\Enums\CustomFieldType> $customFieldTypes
+ * @var list<\App\Enums\CiType>|null $availableTypes
+ * @var array<string, \App\Models\CmdbTypeTemplate>|null $existingTemplates
+ * @var bool|null $isCreate
  */
+$isCreate = $isCreate ?? false;
+$availableTypes = $availableTypes ?? \App\Enums\CiType::cases();
+$existingTemplates = $existingTemplates ?? [];
 $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNICODE);
 ?>
 <div class="mb-3 flex-between">
     <div>
         <div class="d-flex align-items-center gap-2">
             <span><?= $ciType->icon() ?></span>
-            <h2 class="mb-0">Vorlage für <?= e($ciType->label()) ?></h2>
+            <h2 class="mb-0"><?= $isCreate ? 'Neue CMDB-Vorlage erstellen' : 'Vorlage für ' . e($ciType->label()) ?></h2>
         </div>
-        <p class="text-muted mb-0">Definieren Sie die Zusatzfelder für diesen Gerätetyp (gespeichert als JSON in der CMDB).</p>
+        <p class="text-muted mb-0"><?= $isCreate ? 'Wählen Sie einen Gerätetyp und definieren Sie dessen typ-spezifische Zusatzfelder.' : 'Definieren Sie die Zusatzfelder für diesen Gerätetyp (gespeichert als JSON in der CMDB).' ?></p>
     </div>
     <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm">&larr; Zurück zur Übersicht</a>
 </div>
@@ -22,16 +28,37 @@ $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNIC
     <div class="card-header flex-between">
         <div>
             <h3>Zusatzfelder konfigurieren</h3>
-            <span class="text-muted font-monospace small">Typ: <?= e($ciType->value) ?></span>
+            <?php if (!$isCreate): ?>
+                <span class="text-muted font-monospace small">Typ: <?= e($ciType->value) ?></span>
+            <?php endif; ?>
         </div>
         <button type="button" class="btn btn-sm btn-primary" onclick="addFieldRow()">
             + Feld hinzufügen
         </button>
     </div>
     <div class="card-body">
-        <form method="post" action="/admin/cmdb/templates/<?= e($ciType->value) ?>" id="template-form" class="form-stack">
+        <form method="post" action="<?= $isCreate ? '/admin/cmdb/templates' : '/admin/cmdb/templates/' . e($ciType->value) ?>" id="template-form" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <input type="hidden" name="form_schema_json" id="form_schema_json" value="<?= e($initialSchemaJson) ?>">
+
+            <?php if ($isCreate): ?>
+                <div class="form-group mb-4 p-3" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                    <label for="ci_type_select" style="font-weight: 600; display: block; margin-bottom: 0.5rem;">Gerätetyp (CI-Typ) *</label>
+                    <select name="ci_type" id="ci_type_select" class="form-control" style="max-width: 420px;" onchange="window.location.href='/admin/cmdb/templates/create?type=' + encodeURIComponent(this.value);">
+                        <?php foreach ($availableTypes as $t): ?>
+                            <?php
+                            $hasFields = isset($existingTemplates[$t->value]) && count($existingTemplates[$t->value]->fields) > 0;
+                            ?>
+                            <option value="<?= e($t->value) ?>" <?= $t === $ciType ? 'selected' : '' ?>>
+                                <?= e($t->label()) ?> (<?= e($t->value) ?>)<?= $hasFields ? ' – Vorlage existiert bereits' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="text-muted d-block mt-1">Wählen Sie den Ziel-Gerätetyp aus. Beim Wechsel werden eventuell bereits vorhandene Felder geladen.</small>
+                </div>
+            <?php else: ?>
+                <input type="hidden" name="ci_type" value="<?= e($ciType->value) ?>">
+            <?php endif; ?>
 
             <div id="fields-container" style="display: flex; flex-direction: column; gap: 1rem;">
                 <!-- Dynamische Feldzeilen via JavaScript -->
@@ -46,7 +73,7 @@ $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNIC
 
             <div class="d-flex justify-content-end gap-2 mt-4 pt-3" style="border-top: 1px solid #e2e8f0;">
                 <a href="/admin/cmdb/templates" class="btn btn-outline">Abbrechen</a>
-                <button type="submit" class="btn btn-primary">Vorlage speichern</button>
+                <button type="submit" class="btn btn-primary"><?= $isCreate ? 'Vorlage erstellen' : 'Vorlage speichern' ?></button>
             </div>
         </form>
     </div>

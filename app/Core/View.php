@@ -7,28 +7,28 @@ use RuntimeException;
 
 final class View
 {
-    public static function render(string $template, array $data = [], ?string $layout = 'layouts/app'): void
+    public static function render(string $_viewTemplate, array $_viewData = [], ?string $_viewLayout = 'layouts/app'): void
     {
-        $basePath = dirname(__DIR__, 2) . '/views/';
-        $viewFile = $basePath . ltrim($template, '/') . '.php';
+        $_viewBasePath = dirname(__DIR__, 2) . '/views/';
+        $_viewFilePath = $_viewBasePath . ltrim($_viewTemplate, '/') . '.php';
 
-        if (!is_file($viewFile)) {
-            throw new RuntimeException("View-Template nicht gefunden: {$template}");
+        if (!is_file($_viewFilePath)) {
+            throw new RuntimeException("View-Template nicht gefunden: {$_viewTemplate}");
         }
 
-        extract($data, EXTR_SKIP);
+        extract($_viewData, EXTR_OVERWRITE);
 
         ob_start();
-        require $viewFile;
+        require $_viewFilePath;
         $content = (string) ob_get_clean();
 
-        if ($layout !== null) {
-            $layoutFile = $basePath . ltrim($layout, '/') . '.php';
-            if (!is_file($layoutFile)) {
-                throw new RuntimeException("Layout-Template nicht gefunden: {$layout}");
+        if ($_viewLayout !== null) {
+            $_viewLayoutFile = $_viewBasePath . ltrim($_viewLayout, '/') . '.php';
+            if (!is_file($_viewLayoutFile)) {
+                throw new RuntimeException("Layout-Template nicht gefunden: {$_viewLayout}");
             }
             ob_start();
-            require $layoutFile;
+            require $_viewLayoutFile;
             $finalHtml = (string) ob_get_clean();
             Response::html($finalHtml);
         }

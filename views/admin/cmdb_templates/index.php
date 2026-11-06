@@ -10,7 +10,10 @@
         <h2>CMDB Attribut-Vorlagen</h2>
         <p class="text-muted mb-0">Definieren Sie typ-spezifische Zusatzfelder für Configuration Items. Diese erscheinen beim Anlegen, Bearbeiten und in der Detailansicht als strukturierte Formularfelder.</p>
     </div>
-    <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück zum Inventar</a>
+    <div class="d-flex align-items-center gap-2">
+        <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück zum Inventar</a>
+        <a href="/admin/cmdb/templates/create" class="btn btn-primary btn-sm">+ Neue Vorlage erstellen</a>
+    </div>
 </div>
 
 <div class="card">
@@ -69,9 +72,15 @@
                             <?= $template?->updatedAt ? e(\App\Core\View::formatLocal($template->updatedAt, 'd.m.Y H:i')) : '—' ?>
                         </td>
                         <td class="text-end">
-                            <a href="/admin/cmdb/templates/<?= e($type->value) ?>" class="btn btn-outline btn-sm">
-                                <?= svg_icon('edit') ?> Vorlage bearbeiten
-                            </a>
+                            <?php if (count($fields) > 0): ?>
+                                <a href="/admin/cmdb/templates/<?= e($type->value) ?>" class="btn btn-outline btn-sm">
+                                    <?= svg_icon('edit') ?> Vorlage bearbeiten
+                                </a>
+                            <?php else: ?>
+                                <a href="/admin/cmdb/templates/create?type=<?= e($type->value) ?>" class="btn btn-primary btn-sm">
+                                    + Vorlage erstellen
+                                </a>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

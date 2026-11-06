@@ -40,6 +40,11 @@ final class CmdbTypeTemplatesTest
 
     public function runAll(): void
     {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            @session_save_path('/tmp');
+            @Session::start();
+        }
+
         echo "⏳ Starte Tests für CMDB Typ-Vorlagen & Attribut-Verwaltung...\n";
 
         $this->testMigrationFilesIntegrity();
@@ -49,6 +54,8 @@ final class CmdbTypeTemplatesTest
         $this->testCmdbServicePrepareAttributesStructured();
         $this->testCmdbServicePrepareAttributesRequiredFailure();
         $this->testCmdbServicePrepareAttributesMergedWithExtraJson();
+        $this->testViewRenderTemplateVariableDoesNotGetOverwritten();
+        $this->testCmdbTemplateControllerCreateAndStore();
 
         echo "✅ [OK] CmdbTypeTemplatesTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -387,6 +394,129 @@ final class CmdbTypeTemplatesTest
         $this->assertSame('Erika Musterfrau', $merged['primary_user'], 'Vorlage-Feld primary_user vorhanden');
         $this->assertSame('00:1B:44:11:3A:B7', $merged['discovery_mac'], 'Extra-Feld discovery_mac erhalten');
         $this->assertSame(2, $merged['monitors'], 'Extra-Feld monitors erhalten');
+    }
+
+    public function testViewRenderTemplateVariableDoesNotGetOverwritten(): void
+    {
+        $ciType = CiType::SERVER;
+        $template = new CmdbTypeTemplate(
+            id: 1,
+            ciType: $ciType,
+            fields: [
+                new CustomFieldDefinitionDto('os', 'Betriebssystem', CustomFieldType::TEXT, true),
+            ],
+        );
+
+        $renderedHtml = null;
+        \App\Core\Response::$htmlHandler = function (string $content, int $status) use (&$renderedHtml): never {
+            $renderedHtml = $content;
+            throw new \RuntimeException('EXIT_HTML');
+        };
+
+        try {
+            \App\Core\View::render('admin/cmdb_templates/form', [
+                'pageTitle'        => 'CMDB-Vorlage',
+                'isCreate'         => false,
+                'ciType'           => $ciType,
+                'template'         => $template,
+                'customFieldTypes' => [CustomFieldType::TEXT],
+            ], null);
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() !== 'EXIT_HTML') {
+                throw $e;
+            }
+        } finally {
+            \App\Core\Response::$htmlHandler = null;
+        }
+
+        $this->assertNotNull($renderedHtml, 'View erfolgreich gerendert');
+        $this->assertStringContains('Vorlage für Server', $renderedHtml, 'Titel im HTML');
+        $this->assertStringContains('Betriebssystem', $renderedHtml, 'Feldname im initialen JSON');
+    }
+
+    public function testCmdbTemplateControllerCreateAndStore(): void
+    {
+        $mockAuditRepo = new class extends AuditLogRepository {
+            public function __construct() {}
+            public function insert(RecordAuditLogDto $dto, ?DateTimeImmutable $recordedAt = null): int { return 1; }
+        };
+        $inMemoryTplRepo = new class extends CmdbTypeTemplateRepository {
+            public array $templates = [];
+            public function __construct() {}
+            public function findAll(): array { return $this->templates; }
+            public function findByType(CiType $type): ?CmdbTypeTemplate { return $this->templates[$type->value] ?? null; }
+            public function upsert(CiType $type, array $fields): CmdbTypeTemplate {
+                $normalizedFields = [];
+                foreach ($fields as $f) {
+                    $normalizedFields[] = $f instanceof CustomFieldDefinitionDto ? $f : CustomFieldDefinitionDto::fromArray((array)$f);
+                }
+                $tpl = new CmdbTypeTemplate(id: 10, ciType: $type, fields: $normalizedFields);
+                $this->templates[$type->value] = $tpl;
+                return $tpl;
+            }
+        };
+        $mockPdo = new class extends PDO { public function __construct() {} };
+        $mockCmdbRepo = new class($mockPdo) extends CmdbRepository { public function __construct(PDO $p) { parent::__construct($p); } };
+        $clock = new class implements ClockInterface { public function now(): DateTimeImmutable { return new DateTimeImmutable(); } };
+        $auditLogger = new AuditLoggerService($mockAuditRepo, $clock);
+        $service = new CmdbService($mockPdo, $mockCmdbRepo, $auditLogger, $clock, $inMemoryTplRepo);
+
+        $controller = new CmdbTemplateController($service);
+
+        // 1. Create action
+        $renderedHtml = null;
+        \App\Core\Response::$htmlHandler = function (string $content, int $status) use (&$renderedHtml): never {
+            $renderedHtml = $content;
+            throw new \RuntimeException('EXIT_HTML');
+        };
+
+        try {
+            $_GET['type'] = 'network';
+            $req = new Request();
+            $controller->create($req);
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() !== 'EXIT_HTML') {
+                throw $e;
+            }
+        } finally {
+            \App\Core\Response::$htmlHandler = null;
+            unset($_GET['type']);
+        }
+
+        $this->assertNotNull($renderedHtml, 'Create-Formular gerendert');
+        $this->assertStringContains('Neue CMDB-Vorlage erstellen', $renderedHtml, 'Titel Create-Modus');
+        $this->assertStringContains('Netzwerkkomponente', $renderedHtml, 'CI-Typ Netzwerk vorhanden');
+
+        // 2. Store action
+        $redirectUrl = null;
+        \App\Core\Response::$redirectHandler = function (string $url, int $statusCode = 302) use (&$redirectUrl): never {
+            $redirectUrl = $url;
+            throw new \RuntimeException('EXIT_REDIRECT');
+        };
+
+        try {
+            $_POST = [
+                'ci_type' => 'network',
+                'form_schema_json' => json_encode([
+                    ['key' => 'vlan_id', 'label' => 'VLAN ID', 'type' => 'number', 'required' => true]
+                ])
+            ];
+            $storeReq = new Request();
+            $controller->store($storeReq);
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() !== 'EXIT_REDIRECT') {
+                throw $e;
+            }
+        } finally {
+            \App\Core\Response::$redirectHandler = null;
+            $_POST = [];
+        }
+
+        $this->assertSame('/admin/cmdb/templates', $redirectUrl, 'Redirect nach erfolgreichem Anlegen');
+        $saved = $service->getTypeTemplate(CiType::NETWORK);
+        $this->assertNotNull($saved, 'Netzwerk-Vorlage wurde gespeichert');
+        $this->assertSame(1, count($saved->fields), '1 Feld gespeichert');
+        $this->assertSame('vlan_id', $saved->fields[0]->key, 'Feld Key vlan_id');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

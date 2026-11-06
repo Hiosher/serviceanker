@@ -149,7 +149,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **1-Klick-Aktions-Makros** | `/admin/macros` | `MacroAdminController` | `can:macro.manage` / `can:macro.view` |
 | **Ticket-Routing & Dispatching** | `/admin/routing` | `RoutingRuleController` | `can:system.settings` |
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
-| **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
+| **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/templates/create`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **Change-Deployment-Typen** | `/admin/deployment-types` | `DeploymentTypeController` | `can:system.settings` |
 | **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
@@ -482,9 +482,16 @@ Im Servicekatalog können für spezifische Anfragen (z. B. *„Neuer Arbeitsplat
 
 ### 5.3 CMDB CI-Typ-Vorlagen & Attributdefinitionen
 Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) definieren Sie benutzerdefinierte Attribute je Asset-Klasse:
-* Server: CPU-Kerne, RAM (GB), IP-Adresse, Betriebssystem, Rack-Position.
-* Arbeitsplatzrechner: Modell, Monitoranzahl, Dockingstation, Tastatur-Layout.
-* Software: Versionsstand, Lizenzmodell, Gültigkeitsdauer.
+* **Übersicht aller CI-Typen:** Anzeige der definierten Zusatzfelder pro Gerätetyp (`server`, `workstation`, `network`, `software`, `cloud_service`, `database`) mit Feld-Vorschau und Änderungszeitstempel.
+* **Neue Vorlage erstellen:** Über den Button *„+ Neue Vorlage erstellen“* (`/admin/cmdb/templates/create`) bzw. *„+ Vorlage erstellen“* bei noch unkonfigurierten CI-Typen können neue strukturierte Feld-Schemata angelegt und gespeichert werden. Ein praktisches Dropdown erlaubt den direkten Gerätetyp-Wechsel.
+* **Vorlage bearbeiten:** Über *„Vorlage bearbeiten“* (`/admin/cmdb/templates/{type}`) werden bestehende Felddefinitionen geladen und angepasst.
+* **Typ-Beispiele:**
+  * Server: CPU-Kerne, RAM (GB), IP-Adresse, Betriebssystem, Virtuelle Maschine.
+  * Arbeitsplatzrechner: Modell, Monitoranzahl, Dockingstation, Tastatur-Layout.
+  * Software: Versionsstand, Lizenzmodell, Gültigkeitsdauer.
+  * Netzwerk: Modell/Serie, Port-Anzahl, Management-VLAN, Firmware-Version.
+  * Cloud-Service: Cloud-Provider, Region, Tenant-ID, Service-Tier.
+  * Datenbank: DB-Engine, Version, Port, Backup-Vorhaltezeit.
 
 ### 5.4 Deployment-Typen für Change Management
 Unter **Administration → Deployment-Typen** (`/admin/deployment-types`) konfigurieren Sie standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
