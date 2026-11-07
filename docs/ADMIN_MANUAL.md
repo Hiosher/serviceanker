@@ -146,6 +146,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
 | **Kategorien-Verwaltung** | `/admin/categories` | `CategoryController` | `can:category.view` / `can:category.manage` |
 | **Ticket- & Katalog-Vorlagen** | `/admin/templates` | `TemplateController` | `can:template.manage` |
+| **Beschaffungs-Blueprints (Software-Onboarding)** | `/admin/app-procurement/blueprints` | `AppProcurementBlueprintController` | `can:procurement.blueprint.manage` |
 | **Textbausteine (Canned Responses)** | `/admin/canned-responses` | `CannedResponseAdminController` | `can:canned_response.manage` / `can:canned_response.view` |
 | **1-Klick-Aktions-Makros** | `/admin/macros` | `MacroAdminController` | `can:macro.manage` / `can:macro.view` |
 | **Ticket-Routing & Dispatching** | `/admin/routing` | `RoutingRuleController` | `can:system.settings` |

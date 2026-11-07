@@ -13,6 +13,7 @@ $isProblemEnabled   = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEM
 $isMajorIncidentsEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS);
 $isCannedMacrosEnabled   = is_module_enabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS);
 $isContractAndLicenseEnabled = is_module_enabled(\App\Enums\SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT);
+$isAppProcurementEnabled = is_module_enabled(\App\Enums\SystemModule::APP_PROCUREMENT);
 
 $userId = (int) \App\Core\Session::get('user_id', 0);
 $isMimResponder = false;
@@ -225,6 +226,24 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
             </details>
         <?php endif; ?>
 
+        <?php if ($isAppProcurementEnabled): ?>
+            <details class="nav-group" data-nav-id="app-procurement" <?= str_starts_with($currentPath, '/app-procurement') ? 'open' : '' ?>>
+                <summary class="nav-section">
+                    <span class="nav-section-title">
+                        <span class="nav-section-icon"><?= svg_icon('layers') ?></span>
+                        <span>Anwendungsbeschaffung</span>
+                    </span>
+                    <span class="nav-section-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="nav-group-items">
+                    <a href="/app-procurement" class="nav-link <?= $currentPath === '/app-procurement' ? 'active' : '' ?>">Beschaffungs-Dossiers</a>
+                    <?php if ($roleSlug === 'admin' || \App\Core\Session::hasPermission('procurement.create')): ?>
+                        <a href="/app-procurement/create" class="nav-link <?= $currentPath === '/app-procurement/create' ? 'active' : '' ?>">Anwendung beantragen</a>
+                    <?php endif; ?>
+                </div>
+            </details>
+        <?php endif; ?>
+
         <?php if ($isIrmEnabled && (\App\Core\Session::hasPermission('irm.positions.manage') || \App\Core\Session::hasPermission('irm.entitlements.manage') || \App\Core\Session::hasPermission('irm.ci.manage_entitlements') || \App\Core\Session::hasPermission('irm.certification.review') || \App\Core\Session::hasPermission('irm.team.view_rights') || \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::hasPermission('irm.target_systems.import') || \App\Core\Session::hasPermission('irm.audit.view') || \App\Core\Session::hasPermission('irm.reports.export'))): ?>
             <details class="nav-group" data-nav-id="irm">
                 <summary class="nav-section">
@@ -339,6 +358,9 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
                     <?php endif; ?>
                     <?php if ($isChangeEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('change.manage') || \App\Core\Session::hasPermission('template.manage') || \App\Core\Session::hasPermission('template.view'))): ?>
                         <a href="/admin/change-deployment-types" class="nav-link <?= str_starts_with($currentPath, '/admin/change-deployment-types') ? 'active' : '' ?>">Ausbringungstypen</a>
+                    <?php endif; ?>
+                    <?php if ($isAppProcurementEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('procurement.blueprint.manage') || \App\Core\Session::hasPermission('system.settings'))): ?>
+                        <a href="/admin/app-procurement/blueprints" class="nav-link <?= str_starts_with($currentPath, '/admin/app-procurement/blueprints') ? 'active' : '' ?>">Beschaffungs-Blueprints</a>
                     <?php endif; ?>
                     <?php if ($isTicketingEnabled && ($roleSlug === 'admin' || \App\Core\Session::hasPermission('system.settings') || \App\Core\Session::hasPermission('sla.override'))): ?>
                         <a href="/admin/sla" class="nav-link <?= str_starts_with($currentPath, '/admin/sla') ? 'active' : '' ?>">Fristen &amp; SLAs</a>

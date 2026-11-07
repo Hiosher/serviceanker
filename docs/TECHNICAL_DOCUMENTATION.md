@@ -307,6 +307,7 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `050_create_service_configuration_management_sacm.sql` | Service Configuration Management (SACM) – Tabellen für Baselines (`ci_baselines`, `ci_baseline_items`), Drift-Tracking (`ci_drifts`), geplante Change-Attribute (`ci_change_attributes`) und Policy-Regeln/Verstöße (`ci_policy_rules`, `ci_policy_violations`) (F-043) |
 | `051_create_category_management_and_service_center_mapping.sql` | Zentrales Kategorien-Management & n:m Service-Center-Zuordnung – Tabellen `ticket_categories` und `category_service_centers` inkl. Scopes (`tickets`, `kb`), Standard-Kategorien-Seeding und RBAC-Rechten (`category.manage`, `category.view`) (F-044) |
 | `052_external_cmdb_connectors_and_sync_queue.sql` | Bidirektionaler externer CMDB-Connector & i-doit-Integration (Federated ITAM/SACM) – Tabellen `cmdb_external_connectors`, `cmdb_sync_queue` und `cmdb_sync_conflicts`, Erweiterung von `configuration_items` um `external_source`, `external_id`, `sync_status` etc. sowie RBAC-Rechte `cmdb.external.manage`, `cmdb.external.sync`, `cmdb.external.resolve_conflicts` (F-045) |
+| `053_create_application_procurement_and_onboarding.sql` | Anwendungsbeschaffung & Software-Onboarding – Tabellen `app_procurement_blueprints`, `app_procurement_requests`, `app_procurement_gate_instances`, `app_procurement_comments`, `app_procurement_attachments`, System-Einstellung `module.app_procurement.enabled`, KI-Task-Profil `procurement_doc_analysis`, Standard-Blueprints (SaaS & On-Premise) sowie RBAC-Rechte `procurement.*` (F-046) |
 
 ---
 
@@ -606,6 +607,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **MODULE_CANNED_RESPONSES_MACROS_ENABLED** | bool | `true` | Fester Feature-Toggle für Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (übersteuert Admin-DB). |
 | **MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM; übersteuert Admin-DB). |
 | **MODULE_SCIM_ENABLED** | bool | `false` | Fester Feature-Toggle für SCIM 2.0 Identity Provisioning REST-API (RFC 7643 / RFC 7644; übersteuert Admin-DB). |
+| **MODULE_APP_PROCUREMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für Anwendungsbeschaffung & Software-Onboarding (`SystemModule::APP_PROCUREMENT`, F-046; übersteuert Admin-DB). |
 
 ---
 
@@ -616,6 +618,10 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | Service-Klasse | Domäne / Aufgabe | Verknüpfte Repositories & Modelle |
 | :--- | :--- | :--- |
 | `AiConfigurationService` | Verwaltung granularer KI-Task-Profile (Modell, Prompt, Temperatur) & Modul-Governance | `AiTaskConfigurationRepository`, `LlmConfigurationRepository` |
+| `AppProcurementAiAssistantService` | KI-gestützte Dokumentenanalyse hochgeladener Herstellerunterlagen (Produktblätter, Angebote, TOMs, AVV, Zertifikate) zur Vorbefüllung von Antrags- und Fachbereichs-Gate-Formularen inkl. Quellenbeleg und Auflagen-Entwurf (`AiTask::PROCUREMENT_DOC_ANALYSIS`, F-046) | `ProcurementDocumentExtractorService`, `AiConfigurationService`, `AuditLogRepository` |
+| `AppProcurementBlueprintService` | Verwaltung, Versionierung und DAG-Validierung flexibler Beschaffungs-Blueprints (Phasen, parallele/bedingte Prüf-Gates, Checklisten-Schemata, F-046) | `AppProcurementBlueprintRepository`, `AuditLogRepository` |
+| `AppProcurementPdfService` | Generierung des mehrseitigen, druckfertigen PDF-Prüf- und Freigabe-Dossiers inkl. Management Summary, Fach-Gate-Checklisten, Auflagenregister und kryptografischem SHA-256-Integritätssiegel (F-046) | `AppProcurementRepository`, `AppProcurementGateRepository`, `AuditLogRepository` |
+| `AppProcurementService` | Gesamter Lebenszyklus der Anwendungsbeschaffung (`APP#`), DAG-Gate-Orchestrierung, Bedingungsauswertung, Live-Duplikatprüfung sowie atomare 1-Klick Go-Live Transition in CMDB (`CI#`), SAM (`CTR#`, Lizenzpool) und Change Management (`CHG#`, F-046) | `AppProcurementRepository`, `AppProcurementGateRepository`, `AppProcurementBlueprintRepository`, `AuditLogRepository` |
 | `ApprovalWorkflowService` | Mehrstufige Genehmigungsketten für Changes & Service Requests | `WorkflowRepository`, `TicketApproval` |
 | `AssetDisposalService` | Revisionssichere DIN 66399 Entsorgungsdokumentation und irreversibler CI-Statuswechsel auf decommissioned | `AssetDisposalRepository`, `CmdbRepository`, `AuditLogRepository` |
 | `AssetLabelService` | Barcode- & QR-Code-Generierung für CMDB-Etiketten | `CmdbRepository`, `cmdb_cis` |
@@ -670,6 +676,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `OidcAuthService` | OpenID Connect / OAuth2 SSO mit PKCE, Discovery, JIT-Provisioning & Claim-Mapping | `OidcConfigRepository`, `UserRepository`, `RoleRepository`, `AuditLoggerService` |
 | `PasswordResetService` | Sichere Kennwort-Zurücksetzen-Workflows mit SHA-256 Tokens | `PasswordResetRepository`, `PasswordReset` |
 | `ProblemService` | ITIL v4 Problem Management (Ursachenanalyse, 5-Why-Methodik, Workaround-Broadcasting an Incidents, Auto-Closing verknüpfter Störungen, KEDB-Drafts & Change-Request-Verknüpfung) | `ProblemRepository`, `ProblemLinkRepository`, `CmdbRepository`, `AuditLogRepository`, `TicketRepository`, `KnowledgeBaseRepository`, `ChangeRepository` |
+| `ProcurementDocumentExtractorService` | Sichere lokale Text-Extraktion aus hochgeladenen Herstellerunterlagen (PDF, DOCX, TXT, Markdown) inkl. Seiten-/Abschnittsmarkern und Prompt-Delimiter-Sanitizing für die KI-Beschaffungsanalyse (F-046) | `app_procurement_attachments`, `storage/attachments/procurement/` |
 | `PriorityMatrixService` | Berechnung von Prioritäten aus Impact und Urgency | `SlaRepository` |
 | `ReportingService` | Aggregation von ITSM-KPIs (MTTR, First Contact Resolution) | `ReportingRepository` |
 | `RoleService` | Verwaltung von RBAC-Rollen, Rechten & Dual Control (4-Augen) | `RoleRepository`, `PermissionRepository` |

@@ -17,6 +17,7 @@ enum SystemModule: string
     case MAJOR_INCIDENTS    = 'major_incidents';
     case CANNED_RESPONSES_MACROS = 'canned_responses_macros';
     case CONTRACT_AND_LICENSE_MANAGEMENT = 'contract_and_license_management';
+    case APP_PROCUREMENT   = 'app_procurement';
     case SCIM = 'scim';
 
     public function label(): string
@@ -34,6 +35,7 @@ enum SystemModule: string
             self::MAJOR_INCIDENTS    => 'Major Incident Management & Live-War-Room',
             self::CANNED_RESPONSES_MACROS => 'Textbausteine & Aktions-Makros',
             self::CONTRACT_AND_LICENSE_MANAGEMENT => 'IT-Vertragsmanagement & Lizenz-Compliance (SAM)',
+            self::APP_PROCUREMENT    => 'Anwendungsbeschaffung & Software-Onboarding',
             self::SCIM               => 'SCIM 2.0 Identity Provisioning',
         };
     }
@@ -53,6 +55,7 @@ enum SystemModule: string
             self::MAJOR_INCIDENTS    => 'Krisen-Workflow für Großstörungen (P1), Incident-Swarming, Stakeholder-Broadcasts und sekundengenauer Live-War-Room.',
             self::CANNED_RESPONSES_MACROS => 'Wiederverwendbare Antwortvorlagen mit dynamischen Platzhaltern (/Shortcut) sowie 1-Klick-Aktionsketten für die Ticketbearbeitung.',
             self::CONTRACT_AND_LICENSE_MANAGEMENT => 'Wartungs-, Leasing- und SaaS-Verträge mit automatischem Fristen-Monitor (90/60/30 Tage), Software-Lizenz-Cockpit und DIN-66399-Ausmusterungsnachweisen.',
+            self::APP_PROCUREMENT    => 'Mehrphasiges Software-Onboarding mit flexiblem GUI-Blueprint-Designer, parallelen Fach-Gates (ISB, Datenschutz, Architektur, Einkauf), KI-Dokumentenauswertung (TOMs/AVV), 1-Klick-Transition und PDF-Freigabedossier.',
             self::SCIM               => 'Standardisierte REST-API (RFC 7643 / 7644) zur automatisierten Benutzer- und Gruppenbereitstellung aus Cloud-IdPs (Entra ID, Okta).',
         };
     }
@@ -72,6 +75,7 @@ enum SystemModule: string
             self::MAJOR_INCIDENTS    => 'zap',
             self::CANNED_RESPONSES_MACROS => 'file-text',
             self::CONTRACT_AND_LICENSE_MANAGEMENT => 'briefcase',
+            self::APP_PROCUREMENT    => 'layers',
             self::SCIM               => 'users',
         };
     }

@@ -216,6 +216,14 @@ final class DatabaseSeeder
                 // Topbar-Ergonomie & Globale Suche (F-040)
                 ['slug' => 'user.quick_links.manage',     'module' => 'admin',         'description' => 'Eigene Topbar-Schnellzugriffe anlegen, sortieren und verwalten'],
                 ['slug' => 'search.global',               'module' => 'admin',         'description' => 'Modulübergreifende Globale Suche in der Topbar nutzen'],
+                // Anwendungsbeschaffung & Software-Onboarding (F-046)
+                ['slug' => 'procurement.create',           'module' => 'app_procurement', 'description' => 'Neue Anwendungsbeschaffung beantragen und eigene Anträge verfolgen'],
+                ['slug' => 'procurement.view.all',         'module' => 'app_procurement', 'description' => 'Alle Beschaffungsdossiers und Prüfstände einsehen'],
+                ['slug' => 'procurement.gate.decide',      'module' => 'app_procurement', 'description' => 'Zugewiesene Fachbereichs-Prüf-Gates (Architektur, ISB, DSB, Betriebsrat, Einkauf) bearbeiten und freigeben'],
+                ['slug' => 'procurement.manage',           'module' => 'app_procurement', 'description' => 'Beschaffungsprozesse administrativ steuern, Gates neu zuweisen und Verfahren abschließen'],
+                ['slug' => 'procurement.blueprint.manage', 'module' => 'app_procurement', 'description' => 'Prozess-Blueprints, Phasen, Prüf-Gates, Checklisten und Bedingungen im WebGUI-Designer konfigurieren'],
+                ['slug' => 'procurement.transition',       'module' => 'app_procurement', 'description' => '1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) auslösen'],
+                ['slug' => 'procurement.pdf.export',       'module' => 'app_procurement', 'description' => 'Vollständiges Beschaffungs- und Compliance-Dossier als PDF herunterladen'],
             ];
 
             $stmtCheckPerm = $pdo->prepare("SELECT `id` FROM `permissions` WHERE `slug` = :slug LIMIT 1");
@@ -243,6 +251,7 @@ final class DatabaseSeeder
                     'ticket.create', 'ticket.view.own', 'kb.view', 'deflection.use',
                     'irm.catalog.request', 'user.self_mfa', 'user.notifications.manage',
                     'user.quick_links.manage', 'search.global',
+                    'procurement.create', 'procurement.pdf.export',
                 ],
                 'agent' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -253,6 +262,7 @@ final class DatabaseSeeder
                     'contract.view', 'contract.create', 'contract.edit', 'license.view', 'asset.dispose', 'user.self_mfa', 'user.notifications.manage',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
                     'user.quick_links.manage', 'search.global',
+                    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -269,6 +279,7 @@ final class DatabaseSeeder
                     'user.self_mfa', 'user.notifications.manage',
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident', 'problem.close',
                     'user.quick_links.manage', 'search.global',
+                    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.manage', 'procurement.transition', 'procurement.pdf.export',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -276,6 +287,7 @@ final class DatabaseSeeder
                     'irm.requests.approve_supervisor', 'irm.certification.review', 'irm.catalog.request',
                     'user.self_mfa', 'user.notifications.manage',
                     'user.quick_links.manage', 'search.global',
+                    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                 ],
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',
@@ -290,6 +302,7 @@ final class DatabaseSeeder
                     'contract.view', 'license.view', 'auth_security.view', 'scim.view', 'user.self_mfa', 'user.notifications.manage',
                     'problem.view',
                     'user.quick_links.manage', 'search.global',
+                    'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
                 ],
                 'admin' => array_keys($permMap),
             ];

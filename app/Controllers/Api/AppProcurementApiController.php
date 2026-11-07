@@ -1,0 +1,206 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Api;
+
+use App\Core\Database;
+use App\Core\Request;
+use App\Core\Response;
+use App\DTOs\Procurement\AnalyzeProcurementDocumentsRequestDto;
+use App\Repositories\AppProcurementGateRepository;
+use App\Repositories\AppProcurementRepository;
+use App\Services\AppProcurementAiAssistantService;
+use App\Services\AppProcurementBlueprintService;
+use App\Services\ProcurementDocumentExtractorService;
+use PDO;
+use Throwable;
+
+final readonly class AppProcurementApiController
+{
+    private AppProcurementRepository $procurementRepository;
+    private AppProcurementGateRepository $gateRepository;
+    private AppProcurementBlueprintService $blueprintService;
+    private AppProcurementAiAssistantService $aiAssistantService;
+    private ProcurementDocumentExtractorService $extractorService;
+
+    public function __construct(
+        ?AppProcurementRepository $procurementRepository = null,
+        ?AppProcurementGateRepository $gateRepository = null,
+        ?AppProcurementBlueprintService $blueprintService = null,
+        ?AppProcurementAiAssistantService $aiAssistantService = null,
+        ?ProcurementDocumentExtractorService $extractorService = null,
+    ) {
+        $pdo = null;
+        try {
+            $pdo = Database::getConnection();
+        } catch (Throwable) {
+            $pdo = new class extends PDO { public function __construct() {} };
+        }
+
+        $this->procurementRepository = $procurementRepository ?? new AppProcurementRepository($pdo);
+        $this->gateRepository        = $gateRepository ?? new AppProcurementGateRepository($pdo);
+        $this->blueprintService      = $blueprintService ?? new AppProcurementBlueprintService($pdo);
+        $this->aiAssistantService    = $aiAssistantService ?? new AppProcurementAiAssistantService($pdo);
+        $this->extractorService      = $extractorService ?? new ProcurementDocumentExtractorService();
+    }
+
+    /**
+     * GET /api/app-procurement/duplicate-check?q=...
+     * Prüft live beim Eintippen des Anwendungsnamens auf Dubletten in CMDB und laufenden Beschaffungen.
+     */
+    public function duplicateCheck(Request $request): void
+    {
+        $q = trim((string) $request->input('q', ''));
+        if (strlen($q) < 2) {
+            Response::json([
+                'success' => true,
+                'data'    => ['cmdb_matches' => [], 'procurement_matches' => []],
+                'error'   => null,
+            ]);
+            return;
+        }
+
+        $matches = $this->procurementRepository->findSimilarApplications($q);
+        Response::json([
+            'success' => true,
+            'data'    => $matches,
+            'error'   => null,
+        ]);
+    }
+
+    /**
+     * POST /api/app-procurement/ai/prefill-intake
+     * Wertet hochgeladene Herstellerunterlagen (oder eingefügten Text) beim Erstantrag per KI aus
+     * und liefert Vorbefüllungswerte für Stammdaten & Intake-Formularfelder.
+     */
+    public function aiPrefillIntake(Request $request): void
+    {
+        try {
+            $blueprintId = (int) $request->input('blueprint_id', 0);
+            $inlineText  = trim((string) $request->input('document_text', ''));
+            $docName     = trim((string) $request->input('document_name', 'Herstellerunterlage'));
+
+            $file = $request->file('vendor_document');
+            if (is_array($file) && ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && !empty($file['tmp_name'])) {
+                $docName = (string) ($file['name'] ?? $docName);
+                $extracted = $this->extractorService->extractFromFile(
+                    (string) $file['tmp_name'],
+                    (string) ($file['type'] ?? ''),
+                    $docName
+                );
+                if ($extracted['text'] !== '') {
+                    $inlineText = ($inlineText !== '' ? $inlineText . "\n\n" : '') . $extracted['text'];
+                }
+            }
+
+            $intakeSchema = [];
+            if ($blueprintId > 0) {
+                try {
+                    $bp = $this->blueprintService->getBlueprintById($blueprintId);
+                    $intakeSchema = $bp->intakeFormSchema;
+                } catch (Throwable) {
+                    $intakeSchema = [];
+                }
+            }
+
+            $result = $this->aiAssistantService->analyzeDocumentsForSchema(
+                new AnalyzeProcurementDocumentsRequestDto(
+                    procurementId:      null,
+                    blueprintId:        $blueprintId > 0 ? $blueprintId : null,
+                    gateInstanceId:     null,
+                    targetContext:      'intake',
+                    targetFormSchema:   $intakeSchema,
+                    attachmentIds:      [],
+                    inlineDocumentText: $inlineText,
+                    inlineDocumentName: $docName,
+                )
+            );
+
+            Response::json([
+                'success' => $result->success,
+                'data'    => [
+                    'suggested_fields'     => $result->suggestedFields,
+                    'field_sources'        => $result->fieldSources,
+                    'suggested_conditions' => $result->suggestedConditions,
+                    'summary'              => $result->analysisSummary,
+                    'model_used'           => $result->modelUsed,
+                ],
+                'error'   => $result->error,
+            ], $result->success ? 200 : 422);
+        } catch (Throwable $e) {
+            Response::json([
+                'success' => false,
+                'data'    => null,
+                'error'   => 'KI-Dokumentenauswertung fehlgeschlagen: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * POST /api/app-procurement/{id}/gates/{gateId}/ai-prefill
+     * Wertet für ein spezifisches Fach-Gate (z. B. ISB mit TOMs, Datenschutz mit AVV, Einkauf mit Angebot)
+     * die in der Akte hochgeladenen Herstellerunterlagen per KI aus.
+     */
+    public function aiPrefillGate(Request $request, string $id, string $gateId): void
+    {
+        try {
+            $procId = (int) $id;
+            $gId    = (int) $gateId;
+            $gate   = $this->gateRepository->findById($gId);
+            if ($gate === null || $gate->procurementId !== $procId) {
+                Response::json([
+                    'success' => false,
+                    'data'    => null,
+                    'error'   => 'Prüf-Gate nicht gefunden.',
+                ], 404);
+                return;
+            }
+
+            $selectedIdsRaw = $request->input('attachment_ids', []);
+            $selectedIds = [];
+            if (is_array($selectedIdsRaw)) {
+                foreach ($selectedIdsRaw as $aid) {
+                    if (is_numeric($aid)) {
+                        $selectedIds[] = (int) $aid;
+                    }
+                }
+            } elseif (is_string($selectedIdsRaw) && trim($selectedIdsRaw) !== '') {
+                foreach (explode(',', $selectedIdsRaw) as $aid) {
+                    if (is_numeric(trim($aid))) {
+                        $selectedIds[] = (int) trim($aid);
+                    }
+                }
+            }
+
+            $result = $this->aiAssistantService->analyzeDocumentsForSchema(
+                new AnalyzeProcurementDocumentsRequestDto(
+                    procurementId:    $procId,
+                    blueprintId:      null,
+                    gateInstanceId:   $gate->id,
+                    targetContext:    'gate:' . $gate->gateKey . ' (' . $gate->gateTitle . ')',
+                    targetFormSchema: $gate->formSchema,
+                    attachmentIds:    $selectedIds,
+                )
+            );
+
+            Response::json([
+                'success' => $result->success,
+                'data'    => [
+                    'suggested_fields'     => $result->suggestedFields,
+                    'field_sources'        => $result->fieldSources,
+                    'suggested_conditions' => $result->suggestedConditions,
+                    'summary'              => $result->analysisSummary,
+                    'model_used'           => $result->modelUsed,
+                    'used_attachment_ids'  => $result->usedAttachmentIds,
+                ],
+                'error'   => $result->error,
+            ], $result->success ? 200 : 422);
+        } catch (Throwable $e) {
+            Response::json([
+                'success' => false,
+                'data'    => null,
+                'error'   => 'KI-Gate-Auswertung fehlgeschlagen: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+}

@@ -610,6 +610,33 @@ $router->delete('/api/scim/v2/Users/{id}', [ScimApiController::class, 'deleteUse
 $router->get('/api/scim/v2/Groups', [ScimApiController::class, 'listGroups']);
 $router->get('/api/scim/v2/Groups/{id}', [ScimApiController::class, 'getGroup']);
 
+// ============================================================================
+// F-046: Anwendungsbeschaffung & Software-Onboarding (App Procurement)
+// ============================================================================
+$router->get('/app-procurement', [\App\Controllers\AppProcurementController::class, 'index'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->get('/app-procurement/create', [\App\Controllers\AppProcurementController::class, 'create'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
+$router->post('/app-procurement', [\App\Controllers\AppProcurementController::class, 'store'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
+$router->get('/app-procurement/{id}', [\App\Controllers\AppProcurementController::class, 'show'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/decide', [\App\Controllers\AppProcurementController::class, 'decideGate'], [AuthMiddleware::class, 'can:procurement.gate.decide,procurement.manage', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/comments', [\App\Controllers\AppProcurementController::class, 'addComment'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/attachments', [\App\Controllers\AppProcurementController::class, 'uploadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->get('/app-procurement/{id}/attachments/{attachmentId}/download', [\App\Controllers\AppProcurementController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/transition', [\App\Controllers\AppProcurementController::class, 'executeTransition'], [AuthMiddleware::class, 'can:procurement.transition,procurement.manage', 'module:app_procurement']);
+$router->get('/app-procurement/{id}/pdf', [\App\Controllers\AppProcurementController::class, 'exportPdf'], [AuthMiddleware::class, 'module:app_procurement']);
+
+// F-046: Prozess-Blueprint-Designer (Admin WebGUI)
+$router->get('/admin/app-procurement/blueprints', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'index'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
+$router->get('/admin/app-procurement/blueprints/create', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'create'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
+$router->post('/admin/app-procurement/blueprints', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'store'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
+$router->get('/admin/app-procurement/blueprints/{id}/edit', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'edit'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
+$router->post('/admin/app-procurement/blueprints/{id}', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'update'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
+
+// F-046: KI-Dokumenten-Assistent & Live-Dublettenprüfung API
+$router->get('/api/app-procurement/duplicate-check', [\App\Controllers\Api\AppProcurementApiController::class, 'duplicateCheck'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/api/app-procurement/ai/prefill-intake', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillIntake'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
+$router->post('/api/app-procurement/{id}/gates/{gateId}/ai-prefill', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillGate'], [AuthMiddleware::class, 'can:procurement.gate.decide,procurement.manage', 'module:app_procurement']);
+
+
 
 
 

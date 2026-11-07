@@ -1,0 +1,141 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers\Admin;
+
+use App\Core\Database;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\View;
+use App\DTOs\Procurement\SaveProcurementBlueprintDto;
+use App\Enums\ProcurementDocumentCategory;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Repositories\ServiceCenterRepository;
+use App\Services\AppProcurementBlueprintService;
+use PDO;
+use Throwable;
+
+final readonly class AppProcurementBlueprintController
+{
+    private AppProcurementBlueprintService $blueprintService;
+    private ServiceCenterRepository $serviceCenterRepository;
+
+    public function __construct(
+        ?AppProcurementBlueprintService $blueprintService = null,
+        ?ServiceCenterRepository $serviceCenterRepository = null,
+    ) {
+        $pdo = null;
+        try {
+            $pdo = Database::getConnection();
+        } catch (Throwable) {
+            $pdo = new class extends PDO { public function __construct() {} };
+        }
+
+        $this->blueprintService        = $blueprintService ?? new AppProcurementBlueprintService($pdo);
+        $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
+    }
+
+    public function index(Request $request): void
+    {
+        $blueprints = $this->blueprintService->getAllBlueprints(false);
+
+        View::render('admin/procurement_blueprints/index', [
+            'pageTitle'  => 'Prozess-Blueprints (Anwendungsbeschaffung) – ServiceAnker',
+            'blueprints' => $blueprints,
+        ]);
+    }
+
+    public function create(Request $request): void
+    {
+        $serviceCenters = $this->serviceCenterRepository->findAllActive();
+
+        View::render('admin/procurement_blueprints/form', [
+            'pageTitle'          => 'Neuen Beschaffungs-Blueprint erstellen – ServiceAnker',
+            'isEdit'             => false,
+            'blueprint'          => null,
+            'serviceCenters'     => $serviceCenters,
+            'documentCategories' => ProcurementDocumentCategory::cases(),
+        ]);
+    }
+
+    public function edit(Request $request, string $id): void
+    {
+        try {
+            $blueprint = $this->blueprintService->getBlueprintById((int) $id);
+            $serviceCenters = $this->serviceCenterRepository->findAllActive();
+
+            View::render('admin/procurement_blueprints/form', [
+                'pageTitle'          => 'Blueprint bearbeiten: ' . $blueprint->name . ' – ServiceAnker',
+                'isEdit'             => true,
+                'blueprint'          => $blueprint,
+                'serviceCenters'     => $serviceCenters,
+                'documentCategories' => ProcurementDocumentCategory::cases(),
+            ]);
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/app-procurement/blueprints');
+        }
+    }
+
+    public function store(Request $request): void
+    {
+        $this->handleSave($request, null);
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        $this->handleSave($request, (int) $id);
+    }
+
+    private function handleSave(Request $request, ?int $id): void
+    {
+        try {
+            $name        = trim((string) $request->input('name', ''));
+            $slug        = strtolower(trim((string) $request->input('slug', '')));
+            $description = trim((string) $request->input('description', '')) ?: null;
+            $icon        = trim((string) $request->input('icon', 'layers')) ?: 'layers';
+            $scIdRaw     = (int) $request->input('default_service_center_id', 0);
+            $isActive    = ((string) $request->input('is_active', '1')) === '1';
+
+            $intakeJson = (string) $request->input('intake_form_schema_json', '[]');
+            $stagesJson = (string) $request->input('stages_definition_json', '[]');
+            $pdfJson    = (string) $request->input('pdf_config_json', '{}');
+
+            $intakeSchema = json_decode($intakeJson, true);
+            $stagesDef    = json_decode($stagesJson, true);
+            $pdfConfig    = json_decode($pdfJson, true);
+
+            $dto = new SaveProcurementBlueprintDto(
+                id:                     $id,
+                name:                   $name,
+                slug:                   $slug,
+                description:            $description,
+                icon:                   $icon,
+                intakeFormSchema:       is_array($intakeSchema) ? array_values($intakeSchema) : [],
+                stagesDefinition:       is_array($stagesDef) ? array_values($stagesDef) : [],
+                pdfConfig:              is_array($pdfConfig) ? $pdfConfig : [],
+                defaultServiceCenterId: $scIdRaw > 0 ? $scIdRaw : null,
+                isActive:               $isActive,
+            );
+
+            $actorId = (int) Session::get('user_id', 0);
+            $saved = $this->blueprintService->saveBlueprint(
+                $dto,
+                $actorId > 0 ? $actorId : null,
+                $request->ip(),
+                $request->userAgent()
+            );
+
+            Session::flash('success', "Prozess-Blueprint „{$saved->name}“ wurde erfolgreich gespeichert.");
+            Response::redirect('/admin/app-procurement/blueprints');
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect($id !== null ? "/admin/app-procurement/blueprints/{$id}/edit" : '/admin/app-procurement/blueprints/create');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern des Blueprints: ' . $e->getMessage());
+            Response::redirect('/admin/app-procurement/blueprints');
+        }
+    }
+}

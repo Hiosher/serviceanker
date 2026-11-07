@@ -27,6 +27,7 @@ serviceanker/                       # Repository-Root
 │   │   └── routes.php                      # Zentrale Definition aller HTTP- & API-Routen
 │   ├── Controllers/                        # Controller (Request-Handling, Service-Aufrufe, HTML/JSON)
 │   │   ├── Admin/                          # Admin-spezifische Controller für Systemverwaltung
+│   │   │   ├── AppProcurementBlueprintController.php
 │   │   │   ├── CannedResponseAdminController.php
 │   │   │   ├── CategoryController.php
 │   │   │   ├── CmdbApiKeyController.php
@@ -53,6 +54,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── UserController.php
 │   │   │   └── WebhookController.php
 │   │   ├── Api/                            # API- & Fetch-Endpunkte (JSON-Responses)
+│   │   │   ├── AppProcurementApiController.php
 │   │   │   ├── CategoryApiController.php
 │   │   │   ├── ChangeApiController.php
 │   │   │   ├── CiTopologyApiController.php
@@ -78,6 +80,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── TemplateApiController.php
 │   │   │   ├── TicketAiApiController.php
 │   │   │   └── TicketApiController.php
+│   │   ├── AppProcurementController.php
 │   │   ├── AuditLogController.php
 │   │   ├── AuthController.php
 │   │   ├── ChangeController.php
@@ -257,6 +260,15 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ResolveProblemDto.php
 │   │   │   ├── UnlinkIncidentDto.php
 │   │   │   └── UpdateProblemRcaDto.php
+│   │   ├── Procurement/
+│   │   │   ├── AddProcurementCommentDto.php
+│   │   │   ├── AnalyzeProcurementDocumentsRequestDto.php
+│   │   │   ├── CreateProcurementRequestDto.php
+│   │   │   ├── ExecuteProcurementTransitionDto.php
+│   │   │   ├── ProcurementAiPrefillResultDto.php
+│   │   │   ├── SaveProcurementBlueprintDto.php
+│   │   │   ├── SubmitGateDecisionDto.php
+│   │   │   └── UploadProcurementAttachmentDto.php
 │   │   ├── QuickLinkCreateDto.php
 │   │   ├── QuickLinkUpdateDto.php
 │   │   ├── RecordAuditLogDto.php
@@ -331,6 +343,7 @@ serviceanker/                       # Repository-Root
 │   │   └── WorkflowStepDefinitionDto.php
 │   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
 │   │   ├── AiTask.php
+│   │   ├── ApplicationDeploymentModel.php
 │   │   ├── ApprovalStatus.php
 │   │   ├── AuthMethod.php
 │   │   ├── AuthSource.php
@@ -402,6 +415,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── PermissionGrantType.php
 │   │   ├── Priority.php
 │   │   ├── ProblemStatus.php
+│   │   ├── ProcurementDocumentCategory.php
+│   │   ├── ProcurementGateStatus.php
+│   │   ├── ProcurementStatus.php
 │   │   ├── ReportType.php
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
@@ -459,6 +475,11 @@ serviceanker/                       # Repository-Root
 │   │   └── RevisorReadOnlyMiddleware.php
 │   ├── Models/                             # Fachdatenobjekte & Entitäten (kein SQL, kein PDO)
 │   │   ├── AiTaskConfiguration.php
+│   │   ├── AppProcurementAttachment.php
+│   │   ├── AppProcurementBlueprint.php
+│   │   ├── AppProcurementComment.php
+│   │   ├── AppProcurementGateInstance.php
+│   │   ├── AppProcurementRequest.php
 │   │   ├── AssetDisposal.php
 │   │   ├── AuditLog.php
 │   │   ├── BroadcastSubscriber.php
@@ -553,6 +574,9 @@ serviceanker/                       # Repository-Root
 │   │   └── WebhookSubscription.php
 │   ├── Repositories/                       # PDO-Persistenzschicht (Prepared Statements, kein SQL in Controllern)
 │   │   ├── AiTaskConfigurationRepository.php
+│   │   ├── AppProcurementBlueprintRepository.php
+│   │   ├── AppProcurementGateRepository.php
+│   │   ├── AppProcurementRepository.php
 │   │   ├── AssetDisposalRepository.php
 │   │   ├── AuditLogRepository.php
 │   │   ├── CannedResponseRepository.php
@@ -616,6 +640,10 @@ serviceanker/                       # Repository-Root
 │   │   └── WorkflowRepository.php
 │   └── Services/                           # ITIL-Geschäftslogik & Transaktionshoheit (Services)
 │       ├── AiConfigurationService.php
+│       ├── AppProcurementAiAssistantService.php
+│       ├── AppProcurementBlueprintService.php
+│       ├── AppProcurementPdfService.php
+│       ├── AppProcurementService.php
 │       ├── ApprovalWorkflowService.php
 │       ├── AssetDisposalService.php
 │       ├── AssetLabelService.php
@@ -688,6 +716,7 @@ serviceanker/                       # Repository-Root
 │       ├── PasswordResetService.php
 │       ├── PriorityMatrixService.php
 │       ├── ProblemService.php
+│       ├── ProcurementDocumentExtractorService.php
 │       ├── ReportingService.php
 │       ├── RoleService.php
 │       ├── RoutingRuleService.php
@@ -794,6 +823,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 050_create_service_configuration_management_sacm.sql
 │   │   ├── 051_create_category_management_and_service_center_mapping.sql
 │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
+│   │   ├── 053_create_application_procurement_and_onboarding.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -845,7 +875,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   │   ├── 050_create_service_configuration_management_sacm.sql
 │   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
-│   │   │   └── 052_external_cmdb_connectors_and_sync_queue.sql
+│   │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
+│   │   │   └── 053_create_application_procurement_and_onboarding.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -897,7 +928,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │   │   ├── 050_create_service_configuration_management_sacm.sql
 │   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
-│   │   │   └── 052_external_cmdb_connectors_and_sync_queue.sql
+│   │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
+│   │   │   └── 053_create_application_procurement_and_onboarding.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -949,7 +981,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 049_create_dynamic_dual_control_and_privileged_roles.sql
 │   │       ├── 050_create_service_configuration_management_sacm.sql
 │   │       ├── 051_create_category_management_and_service_center_mapping.sql
-│   │       └── 052_external_cmdb_connectors_and_sync_queue.sql
+│   │       ├── 052_external_cmdb_connectors_and_sync_queue.sql
+│   │       └── 053_create_application_procurement_and_onboarding.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1014,6 +1047,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 043-service-configuration-management-sacm.md
 │   │   ├── 044-central-category-management-and-service-center-mapping.md
 │   │   ├── 045-bidirectional-external-cmdb-connector.md
+│   │   ├── 046-application-procurement-and-onboarding.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1078,6 +1112,7 @@ serviceanker/                       # Repository-Root
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php
+│       ├── AppProcurementServiceTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
 │       ├── CannedResponsesAndMacrosTest.php
@@ -1174,6 +1209,9 @@ serviceanker/                       # Repository-Root
     │   │   ├── monitor.php
     │   │   └── settings.php
     │   ├── mail_accounts/
+    │   │   ├── form.php
+    │   │   └── index.php
+    │   ├── procurement_blueprints/
     │   │   ├── form.php
     │   │   └── index.php
     │   ├── roles.php
@@ -1281,6 +1319,10 @@ serviceanker/                       # Repository-Root
     │   ├── sidebar.php
     │   └── status_badge.php
     ├── problems/
+    │   ├── create.php
+    │   ├── index.php
+    │   └── show.php
+    ├── procurement/
     │   ├── create.php
     │   ├── index.php
     │   └── show.php

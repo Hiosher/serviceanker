@@ -1,0 +1,48 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Models;
+
+use DateTimeImmutable;
+
+final readonly class AppProcurementBlueprint
+{
+    /**
+     * @param list<array<string, mixed>> $intakeFormSchema
+     * @param list<array<string, mixed>> $stagesDefinition
+     * @param array<string, mixed> $pdfConfig
+     */
+    public function __construct(
+        public int $id,
+        public string $name,
+        public string $slug,
+        public ?string $description,
+        public string $icon,
+        public array $intakeFormSchema,
+        public array $stagesDefinition,
+        public array $pdfConfig,
+        public ?int $defaultServiceCenterId,
+        public bool $isActive,
+        public ?int $createdByUserId,
+        public DateTimeImmutable $createdAt,
+        public DateTimeImmutable $updatedAt,
+        public ?string $serviceCenterName = null,
+    ) {}
+
+    public function getStageCount(): int
+    {
+        return count($this->stagesDefinition);
+    }
+
+    public function getGateCount(): int
+    {
+        $total = 0;
+        foreach ($this->stagesDefinition as $stage) {
+            if (isset($stage['gates']) && is_array($stage['gates'])) {
+                $total += count($stage['gates']);
+            }
+        }
+        return $total;
+    }
+}
+

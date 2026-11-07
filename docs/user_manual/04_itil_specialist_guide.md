@@ -218,6 +218,11 @@ Unter **CMDB** (`/cmdb`):
 * **Lizenzpool anlegen:** Unter `/licenses/create` erfasst du Lizenzpools mit Software-Name, Hersteller, Lizenzmodell (`named_user`, `device`, `per_core`, `site_enterprise`) und Sitzanzahl.
 * **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weist du Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
 
+### 5.3 Anwendungsbeschaffung & Software-Onboarding (`AppProcurementController`, `/app-procurement`)
+* **Strukturierte Software-Einführung (`APP#`):** Unter `/app-procurement` steuern IT-Architekten, ISB, DSB, Betriebsrat und Einkauf die Neueinführung von Anwendungen und Cloud-/SaaS-Lösungen entlang frei definierbarer Prozess-Blueprints (`/admin/app-procurement/blueprints`).
+* **KI-gestützte Auswertung von Herstellerunterlagen (`AiTask::PROCUREMENT_DOC_ANALYSIS`):** Hochgeladene **TOMs**, **AVVs**, **Zertifikate (ISO 27001 / BSI C5)** und **Angebote** können sowohl beim Erstantrag als auch in den nachgelagerten Fach-Gates per Knopfdruck ausgewertet werden, um Checklisten-Felder inklusive Quellenbeleg (Zitat & Fundstelle) und Auflagen-Entwurf vorzubefüllen.
+* **1-Klick Go-Live Transition & PDF-Dossier:** Nach Abschluss aller Prüf-Gates erzeugt `POST /app-procurement/{id}/transition` atomar das CMDB-CI (`CI#`), den SAM-Vertrag (`CTR#`), den Lizenzpool und den Rollout-Change (`CHG#`), während `GET /app-procurement/{id}/pdf` das mehrseitige Prüf- und Freigabedossier mit SHA-256-Siegel generiert.
+
 ---
 
 ## 6. Für Revisoren & Auditoren (Revisor)

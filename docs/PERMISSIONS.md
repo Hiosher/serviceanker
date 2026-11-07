@@ -135,7 +135,8 @@ In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matr
 | **19** | `scim` | SCIM 2.0 Identity Provisioning | **2** | `scim` | Standardisierte REST-Endpunkte für IdP-Benutzer- und Gruppenbereitstellung (RFC 7643 / RFC 7644). |
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, rollenbasierte MFA-Erzwingung und persönliche TOTP-Zweitfaktor-Verwaltung. |
 | **21** | `contract_and_license_management` | IT-Vertrags- & Lizenzmanagement (SAM) | **9** | `contract_and_license_management` | Wartungsverträge, Fristen-Monitoring, Software-Lizenzpools, Zuweisungen und Entsorgungsnachweise. |
-| **$\sum$** | **21 Module** | **Gesamtbestand aktiver Berechtigungen** | **108** | | |
+| **22** | `app_procurement` | Anwendungsbeschaffung & Software-Onboarding | **7** | `app_procurement` | Bedarfsanträge für neue Software/SaaS, WebGUI-Blueprints, Fachbereichs-Gates (ISB, DSB, Architektur), Go-Live-Transition und PDF-Dossier. |
+| **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **124** | | |
 
 ---
 
@@ -455,6 +456,22 @@ Steuert das IT-Vertragsmanagement und die Software-Lizenz-Compliance (`F-035`, S
 
 ---
 
+### 4.22 Modul `app_procurement` – Anwendungsbeschaffung & Software-Onboarding
+
+Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösungen (`F-046`, Systemmodul `app_procurement`) inklusive WebGUI-Blueprint-Designer, parallelen Fach-Gates, KI-Dokumentenanalyse, 1-Klick Go-Live Transition und PDF-Freigabedossier.
+
+| Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
+| :--- | :--- | :--- | :--- |
+| **`procurement.create`** | Neue Anträge zur Anwendungsbeschaffung (Software-Onboarding) einreichen und eigene Anträge verfolgen | Erlaubt das Erstellen und Einreichen neuer Software-Beschaffungsanträge (`GET/POST /app-procurement/create`), das Hochladen von Herstellerunterlagen (`POST /app-procurement/{id}/attachments`), die Nutzung der KI-Vorbefüllung beim Erstantrag (`POST /api/app-procurement/ai/analyze-documents`), die Live-Duplikatprüfung (`GET /api/app-procurement/check-duplicate`) sowie das Einsehen und Kommentieren eigener Beschaffungsanträge (`GET /app-procurement`, `GET /app-procurement/{id}`). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`procurement.view.all`** | Alle Anwendungsbeschaffungs-Vorgänge und Prüf-Gates systemweit einsehen | Schaltet die systemweite Übersicht aller laufenden und abgeschlossenen Beschaffungsakten (`GET /app-procurement`, `GET /app-procurement/{id}`) inklusive sämtlicher Prüf-Gates, Checklisten-Antworten und Auflagen frei. | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`procurement.gate.decide`** | Zugewiesene Fachbereichs-Prüf-Gates (z. B. Architektur, ISB, DSB, Einkauf) bearbeiten und abstimmen | Berechtigt Fachprüfer (IT-Architektur, Informationssicherheitsbeauftragter/ISB, Datenschutzbeauftragter/DSB, Betriebsrat, Einkauf, Management) dazu, zugewiesene Prüf-Gates auszufüllen (`POST /app-procurement/{id}/gates/{gateId}/decide`), die KI-Dokumentenanalyse für Gate-Checklisten (z. B. TOM- oder AVV-Auswertung) auszuführen und das Gate zu genehmigen, mit verbindlichen Auflagen freizugeben, zur Nachbesserung zurückzuweisen oder abzulehnen. | `agent`, `teamlead`, `approver`, `admin` |
+| **`procurement.manage`** | Anwendungsbeschaffungs-Prozesse operativ steuern, Gates neu zuweisen und Status verwalten | Prozess-Owner-Berechtigung für das Software-Onboarding: Erlaubt die übergeordnete Steuerung aller Beschaffungsakten, das Neuzuweisen von Prüf-Gates im Eskalationsfall sowie die Verwaltung aller Fachbereichs-Gates. | `teamlead`, `admin` |
+| **`procurement.blueprint.manage`** | Beschaffungs-Blueprints, Phasen, Prüf-Gates und Checklisten im WebGUI-Designer verwalten | Administrative Berechtigung für den visuellen Prozess- & Blueprint-Designer (`/admin/app-procurement/blueprints`): Erlaubt das Erstellen, Bearbeiten, Versionieren und Aktivieren/Deaktivieren von Beschaffungs-Blueprints inklusive Phasen, DAG-Gate-Abhängigkeiten, Aktivierungsbedingungen und individuellen Gate-Checklisten. | `admin` |
+| **`procurement.transition`** | 1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) ausführen | Berechtigt nach vollständiger Freigabe eines Beschaffungsantrags dazu, über `POST /app-procurement/{id}/transition` atomar das neue CMDB-Configuration-Item (`CI#`), den SAM-Vertrag (`CTR#`), den Software-Lizenzpool sowie den Rollout-Change (`CHG#`) zu erzeugen. | `teamlead`, `asset_manager`, `admin` |
+| **`procurement.pdf.export`** | Vollständiges PDF-Prüf- und Freigabe-Dossier einer Anwendungsbeschaffung generieren und herunterladen | Erlaubt über `GET /app-procurement/{id}/pdf` das Generieren und Herunterladen des mehrseitigen, revisionssicheren PDF-Freigabedossiers inklusive Management Summary, allen Fach-Gate-Checklisten, Auflagenregister und SHA-256-Integritätssiegel. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+
+---
+
 ## 5. Vollständige Rollen-Berechtigungs-Matrix (Gesamtübersicht)
 
 Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
@@ -556,7 +573,14 @@ Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelief
 | 76 | `problem.link_incident` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
 | 77 | `problem.manage` | `problem` | – | – | – | – | – | – | ✅ |
 | 78 | `problem.view` | `problem` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 79 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
+| 79 | `procurement.blueprint.manage` | `app_procurement` | – | – | – | – | – | – | ✅ |
+| 80 | `procurement.create` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 81 | `procurement.gate.decide` | `app_procurement` | – | ✅ | ✅ | ✅ | – | – | ✅ |
+| 82 | `procurement.manage` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 83 | `procurement.pdf.export` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 84 | `procurement.transition` | `app_procurement` | – | – | ✅ | – | – | ✅ | ✅ |
+| 85 | `procurement.view.all` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 86 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 80 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 81 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
 | 82 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ |

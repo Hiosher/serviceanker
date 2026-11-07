@@ -1,0 +1,520 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\Database;
+use App\Core\SystemClock;
+use App\Models\AppProcurementAttachment;
+use App\Models\AppProcurementGateInstance;
+use App\Models\AppProcurementRequest;
+use PDO;
+use Throwable;
+
+/**
+ * Zero-Dependency Native PDF Generator (ISO 32000-1 PDF 1.4) für das
+ * ausführliche Anwendungsbeschaffungs-, Compliance- & Freigabedossier (F-046).
+ */
+class AppProcurementPdfService
+{
+    private ClockInterface $clock;
+
+    /** @var list<string> */
+    private array $pages = [];
+    private string $currentStream = '';
+    private float $cursorY = 770.0;
+
+    public function __construct(?ClockInterface $clock = null)
+    {
+        $this->clock = $clock ?? new SystemClock();
+    }
+
+    /**
+     * Erzeugt das vollständige, mehrseitige PDF-Dossier als Binärstring (%PDF-1.4 ... %%EOF).
+     *
+     * @param list<AppProcurementGateInstance> $gates
+     * @param list<AppProcurementAttachment> $attachments
+     */
+    public function generateDossierPdf(
+        AppProcurementRequest $request,
+        array $gates,
+        array $attachments
+    ): string {
+        $this->pages = [];
+        $this->startNewPage($request);
+
+        $pdfConfig = $request->blueprintSnapshot['pdf_config'] ?? [];
+        $docTitle    = (string) ($pdfConfig['document_title'] ?? 'Prüf-, Compliance- & Freigabedossier zur Anwendungsbeschaffung');
+        $docSubtitle = (string) ($pdfConfig['document_subtitle'] ?? 'Revisionssicherer Nachweis gemäß IT-Governance, Informationssicherheit (ISB) & DSGVO');
+        $includeSkipped = (bool) ($pdfConfig['include_skipped_gates'] ?? true);
+        $includeSignatures = (bool) ($pdfConfig['include_signature_block'] ?? true);
+
+        // 1. Titelblock & Management Summary
+        $this->drawTitleBanner($docTitle, $docSubtitle, $request);
+        $this->addVerticalSpace(12);
+
+        $this->drawSectionHeading('1. Steckbrief & Kaufmännische Rahmendaten (Executive Summary)');
+        $this->drawKeyValueRow('Vorgangsnummer:', $request->requestNumber, 'Status:', $request->status->label());
+        $this->drawKeyValueRow('Anwendung / Lösung:', $request->applicationName, 'Hersteller / Anbieter:', $request->vendorName);
+        $this->drawKeyValueRow('Ziel-Version / Edition:', $request->targetVersion ?? 'Standard / Aktuell', 'Betriebsmodell:', $request->deploymentModel->label());
+        $this->drawKeyValueRow('Prozess-Blueprint:', $request->blueprintName ?? 'Standard', 'Service-Center:', $request->serviceCenterName ?? 'Zentrale IT');
+        $this->drawKeyValueRow('Antragsteller:', $request->requesterName ?? ('User #' . $request->requesterUserId), 'Fachverantwortlicher:', $request->businessOwnerName ?? '–');
+        $this->drawKeyValueRow('Techn. Verantwortlicher:', $request->technicalOwnerName ?? '–', 'Kostenstelle:', $request->costCenter ?? '–');
+
+        $oneTimeStr = $request->estimatedOneTimeCost !== null ? number_format($request->estimatedOneTimeCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;
+        $annualStr  = $request->estimatedAnnualCost !== null ? number_format($request->estimatedAnnualCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;
+        $tcoStr     = number_format($request->getTotalFirstYearCost(), 2, ',', '.') . ' ' . $request->currency;
+        $usersStr   = $request->estimatedUsersCount !== null ? (string) $request->estimatedUsersCount . ' Benutzer / Lizenzen' : 'Nicht beziffert';
+
+        $this->drawKeyValueRow('Einmalkosten (Setup):', $oneTimeStr, 'Laufende Jahreskosten:', $annualStr);
+        $this->drawKeyValueRow('Gesamtkosten 1. Jahr (TCO):', $tcoStr, 'Geplanter Nutzerkreis:', $usersStr);
+        $this->addVerticalSpace(10);
+
+        // 2. Bedarfsbegründung & Eingangsformular des Antragstellers
+        $this->drawSectionHeading('2. Fachliche Bedarfsbegründung & Eingangsangaben');
+        $this->drawParagraph('Bezeichnung des Vorhabens: ' . $request->title, true);
+
+        $intakeSchema = $request->blueprintSnapshot['intake_form_schema'] ?? [];
+        $schemaLabels = [];
+        if (is_array($intakeSchema)) {
+            foreach ($intakeSchema as $f) {
+                if (isset($f['key'], $f['label'])) {
+                    $schemaLabels[(string) $f['key']] = (string) $f['label'];
+                }
+            }
+        }
+
+        if ($request->intakeData === []) {
+            $this->drawParagraph('Keine zusätzlichen strukturierten Eingangsdaten hinterlegt.', false);
+        } else {
+            foreach ($request->intakeData as $k => $v) {
+                $label = $schemaLabels[$k] ?? (string) $k;
+                $valStr = is_scalar($v) ? (string) $v : (string) json_encode($v, JSON_UNESCAPED_UNICODE);
+                if ($valStr === 'yes') {
+                    $valStr = 'Ja';
+                } elseif ($valStr === 'no') {
+                    $valStr = 'Nein';
+                }
+                $this->drawFieldBlock($label, $valStr, $request);
+            }
+        }
+        $this->addVerticalSpace(10);
+
+        // 3. Detaillierte Fachprüfungen (Phasen & Prüf-Gates)
+        $this->drawSectionHeading('3. Ergebnisse der Fach-, Sicherheits- & Compliance-Prüfungen (Gates)');
+
+        $currentStage = null;
+        foreach ($gates as $gate) {
+            if (!$includeSkipped && $gate->status->value === 'skipped_by_condition') {
+                continue;
+            }
+            if ($currentStage !== $gate->stageKey) {
+                $currentStage = $gate->stageKey;
+                $this->ensureSpace(45, $request);
+                $this->drawSubHeading($gate->stageOrder . '. ' . $gate->stageTitle);
+            }
+
+            $this->drawGateBlock($gate, $request);
+        }
+        $this->addVerticalSpace(10);
+
+        // 4. Konsolidierte Betriebsauflagen
+        $this->drawSectionHeading('4. Zusammenfassung verbindlicher Betriebsauflagen');
+        if ($request->compiledConditionsText !== null && trim($request->compiledConditionsText) !== '') {
+            $this->drawHighlightedBox('Verbindliche Auflagen für Einführung & Regelbetrieb:', $request->compiledConditionsText, $request);
+        } else {
+            $this->drawParagraph('Es wurden keine einschränkenden Betriebsauflagen durch die Prüfinstanzen festgelegt.', false);
+        }
+        $this->addVerticalSpace(10);
+
+        // 5. Revisionssichere Freigabe- & Signaturtabelle
+        $this->drawSectionHeading('5. Revisionssichere Freigabe- & Entscheidungstabelle');
+        foreach ($gates as $gate) {
+            $decider = $gate->decidedByName ?? ($gate->decidedByUserId !== null ? 'User #' . $gate->decidedByUserId : '–');
+            if ($gate->onBehalfOfName !== null) {
+                $decider .= ' (i. V. für ' . $gate->onBehalfOfName . ')';
+            }
+            $dateStr = $gate->decidedAt !== null ? $gate->decidedAt->format('d.m.Y H:i') . ' UTC' : 'Ausstehend';
+            $aiBadge = $gate->aiAssisted ? ' [KI-gestützte Dokumentenauswertung bestätigt]' : '';
+            $line = sprintf(
+                '• [%s] %s | Prüfer: %s | Datum: %s%s',
+                $gate->status->label(),
+                $gate->gateTitle,
+                $decider,
+                $dateStr,
+                $aiBadge
+            );
+            $this->drawParagraph($line, false, $request);
+        }
+        $this->addVerticalSpace(10);
+
+        // 6. Verknüpfte Folge-Artefakte & Anlagenverzeichnis (inkl. SHA-256 Hashes)
+        $this->drawSectionHeading('6. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis');
+        $this->drawKeyValueRow(
+            'CMDB Configuration Item:',
+            $request->linkedCmdbCiId !== null ? 'CI-ID #' . $request->linkedCmdbCiId : 'Noch nicht überführt',
+            'SAM-Vertrag (F-035):',
+            $request->linkedContractId !== null ? 'Vertrag-ID #' . $request->linkedContractId : 'Noch nicht angelegt'
+        );
+        $this->drawKeyValueRow(
+            'SAM-Lizenzpool (F-035):',
+            $request->linkedLicenseId !== null ? 'Lizenzpool-ID #' . $request->linkedLicenseId : 'Noch nicht angelegt',
+            'Rollout-Change (F-018):',
+            $request->linkedChangeTicketId !== null ? 'Ticket-ID #' . $request->linkedChangeTicketId : 'Noch nicht angelegt'
+        );
+        $this->addVerticalSpace(6);
+
+        if ($attachments === []) {
+            $this->drawParagraph('Keine Herstellerunterlagen oder Nachweisdokumente beigefügt.', false, $request);
+        } else {
+            $this->drawParagraph('Verzeichnis geprüfter Herstellerdokumente (Produktblätter, TOMs, AVV, Zertifikate, Angebote):', true, $request);
+            foreach ($attachments as $att) {
+                $attLine = sprintf(
+                    '• [%s] %s (%s KB) – SHA-256: %s',
+                    $att->documentCategory->label(),
+                    $att->originalFilename,
+                    number_format($att->fileSizeBytes / 1024, 1, ',', '.'),
+                    substr($att->sha256Hash, 0, 32) . '...'
+                );
+                $this->drawParagraph($attLine, false, $request);
+            }
+        }
+
+        // 7. Optionaler Unterschriftsblock & Kryptografisches Integritätssiegel
+        if ($includeSignatures) {
+            $this->ensureSpace(95, $request);
+            $this->addVerticalSpace(14);
+            $this->drawSectionHeading('7. Formelle Gegenzeichnung & Revisions-Prüfsiegel');
+            $roles = $pdfConfig['signature_roles'] ?? ['Antragsteller / Fachbereich', 'ISB / Datenschutz', 'IT-Leitung / Einkauf'];
+            if (is_array($roles)) {
+                $this->drawSignatureLines(array_map('strval', $roles));
+            }
+        }
+
+        $sealPayload = $request->requestNumber . '|' . $request->applicationName . '|' . $request->status->value . '|' . count($gates);
+        $sealHash = hash('sha256', $sealPayload);
+        $this->ensureSpace(35, $request);
+        $this->addVerticalSpace(8);
+        $this->drawParagraph('Kryptografischer Dossier-Prüfwert (SHA-256): ' . $sealHash, false, $request);
+        $this->drawParagraph('Erzeugt am: ' . $this->clock->now()->format('d.m.Y H:i:s') . ' UTC durch ServiceAnker IT-Governance Engine.', false, $request);
+
+        // Letzte Seite abschließen
+        $this->finishCurrentPage();
+
+        return $this->compilePdfDocument($docTitle, $request->requestNumber);
+    }
+
+    private function startNewPage(AppProcurementRequest $request): void
+    {
+        if ($this->currentStream !== '') {
+            $this->pages[] = $this->currentStream;
+        }
+        $this->currentStream = '';
+        $this->cursorY = 785.0;
+
+        // Kopfzeile auf jeder Seite
+        $isDraft = !$request->status->allowsTransition();
+        $headerRight = $request->requestNumber . ($isDraft ? ' [ENTWURF / IN PRÜFUNG]' : ' [FREIGEGEBENES DOSSIER]');
+
+        $this->currentStream .= "0.94 0.96 0.98 rg 40 795 515 22 re f\n";
+        $this->currentStream .= "0.15 0.25 0.40 rg\n";
+        $this->drawTextAt(48, 803, 'ServiceAnker – Anwendungsbeschaffung & Software-Onboarding', 8, true);
+        $this->drawTextAt(360, 803, $headerRight, 8, true);
+        $this->currentStream .= "0.75 0.80 0.86 RG 0.7 w 40 795 m 555 795 l S\n";
+        $this->cursorY = 772.0;
+    }
+
+    private function finishCurrentPage(): void
+    {
+        if ($this->currentStream !== '') {
+            $this->pages[] = $this->currentStream;
+            $this->currentStream = '';
+        }
+    }
+
+    private function ensureSpace(float $neededPoints, AppProcurementRequest $request): void
+    {
+        if ($this->cursorY - $neededPoints < 60.0) {
+            $this->startNewPage($request);
+        }
+    }
+
+    private function addVerticalSpace(float $pts): void
+    {
+        $this->cursorY -= $pts;
+    }
+
+    private function drawTitleBanner(string $title, string $subtitle, AppProcurementRequest $request): void
+    {
+        $this->currentStream .= "0.11 0.23 0.37 rg 40 " . sprintf('%.1f', $this->cursorY - 46) . " 515 48 re f\n";
+        $this->currentStream .= "1 1 1 rg\n";
+        $this->drawTextAt(50, $this->cursorY - 18, $title, 12, true);
+        $this->drawTextAt(50, $this->cursorY - 34, $subtitle . ' | Akte: ' . $request->requestNumber, 8.5, false);
+        $this->currentStream .= "0 0 0 rg\n";
+        $this->cursorY -= 54.0;
+    }
+
+    private function drawSectionHeading(string $heading): void
+    {
+        if ($this->cursorY < 95.0) {
+            $this->pages[] = $this->currentStream;
+            $this->currentStream = '';
+            $this->cursorY = 772.0;
+        }
+        $this->currentStream .= "0.90 0.93 0.97 rg 40 " . sprintf('%.1f', $this->cursorY - 16) . " 515 18 re f\n";
+        $this->currentStream .= "0.10 0.22 0.38 rg\n";
+        $this->drawTextAt(46, $this->cursorY - 11, $heading, 10, true);
+        $this->currentStream .= "0 0 0 rg\n";
+        $this->cursorY -= 24.0;
+    }
+
+    private function drawSubHeading(string $subHeading): void
+    {
+        $this->currentStream .= "0.18 0.32 0.48 rg\n";
+        $this->drawTextAt(44, $this->cursorY - 10, $subHeading, 9.5, true);
+        $this->currentStream .= "0 0 0 rg\n";
+        $this->cursorY -= 16.0;
+    }
+
+    private function drawKeyValueRow(string $label1, string $val1, string $label2, string $val2): void
+    {
+        $this->currentStream .= "0.25 0.25 0.25 rg\n";
+        $this->drawTextAt(46, $this->cursorY - 10, $label1, 8.5, true);
+        $this->currentStream .= "0 0 0 rg\n";
+        $this->drawTextAt(165, $this->cursorY - 10, $this->truncate($val1, 38), 8.5, false);
+
+        $this->currentStream .= "0.25 0.25 0.25 rg\n";
+        $this->drawTextAt(310, $this->cursorY - 10, $label2, 8.5, true);
+        $this->currentStream .= "0 0 0 rg\n";
+        $this->drawTextAt(425, $this->cursorY - 10, $this->truncate($val2, 34), 8.5, false);
+
+        $this->currentStream .= "0.88 0.90 0.92 RG 0.4 w 44 " . sprintf('%.1f', $this->cursorY - 14) . " m 550 " . sprintf('%.1f', $this->cursorY - 14) . " l S\n";
+        $this->cursorY -= 15.0;
+    }
+
+    private function drawFieldBlock(string $label, string $value, AppProcurementRequest $request): void
+    {
+        $lines = $this->wrapText($value, 88);
+        $needed = 14.0 + (count($lines) * 11.0);
+        $this->ensureSpace($needed, $request);
+
+        $this->drawTextAt(46, $this->cursorY - 9, $label . ':', 8.5, true);
+        $this->cursorY -= 12.0;
+        foreach ($lines as $line) {
+            $this->drawTextAt(54, $this->cursorY - 9, $line, 8.5, false);
+            $this->cursorY -= 11.0;
+        }
+        $this->cursorY -= 3.0;
+    }
+
+    private function drawGateBlock(AppProcurementGateInstance $gate, AppProcurementRequest $request): void
+    {
+        $this->ensureSpace(65.0, $request);
+
+        // Gate Header Box
+        $this->currentStream .= "0.96 0.97 0.99 rg 46 " . sprintf('%.1f', $this->cursorY - 16) . " 504 16 re f\n";
+        $this->drawTextAt(50, $this->cursorY - 11, 'Gate: ' . $gate->gateTitle . ' [' . $gate->status->label() . ']', 9, true);
+        $assigneeLabel = 'Zuständig: ' . $gate->assigneeType . ' (' . $gate->assigneeValue . ')';
+        $this->drawTextAt(370, $this->cursorY - 11, $this->truncate($assigneeLabel, 38), 8, false);
+        $this->cursorY -= 20.0;
+
+        // Schema-Labels aufbauen
+        $fieldLabels = [];
+        $fieldOptions = [];
+        foreach ($gate->formSchema as $f) {
+            if (isset($f['key'], $f['label'])) {
+                $k = (string) $f['key'];
+                $fieldLabels[$k] = (string) $f['label'];
+                if (isset($f['options']) && is_array($f['options'])) {
+                    $fieldOptions[$k] = $f['options'];
+                }
+            }
+        }
+
+        if ($gate->formData !== []) {
+            foreach ($gate->formData as $fKey => $fVal) {
+                $lbl = $fieldLabels[$fKey] ?? (string) $fKey;
+                $rawStr = is_scalar($fVal) ? (string) $fVal : (string) json_encode($fVal, JSON_UNESCAPED_UNICODE);
+                if (isset($fieldOptions[$fKey][$rawStr])) {
+                    $rawStr = (string) $fieldOptions[$fKey][$rawStr];
+                }
+                $this->ensureSpace(14.0, $request);
+                $this->drawTextAt(54, $this->cursorY - 9, '• ' . $this->truncate($lbl, 52) . ': ' . $this->truncate($rawStr, 55), 8.2, false);
+                $this->cursorY -= 11.5;
+            }
+        }
+
+        if ($gate->conditionsText !== null && trim($gate->conditionsText) !== '') {
+            $this->drawHighlightedBox('Auflagen aus Gate „' . $gate->gateTitle . '“:', $gate->conditionsText, $request);
+        }
+
+        if ($gate->decisionComment !== null && trim($gate->decisionComment) !== '') {
+            $this->drawParagraph('Prüfer-Vermerk: ' . $gate->decisionComment, false, $request);
+        }
+
+        $this->cursorY -= 6.0;
+    }
+
+    private function drawHighlightedBox(string $title, string $body, AppProcurementRequest $request): void
+    {
+        $lines = $this->wrapText($body, 86);
+        $boxHeight = 18.0 + (count($lines) * 11.0);
+        $this->ensureSpace($boxHeight + 8.0, $request);
+
+        $this->currentStream .= "1.0 0.97 0.90 rg 0.85 0.65 0.20 RG 0.8 w 48 " . sprintf('%.1f', $this->cursorY - $boxHeight) . " 500 " . sprintf('%.1f', $boxHeight) . " re B\n";
+        $this->currentStream .= "0.55 0.32 0.02 rg\n";
+        $this->drawTextAt(54, $this->cursorY - 12, $title, 8.5, true);
+        $this->currentStream .= "0 0 0 rg\n";
+        $this->cursorY -= 16.0;
+
+        foreach ($lines as $line) {
+            $this->drawTextAt(56, $this->cursorY - 9, $line, 8.2, false);
+            $this->cursorY -= 11.0;
+        }
+        $this->cursorY -= 8.0;
+    }
+
+    private function drawParagraph(string $text, bool $bold = false, ?AppProcurementRequest $request = null): void
+    {
+        $lines = $this->wrapText($text, 92);
+        foreach ($lines as $line) {
+            if ($request !== null) {
+                $this->ensureSpace(13.0, $request);
+            }
+            $this->drawTextAt(46, $this->cursorY - 9, $line, 8.5, $bold);
+            $this->cursorY -= 11.5;
+        }
+    }
+
+    /**
+     * @param list<string> $roles
+     */
+    private function drawSignatureLines(array $roles): void
+    {
+        $this->cursorY -= 26.0;
+        $colWidth = 165.0;
+        $startX = 48.0;
+
+        foreach (array_slice($roles, 0, 3) as $idx => $roleLabel) {
+            $x = $startX + ($idx * $colWidth);
+            $this->currentStream .= "0.4 0.4 0.4 RG 0.7 w " . sprintf('%.1f %.1f m %.1f %.1f l S', $x, $this->cursorY, $x + 145.0, $this->cursorY) . "\n";
+            $this->drawTextAt($x, $this->cursorY - 11, $this->truncate($roleLabel, 30), 8, true);
+            $this->drawTextAt($x, $this->cursorY - 21, 'Datum / Unterschrift / Freigabe', 7.5, false);
+        }
+        $this->cursorY -= 32.0;
+    }
+
+    private function drawTextAt(float $x, float $y, string $text, float $fontSize = 9.0, bool $bold = false): void
+    {
+        $fontRef = $bold ? '/F2' : '/F1';
+        $encoded = $this->encodePdfText($text);
+        $this->currentStream .= sprintf("BT %s %.1f Tf %.1f %.1f Td (%s) Tj ET\n", $fontRef, $fontSize, $x, $y, $encoded);
+    }
+
+    private function encodePdfText(string $text): string
+    {
+        // Konvertiere UTF-8 nach Windows-1252 (WinAnsiEncoding für PDF Standard-Fonts Helvetica)
+        $converted = function_exists('iconv') ? @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $text) : false;
+        if ($converted === false) {
+            $converted = $text;
+        }
+        return str_replace(
+            ['\\', '(', ')', "\r", "\n"],
+            ['\\\\', '\\(', '\\)', ' ', ' '],
+            (string) $converted
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function wrapText(string $text, int $maxChars): array
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", trim($text));
+        if ($text === '') {
+            return ['–'];
+        }
+        $paragraphs = explode("\n", $text);
+        $lines = [];
+        foreach ($paragraphs as $p) {
+            $wrapped = wordwrap(trim($p), $maxChars, "\n", true);
+            foreach (explode("\n", $wrapped) as $wLine) {
+                $lines[] = $wLine;
+            }
+        }
+        return $lines;
+    }
+
+    private function truncate(string $text, int $maxLen): string
+    {
+        $text = trim(str_replace(["\r", "\n"], ' ', $text));
+        if (strlen($text) <= $maxLen) {
+            return $text;
+        }
+        return substr($text, 0, $maxLen - 1) . '...';
+    }
+
+    private function compilePdfDocument(string $title, string $requestNumber): string
+    {
+        $totalPages = max(1, count($this->pages));
+        $objects = [];
+
+        // Obj 1: Catalog, Obj 2: Pages, Obj 3: Font Regular, Obj 4: Font Bold
+        $objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+        $objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+        $objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
+
+        $kidsRefs = [];
+        $nextObjId = 5;
+
+        foreach ($this->pages as $idx => $pageContent) {
+            $pageNum = $idx + 1;
+            // Fußzeile mit Seitennummer anhängen
+            $footerStream = "0.75 0.80 0.86 RG 0.5 w 40 42 m 555 42 l S\n";
+            $footerStream .= "0.35 0.35 0.35 rg\n";
+            $footerLeft = $this->encodePdfText("ServiceAnker Compliance-Dossier | Vorgang: {$requestNumber}");
+            $footerRight = $this->encodePdfText("Seite {$pageNum} von {$totalPages}");
+            $footerStream .= sprintf("BT /F1 8.0 Tf 46.0 30.0 Td (%s) Tj ET\n", $footerLeft);
+            $footerStream .= sprintf("BT /F2 8.0 Tf 490.0 30.0 Td (%s) Tj ET\n", $footerRight);
+
+            $fullStream = $pageContent . $footerStream;
+            $contentObjId = $nextObjId++;
+            $pageObjId    = $nextObjId++;
+
+            $objects[$contentObjId] = "<< /Length " . strlen($fullStream) . " >>\nstream\n" . $fullStream . "endstream";
+            $objects[$pageObjId] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {$contentObjId} 0 R >>";
+            $kidsRefs[] = "{$pageObjId} 0 R";
+        }
+
+        $objects[2] = "<< /Type /Pages /Kids [ " . implode(' ', $kidsRefs) . " ] /Count {$totalPages} >>";
+
+        $infoObjId = $nextObjId++;
+        $encodedTitle = $this->encodePdfText($title . ' - ' . $requestNumber);
+        $objects[$infoObjId] = "<< /Title ({$encodedTitle}) /Creator (ServiceAnker IT-Governance) /Producer (ServiceAnker Native PDF Engine) >>";
+
+        ksort($objects);
+
+        $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+        $offsets = [];
+
+        foreach ($objects as $id => $body) {
+            $offsets[$id] = strlen($pdf);
+            $pdf .= "{$id} 0 obj\n{$body}\nendobj\n";
+        }
+
+        $xrefOffset = strlen($pdf);
+        $maxId = max(array_keys($objects));
+        $pdf .= "xref\n0 " . ($maxId + 1) . "\n";
+        $pdf .= "0000000000 65535 f \n";
+        for ($i = 1; $i <= $maxId; $i++) {
+            $off = $offsets[$i] ?? 0;
+            $pdf .= sprintf("%010d 00000 n \n", $off);
+        }
+
+        $pdf .= "trailer\n<< /Size " . ($maxId + 1) . " /Root 1 0 R /Info {$infoObjId} 0 R >>\n";
+        $pdf .= "startxref\n{$xrefOffset}\n%%EOF";
+
+        return $pdf;
+    }
+}

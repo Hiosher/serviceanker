@@ -186,6 +186,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Revisor, Admin |
 | **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
 | **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Lizenzmanager, Revisor |
+| **Anwendungsbeschaffung & Software-Onboarding** | `/app-procurement/*` | `AppProcurementController` | Requester, Agent, Teamlead, Approver (ISB/DSB/Architektur/Einkauf), Revisor, Admin |
 | **Wissensdatenbank** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
 | **Dokumentations-Center & Handbücher** | `/documentation/*` | `DocumentationController` | Alle Benutzer (rollenbasierter Katalog) |
 | **CSAT-Zufriedenheitsbewertung** | `/feedback/*` | `FeedbackController` | Requester |
@@ -804,6 +805,27 @@ Das SACM-Modul erweitert das Asset-Inventar um eine umfassende Steuerung und Ver
 * **Drift Cockpit (`/cmdb/drifts`):** Automatische Erkennung unautorisierter Abweichungen (*Configuration Drift*) zwischen Ist-Zustand (z. B. aus Discovery-Scans) und genehmigtem Soll. Bietet 1-Klick-Aktionen zur Soll-Übernahme in die Baseline oder Rückabwicklung im CI.
 * **Interaktiver Topologie- & Blast-Radius-Graph (`/cmdb/{id}/topology`):** Native SVG-Visualisierung von System- und Service-Abhängigkeiten mit Zoom/Pan und automatischer Kaskadenanalyse zur Ermittlung gefährdeter übergeordneter Business Services und SLAs im Störungs- oder Wartungsfall.
 * **Configuration Health & Policies (`/cmdb/health`):** Zentrale Übersicht über automatisierte Prüfregeln zur CMDB-Datenqualität (fehlende Verantwortliche, verwaiste CIs, fehlende Wartungsverträge, veraltete Datenbestände) inkl. manuellem Audit-Start.
+
+---
+
+### 10.5 Anwendungsbeschaffung & Software-Onboarding (`AppProcurementController`, `/app-procurement`)
+
+Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PROCUREMENT`, `F-046`) unterstützt die strukturierte Neueinführung von Anwendungen, Cloud-/SaaS-Diensten und KI-Systemen (`APP#YYYY-MM-DD-XXXX`):
+
+* **Bedarfsantrag & Live-Duplikatprüfung (`/app-procurement/create`):**
+  * Auswahl eines durch die Administration frei gestaltbaren **Beschaffungs-Blueprints** (z. B. *Cloud / SaaS-Anwendung* oder *On-Premise Standard-Software*).
+  * Bereits während der Eingabe des Anwendungsnamens prüft das System live gegen die **CMDB** und laufende Beschaffungsanträge (`/api/app-procurement/check-duplicate`), ob bereits eine identische oder ähnliche Software im Haus existiert.
+* **Herstellerunterlagen & Optionale KI-Vorbefüllung (`AiTask::PROCUREMENT_DOC_ANALYSIS`):**
+  * Antragsteller und Fachprüfer können Herstellerdokumente kategorisiert hochladen (**Produktdatenblatt**, **Angebot**, **TOMs – Technische & Organisatorische Maßnahmen**, **AVV**, **ISO-27001-/BSI-C5-Zertifikate**).
+  * Per Klick auf **„KI-Analyse aus Herstellerunterlagen“** extrahiert ServiceAnker lokal den Dokumententext und schlägt passende Feldwerte sowohl für den **Erstantrag** als auch für die **spezifischen Prüf-Checklisten der Fachbereiche** (z. B. ISB-Prüfung der TOMs auf Verschlüsselung, MFA und Zertifizierungen oder DSB-Prüfung des AVV auf Serverstandort und Subunternehmer) vor – inklusive **Quellenbeleg (Zitat & Fundstelle)**, Konfidenz-Badge und editierbarem **Auflagen-Entwurf**.
+  * Gemäß den KI-Leitplanken erfolgt niemals eine automatische Speicherung oder Freigabe; jeder Vorschlag wird vom Bearbeiter geprüft und übernommen (*Human-in-the-Loop*).
+* **Parallele & Bedingte Fachbereichs-Gates (`/app-procurement/{id}`):**
+  * Je nach Blueprint und Antragsdaten (z. B. `processes_personal_data = true` oder `estimated_annual_cost >= 10000`) werden die zuständigen Prüf-Gates (**IT-Architektur**, **Informationssicherheit / ISB**, **Datenschutz / DSB**, **Betriebsrat**, **Einkauf**, **Management**) parallel oder mehrstufig aktiviert.
+  * Jeder Prüfer füllt sein eigenes Gate-Formular aus und entscheidet zwischen *Genehmigen*, *Genehmigen mit verbindlichen Betriebs-Auflagen*, *Rückfrage / Nachbesserung anfordern* oder *Ablehnen (Veto)*.
+* **1-Klick Go-Live Transition (`POST /app-procurement/{id}/transition`):**
+  * Nach erfolgreicher Freigabe aller Gates können aus der Beschaffungsakte heraus per Knopfdruck das neue **CMDB Configuration Item (`CI#`)**, der **SAM-Vertrag (`CTR#`)**, der **Software-Lizenzpool** sowie ein **Rollout-Change (`CHG#`)** angelegt und dauerhaft verknüpft werden.
+* **Revisionssicheres PDF-Freigabedossier (`GET /app-procurement/{id}/pdf`):**
+  * Erzeugt jederzeit ein mehrseitiges, druckfertiges **Anwendungs- & Freigabedossier** mit Management Summary, allen Fach-Gate-Checklisten, einem konsolidierten **Auflagen-Register**, den Go-Live-Referenzen sowie einem kryptografischen **SHA-256-Integritätssiegel**.
 
 ---
 
