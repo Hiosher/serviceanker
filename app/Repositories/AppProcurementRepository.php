@@ -30,7 +30,6 @@ class AppProcurementRepository
         $sql = "SELECT r.*,
                        bp.name AS blueprint_name,
                        sc.name AS service_center_name,
-                       (u_req.first_name || ' ' || u_req.last_name) AS requester_full_concat,
                        u_req.first_name AS req_fn, u_req.last_name AS req_ln,
                        u_bo.first_name AS bo_fn, u_bo.last_name AS bo_ln,
                        u_to.first_name AS to_fn, u_to.last_name AS to_ln
@@ -233,7 +232,7 @@ class AppProcurementRepository
         $cmdbMatches = [];
         try {
             $stmtCi = $this->pdo->prepare(
-                'SELECT id, ci_number, name, ci_type, status, criticality
+                'SELECT id, ci_number, name, type AS ci_type, status
                  FROM configuration_items
                  WHERE name LIKE :q
                  ORDER BY name ASC LIMIT 5'

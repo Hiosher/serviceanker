@@ -129,6 +129,14 @@ $formAction = $isEdit && $blueprint !== null
 
 <div class="mb-3 flex-between">
     <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm">&larr; Zurück zur Blueprint-Übersicht</a>
+    <?php if ($isEdit && $blueprint !== null && $blueprint->id > 0): ?>
+        <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $blueprint->id) ?>/clone" style="display:inline;margin:0;">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <button type="submit" class="btn btn-outline btn-sm">
+                <?= svg_icon('copy') ?> Als neuen Blueprint klonen
+            </button>
+        </form>
+    <?php endif; ?>
 </div>
 
 <form method="post" action="<?= e($formAction) ?>" id="blueprint-designer-form">

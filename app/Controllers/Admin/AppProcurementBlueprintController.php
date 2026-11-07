@@ -50,14 +50,63 @@ final readonly class AppProcurementBlueprintController
     public function create(Request $request): void
     {
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
+        $cloneFromId = (int) $request->query('clone_from', '0');
+        $sourceBlueprint = null;
+
+        if ($cloneFromId > 0) {
+            try {
+                $src = $this->blueprintService->getBlueprintById($cloneFromId);
+                $sourceBlueprint = new \App\Models\AppProcurementBlueprint(
+                    id:                     0,
+                    name:                   $src->name . ' (Kopie)',
+                    slug:                   $src->slug . '-copy',
+                    description:            $src->description,
+                    icon:                   $src->icon,
+                    intakeFormSchema:       $src->intakeFormSchema,
+                    stagesDefinition:       $src->stagesDefinition,
+                    pdfConfig:              $src->pdfConfig,
+                    defaultServiceCenterId: $src->defaultServiceCenterId,
+                    isActive:               true,
+                    createdByUserId:        null,
+                    createdAt:              $src->createdAt,
+                    updatedAt:              $src->updatedAt,
+                );
+            } catch (NotFoundException) {
+                $sourceBlueprint = null;
+            }
+        }
 
         View::render('admin/procurement_blueprints/form', [
-            'pageTitle'          => 'Neuen Beschaffungs-Blueprint erstellen – ServiceAnker',
+            'pageTitle'          => $sourceBlueprint !== null
+                ? 'Blueprint klonen: ' . $sourceBlueprint->name . ' – ServiceAnker'
+                : 'Neuen Beschaffungs-Blueprint erstellen – ServiceAnker',
             'isEdit'             => false,
-            'blueprint'          => null,
+            'blueprint'          => $sourceBlueprint,
             'serviceCenters'     => $serviceCenters,
             'documentCategories' => ProcurementDocumentCategory::cases(),
         ]);
+    }
+
+    public function clone(Request $request, string $id): void
+    {
+        try {
+            $actorId = (int) Session::get('user_id', 0);
+            $cloned = $this->blueprintService->cloneBlueprint(
+                (int) $id,
+                $actorId > 0 ? $actorId : null,
+                $request->ip(),
+                $request->userAgent()
+            );
+
+            Session::flash('success', "Blueprint wurde als „{$cloned->name}“ ({$cloned->slug}) geklont. Sie können den neuen Prozess nun anpassen.");
+            Response::redirect('/admin/app-procurement/blueprints/' . $cloned->id . '/edit');
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/app-procurement/blueprints');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Klonen des Blueprints: ' . $e->getMessage());
+            Response::redirect('/admin/app-procurement/blueprints');
+        }
     }
 
     public function edit(Request $request, string $id): void

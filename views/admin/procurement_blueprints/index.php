@@ -86,9 +86,17 @@
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit" class="btn btn-outline btn-sm">
-                                    <?= svg_icon('edit') ?> Prozess-Designer öffnen
-                                </a>
+                                <div class="d-flex gap-1" style="justify-content:flex-end;">
+                                    <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/clone" style="display:inline;margin:0;">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <button type="submit" class="btn btn-outline btn-sm" title="Diesen Blueprint inklusive aller Phasen, Gates und Checklisten in einen neuen Blueprint klonen">
+                                            <?= svg_icon('copy') ?> Klonen
+                                        </button>
+                                    </form>
+                                    <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit" class="btn btn-outline btn-sm">
+                                        <?= svg_icon('edit') ?> Prozess-Designer öffnen
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

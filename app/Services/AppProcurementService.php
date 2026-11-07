@@ -612,31 +612,34 @@ class AppProcurementService
             $licenseId      = $req->linkedLicenseId;
             $changeTicketId = $req->linkedChangeTicketId;
 
-            // 1. CMDB Configuration Item (Typ: software) anlegen
+            // 1. CMDB Configuration Item (Typ: software / cloud_service) anlegen
             if ($dto->createCmdbCi && $cmdbCiId === null) {
                 $ciNumber = 'CI-APP-' . $now->format('Ymd') . '-' . str_pad((string) $req->id, 4, '0', STR_PAD_LEFT);
-                $specs = json_encode([
+                $criticality = in_array($dto->cmdbCriticality, ['low', 'medium', 'high', 'critical'], true) ? $dto->cmdbCriticality : 'medium';
+                $attributes = json_encode([
                     'vendor'                => $req->vendorName,
                     'version'               => $req->targetVersion ?? '1.0',
+                    'criticality'           => $criticality,
                     'deployment_model'      => $req->deploymentModel->value,
                     'procurement_reference' => $req->requestNumber,
                     'conditions'            => $req->compiledConditionsText,
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
+                $ciType = $req->deploymentModel->value === 'saas' ? 'cloud_service' : 'software';
+
                 $stmtCi = $this->pdo->prepare(
                     'INSERT INTO configuration_items
-                        (ci_number, name, ci_type, status, criticality, owner_user_id, specifications, created_at, updated_at)
+                        (ci_number, name, type, status, owner_id, attributes, created_at, updated_at)
                      VALUES
-                        (:ci_num, :name, :type, :status, :crit, :owner, :specs, :created, :updated)'
+                        (:ci_num, :name, :type, :status, :owner, :attrs, :created, :updated)'
                 );
                 $stmtCi->execute([
                     ':ci_num'  => $ciNumber,
                     ':name'    => $req->applicationName . ($req->targetVersion ? ' ' . $req->targetVersion : ''),
-                    ':type'    => 'software',
-                    ':status'  => 'active',
-                    ':crit'    => in_array($dto->cmdbCriticality, ['low', 'medium', 'high', 'critical'], true) ? $dto->cmdbCriticality : 'medium',
+                    ':type'    => $ciType,
+                    ':status'  => 'operational',
                     ':owner'   => $req->businessOwnerUserId ?? $req->requesterUserId,
-                    ':specs'   => $specs,
+                    ':attrs'   => $attributes,
                     ':created' => $nowStr,
                     ':updated' => $nowStr,
                 ]);
@@ -673,29 +676,44 @@ class AppProcurementService
                     ':updated'  => $nowStr,
                 ]);
                 $contractId = (int) $this->pdo->lastInsertId();
+
+                if ($cmdbCiId !== null && $contractId > 0) {
+                    try {
+                        $stmtLinkCtr = $this->pdo->prepare(
+                            'INSERT INTO contract_asset_links (contract_id, ci_item_id, created_at) VALUES (:cid, :ciid, :created)'
+                        );
+                        $stmtLinkCtr->execute([
+                            ':cid'     => $contractId,
+                            ':ciid'    => $cmdbCiId,
+                            ':created' => $nowStr,
+                        ]);
+                    } catch (Throwable) {
+                        // Optionaler Link
+                    }
+                }
             }
 
             // 3. SAM-Lizenzpool (software_licenses) anlegen
             if ($dto->createSamLicensePool && $licenseId === null) {
                 $stmtLic = $this->pdo->prepare(
                     'INSERT INTO software_licenses
-                        (software_name, vendor_name, version, license_metric, total_seats, cost_per_seat, contract_id, notes, created_at, updated_at)
+                        (name, publisher, license_model, total_quantity, contract_id, expiry_date, created_at, updated_at)
                      VALUES
-                        (:sname, :vname, :ver, :metric, :seats, :cps, :cid, :notes, :created, :updated)'
+                        (:name, :publisher, :model, :qty, :cid, :exp, :created, :updated)'
                 );
                 $seats = max(1, $req->estimatedUsersCount ?? 10);
-                $cps   = ($req->estimatedAnnualCost !== null && $seats > 0) ? round($req->estimatedAnnualCost / $seats, 2) : null;
+                $licenseModel = in_array($dto->licenseMetric, ['named_user', 'device', 'per_core', 'site_enterprise'], true)
+                    ? $dto->licenseMetric
+                    : 'named_user';
                 $stmtLic->execute([
-                    ':sname'   => $req->applicationName,
-                    ':vname'   => $req->vendorName,
-                    ':ver'     => $req->targetVersion,
-                    ':metric'  => $dto->licenseMetric !== '' ? $dto->licenseMetric : 'named_user',
-                    ':seats'   => $seats,
-                    ':cps'     => $cps,
-                    ':cid'     => $contractId,
-                    ':notes'   => 'Initialer Lizenzpool aus Beschaffungsverfahren ' . $req->requestNumber,
-                    ':created' => $nowStr,
-                    ':updated' => $nowStr,
+                    ':name'      => $req->applicationName . ($req->targetVersion ? ' ' . $req->targetVersion : ''),
+                    ':publisher' => $req->vendorName,
+                    ':model'     => $licenseModel,
+                    ':qty'       => $seats,
+                    ':cid'       => $contractId,
+                    ':exp'       => $now->modify('+1 year')->format('Y-m-d'),
+                    ':created'   => $nowStr,
+                    ':updated'   => $nowStr,
                 ]);
                 $licenseId = (int) $this->pdo->lastInsertId();
             }
@@ -706,7 +724,7 @@ class AppProcurementService
                 $stmtChg = $this->pdo->prepare(
                     'INSERT INTO tickets
                         (ticket_number, type, status, title, description, category, impact, urgency, priority,
-                         requester_user_id, assigned_agent_id, service_center_id, created_at, updated_at)
+                         requester_id, assigned_agent_id, service_center_id, created_at, updated_at)
                      VALUES
                         (:tnum, :type, :status, :title, :desc, :cat, :imp, :urg, :prio, :req_uid, :agent_uid, :sc_id, :created, :updated)'
                 );
@@ -725,7 +743,7 @@ class AppProcurementService
                     ':cat'       => 'Application Onboarding',
                     ':imp'       => 'medium',
                     ':urg'       => 'medium',
-                    ':prio'      => 'medium',
+                    ':prio'      => 'p3_medium',
                     ':req_uid'   => $req->requesterUserId,
                     ':agent_uid' => $req->technicalOwnerUserId ?? $dto->actorUserId,
                     ':sc_id'     => $req->serviceCenterId ?? 1,
@@ -733,6 +751,50 @@ class AppProcurementService
                     ':updated'   => $nowStr,
                 ]);
                 $changeTicketId = (int) $this->pdo->lastInsertId();
+
+                if ($changeTicketId > 0) {
+                    if ($cmdbCiId !== null && $cmdbCiId > 0) {
+                        try {
+                            $stmtTal = $this->pdo->prepare(
+                                'INSERT INTO ticket_asset_links (ticket_id, ci_id, impact_type, created_at) VALUES (:tid, :ciid, :impact, :created)'
+                            );
+                            $stmtTal->execute([
+                                ':tid'     => $changeTicketId,
+                                ':ciid'    => $cmdbCiId,
+                                ':impact'  => 'affected',
+                                ':created' => $nowStr,
+                            ]);
+                        } catch (Throwable) {
+                            // Optionaler Link
+                        }
+                    }
+
+                    try {
+                        $stmtChgDet = $this->pdo->prepare(
+                            'INSERT INTO change_request_details
+                                (ticket_id, change_category, target_type, risk_level, change_phase,
+                                 planned_start_at, planned_end_at, implementation_plan, rollback_plan, test_plan, created_at, updated_at)
+                             VALUES
+                                (:tid, :cat, :ttype, :risk, :phase, :pstart, :pend, :impl, :rb, :test, :created, :updated)'
+                        );
+                        $stmtChgDet->execute([
+                            ':tid'     => $changeTicketId,
+                            ':cat'     => 'release',
+                            ':ttype'   => 'cmdb_ci',
+                            ':risk'    => 'medium',
+                            ':phase'   => 'scheduled',
+                            ':pstart'  => $now->modify('+1 day')->format('Y-m-d H:i:s'),
+                            ':pend'    => $now->modify('+2 days')->format('Y-m-d H:i:s'),
+                            ':impl'    => $chgDesc,
+                            ':rb'      => 'Deaktivierung des Zugangs / Rücknahme der Bereitstellung vor Produktivfreigabe.',
+                            ':test'    => 'Prüfung aller freigegebenen Betriebsauflagen aus Beschaffungsakte ' . $req->requestNumber . '.',
+                            ':created' => $nowStr,
+                            ':updated' => $nowStr,
+                        ]);
+                    } catch (Throwable) {
+                        // Optional falls Change-Modul-Detailtabelle abweicht
+                    }
+                }
             }
 
             $this->procurementRepository->updateTransitionLinks(

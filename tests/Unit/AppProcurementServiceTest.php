@@ -65,6 +65,8 @@ if (!class_exists('Tests\Unit\MockProcurementPdo')) {
     {
         public bool $inTx = false;
         private int $seq = 500;
+        /** @var list<string> */
+        public array $queries = [];
 
         public function __construct() {}
 
@@ -93,6 +95,7 @@ if (!class_exists('Tests\Unit\MockProcurementPdo')) {
 
         public function prepare(string $query, array $options = []): PDOStatement|false
         {
+            $this->queries[] = $query;
             return new MockProcurementPdoStatement();
         }
 
@@ -945,6 +948,17 @@ final class AppProcurementServiceTest
         $blueprint = $this->blueprintService->saveBlueprint($bpDto, 1);
         $this->assertTrue($blueprint->id > 0);
 
+        // 1b. Blueprint klonen testen (inkl. eindeutiger Slug-Generierung -copy / -copy-2)
+        $clonedBp1 = $this->blueprintService->cloneBlueprint($blueprint->id, 1);
+        $this->assertTrue($clonedBp1->id > $blueprint->id);
+        $this->assertSame('enterprise-saas-copy', $clonedBp1->slug);
+        $this->assertSame('Enterprise SaaS Onboarding (Kopie)', $clonedBp1->name);
+        $this->assertSame(count($blueprint->stagesDefinition), count($clonedBp1->stagesDefinition));
+
+        $clonedBp2 = $this->blueprintService->cloneBlueprint($blueprint->id, 1);
+        $this->assertSame('enterprise-saas-copy-2', $clonedBp2->slug);
+        $this->assertSame('Enterprise SaaS Onboarding (Kopie 2)', $clonedBp2->name);
+
         // 2. Beschaffungsantrag einreichen (ohne personenbezogene Daten -> DSB-Gate muss automatisch SKIPPED_BY_CONDITION werden!)
         $reqDto = new CreateProcurementRequestDto(
             blueprintId: $blueprint->id,
@@ -1085,6 +1099,11 @@ final class AppProcurementServiceTest
         $this->assertTrue($transitioned->linkedLicenseId !== null && $transitioned->linkedLicenseId > 0);
         $this->assertTrue($transitioned->linkedChangeTicketId !== null && $transitioned->linkedChangeTicketId > 0);
         $this->assertSame(64, strlen((string) $transitioned->finalPdfSha256));
+
+        $allQueries = implode("\n", $this->pdo->queries);
+        $this->assertTrue(str_contains($allQueries, '(ci_number, name, type, status, owner_id, attributes, created_at, updated_at)'));
+        $this->assertTrue(str_contains($allQueries, '(name, publisher, license_model, total_quantity, contract_id, expiry_date, created_at, updated_at)'));
+        $this->assertTrue(str_contains($allQueries, 'requester_id, assigned_agent_id, service_center_id'));
 
         // 8. Mehrseitiges Revisions-PDF Dossier direkt prüfen
         $finalGates = $this->procurementService->getGatesForRequest($transitioned->id);

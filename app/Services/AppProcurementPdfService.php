@@ -217,11 +217,11 @@ class AppProcurementPdfService
         $isDraft = !$request->status->allowsTransition();
         $headerRight = $request->requestNumber . ($isDraft ? ' [ENTWURF / IN PRÜFUNG]' : ' [FREIGEGEBENES DOSSIER]');
 
-        $this->currentStream .= "0.94 0.96 0.98 rg 40 795 515 22 re f\n";
-        $this->currentStream .= "0.15 0.25 0.40 rg\n";
-        $this->drawTextAt(48, 803, 'ServiceAnker – Anwendungsbeschaffung & Software-Onboarding', 8, true);
-        $this->drawTextAt(360, 803, $headerRight, 8, true);
+        $this->currentStream .= "0.93 0.95 0.98 rg 40 795 515 22 re f\n";
+        $this->drawTextAt(48, 803, 'ServiceAnker – Anwendungsbeschaffung & Software-Onboarding', 8, true, '0.10 0.20 0.35');
+        $this->drawTextAt(360, 803, $headerRight, 8, true, '0.10 0.20 0.35');
         $this->currentStream .= "0.75 0.80 0.86 RG 0.7 w 40 795 m 555 795 l S\n";
+        $this->currentStream .= "0.07 0.09 0.14 rg\n";
         $this->cursorY = 772.0;
     }
 
@@ -248,10 +248,9 @@ class AppProcurementPdfService
     private function drawTitleBanner(string $title, string $subtitle, AppProcurementRequest $request): void
     {
         $this->currentStream .= "0.11 0.23 0.37 rg 40 " . sprintf('%.1f', $this->cursorY - 46) . " 515 48 re f\n";
-        $this->currentStream .= "1 1 1 rg\n";
-        $this->drawTextAt(50, $this->cursorY - 18, $title, 12, true);
-        $this->drawTextAt(50, $this->cursorY - 34, $subtitle . ' | Akte: ' . $request->requestNumber, 8.5, false);
-        $this->currentStream .= "0 0 0 rg\n";
+        $this->drawTextAt(50, $this->cursorY - 18, $title, 12, true, '1 1 1');
+        $this->drawTextAt(50, $this->cursorY - 34, $subtitle . ' | Akte: ' . $request->requestNumber, 8.5, false, '0.92 0.96 1.0');
+        $this->currentStream .= "0.07 0.09 0.14 rg\n";
         $this->cursorY -= 54.0;
     }
 
@@ -262,34 +261,27 @@ class AppProcurementPdfService
             $this->currentStream = '';
             $this->cursorY = 772.0;
         }
-        $this->currentStream .= "0.90 0.93 0.97 rg 40 " . sprintf('%.1f', $this->cursorY - 16) . " 515 18 re f\n";
-        $this->currentStream .= "0.10 0.22 0.38 rg\n";
-        $this->drawTextAt(46, $this->cursorY - 11, $heading, 10, true);
-        $this->currentStream .= "0 0 0 rg\n";
+        $this->currentStream .= "0.88 0.92 0.97 rg 40 " . sprintf('%.1f', $this->cursorY - 16) . " 515 18 re f\n";
+        $this->drawTextAt(46, $this->cursorY - 11, $heading, 10, true, '0.06 0.18 0.34');
+        $this->currentStream .= "0.07 0.09 0.14 rg\n";
         $this->cursorY -= 24.0;
     }
 
     private function drawSubHeading(string $subHeading): void
     {
-        $this->currentStream .= "0.18 0.32 0.48 rg\n";
-        $this->drawTextAt(44, $this->cursorY - 10, $subHeading, 9.5, true);
-        $this->currentStream .= "0 0 0 rg\n";
+        $this->drawTextAt(44, $this->cursorY - 10, $subHeading, 9.5, true, '0.08 0.22 0.40');
         $this->cursorY -= 16.0;
     }
 
     private function drawKeyValueRow(string $label1, string $val1, string $label2, string $val2): void
     {
-        $this->currentStream .= "0.25 0.25 0.25 rg\n";
-        $this->drawTextAt(46, $this->cursorY - 10, $label1, 8.5, true);
-        $this->currentStream .= "0 0 0 rg\n";
-        $this->drawTextAt(165, $this->cursorY - 10, $this->truncate($val1, 38), 8.5, false);
+        $this->drawTextAt(46, $this->cursorY - 10, $label1, 8.5, true, '0.18 0.22 0.28');
+        $this->drawTextAt(165, $this->cursorY - 10, $this->truncate($val1, 38), 8.5, false, '0.05 0.07 0.10');
 
-        $this->currentStream .= "0.25 0.25 0.25 rg\n";
-        $this->drawTextAt(310, $this->cursorY - 10, $label2, 8.5, true);
-        $this->currentStream .= "0 0 0 rg\n";
-        $this->drawTextAt(425, $this->cursorY - 10, $this->truncate($val2, 34), 8.5, false);
+        $this->drawTextAt(310, $this->cursorY - 10, $label2, 8.5, true, '0.18 0.22 0.28');
+        $this->drawTextAt(425, $this->cursorY - 10, $this->truncate($val2, 34), 8.5, false, '0.05 0.07 0.10');
 
-        $this->currentStream .= "0.88 0.90 0.92 RG 0.4 w 44 " . sprintf('%.1f', $this->cursorY - 14) . " m 550 " . sprintf('%.1f', $this->cursorY - 14) . " l S\n";
+        $this->currentStream .= "0.85 0.88 0.92 RG 0.4 w 44 " . sprintf('%.1f', $this->cursorY - 14) . " m 550 " . sprintf('%.1f', $this->cursorY - 14) . " l S\n";
         $this->cursorY -= 15.0;
     }
 
@@ -299,10 +291,10 @@ class AppProcurementPdfService
         $needed = 14.0 + (count($lines) * 11.0);
         $this->ensureSpace($needed, $request);
 
-        $this->drawTextAt(46, $this->cursorY - 9, $label . ':', 8.5, true);
+        $this->drawTextAt(46, $this->cursorY - 9, $label . ':', 8.5, true, '0.12 0.18 0.26');
         $this->cursorY -= 12.0;
         foreach ($lines as $line) {
-            $this->drawTextAt(54, $this->cursorY - 9, $line, 8.5, false);
+            $this->drawTextAt(54, $this->cursorY - 9, $line, 8.5, false, '0.05 0.07 0.10');
             $this->cursorY -= 11.0;
         }
         $this->cursorY -= 3.0;
@@ -312,14 +304,14 @@ class AppProcurementPdfService
     {
         $this->ensureSpace(65.0, $request);
 
-        // Gate Header Box
-        $this->currentStream .= "0.96 0.97 0.99 rg 46 " . sprintf('%.1f', $this->cursorY - 16) . " 504 16 re f\n";
-        $this->drawTextAt(50, $this->cursorY - 11, 'Gate: ' . $gate->gateTitle . ' [' . $gate->status->label() . ']', 9, true);
+        // Gate Header Box mit klarem Kontrast (hellblaues Feld, tiefdunkle Schrift)
+        $this->currentStream .= "0.90 0.94 0.98 rg 0.72 0.80 0.90 RG 0.5 w 46 " . sprintf('%.1f', $this->cursorY - 16) . " 504 16 re B\n";
+        $this->drawTextAt(50, $this->cursorY - 11, 'Gate: ' . $gate->gateTitle . ' [' . $gate->status->label() . ']', 9, true, '0.06 0.16 0.30');
         $assigneeLabel = 'Zuständig: ' . $gate->assigneeType . ' (' . $gate->assigneeValue . ')';
-        $this->drawTextAt(370, $this->cursorY - 11, $this->truncate($assigneeLabel, 38), 8, false);
+        $this->drawTextAt(365, $this->cursorY - 11, $this->truncate($assigneeLabel, 38), 8, true, '0.14 0.22 0.34');
         $this->cursorY -= 20.0;
 
-        // Schema-Labels aufbauen
+        // Schema-Labels & Options-Map aufbauen (unterstützt assoziative Maps und Listen aus {value, label})
         $fieldLabels = [];
         $fieldOptions = [];
         foreach ($gate->formSchema as $f) {
@@ -327,7 +319,15 @@ class AppProcurementPdfService
                 $k = (string) $f['key'];
                 $fieldLabels[$k] = (string) $f['label'];
                 if (isset($f['options']) && is_array($f['options'])) {
-                    $fieldOptions[$k] = $f['options'];
+                    $optMap = [];
+                    foreach ($f['options'] as $optKey => $optVal) {
+                        if (is_array($optVal) && isset($optVal['value'])) {
+                            $optMap[(string) $optVal['value']] = (string) ($optVal['label'] ?? $optVal['value']);
+                        } elseif (is_scalar($optVal)) {
+                            $optMap[(string) $optKey] = (string) $optVal;
+                        }
+                    }
+                    $fieldOptions[$k] = $optMap;
                 }
             }
         }
@@ -337,19 +337,32 @@ class AppProcurementPdfService
                 $lbl = $fieldLabels[$fKey] ?? (string) $fKey;
                 $rawStr = is_scalar($fVal) ? (string) $fVal : (string) json_encode($fVal, JSON_UNESCAPED_UNICODE);
                 if (isset($fieldOptions[$fKey][$rawStr])) {
-                    $rawStr = (string) $fieldOptions[$fKey][$rawStr];
+                    $rawStr = $fieldOptions[$fKey][$rawStr];
+                } elseif ($rawStr === 'yes' || $rawStr === 'true' || $rawStr === '1') {
+                    $rawStr = 'Ja';
+                } elseif ($rawStr === 'no' || $rawStr === 'false' || $rawStr === '0') {
+                    $rawStr = 'Nein';
                 }
-                $this->ensureSpace(14.0, $request);
-                $this->drawTextAt(54, $this->cursorY - 9, '• ' . $this->truncate($lbl, 52) . ': ' . $this->truncate($rawStr, 55), 8.2, false);
-                $this->cursorY -= 11.5;
+
+                $itemLines = $this->wrapText('• ' . $lbl . ': ' . $rawStr, 90);
+                foreach ($itemLines as $lIdx => $itemLine) {
+                    $this->ensureSpace(13.0, $request);
+                    $xPos = $lIdx === 0 ? 54.0 : 62.0;
+                    $this->drawTextAt($xPos, $this->cursorY - 9, $itemLine, 8.4, false, '0.05 0.07 0.10');
+                    $this->cursorY -= 11.5;
+                }
             }
+        } elseif ($gate->status->value === 'skipped_by_condition') {
+            $this->ensureSpace(13.0, $request);
+            $this->drawTextAt(54, $this->cursorY - 9, '• Automatisch übersprungen (Bedingung gemäß Antragsdaten nicht einschlägig).', 8.2, false, '0.25 0.30 0.38');
+            $this->cursorY -= 11.5;
         }
 
         if ($gate->conditionsText !== null && trim($gate->conditionsText) !== '') {
             $this->drawHighlightedBox('Auflagen aus Gate „' . $gate->gateTitle . '“:', $gate->conditionsText, $request);
         }
 
-        if ($gate->decisionComment !== null && trim($gate->decisionComment) !== '') {
+        if ($gate->decisionComment !== null && trim($gate->decisionComment) !== '' && $gate->status->value !== 'skipped_by_condition') {
             $this->drawParagraph('Prüfer-Vermerk: ' . $gate->decisionComment, false, $request);
         }
 
@@ -362,16 +375,15 @@ class AppProcurementPdfService
         $boxHeight = 18.0 + (count($lines) * 11.0);
         $this->ensureSpace($boxHeight + 8.0, $request);
 
-        $this->currentStream .= "1.0 0.97 0.90 rg 0.85 0.65 0.20 RG 0.8 w 48 " . sprintf('%.1f', $this->cursorY - $boxHeight) . " 500 " . sprintf('%.1f', $boxHeight) . " re B\n";
-        $this->currentStream .= "0.55 0.32 0.02 rg\n";
-        $this->drawTextAt(54, $this->cursorY - 12, $title, 8.5, true);
-        $this->currentStream .= "0 0 0 rg\n";
+        $this->currentStream .= "0.99 0.96 0.88 rg 0.82 0.58 0.12 RG 0.8 w 48 " . sprintf('%.1f', $this->cursorY - $boxHeight) . " 500 " . sprintf('%.1f', $boxHeight) . " re B\n";
+        $this->drawTextAt(54, $this->cursorY - 12, $title, 8.5, true, '0.45 0.24 0.02');
         $this->cursorY -= 16.0;
 
         foreach ($lines as $line) {
-            $this->drawTextAt(56, $this->cursorY - 9, $line, 8.2, false);
+            $this->drawTextAt(56, $this->cursorY - 9, $line, 8.3, false, '0.08 0.08 0.08');
             $this->cursorY -= 11.0;
         }
+        $this->currentStream .= "0.07 0.09 0.14 rg\n";
         $this->cursorY -= 8.0;
     }
 
@@ -382,7 +394,7 @@ class AppProcurementPdfService
             if ($request !== null) {
                 $this->ensureSpace(13.0, $request);
             }
-            $this->drawTextAt(46, $this->cursorY - 9, $line, 8.5, $bold);
+            $this->drawTextAt(46, $this->cursorY - 9, $line, 8.5, $bold, '0.05 0.07 0.10');
             $this->cursorY -= 11.5;
         }
     }
@@ -398,18 +410,24 @@ class AppProcurementPdfService
 
         foreach (array_slice($roles, 0, 3) as $idx => $roleLabel) {
             $x = $startX + ($idx * $colWidth);
-            $this->currentStream .= "0.4 0.4 0.4 RG 0.7 w " . sprintf('%.1f %.1f m %.1f %.1f l S', $x, $this->cursorY, $x + 145.0, $this->cursorY) . "\n";
-            $this->drawTextAt($x, $this->cursorY - 11, $this->truncate($roleLabel, 30), 8, true);
-            $this->drawTextAt($x, $this->cursorY - 21, 'Datum / Unterschrift / Freigabe', 7.5, false);
+            $this->currentStream .= "0.35 0.40 0.48 RG 0.7 w " . sprintf('%.1f %.1f m %.1f %.1f l S', $x, $this->cursorY, $x + 145.0, $this->cursorY) . "\n";
+            $this->drawTextAt($x, $this->cursorY - 11, $this->truncate($roleLabel, 30), 8, true, '0.07 0.09 0.14');
+            $this->drawTextAt($x, $this->cursorY - 21, 'Datum / Unterschrift / Freigabe', 7.5, false, '0.22 0.26 0.32');
         }
         $this->cursorY -= 32.0;
     }
 
-    private function drawTextAt(float $x, float $y, string $text, float $fontSize = 9.0, bool $bold = false): void
-    {
+    private function drawTextAt(
+        float $x,
+        float $y,
+        string $text,
+        float $fontSize = 9.0,
+        bool $bold = false,
+        string $rgbColor = '0.07 0.09 0.14'
+    ): void {
         $fontRef = $bold ? '/F2' : '/F1';
         $encoded = $this->encodePdfText($text);
-        $this->currentStream .= sprintf("BT %s %.1f Tf %.1f %.1f Td (%s) Tj ET\n", $fontRef, $fontSize, $x, $y, $encoded);
+        $this->currentStream .= sprintf("BT %s rg %s %.1f Tf %.1f %.1f Td (%s) Tj ET\n", $rgbColor, $fontRef, $fontSize, $x, $y, $encoded);
     }
 
     private function encodePdfText(string $text): string

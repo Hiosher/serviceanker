@@ -151,6 +151,88 @@ class AppProcurementBlueprintService
     }
 
     /**
+     * Klont einen bestehenden Beschaffungs-Blueprint inklusive aller Intake-Felder,
+     * Prozess-Phasen, Prüf-Gates, Checklisten und PDF-Konfigurationen in einen neuen Blueprint.
+     */
+    public function cloneBlueprint(
+        int $sourceBlueprintId,
+        ?int $actorUserId = null,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AppProcurementBlueprint {
+        $source = $this->getBlueprintById($sourceBlueprintId);
+
+        $baseSlug = preg_replace('/-copy(?:-\d+)?$/', '', $source->slug) ?: $source->slug;
+        $candidateSlug = $baseSlug . '-copy';
+        $suffix = 2;
+        while ($this->blueprintRepository->findBySlug($candidateSlug) !== null) {
+            $candidateSlug = $baseSlug . '-copy-' . $suffix;
+            $suffix++;
+        }
+
+        $candidateName = $source->name . ' (Kopie' . ($suffix > 2 ? ' ' . ($suffix - 1) : '') . ')';
+
+        $dto = new SaveProcurementBlueprintDto(
+            id:                     null,
+            name:                   $candidateName,
+            slug:                   $candidateSlug,
+            description:            $source->description,
+            icon:                   $source->icon,
+            intakeFormSchema:       $source->intakeFormSchema,
+            stagesDefinition:       $source->stagesDefinition,
+            pdfConfig:              $source->pdfConfig,
+            defaultServiceCenterId: $source->defaultServiceCenterId,
+            isActive:               true,
+        );
+
+        $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $clonedId = $this->blueprintRepository->insert($dto, $actorUserId, $nowStr);
+            $cloned   = $this->blueprintRepository->findById($clonedId);
+            if ($cloned === null) {
+                throw new \RuntimeException('Geklonter Blueprint konnte nach dem Speichern nicht geladen werden.');
+            }
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'app_procurement_blueprint',
+                entityId:    $clonedId,
+                action:      'procurement_blueprint.cloned',
+                oldValues:   [
+                    'source_blueprint_id'   => $source->id,
+                    'source_blueprint_name' => $source->name,
+                    'source_blueprint_slug' => $source->slug,
+                ],
+                newValues:   [
+                    'name'        => $cloned->name,
+                    'slug'        => $cloned->slug,
+                    'stage_count' => $cloned->getStageCount(),
+                    'gate_count'  => $cloned->getGateCount(),
+                    'is_active'   => $cloned->isActive,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            if (!$inTx) {
+                $this->pdo->commit();
+            }
+
+            return $cloned;
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Validiert Phasen, Gates und prüft den Gate-Abhängigkeitsgraphen (DAG) auf Zyklen.
      *
      * @param list<array<string, mixed>> $stages

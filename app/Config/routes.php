@@ -630,6 +630,7 @@ $router->get('/admin/app-procurement/blueprints/create', [\App\Controllers\Admin
 $router->post('/admin/app-procurement/blueprints', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'store'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
 $router->get('/admin/app-procurement/blueprints/{id}/edit', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'edit'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
 $router->post('/admin/app-procurement/blueprints/{id}', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'update'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
+$router->post('/admin/app-procurement/blueprints/{id}/clone', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'clone'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
 
 // F-046: KI-Dokumenten-Assistent & Live-Dublettenprüfung API
 $router->get('/api/app-procurement/duplicate-check', [\App\Controllers\Api\AppProcurementApiController::class, 'duplicateCheck'], [AuthMiddleware::class, 'module:app_procurement']);
