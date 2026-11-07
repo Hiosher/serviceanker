@@ -223,7 +223,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             </div>
         </fieldset>
 
-        <!-- 3b. Change-spezifische Standardwerte (F-018) -->
+        <!-- 3b. Change-spezifische Standardwerte -->
         <fieldset class="schema-fieldset" id="section-change-defaults" style="<?= $currentType === TicketType::CHANGE ? '' : 'display:none;' ?>">
             <legend>Change-Spezifika &amp; Standard-Pläne</legend>
             <div class="grid-two-col">
@@ -342,7 +342,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             </div>
         </fieldset>
 
-        <!-- 6. Ablauf- & Genehmigungsworkflow (F-015 DAG Workflow Engine) -->
+        <!-- 6. Ablauf- & Genehmigungsworkflow (DAG Workflow Engine) -->
         <fieldset class="schema-fieldset" id="section-workflow-builder" style="<?= ($currentType === TicketType::INCIDENT || !($item?->requiresApproval ?? false)) ? 'display:none;' : '' ?>">
             <div class="flex-between mb-sm">
                 <div>
@@ -464,7 +464,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             <small class="text-muted">Mindestens zwei Optionen angeben.</small>
         </div>
 
-        <!-- F-015: CMDB CI Filter Konfiguration -->
+        <!-- CMDB CI Filter Konfiguration -->
         <div class="field-cmdb-ci-group mt-sm" style="display:none;background:#eff6ff;padding:0.5rem;border-radius:4px;">
             <div class="form-group mb-0">
                 <label style="font-size:0.8rem;">CMDB CI-Typ Einschränkung (optional)</label>
@@ -483,7 +483,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             </div>
         </div>
 
-        <!-- F-015: CMDB Attribut Auto-Fill Konfiguration -->
+        <!-- CMDB Attribut Auto-Fill Konfiguration -->
         <div class="field-cmdb-attr-group grid-two-col mt-sm" style="display:none;background:#eff6ff;padding:0.5rem;border-radius:4px;gap:0.5rem;">
             <div class="form-group mb-0">
                 <label style="font-size:0.78rem;">Quell-CI-Feld (Name des CMDB-CI Felds) *</label>
@@ -501,7 +501,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
             </div>
         </div>
 
-        <!-- F-015: Bedingte Sichtbarkeit (depends_on) -->
+        <!-- Bedingte Sichtbarkeit (depends_on) -->
         <div style="border-top:1px dashed #e2e8f0;margin-top:0.75rem;padding-top:0.5rem;">
             <label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;font-size:0.85rem;">
                 <input type="checkbox" class="field-depends-enabled" value="1">
@@ -539,7 +539,7 @@ $initialSubtasksJson = json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPE
     </div>
 </template>
 
-<!-- Template für Workflow- & Genehmigungsschritte (F-015 DAG Workflow Engine) -->
+<!-- Template für Workflow- & Genehmigungsschritte (DAG Workflow Engine) -->
 <template id="workflow-step-template">
     <div class="step-row card" style="padding:1rem;background:#fff;border:1px solid #cbd5e1;border-radius:6px;position:relative;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
@@ -825,7 +825,7 @@ function onRequiresApprovalChanged() {
     }
 }
 
-// 4. Visueller Formular-Builder (F-001 & F-015)
+// 4. Visueller Formular-Builder
 let fields = [];
 try {
     fields = JSON.parse(document.getElementById('form_schema_json').value) || [];
@@ -1076,7 +1076,7 @@ function onFieldTypeChange(selectElem) {
     row.querySelector('.field-cmdb-attr-group').style.display = val === 'cmdb_attribute' ? 'grid' : 'none';
 }
 
-// 5. Mehrstufiger Genehmigungsworkflow-Builder (F-015)
+// 5. Mehrstufiger Genehmigungsworkflow-Builder
 let workflowDefinition = null;
 try {
     const rawWf = document.getElementById('workflow_definition_json').value;

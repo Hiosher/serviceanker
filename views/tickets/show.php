@@ -160,7 +160,7 @@ if ($catalogItem !== null) {
                     <?php endif; ?>
                 </div>
 
-                <!-- F-028: KI-Ticket-Zusammenfassung -->
+                <!-- KI-Ticket-Zusammenfassung -->
                 <?php if ($currentRole->isStaff()): ?>
                     <div class="card mt-md mb-md" id="ai-summary-card" style="border-left: 4px solid var(--primary, #0284c7); background: var(--bg-surface, #fff);">
                         <div class="flex-between" style="padding: 0.6rem 0.85rem; align-items: center;">
@@ -793,7 +793,7 @@ if ($catalogItem !== null) {
                 </section>
             <?php endif; ?>
 
-            <!-- Kommunikations-Stream: Öffentliche Kundenkommunikation vs. Interne Agenten-Notizen (Einklappbar, F-026) -->
+            <!-- Kommunikations-Stream: Öffentliche Kundenkommunikation vs. Interne Agenten-Notizen (Einklappbar) -->
             <section class="card">
                 <div class="card-header flex-between">
                     <div>
@@ -1065,7 +1065,7 @@ if ($catalogItem !== null) {
                                        value="[<?= e($ticket->ticketNumber) ?>] <?= e($ticket->title) ?>" required>
                             </div>
 
-                            <!-- E-Mail-Body & F-028 KI-Antwortvorschlag & F-032 Textbausteine -->
+                            <!-- E-Mail-Body & KI-Antwortvorschlag & Textbausteine -->
                             <div class="form-group" style="position:relative;">
                                 <div class="flex-between mb-xs" style="align-items: center; flex-wrap: wrap; gap: 0.4rem;">
                                     <label for="email-body" style="margin:0;">Nachricht *</label>
@@ -1509,7 +1509,7 @@ if ($catalogItem !== null) {
             </section>
         </div>
 
-        <!-- Rechte Seitenleiste: Netto-SLA-Monitor, Sub-Tasks, Metadaten, Dateianhänge (Einklappbar, F-023) -->
+        <!-- Rechte Seitenleiste: Netto-SLA-Monitor, Sub-Tasks, Metadaten, Dateianhänge (Einklappbar) -->
         <aside class="form-stack">
             <?php if ($ticket->isSlaExempt): ?>
                 <details class="card card-collapsible" open>
@@ -1754,7 +1754,7 @@ if ($catalogItem !== null) {
                 </div>
             </details>
 
-            <!-- Großstörungen & Wartungsfenster (F-009) -->
+            <!-- Großstörungen & Wartungsfenster -->
             <?php
             $linkedBroadcasts = $linkedBroadcasts ?? [];
             $activeBroadcasts = $activeBroadcasts ?? [];
@@ -1818,7 +1818,7 @@ if ($catalogItem !== null) {
             </details>
 
             <?php if (is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT)): ?>
-                <!-- Problem Management & Ursachenanalyse (F-031) -->
+                <!-- Problem Management & Ursachenanalyse -->
                 <details class="card card-collapsible" <?= ($linkedProblem ?? null) !== null ? 'open' : '' ?>>
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
@@ -1886,7 +1886,7 @@ if ($catalogItem !== null) {
             <?php endif; ?>
 
             <?php if (is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS)): ?>
-                <!-- Major Incident Management (F-033) -->
+                <!-- Major Incident Management -->
                 <details class="card card-collapsible" <?= ($majorIncident ?? null) !== null ? 'open' : '' ?>>
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
@@ -2003,7 +2003,7 @@ if ($catalogItem !== null) {
         </aside>
     </div>
 
-    <!-- Fixe Aktions-Fußzeile (Sticky Action Bar - F-023 & F-032 1-Klick-Makros) -->
+    <!-- Fixe Aktions-Fußzeile (Sticky Action Bar & 1-Klick-Makros) -->
     <?php
     $canChangeStatus = !$currentRole->isReadOnly() && $allowedNextStatuses !== [];
     $canAssign = $currentRole->isStaff() && \App\Core\Session::hasPermission('ticket.assign');
@@ -2192,7 +2192,7 @@ if ($catalogItem !== null) {
                             <?php endif; ?>
                             <form method="post" action="/tickets/<?= e($ticket->id) ?>/apply-macro" id="form-sticky-macro" class="ticket-sticky-actions-group" data-confirm="Gewähltes Makro jetzt für dieses Ticket ausführen?" data-confirm-title="Makro ausführen" data-confirm-type="primary" data-confirm-btn="Ausführen">
                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                <div class="ticket-sticky-label" title="1-Klick-Aktions-Makro ausführen (F-032)">
+                                <div class="ticket-sticky-label" title="1-Klick-Aktions-Makro ausführen">
                                     <?= svg_icon('zap') ?> Makro:
                                 </div>
                                 <select name="macro_id" id="sticky-macro-select" class="form-control form-control-sm" data-searchable="true" required style="width:auto;min-width:170px;">
@@ -2215,7 +2215,7 @@ if ($catalogItem !== null) {
     <?php endif; ?>
 </div>
 
-<!-- F-028: Modal für Wissensartikel-Entwurf (KB) -->
+<!-- Modal für Wissensartikel-Entwurf (KB) -->
 <div id="dialog-ai-kb-draft" class="dialog-backdrop" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
     <div class="card" style="max-width:700px;width:90%;max-height:90vh;overflow-y:auto;background:var(--bg-surface,#fff);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
         <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);padding:0.85rem 1.25rem;">

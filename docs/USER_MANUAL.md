@@ -28,8 +28,8 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
    - 1.4 [Das Dashboard im Überblick](#14-das-dashboard-im-überblick)
    - 1.5 [Das Rollen- und Berechtigungskonzept](#15-das-rollen--und-berechtigungskonzept)
    - 1.6 [Übersicht der Anwendungsbereiche und Controller](#16-übersicht-der-anwendungsbereiche-und-controller)
-   - 1.7 [Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Schnellzugriffe (F-040)](#17-topbar-ergonomie-globale-schnellsuche-strg--k--individuelle-schnellzugriffe-f-040)
-   - 1.8 [Barrierefreie Bestätigungsdialoge & Toast-Benachrichtigungen (F-041)](#18-barrierefreie-bestätigungsdialoge--toast-benachrichtigungen-f-041)
+   - 1.7 [Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Schnellzugriffe](#17-topbar-ergonomie-globale-schnellsuche-strg--k--individuelle-schnellzugriffe)
+   - 1.8 [Barrierefreie Bestätigungsdialoge & Toast-Benachrichtigungen](#18-barrierefreie-bestätigungsdialoge--toast-benachrichtigungen)
 2. [Für Endanwender & Kunden (Requester)](#2-für-endanwender--kunden-requester)
    - 2.0 [Universelle Auftrags- & Antragsverwaltung (/orders)](#20-universelle-auftrags---antragsverwaltung-orders)
    - 2.1 [Störung melden (Incident) mit Live-Lösungssuche](#21-störung-melden-incident-mit-live-lösungssuche)
@@ -46,15 +46,15 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
 3. [Für Bearbeiter & Support-Teams (Agents & Teamleads)](#3-für-bearbeiter--support-teams-agents--teamleads)
    - 3.1 [Ticket-Warteschlangen, Aktivitätstracking & Ergonomie der Ticket-Übersicht](#31-ticket-warteschlangen-aktivitätstracking--ergonomie-der-ticket-übersicht)
    - 3.2 [Ticket übernehmen & Zuweisung steuern](#32-ticket-übernehmen--zuweisung-steuern)
-   - 3.3 [Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen (F-036)](#33-der-itil-ticket-lebenszyklus-statusübergänge--rollenberechtigungen-f-036)
+   - 3.3 [Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen](#33-der-itil-ticket-lebenszyklus-statusübergänge--rollenberechtigungen)
      - 3.3.1 [Erlaubte Statusübergänge je Rolle und Modus (ITIL vs. Praxis / Individuell)](#331-erlaubte-statusübergänge-je-rolle-und-modus-itil-vs-praxis--individuell)
      - 3.3.2 [Pflichtfelder & Bedingungen bei Statuswechseln](#332-pflichtfelder--bedingungen-bei-statuswechseln)
      - 3.3.3 [Automatische Statusübergänge durch Nebenaktionen](#333-automatische-statusübergänge-durch-nebenaktionen)
      - 3.3.4 [Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)](#334-vollständige-matrix-der-ticket-berechtigungen-nach-rolle-rbac)
-   - 3.4 [Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)](#34-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste-f-023)
+   - 3.4 [Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste](#34-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste)
    - 3.5 [Netto-SLA-Fristen & automatisches Pausieren](#35-netto-sla-fristen--automatisches-pausieren)
    - 3.6 [Öffentliche Kommentare vs. Interne Notizen](#36-öffentliche-kommentare-vs-interne-notizen)
-   - 3.7 [Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht (F-026)](#37-verlauf-ergonomie-einklappbare-einträge--fokus-auf-die-letzte-nachricht-f-026)
+   - 3.7 [Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht](#37-verlauf-ergonomie-einklappbare-einträge--fokus-auf-die-letzte-nachricht)
    - 3.8 [E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten](#38-e-mails-direkt-aus-dem-ticket-versenden-beantworten--weiterleiten)
    - 3.9 [Konflikterkennung (Agent Collision Detection)](#39-konflikterkennung-agent-collision-detection)
    - 3.10 [Teilaufgaben (Subtasks) abhaken & verwalten](#310-teilaufgaben-subtasks-abhaken--verwalten)
@@ -78,12 +78,12 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
    - 6.4 [Workaround broadcasten & Störungen aktualisieren](#64-workaround-broadcasten--störungen-aktualisieren)
    - 6.5 [Problem lösen & Auto-Closing verknüpfter Incidents](#65-problem-lösen--auto-closing-verknüpfter-incidents)
    - 6.6 [Known Error Database (KEDB) & Change Request (RFC) erstellen](#66-known-error-database-kedb--change-request-rfc-erstellen)
-7. [Major Incident Management (MIM) & Live-War-Room (F-033)](#7-major-incident-management-mim--live-war-room-f-033)
+7. [Major Incident Management (MIM) & Live-War-Room](#7-major-incident-management-mim--live-war-room)
    - 7.1 [Krisen-Cockpit (`/major-incidents`)](#71-krisen-cockpit-major-incidents)
    - 7.2 [Major Incident deklarieren (`/tickets/{id}`)](#72-major-incident-deklarieren-ticketsid)
    - 7.3 [Der Live-War-Room (`/major-incidents/{id}/war-room`)](#73-der-live-war-room-major-incidentsidwar-room)
    - 7.4 [Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)](#74-post-incident-review-pir--lessons-learned-major-incidentsidpir)
-   - 7.5 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung (F-032)](#75-textbausteine-canned-responses--1-klick-aktions-makros-in-der-ticketbearbeitung-f-032)
+   - 7.5 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung](#75-textbausteine-canned-responses--1-klick-aktions-makros-in-der-ticketbearbeitung)
 8. [CMDB & Asset-Verwaltung im Alltag](#8-cmdb--asset-verwaltung-im-alltag)
    - 8.1 [Assets suchen & Detailansicht verstehen](#81-assets-suchen--detailansicht-verstehen)
    - 8.2 [Assets mit Tickets verknüpfen](#82-assets-mit-tickets-verknüpfen)
@@ -96,7 +96,7 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
 10. [Datenverwaltung (Import & Export)](#10-datenverwaltung-import--export)
     - 10.1 [Daten exportieren (CSV & JSON)](#101-daten-exportieren-csv--json)
     - 10.2 [Geführter Import-Assistent](#102-geführter-import-assistent)
-    - 10.3 [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)](#103-it-vertragsmanagement--software-lizenz-compliance-sam-f-035)
+    - 10.3 [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)](#103-it-vertragsmanagement--software-lizenz-compliance-sam)
 11. [Häufige Fragen & Fehlerbehebung (FAQ)](#11-häufige-fragen--fehlerbehebung-faq)
     - 11.1 [Warum kann ein Ticket nicht auf „Gelöst“ oder „Geschlossen“ gesetzt werden?](#111-warum-kann-ein-ticket-nicht-auf-gelöst-oder-geschlossen-gesetzt-werden)
     - 11.2 [Warum läuft die SLA-Zeit bei manchen Tickets nicht weiter?](#112-warum-läuft-die-sla-zeit-bei-manchen-tickets-nicht-weiter)
@@ -133,7 +133,7 @@ Unter **Mein Profil → MFA** (`/profile/mfa`, `ProfileMfaController`):
 * **MFA verwalten & Deaktivieren:** Du kannst jederzeit neue Recovery-Codes generieren oder die Zwei-Faktor-Authentifizierung unter Eingabe deines Kennworts deaktivieren.
 
 ### 1.3.2 Modulare Benachrichtigungs-Präferenzen (E-Mail-Steuerung)
-Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `ProfileNotificationController`, Feature `F-038`):
+Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `ProfileNotificationController`):
 * **Steuerung nach Modulen und Ereignissen:** Du kannst für jedes Modul (Ticketing, SLAs, Genehmigungen, Changes, Major Incidents, Verträge) granular festlegen, ob du bei Ereignissen per E-Mail benachrichtigt werden möchtest.
 * **1-Klick-Schnellvoreinstellungen (Presets):**
   * **Nur Notfälle & Zuweisungen (Empfohlen für 2nd/3rd-Level):** Benachrichtigt dich sofort bei dir direkt zugewiesenen Tickets (`ticket.assigned`), SLA-Eskalationen, offenen Genehmigungsanträgen und Major Incident Broadcasts – schaltet jedoch Routine-Mails (Statuswechsel, Kommentare) stumm.
@@ -143,7 +143,7 @@ Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `Profile
 * **Sicherheits-Pflichtbenachrichtigungen:** Transaktionale Sicherheits- und Account-Mails (z. B. Passwort-Reset-Links) sind als Pflichtbenachrichtigungen markiert und können aus Sicherheitsgründen niemals deaktiviert werden.
 
 ### 1.3.3 Persönliche Stellvertreter-Regelung (Freigaben & Abwesenheiten)
-Unter **Mein Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`, Feature `F-039`):
+Unter **Mein Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyController`):
 * **Stellvertreter für Genehmigungen hinterlegen:** Füge einen oder mehrere aktive Kollegen hinzu, die während deines Urlaubs oder bei Abwesenheit anstehende Freigaben in Tickets (Service Requests, Changes) in deinem Namen entscheiden dürfen.
 * **Gültigkeitszeitraum (Von / Bis):** Definiere optional ein Start- und Enddatum für die Vertretung (z. B. den konkreten Urlaubszeitraum). Ohne Datumsangabe gilt die Stellvertretung dauerhaft, bis sie deaktiviert oder gelöscht wird.
 * **Sofortige Aktivierung/Deaktivierung:** Über einen einfachen Klick auf *Deaktivieren* / *Aktivieren* lässt sich jede Stellvertretung temporär pausieren, ohne die Konfiguration löschen zu müssen.
@@ -198,7 +198,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 
 ---
 
-### 1.7 Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Schnellzugriffe (F-040)
+### 1.7 Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Schnellzugriffe
 
 Die Applikations-Topbar am oberen Bildschirmrand steht jedem Benutzer permanent zur Verfügung und bietet zwei zentrale Produktivitätswerkzeuge:
 
@@ -220,7 +220,7 @@ Die Applikations-Topbar am oberen Bildschirmrand steht jedem Benutzer permanent 
   * Namen und verknüpfte Icons (Ticket, Server, Wissen, Stern, Ordner etc.) anpassen.
   * Nicht mehr benötigte Schnellzugriffe mit einem Klick entfernen.
 
-### 1.8 Barrierefreie Bestätigungsdialoge & Toast-Benachrichtigungen (F-041)
+### 1.8 Barrierefreie Bestätigungsdialoge & Toast-Benachrichtigungen
 
 Um über alle Browser und Betriebssysteme hinweg ein einheitliches, ruhiges und sicheres Arbeitsumfeld zu gewährleisten, verwendet ServiceAnker keine nativen Browser-Popups:
 * **Modale Bestätigungsdialoge:** Bei sicherheitskritischen Aktionen (z. B. Stellvertretung löschen, MFA deaktivieren, Ticket an ein anderes Center übergeben oder Krisen-War-Room eröffnen) öffnet sich ein zentrierter Dialog im ServiceAnker-Design. Um Fehlbedienungen zu vermeiden, liegt bei Löschaktionen der Tastaturfokus standardmäßig auf **„Abbrechen“**. Du kannst jeden Dialog jederzeit mit der `Escape`-Taste abbrechen oder mit `Enter` bestätigen.
@@ -243,7 +243,7 @@ Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert
 Eine Störung liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fehlerhaft arbeitet (z. B. Drucker streikt, Outlook startet nicht).
 
 1. Klicke in der Navigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
-2. Wähle das passende **Service-Center** (z. B. *IT Service Desk*). Die Auswahl der **Kategorie** passt sich dabei automatisch an und filtert dynamisch auf die für dieses Center freigegebenen Kategorien (F-044).
+2. Wähle das passende **Service-Center** (z. B. *IT Service Desk*). Die Auswahl der **Kategorie** passt sich dabei automatisch an und filtert dynamisch auf die für dieses Center freigegebenen Kategorien.
 3. Gib einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
 4. **Smart-Search Ticket Deflection:** Bereits während des Tippens durchsucht das System im Hintergrund die Wissensdatenbank:
    * Erscheint ein passender Lösungsvorschlag, klicke darauf.
@@ -363,7 +363,7 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
 * **Weiterleiten:** Wähle in der Fußzeile unter *Zuweisung* den gewünschten Kollegen aus und klicke auf **„Zuweisen“**.
 * **Service-Center wechseln:** Über die Schaltfläche **„Center wechseln ▾“** in der Fußzeile öffnet sich das Transfer-Panel. Nach Auswahl des Ziel-Centers und Eingabe einer Begründung wird das Ticket an den zuständigen Fachbereich übergeben.
 
-### 3.3 Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen (F-036)
+### 3.3 Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen
 ServiceAnker steuert den Ticket-Lebenszyklus über die [`TicketStateMachine`](../app/Services/TicketStateMachine.php). In den **Systemeinstellungen (`/admin/settings?tab=transitions`)** kann der Administrator festlegen, ob das System dem **strikten ITIL-v4-Regelwerk (`itil`)** folgt oder **individuell steuerbare Statusübergänge (`custom`)** (z. B. das *Praxis-/KMU-Preset*) nutzt.
 
 ```mermaid
@@ -442,7 +442,7 @@ Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrol
 | **Genehmigungen (Approvals / CAB) entscheiden** | `approval.decide` | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | **Statusübergangs-Regeln konfigurieren** | `system.settings` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-### 3.4 Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)
+### 3.4 Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste
 Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 * **Permanente Schnellaktions-Fußzeile (Sticky Action Bar):** Bleibt beim Scrollen immer am unteren Bildschirmrand fixiert. Ermöglicht sofortigen Zugriff auf **Statuswechsel**, **Zuweisung** inkl. 1-Klick-Button **„Mir zuweisen“** sowie **Service-Center-Transfer**.
 * **Aktions-Drawer für Folgeangaben:** Über die Schaltfläche *„Details ▾“* bzw. automatisch bei Statusübergängen mit Pflichtfeldern (z. B. Lösungstext bei *Gelöst* oder Pausierungsbegründung) öffnet sich oberhalb der Fußzeile ein kompakter Drawer für erweiterte Eingaben und interne Notiz-Optionen.
@@ -452,7 +452,7 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 * Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
 * **Automatisches Pausieren:** Setzt du den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
 * **Wiederaufnahme:** Sobald der Kunde antwortet oder du den Status zurück auf `in_progress` setzt, läuft die SLA-Uhr weiter.
-* **Fristfreie Vorgänge (F-029):** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
+* **Fristfreie Vorgänge:** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
 * **Optionale SLA-Reaktivierung bei Prioritätsänderung:** Bearbeiter mit der Berechtigung `sla.override` können bei einer manuellen Prioritätsanpassung über die Checkbox *„Fristen & SLA für dieses Ticket aktivieren“* dem Vorgang bei Bedarf begründet ein reguläres SLA-Profil zuweisen. Im Standard bleibt ein fristfreies Ticket jedoch auch bei Prioritätsänderungen fristfrei.
 
 ### 3.6 Öffentliche Kommentare vs. Interne Notizen
@@ -460,7 +460,7 @@ Beim Hinzufügen eines Kommentars kannst du den Sichtbarkeitsmodus wählen:
 * **Öffentlicher Kommentar:** Für den Kunden im Portal sichtbar und wird per E-Mail an den Kunden versendet.
 * **Interne Notiz (Gelb hinterlegt):** **Nur für Support-Mitarbeiter sichtbar!** Nutze interne Notizen für technische Abstimmungen mit Kollegen, Lieferanten-Tickets oder Dokumentation interner Zwischenschritte.
 
-### 3.7 Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht (F-026)
+### 3.7 Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht
 Für maximale Übersichtlichkeit in langen Kommunikationsverläufen ist der Ticket-Verlauf als intelligentes Akkordeon aufgebaut:
 * **Standard-Ansicht:** Beim Aufrufen eines Tickets sind ältere Verlaufseinträge im Standard eingeklappt. Lediglich der **letzte (aktuellste) Eintrag** ist standardmäßig geöffnet, sodass sofort ersichtlich ist, was zuletzt besprochen wurde.
 * **Kompakte Textvorschau (Snippet):** Eingeklappte Karten zeigen direkt im Kopfbereich neben Absender, Rolle, Badge (*Öffentlich*, *Intern* oder *E-Mail*) und Uhrzeit eine dezent gekürzte Textvorschau des Nachrichteninhalts.
@@ -509,7 +509,7 @@ Hast du eine wiederkehrende Lösung erarbeitet:
 * Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/knowledge-base`.
 
 ### 3.14 KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)
-ServiceAnker stellt Bearbeitern fünf spezialisierte KI-Assistenten zur Verfügung (Features F-027 und F-028). Gemäß den verbindlichen KI-Leitlinien gilt stets das **Human-in-the-Loop-Prinzip**: Die KI führt **niemals** selbstständige Aktionen, Statusänderungen oder E-Mail-Versendungen aus, sondern dient rein als intelligenter Zuarbeiter.
+ServiceAnker stellt Bearbeitern fünf spezialisierte KI-Assistenten zur Verfügung. Gemäß den verbindlichen KI-Leitlinien gilt stets das **Human-in-the-Loop-Prinzip**: Die KI führt **niemals** selbstständige Aktionen, Statusänderungen oder E-Mail-Versendungen aus, sondern dient rein als intelligenter Zuarbeiter.
 
 > [!NOTE]
 > **Bereichs-Governance:**  
@@ -664,7 +664,7 @@ Sobald eine permanente Lösung implementiert wurde:
 
 ---
 
-## 7. Major Incident Management (MIM) & Live-War-Room (F-033)
+## 7. Major Incident Management (MIM) & Live-War-Room
 
 Das Modul Major Incident Management unterstützt Support- und IT-Krisenteams bei der strukturierten Bewältigung kritischer Betriebsstörungen (P1) mit schwerwiegenden Auswirkungen auf Geschäftsprozesse.
 
@@ -700,7 +700,7 @@ Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Maj
 * **Präventivmaßnahmen (Action Items):** Geplante Korrekturen (z. B. Monitoring-Schwellenwerte, Redundanzen, Code-Fixes) inklusive Verknüpfung zu Change Requests (RFC) oder Problem-Tickets.
 * **Automatisierter PIR-Bericht:** Unter `/major-incidents/{id}/pir` steht ein druckoptimierter ITIL-Post-Incident-Review mit exakter Zeitachse, MTTR-Metrik, Respondern und Lessons Learned zur Verfügung.
 
-### 7.5 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung (F-032)
+### 7.5 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung
 Ist das Modul **Textbausteine & Aktions-Makros** aktiviert, stehen Service-Desk-Bearbeitern in der Ticket-Detailansicht (`TicketController`, `MacroApiController`) zwei ergonomische Schnellwerkzeuge zur Verfügung:
 * **Textbausteine im Kommentar- & E-Mail-Editor einfügen:**
   * Über das Auswahl-Dropdown **„+ Textbaustein einfügen...“** oberhalb des Kommentar- oder E-Mail-Textfelds oder durch Eingabe eines Schrägstrichs `/` direkt im Textfeld (z. B. `/pwdreset`, `/asklogs`) lässt sich eine passende Antwortvorlage auswählen.
@@ -774,7 +774,7 @@ Unter **Datenverwaltung → Import** (`/data/import`):
 
 ---
 
-## 10.3 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)
+## 10.3 IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)
 
 Das Modul für Vertragsmanagement und Software-Lizenz-Compliance erweitert ServiceAnker um kaufmännische und revisionssichere Funktionen:
 
@@ -795,7 +795,7 @@ Das Modul für Vertragsmanagement und Software-Lizenz-Compliance erweitert Servi
 
 ---
 
-### 10.4 Service Configuration Management (SACM, `SacmController`, F-043)
+### 10.4 Service Configuration Management (SACM, `SacmController`)
 
 Das SACM-Modul erweitert das Asset-Inventar um eine umfassende Steuerung und Verifikation von Konfigurationen:
 

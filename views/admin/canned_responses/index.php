@@ -30,7 +30,6 @@ $roleSlug         = (string) \App\Core\Session::get('role_slug', 'agent');
     <div>
         <div class="badge-list" style="margin-bottom:0.35rem;">
             <span class="badge badge-primary"><?= svg_icon('file-text') ?> Service Desk Automation</span>
-            <span class="badge badge-info">F-032</span>
         </div>
         <h1 style="margin:0;font-size:1.5rem;">Textbausteine (Canned Responses)</h1>
         <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.9rem;">

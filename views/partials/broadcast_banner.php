@@ -1,6 +1,6 @@
 <?php
 /**
- * Wiederverwendbares Incident-Broadcast-Banner für Ticket-Deflection (F-009).
+ * Wiederverwendbares Incident-Broadcast-Banner für Ticket-Deflection.
  * @var list<\App\Models\ServiceIncidentBroadcast> $activeBanners
  */
 $banners = $activeBanners ?? [];

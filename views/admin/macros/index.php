@@ -71,7 +71,6 @@ if ($editMacro !== null && $editMacro->actions !== []) {
     <div>
         <div class="badge-list" style="margin-bottom:0.35rem;">
             <span class="badge badge-primary"><?= svg_icon('zap') ?> 1-Klick-Automation</span>
-            <span class="badge badge-info">F-032</span>
         </div>
         <h1 style="margin:0;font-size:1.5rem;">1-Klick-Aktions-Makros</h1>
         <p class="text-muted" style="margin:0.25rem 0 0;font-size:0.9rem;">

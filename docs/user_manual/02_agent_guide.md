@@ -10,22 +10,22 @@
 
 1. [Ticket-Warteschlangen, Aktivitätstracking & Ergonomie der Ticket-Übersicht](#1-ticket-warteschlangen-aktivitätstracking--ergonomie-der-ticket-übersicht)
 2. [Ticket übernehmen & Zuweisung steuern](#2-ticket-übernehmen--zuweisung-steuern)
-3. [Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen (F-036)](#3-der-itil-ticket-lebenszyklus-statusübergänge--rollenberechtigungen-f-036)
+3. [Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen](#3-der-itil-ticket-lebenszyklus-statusübergänge--rollenberechtigungen)
    - 3.1 [Status-Übergangsdiagramm](#31-status-übergangsdiagramm)
    - 3.2 [Erlaubte Statusübergänge je Rolle und Modus (ITIL vs. Praxis / Individuell)](#32-erlaubte-statusübergänge-je-rolle-und-modus-itil-vs-praxis--individuell)
    - 3.3 [Pflichtfelder & Bedingungen bei Statuswechseln](#33-pflichtfelder--bedingungen-bei-statuswechseln)
    - 3.4 [Automatische Statusübergänge durch Nebenaktionen](#34-automatische-statusübergänge-durch-nebenaktionen)
    - 3.5 [Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)](#35-vollständige-matrix-der-ticket-berechtigungen-nach-rolle-rbac)
-4. [Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)](#4-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste-f-023)
+4. [Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste](#4-ergonomische-schnellaktions-fußzeile--einklappbare-seitenleiste)
 5. [Netto-SLA-Fristen & automatisches Pausieren](#5-netto-sla-fristen--automatisches-pausieren)
 6. [Öffentliche Kommentare vs. Interne Notizen](#6-öffentliche-kommentare-vs-interne-notizen)
-7. [Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht (F-026)](#7-verlauf-ergonomie-einklappbare-einträge--fokus-auf-die-letzte-nachricht-f-026)
+7. [Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht](#7-verlauf-ergonomie-einklappbare-einträge--fokus-auf-die-letzte-nachricht)
 8. [E-Mails direkt aus dem Ticket versenden, beantworten & weiterleiten](#8-e-mails-direkt-aus-dem-ticket-versenden-beantworten--weiterleiten)
 9. [Konflikterkennung (Agent Collision Detection)](#9-konflikterkennung-agent-collision-detection)
 10. [Teilaufgaben (Subtasks) abhaken & verwalten](#10-teilaufgaben-subtasks-abhaken--verwalten)
 11. [Master-/Child-Tickets & Workarounds verknüpfen](#11-master-child-tickets--workarounds-verknüpfen)
 12. [Tickets zwischen Service-Centern übergeben (Transfer)](#12-tickets-zwischen-service-centern-übergeben-transfer)
-13. [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (F-032)](#13-textbausteine-canned-responses--1-klick-aktions-makros-f-032)
+13. [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#13-textbausteine-canned-responses--1-klick-aktions-makros)
 14. [Wissensartikel & Known Errors verfassen](#14-wissensartikel--known-errors-verfassen)
 15. [KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)](#15-ki-assistenzfunktionen-im-bearbeiter-alltag-human-in-the-loop)
 16. [Häufige Fragen & Troubleshooting für Bearbeiter](#16-häufige-fragen--troubleshooting-für-bearbeiter)
@@ -76,7 +76,7 @@ In der Ticket-Übersicht (`/tickets`, `TicketController`) haben Bearbeiter stets
 
 ---
 
-## 3. Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen (F-036)
+## 3. Der ITIL-Ticket-Lebenszyklus, Statusübergänge & Rollenberechtigungen
 
 ServiceAnker steuert den Ticket-Lebenszyklus über die [`TicketStateMachine`](../app/Services/TicketStateMachine.php). In den **Systemeinstellungen (`/admin/settings?tab=transitions`)** kann der Administrator festlegen, ob das System dem **strikten ITIL-v4-Regelwerk (`itil`)** folgt oder **individuell steuerbare Statusübergänge (`custom`)** (z. B. das *Praxis-/KMU-Preset*) nutzt.
 
@@ -156,7 +156,7 @@ Die Berechtigungsprüfung im Ticketbetrieb basiert auf feingranularen Rechten:
 
 ---
 
-## 4. Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste (F-023)
+## 4. Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste
 
 Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 * **Permanente Schnellaktions-Fußzeile (Sticky Action Bar):** Bleibt beim Scrollen immer am unteren Bildschirmrand fixiert. Ermöglicht sofortigen Zugriff auf **Statuswechsel**, **Zuweisung** inkl. 1-Klick-Button **„Mir zuweisen“** sowie **Service-Center-Transfer**.
@@ -170,7 +170,7 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 * Das System berechnet Fristen exakt nach den im SLA-Profil hinterlegten Geschäftszeiten (z. B. Mo–Fr 08:00–17:00).
 * **Automatisches Pausieren:** Setzt du den Status auf `pending_customer` oder `pending_vendor`, wird die SLA-Uhr **gestoppt**. Die Frist verlängert sich automatisch um die Dauer der Pause.
 * **Wiederaufnahme:** Sobald der Kunde antwortet oder du den Status zurück auf `in_progress` setzt, läuft die SLA-Uhr weiter.
-* **Fristfreie Vorgänge (F-029):** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
+* **Fristfreie Vorgänge:** Wurde ein Ticket auf Basis einer Vorlage erstellt, bei der Fristen deaktiviert sind, gilt der Vorgang als **fristfrei** (`is_sla_exempt`). In der Fristen-Karte der Seitenleiste wird neutral *„Keine Frist vereinbart“* angezeigt, und in der Ticket-Liste erscheint in der Fristenspalte ein neutraler Strich `–`. Es erfolgen keine Eskalationen oder SLA-Vorwarnungen.
 * **Optionale SLA-Reaktivierung bei Prioritätsänderung:** Bearbeiter mit der Berechtigung `sla.override` können bei einer manuellen Prioritätsanpassung über die Checkbox *„Fristen & SLA für dieses Ticket aktivieren“* dem Vorgang bei Bedarf ein reguläres SLA-Profil zuweisen.
 
 ---
@@ -183,7 +183,7 @@ Beim Hinzufügen eines Kommentars kannst du den Sichtbarkeitsmodus wählen:
 
 ---
 
-## 7. Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht (F-026)
+## 7. Verlauf-Ergonomie: Einklappbare Einträge & Fokus auf die letzte Nachricht
 
 Für maximale Übersichtlichkeit in langen Kommunikationsverläufen ist der Ticket-Verlauf als intelligentes Akkordeon aufgebaut:
 * **Standard-Ansicht:** Beim Aufrufen eines Tickets sind ältere Verlaufseinträge im Standard eingeklappt. Lediglich der **letzte (aktuellste) Eintrag** ist standardmäßig geöffnet, sodass sofort ersichtlich ist, was zuletzt besprochen wurde.
@@ -244,7 +244,7 @@ Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Ma
 
 ---
 
-## 13. Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (F-032)
+## 13. Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros
 
 Ist das Modul **Textbausteine & Aktions-Makros** aktiviert, stehen Bearbeitern in der Ticket-Detailansicht zwei ergonomische Schnellwerkzeuge zur Verfügung:
 * **Textbausteine im Kommentar- & E-Mail-Editor einfügen:**
@@ -266,7 +266,7 @@ Hast du eine wiederkehrende Lösung erarbeitet:
 
 ## 15. KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)
 
-ServiceAnker stellt Bearbeitern spezialisierte KI-Assistenten zur Verfügung (Features F-027 und F-028). Gemäß den verbindlichen KI-Leitlinien gilt stets das **Human-in-the-Loop-Prinzip**: Die KI führt **niemals** selbstständige Aktionen, Statusänderungen oder E-Mail-Versendungen aus, sondern dient rein als intelligenter Zuarbeiter.
+ServiceAnker stellt Bearbeitern spezialisierte KI-Assistenten zur Verfügung. Gemäß den verbindlichen KI-Leitlinien gilt stets das **Human-in-the-Loop-Prinzip**: Die KI führt **niemals** selbstständige Aktionen, Statusänderungen oder E-Mail-Versendungen aus, sondern dient rein als intelligenter Zuarbeiter.
 
 > [!NOTE]
 > **Bereichs-Governance:**  

@@ -222,7 +222,7 @@
     <?php endforeach; ?>
 </datalist>
 
-<!-- Aufgabenspezifische KI-Profile (F-027) -->
+<!-- Aufgabenspezifische KI-Profile -->
 <div class="card mb-lg">
     <div class="card-header">
         <h3>Aufgabenspezifische KI-Profile &amp; Prompt-Konfiguration</h3>

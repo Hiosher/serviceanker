@@ -20,7 +20,7 @@
    - 2.4 [Workaround broadcasten & Störungen aktualisieren](#24-workaround-broadcasten--störungen-aktualisieren)
    - 2.5 [Problem lösen & Auto-Closing verknüpfter Incidents](#25-problem-lösen--auto-closing-verknüpfter-incidents)
    - 2.6 [Known Error Database (KEDB) & Change Request (RFC) erstellen](#26-known-error-database-kedb--change-request-rfc-erstellen)
-3. [Major Incident Management (MIM) & Live-War-Room (F-033)](#3-major-incident-management-mim--live-war-room-f-033)
+3. [Major Incident Management (MIM) & Live-War-Room](#3-major-incident-management-mim--live-war-room)
    - 3.1 [Krisen-Cockpit (/major-incidents)](#31-krisen-cockpit-major-incidents)
    - 3.2 [Major Incident deklarieren](#32-major-incident-deklarieren)
    - 3.3 [Der Live-War-Room (/major-incidents/{id}/war-room)](#33-der-live-war-room-major-incidentsidwar-room)
@@ -31,7 +31,7 @@
    - 4.3 [Beziehungen & Auswirkungsanalyse visualisieren](#43-beziehungen--auswirkungsanalyse-visualisieren)
    - 4.4 [Mobiler Inventur-Scan via QR-Code](#44-mobiler-inventur-scan-via-qr-code)
    - 4.5 [Revisionssicherer DIN 66399 Entsorgungsnachweis](#45-revisionssicherer-din-66399-entsorgungsnachweis)
-5. [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)](#5-it-vertragsmanagement--software-lizenz-compliance-sam-f-035)
+5. [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)](#5-it-vertragsmanagement--software-lizenz-compliance-sam)
    - 5.1 [Vertragsverwaltung & Fristen-Monitor (ContractController, /contracts)](#51-vertragsverwaltung--fristen-monitor-contractcontroller-contracts)
    - 5.2 [Software-Lizenz-Compliance (SAM) (LicenseController, /licenses)](#52-software-lizenz-compliance-sam-licensecontroller-licenses)
 6. [Für Revisoren & Auditoren (Revisor)](#6-für-revisoren--auditoren-revisor)
@@ -130,7 +130,7 @@ Sobald eine permanente Lösung implementiert wurde:
 
 ---
 
-## 3. Major Incident Management (MIM) & Live-War-Room (F-033)
+## 3. Major Incident Management (MIM) & Live-War-Room
 
 Das Modul Major Incident Management (`MajorIncidentController`, `/major-incidents`) unterstützt Support- und IT-Krisenteams bei der strukturierten Bewältigung kritischer Betriebsstörungen (P1) mit schwerwiegenden Auswirkungen auf Geschäftsprozesse.
 
@@ -196,7 +196,7 @@ Unter **CMDB** (`/cmdb`):
 * **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
 * **Zertifikatshinterlegung:** Unter Angabe von Entsorgungsfachbetrieb, Vernichtungszertifikatsnummer und Sicherheitsstufe (z. B. `H-5` für Festplatten/Elektronik) wird das Asset unwiderruflich auf `decommissioned` (Außer Betrieb) gesetzt und im Audit-Trail dokumentiert.
 
-### 4.6 Service Configuration Management (SACM, `SacmController`, F-043)
+### 4.6 Service Configuration Management (SACM, `SacmController`)
 * **Configuration Baselines (`/cmdb/baselines`):** Revisionssicheres Einfrieren freigegebener Soll-Zustände für IT-Services oder Systemverbünde mit Versionierung (`Entwurf` &rarr; `Aktiv` &rarr; `Abgelöst`) und Snapshot-Speicherung.
 * **Side-by-Side Diff (`/cmdb/baselines/{id}/diff`):** Visueller Abgleich zwischen Baseline-Soll und Live-Ist-Stand zur schnellen Erkennung modifizierter oder gelöschter CIs.
 * **Drift Cockpit (`/cmdb/drifts`):** Überwachung unautorisierter Änderungen mit 1-Klick-Behebung (Übernahme in die Baseline oder Rücksetzen auf den Soll-Wert).
@@ -205,7 +205,7 @@ Unter **CMDB** (`/cmdb`):
 
 ---
 
-## 5. IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM, F-035)
+## 5. IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)
 
 ### 5.1 Vertragsverwaltung & Fristen-Monitor (`ContractController`, `/contracts`)
 * **Vertragsliste & Ampel-Monitor:** Unter `/contracts` sehen Einkäufer und IT-Leiter alle Wartungs-, Leasing-, SaaS- und Dienstleistungsverträge mit Status, Kündigungsstichtag und Farb-Ampel (rot/gelb/grün).

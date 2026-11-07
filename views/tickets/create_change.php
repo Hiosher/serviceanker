@@ -333,7 +333,7 @@ if ($initialImplPlan === '' && $prefilledProblem !== null) {
             </div>
         </fieldset>
 
-        <!-- 7. Status-Page Wartungsfenster (F-009) & Problem/KEDB-Kopplung -->
+        <!-- 7. Status-Page Wartungsfenster & Problem/KEDB-Kopplung -->
         <fieldset class="schema-fieldset">
             <legend>Wartungsfenster (Status-Page) &amp; Problem-Verknüpfung</legend>
             <div class="grid-two-col">

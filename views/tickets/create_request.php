@@ -213,7 +213,7 @@ $selectedCategory = $selectedCategory ?? '';
                                 $fOptions     = isset($field['options']) && is_array($field['options']) ? $field['options'] : [];
                                 $inputId      = 'cf_' . $fName;
 
-                                // F-015: CMDB und Bedingungslogik
+                                // CMDB und Bedingungslogik
                                 $dependsOn    = isset($field['depends_on']) && is_array($field['depends_on']) ? $field['depends_on'] : null;
                                 $ciType       = (string) ($field['ci_type'] ?? '');
                                 $sourceField  = (string) ($field['source_field'] ?? '');
@@ -431,7 +431,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // 2. F-015: Dynamische Bedingungslogik & CMDB-Integration (Formularseite)
+    // 2. Dynamische Bedingungslogik & CMDB-Integration (Formularseite)
     const dynamicGroups = document.querySelectorAll('.custom-field-group[data-depends-field]');
     const cmdbCiSelects = document.querySelectorAll('.cmdb-ci-select');
 

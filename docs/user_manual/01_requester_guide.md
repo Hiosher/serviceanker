@@ -15,8 +15,8 @@
    - 1.4 [Zwei-Faktor-Authentifizierung (MFA / TOTP) einrichten](#14-zwei-faktor-authentifizierung-mfa--totp-einrichten)
    - 1.5 [Modulare Benachrichtigungs-Präferenzen (E-Mail-Steuerung)](#15-modulare-benachrichtigungs-präferenzen-e-mail-steuerung)
    - 1.6 [Persönliche Stellvertreter-Regelung (Freigaben & Abwesenheiten)](#16-persönliche-stellvertreter-regelung-freigaben--abwesenheiten)
-   - 1.7 [Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Favoriten (F-040)](#17-topbar-ergonomie-globale-schnellsuche-strg--k--individuelle-favoriten-f-040)
-   - 1.8 [Barrierefreie Bestätigungsdialoge & Benachrichtigungen (F-041)](#18-barrierefreie-bestätigungsdialoge--benachrichtigungen-f-041)
+   - 1.7 [Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Favoriten](#17-topbar-ergonomie-globale-schnellsuche-strg--k--individuelle-favoriten)
+   - 1.8 [Barrierefreie Bestätigungsdialoge & Benachrichtigungen](#18-barrierefreie-bestätigungsdialoge--benachrichtigungen)
 2. [Universelle Auftrags- & Antragsverwaltung (/orders)](#2-universelle-auftrags---antragsverwaltung-orders)
 3. [Störung melden (Incident) mit Smart-Search Ticket Deflection](#3-störung-melden-incident-mit-smart-search-ticket-deflection)
    - 3.1 [Schritt-für-Schritt-Anleitung](#31-schritt-für-schritt-anleitung)
@@ -80,13 +80,13 @@ Unter **Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyControll
 * Hinterlege für Zeiten von Urlaub, Dienstreisen oder Krankheit eine vertretende Person.
 * Während des definierten Zeitraums werden an dich gerichtete Genehmigungen und Benachrichtigungen automatisch auch der Stellvertretung zur Entscheidung vorgelegt.
 
-### 1.7 Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Favoriten (F-040) (`GlobalSearchController`, `UserQuickLinkController`)
+### 1.7 Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Favoriten (`GlobalSearchController`, `UserQuickLinkController`)
 * **Globale Schnellsuche (`Strg + K` oder Klick auf die Lupe):**
   * Gesteuert über den `GlobalSearchController` (`/api/search/global`). Öffnet ein Spotlight-Suchfeld, in dem du in Echtzeit nach Ticketnummern (z. B. `INC#2026-10-27-0001`), Wissensartikeln, Bestellungen oder Menüpunkten suchen können.
 * **Individuelle Schnellzugriffe (Pins):**
   * Verwaltet über `UserQuickLinkController` (`/api/quick-links/*`). Über das Pin-Symbol in Tabellen und Formularen kannst du häufig genutzte Ansichten an deine persönliche Kopfzeile anheften, um sie mit einem Klick zu erreichen.
 
-### 1.8 Barrierefreie Bestätigungsdialoge & Benachrichtigungen (F-041)
+### 1.8 Barrierefreie Bestätigungsdialoge & Benachrichtigungen
 * Das System nutzt standardkonforme, barrierefreie Modaldialoge mit Tastaturunterstützung (`Escape` zum Schließen, `Enter` zur Bestätigung).
 * Bestätigungen und Hinweismeldungen erscheinen als dezente Toast-Nachrichten oben rechts und verschwinden nach wenigen Sekunden selbstständig.
 
@@ -107,7 +107,7 @@ Eine Störung (Incident) liegt vor, wenn ein bestehender IT-Dienst unterbrochen 
 
 ### 3.1 Schritt-für-Schritt-Anleitung
 1. Klicke in der Hauptnavigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
-2. Wähle das zuständige **Service-Center** (z. B. *IT Service Desk*). Die auswählbaren **Kategorien** passen sich automatisch dynamisch an den gewählten Bereich an (F-044).
+2. Wähle das zuständige **Service-Center** (z. B. *IT Service Desk*). Die auswählbaren **Kategorien** passen sich automatisch dynamisch an den gewählten Bereich an.
 3. Gib einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
 4. **Smart-Search Ticket Deflection (Live-Lösungssuche):**
    * Bereits während des Tippens durchsucht das System im Hintergrund die Wissensdatenbank nach passenden Artikeln.

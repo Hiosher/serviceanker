@@ -12,7 +12,7 @@
    - 1.1 [Zweck des Handbuchs & Sicherheitsphilosophie](#11-zweck-des-handbuchs--sicherheitsphilosophie)
    - 1.2 [Erstanmeldung, Zugangsdaten & Seeding-Auswahl](#12-erstanmeldung-zugangsdaten--seeding-auswahl)
    - 1.3 [Übersicht der Administrations-Bereiche](#13-übersicht-der-administrations-bereiche)
-   - 1.4 [Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen (F-041)](#14-ergonomie-einheitliche-bestätigungsdialoge--toast-meldungen-f-041)
+   - 1.4 [Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen](#14-ergonomie-einheitliche-bestätigungsdialoge--toast-meldungen)
 2. [System-Setup & Basis-Konfiguration](#2-system-setup--basis-konfiguration)
    - 2.1 [Umgebungskonfiguration (.env)](#21-umgebungskonfiguration-env)
    - 2.2 [Kryptografischer Schlüssel (APP_KEY)](#22-kryptografischer-schlüssel-app_key)
@@ -20,9 +20,9 @@
    - 2.4 [Wartungsmodus & Worker-Drain-Guard](#24-wartungsmodus--worker-drain-guard)
    - 2.5 [Nativer Bare-Metal- & On-Premises-Setup-Assistent (CLI)](#25-nativer-bare-metal---on-premises-setup-assistent-cli)
    - 2.6 [Dokumentations-Center & Master-Katalog (/docs)](#26-dokumentations-center--master-katalog-docs)
-   - 2.7 [Modulare Architektur & Steuerung einzelner Fachmodule (F-019)](#27-modulare-architektur--steuerung-einzelner-fachmodule-f-019)
+   - 2.7 [Modulare Architektur & Steuerung einzelner Fachmodule](#27-modulare-architektur--steuerung-einzelner-fachmodule)
    - 2.8 [Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)](#28-startseiten---dashboard-personalisierung-widget-steuerung)
-   - 2.9 [Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell (F-036)](#29-konfigurierbare-ticket-statusübergänge-itil-regelwerk-vs-individuell-f-036)
+   - 2.9 [Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell](#29-konfigurierbare-ticket-statusübergänge-itil-regelwerk-vs-individuell)
 3. [Benutzer-, Rollen- & Rechteverwaltung (RBAC)](#3-benutzer--rollen---rechteverwaltung-rbac)
    - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
    - 3.2 [Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-6-itil-standardrollen--benutzerdefinierte-rollen)
@@ -39,8 +39,8 @@
    - 5.2 [Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung](#52-dynamische-servicekatalog-formulare--json-schema-validierung)
    - 5.3 [CMDB CI-Typ-Vorlagen & Attributdefinitionen](#53-cmdb-ci-typ-vorlagen--attributdefinitionen)
    - 5.4 [Deployment-Typen für Change Management](#54-deployment-typen-für-change-management)
-   - 5.5 [Standardisiertes ITIL-Ticketnummern-Schema (F-025)](#55-standardisiertes-itil-ticketnummern-schema-f-025)
-   - 5.6 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (F-032)](#56-textbausteine-canned-responses--1-klick-aktions-makros-f-032)
+   - 5.5 [Standardisiertes ITIL-Ticketnummern-Schema](#55-standardisiertes-itil-ticketnummern-schema)
+   - 5.6 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#56-textbausteine-canned-responses--1-klick-aktions-makros)
 6. [SLA-Profile, Prioritätsmatrix & Feiertagskalender](#6-sla-profile-prioritätsmatrix--feiertagskalender)
    - 6.1 [Netto-SLA-Profile & Geschäftszeiten (Mo-Fr)](#61-netto-sla-profile--geschäftszeiten-mo-fr)
    - 6.2 [Berechnung der Prioritätsmatrix (Impact × Urgency)](#62-berechnung-der-prioritätsmatrix-impact--urgency)
@@ -69,8 +69,8 @@
     - 11.1 [LDAP-Verbindungsparameter & Transportverschlüsselung](#111-ldap-verbindungsparameter--transportverschlüsselung)
     - 11.2 [Gruppen-Mapping auf ServiceAnker-Rollen](#112-gruppen-mapping-auf-serviceanker-rollen)
     - 11.3 [Synchronisations-Diagnose & CLI-Lauf](#113-synchronisations-diagnose--cli-lauf)
-    - 11.4 [OpenID Connect (OIDC) Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (F-007)](#114-openid-connect-oidc-single-sign-on-sso--multi-faktor-authentifizierung-f-007)
-    - 11.5 [SCIM 2.0 Enterprise Identity Provisioning (F-034)](#115-scim-20-enterprise-identity-provisioning-f-034)
+    - 11.4 [OpenID Connect (OIDC) Single Sign-On (SSO) & Multi-Faktor-Authentifizierung](#114-openid-connect-oidc-single-sign-on-sso--multi-faktor-authentifizierung)
+    - 11.5 [SCIM 2.0 Enterprise Identity Provisioning](#115-scim-20-enterprise-identity-provisioning)
 12. [Wissensdatenbank, Ticket-Deflection & LLM](#12-wissensdatenbank-ticket-deflection--llm)
     - 12.1 [Pflege der Wissensartikel & Schlagworte](#121-pflege-der-wissensartikel--schlagworte)
     - 12.2 [Ticket Deflection (Self-Service Vermeidungsrate)](#122-ticket-deflection-self-service-vermeidungsrate)
@@ -88,7 +88,7 @@
     - 15.2 [Sichere Exporte & Schutz vor Formula Injection](#152-sichere-exporte--schutz-vor-formula-injection)
     - 15.3 [DSGVO / GDPR Pseudonymisierung von Altdaten](#153-dsgvo--gdpr-pseudonymisierung-von-altdaten)
     - 15.4 [Externe Multi-Datenbank-Migration](#154-externe-multi-datenbank-migration)
-    - 15.5 [Datenbank-Privilegientrennung (Least Privilege) & RDBMS-seitige Audit-Härtung (F-030)](#155-datenbank-privilegientrennung-least-privilege--rdbms-seitige-audit-härtung-f-030)
+    - 15.5 [Datenbank-Privilegientrennung (Least Privilege) & RDBMS-seitige Audit-Härtung](#155-datenbank-privilegientrennung-least-privilege--rdbms-seitige-audit-härtung)
 16. [Webhooks & Externe Monitoring-Alarme](#16-webhooks--externe-monitoring-alarme)
     - 16.1 [Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)](#161-inbound-monitoring-tokens-nagios-zabbix-prometheus)
     - 16.2 [Outbound Webhooks, Retry-Queue & SSRF-Schutz](#162-outbound-webhooks-retry-queue--ssrf-schutz)
@@ -164,7 +164,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **Webhooks & Token-Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
 | **System-Health Diagnose** | `/admin/system/health` | `SystemHealthService` (via Dashboard) | `can:system.settings` |
 
-### 1.4 Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen (F-041)
+### 1.4 Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen
 Die Administrationsoberfläche verwendet anstelle von nativen Browser-Popups ein einheitliches, barrierefreies Dialog- und Toast-System (`public/assets/js/modules/modal.js`):
 * **Sicherheits-Bestätigungen vor kritischen Aktionen:** Vor dem Löschen oder Deaktivieren von Rollen, Postfächern, Vorlagen, Zertifikaten oder SCIM-Tokens erscheint ein klarer Modaldialog mit Gefahren-Icon. Bei destruktiven Aktionen liegt der Standardfokus sicherheitshalber auf dem **„Abbrechen“**-Button, um ein versehentliches Absenden per Enter-Taste zu verhindern. Dialoge lassen sich jederzeit mit der `Escape`-Taste abbrechen.
 * **Klicksparende Toast-Benachrichtigungen:** Kurze Statusrückmeldungen (z. B. *„API-Schlüssel in die Zwischenablage kopiert!“*, *„Schnellzugriff gespeichert“*) erscheinen als nicht-blockierende Toast-Karten in der rechten unteren Bildschirmecke und blenden sich nach 3,5 Sekunden automatisch aus.
@@ -254,18 +254,18 @@ Für den Betrieb auf dedizierten Linux-Servern oder VMs ohne Docker (z. B. Debia
   * `storage/logs/installation_report_<zeitstempel>.md`: Historisiertes, revisionssicheres Logfile im Storage-Archiv.
   * **Inhalt:** PHP-SAPI & Modulprüfung, Datenbankverbindung, Serverversion, Anzahl ausgeführter Migrationen, Verzeichnisberechtigungen, Sicherheits-Check (maskierter `APP_KEY`, Debug-Status) und konkrete Aktivierungsbefehle.
 
-### 2.6 Zentrales Dokumentations-Center & Master-Katalog (/docs, F-037)
+### 2.6 Zentrales Dokumentations-Center & Master-Katalog (/docs)
 Die vollständige System-, Architektur- und Feature-Dokumentation ist als einheitliches Dokumentations-Center (`DocumentationController`) nahtlos in die Hauptnavigation und die Wissensdatenbank eingebunden:
 * **Administrativer Dokumenten-Explorer:** Unter `/documentation/admin` (sowie über den Menüpunkt **Administration → Dokumentation** oder den neuen Sidebar-Footer *„ServiceAnker Dokumentation“*) steht das vollständige Dokumentations-Center mit voller Fensterhöhe zur Verfügung:
   * **Master-Dokumentation:** Technische Gesamtdokumentation, Administrator-Handbuch, Benutzer-Handbuch, Berechtigungsreferenz, Roadmap.
   * **Architektur & Richtlinien:** Architekturentscheidungen (ADRs), Spezifikationen v3, GUI-Guidelines, KI-Governance (`ai_guidelines.md`), Hardening-Leitfaden, Verzeichnisstruktur.
-  * **Feature-Spezifikationen:** Alle 37 detaillierten Spezifikationsdokumente (F-001 bis F-037) zum direkten Nachschlagen.
+  * **Feature-Spezifikationen:** Alle detaillierten Spezifikationsdokumente zum direkten Nachschlagen.
 * **Automatische Link-Standardisierung:** Alle internen Querverweise auf `.md`-Dateien (z. B. `hardening.md`, `PERMISSIONS.md`, `features/030-...md`) sowie historische Handbuch-Pfade werden vom Markdown-Renderer automatisch und dynamisch in `/documentation/admin?doc=...` (bzw. `/documentation/user?doc=...`) transformiert. Ungültige relative Browser-Links wie `/admin/hardening.md` sind dadurch vollständig ausgeschlossen.
 * **Rollenbasierte Zugriffstrennung:** Melder und Bearbeiter erhalten über `/documentation/user` eine rollenangepasste Sicht, während unberechtigte Dokumenten-Aufrufe mit einer Fehlermeldung abgefangen werden.
 * **Integrierter Einstellungen-Tab:** Unter `/admin/settings?tab=documentation` steht ein kompakter Vorab-Einblick mit Direktlink zum Vollbild-Dokumentations-Center bereit.
 * **Fokussierte Vollbild- & Druckansicht:** Jedes Dokument kann direkt unter `/documentation/admin?doc=<Dateipfad>` adressiert werden und bietet einen 1-Klick Druck- und PDF-Export.
 
-### 2.7 Modulare Architektur & Steuerung einzelner Fachmodule (F-019)
+### 2.7 Modulare Architektur & Steuerung einzelner Fachmodule
 ServiceAnker unterstützt eine modulare Architektur. Unternehmen können das System schrittweise einführen (z. B. zunächst reines Berechtigungs- und Rollenmanagement via IRM, bevor Ticketing oder CMDB freigeschaltet werden):
 
 * **Verwaltungsoberfläche:** Unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) werden die konfigurierbaren Fachmodule verwaltet:
@@ -308,7 +308,7 @@ Unter **Administration → Einstellungen → Startseite & Widgets** (`/admin/set
   * In der Administration wird der Abhängigkeitsstatus transparent als Warn- oder Erfolgs-Badge angezeigt.
 * **Audit-Protokollierung:** Jede Änderung an der Startseitenkonfiguration wird im Audit-Log revisionssicher unter `dashboard_widget_toggled` festgehalten.
 
-### 2.9 Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell (F-036)
+### 2.9 Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell
 Unter **Administration → Einstellungen → Ticket-Statusübergänge** (`/admin/settings?tab=transitions`) können Administratoren steuern, nach welchem Regelwerk die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) Statuswechsel für Tickets validiert:
 
 1. **Modus 1: Striktes ITIL-v4-Regelwerk (`itil` – Standard):**
@@ -381,7 +381,7 @@ Die Berechtigungsmatrix ist für optimale Übersichtlichkeit in ein- und ausklap
 > **Schutz vor administrativem Self-Lockout (Self-Lockout Prevention):**  
 > Das System garantiert auf Service-Ebene ([`UserService`](../app/Services/UserService.php), [`RoleService`](../app/Services/RoleService.php)), dass der letzte verbleibende Administrator weder deaktiviert, gelöscht noch in seinen Administrationsrechten degradiert werden kann.
 
-### 3.4 Vier-Augen-Prinzip (Dual Control) für kritische Rechte & privilegierte Rollen (PAM, F-042)
+### 3.4 Vier-Augen-Prinzip (Dual Control) für kritische Rechte & privilegierte Rollen (PAM)
 Für hochsensible Berechtigungen erzwingt ServiceAnker ein striktes technisches **4-Augen-Prinzip (Dual Control)**:
 
 1. **Dynamische Konfiguration (`/admin/roles/dual-control`):**
@@ -460,7 +460,7 @@ Muss ein Service-Center aufgelöst oder migriert werden, bietet ServiceAnker ein
 Unter **Administration → Ticket-Vorlagen** (`/admin/templates`) erstellst und pflegst du Standardvorlagen:
 * Vorbelegung von Titel, Standardtexten/Checklisten, Ticket-Typ, Kategorie, Priorität und geschätztem Aufwand.
 * **Bereitstellung im Self-Service-Portal:** Über *„Im Self-Service-Portal anbieten“* steuerst du, ob Endanwender (Melder) die Leistung im Servicekatalog anfordern können. Bei Deaktivierung bleibt die Vorlage ausschließlich intern für IT-Bearbeiter/Agenten sichtbar.
-* **Gesteuerter Workflow & Genehmigungen (F-015 / F-039):** Über *„Gesteuerten Workflow / Genehmigungsprozess aktivieren“* schaltest du den visuellen Workflow-Builder frei. Hierüber lassen sich mehrstufige DAG-Ablaufketten mit Genehmigungen, abhängigen Unteraufträgen (*Child-Tickets*), Teilaufgaben und automatisierten Webhooks definieren:
+* **Gesteuerter Workflow & Genehmigungen:** Über *„Gesteuerten Workflow / Genehmigungsprozess aktivieren“* schaltest du den visuellen Workflow-Builder frei. Hierüber lassen sich mehrstufige DAG-Ablaufketten mit Genehmigungen, abhängigen Unteraufträgen (*Child-Tickets*), Teilaufgaben und automatisierten Webhooks definieren:
   * **Genehmiger-Quellen (`WorkflowApproverSource`):**
     * *Rolle:* Genehmigung durch eine definierte System- oder Custom-Rolle (z. B. `approver`, `teamlead`, CAB).
     * *Benutzer:* Direkte Zuweisung an eine konkrete Person. Hierbei kann optional ein expliziter **Schritt-Stellvertreter** hinterlegt werden, der sofort entscheidungsberechtigt ist.
@@ -471,7 +471,7 @@ Unter **Administration → Ticket-Vorlagen** (`/admin/templates`) erstellst und 
     * *Vorgesetzter (Manager):* Dynamische Zuweisung an den direkten Vorgesetzten des Melders.
   * **Stellvertreter & Revisionssicherheit:** Neben im Schritt definierten Vertretern greift für persönliche Genehmiger automatisch die profilbasierte Stellvertretung (`/profile/deputies`). Bei Vertretungsentscheidungen wird der tatsächlich Handelnde unveränderbar in `decided_by_user_id` festgehalten und im Audit-Log dokumentiert. Ohne benutzerdefinierte Schritte greift automatisch die Standard-Rollengenehmigung.
 * **CSAT-Zufriedenheitsbefragung:** Aktiviert nach Bestätigung der Lösung den automatischen Versand eines Zufriedenheitsfragebogens an den Melder.
-* **Fristen & SLA-Überwachung (F-029):** Über den Schalter *„Fristen & SLA-Überwachung aktivieren“* (Standard: aktiv) lässt sich steuern, ob für aus dieser Vorlage erstellte Tickets Reaktions- und Lösungsfristen berechnet und überwacht werden. Bei Deaktivierung entstehen fristfreie Vorgänge (`is_sla_exempt = 1`), die im SLA-Monitor ignoriert und in der Fristenerfüllungsquote neutral behandelt werden. Dies verhindert Fehlalarme bei rein informativen oder zeitunkritischen Leistungen. Gilt für alle Vorlagentypen (Service Requests, Incident- und Change-Vorlagen). Änderungen wirken sich nach dem Snapshot-Prinzip nur auf neu erstellte Tickets aus.
+* **Fristen & SLA-Überwachung:** Über den Schalter *„Fristen & SLA-Überwachung aktivieren“* (Standard: aktiv) lässt sich steuern, ob für aus dieser Vorlage erstellte Tickets Reaktions- und Lösungsfristen berechnet und überwacht werden. Bei Deaktivierung entstehen fristfreie Vorgänge (`is_sla_exempt = 1`), die im SLA-Monitor ignoriert und in der Fristenerfüllungsquote neutral behandelt werden. Dies verhindert Fehlalarme bei rein informativen oder zeitunkritischen Leistungen. Gilt für alle Vorlagentypen (Service Requests, Incident- und Change-Vorlagen). Änderungen wirken sich nach dem Snapshot-Prinzip nur auf neu erstellte Tickets aus.
 * **Standard-Service-Center:** Vordefinierte Ziel-Zuweisung an das zuständige Service-Center.
 * **Automatische Teilaufgaben (Sub-Tasks):** Jede Vorlage kann vordefinierte Teilaufgaben (Checkliste inklusive zuständiger Gruppe) enthalten, die bei Erstellung eines Tickets aus dieser Vorlage automatisch generiert werden.
 
@@ -482,7 +482,7 @@ Im Servicekatalog können für spezifische Anfragen (z. B. *„Neuer Arbeitsplat
 * **Bedingte Sichtbarkeit & Workflow-Abhängigkeiten:** Bei Zusatzfeldern (`depends_on`) sowie bei Workflowschritten (Bedingte Ausführung) können Abhängigkeiten komfortabel über ein Dropdown der bereits definierten Zusatzfelder gewählt werden.
 * **Pflichtfelder & Validierung:** Die Felddefinitionen werden als JSON-Schema hinterlegt. Beim Absenden prüft der [`ServiceCatalogValidator`](../app/Services/ServiceCatalogValidator.php) die Eingaben serverseitig gegen das Schema.
 
-### 5.3 Zentrales Kategorien-Management & n:m Service-Center-Zuordnung (F-044)
+### 5.3 Zentrales Kategorien-Management & n:m Service-Center-Zuordnung
 Unter **Administration → Kategorien** (`/admin/categories`, verwaltet über `CategoryController`) pflegst du den einheitlichen Kategorienstamm für Tickets und Wissensartikel:
 * **Zentrale Pflege & Schreibweisen-Konsistenz:** Kategorien werden mit Name, eindeutigem Slug, optionaler Beschreibung, Icon und Farb-Badge definiert. Dies verhindert Tippfehler und Wildwuchs bei der Ticketerfassung.
 * **n:m-Verknüpfung mit Service-Centern:** Eine Kategorie kann flexibel genau einem oder mehreren Service-Centern zugeordnet werden (z. B. IT und Liegenschaften teilen sich *„Arbeitsplatz & Ergonomie“*).
@@ -507,7 +507,7 @@ Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) def
 ### 5.4 Deployment-Typen für Change Management
 Unter **Administration → Deployment-Typen** (`/admin/deployment-types`) konfigurierst du standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
 
-### 5.5 Standardisiertes ITIL-Ticketnummern-Schema (F-025)
+### 5.5 Standardisiertes ITIL-Ticketnummern-Schema
 Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und atomar nach einem einheitlichen Schema (`PREFIX#YYYY-MM-DD-lfd.Nummer`):
 * **Service Requests (Anfragen):** `SRQ#YYYY-MM-DD-lfd.Nummer` (z. B. `SRQ#2026-10-27-0001`)
 * **Incidents (Störungen):** `INC#YYYY-MM-DD-lfd.Nummer` (z. B. `INC#2026-10-27-0001`)
@@ -517,7 +517,7 @@ Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und 
 
 Die laufende Nummerierung zählt am selben Kalendertag pro Präfix automatisch hoch (`0001`, `0002` etc.) und wird an jedem neuen Tag automatisch bei `0001` neu begonnen. Die E-Mail-Ingest-Engine (`ImapIngestService`) erkennt eingehende Antworten anhand des Betreff-Tags sowohl im neuen Format als auch bei Alttickets zuverlässig.
 
-### 5.6 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros (F-032)
+### 5.6 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros
 Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt ServiceAnker zwei eng gekoppelte Automatisierungswerkzeuge bereit:
 * **Modul-Steuerung:** Das Modul `canned_responses_macros` (`SystemModule::CANNED_RESPONSES_MACROS`) kann unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) über das Vier-Augen-Prinzip oder per `.env` (`MODULE_CANNED_RESPONSES_MACROS_ENABLED=true|false`) aktiviert bzw. deaktiviert werden.
 * **Verwaltung von Textbausteinen (`CannedResponseAdminController`, `/admin/canned-responses`):**
@@ -584,7 +584,7 @@ Für automatische Netzwerk-Scanner und Ingest-Agenten:
 * Das Token wird als gehashter Schlüssel gespeichert.
 * Scan-Agenten senden Inventardaten per `POST /api/cmdb/discovery`. Das System führt anhand von MAC-Adresse oder UUID ein automatisches Upsert durch.
 
-### 7.4 Service Configuration Management (SACM, F-043)
+### 7.4 Service Configuration Management (SACM)
 Unter `/cmdb/baselines`, `/cmdb/drifts` und `/cmdb/health` steuern Administratoren und Configuration Manager die logische Integrität und Soll-Konfigurationen:
 * **Configuration Baselines (`/cmdb/baselines`):** Einfrieren geprüfter Soll-Konfigurationen für geschäftskritische IT-Services inkl. Snapshot-Archivierung und Statuszyklus (`Entwurf` &rarr; `Aktiv` &rarr; `Abgelöst`). Über `/cmdb/baselines/{id}/diff` führst du visuelle Soll-Ist-Vergleiche durch.
 * **Drift Cockpit (`/cmdb/drifts`):** Schleichende Fehlkonfigurationen oder unautorisierte Änderungen aus Scanner-Läufen werden automatisch als Drifts erfasst. Mit Rechten (`cmdb.drift_manage`) können Werte als neuer Soll-Zustand akzeptiert oder im CI auf den erwarteten Wert zurückgesetzt werden.
@@ -592,7 +592,7 @@ Unter `/cmdb/baselines`, `/cmdb/drifts` und `/cmdb/health` steuern Administrator
 * **Configuration Health & Policies (`/cmdb/health`):** Definition und Überwachung von Qualitätsregeln (`missing_owner`, `missing_relationship`, `unlinked_contract`, `lifecycle_stale`) mit manuellem Sofort-Audit und periodischem CLI-Lauf (`cli/cron_sacm_policy_audit.php`).
 * **Change-Attribut-Synchronisation:** In Change-Tickets geplante CI-Attribute (`ci_change_attributes`) werden bei Abschluss des Changes automatisch und atomar in die CMDB übertragen.
 
-### 7.5 Externe CMDB-Connectors & i-doit Föderierung (F-045)
+### 7.5 Externe CMDB-Connectors & i-doit Föderierung
 Unter **Administration → Externe CMDB** (`/admin/cmdb/external`, verwaltet über `ExternalCmdbController`) richtest du bidirektionale Kopplungen zu externen Asset-Management- und Dokumentationssystemen ein:
 * **System-Anbindung & Provider:** Unterstützung von i-doit via JSON-RPC 2.0 API (`src/jsonrpc.php`) mit verschlüsselter API-Key-Verwaltung und interaktivem 1-Klick-Verbindungstest.
 * **Inbound-Synchronisation (Shadow-Cache):** Automatisierter Import und laufender Abgleich externer CIs in die lokale `configuration_items`-Tabelle (`external_source`, `external_id`). CIs erhalten Deep-Links (*„In i-doit öffnen ↗“*) und stehen sofort in Tickets, Vorlagen und Changes zur Verfügung.
@@ -679,7 +679,7 @@ Im Tab **Warteschlange & Ingest** (`/admin/mail?tab=queue`) siehst du:
 * Im Tab **Einstellungen** (`/admin/mail?tab=settings`) verwaltest du globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) sowie systemweite Disclaimer.
 * Ausgehende E-Mails werden asynchron über die `mail_queue` durch `cron_mail_queue.php` versendet.
 
-### 10.5 Modulare Benachrichtigungs-Präferenzen & E-Mail-Steuerung (F-038)
+### 10.5 Modulare Benachrichtigungs-Präferenzen & E-Mail-Steuerung
 Zur Vermeidung von E-Mail-Überflutung (**Notification Fatigue**) steuern Benutzer ihre E-Mail-Präferenzen modular im eigenen Profil (`/profile/notifications`, `ProfileNotificationController`):
 * **Rollenbasierte System-Defaults:** Solange ein Benutzer keine individuellen Präferenzen speichert, greifen rollenspezifische Voreinstellungen (z. B. erhalten 1st/2nd-Level-Bearbeiter Benachrichtigungen bei Zuweisung `ticket.assigned`, Kundenrückmeldungen und SLA-Eskalationen, während Melder Eingangs- und Statusbestätigungen erhalten).
 * **Unveränderliche Sicherheits-Mails (Mandatory):** Transaktionale Systemnachrichten wie Kennwort-Reset-Mails (`auth.password_reset`) können von Benutzern niemals abgewählt werden (`isMandatory()`).
@@ -710,7 +710,7 @@ Unter `/admin/ldap/mappings` mappst du Active Directory Sicherheitsgruppen auf S
   docker compose exec app php cli/ldap_sync.php
   ```
 
-### 11.4 OpenID Connect (OIDC) Single Sign-On (SSO) & Multi-Faktor-Authentifizierung (F-007)
+### 11.4 OpenID Connect (OIDC) Single Sign-On (SSO) & Multi-Faktor-Authentifizierung
 Unter **Administration → SSO & MFA** (`/admin/security/sso`, `OidcSecurityController`) konfigurieren Administratoren zentrale Identity Provider sowie globale Zwei-Faktor-Richtlinien:
 * **IdP-Anbindung:** Unterstützung für Microsoft Entra ID (Azure AD), Keycloak, Okta und Google Workspace mittels OAuth 2.0 Authorization Code Flow mit **PKCE (RFC 7636, S256)**.
 * **Discovery-Metadaten:** Eingabe der Well-Known-URL (`/.well-known/openid-configuration`) mit interaktivem Verbindungstest (`/api/security/sso/test`).
@@ -719,7 +719,7 @@ Unter **Administration → SSO & MFA** (`/admin/security/sso`, `OidcSecurityCont
 * **MFA-Erzwingung bei lokalem Login:** Festlegung von Rollen (z. B. `admin`, `revisor`), für die bei lokaler Authentifizierung ein zweiter Faktor (**TOTP nach RFC 6238**) zwingend vorgeschrieben ist.
 * **MFA für Benutzer zurücksetzen:** Sollte ein Benutzer sein Smartphone oder die Authenticator-App verlieren, können Administratoren unter `/admin/users` über die Schaltfläche *„MFA-Reset“* (`POST /admin/users/{id}/reset-mfa`) den Zweitfaktor revisionssicher zurücksetzen.
 
-### 11.5 SCIM 2.0 Enterprise Identity Provisioning (F-034)
+### 11.5 SCIM 2.0 Enterprise Identity Provisioning
 ServiceAnker implementiert das standardisierte SCIM 2.0-Protokoll (System for Cross-domain Identity Management, RFC 7643 und RFC 7644) zur automatisierten Benutzer- und Gruppenbereitstellung aus führenden Identity Providern (z. B. Microsoft Entra ID / Azure AD, Okta, PingFederate, Keycloak).
 
 * **Modul-Steuerung & Vier-Augen-Prinzip:**
@@ -849,7 +849,7 @@ Unter **Administration → DSGVO** (`/admin/gdpr`):
 ServiceAnker unterstützt den assistentengestützten Wechsel des Datenbank-Backends:
 * Über die Endpunkte `/api/admin/database/*` kann ein unterbrechungsfreier Schematransfer und Daten-Chunk-Transfer von z. B. MySQL auf PostgreSQL oder MS SQL Server durchgeführt werden.
 
-### 15.5 Datenbank-Privilegientrennung (Least Privilege) & RDBMS-seitige Audit-Härtung (F-030)
+### 15.5 Datenbank-Privilegientrennung (Least Privilege) & RDBMS-seitige Audit-Härtung
 Zur Härtung der Produktionsdatenbank und Erfüllung von Compliance-Anforderungen (BSI IT-Grundschutz, ISO/IEC 27001) stellt ServiceAnker ein **3-User-Rollenmodell** auf RDBMS-Ebene bereit:
 
 1. **Migration-User (`serviceanker_migrator`):**

@@ -281,7 +281,7 @@ $ciAttributes = $ci->attributes ?? [];
     </div>
 </div>
 
-<!-- F-035: Verträge & Lizenzen -->
+<!-- Verträge & Lizenzen -->
 <?php if (!empty($isContractModuleActive)): ?>
     <div class="card mb-4">
         <div class="card-header flex-between">

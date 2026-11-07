@@ -457,7 +457,7 @@ $maint = $maintenanceStatus ?? [
     </div>
 
     <!-- ======================================================================= -->
-    <!-- TAB: MODULE & FUNKTIONEN (F-019)                                        -->
+    <!-- TAB: MODULE & FUNKTIONEN                                                -->
     <!-- ======================================================================= -->
     <div id="tab-modules" class="tab-content <?= $activeTab === 'modules' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
         
@@ -734,7 +734,7 @@ $maint = $maintenanceStatus ?? [
     </div>
 
     <!-- ======================================================================= -->
-    <!-- TAB: STARTSEITE & WIDGETS (F-019)                                       -->
+    <!-- TAB: STARTSEITE & WIDGETS                                               -->
     <!-- ======================================================================= -->
     <div id="tab-dashboard" class="tab-content <?= $activeTab === 'dashboard' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
         
@@ -808,7 +808,7 @@ $maint = $maintenanceStatus ?? [
     </div>
 
     <!-- ======================================================================= -->
-    <!-- TAB: KONFIGURIERBARE TICKET-STATUSÜBERGÄNGE (F-036)                     -->
+    <!-- TAB: KONFIGURIERBARE TICKET-STATUSÜBERGÄNGE                             -->
     <!-- ======================================================================= -->
     <div id="tab-transitions" class="tab-content <?= $activeTab === 'transitions' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
         <?php
@@ -1636,7 +1636,7 @@ $maint = $maintenanceStatus ?? [
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <fieldset class="schema-fieldset mb-lg">
-                <legend>CSAT &amp; Kundenbefragung (F-008)</legend>
+                <legend>CSAT &amp; Kundenbefragung</legend>
 
                 <div class="form-group mb-md">
                     <label style="display:flex;align-items:flex-start;gap:0.75rem;cursor:pointer;">
@@ -1695,7 +1695,7 @@ $maint = $maintenanceStatus ?? [
     </div>
 
     <!-- ======================================================================= -->
-    <!-- TAB 4: EXTERNE UNTERNEHMENS-DATENBANK & LIVE-MIGRATIONSASSISTENT (F-016)-->
+    <!-- TAB 4: EXTERNE UNTERNEHMENS-DATENBANK & LIVE-MIGRATIONSASSISTENT        -->
     <!-- ======================================================================= -->
     <?php $dbData = $dbInfo ?? []; ?>
     <div id="tab-database" class="tab-content <?= $activeTab === 'database' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
@@ -1742,7 +1742,7 @@ $maint = $maintenanceStatus ?? [
         </div>
 
         <!-- ======================================================================= -->
-        <!-- ASSISTENT FÜR RDBMS-ROLLENMODELL & AUDIT-HÄRTUNG (F-030)                 -->
+        <!-- ASSISTENT FÜR RDBMS-ROLLENMODELL & AUDIT-HÄRTUNG                        -->
         <!-- ======================================================================= -->
         <?php $dbHard = $dbHardening ?? null; ?>
         <div class="card mb-lg" style="border:1px solid var(--border-color,#e2e8f0);">
@@ -1750,7 +1750,7 @@ $maint = $maintenanceStatus ?? [
                 <div style="display:flex;align-items:center;gap:0.6rem;">
                     <?= svg_icon('shield', ['style' => 'width:22px;height:22px;color:var(--primary,#2563eb);']) ?>
                     <div>
-                        <h3 style="margin:0;font-size:1.1rem;font-weight:700;">RDBMS-Rollenmodell &amp; Audit-Trail Härtung (F-030)</h3>
+                        <h3 style="margin:0;font-size:1.1rem;font-weight:700;">RDBMS-Rollenmodell &amp; Audit-Trail Härtung</h3>
                         <div class="text-muted" style="font-size:0.85rem;margin-top:0.15rem;">
                             Principle of Least Privilege: Geführte Auswahl und Generierung der drei RDBMS-Berechtigungsstufen
                         </div>
