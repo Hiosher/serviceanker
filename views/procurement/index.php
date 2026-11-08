@@ -4,6 +4,7 @@
  * @var string $selectedStatus
  * @var string $searchQuery
  * @var string $activeTab
+ * @var int $pendingCount
  * @var list<\App\Enums\ProcurementStatus> $statuses
  * @var bool $canViewAll
  * @var bool $canManageBlueprints
@@ -68,19 +69,27 @@ foreach ($requests as $r) {
     </div>
 </div>
 
-<!-- Filter & Tabs -->
+<!-- Schnellauswahl Tabs -->
+<div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
+    <a href="/app-procurement?tab=all" class="btn btn-sm <?= ($activeTab === 'all' || $activeTab === '') ? 'btn-primary' : 'btn-outline' ?>">
+        Alle Verfahren
+    </a>
+    <a href="/app-procurement?tab=pending" class="btn btn-sm <?= $activeTab === 'pending' ? 'btn-primary' : 'btn-outline' ?>">
+        ⚡ Meine offenen Prüfungen
+        <?php if (!empty($pendingCount)): ?>
+            <span class="badge badge-warning ml-1" style="font-size:0.75rem;"><?= e((string) $pendingCount) ?></span>
+        <?php endif; ?>
+    </a>
+    <a href="/app-procurement?tab=mine" class="btn btn-sm <?= $activeTab === 'mine' ? 'btn-primary' : 'btn-outline' ?>">
+        Nur meine Anträge
+    </a>
+</div>
+
+<!-- Filter & Suche -->
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" action="/app-procurement" class="d-flex gap-3 align-items-end flex-wrap">
-            <?php if ($canViewAll): ?>
-                <div class="form-group mb-0">
-                    <label for="f_tab" class="form-label-sm">Ansicht</label>
-                    <select id="f_tab" name="tab" class="form-control form-control-sm" onchange="this.form.submit()">
-                        <option value="all" <?= $activeTab !== 'mine' ? 'selected' : '' ?>>Alle Beschaffungsverfahren</option>
-                        <option value="mine" <?= $activeTab === 'mine' ? 'selected' : '' ?>>Nur meine Anträge</option>
-                    </select>
-                </div>
-            <?php endif; ?>
+            <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
 
             <div class="form-group mb-0">
                 <label for="f_status" class="form-label-sm">Verfahrensstatus</label>
@@ -102,8 +111,8 @@ foreach ($requests as $r) {
             </div>
 
             <button type="submit" class="btn btn-secondary btn-sm">Filtern</button>
-            <?php if ($selectedStatus !== '' || $searchQuery !== '' || $activeTab === 'mine'): ?>
-                <a href="/app-procurement" class="btn btn-outline btn-sm">Zurücksetzen</a>
+            <?php if ($selectedStatus !== '' || $searchQuery !== '' || $activeTab !== 'all'): ?>
+                <a href="/app-procurement?tab=all" class="btn btn-outline btn-sm">Zurücksetzen</a>
             <?php endif; ?>
         </form>
     </div>
@@ -172,6 +181,11 @@ foreach ($requests as $r) {
                                 </span>
                             </td>
                             <td class="text-right" style="white-space:nowrap;">
+                                <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
+                                    <a href="/app-procurement/<?= e((string) $req->id) ?>/edit" class="btn btn-primary btn-sm" title="Entwurf bearbeiten & einreichen">
+                                        ✏️ Bearbeiten
+                                    </a>
+                                <?php endif; ?>
                                 <a href="/app-procurement/<?= e((string) $req->id) ?>" class="btn btn-outline btn-sm">
                                     Dossier öffnen
                                 </a>

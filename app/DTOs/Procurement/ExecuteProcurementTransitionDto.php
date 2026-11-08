@@ -17,6 +17,7 @@ final readonly class ExecuteProcurementTransitionDto
         public string $licenseMetric = 'named_user',
         public bool $createRolloutChange = true,
         public ?string $transitionNotes = null,
+        public ?string $cmdbCiType = null,
     ) {}
 }
 

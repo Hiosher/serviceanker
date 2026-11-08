@@ -16,6 +16,14 @@ class AppProcurementBlueprintRepository
     public function __construct(private readonly PDO $pdo)
     {
         $this->utc = new DateTimeZone('UTC');
+        try {
+            if (!$this->pdo->inTransaction()) {
+                $this->ensureCiTypeColumn();
+                $this->ensureGovernanceSchemaColumn();
+            }
+        } catch (\Throwable) {
+            // Bei Mock-PDO oder Rechten ignorieren
+        }
     }
 
     /**
@@ -73,26 +81,30 @@ class AppProcurementBlueprintRepository
 
     public function insert(SaveProcurementBlueprintDto $dto, ?int $createdByUserId, string $nowStr): int
     {
+        $this->ensureCiTypeColumn();
+        $this->ensureGovernanceSchemaColumn();
         $stmt = $this->pdo->prepare(
             'INSERT INTO app_procurement_blueprints
-                (name, slug, description, icon, intake_form_schema_json, stages_definition_json, pdf_config_json, default_service_center_id, is_active, created_by_user_id, created_at, updated_at)
+                (name, slug, description, icon, intake_form_schema_json, governance_form_schema_json, stages_definition_json, pdf_config_json, default_service_center_id, default_ci_type, is_active, created_by_user_id, created_at, updated_at)
              VALUES
-                (:name, :slug, :description, :icon, :intake_schema, :stages_def, :pdf_config, :sc_id, :is_active, :created_by, :created_at, :updated_at)'
+                (:name, :slug, :description, :icon, :intake_schema, :gov_schema, :stages_def, :pdf_config, :sc_id, :default_ci_type, :is_active, :created_by, :created_at, :updated_at)'
         );
 
         $stmt->execute([
-            ':name'          => $dto->name,
-            ':slug'          => $dto->slug,
-            ':description'   => $dto->description,
-            ':icon'          => $dto->icon !== '' ? $dto->icon : 'layers',
-            ':intake_schema' => json_encode($dto->intakeFormSchema, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            ':stages_def'    => json_encode($dto->stagesDefinition, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            ':pdf_config'    => json_encode($dto->pdfConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            ':sc_id'         => $dto->defaultServiceCenterId,
-            ':is_active'     => $dto->isActive ? 1 : 0,
-            ':created_by'    => $createdByUserId,
-            ':created_at'    => $nowStr,
-            ':updated_at'    => $nowStr,
+            ':name'            => $dto->name,
+            ':slug'            => $dto->slug,
+            ':description'     => $dto->description,
+            ':icon'            => $dto->icon !== '' ? $dto->icon : 'layers',
+            ':intake_schema'   => json_encode($dto->intakeFormSchema, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':gov_schema'      => json_encode($dto->governanceFormSchema, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':stages_def'      => json_encode($dto->stagesDefinition, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':pdf_config'      => json_encode($dto->pdfConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':sc_id'           => $dto->defaultServiceCenterId,
+            ':default_ci_type' => $dto->defaultCiType !== '' ? $dto->defaultCiType : 'software',
+            ':is_active'       => $dto->isActive ? 1 : 0,
+            ':created_by'      => $createdByUserId,
+            ':created_at'      => $nowStr,
+            ':updated_at'      => $nowStr,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -100,6 +112,8 @@ class AppProcurementBlueprintRepository
 
     public function update(SaveProcurementBlueprintDto $dto, string $nowStr): void
     {
+        $this->ensureCiTypeColumn();
+        $this->ensureGovernanceSchemaColumn();
         $stmt = $this->pdo->prepare(
             'UPDATE app_procurement_blueprints
              SET name = :name,
@@ -107,27 +121,98 @@ class AppProcurementBlueprintRepository
                  description = :description,
                  icon = :icon,
                  intake_form_schema_json = :intake_schema,
+                 governance_form_schema_json = :gov_schema,
                  stages_definition_json = :stages_def,
                  pdf_config_json = :pdf_config,
                  default_service_center_id = :sc_id,
+                 default_ci_type = :default_ci_type,
                  is_active = :is_active,
                  updated_at = :updated_at
              WHERE id = :id'
         );
 
         $stmt->execute([
-            ':id'            => $dto->id,
-            ':name'          => $dto->name,
-            ':slug'          => $dto->slug,
-            ':description'   => $dto->description,
-            ':icon'          => $dto->icon !== '' ? $dto->icon : 'layers',
-            ':intake_schema' => json_encode($dto->intakeFormSchema, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            ':stages_def'    => json_encode($dto->stagesDefinition, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            ':pdf_config'    => json_encode($dto->pdfConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            ':sc_id'         => $dto->defaultServiceCenterId,
-            ':is_active'     => $dto->isActive ? 1 : 0,
-            ':updated_at'    => $nowStr,
+            ':id'              => $dto->id,
+            ':name'            => $dto->name,
+            ':slug'            => $dto->slug,
+            ':description'     => $dto->description,
+            ':icon'            => $dto->icon !== '' ? $dto->icon : 'layers',
+            ':intake_schema'   => json_encode($dto->intakeFormSchema, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':gov_schema'      => json_encode($dto->governanceFormSchema, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':stages_def'      => json_encode($dto->stagesDefinition, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':pdf_config'      => json_encode($dto->pdfConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':sc_id'           => $dto->defaultServiceCenterId,
+            ':default_ci_type' => $dto->defaultCiType !== '' ? $dto->defaultCiType : 'software',
+            ':is_active'       => $dto->isActive ? 1 : 0,
+            ':updated_at'      => $nowStr,
         ]);
+    }
+
+    private static bool $ciTypeColumnEnsured = false;
+    private static bool $govColumnEnsured = false;
+
+    public function ensureGovernanceSchemaColumn(): void
+    {
+        if (self::$govColumnEnsured) {
+            return;
+        }
+
+        if ($this->pdo->inTransaction()) {
+            return;
+        }
+
+        try {
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        } catch (\Throwable) {
+            $driver = 'mysql';
+        }
+
+        try {
+            if ($driver === 'pgsql') {
+                $this->pdo->exec('ALTER TABLE "app_procurement_blueprints" ADD COLUMN IF NOT EXISTS "governance_form_schema_json" TEXT NULL');
+            } elseif ($driver === 'sqlsrv') {
+                $this->pdo->exec("IF COL_LENGTH('app_procurement_blueprints', 'governance_form_schema_json') IS NULL ALTER TABLE app_procurement_blueprints ADD governance_form_schema_json NVARCHAR(MAX) NULL");
+            } elseif ($driver === 'sqlite') {
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `governance_form_schema_json` TEXT NULL");
+            } else {
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `governance_form_schema_json` LONGTEXT NULL");
+            }
+        } catch (\Throwable) {
+            // Bereits vorhanden
+        }
+
+        self::$govColumnEnsured = true;
+    }
+
+    public function ensureCiTypeColumn(): void
+    {
+        if (self::$ciTypeColumnEnsured) {
+            return;
+        }
+
+        if ($this->pdo->inTransaction()) {
+            return;
+        }
+
+        try {
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        } catch (\Throwable) {
+            $driver = 'mysql';
+        }
+
+        try {
+            if ($driver === 'pgsql') {
+                $this->pdo->exec('ALTER TABLE "app_procurement_blueprints" ADD COLUMN IF NOT EXISTS "default_ci_type" VARCHAR(50) NOT NULL DEFAULT \'software\'');
+            } elseif ($driver === 'sqlsrv') {
+                $this->pdo->exec("IF COL_LENGTH('app_procurement_blueprints', 'default_ci_type') IS NULL ALTER TABLE app_procurement_blueprints ADD default_ci_type NVARCHAR(50) NOT NULL DEFAULT 'software'");
+            } else {
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `default_ci_type` VARCHAR(50) NOT NULL DEFAULT 'software'");
+            }
+        } catch (\Throwable) {
+            // Bereits vorhanden
+        }
+
+        self::$ciTypeColumnEnsured = true;
     }
 
     /**
@@ -136,6 +221,7 @@ class AppProcurementBlueprintRepository
     private function hydrate(array $row): AppProcurementBlueprint
     {
         $intakeDecoded = json_decode((string) ($row['intake_form_schema_json'] ?? '[]'), true);
+        $govDecoded    = json_decode((string) ($row['governance_form_schema_json'] ?? '[]'), true);
         $stagesDecoded = json_decode((string) ($row['stages_definition_json'] ?? '[]'), true);
         $pdfDecoded    = json_decode((string) ($row['pdf_config_json'] ?? '{}'), true);
 
@@ -154,6 +240,8 @@ class AppProcurementBlueprintRepository
             createdAt:              new DateTimeImmutable((string) ($row['created_at'] ?? 'now'), $this->utc),
             updatedAt:              new DateTimeImmutable((string) ($row['updated_at'] ?? 'now'), $this->utc),
             serviceCenterName:      isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
+            defaultCiType:          (string) ($row['default_ci_type'] ?? 'software'),
+            governanceFormSchema:   is_array($govDecoded) ? array_values($govDecoded) : [],
         );
     }
 }

@@ -6,6 +6,9 @@
  * @var list<\App\Enums\ProcurementDocumentCategory> $documentCategories
  * @var list<\App\Models\User> $users
  * @var list<\App\Models\ServiceCenter> $serviceCenters
+ * @var list<\App\Models\OrgPosition> $positions
+ * @var list<\App\Models\Role> $roles
+ * @var bool $isIrmEnabled
  * @var bool $aiAvailable
  */
 $currentUserId = (int) \App\Core\Session::get('user_id', 0);
@@ -19,40 +22,67 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
         <div>
             <h1 class="h3 mb-1">Neue Anwendungsbeschaffung &amp; Software-Onboarding starten</h1>
             <p class="text-muted mb-0">
-                Erfassen Sie eine neue Software- oder SaaS-Lösung. Nach dem Einreichen werden automatisch die zuständigen Fachbereiche (Architektur, ISB, DSB, Betriebsrat, Einkauf) gemäß Prozess-Blueprint eingebunden.
+                Erfassen Sie eine neue Software- oder SaaS-Lösung. Nach der initialen Service-Center-Triage und Rollen-Zustimmung werden automatisch die zuständigen Fachbereiche (Architektur, ISB, DSB, Betriebsrat, Einkauf) gemäß Prozess-Blueprint eingebunden.
             </p>
         </div>
     </div>
     <div class="card-body">
-        <!-- Blueprint-Wechsel -->
-        <?php if (count($blueprints) > 1): ?>
-            <form method="get" action="/app-procurement/create" class="mb-4 p-3" style="background:var(--bg-subtle,#f8fafc);border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
-                <label for="select_bp" class="font-weight-bold">Gewählter Prozess-Blueprint:</label>
-                <div class="d-flex gap-2 mt-1">
-                    <select id="select_bp" name="blueprint_id" class="form-control" onchange="this.form.submit()">
-                        <?php foreach ($blueprints as $bp): ?>
-                            <option value="<?= e((string) $bp->id) ?>" <?= ($activeBlueprint?->id === $bp->id) ? 'selected' : '' ?>>
-                                <?= e($bp->name) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+        <!-- Ausgewählter Blueprint Banner -->
+        <?php if ($activeBlueprint !== null): ?>
+            <div class="mb-4 p-3" style="background:#f0f9ff;border:1px solid #bae6fd;border-left:5px solid #0284c7;border-radius:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
+                    <div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
+                        <div style="width:36px;height:36px;border-radius:6px;background:#e0f2fe;color:#0284c7;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                            <?= svg_icon($activeBlueprint->icon !== '' ? $activeBlueprint->icon : 'layers', ['style' => 'width:20px;height:20px;']) ?>
+                        </div>
+                        <h2 class="h5" style="margin:0;font-weight:600;color:#0369a1;line-height:1.2;"><?= e($activeBlueprint->name) ?></h2>
+                    </div>
+                    <div>
+                        <span class="badge badge-info" style="font-size:0.75rem;white-space:nowrap;">Ausgewählter Prozess-Blueprint</span>
+                    </div>
                 </div>
-            </form>
+                <?php if (!empty($activeBlueprint->description)): ?>
+                    <p class="text-muted small" style="margin:0.4rem 0 0 0;padding-left:48px;line-height:1.45;"><?= e($activeBlueprint->description) ?></p>
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
 
-        <!-- Optionale KI-Vorbefüllung aus Herstellerunterlagen -->
-        <div class="card mb-4" style="border:1px solid #93c5fd;background:#eff6ff;">
-            <div class="card-body">
-                <div class="flex-between mb-2">
-                    <div>
-                        <strong style="color:#1e3a8a;">✨ KI-Dokumenten-Assistent für Antragsteller (Herstellerunterlagen auswerten)</strong>
-                        <p class="small mb-0" style="color:#1e40af;">
-                            Laden Sie ein Produktdatenblatt, ein kaufmännisches Angebot oder eine Leistungsbeschreibung (PDF, TXT, DOCX, HTML) hoch. Die lokale KI extrahiert Anwendungsname, Hersteller, Betriebsmodell, Kosten und beantwortet vorab die Fachfragen inkl. Quellenzitat.
-                        </p>
-                    </div>
-                    <span class="badge badge-info">Human-in-the-Loop Entwurf</span>
+        <!-- Wizard Stepper Header -->
+        <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-2" id="wizard-steps-nav">
+                <button type="button" class="btn btn-sm wizard-step-btn active" data-step="1" style="flex:1;text-align:center;border-bottom:3px solid var(--primary,#2563eb);background:none;border-top:none;border-left:none;border-right:none;font-weight:600;padding:0.6rem 0.3rem;">
+                    1. Stammdaten
+                </button>
+                <button type="button" class="btn btn-sm wizard-step-btn text-muted" data-step="2" style="flex:1;text-align:center;border-bottom:3px solid #e2e8f0;background:none;border-top:none;border-left:none;border-right:none;padding:0.6rem 0.3rem;">
+                    2. Rollen &amp; Budget
+                </button>
+                <button type="button" class="btn btn-sm wizard-step-btn text-muted" data-step="3" style="flex:1;text-align:center;border-bottom:3px solid #e2e8f0;background:none;border-top:none;border-left:none;border-right:none;padding:0.6rem 0.3rem;">
+                    3. Fachfragebogen
+                </button>
+                <button type="button" class="btn btn-sm wizard-step-btn text-muted" data-step="4" style="flex:1;text-align:center;border-bottom:3px solid #e2e8f0;background:none;border-top:none;border-left:none;border-right:none;padding:0.6rem 0.3rem;">
+                    4. Zusammenfassung &amp; Einreichen
+                </button>
+            </div>
+        </div>
+
+        <!-- Optionale KI-Vorbefüllung aus Herstellerunterlagen (Collapsible, Standard: eingeklappt) -->
+        <div id="step-1-ai-box" class="card mb-4" style="border:1px solid #bfdbfe;background:#f8fafc;border-radius:8px;overflow:hidden;">
+            <div class="card-header p-3 d-flex justify-content-between align-items-center" onclick="toggleAiIntakeBox()" style="background:#eff6ff;cursor:pointer;user-select:none;">
+                <div class="d-flex align-items-center gap-2">
+                    <span style="color:#2563eb;"><?= svg_icon('sparkles', ['style' => 'width:18px;height:18px;']) ?></span>
+                    <strong style="color:#1e3a8a;font-size:0.95rem;">Optionale KI-Dokumentenanalyse (Herstellerunterlagen auswerten)</strong>
+                    <span class="badge badge-secondary" style="font-size:0.7rem;">Optional</span>
                 </div>
-                <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;margin-top:0.75rem;">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge badge-info" style="font-size:0.7rem;">Human-in-the-Loop Entwurf</span>
+                    <span id="ai-intake-toggle-indicator" class="text-primary small" style="font-weight:600;">Ausklappen ▼</span>
+                </div>
+            </div>
+            <div id="ai-intake-collapse-body" style="display:none;padding:1.25rem;background:#fff;border-top:1px solid #bfdbfe;">
+                <p class="small mb-3" style="color:#1e40af;">
+                    Laden Sie ein Produktdatenblatt, ein kaufmännisches Angebot oder eine Leistungsbeschreibung (PDF, TXT, DOCX, HTML) hoch. Die lokale KI extrahiert Anwendungsname, Hersteller, Betriebsmodell, Kosten und beantwortet vorab die Fachfragen inkl. Quellenzitat.
+                </p>
+                <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
                     <input type="file" id="ai_intake_doc_input" class="form-control form-control-sm" style="max-width:340px;" accept=".pdf,.txt,.md,.docx,.html,.json,.csv">
                     <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
                         ✨ Unterlage analysieren &amp; Formular vorbefüllen
@@ -69,179 +99,381 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
             <!-- Live-Dublettenwarnung -->
             <div id="duplicate-warning-box" class="alert alert-warning mb-3" style="display:none;"></div>
 
-            <h3 class="h5 mb-3">1. Anwendungs- &amp; Hersteller-Stammdaten</h3>
-            <div class="grid-two-col">
-                <div class="form-group">
-                    <label for="application_name">Name der neuen Anwendung / Lösung *</label>
-                    <input type="text" id="application_name" name="application_name" class="form-control" required
-                           placeholder="z. B. Miro Enterprise, Personio HR, GitLab Ultimate">
-                    <small class="text-muted" id="quote_application_name"></small>
+            <!-- SCHRITT 1: Stammdaten -->
+            <div class="wizard-pane" id="wizard-pane-1">
+                <h3 class="h5 mb-3">1. Anwendungs- &amp; Hersteller-Stammdaten</h3>
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="application_name">Name der neuen Anwendung / Lösung *</label>
+                        <input type="text" id="application_name" name="application_name" class="form-control" required
+                               placeholder="z. B. Miro Enterprise, Personio HR, GitLab Ultimate">
+                        <small class="text-muted" id="quote_application_name"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="vendor_name">Hersteller / SaaS-Provider *</label>
+                        <input type="text" id="vendor_name" name="vendor_name" class="form-control" required
+                               placeholder="z. B. RealtimeBoard Inc., Atlassian Pty Ltd">
+                        <small class="text-muted" id="quote_vendor_name"></small>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="vendor_name">Hersteller / SaaS-Provider *</label>
-                    <input type="text" id="vendor_name" name="vendor_name" class="form-control" required
-                           placeholder="z. B. RealtimeBoard Inc., Atlassian Pty Ltd">
-                    <small class="text-muted" id="quote_vendor_name"></small>
+
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="title">Kurztitel des Beschaffungsvorhabens *</label>
+                        <input type="text" id="title" name="title" class="form-control" required
+                               placeholder="z. B. Einführung digitales Whiteboard für Produktentwicklung">
+                        <small class="text-muted" id="quote_title"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="deployment_model">Geplantes Betriebsmodell *</label>
+                        <select id="deployment_model" name="deployment_model" class="form-control" required>
+                            <?php foreach ($deploymentModels as $dm): ?>
+                                <option value="<?= e($dm->value) ?>"><?= e($dm->label()) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="text-muted" id="quote_deployment_model"></small>
+                    </div>
+                </div>
+
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="target_version">Ziel-Version / Edition (optional)</label>
+                        <input type="text" id="target_version" name="target_version" class="form-control"
+                               placeholder="z. B. Enterprise Cloud Edition / v2026">
+                        <small class="text-muted" id="quote_target_version"></small>
+                    </div>
+                    <div class="form-group">
+                        <label for="target_ci_type">CMDB-Zieltyp (Gerätetyp) <span class="text-danger">*</span></label>
+                        <select id="target_ci_type" name="target_ci_type" class="form-control" required>
+                            <?php
+                            $defaultTypeVal = $activeBlueprint?->defaultCiType ?? 'software';
+                            $ciCases = isset($ciTypes) && is_array($ciTypes) ? $ciTypes : \App\Enums\CiType::cases();
+                            ?>
+                            <?php foreach ($ciCases as $ct): ?>
+                                <option value="<?= e($ct->value) ?>" <?= ($defaultTypeVal === $ct->value) ? 'selected' : '' ?>>
+                                    <?= e($ct->label()) ?> (<?= e($ct->value) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="text-muted">Gerätetyp für das neue Configuration Item (<code>CI#</code>) bei der 1-Klick Go-Live Transition.</small>
+                    </div>
                 </div>
             </div>
 
-            <div class="grid-two-col">
-                <div class="form-group">
-                    <label for="title">Kurztitel des Beschaffungsvorhabens *</label>
-                    <input type="text" id="title" name="title" class="form-control" required
-                           placeholder="z. B. Einführung digitales Whiteboard für Produktentwicklung">
-                    <small class="text-muted" id="quote_title"></small>
-                </div>
-                <div class="form-group">
-                    <label for="deployment_model">Geplantes Betriebsmodell *</label>
-                    <select id="deployment_model" name="deployment_model" class="form-control" required>
-                        <?php foreach ($deploymentModels as $dm): ?>
-                            <option value="<?= e($dm->value) ?>"><?= e($dm->label()) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <small class="text-muted" id="quote_deployment_model"></small>
-                </div>
-            </div>
+            <!-- SCHRITT 2: Rollen, Mengengerüst & Budget -->
+            <div class="wizard-pane" id="wizard-pane-2" style="display:none;">
+                <h3 class="h5 mb-3">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (TCO)</h3>
 
-            <div class="grid-two-col">
-                <div class="form-group">
-                    <label for="target_version">Ziel-Version / Edition (optional)</label>
-                    <input type="text" id="target_version" name="target_version" class="form-control"
-                           placeholder="z. B. Enterprise Cloud Edition / v2026">
-                    <small class="text-muted" id="quote_target_version"></small>
-                </div>
-                <div class="form-group">
-                    <label for="service_center_id">Federführendes Service-Center</label>
-                    <select id="service_center_id" name="service_center_id" class="form-control">
-                        <option value="0">– Standard gemäß Blueprint –</option>
-                        <?php foreach ($serviceCenters as $sc): ?>
-                            <option value="<?= e((string) $sc->id) ?>" <?= ($activeBlueprint?->defaultServiceCenterId === $sc->id) ? 'selected' : '' ?>>
-                                <?= e($sc->name) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
+                <?php
+                $govSchema = ($activeBlueprint !== null && $activeBlueprint->governanceFormSchema !== [])
+                    ? $activeBlueprint->governanceFormSchema
+                    : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+                ?>
 
-            <h3 class="h5 mt-4 mb-3">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (TCO)</h3>
-            <div class="grid-two-col">
-                <div class="form-group">
-                    <label for="business_owner_user_id">Fachlicher Anwendungsverantwortlicher (Business Owner)</label>
-                    <select id="business_owner_user_id" name="business_owner_user_id" class="form-control">
-                        <option value="0">– Noch offen / Antragsteller –</option>
-                        <?php foreach ($users as $u): ?>
-                            <option value="<?= e((string) $u->id) ?>" <?= $u->id === $currentUserId ? 'selected' : '' ?>>
-                                <?= e($u->fullName) ?> (<?= e($u->email) ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="technical_owner_user_id">Technischer Betreuer (Technical Owner / App-Admin)</label>
-                    <select id="technical_owner_user_id" name="technical_owner_user_id" class="form-control">
-                        <option value="0">– Im Rahmen der Architekturprüfung festlegen –</option>
-                        <?php foreach ($users as $u): ?>
-                            <option value="<?= e((string) $u->id) ?>">
-                                <?= e($u->fullName) ?> (<?= e($u->email) ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-            </div>
-
-            <div class="grid-two-col">
-                <div class="form-group">
-                    <label for="estimated_users_count">Geschätzte Anzahl Nutzer / Lizenzen</label>
-                    <input type="number" min="1" id="estimated_users_count" name="estimated_users_count" class="form-control" placeholder="z. B. 50">
-                    <small class="text-muted" id="quote_estimated_users_count"></small>
-                </div>
-                <div class="form-group">
-                    <label for="cost_center">Belastete Kostenstelle / Budgettopf</label>
-                    <input type="text" id="cost_center" name="cost_center" class="form-control" placeholder="z. B. KST-4200 (Digitalisierung)">
-                </div>
-            </div>
-
-            <div class="grid-two-col">
-                <div class="form-group">
-                    <label for="estimated_one_time_cost">Geschätzte Einmalkosten / Setup (&euro; netto)</label>
-                    <input type="number" step="0.01" min="0" id="estimated_one_time_cost" name="estimated_one_time_cost" class="form-control" placeholder="0.00">
-                    <small class="text-muted" id="quote_estimated_one_time_cost"></small>
-                </div>
-                <div class="form-group">
-                    <label for="estimated_annual_cost">Geschätzte laufende Jahreskosten p. a. (&euro; netto)</label>
-                    <input type="number" step="0.01" min="0" id="estimated_annual_cost" name="estimated_annual_cost" class="form-control" placeholder="z. B. 9600.00">
-                    <small class="text-muted" id="quote_estimated_annual_cost"></small>
-                </div>
-            </div>
-
-            <!-- Dynamische Intake-Felder aus dem Blueprint -->
-            <?php if ($activeBlueprint !== null && $activeBlueprint->intakeFormSchema !== []): ?>
-                <h3 class="h5 mt-4 mb-3">3. Fachlicher &amp; regulatorischer Erstfragebogen (<?= e($activeBlueprint->name) ?>)</h3>
-                <?php foreach ($activeBlueprint->intakeFormSchema as $field): ?>
+                <?php foreach ($govSchema as $gf): ?>
                     <?php
-                    $fKey   = (string) ($field['key'] ?? '');
-                    $fLabel = (string) ($field['label'] ?? $fKey);
-                    $fType  = (string) ($field['type'] ?? 'text');
-                    $fReq   = (bool) ($field['required'] ?? false);
-                    $fHelp  = (string) ($field['help_text'] ?? '');
-                    $fOpts  = is_array($field['options'] ?? null) ? $field['options'] : [];
-                    $depField = (string) ($field['depends_on']['field'] ?? '');
-                    $depValue = (string) ($field['depends_on']['value'] ?? '');
+                    if (isset($gf['is_active']) && $gf['is_active'] === false) {
+                        continue;
+                    }
+                    $gKey   = (string) ($gf['key'] ?? '');
+                    $gLabel = (string) ($gf['label'] ?? $gKey);
+                    $gReq   = !empty($gf['required']);
+                    $gHelp  = (string) ($gf['help_text'] ?? '');
+                    $gPlace = (string) ($gf['placeholder'] ?? '');
+                    $gType  = (string) ($gf['type'] ?? 'text');
+                    $gSrc   = (string) ($gf['options_source'] ?? 'custom');
                     ?>
-                    <div class="form-group intake-dynamic-group"
-                         data-field-key="<?= e($fKey) ?>"
-                         data-dep-field="<?= e($depField) ?>"
-                         data-dep-value="<?= e($depValue) ?>">
-                        <label for="intake_<?= e($fKey) ?>">
-                            <?= e($fLabel) ?> <?= $fReq ? '*' : '' ?>
-                        </label>
-                        <?php if ($fType === 'textarea'): ?>
-                            <textarea id="intake_<?= e($fKey) ?>" name="intake_<?= e($fKey) ?>" class="form-control" rows="3" <?= $fReq ? 'required' : '' ?>></textarea>
-                        <?php elseif ($fType === 'select'): ?>
-                            <select id="intake_<?= e($fKey) ?>" name="intake_<?= e($fKey) ?>" class="form-control" <?= $fReq ? 'required' : '' ?>>
-                                <option value="">– Bitte wählen –</option>
-                                <?php foreach ($fOpts as $opt): ?>
-                                    <option value="<?= e((string) ($opt['value'] ?? '')) ?>">
-                                        <?= e((string) ($opt['label'] ?? $opt['value'] ?? '')) ?>
+
+                    <?php if ($gKey === 'service_center_id'): ?>
+                        <div class="form-group mb-3">
+                            <label for="service_center_id" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?>
+                                <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
+                            <?php endif; ?>
+                            <select id="service_center_id" name="service_center_id" class="form-control" <?= $gReq ? 'required' : '' ?>>
+                                <option value="">-- Bitte Service-Center wählen --</option>
+                                <?php foreach ($serviceCenters as $sc): ?>
+                                    <option value="<?= e((string) $sc->id) ?>" <?= ($activeBlueprint?->defaultServiceCenterId === $sc->id || ($activeBlueprint?->defaultServiceCenterId === null && $sc->id === 1)) ? 'selected' : '' ?>>
+                                        <?= e($sc->name) ?><?= $sc->codePrefix !== '' ? ' (' . e($sc->codePrefix) . ')' : '' ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                        <?php else: ?>
-                            <input type="<?= $fType === 'number' ? 'number' : 'text' ?>"
-                                   id="intake_<?= e($fKey) ?>"
-                                   name="intake_<?= e($fKey) ?>"
-                                   class="form-control"
-                                   <?= $fReq ? 'required' : '' ?>>
-                        <?php endif; ?>
-                        <?php if ($fHelp !== ''): ?>
-                            <small class="text-muted d-block"><?= e($fHelp) ?></small>
-                        <?php endif; ?>
-                        <small class="text-info d-block" id="quote_<?= e($fKey) ?>"></small>
-                    </div>
-                <?php endforeach; ?>
-            <?php endif; ?>
+                        </div>
 
-            <h3 class="h5 mt-4 mb-3">4. Erste Herstellerunterlage direkt mit anhängen (optional)</h3>
-            <div class="grid-two-col">
-                <div class="form-group">
-                    <label for="initial_document_category">Dokumentkategorie</label>
-                    <select id="initial_document_category" name="initial_document_category" class="form-control">
-                        <?php foreach ($documentCategories as $cat): ?>
-                            <option value="<?= e($cat->value) ?>"><?= e($cat->label()) ?> – <?= e($cat->targetAudienceHint()) ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <?php elseif ($gKey === 'business_owner'): ?>
+                        <div class="form-group mb-3">
+                            <label for="business_owner" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?>
+                                <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
+                            <?php endif; ?>
+                            <select id="business_owner" name="business_owner" class="form-control" <?= $gReq ? 'required' : '' ?>>
+                                <option value="">-- Bitte Verantwortlichen auswählen <?= $gReq ? '(Pflichtfeld)' : '' ?> --</option>
+                                <?php if (!empty($positions)): ?>
+                                    <optgroup label="🏛️ Organisatorische Stellen (IRM – Vorrangig)">
+                                        <?php foreach ($positions as $pos): ?>
+                                            <option value="position:<?= $pos->id ?>">
+                                                Stelle: <?= e($pos->name) ?> (<?= e($pos->code) ?><?= $pos->department ? ' – ' . e($pos->department) : '' ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endif; ?>
+                                <optgroup label="👥 System-Rollen (Alternativ)">
+                                    <?php foreach ($roles as $role): ?>
+                                        <option value="role:<?= e($role->slug) ?>">
+                                            Rolle: <?= e($role->name) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                    <?php elseif ($gKey === 'technical_owner'): ?>
+                        <div class="form-group mb-3">
+                            <label for="technical_owner" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?>
+                                <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
+                            <?php endif; ?>
+                            <select id="technical_owner" name="technical_owner" class="form-control" <?= $gReq ? 'required' : '' ?>>
+                                <option value="">-- Bitte Verantwortlichen auswählen <?= $gReq ? '(Pflichtfeld)' : '' ?> --</option>
+                                <?php if (!empty($positions)): ?>
+                                    <optgroup label="🏛️ Organisatorische Stellen (IRM – Vorrangig)">
+                                        <?php foreach ($positions as $pos): ?>
+                                            <option value="position:<?= $pos->id ?>">
+                                                Stelle: <?= e($pos->name) ?> (<?= e($pos->code) ?><?= $pos->department ? ' – ' . e($pos->department) : '' ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endif; ?>
+                                <optgroup label="👥 System-Rollen (Alternativ)">
+                                    <?php foreach ($roles as $role): ?>
+                                        <option value="role:<?= e($role->slug) ?>">
+                                            Rolle: <?= e($role->name) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                    <?php elseif ($gKey === 'estimated_users_count'): ?>
+                        <div class="form-group mb-3">
+                            <label for="estimated_users_count" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?><p class="text-muted small mb-1"><?= e($gHelp) ?></p><?php endif; ?>
+                            <input type="number" min="1" id="estimated_users_count" name="estimated_users_count" class="form-control" placeholder="<?= e($gPlace ?: 'z. B. 50') ?>" <?= $gReq ? 'required' : '' ?>>
+                            <small class="text-muted" id="quote_estimated_users_count"></small>
+                        </div>
+
+                    <?php elseif ($gKey === 'cost_center'): ?>
+                        <div class="form-group mb-3">
+                            <label for="cost_center" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?><p class="text-muted small mb-1"><?= e($gHelp) ?></p><?php endif; ?>
+                            <input type="text" id="cost_center" name="cost_center" class="form-control" placeholder="<?= e($gPlace ?: 'z. B. KST-4200 (Digitalisierung)') ?>" <?= $gReq ? 'required' : '' ?>>
+                        </div>
+
+                    <?php elseif ($gKey === 'estimated_one_time_cost'): ?>
+                        <div class="form-group mb-3">
+                            <label for="estimated_one_time_cost" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?><p class="text-muted small mb-1"><?= e($gHelp) ?></p><?php endif; ?>
+                            <input type="number" step="0.01" min="0" id="estimated_one_time_cost" name="estimated_one_time_cost" class="form-control" placeholder="<?= e($gPlace ?: '0.00') ?>" <?= $gReq ? 'required' : '' ?>>
+                            <small class="text-muted" id="quote_estimated_one_time_cost"></small>
+                        </div>
+
+                    <?php elseif ($gKey === 'estimated_annual_cost'): ?>
+                        <div class="form-group mb-3">
+                            <label for="estimated_annual_cost" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?><p class="text-muted small mb-1"><?= e($gHelp) ?></p><?php endif; ?>
+                            <input type="number" step="0.01" min="0" id="estimated_annual_cost" name="estimated_annual_cost" class="form-control" placeholder="<?= e($gPlace ?: 'z. B. 9600.00') ?>" <?= $gReq ? 'required' : '' ?>>
+                            <small class="text-muted" id="quote_estimated_annual_cost"></small>
+                        </div>
+
+                    <?php else: ?>
+                        <!-- Benutzerdefiniertes Governance-/Budget-Feld -->
+                        <div class="form-group mb-3 intake-dynamic-group" data-field-key="<?= e($gKey) ?>">
+                            <label for="intake_<?= e($gKey) ?>" class="font-weight-bold">
+                                <?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?>
+                            </label>
+                            <?php if ($gHelp !== ''): ?>
+                                <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
+                            <?php endif; ?>
+                            <?php if ($gType === 'textarea'): ?>
+                                <textarea id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" rows="3" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>></textarea>
+                            <?php elseif ($gType === 'number'): ?>
+                                <input type="number" step="any" id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>>
+                            <?php elseif ($gType === 'select'): ?>
+                                <select id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" <?= $gReq ? 'required' : '' ?>>
+                                    <option value="">-- Bitte wählen --</option>
+                                    <?php if ($gSrc === 'irm_positions'): ?>
+                                        <?php foreach ($positions as $pos): ?>
+                                            <option value="<?= e((string) $pos->id) ?>">
+                                                <?= e($pos->name) ?><?= $pos->code ? ' (' . e($pos->code) . ')' : '' ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    <?php elseif ($gSrc === 'roles'): ?>
+                                        <?php foreach ($roles as $role): ?>
+                                            <option value="<?= e($role->slug) ?>">
+                                                <?= e($role->name) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    <?php elseif ($gSrc === 'users'): ?>
+                                        <?php foreach ($users as $u): ?>
+                                            <option value="<?= e((string) $u->id) ?>">
+                                                <?= e($u->fullName()) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    <?php elseif ($gSrc === 'service_centers'): ?>
+                                        <?php foreach ($serviceCenters as $sc): ?>
+                                            <option value="<?= e((string) $sc->id) ?>">
+                                                <?= e($sc->name) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    <?php elseif (isset($gf['options']) && is_array($gf['options'])): ?>
+                                        <?php foreach ($gf['options'] as $opt): ?>
+                                            <?php
+                                            $oVal = is_array($opt) ? (string) ($opt['value'] ?? '') : (string) $opt;
+                                            $oLab = is_array($opt) ? (string) ($opt['label'] ?? $oVal) : (string) $opt;
+                                            ?>
+                                            <option value="<?= e($oVal) ?>"><?= e($oLab) ?></option>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </select>
+                            <?php else: ?>
+                                <input type="text" id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
+
+            <!-- SCHRITT 3: Fachlicher Fragebogen -->
+            <div class="wizard-pane" id="wizard-pane-3" style="display:none;">
+                <h3 class="h5 mb-3">3. Fachlicher &amp; regulatorischer Erstfragebogen (<?= e($activeBlueprint?->name ?? 'Standard') ?>)</h3>
+                <?php if ($activeBlueprint !== null && $activeBlueprint->intakeFormSchema !== []): ?>
+                    <?php foreach ($activeBlueprint->intakeFormSchema as $field): ?>
+                        <?php
+                        $fKey   = (string) ($field['key'] ?? '');
+                        $fLabel = (string) ($field['label'] ?? $fKey);
+                        $fType  = (string) ($field['type'] ?? 'text');
+                        $fReq   = (bool) ($field['required'] ?? false);
+                        $fHelp  = (string) ($field['help_text'] ?? '');
+                        $fOpts  = is_array($field['options'] ?? null) ? $field['options'] : [];
+                        $depField = (string) ($field['depends_on']['field'] ?? '');
+                        $depValue = (string) ($field['depends_on']['value'] ?? '');
+                        ?>
+                        <div class="form-group intake-dynamic-group"
+                             data-field-key="<?= e($fKey) ?>"
+                             data-dep-field="<?= e($depField) ?>"
+                             data-dep-value="<?= e($depValue) ?>">
+                            <label for="intake_<?= e($fKey) ?>">
+                                <?= e($fLabel) ?> <?= $fReq ? '*' : '' ?>
+                            </label>
+                            <?php if ($fType === 'textarea'): ?>
+                                <textarea id="intake_<?= e($fKey) ?>" name="intake_<?= e($fKey) ?>" class="form-control" rows="3" <?= $fReq ? 'required' : '' ?>></textarea>
+                            <?php elseif ($fType === 'select'): ?>
+                                <?php
+                                $optSource = (string) ($field['options_source'] ?? 'custom');
+                                $dynamicOpts = [];
+                                if ($optSource === 'irm_positions') {
+                                    foreach ($positions as $pos) {
+                                        $dynamicOpts[] = ['value' => (string) $pos->id, 'label' => $pos->name . ($pos->code ? ' (' . $pos->code . ')' : '')];
+                                    }
+                                } elseif ($optSource === 'roles') {
+                                    foreach ($roles as $r) {
+                                        $dynamicOpts[] = ['value' => $r->slug, 'label' => $r->name];
+                                    }
+                                } elseif ($optSource === 'users') {
+                                    foreach ($users as $u) {
+                                        $dynamicOpts[] = ['value' => (string) $u->id, 'label' => $u->fullName()];
+                                    }
+                                } else {
+                                    $dynamicOpts = $fOpts;
+                                }
+                                ?>
+                                <select id="intake_<?= e($fKey) ?>" name="intake_<?= e($fKey) ?>" class="form-control" <?= $fReq ? 'required' : '' ?>>
+                                    <option value="">– Bitte wählen –</option>
+                                    <?php foreach ($dynamicOpts as $optKey => $opt): ?>
+                                        <?php
+                                        if (is_array($opt)) {
+                                            $oVal = (string) ($opt['value'] ?? $optKey);
+                                            $oLbl = (string) ($opt['label'] ?? $oVal);
+                                        } elseif (is_string($optKey) && !is_numeric($optKey)) {
+                                            $oVal = (string) $optKey;
+                                            $oLbl = (string) $opt;
+                                        } else {
+                                            $oVal = (string) $opt;
+                                            $oLbl = (string) $opt;
+                                        }
+                                        ?>
+                                        <option value="<?= e($oVal) ?>">
+                                            <?= e($oLbl) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            <?php else: ?>
+                                <input type="<?= $fType === 'number' ? 'number' : 'text' ?>"
+                                       id="intake_<?= e($fKey) ?>"
+                                       name="intake_<?= e($fKey) ?>"
+                                       class="form-control"
+                                       <?= $fReq ? 'required' : '' ?>>
+                            <?php endif; ?>
+                            <?php if ($fHelp !== ''): ?>
+                                <small class="text-muted d-block"><?= e($fHelp) ?></small>
+                            <?php endif; ?>
+                            <small class="text-info d-block" id="quote_<?= e($fKey) ?>"></small>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <p class="text-muted">Für diesen Blueprint sind keine gesonderten Fachfragen konfiguriert.</p>
+                <?php endif; ?>
+            </div>
+
+            <!-- SCHRITT 4: Zusammenfassung & Unterlagen -->
+            <div class="wizard-pane" id="wizard-pane-4" style="display:none;">
+                <h3 class="h5 mb-3">4. Zusammenfassung &amp; Herstellerunterlagen anhängen</h3>
+
+                <div class="card mb-4" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                    <div class="card-body">
+                        <h4 class="h6 font-weight-bold mb-2">Prüfung Ihrer Antragsangaben:</h4>
+                        <div class="grid-two-col small" id="wizard-summary-content">
+                            <!-- Wird dynamisch befüllt -->
+                        </div>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="initial_vendor_document">Datei (Produktblatt, Angebot, TOMs, AVV)</label>
-                    <input type="file" id="initial_vendor_document" name="initial_vendor_document" class="form-control">
+
+                <h4 class="h6 font-weight-bold mb-2">Herstellerunterlage anhängen (optional):</h4>
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="initial_document_category">Dokumentkategorie</label>
+                        <select id="initial_document_category" name="initial_document_category" class="form-control">
+                            <?php foreach ($documentCategories as $cat): ?>
+                                <option value="<?= e($cat->value) ?>"><?= e($cat->label()) ?> – <?= e($cat->targetAudienceHint()) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="initial_vendor_document">Datei (Produktblatt, Angebot, TOMs, AVV)</label>
+                        <input type="file" id="initial_vendor_document" name="initial_vendor_document" class="form-control">
+                    </div>
                 </div>
             </div>
 
+            <!-- Wizard Navigation Buttons -->
             <div class="d-flex justify-content-between align-items-center mt-4 pt-3" style="border-top:1px solid var(--border-color,#e2e8f0);">
-                <a href="/app-procurement" class="btn btn-outline">Abbrechen</a>
-                <button type="submit" class="btn btn-primary">
-                    <?= svg_icon('check') ?> Beschaffungsantrag einreichen &amp; Fachbereichs-Gates starten
-                </button>
+                <div>
+                    <a href="/app-procurement" class="btn btn-outline btn-sm">Abbrechen</a>
+                    <button type="button" class="btn btn-outline btn-sm ml-2" id="btn-wizard-prev" style="display:none;">
+                        &larr; Zurück
+                    </button>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="action" value="draft" class="btn btn-outline btn-sm" id="btn-save-draft" formnovalidate>
+                        💾 Als Entwurf speichern
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-wizard-next">
+                        Weiter &rarr;
+                    </button>
+                    <button type="submit" name="action" value="submit" class="btn btn-success btn-sm" id="btn-wizard-submit" style="display:none;">
+                        <?= svg_icon('check') ?> Verbindlich einreichen
+                    </button>
+                </div>
             </div>
         </form>
     </div>
@@ -307,6 +539,16 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
     document.getElementById('procurement-create-form').addEventListener('change', updateConditionalFields);
     updateConditionalFields();
 
+    // Toggle KI-Assistent Accordion
+    window.toggleAiIntakeBox = function () {
+        var body = document.getElementById('ai-intake-collapse-body');
+        var ind = document.getElementById('ai-intake-toggle-indicator');
+        if (!body || !ind) return;
+        var isHidden = body.style.display === 'none' || body.style.display === '';
+        body.style.display = isHidden ? 'block' : 'none';
+        ind.textContent = isHidden ? 'Einklappen ▲' : 'Ausklappen ▼';
+    };
+
     // KI-Vorbefüllung für Erstantrag
     var btnAi = document.getElementById('btn_ai_prefill_intake');
     var fileAi = document.getElementById('ai_intake_doc_input');
@@ -366,5 +608,174 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
             });
         });
     }
+
+    // Wizard Stepper Logik
+    var currentStep = 1;
+    var totalSteps = 4;
+    var btnPrev = document.getElementById('btn-wizard-prev');
+    var btnNext = document.getElementById('btn-wizard-next');
+    var btnSubmit = document.getElementById('btn-wizard-submit');
+    var btnDraft = document.getElementById('btn-save-draft');
+    var aiBox = document.getElementById('step-1-ai-box');
+
+    function renderSummary() {
+        var summaryBox = document.getElementById('wizard-summary-content');
+        if (!summaryBox) return;
+
+        var appName = (document.getElementById('application_name') || {}).value || '–';
+        var vendor = (document.getElementById('vendor_name') || {}).value || '–';
+        var title = (document.getElementById('title') || {}).value || '–';
+        var deploySelect = document.getElementById('deployment_model');
+        var deployText = deploySelect ? deploySelect.options[deploySelect.selectedIndex].text : '–';
+        var usersCount = (document.getElementById('estimated_users_count') || {}).value || 'k. A.';
+        var costCenter = (document.getElementById('cost_center') || {}).value || 'k. A.';
+        var oneTime = (document.getElementById('estimated_one_time_cost') || {}).value || '0.00';
+        var annual = (document.getElementById('estimated_annual_cost') || {}).value || '0.00';
+
+        var scSelect = document.getElementById('service_center_id');
+        var scText = (scSelect && scSelect.selectedIndex >= 0) ? scSelect.options[scSelect.selectedIndex].text : '–';
+        var ciSelect = document.getElementById('target_ci_type');
+        var ciText = (ciSelect && ciSelect.selectedIndex >= 0) ? ciSelect.options[ciSelect.selectedIndex].text : '–';
+        var boSelect = document.getElementById('business_owner');
+        var boText = (boSelect && boSelect.selectedIndex >= 0) ? boSelect.options[boSelect.selectedIndex].text : '–';
+        var toSelect = document.getElementById('technical_owner');
+        var toText = (toSelect && toSelect.selectedIndex >= 0) ? toSelect.options[toSelect.selectedIndex].text : '–';
+
+        var html = '<div>' +
+            '<div class="mb-1"><strong>Anwendung:</strong> ' + appName + '</div>' +
+            '<div class="mb-1"><strong>Hersteller:</strong> ' + vendor + '</div>' +
+            '<div class="mb-1"><strong>Vorhaben:</strong> ' + title + '</div>' +
+            '<div class="mb-1"><strong>Betriebsmodell:</strong> ' + deployText + '</div>' +
+            '<div class="mb-1"><strong>CMDB-Zieltyp:</strong> ' + ciText + '</div>' +
+            '<div class="mb-1"><strong>Federf. Service-Center:</strong> ' + scText + '</div>' +
+            '</div>' +
+            '<div>' +
+            '<div class="mb-1"><strong>Fachverantwortung:</strong> ' + boText + '</div>' +
+            '<div class="mb-1"><strong>Techn. Betreuung:</strong> ' + toText + '</div>' +
+            '<div class="mb-1"><strong>Nutzer / Kostenstelle:</strong> ' + usersCount + ' Nutzer &middot; ' + costCenter + '</div>' +
+            '<div class="mb-1"><strong>Kosten:</strong> ' + oneTime + ' € einmalig &middot; ' + annual + ' € p. a.</div>' +
+            '</div>';
+
+        var intakeItems = [];
+        document.querySelectorAll('.intake-dynamic-group').forEach(function (grp) {
+            if (grp.offsetParent === null) return;
+            var lbl = grp.querySelector('label');
+            var input = grp.querySelector('input, select, textarea');
+            if (lbl && input && input.value) {
+                var lText = lbl.textContent.replace('*', '').trim();
+                var vText = input.tagName.toLowerCase() === 'select' && input.selectedIndex >= 0
+                    ? input.options[input.selectedIndex].text
+                    : input.value;
+                intakeItems.push('<div class="mb-1"><strong>' + lText + ':</strong> ' + vText + '</div>');
+            }
+        });
+        if (intakeItems.length > 0) {
+            html += '<div style="grid-column: 1 / -1; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-color, #cbd5e1);">' +
+                '<div class="font-weight-bold mb-2 text-primary">Erfasste Fach- &amp; Compliance-Angaben (Intake):</div>' +
+                '<div class="grid-two-col">' + intakeItems.join('') + '</div>' +
+                '</div>';
+        }
+
+        summaryBox.innerHTML = html;
+    }
+
+    function validateCurrentPane(step) {
+        var pane = document.getElementById('wizard-pane-' + step);
+        if (!pane) return true;
+        var inputs = pane.querySelectorAll('input, select, textarea');
+        for (var i = 0; i < inputs.length; i++) {
+            var el = inputs[i];
+            // Ignoriere unsichtbare Felder
+            if (el.offsetParent === null) continue;
+            if (!el.checkValidity()) {
+                el.reportValidity();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function setStep(step) {
+        currentStep = step;
+
+        for (var i = 1; i <= totalSteps; i++) {
+            var p = document.getElementById('wizard-pane-' + i);
+            if (p) p.style.display = (i === currentStep) ? '' : 'none';
+        }
+
+        if (aiBox) {
+            aiBox.style.display = (currentStep === 1) ? '' : 'none';
+        }
+
+        document.querySelectorAll('.wizard-step-btn').forEach(function (btn) {
+            var s = parseInt(btn.getAttribute('data-step'), 10);
+            if (s === currentStep) {
+                btn.style.borderBottomColor = 'var(--primary, #2563eb)';
+                btn.style.fontWeight = '600';
+                btn.classList.remove('text-muted');
+                btn.classList.add('active');
+            } else {
+                btn.style.borderBottomColor = s < currentStep ? '#10b981' : '#e2e8f0';
+                btn.style.fontWeight = 'normal';
+                btn.classList.remove('active');
+                if (s < currentStep) {
+                    btn.classList.remove('text-muted');
+                } else {
+                    btn.classList.add('text-muted');
+                }
+            }
+        });
+
+        if (btnPrev) btnPrev.style.display = (currentStep > 1) ? '' : 'none';
+        if (btnNext) btnNext.style.display = (currentStep < totalSteps) ? '' : 'none';
+        if (btnSubmit) btnSubmit.style.display = (currentStep === totalSteps) ? '' : 'none';
+
+        if (currentStep === totalSteps) {
+            renderSummary();
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    if (btnNext) {
+        btnNext.addEventListener('click', function () {
+            if (validateCurrentPane(currentStep)) {
+                setStep(currentStep + 1);
+            }
+        });
+    }
+
+    if (btnPrev) {
+        btnPrev.addEventListener('click', function () {
+            setStep(currentStep - 1);
+        });
+    }
+
+    document.querySelectorAll('.wizard-step-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var targetStep = parseInt(btn.getAttribute('data-step'), 10);
+            if (targetStep < currentStep) {
+                setStep(targetStep);
+            } else if (targetStep > currentStep) {
+                if (validateCurrentPane(currentStep)) {
+                    setStep(targetStep);
+                }
+            }
+        });
+    });
+
+    if (btnDraft) {
+        btnDraft.addEventListener('click', function () {
+            // Beim Speichern als Entwurf werden nicht ausgefüllte Pflichtfelder toleriert
+            var form = document.getElementById('procurement-create-form');
+            if (form) {
+                form.querySelectorAll('[required]').forEach(function (reqEl) {
+                    reqEl.removeAttribute('required');
+                });
+            }
+        });
+    }
+
+    setStep(1);
 })();
 </script>

@@ -17,20 +17,25 @@ use App\DTOs\Procurement\ReopenGateDto;
 use App\DTOs\Procurement\RequestClarificationDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
 use App\DTOs\Procurement\SubmitGateVoteDto;
+use App\DTOs\Procurement\UpdateProcurementRequestDto;
 use App\DTOs\Procurement\UploadProcurementAttachmentDto;
 use App\Enums\ApplicationDeploymentModel;
 use App\Enums\ProcurementDocumentCategory;
 use App\Enums\ProcurementGateStatus;
 use App\Enums\ProcurementStatus;
+use App\Enums\SystemModule;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\AppProcurementRepository;
+use App\Repositories\IrmRepository;
+use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use App\Services\AppProcurementAiAssistantService;
 use App\Services\AppProcurementBlueprintService;
 use App\Services\AppProcurementPdfService;
 use App\Services\AppProcurementService;
+use App\Services\ModuleManagementService;
 use PDO;
 use Throwable;
 
@@ -43,6 +48,9 @@ final readonly class AppProcurementController
     private AppProcurementRepository $procurementRepository;
     private UserRepository $userRepository;
     private ServiceCenterRepository $serviceCenterRepository;
+    private IrmRepository $irmRepository;
+    private RoleRepository $roleRepository;
+    private ModuleManagementService $moduleManagementService;
 
     public function __construct(
         ?AppProcurementService $procurementService = null,
@@ -52,6 +60,9 @@ final readonly class AppProcurementController
         ?AppProcurementRepository $procurementRepository = null,
         ?UserRepository $userRepository = null,
         ?ServiceCenterRepository $serviceCenterRepository = null,
+        ?IrmRepository $irmRepository = null,
+        ?RoleRepository $roleRepository = null,
+        ?ModuleManagementService $moduleManagementService = null,
     ) {
         $pdo = null;
         try {
@@ -67,6 +78,9 @@ final readonly class AppProcurementController
         $this->procurementRepository   = $procurementRepository ?? new AppProcurementRepository($pdo);
         $this->userRepository          = $userRepository ?? new UserRepository($pdo);
         $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
+        $this->irmRepository           = $irmRepository ?? new IrmRepository($pdo);
+        $this->roleRepository          = $roleRepository ?? new RoleRepository($pdo);
+        $this->moduleManagementService = $moduleManagementService ?? new ModuleManagementService($pdo);
     }
 
     public function index(Request $request): void
@@ -82,13 +96,35 @@ final readonly class AppProcurementController
             || Session::hasPermission('procurement.manage')
             || Session::hasPermission('procurement.gate.decide');
 
+        $userSCs = $this->serviceCenterRepository->findCentersForUser($userId);
+        $userServiceCenterIds = array_map(static fn($sc) => (int) $sc->id, $userSCs);
+
+        $userPositions = $this->irmRepository->findUserPositions($userId, true);
+        $userPositionIds = array_map(static fn($up) => (int) $up->positionId, $userPositions);
+
+        $pendingCriteria = [
+            'user_id'            => $userId,
+            'role_slug'          => $roleSlug,
+            'service_center_ids' => $userServiceCenterIds,
+            'position_ids'       => $userPositionIds,
+        ];
+        $pendingCount = $this->procurementService->countPendingForUser($pendingCriteria);
+
         $statusFilter = $statusRaw !== '' ? ProcurementStatus::tryFrom($statusRaw) : null;
-        $requesterFilter = (!$canViewAll || $tab === 'mine') ? $userId : null;
+        $requesterFilter = null;
+        $pendingForUser = null;
+
+        if ($tab === 'pending') {
+            $pendingForUser = $pendingCriteria;
+        } elseif (!$canViewAll || $tab === 'mine') {
+            $requesterFilter = $userId;
+        }
 
         $requests = $this->procurementService->getAllRequests(
             $statusFilter,
             $search !== '' ? $search : null,
-            $requesterFilter
+            $requesterFilter,
+            $pendingForUser
         );
 
         View::render('procurement/index', [
@@ -97,6 +133,7 @@ final readonly class AppProcurementController
             'selectedStatus'   => $statusRaw,
             'searchQuery'      => $search,
             'activeTab'        => $tab,
+            'pendingCount'     => $pendingCount,
             'statuses'         => ProcurementStatus::cases(),
             'canViewAll'       => $canViewAll,
             'canManageBlueprints' => $roleSlug === 'admin' || Session::hasPermission('procurement.blueprint.manage'),
@@ -107,8 +144,18 @@ final readonly class AppProcurementController
     {
         $blueprints = $this->blueprintService->getAllBlueprints(true);
         $selectedBlueprintId = (int) $request->input('blueprint_id', 0);
-        $activeBlueprint = null;
+        $changeSelection = $request->input('change_blueprint') === '1';
 
+        // Requirement 1: Blueprint-Auswahl als eigener Vorgelagerter Screen, falls mehrere Blueprints und noch keiner gewählt
+        if ($selectedBlueprintId <= 0 && count($blueprints) > 1 && !$changeSelection) {
+            View::render('procurement/select_blueprint', [
+                'pageTitle'  => 'Prozess-Blueprint auswählen – ServiceAnker',
+                'blueprints' => $blueprints,
+            ]);
+            return;
+        }
+
+        $activeBlueprint = null;
         if ($selectedBlueprintId > 0) {
             foreach ($blueprints as $bp) {
                 if ($bp->id === $selectedBlueprintId) {
@@ -121,6 +168,9 @@ final readonly class AppProcurementController
             $activeBlueprint = $blueprints[0];
         }
 
+        $isIrmEnabled = $this->moduleManagementService->isEnabled(SystemModule::IRM);
+        $positions = $isIrmEnabled ? $this->irmRepository->findAllPositions(true) : [];
+        $roles = $this->roleRepository->findAll();
         $users = $this->userRepository->findAllActive();
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
         $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($activeBlueprint?->defaultServiceCenterId);
@@ -130,15 +180,20 @@ final readonly class AppProcurementController
             'blueprints'         => $blueprints,
             'activeBlueprint'    => $activeBlueprint,
             'deploymentModels'   => ApplicationDeploymentModel::cases(),
+            'ciTypes'            => \App\Enums\CiType::cases(),
             'documentCategories' => ProcurementDocumentCategory::cases(),
             'users'              => $users,
             'serviceCenters'     => $serviceCenters,
+            'positions'          => $positions,
+            'roles'              => $roles,
+            'isIrmEnabled'       => $isIrmEnabled,
             'aiAvailable'        => $aiAvailable,
         ]);
     }
 
     public function store(Request $request): void
     {
+        $blueprintId = 0;
         try {
             $blueprintId  = (int) $request->input('blueprint_id', 0);
             $appName      = trim((string) $request->input('application_name', ''));
@@ -146,8 +201,7 @@ final readonly class AppProcurementController
             $version      = trim((string) $request->input('target_version', '')) ?: null;
             $title        = trim((string) $request->input('title', ''));
             $deployStr    = (string) $request->input('deployment_model', 'saas');
-            $bOwnerId     = (int) $request->input('business_owner_user_id', 0);
-            $tOwnerId     = (int) $request->input('technical_owner_user_id', 0);
+            $rawCiType    = trim((string) $request->input('target_ci_type', ''));
             $scId         = (int) $request->input('service_center_id', 0);
             $costCenter   = trim((string) $request->input('cost_center', '')) ?: null;
             $usersCountStr= trim((string) $request->input('estimated_users_count', ''));
@@ -155,12 +209,54 @@ final readonly class AppProcurementController
             $annualStr    = trim((string) $request->input('estimated_annual_cost', ''));
 
             $blueprint = $this->blueprintService->getBlueprintById($blueprintId);
+            $targetCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? ($blueprint->defaultCiType ?? ($deployStr === 'saas' ? 'cloud_service' : 'software'));
 
-            // Dynamische Intake-Felder sammeln
+            // Verantwortliche (IRM-Stelle oder System-Rolle) verarbeiten & validieren
+            $rawBo = trim((string) $request->input('business_owner', ''));
+            $rawTo = trim((string) $request->input('technical_owner', ''));
+
+            $action = (string) $request->input('action', 'submit');
+            $submitImmediately = $action !== 'draft' && $request->input('save_as_draft') !== '1';
+
+            if ($submitImmediately) {
+                if ($rawBo === '') {
+                    throw new ValidationException('Bitte wählen Sie einen fachlichen Verantwortlichen (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+                }
+                if ($rawTo === '') {
+                    throw new ValidationException('Bitte wählen Sie einen technischen Betreuer (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                }
+                if ($scId <= 0) {
+                    throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                }
+
+                foreach ($blueprint->governanceFormSchema as $gf) {
+                    $gKey = (string) ($gf['key'] ?? '');
+                    if (!empty($gf['required']) && !in_array($gKey, ['service_center_id', 'business_owner', 'technical_owner', 'cost_center', 'estimated_users_count', 'estimated_one_time_cost', 'estimated_annual_cost'], true)) {
+                        $cVal = $request->input('intake_' . $gKey, null);
+                        if ($cVal === null || trim((string) $cVal) === '') {
+                            throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                        }
+                    }
+                }
+            }
+
+            $boParts = explode(':', $rawBo, 2);
+            $boType  = count($boParts) === 2 ? $boParts[0] : 'role';
+            $boValue = count($boParts) === 2 ? $boParts[1] : $rawBo;
+
+            $toParts = explode(':', $rawTo, 2);
+            $toType  = count($toParts) === 2 ? $toParts[0] : 'role';
+            $toValue = count($toParts) === 2 ? $toParts[1] : $rawTo;
+
+            $bOwnerUserId = $boType === 'user' ? (int) $boValue : null;
+            $tOwnerUserId = $toType === 'user' ? (int) $toValue : null;
+
+            // Dynamische Governance-Zusatzfelder & Intake-Felder sammeln
             $intakeData = [];
-            foreach ($blueprint->intakeFormSchema as $field) {
+            $allFieldSchemas = array_merge($blueprint->governanceFormSchema, $blueprint->intakeFormSchema);
+            foreach ($allFieldSchemas as $field) {
                 $fKey = (string) ($field['key'] ?? '');
-                if ($fKey !== '') {
+                if ($fKey !== '' && !in_array($fKey, ['service_center_id', 'business_owner', 'technical_owner', 'cost_center', 'estimated_users_count', 'estimated_one_time_cost', 'estimated_annual_cost'], true)) {
                     $val = $request->input('intake_' . $fKey, null);
                     if ($val !== null && $val !== '') {
                         $intakeData[$fKey] = $val;
@@ -169,6 +265,7 @@ final readonly class AppProcurementController
             }
 
             $actorId = (int) Session::get('user_id', 1);
+
             $dto = new CreateProcurementRequestDto(
                 blueprintId:          $blueprint->id,
                 title:                $title,
@@ -177,8 +274,8 @@ final readonly class AppProcurementController
                 targetVersion:        $version,
                 deploymentModel:      ApplicationDeploymentModel::tryFrom($deployStr) ?? ApplicationDeploymentModel::SAAS,
                 requesterUserId:      $actorId,
-                businessOwnerUserId:  $bOwnerId > 0 ? $bOwnerId : null,
-                technicalOwnerUserId: $tOwnerId > 0 ? $tOwnerId : null,
+                businessOwnerUserId:  $bOwnerUserId,
+                technicalOwnerUserId: $tOwnerUserId,
                 serviceCenterId:      $scId > 0 ? $scId : $blueprint->defaultServiceCenterId,
                 costCenter:           $costCenter,
                 estimatedUsersCount:  $usersCountStr !== '' ? (int) $usersCountStr : null,
@@ -186,7 +283,12 @@ final readonly class AppProcurementController
                 estimatedAnnualCost:  $annualStr !== '' ? (float) str_replace(',', '.', $annualStr) : null,
                 currency:             'EUR',
                 intakeData:           $intakeData,
-                submitImmediately:    true,
+                submitImmediately:    $submitImmediately,
+                businessOwnerType:    $boType,
+                businessOwnerValue:   $boValue,
+                technicalOwnerType:   $toType,
+                technicalOwnerValue:  $toValue,
+                targetCiType:         $targetCiType,
             );
 
             $created = $this->procurementService->createRequest($dto, $request->ip(), $request->userAgent());
@@ -212,14 +314,163 @@ final readonly class AppProcurementController
                 );
             }
 
-            Session::flash('success', "Beschaffungsverfahren {$created->requestNumber} wurde erfolgreich gestartet.");
+            $flashMsg = $submitImmediately
+                ? "Beschaffungsverfahren {$created->requestNumber} wurde gestartet und zur Service-Center-Triage übergeben."
+                : "Entwurf {$created->requestNumber} ({$created->applicationName}) wurde erfolgreich gespeichert.";
+            Session::flash('success', $flashMsg);
             Response::redirect('/app-procurement/' . $created->id);
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/app-procurement/create');
+            Response::redirect('/app-procurement/create' . ($blueprintId > 0 ? '?blueprint_id=' . $blueprintId : ''));
         } catch (Throwable $e) {
             Session::flash('error', 'Fehler beim Anlegen der Beschaffungsakte: ' . $e->getMessage());
             Response::redirect('/app-procurement/create');
+        }
+    }
+
+    public function edit(Request $request, string $id): void
+    {
+        try {
+            $proc = $this->procurementService->getRequestById((int) $id);
+            if ($proc->status !== ProcurementStatus::DRAFT) {
+                Session::flash('error', 'Bereits eingereichte Anträge können nicht mehr über den Entwurfs-Assistenten bearbeitet werden.');
+                Response::redirect('/app-procurement/' . $proc->id);
+                return;
+            }
+
+            $blueprint = $this->blueprintService->getBlueprintById($proc->blueprintId);
+            $blueprints = $this->blueprintService->getAllBlueprints(true);
+
+            $isIrmEnabled = $this->moduleManagementService->isEnabled(SystemModule::IRM);
+            $positions = $isIrmEnabled ? $this->irmRepository->findAllPositions(true) : [];
+            $roles = $this->roleRepository->findAll();
+            $users = $this->userRepository->findAllActive();
+            $serviceCenters = $this->serviceCenterRepository->findAllActive();
+            $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
+
+            View::render('procurement/edit', [
+                'pageTitle'          => 'Entwurf bearbeiten: ' . $proc->requestNumber . ' – ServiceAnker',
+                'procurement'        => $proc,
+                'activeBlueprint'    => $blueprint,
+                'blueprints'         => $blueprints,
+                'deploymentModels'   => ApplicationDeploymentModel::cases(),
+                'ciTypes'            => \App\Enums\CiType::cases(),
+                'documentCategories' => ProcurementDocumentCategory::cases(),
+                'users'              => $users,
+                'serviceCenters'     => $serviceCenters,
+                'positions'          => $positions,
+                'roles'              => $roles,
+                'isIrmEnabled'       => $isIrmEnabled,
+                'aiAvailable'        => $aiAvailable,
+            ]);
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app-procurement');
+        }
+    }
+
+    public function update(Request $request, string $id): void
+    {
+        try {
+            $procId       = (int) $id;
+            $appName      = trim((string) $request->input('application_name', ''));
+            $vendorName   = trim((string) $request->input('vendor_name', ''));
+            $version      = trim((string) $request->input('target_version', '')) ?: null;
+            $title        = trim((string) $request->input('title', ''));
+            $deployStr    = (string) $request->input('deployment_model', 'saas');
+            $rawCiType    = trim((string) $request->input('target_ci_type', ''));
+            $scId         = (int) $request->input('service_center_id', 0);
+            $costCenter   = trim((string) $request->input('cost_center', '')) ?: null;
+            $usersCountStr= trim((string) $request->input('estimated_users_count', ''));
+            $oneTimeStr   = trim((string) $request->input('estimated_one_time_cost', ''));
+            $annualStr    = trim((string) $request->input('estimated_annual_cost', ''));
+
+            $proc = $this->procurementService->getRequestById($procId);
+            $blueprint = $this->blueprintService->getBlueprintById($proc->blueprintId);
+            $targetCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? ($proc->targetCiType ?? $blueprint->defaultCiType ?? 'software');
+
+            $rawBo = trim((string) $request->input('business_owner', ''));
+            $rawTo = trim((string) $request->input('technical_owner', ''));
+
+            $action = (string) $request->input('action', 'draft');
+            $submitImmediately = $action === 'submit';
+
+            if ($submitImmediately) {
+                if ($rawBo === '') {
+                    throw new ValidationException('Bitte wählen Sie einen fachlichen Verantwortlichen (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+                }
+                if ($rawTo === '') {
+                    throw new ValidationException('Bitte wählen Sie einen technischen Betreuer (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                }
+                if ($scId <= 0) {
+                    throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                }
+            }
+
+            $boParts = explode(':', $rawBo, 2);
+            $boType  = count($boParts) === 2 ? $boParts[0] : ($rawBo !== '' ? 'role' : $proc->businessOwnerType);
+            $boValue = count($boParts) === 2 ? $boParts[1] : ($rawBo !== '' ? $rawBo : $proc->businessOwnerValue);
+
+            $toParts = explode(':', $rawTo, 2);
+            $toType  = count($toParts) === 2 ? $toParts[0] : ($rawTo !== '' ? 'role' : $proc->technicalOwnerType);
+            $toValue = count($toParts) === 2 ? $toParts[1] : ($rawTo !== '' ? $rawTo : $proc->technicalOwnerValue);
+
+            $bOwnerUserId = $boType === 'user' ? (int) $boValue : null;
+            $tOwnerUserId = $toType === 'user' ? (int) $toValue : null;
+
+            // Dynamische Governance-Zusatzfelder & Intake-Felder sammeln
+            $intakeData = $proc->intakeData;
+            $allFieldSchemas = array_merge($blueprint->governanceFormSchema, $blueprint->intakeFormSchema);
+            foreach ($allFieldSchemas as $field) {
+                $fKey = (string) ($field['key'] ?? '');
+                if ($fKey !== '' && !in_array($fKey, ['service_center_id', 'business_owner', 'technical_owner', 'cost_center', 'estimated_users_count', 'estimated_one_time_cost', 'estimated_annual_cost'], true)) {
+                    $val = $request->input('intake_' . $fKey, null);
+                    if ($val !== null) {
+                        $intakeData[$fKey] = $val;
+                    }
+                }
+            }
+
+            $actorId = (int) Session::get('user_id', 1);
+
+            $dto = new UpdateProcurementRequestDto(
+                id:                   $procId,
+                title:                $title !== '' ? $title : $proc->title,
+                applicationName:      $appName !== '' ? $appName : $proc->applicationName,
+                vendorName:           $vendorName !== '' ? $vendorName : $proc->vendorName,
+                targetVersion:        $version,
+                deploymentModel:      ApplicationDeploymentModel::tryFrom($deployStr) ?? $proc->deploymentModel,
+                actorUserId:          $actorId,
+                businessOwnerUserId:  $bOwnerUserId,
+                technicalOwnerUserId: $tOwnerUserId,
+                serviceCenterId:      $scId > 0 ? $scId : $proc->serviceCenterId,
+                costCenter:           $costCenter,
+                estimatedUsersCount:  $usersCountStr !== '' ? (int) $usersCountStr : null,
+                estimatedOneTimeCost: $oneTimeStr !== '' ? (float) str_replace(',', '.', $oneTimeStr) : null,
+                estimatedAnnualCost:  $annualStr !== '' ? (float) str_replace(',', '.', $annualStr) : null,
+                currency:             'EUR',
+                intakeData:           $intakeData,
+                submitImmediately:    $submitImmediately,
+                businessOwnerType:    $boType,
+                businessOwnerValue:   $boValue,
+                technicalOwnerType:   $toType,
+                technicalOwnerValue:  $toValue,
+                targetCiType:         $targetCiType,
+            );
+
+            $updated = $this->procurementService->updateDraft($dto, $request->ip(), $request->userAgent());
+
+            $flashMsg = $submitImmediately
+                ? "Beschaffungsverfahren {$updated->requestNumber} wurde verbindlich eingereicht und zur Service-Center-Triage übergeben."
+                : "Entwurf {$updated->requestNumber} wurde erfolgreich aktualisiert.";
+            Session::flash('success', $flashMsg);
+            Response::redirect('/app-procurement/' . $updated->id);
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app-procurement/' . $id . '/edit');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Aktualisieren des Entwurfs: ' . $e->getMessage());
+            Response::redirect('/app-procurement/' . $id . '/edit');
         }
     }
 
@@ -244,15 +495,71 @@ final readonly class AppProcurementController
             $canExportPdf   = $roleSlug === 'admin' || Session::hasPermission('procurement.pdf.export') || $proc->requesterUserId === $currentUserId;
             $aiAvailable    = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
 
+            $userSCs = $this->serviceCenterRepository->findCentersForUser($currentUserId);
+            $userServiceCenterIds = array_map(static fn($sc) => (int) $sc->id, $userSCs);
+
+            $userPositions = $this->irmRepository->findUserPositions($currentUserId, true);
+            $userPositionIds = array_map(static fn($up) => (int) $up->positionId, $userPositions);
+
+            $myActiveGates = [];
+            foreach ($gates as $g) {
+                if ($g->isActionable() && !$proc->status->isTerminal() && $proc->status !== ProcurementStatus::DRAFT) {
+                    $matches = false;
+                    if ($g->assigneeType === 'user' && (int) $g->assigneeValue === $currentUserId) {
+                        $matches = true;
+                    } elseif ($g->assigneeType === 'role' && ($g->assigneeValue === $roleSlug || $roleSlug === 'admin')) {
+                        $matches = true;
+                    } elseif ($g->assigneeType === 'service_center' && (in_array((int) $g->assigneeValue, $userServiceCenterIds, true) || $roleSlug === 'admin')) {
+                        $matches = true;
+                    } elseif ($g->assigneeType === 'position' && (in_array((int) $g->assigneeValue, $userPositionIds, true) || $roleSlug === 'admin')) {
+                        $matches = true;
+                    }
+                    if ($matches) {
+                        $myActiveGates[] = $g;
+                    }
+                }
+            }
+
+            $serviceCenters = $this->serviceCenterRepository->findAllActive();
+            $positions = $this->irmRepository->findAllPositions(true);
+            $roles = $this->roleRepository->findAll();
+            $users = $this->userRepository->findAllActive();
+
+            $serviceCenterMap = [];
+            foreach ($this->serviceCenterRepository->findAll() as $sc) {
+                $serviceCenterMap[(int) $sc->id] = $sc->name;
+            }
+            $positionMap = [];
+            foreach ($this->irmRepository->findAllPositions(false) as $pos) {
+                $positionMap[(int) $pos->id] = $pos->name;
+            }
+            $roleMap = [];
+            foreach ($roles as $r) {
+                $roleMap[$r->slug] = $r->name;
+            }
+            $userMap = [];
+            foreach ($this->userRepository->findAll() as $u) {
+                $userMap[(int) $u->id] = $u->fullName();
+            }
+
             View::render('procurement/show', [
                 'pageTitle'          => $proc->requestNumber . ' – ' . $proc->applicationName . ' – ServiceAnker',
                 'procurement'        => $proc,
                 'gates'              => $gates,
+                'myActiveGates'      => $myActiveGates,
                 'comments'           => $comments,
                 'attachments'        => $attachments,
                 'votes'              => $votes,
                 'clarifications'     => $clarifications,
                 'documentCategories' => ProcurementDocumentCategory::cases(),
+                'serviceCenters'     => $serviceCenters,
+                'positions'          => $positions,
+                'roles'              => $roles,
+                'users'              => $users,
+                'serviceCenterMap'   => $serviceCenterMap,
+                'positionMap'        => $positionMap,
+                'roleMap'            => $roleMap,
+                'userMap'            => $userMap,
                 'currentUserId'      => $currentUserId,
                 'roleSlug'           => $roleSlug,
                 'canDecideGates'     => $canDecideGates,
@@ -268,6 +575,39 @@ final readonly class AppProcurementController
             Session::flash('error', $e->getMessage());
             Response::redirect('/app-procurement');
         }
+    }
+
+    public function submitDraft(Request $request, string $id): void
+    {
+        try {
+            $procId = (int) $id;
+            $actorId = (int) Session::get('user_id', 0);
+            $proc = $this->procurementService->getRequestById($procId);
+
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $canSubmit = $roleSlug === 'admin'
+                || $proc->requesterUserId === $actorId
+                || Session::hasPermission('procurement.manage');
+
+            if (!$canSubmit) {
+                throw new ValidationException('Sie sind nicht berechtigt, diesen Entwurf einzureichen.');
+            }
+
+            $submitted = $this->procurementService->submitDraft(
+                $procId,
+                $actorId,
+                $request->ip(),
+                $request->userAgent()
+            );
+
+            Session::flash('success', "Beschaffungsverfahren {$submitted->requestNumber} wurde verbindlich zur Fachprüfung eingereicht.");
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Einreichen des Antrags: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $id);
     }
 
     public function decideGate(Request $request, string $id, string $gateId): void
@@ -573,6 +913,7 @@ final readonly class AppProcurementController
     {
         try {
             $procId = (int) $id;
+            $rawCiType = trim((string) $request->input('cmdb_ci_type', ''));
             $dto = new ExecuteProcurementTransitionDto(
                 procurementId:            $procId,
                 actorUserId:              (int) Session::get('user_id', 1),
@@ -585,6 +926,7 @@ final readonly class AppProcurementController
                 licenseMetric:            (string) $request->input('license_metric', 'named_user'),
                 createRolloutChange:      ((string) $request->input('create_rollout_change', '0')) === '1',
                 transitionNotes:          trim((string) $request->input('transition_notes', '')) ?: null,
+                cmdbCiType:               $rawCiType !== '' ? $rawCiType : null,
             );
 
             $updated = $this->procurementService->executeTransition($dto, $request->ip(), $request->userAgent());
@@ -605,7 +947,31 @@ final readonly class AppProcurementController
             $votes          = $this->procurementService->getVotesForRequest($proc->id);
             $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
 
-            $pdfBytes = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications);
+            $serviceCenterMap = [];
+            foreach ($this->serviceCenterRepository->findAll() as $sc) {
+                $serviceCenterMap[(int) $sc->id] = $sc->name;
+            }
+            $positionMap = [];
+            foreach ($this->irmRepository->findAllPositions(false) as $pos) {
+                $positionMap[(int) $pos->id] = $pos->name;
+            }
+            $roleMap = [];
+            foreach ($this->roleRepository->findAll() as $r) {
+                $roleMap[$r->slug] = $r->name;
+            }
+            $userMap = [];
+            foreach ($this->userRepository->findAll() as $u) {
+                $userMap[(int) $u->id] = $u->fullName();
+            }
+
+            $assigneeLookups = [
+                'service_centers' => $serviceCenterMap,
+                'positions'       => $positionMap,
+                'roles'           => $roleMap,
+                'users'           => $userMap,
+            ];
+
+            $pdfBytes = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications, $assigneeLookups);
             $safeNum  = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
             $filename = "Beschaffungsdossier_{$safeNum}.pdf";
 

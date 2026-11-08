@@ -65,6 +65,25 @@ class AppProcurementGateRepository
         return is_array($row) ? $this->hydrate($row) : null;
     }
 
+    public function findByKey(int $procurementId, string $gateKey): ?AppProcurementGateInstance
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT g.*,
+                    u_dec.first_name AS dec_fn, u_dec.last_name AS dec_ln,
+                    u_dep.first_name AS dep_fn, u_dep.last_name AS dep_ln,
+                    u_reo.first_name AS reo_fn, u_reo.last_name AS reo_ln
+             FROM app_procurement_gate_instances g
+             LEFT JOIN users u_dec ON u_dec.id = g.decided_by_user_id
+             LEFT JOIN users u_dep ON u_dep.id = g.on_behalf_of_user_id
+             LEFT JOIN users u_reo ON u_reo.id = g.reopened_by_user_id
+             WHERE g.procurement_id = :pid AND g.gate_key = :gkey LIMIT 1'
+        );
+        $stmt->execute([':pid' => $procurementId, ':gkey' => $gateKey]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
     /**
      * @param array<string, mixed> $data
      */
@@ -119,7 +138,7 @@ class AppProcurementGateRepository
             $stmt->execute($params);
             return (int) $this->pdo->lastInsertId();
         } catch (\PDOException $e) {
-            if ($e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'required_approvals_count')) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'required_approvals_count')) {
                 (new AppProcurementRepository($this->pdo))->ensureEnterpriseGovernanceSchema();
                 $stmt = $this->pdo->prepare(
                     'INSERT INTO app_procurement_gate_instances
@@ -208,6 +227,23 @@ class AppProcurementGateRepository
         ]);
     }
 
+    public function updateAssignee(int $id, string $assigneeType, string $assigneeValue, string $updatedAt): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE app_procurement_gate_instances
+             SET assignee_type = :atype,
+                 assignee_value = :avalue,
+                 updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':id'         => $id,
+            ':atype'      => $assigneeType,
+            ':avalue'     => $assigneeValue,
+            ':updated_at' => $updatedAt,
+        ]);
+    }
+
     public function updateApprovalsCount(int $id, int $count, string $updatedAt, ?ProcurementGateStatus $status = null): void
     {
         $sql = 'UPDATE app_procurement_gate_instances
@@ -292,7 +328,7 @@ class AppProcurementGateRepository
             $stmt->execute($params);
             return (int) $this->pdo->lastInsertId();
         } catch (\PDOException $e) {
-            if ($e->getCode() === '42S02' || str_contains($e->getMessage(), 'app_procurement_gate_votes') || $e->getCode() === '42S22') {
+            if ((string) $e->getCode() === '42S02' || str_contains($e->getMessage(), 'app_procurement_gate_votes') || (string) $e->getCode() === '42S22') {
                 (new AppProcurementRepository($this->pdo))->ensureEnterpriseGovernanceSchema();
                 $stmt = $this->pdo->prepare(
                     'INSERT INTO app_procurement_gate_votes
@@ -413,7 +449,7 @@ class AppProcurementGateRepository
             $stmt->execute($params);
             return (int) $this->pdo->lastInsertId();
         } catch (\PDOException $e) {
-            if ($e->getCode() === '42S02' || str_contains($e->getMessage(), 'app_procurement_clarifications') || $e->getCode() === '42S22') {
+            if ((string) $e->getCode() === '42S02' || str_contains($e->getMessage(), 'app_procurement_clarifications') || (string) $e->getCode() === '42S22') {
                 (new AppProcurementRepository($this->pdo))->ensureEnterpriseGovernanceSchema();
                 $stmt = $this->pdo->prepare(
                     'INSERT INTO app_procurement_clarifications

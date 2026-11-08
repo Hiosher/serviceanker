@@ -309,6 +309,9 @@ ServiceAnker unterstützt **MySQL**, **PostgreSQL** und **Microsoft SQL Server**
 | `052_external_cmdb_connectors_and_sync_queue.sql` | Bidirektionaler externer CMDB-Connector & i-doit-Integration (Federated ITAM/SACM) – Tabellen `cmdb_external_connectors`, `cmdb_sync_queue` und `cmdb_sync_conflicts`, Erweiterung von `configuration_items` um `external_source`, `external_id`, `sync_status` etc. sowie RBAC-Rechte `cmdb.external.manage`, `cmdb.external.sync`, `cmdb.external.resolve_conflicts` (F-045) |
 | `053_create_application_procurement_and_onboarding.sql` | Anwendungsbeschaffung & Software-Onboarding – Tabellen `app_procurement_blueprints`, `app_procurement_requests`, `app_procurement_gate_instances`, `app_procurement_comments`, `app_procurement_attachments`, System-Einstellung `module.app_procurement.enabled`, KI-Task-Profil `procurement_doc_analysis`, Standard-Blueprints (SaaS & On-Premise) sowie RBAC-Rechte `procurement.*` (F-046) |
 | `054_update_application_procurement_enterprise_governance.sql` | Enterprise Governance für Anwendungsbeschaffung – Spalten für Quorum/Vier-Augen-Prinzip (`required_approvals_count`, `approvals_received_count`), Reopening, Ad-hoc Gates, Netto-SLA & Klärungsschleifen (`completion_recipients_json`, `sla_profile_id`, `sla_paused_at`, `total_sla_pause_minutes`), Tabellen `app_procurement_gate_votes` und `app_procurement_clarifications` sowie RBAC-Rechte `procurement.gate.reopen`, `procurement.gate.adhoc`, `procurement.clarification.request` (F-046) |
+| `055_add_procurement_ownership_and_triage_support.sql` | Ergänzung der Beschaffungsanträge (`app_procurement_requests`) um typisierte fachliche und technische Verantwortliche (`business_owner_type`, `business_owner_value`, `technical_owner_type`, `technical_owner_value` mit Vorrang für IRM-Stellen vor Rollen) sowie Unterstützung der Phase 0 Triage (Service-Center-Vorprüfung und Rollen-Zustimmung vor Prozessstart) und persistente Entwurfs-Wiederaufnahme (`UpdateProcurementRequestDto`) (F-046) |
+| `056_add_target_ci_type_to_procurement.sql` | CMDB-Gerätetyp-Zuordnung für Anwendungsbeschaffung – Ergänzung von `default_ci_type` in `app_procurement_blueprints` und `target_ci_type` in `app_procurement_requests` zur flexiblen Bestimmung des Ziel-Gerätetyps (`CiType`) bei der 1-Klick Go-Live Transition (F-046) |
+| `057_add_governance_form_schema_to_blueprints.sql` | Formular-Baukasten für Schritt 2 (Verantwortlichkeiten, Mengengerüst & Budget) – Ergänzung von `governance_form_schema_json` in `app_procurement_blueprints` zur visuellen Anpassung der Standard-Governance-Felder sowie frei definierbarer Zusatzfelder im Antragsassistenten (F-046) |
 
 ---
 
@@ -434,6 +437,25 @@ Das Modul für Vertragsmanagement und Lizenz-Compliance (`App\Services\ContractS
 * **Software-Lizenz-Compliance (`software_licenses`, `license_assignments`):** Verwaltung von Softwarepools nach Lizenzmodellen (`named_user`, `device`, `per_core`, `site_enterprise`). Der Soll-Ist-Abgleich (`calculateComplianceQuotient()`, `getComplianceOverview()`) berechnet den Auslastungsquotienten, visualisiert Kennzahlen im SAM-Dashboard und schlägt bei Unterlizenzierung (`assigned > total_quantity`) Alarm.
 * **DIN 66399 Entsorgungsnachweis (`asset_disposals`):** Bei der Ausmusterung von Endgeräten und Datenträgern wird der CI-Status irreversibel auf `decommissioned` gesetzt und ein amtliches Vernichtungszertifikat mit Sicherheitsstufe (z. B. `H-5`), Fachbetrieb und Datum revisionssicher im Audit-Trail hinterlegt.
 * **Modul-Governance:** Optionales Modul (`SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT`), steuerbar über das Vier-Augen-Prinzip (`module.contract_and_license_management.enabled`) und `.env` (`MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED`).
+
+### 6.15 Anwendungsbeschaffung & Software-Onboarding (F-046)
+Das Modul für Anwendungsbeschaffung und Software-Onboarding (`App\Services\AppProcurementService`, `App\Services\AppProcurementBlueprintService`, `App\Services\AppProcurementAiAssistantService`, `App\Services\AppProcurementPdfService`, `App\Controllers\AppProcurementController`, `App\Controllers\Admin\AppProcurementBlueprintAdminController`) digitalisiert den unternehmensweiten Freigabeprozess von Softwarelösungen (SaaS, On-Premise, Cloud-PaaS):
+* **Prozess-Blueprints & DAG-Orchestrierung:** Versionierbare Beschaffungs-Blueprints (`app_procurement_blueprints`) mit phasenweiser Gliederung und gerichteten azyklischen Gate-Abhängigkeiten (DAG). Prüf-Gates können bedingt ausgeführt (`condition`), parallel geschaltet oder mit Quorum/Vier-Augen-Prinzip versehen werden.
+* **Ergonomischer 4-Schritt-Antragsassistent mit Entwurfs-Wiederaufnahme:**
+  * Dedizierter Blueprint-Auswahlbildschirm (`/app-procurement/create`) mit Blueprint-Karten, Phasen- und Gate-Übersichten.
+  * Schritt 1: Stammdaten (mit optionaler, im Standard eingeklappter KI-Dokumentenanalyse) mit automatischer Vorbelegung des im Blueprint hinterlegten federführenden Service-Centers als Pflichtfeld.
+  * Schritt 2: Verantwortlichkeiten, Mengengerüst & Budget. Für Fach- und IT-Verantwortung haben organisatorische Stellen aus dem IRM-Modul (`OrgPosition`) Vorrang vor System-Rollen (`Role`).
+  * Schritt 3: Intake-Fragebogen mit dynamischen Checklistenfeldern.
+  * Schritt 4: Zusammenfassung & Abschluss mit Speichern als Entwurf (`formnovalidate`) oder verbindlicher Einreichung.
+  * Entwürfe können über `/app-procurement/{id}/edit` jederzeit vollständig wiederaufgenommen, ergänzt und zwischengespeichert werden (`UpdateProcurementRequestDto`), ohne dass der Intake-Fragebogen verloren geht.
+* **Phase 0: Triage & Rollen-Zustimmung vor Prozessstart:**
+  Vor Eintritt in die fachlichen Phasen durchläuft jeder Antrag eine verbindliche Phase 0 (`stage_0_triage`):
+  1. *Service-Center Triage & Prozess-Freigabe (`gate_triage_sc`):* Das federführende Service-Center prüft Vollständigkeit und strategische Eignung. Eine Ablehnung beendet das Verfahren (`REJECTED`).
+  2. *Zustimmung Fachverantwortung (`gate_acceptance_business_owner`):* Zugewiesen an die ausgewählte IRM-Stelle oder Fachrolle. Wird erst nach erfolgreicher Service-Center-Triage entsperrt.
+  3. *Zustimmung Technische Betreuung (`gate_acceptance_technical_owner`):* Zugewiesen an die ausgewählte IT-Betriebsstelle oder Rolle. Wird parallel zur Fachverantwortung nach der Triage entsperrt.
+  Erst wenn beide Verantwortlichen die Zuständigkeit verbindlich bestätigt haben, werden die Phase-1-Gates des gewählten Blueprints entsperrt.
+* **KI-Dokumentenanalyse & 1-Klick Transition:** Lokale KI-Extraktion aus Produktblättern und TOMs (`AppProcurementAiAssistantService`) sowie atomare 1-Klick-Überführung nach erfolgreicher Freigabe in CMDB (`CI#`), SAM (`CTR#`, Lizenzpool) und Change Management (`CHG#`) mit kryptografisch gesiegeltem Revisions-PDF (`final_pdf_sha256`).
+* **Modul-Governance:** Vollständig konfigurierbares Modul (`SystemModule::APP_PROCUREMENT`, `module.app_procurement.enabled`, `MODULE_APP_PROCUREMENT_ENABLED`).
 
 ---
 

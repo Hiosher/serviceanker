@@ -273,6 +273,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── SaveProcurementBlueprintDto.php
 │   │   │   ├── SubmitGateDecisionDto.php
 │   │   │   ├── SubmitGateVoteDto.php
+│   │   │   ├── UpdateProcurementRequestDto.php
 │   │   │   └── UploadProcurementAttachmentDto.php
 │   │   ├── QuickLinkCreateDto.php
 │   │   ├── QuickLinkUpdateDto.php
@@ -832,6 +833,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │   ├── 053_create_application_procurement_and_onboarding.sql
 │   │   ├── 054_update_application_procurement_enterprise_governance.sql
+│   │   ├── 055_add_procurement_ownership_and_triage_support.sql
+│   │   ├── 056_add_target_ci_type_to_procurement.sql
+│   │   ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -885,7 +889,10 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
 │   │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │   │   ├── 053_create_application_procurement_and_onboarding.sql
-│   │   │   └── 054_update_application_procurement_enterprise_governance.sql
+│   │   │   ├── 054_update_application_procurement_enterprise_governance.sql
+│   │   │   ├── 055_add_procurement_ownership_and_triage_support.sql
+│   │   │   ├── 056_add_target_ci_type_to_procurement.sql
+│   │   │   └── 057_add_governance_form_schema_to_blueprints.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -939,7 +946,10 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
 │   │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │   │   ├── 053_create_application_procurement_and_onboarding.sql
-│   │   │   └── 054_update_application_procurement_enterprise_governance.sql
+│   │   │   ├── 054_update_application_procurement_enterprise_governance.sql
+│   │   │   ├── 055_add_procurement_ownership_and_triage_support.sql
+│   │   │   ├── 056_add_target_ci_type_to_procurement.sql
+│   │   │   └── 057_add_governance_form_schema_to_blueprints.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -993,7 +1003,10 @@ serviceanker/                       # Repository-Root
 │   │       ├── 051_create_category_management_and_service_center_mapping.sql
 │   │       ├── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │       ├── 053_create_application_procurement_and_onboarding.sql
-│   │       └── 054_update_application_procurement_enterprise_governance.sql
+│   │       ├── 054_update_application_procurement_enterprise_governance.sql
+│   │       ├── 055_add_procurement_ownership_and_triage_support.sql
+│   │       ├── 056_add_target_ci_type_to_procurement.sql
+│   │       └── 057_add_governance_form_schema_to_blueprints.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1105,7 +1118,8 @@ serviceanker/                       # Repository-Root
 ├── storage/                                # Dateispeicher (außerhalb des Document Roots)
 │   ├── .gitkeep
 │   ├── attachments/                        # Sichere Ticket-Dateianhänge (nicht öffentlich)
-│   │   └── .gitkeep
+│   │   ├── .gitkeep
+│   │   └── procurement/
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/
@@ -1335,7 +1349,9 @@ serviceanker/                       # Repository-Root
     │   └── show.php
     ├── procurement/
     │   ├── create.php
+    │   ├── edit.php
     │   ├── index.php
+    │   ├── select_blueprint.php
     │   └── show.php
     ├── profile/
     │   ├── deputies.php

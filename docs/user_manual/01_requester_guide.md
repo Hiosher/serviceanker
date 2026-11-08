@@ -138,6 +138,18 @@ Eine Serviceanfrage liegt vor, wenn du etwas Neues bestellen, erweitern oder anf
 4. Klicke auf **„Anfrage einreichen“**.
 5. *Automatischer Genehmigungsprozess:* Ist für die Leistung eine Freigabe erforderlich (z. B. Budget über 50 €), wird der Antrag automatisch deinem disziplinarischen Vorgesetzten bzw. dem Kostenstellenleiter zur Genehmigung vorgelegt. Du wirst per E-Mail informiert, sobald die Freigabe erfolgt ist.
 
+### 4.1 Neue Software oder Cloud-Lösung beantragen (`AppProcurementController`, `/app-procurement/create`)
+Möchtest du eine komplett neue Anwendung oder SaaS-Lösung einführen, die noch nicht im Standard-Katalog existiert, steht dir unter **Anwendungsbeschaffung → Neue Anwendung beantragen** (`/app-procurement/create`) ein strukturierter Prozess zur Verfügung:
+1. **Blueprint-Auswahl:** Existieren mehrere Beschaffungs-Blueprints, wählst du zunächst den passenden Prozess über visuelle Blueprint-Karten aus. Im Assistenten zeigt ein kompaktes Banner den gewählten Prozess direkt mit Icon und Badge an.
+2. **Stammdaten & optionale KI-Analyse:** Name, Hersteller, Version, Betriebsmodell und CMDB-Zieltyp (Gerätetyp für das spätere Configuration Item) eintragen. Das zuständige federführende Service-Center sowie der CMDB-Zieltyp werden automatisch anhand des gewählten Blueprints vorbelegt. Optional kann die im Standard eingeklappte KI-Dokumentenanalyse ausgeklappt werden, um ein Produktdatenblatt oder Angebot hochzuladen und die Antragsfelder vorbefüllen zu lassen.
+3. **Verantwortlichkeiten & Budget:** Fachverantwortung und technische Betreuung auswählen (sofern das IRM-Modul aktiv ist, haben organisatorische Stellen Vorrang vor System-Rollen; beides sind Pflichtfelder) sowie geplante Nutzerzahl und geschätztes Budget erfassen.
+4. **Fachfragebogen (Intake):** Regulatorische Vorfragen (z. B. DSGVO-Personenbezug, Cloud-Region) gewissenhaft beantworten.
+5. **Zusammenfassung & Unterlagen:** Prüfung aller Angaben.
+   * **Als Entwurf speichern:** Du kannst den Antrag jederzeit ohne Blockade durch Pflichtfelder als Entwurf sichern (`status = draft`).
+   * **Entwurfs-Wiederaufnahme:** Gespeicherte Entwürfe können über die Aktenansicht („✏️ Entwurf bearbeiten & vervollständigen“, `/app-procurement/{id}/edit`) jederzeit mit allen bisherigen Eingaben und dem vollständigen Fragebogen weiterbearbeitet und ergänzt werden.
+   * **Verbindlich einreichen:** Nach vollständigem Ausfüllen reichst du den Antrag verbindlich ein.
+* **Prozess-Tracking & Phase 0 Triage:** In der Beschaffungsakte (`/app-procurement/{id}`) zeigt die **Chevron-Prozessleiste** den aktuellen Status. Bevor die eigentlichen Fachprüfungen starten, durchläuft der Antrag die **Phase 0: Triage & Rollen-Zustimmung**: Das federführende Service-Center erteilt nach Vorprüfung die Prozessfreigabe, und die ausgewählten fachlich und technisch Verantwortlichen stimmen der Verantwortungsübernahme zu. Erst danach schalten die weiteren Fach-Gates frei.
+
 ---
 
 ## 5. Eigene Tickets einsehen & verfolgen

@@ -2,8 +2,11 @@
 /**
  * @var \App\Models\AppProcurementRequest $procurement
  * @var list<\App\Models\AppProcurementGateInstance> $gates
+ * @var list<\App\Models\AppProcurementGateInstance> $myActiveGates
  * @var list<\App\Models\AppProcurementComment> $comments
  * @var list<\App\Models\AppProcurementAttachment> $attachments
+ * @var list<\App\Models\AppProcurementGateVote> $votes
+ * @var list<\App\Models\AppProcurementClarification> $clarifications
  * @var list<\App\Enums\ProcurementDocumentCategory> $documentCategories
  * @var bool $canDecideGates
  * @var bool $canTransition
@@ -11,15 +14,86 @@
  * @var bool $aiAvailable
  */
 
+$votes = $votes ?? [];
+$clarifications = $clarifications ?? [];
+$myActiveGates = $myActiveGates ?? [];
+$serviceCenterMap = $serviceCenterMap ?? [];
+$positionMap = $positionMap ?? [];
+$roleMap = $roleMap ?? [];
+$userMap = $userMap ?? [];
+$serviceCenters = $serviceCenters ?? [];
+$positions = $positions ?? [];
+$users = $users ?? [];
+
 $blueprintSnapshot = $procurement->blueprintSnapshot;
 $intakeSchema = is_array($blueprintSnapshot['intake_form_schema'] ?? null) ? $blueprintSnapshot['intake_form_schema'] : [];
+$govSchema    = is_array($blueprintSnapshot['governance_form_schema'] ?? null) ? $blueprintSnapshot['governance_form_schema'] : [];
+$allFieldSchemas = array_merge($govSchema, $intakeSchema);
 $intakeLabels = [];
-foreach ($intakeSchema as $field) {
+$intakeOptionsMap = [];
+foreach ($allFieldSchemas as $field) {
     $k = (string) ($field['key'] ?? '');
     if ($k !== '') {
         $intakeLabels[$k] = (string) ($field['label'] ?? $k);
+        $optSource = (string) ($field['options_source'] ?? 'custom');
+        if ($optSource === 'irm_positions') {
+            $intakeOptionsMap[$k] = $positionMap;
+        } elseif ($optSource === 'roles') {
+            $intakeOptionsMap[$k] = $roleMap;
+        } elseif ($optSource === 'users') {
+            $intakeOptionsMap[$k] = $userMap;
+        } elseif (isset($field['options']) && is_array($field['options'])) {
+            foreach ($field['options'] as $optKey => $opt) {
+                if (is_array($opt)) {
+                    $oVal = (string) ($opt['value'] ?? $optKey);
+                    $oLbl = (string) ($opt['label'] ?? $oVal);
+                } elseif (is_string($optKey) && !is_numeric($optKey)) {
+                    $oVal = (string) $optKey;
+                    $oLbl = (string) $opt;
+                } else {
+                    $oVal = (string) $opt;
+                    $oLbl = (string) $opt;
+                }
+                $intakeOptionsMap[$k][$oVal] = $oLbl;
+            }
+        }
     }
 }
+
+$gateTitlesByKey = [];
+foreach ($gates as $g) {
+    $gateTitlesByKey[$g->gateKey] = $g->gateTitle;
+}
+
+$resolveAssigneeLabel = static function (\App\Models\AppProcurementGateInstance $gate) use ($roleMap, $serviceCenterMap, $positionMap, $userMap): string {
+    $type = $gate->assigneeType;
+    $val  = $gate->assigneeValue;
+
+    if ($type === 'role') {
+        $rName = $roleMap[$val] ?? \App\Enums\UserRole::tryFrom($val)?->label() ?? $val;
+        return 'Rolle: ' . $rName;
+    }
+    if ($type === 'service_center') {
+        $scName = $serviceCenterMap[(int) $val] ?? null;
+        return 'Service-Center: ' . ($scName ?? ('#' . $val));
+    }
+    if ($type === 'position') {
+        $posName = $positionMap[(int) $val] ?? null;
+        return 'Stelle: ' . ($posName ?? ('#' . $val));
+    }
+    if ($type === 'user') {
+        $uName = $userMap[(int) $val] ?? null;
+        return 'Benutzer: ' . ($uName ?? ('#' . $val));
+    }
+    if ($type === 'business_owner') {
+        return 'Fachverantwortlicher (Business Owner)';
+    }
+    if ($type === 'technical_owner') {
+        return 'Technischer Betreuer (Technical Owner)';
+    }
+
+    return ucfirst($type) . ': ' . $val;
+};
 
 // Gates nach Stage gruppieren
 $gatesByStage = [];
@@ -55,6 +129,78 @@ foreach ($votes ?? [] as $v) {
         <?php endif; ?>
     </div>
 </div>
+
+<?php
+$pipelineStep = match ($procurement->status) {
+    \App\Enums\ProcurementStatus::DRAFT => 1,
+    \App\Enums\ProcurementStatus::SUBMITTED => 2,
+    \App\Enums\ProcurementStatus::IN_REVIEW, \App\Enums\ProcurementStatus::CLARIFICATION_NEEDED => 3,
+    \App\Enums\ProcurementStatus::APPROVED, \App\Enums\ProcurementStatus::APPROVED_WITH_CONDITIONS => 4,
+    \App\Enums\ProcurementStatus::PURCHASING, \App\Enums\ProcurementStatus::ROLLOUT, \App\Enums\ProcurementStatus::COMPLETED => 5,
+    default => 0,
+};
+$isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStatus::REJECTED, \App\Enums\ProcurementStatus::CANCELLED], true);
+?>
+
+<!-- Visuelle Chevron-Prozessleiste (Pipeline-Fortschritt) -->
+<div class="card mb-3" style="background:#fff;border:1px solid var(--border-color,#e2e8f0);box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+    <div class="card-body py-2 px-3">
+        <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:0.5rem;align-items:center;" class="proc-pipeline">
+            <?php
+            $steps = [
+                1 => ['title' => '1. Entwurf', 'desc' => 'Vorbereitung'],
+                2 => ['title' => '2. Triage & Rollen', 'desc' => 'SC-Triage & Owners'],
+                3 => ['title' => '3. Fachprüfung', 'desc' => 'ISB, DSB, BR, Einkauf'],
+                4 => ['title' => '4. Freigabe', 'desc' => 'Beschluss & Budget'],
+                5 => ['title' => '5. Go-Live', 'desc' => 'Betrieb & Transition'],
+            ];
+            foreach ($steps as $sNum => $sData):
+                $isPassed = $pipelineStep > $sNum && !$isTerminalRejected;
+                $isCurrent = $pipelineStep === $sNum && !$isTerminalRejected;
+                $bg = $isPassed ? '#ecfdf5' : ($isCurrent ? '#eff6ff' : '#f8fafc');
+                $border = $isPassed ? '#10b981' : ($isCurrent ? '#3b82f6' : '#e2e8f0');
+                $textColor = $isPassed ? '#065f46' : ($isCurrent ? '#1e40af' : '#64748b');
+                $icon = $isPassed ? '✓ ' : ($isCurrent ? '▶ ' : '');
+            ?>
+                <div style="background:<?= $bg ?>;border:1px solid <?= $border ?>;border-radius:6px;padding:0.4rem 0.6rem;text-align:center;">
+                    <div style="font-size:0.8rem;font-weight:700;color:<?= $textColor ?>;"><?= $icon ?><?= e($sData['title']) ?></div>
+                    <div style="font-size:0.7rem;color:<?= $textColor ?>;opacity:0.85;"><?= e($sData['desc']) ?></div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <?php if ($isTerminalRejected): ?>
+            <div class="mt-2 text-center text-danger small font-weight-bold">
+                ⚠️ Vorgang beendet: <?= e($procurement->status->label()) ?>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php if ($procurement->status === \App\Enums\ProcurementStatus::DRAFT): ?>
+    <div class="card mb-4" style="border:2px solid #3b82f6;background:#eff6ff;">
+        <div class="card-body flex-between" style="gap:1rem;flex-wrap:wrap;">
+            <div>
+                <h3 class="h5 mb-1" style="color:#1e3a8a;">📝 Dieser Antrag befindet sich noch im Entwurfsstatus</h3>
+                <p class="small mb-0" style="color:#1e40af;">
+                    Die Fachbereichs-Gates wurden noch nicht aktiviert. Sie können den Entwurf vervollständigen, alle Intake-Antworten bearbeiten und das Verfahren starten.
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/app-procurement/<?= e((string) $procurement->id) ?>/edit" class="btn btn-primary btn-sm">
+                    ✏️ Entwurf bearbeiten &amp; vervollständigen
+                </a>
+                <?php if ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin' || !empty($canManage)): ?>
+                    <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/submit" style="margin:0;">
+                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                        <button type="submit" class="btn btn-success btn-sm">
+                            🚀 Verbindlich zur Triage einreichen
+                        </button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php if ($procurement->isSlaPaused()): ?>
     <div class="alert alert-warning mb-3 d-flex align-items-center gap-2">
@@ -247,20 +393,75 @@ foreach ($votes ?? [] as $v) {
     </div>
 </div>
 
+<!-- ⚡ Fachprüfer-Cockpit (Mein Prüf-Fokus) -->
+<?php if ($myActiveGates !== []): ?>
+    <div class="card mb-4" style="border:2px solid var(--primary,#2563eb);background:#eff6ff;box-shadow:0 4px 12px rgba(37,99,235,0.08);">
+        <div class="card-header flex-between" style="background:#dbeafe;border-bottom:1px solid #bfdbfe;">
+            <div>
+                <h2 class="h5 mb-0 font-weight-bold" style="color:#1e40af;">⚡ Mein Prüf-Fokus: <?= count($myActiveGates) === 1 ? 'Ausstehende Fachprüfung' : (count($myActiveGates) . ' Ausstehende Fachprüfungen') ?></h2>
+                <small class="text-muted">Die nachfolgenden Prüf-Gates sind Ihnen oder Ihrer Rolle zugewiesen und warten auf Ihre Bewertung.</small>
+            </div>
+            <span class="badge badge-warning">Aktion erforderlich</span>
+        </div>
+        <div class="card-body">
+            <?php foreach ($myActiveGates as $mGate): ?>
+                <div class="p-3 mb-2" style="background:#fff;border:1px solid #bfdbfe;border-radius:6px;">
+                    <div class="flex-between align-items-center">
+                        <div>
+                            <h3 class="h6 mb-1 font-weight-bold" style="color:#1e3a8a;">
+                                <?= e($mGate->gateTitle) ?>
+                                <span class="badge badge-info ml-1"><?= e($mGate->stageTitle) ?></span>
+                            </h3>
+                            <div class="small text-muted">
+                                Status: <span class="badge <?= e($mGate->status->badgeClass()) ?>"><?= e($mGate->status->label()) ?></span>
+                                <?php if ($mGate->slaTargetMinutes): ?>
+                                    &middot; SLA-Ziel: <?= e((string) $mGate->slaTargetMinutes) ?> Min.
+                                <?php endif; ?>
+                                <?php if ($mGate->requiredApprovalsCount > 1): ?>
+                                    &middot; Quorum: <?= e((string) $mGate->approvalsReceivedCount) ?>/<?= e((string) $mGate->requiredApprovalsCount) ?> Stimmen
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div>
+                            <a href="#gate-card-<?= e((string) $mGate->id) ?>" class="btn btn-primary btn-sm">
+                                Zur Prüfung &darr;
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
 <!-- Phasen (Stages) & Fachbereichs-Prüf-Gates -->
 <h2 class="h4 mb-3">Prozess-Phasen &amp; Fachbereichs-Prüf-Gates</h2>
 <?php foreach ($gatesByStage as $stageKey => $stageGates): ?>
     <?php
     $parts = explode('|', $stageKey, 2);
     $stageTitle = $parts[1] ?? $stageKey;
+
+    $stageHasActive = false;
+    foreach ($stageGates as $sg) {
+        if ($sg->isActionable()) {
+            $stageHasActive = true;
+            break;
+        }
+    }
+    $isStageOpen = $stageHasActive || $procurement->status->isTerminal();
     ?>
-    <div class="card mb-4">
-        <div class="card-header">
-            <h3 class="h5 mb-0"><?= e($stageTitle) ?></h3>
-        </div>
+    <details class="card mb-4" <?= $isStageOpen ? 'open' : '' ?> style="border:1px solid var(--border-color,#cbd5e1);">
+        <summary class="card-header flex-between" style="cursor:pointer;list-style:none;user-select:none;">
+            <h3 class="h5 mb-0 d-flex align-items-center gap-2">
+                <span class="text-muted" style="font-size:0.85rem;">▼</span>
+                <?= e($stageTitle) ?>
+                <span class="badge badge-secondary ml-2 font-weight-normal"><?= count($stageGates) ?> Gates</span>
+            </h3>
+            <span class="small text-muted">Klicken zum Ein-/Ausklappen</span>
+        </summary>
         <div class="card-body">
             <?php foreach ($stageGates as $gate): ?>
-                <div class="card mb-3" style="border:1px solid var(--border-color,#cbd5e1);padding:1rem;">
+                <div class="card mb-3" id="gate-card-<?= e((string) $gate->id) ?>" style="border:1px solid var(--border-color,#cbd5e1);padding:1rem;">
                     <div class="flex-between mb-2">
                         <div>
                             <h4 class="h5 mb-1">
@@ -287,9 +488,15 @@ foreach ($votes ?? [] as $v) {
                                 <?php endif; ?>
                             </h4>
                             <div class="small text-muted">
-                                Zuständig: <code><?= e($gate->assigneeType) ?>: <?= e($gate->assigneeValue) ?></code>
+                                Zuständig: <strong><?= e($resolveAssigneeLabel($gate)) ?></strong>
                                 <?php if ($gate->dependsOnGateKeys !== []): ?>
-                                    &middot; Voraussetzung: <code><?= e(implode(', ', $gate->dependsOnGateKeys)) ?></code>
+                                    <?php
+                                    $depLabels = [];
+                                    foreach ($gate->dependsOnGateKeys as $depKey) {
+                                        $depLabels[] = $gateTitlesByKey[$depKey] ?? $depKey;
+                                    }
+                                    ?>
+                                    &middot; Voraussetzung: <span class="badge badge-light" style="font-weight:normal;border:1px solid var(--border-color,#cbd5e1);"><?= e(implode(', ', $depLabels)) ?></span>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -356,10 +563,21 @@ foreach ($votes ?? [] as $v) {
                                                 class="form-control form-control-sm"
                                                 <?= $fReq ? 'required' : '' ?>>
                                             <option value="">– Bitte bewerten –</option>
-                                            <?php foreach ($fOpts as $opt): ?>
-                                                <?php $oVal = (string) ($opt['value'] ?? ''); ?>
+                                            <?php foreach ($fOpts as $optKey => $opt): ?>
+                                                <?php
+                                                if (is_array($opt)) {
+                                                    $oVal = (string) ($opt['value'] ?? $optKey);
+                                                    $oLbl = (string) ($opt['label'] ?? $oVal);
+                                                } elseif (is_string($optKey) && !is_numeric($optKey)) {
+                                                    $oVal = (string) $optKey;
+                                                    $oLbl = (string) $opt;
+                                                } else {
+                                                    $oVal = (string) $opt;
+                                                    $oLbl = (string) $opt;
+                                                }
+                                                ?>
                                                 <option value="<?= e($oVal) ?>" <?= $curVal === $oVal ? 'selected' : '' ?>>
-                                                    <?= e((string) ($opt['label'] ?? $oVal)) ?>
+                                                    <?= e($oLbl) ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>
@@ -489,12 +707,43 @@ foreach ($votes ?? [] as $v) {
                             <div class="mt-2">
                                 <?php foreach ($gate->formSchema as $field): ?>
                                     <?php
-                                    $fKey   = (string) ($field['key'] ?? '');
-                                    $fLabel = (string) ($field['label'] ?? $fKey);
-                                    $ans    = (string) ($gate->formData[$fKey] ?? '–');
+                                    $fKey    = (string) ($field['key'] ?? '');
+                                    $fLabel  = (string) ($field['label'] ?? $fKey);
+                                    $rawAns  = $gate->formData[$fKey] ?? null;
+                                    $ansText = '–';
+                                    if ($rawAns !== null && $rawAns !== '') {
+                                        if (is_scalar($rawAns)) {
+                                            $strAns = (string) $rawAns;
+                                            $ansText = $strAns;
+                                            if (isset($field['options']) && is_array($field['options'])) {
+                                                foreach ($field['options'] as $optKey => $optVal) {
+                                                    if (is_array($optVal)) {
+                                                        $oK = (string) ($optVal['value'] ?? $optKey);
+                                                        $oL = (string) ($optVal['label'] ?? $oK);
+                                                    } elseif (is_string($optKey) && !is_numeric($optKey)) {
+                                                        $oK = (string) $optKey;
+                                                        $oL = (string) $optVal;
+                                                    } else {
+                                                        $oK = (string) $optVal;
+                                                        $oL = (string) $optVal;
+                                                    }
+                                                    if ($oK === $strAns) {
+                                                        $ansText = $oL;
+                                                        break;
+                                                    }
+                                                }
+                                            } elseif ($strAns === 'yes') {
+                                                $ansText = 'Ja';
+                                            } elseif ($strAns === 'no') {
+                                                $ansText = 'Nein';
+                                            }
+                                        } else {
+                                            $ansText = json_encode($rawAns, JSON_UNESCAPED_UNICODE);
+                                        }
+                                    }
                                     ?>
                                     <div class="small mb-1">
-                                        <strong><?= e($fLabel) ?>:</strong> <?= e($ans) ?>
+                                        <strong><?= e($fLabel) ?>:</strong> <?= e($ansText) ?>
                                     </div>
                                 <?php endforeach; ?>
                             </div>
@@ -530,7 +779,7 @@ foreach ($votes ?? [] as $v) {
                 </div>
             <?php endforeach; ?>
         </div>
-    </div>
+    </details>
 <?php endforeach; ?>
 
 <!-- 1-Klick Go-Live Transition Cockpit (CMDB + SAM + Change) -->
@@ -551,8 +800,18 @@ foreach ($votes ?? [] as $v) {
                             <input type="checkbox" name="create_cmdb_ci" value="1" checked>
                             CMDB Configuration Item (`CI#`) automatisch anlegen
                         </label>
+                        <div class="form-group mb-2">
+                            <label class="small font-weight-bold">CMDB-Gerätetyp (CI-Typ)</label>
+                            <select name="cmdb_ci_type" class="form-control form-control-sm">
+                                <?php foreach (\App\Enums\CiType::cases() as $ct): ?>
+                                    <option value="<?= e($ct->value) ?>" <?= ($procurement->targetCiType === $ct->value) ? 'selected' : '' ?>>
+                                        <?= e($ct->label()) ?> (<?= e($ct->value) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                         <div class="form-group mb-3">
-                            <label class="small">CMDB-Kritikalitätseinstufung</label>
+                            <label class="small font-weight-bold">CMDB-Kritikalitätseinstufung</label>
                             <select name="cmdb_criticality" class="form-control form-control-sm">
                                 <option value="low">Niedrig (Low)</option>
                                 <option value="medium" selected>Mittel (Medium)</option>
@@ -658,7 +917,20 @@ foreach ($votes ?? [] as $v) {
                 <?php foreach ($procurement->intakeData as $k => $v): ?>
                     <div class="mb-2 pb-2" style="border-bottom:1px solid var(--border-color,#f1f5f9);">
                         <div class="small text-muted font-weight-bold"><?= e($intakeLabels[$k] ?? (string) $k) ?></div>
-                        <div><?= is_scalar($v) ? nl2br(e((string) $v)) : e((string) json_encode($v, JSON_UNESCAPED_UNICODE)) ?></div>
+                        <div>
+                            <?php
+                            if (is_scalar($v)) {
+                                $vStr = (string) $v;
+                                if (isset($intakeOptionsMap[$k][$vStr])) {
+                                    echo e($intakeOptionsMap[$k][$vStr]) . ' <span class="text-muted small">(' . e($vStr) . ')</span>';
+                                } else {
+                                    echo nl2br(e($vStr));
+                                }
+                            } else {
+                                echo e((string) json_encode($v, JSON_UNESCAPED_UNICODE));
+                            }
+                            ?>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
@@ -713,15 +985,46 @@ foreach ($votes ?? [] as $v) {
             <div class="grid-two-col mb-2">
                 <div class="form-group mb-0">
                     <label class="small font-weight-bold">Zuständigkeitstyp</label>
-                    <select name="assignee_type" class="form-control form-control-sm">
-                        <option value="role">Rolle (Role)</option>
-                        <option value="user">Fester Benutzer</option>
+                    <select name="assignee_type" id="adhoc_assignee_type" class="form-control form-control-sm">
+                        <option value="role">Rolle</option>
                         <option value="service_center">Service-Center</option>
+                        <?php if ($positions !== []): ?>
+                            <option value="position">Organisatorische Stelle (IRM)</option>
+                        <?php endif; ?>
+                        <option value="user">Fester Benutzer</option>
                     </select>
                 </div>
                 <div class="form-group mb-0">
-                    <label class="small font-weight-bold">Rolle / Empfänger</label>
-                    <input type="text" name="assignee_value" class="form-control form-control-sm" value="revisor" required>
+                    <label class="small font-weight-bold">Zuständige Einheit / Rolle</label>
+                    <input type="hidden" name="assignee_value" id="adhoc_assignee_value" value="revisor">
+
+                    <select id="adhoc_val_role" class="form-control form-control-sm adhoc-val-picker">
+                        <?php foreach (\App\Enums\UserRole::cases() as $ur): ?>
+                            <option value="<?= e($ur->value) ?>" <?= $ur->value === 'revisor' ? 'selected' : '' ?>>
+                                Rolle: <?= e($ur->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <select id="adhoc_val_service_center" class="form-control form-control-sm adhoc-val-picker" style="display:none;">
+                        <?php foreach ($serviceCenters as $sc): ?>
+                            <option value="<?= e((string) $sc->id) ?>">Service-Center: <?= e($sc->name) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <?php if ($positions !== []): ?>
+                        <select id="adhoc_val_position" class="form-control form-control-sm adhoc-val-picker" style="display:none;">
+                            <?php foreach ($positions as $pos): ?>
+                                <option value="<?= e((string) $pos->id) ?>">Stelle: <?= e($pos->name) ?><?= $pos->code ? ' (' . e($pos->code) . ')' : '' ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+
+                    <select id="adhoc_val_user" class="form-control form-control-sm adhoc-val-picker" style="display:none;">
+                        <?php foreach ($users as $u): ?>
+                            <option value="<?= e((string) $u->id) ?>">Benutzer: <?= e($u->fullName()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
             </div>
             <div class="grid-two-col mb-2">
@@ -822,5 +1125,31 @@ foreach ($votes ?? [] as $v) {
             });
         });
     });
+
+    var adhocTypeSel = document.getElementById('adhoc_assignee_type');
+    var adhocHiddenVal = document.getElementById('adhoc_assignee_value');
+    if (adhocTypeSel && adhocHiddenVal) {
+        var syncAdhocVal = function () {
+            var t = adhocTypeSel.value;
+            ['role', 'service_center', 'position', 'user'].forEach(function (typeKey) {
+                var el = document.getElementById('adhoc_val_' + typeKey);
+                if (el) {
+                    if (typeKey === t) {
+                        el.style.display = 'block';
+                        adhocHiddenVal.value = el.value;
+                    } else {
+                        el.style.display = 'none';
+                    }
+                }
+            });
+        };
+        adhocTypeSel.addEventListener('change', syncAdhocVal);
+        document.querySelectorAll('.adhoc-val-picker').forEach(function (el) {
+            el.addEventListener('change', function () {
+                adhocHiddenVal.value = this.value;
+            });
+        });
+        syncAdhocVal();
+    }
 })();
 </script>

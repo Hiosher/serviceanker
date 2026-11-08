@@ -16,16 +16,32 @@ use PDO;
 class AppProcurementRepository
 {
     private DateTimeZone $utc;
+    private static bool $enterpriseSchemaEnsured = false;
 
     public function __construct(private readonly PDO $pdo)
     {
         $this->utc = new DateTimeZone('UTC');
+        if (!self::$enterpriseSchemaEnsured) {
+            try {
+                if (!$this->pdo->inTransaction()) {
+                    $this->ensureEnterpriseGovernanceSchema();
+                }
+            } catch (\Throwable) {
+                // Bei Mock-PDO oder Rechten ignorieren
+            }
+        }
     }
 
     /**
+     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>}|null $pendingForUser
      * @return list<AppProcurementRequest>
      */
-    public function findAll(?ProcurementStatus $status = null, ?string $search = null, ?int $requesterUserId = null): array
+    public function findAll(
+        ?ProcurementStatus $status = null,
+        ?string $search = null,
+        ?int $requesterUserId = null,
+        ?array $pendingForUser = null
+    ): array
     {
         $sql = "SELECT r.*,
                        bp.name AS blueprint_name,
@@ -54,6 +70,39 @@ class AppProcurementRepository
             $sql .= ' AND (r.request_number LIKE :q OR r.title LIKE :q OR r.application_name LIKE :q OR r.vendor_name LIKE :q)';
             $params[':q'] = '%' . trim($search) . '%';
         }
+        if ($pendingForUser !== null) {
+            $uId = (int) ($pendingForUser['user_id'] ?? 0);
+            $rSlug = (string) ($pendingForUser['role_slug'] ?? '');
+            $isAdmin = $rSlug === 'admin' ? 1 : 0;
+            $scIds = array_map('intval', (array) ($pendingForUser['service_center_ids'] ?? []));
+            $posIds = array_map('intval', (array) ($pendingForUser['position_ids'] ?? []));
+
+            $scClause = '';
+            if ($scIds !== []) {
+                $scInList = implode(',', $scIds);
+                $scClause = " OR (g.assignee_type = 'service_center' AND CAST(g.assignee_value AS UNSIGNED) IN ({$scInList}))";
+            }
+            $posClause = '';
+            if ($posIds !== []) {
+                $posInList = implode(',', $posIds);
+                $posClause = " OR (g.assignee_type = 'position' AND CAST(g.assignee_value AS UNSIGNED) IN ({$posInList}))";
+            }
+
+            $sql .= " AND EXISTS (
+                SELECT 1 FROM app_procurement_gate_instances g
+                WHERE g.procurement_id = r.id
+                  AND g.status IN ('pending', 'in_progress', 'clarification_requested')
+                  AND (
+                      (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
+                      OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
+                      {$scClause}
+                      {$posClause}
+                  )
+            )";
+            $params[':pa_user_id'] = (string) $uId;
+            $params[':pa_role'] = $rSlug;
+            $params[':pa_is_admin'] = $isAdmin;
+        }
 
         $sql .= ' ORDER BY r.updated_at DESC, r.id DESC';
 
@@ -65,6 +114,49 @@ class AppProcurementRepository
             $items[] = $this->hydrateRequest($row);
         }
         return $items;
+    }
+
+    /**
+     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>} $pendingForUser
+     */
+    public function countPendingForUser(array $pendingForUser): int
+    {
+        $uId = (int) ($pendingForUser['user_id'] ?? 0);
+        $rSlug = (string) ($pendingForUser['role_slug'] ?? '');
+        $isAdmin = $rSlug === 'admin' ? 1 : 0;
+        $scIds = array_map('intval', (array) ($pendingForUser['service_center_ids'] ?? []));
+        $posIds = array_map('intval', (array) ($pendingForUser['position_ids'] ?? []));
+
+        $scClause = '';
+        if ($scIds !== []) {
+            $scInList = implode(',', $scIds);
+            $scClause = " OR (g.assignee_type = 'service_center' AND CAST(g.assignee_value AS UNSIGNED) IN ({$scInList}))";
+        }
+        $posClause = '';
+        if ($posIds !== []) {
+            $posInList = implode(',', $posIds);
+            $posClause = " OR (g.assignee_type = 'position' AND CAST(g.assignee_value AS UNSIGNED) IN ({$posInList}))";
+        }
+
+        $sql = "SELECT COUNT(DISTINCT r.id) AS cnt
+                FROM app_procurement_requests r
+                INNER JOIN app_procurement_gate_instances g ON g.procurement_id = r.id
+                WHERE r.status NOT IN ('draft', 'completed', 'rejected', 'cancelled')
+                  AND g.status IN ('pending', 'in_progress', 'clarification_requested')
+                  AND (
+                      (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
+                      OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
+                      {$scClause}
+                      {$posClause}
+                  )";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':pa_user_id'  => (string) $uId,
+            ':pa_role'     => $rSlug,
+            ':pa_is_admin' => $isAdmin,
+        ]);
+        return (int) $stmt->fetchColumn();
     }
 
     public function findById(int $id): ?AppProcurementRequest
@@ -128,14 +220,16 @@ class AppProcurementRepository
     public function insert(array $data): int
     {
         $sql = 'INSERT INTO app_procurement_requests
-                (request_number, blueprint_id, title, application_name, vendor_name, target_version, deployment_model,
+                (request_number, blueprint_id, title, application_name, vendor_name, target_version, deployment_model, target_ci_type,
                  status, current_stage_key, requester_user_id, business_owner_user_id, technical_owner_user_id,
+                 business_owner_type, business_owner_value, technical_owner_type, technical_owner_value,
                  service_center_id, cost_center, estimated_users_count, estimated_one_time_cost, estimated_annual_cost,
                  currency, intake_data_json, blueprint_snapshot_json, completion_recipients_json, sla_profile_id,
                  submitted_at, created_at, updated_at)
              VALUES
-                (:request_number, :blueprint_id, :title, :application_name, :vendor_name, :target_version, :deployment_model,
+                (:request_number, :blueprint_id, :title, :application_name, :vendor_name, :target_version, :deployment_model, :target_ci_type,
                  :status, :current_stage_key, :requester_user_id, :business_owner_user_id, :technical_owner_user_id,
+                 :business_owner_type, :business_owner_value, :technical_owner_type, :technical_owner_value,
                  :service_center_id, :cost_center, :estimated_users_count, :estimated_one_time_cost, :estimated_annual_cost,
                  :currency, :intake_data_json, :blueprint_snapshot_json, :completion_recipients_json, :sla_profile_id,
                  :submitted_at, :created_at, :updated_at)';
@@ -145,11 +239,55 @@ class AppProcurementRepository
             $stmt->execute($data);
             return (int) $this->pdo->lastInsertId();
         } catch (\PDOException $e) {
-            if ($e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'completion_recipients_json')) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'completion_recipients_json') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type')) {
                 $this->ensureEnterpriseGovernanceSchema();
                 $stmt = $this->pdo->prepare($sql);
                 $stmt->execute($data);
                 return (int) $this->pdo->lastInsertId();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public function updateDraft(int $id, array $data): void
+    {
+        $sql = 'UPDATE app_procurement_requests
+                SET title = :title,
+                    application_name = :application_name,
+                    vendor_name = :vendor_name,
+                    target_version = :target_version,
+                    deployment_model = :deployment_model,
+                    target_ci_type = :target_ci_type,
+                    business_owner_user_id = :business_owner_user_id,
+                    business_owner_type = :business_owner_type,
+                    business_owner_value = :business_owner_value,
+                    technical_owner_user_id = :technical_owner_user_id,
+                    technical_owner_type = :technical_owner_type,
+                    technical_owner_value = :technical_owner_value,
+                    service_center_id = :service_center_id,
+                    cost_center = :cost_center,
+                    estimated_users_count = :estimated_users_count,
+                    estimated_one_time_cost = :estimated_one_time_cost,
+                    estimated_annual_cost = :estimated_annual_cost,
+                    currency = :currency,
+                    intake_data_json = :intake_data_json,
+                    status = COALESCE(:status, status),
+                    submitted_at = COALESCE(:submitted_at, submitted_at),
+                    updated_at = :updated_at
+                WHERE id = :id';
+
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(array_merge([':id' => $id], $data));
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type')) {
+                $this->ensureEnterpriseGovernanceSchema();
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute(array_merge([':id' => $id], $data));
+                return;
             }
             throw $e;
         }
@@ -161,6 +299,10 @@ class AppProcurementRepository
      */
     public function ensureEnterpriseGovernanceSchema(): void
     {
+        if (self::$enterpriseSchemaEnsured) {
+            return;
+        }
+
         try {
             $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         } catch (\Throwable) {
@@ -169,6 +311,11 @@ class AppProcurementRepository
 
         if ($driver === 'pgsql') {
             $statements = [
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "business_owner_type" VARCHAR(32) NOT NULL DEFAULT \'role\'',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "business_owner_value" VARCHAR(150) NOT NULL DEFAULT \'\'',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "technical_owner_type" VARCHAR(32) NOT NULL DEFAULT \'role\'',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "technical_owner_value" VARCHAR(150) NOT NULL DEFAULT \'\'',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "target_ci_type" VARCHAR(50) NOT NULL DEFAULT \'software\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "completion_recipients_json" TEXT NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_profile_id" INTEGER NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_paused_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL',
@@ -214,6 +361,11 @@ class AppProcurementRepository
             ];
         } elseif ($driver === 'sqlsrv') {
             $statements = [
+                "IF COL_LENGTH('app_procurement_requests', 'business_owner_type') IS NULL ALTER TABLE app_procurement_requests ADD business_owner_type NVARCHAR(32) NOT NULL DEFAULT 'role'",
+                "IF COL_LENGTH('app_procurement_requests', 'business_owner_value') IS NULL ALTER TABLE app_procurement_requests ADD business_owner_value NVARCHAR(150) NOT NULL DEFAULT ''",
+                "IF COL_LENGTH('app_procurement_requests', 'technical_owner_type') IS NULL ALTER TABLE app_procurement_requests ADD technical_owner_type NVARCHAR(32) NOT NULL DEFAULT 'role'",
+                "IF COL_LENGTH('app_procurement_requests', 'technical_owner_value') IS NULL ALTER TABLE app_procurement_requests ADD technical_owner_value NVARCHAR(150) NOT NULL DEFAULT ''",
+                "IF COL_LENGTH('app_procurement_requests', 'target_ci_type') IS NULL ALTER TABLE app_procurement_requests ADD target_ci_type NVARCHAR(50) NOT NULL DEFAULT 'software'",
                 "IF COL_LENGTH('app_procurement_requests', 'completion_recipients_json') IS NULL ALTER TABLE app_procurement_requests ADD completion_recipients_json NVARCHAR(MAX) NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_profile_id') IS NULL ALTER TABLE app_procurement_requests ADD sla_profile_id INT NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_paused_at') IS NULL ALTER TABLE app_procurement_requests ADD sla_paused_at DATETIME2 NULL",
@@ -230,6 +382,11 @@ class AppProcurementRepository
         } else {
             // MySQL / MariaDB / SQLite
             $statements = [
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `business_owner_type` VARCHAR(32) NOT NULL DEFAULT \'role\'',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `business_owner_value` VARCHAR(150) NOT NULL DEFAULT \'\'',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `technical_owner_type` VARCHAR(32) NOT NULL DEFAULT \'role\'',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `technical_owner_value` VARCHAR(150) NOT NULL DEFAULT \'\'',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `target_ci_type` VARCHAR(50) NOT NULL DEFAULT \'software\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `completion_recipients_json` TEXT NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_profile_id` INT UNSIGNED NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_paused_at` DATETIME(3) NULL',
@@ -282,6 +439,7 @@ class AppProcurementRepository
                 // Falls Spalte oder Tabelle bereits existiert, silent ignorieren
             }
         }
+        self::$enterpriseSchemaEnsured = true;
     }
 
     public function updateStatusAndStage(
@@ -307,6 +465,23 @@ class AppProcurementRepository
             ':stage_key'    => $currentStageKey,
             ':conditions'   => $compiledConditionsText,
             ':completed_at' => $completedAt,
+            ':updated_at'   => $updatedAt,
+        ]);
+    }
+
+    public function markSubmitted(int $id, string $submittedAt, string $updatedAt): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE app_procurement_requests
+             SET status = :status,
+                 submitted_at = :submitted_at,
+                 updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':id'           => $id,
+            ':status'       => ProcurementStatus::IN_REVIEW->value,
+            ':submitted_at' => $submittedAt,
             ':updated_at'   => $updatedAt,
         ]);
     }
@@ -588,6 +763,17 @@ class AppProcurementRepository
         $boName  = trim(((string) ($row['bo_fn'] ?? '')) . ' ' . ((string) ($row['bo_ln'] ?? '')));
         $toName  = trim(((string) ($row['to_fn'] ?? '')) . ' ' . ((string) ($row['to_ln'] ?? '')));
 
+        if ($boName === '' && !empty($row['business_owner_value'])) {
+            $boType = (string) ($row['business_owner_type'] ?? 'role');
+            $boVal  = (string) $row['business_owner_value'];
+            $boName = $boType === 'position' ? 'Stelle #' . $boVal : ($boType === 'role' ? 'Rolle: ' . $boVal : $boVal);
+        }
+        if ($toName === '' && !empty($row['technical_owner_value'])) {
+            $toType = (string) ($row['technical_owner_type'] ?? 'role');
+            $toVal  = (string) $row['technical_owner_value'];
+            $toName = $toType === 'position' ? 'Stelle #' . $toVal : ($toType === 'role' ? 'Rolle: ' . $toVal : $toVal);
+        }
+
         return new AppProcurementRequest(
             id:                    (int) $row['id'],
             requestNumber:         (string) $row['request_number'],
@@ -626,6 +812,11 @@ class AppProcurementRepository
             slaProfileId:          isset($row['sla_profile_id']) ? (int) $row['sla_profile_id'] : null,
             slaPausedAt:           !empty($row['sla_paused_at']) ? new DateTimeImmutable((string) $row['sla_paused_at'], $this->utc) : null,
             totalSlaPauseMinutes:  (int) ($row['total_sla_pause_minutes'] ?? 0),
+            businessOwnerType:     (string) ($row['business_owner_type'] ?? 'role'),
+            businessOwnerValue:    (string) ($row['business_owner_value'] ?? ''),
+            technicalOwnerType:    (string) ($row['technical_owner_type'] ?? 'role'),
+            technicalOwnerValue:   (string) ($row['technical_owner_value'] ?? ''),
+            targetCiType:          (string) ($row['target_ci_type'] ?? (((string) ($row['deployment_model'] ?? '')) === 'saas' ? 'cloud_service' : 'software')),
             blueprintName:         isset($row['blueprint_name']) ? (string) $row['blueprint_name'] : null,
             requesterName:         $reqName !== '' ? $reqName : null,
             businessOwnerName:     $boName !== '' ? $boName : null,

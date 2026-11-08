@@ -12,7 +12,10 @@ use App\DTOs\Procurement\SaveProcurementBlueprintDto;
 use App\Enums\ProcurementDocumentCategory;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\IrmRepository;
+use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
+use App\Repositories\UserRepository;
 use App\Services\AppProcurementBlueprintService;
 use PDO;
 use Throwable;
@@ -21,10 +24,16 @@ final readonly class AppProcurementBlueprintController
 {
     private AppProcurementBlueprintService $blueprintService;
     private ServiceCenterRepository $serviceCenterRepository;
+    private RoleRepository $roleRepository;
+    private UserRepository $userRepository;
+    private IrmRepository $irmRepository;
 
     public function __construct(
         ?AppProcurementBlueprintService $blueprintService = null,
         ?ServiceCenterRepository $serviceCenterRepository = null,
+        ?RoleRepository $roleRepository = null,
+        ?UserRepository $userRepository = null,
+        ?IrmRepository $irmRepository = null,
     ) {
         $pdo = null;
         try {
@@ -35,6 +44,9 @@ final readonly class AppProcurementBlueprintController
 
         $this->blueprintService        = $blueprintService ?? new AppProcurementBlueprintService($pdo);
         $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
+        $this->roleRepository          = $roleRepository ?? new RoleRepository($pdo);
+        $this->userRepository          = $userRepository ?? new UserRepository($pdo);
+        $this->irmRepository           = $irmRepository ?? new IrmRepository($pdo);
     }
 
     public function index(Request $request): void
@@ -50,6 +62,9 @@ final readonly class AppProcurementBlueprintController
     public function create(Request $request): void
     {
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
+        $roles          = $this->roleRepository->findAll();
+        $users          = $this->userRepository->findAllActive();
+        $positions      = $this->irmRepository->findAllPositions(true);
         $cloneFromId = (int) $request->query('clone_from', '0');
         $sourceBlueprint = null;
 
@@ -70,6 +85,8 @@ final readonly class AppProcurementBlueprintController
                     createdByUserId:        null,
                     createdAt:              $src->createdAt,
                     updatedAt:              $src->updatedAt,
+                    serviceCenterName:      null,
+                    defaultCiType:          $src->defaultCiType,
                 );
             } catch (NotFoundException) {
                 $sourceBlueprint = null;
@@ -83,7 +100,11 @@ final readonly class AppProcurementBlueprintController
             'isEdit'             => false,
             'blueprint'          => $sourceBlueprint,
             'serviceCenters'     => $serviceCenters,
+            'roles'              => $roles,
+            'users'              => $users,
+            'positions'          => $positions,
             'documentCategories' => ProcurementDocumentCategory::cases(),
+            'ciTypes'            => \App\Enums\CiType::cases(),
         ]);
     }
 
@@ -114,13 +135,20 @@ final readonly class AppProcurementBlueprintController
         try {
             $blueprint = $this->blueprintService->getBlueprintById((int) $id);
             $serviceCenters = $this->serviceCenterRepository->findAllActive();
+            $roles          = $this->roleRepository->findAll();
+            $users          = $this->userRepository->findAllActive();
+            $positions      = $this->irmRepository->findAllPositions(true);
 
             View::render('admin/procurement_blueprints/form', [
                 'pageTitle'          => 'Blueprint bearbeiten: ' . $blueprint->name . ' – ServiceAnker',
                 'isEdit'             => true,
                 'blueprint'          => $blueprint,
                 'serviceCenters'     => $serviceCenters,
+                'roles'              => $roles,
+                'users'              => $users,
+                'positions'          => $positions,
                 'documentCategories' => ProcurementDocumentCategory::cases(),
+                'ciTypes'            => \App\Enums\CiType::cases(),
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
@@ -147,14 +175,18 @@ final readonly class AppProcurementBlueprintController
             $icon        = trim((string) $request->input('icon', 'layers')) ?: 'layers';
             $scIdRaw     = (int) $request->input('default_service_center_id', 0);
             $isActive    = ((string) $request->input('is_active', '1')) === '1';
+            $rawCiType   = trim((string) $request->input('default_ci_type', 'software'));
+            $defaultCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? 'software';
 
             $intakeJson = (string) $request->input('intake_form_schema_json', '[]');
+            $govJson    = (string) $request->input('governance_form_schema_json', '[]');
             $stagesJson = (string) $request->input('stages_definition_json', '[]');
             $pdfJson    = (string) $request->input('pdf_config_json', '{}');
 
-            $intakeSchema = json_decode($intakeJson, true);
-            $stagesDef    = json_decode($stagesJson, true);
-            $pdfConfig    = json_decode($pdfJson, true);
+            $intakeSchema     = json_decode($intakeJson, true);
+            $governanceSchema = json_decode($govJson, true);
+            $stagesDef        = json_decode($stagesJson, true);
+            $pdfConfig        = json_decode($pdfJson, true);
 
             $dto = new SaveProcurementBlueprintDto(
                 id:                     $id,
@@ -167,6 +199,8 @@ final readonly class AppProcurementBlueprintController
                 pdfConfig:              is_array($pdfConfig) ? $pdfConfig : [],
                 defaultServiceCenterId: $scIdRaw > 0 ? $scIdRaw : null,
                 isActive:               $isActive,
+                defaultCiType:          $defaultCiType,
+                governanceFormSchema:   is_array($governanceSchema) ? array_values($governanceSchema) : [],
             );
 
             $actorId = (int) Session::get('user_id', 0);

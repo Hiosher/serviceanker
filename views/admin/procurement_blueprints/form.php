@@ -114,6 +114,10 @@ $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
     ],
 ];
 
+$defaultGovernance = ($blueprint !== null && $blueprint->governanceFormSchema !== [])
+    ? $blueprint->governanceFormSchema
+    : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+
 $defaultPdfConfig = $blueprint !== null ? $blueprint->pdfConfig : [
     'include_intake' => true,
     'include_gate_details' => true,
@@ -141,6 +145,7 @@ $formAction = $isEdit && $blueprint !== null
 
 <form method="post" action="<?= e($formAction) ?>" id="blueprint-designer-form">
     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+    <input type="hidden" name="governance_form_schema_json" id="governance_form_schema_json" value="<?= e((string) json_encode($defaultGovernance, JSON_UNESCAPED_UNICODE)) ?>">
     <input type="hidden" name="intake_form_schema_json" id="intake_form_schema_json" value="<?= e((string) json_encode($defaultIntake, JSON_UNESCAPED_UNICODE)) ?>">
     <input type="hidden" name="stages_definition_json" id="stages_definition_json" value="<?= e((string) json_encode($defaultStages, JSON_UNESCAPED_UNICODE)) ?>">
     <input type="hidden" name="pdf_config_json" id="pdf_config_json" value="<?= e((string) json_encode($defaultPdfConfig, JSON_UNESCAPED_UNICODE)) ?>">
@@ -183,6 +188,24 @@ $formAction = $isEdit && $blueprint !== null
                     </select>
                 </div>
                 <div class="form-group">
+                    <label for="bp_ci_type">Standard CMDB-Gerätetyp (CI-Typ) *</label>
+                    <select id="bp_ci_type" name="default_ci_type" class="form-control" required>
+                        <?php
+                        $ciCases = isset($ciTypes) && is_array($ciTypes) ? $ciTypes : \App\Enums\CiType::cases();
+                        $currentCiType = $blueprint?->defaultCiType ?? 'software';
+                        ?>
+                        <?php foreach ($ciCases as $ct): ?>
+                            <option value="<?= e($ct->value) ?>" <?= ($currentCiType === $ct->value) ? 'selected' : '' ?>>
+                                <?= e($ct->label()) ?> (<?= e($ct->value) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="text-muted">Standard-Gerätetyp, der im Antragsformular vorbelegt und beim Go-Live in der CMDB erzeugt wird.</small>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group">
                     <label for="bp_status">Status</label>
                     <select id="bp_status" name="is_active" class="form-control">
                         <option value="1" <?= ($blueprint === null || $blueprint->isActive) ? 'selected' : '' ?>>Aktiv (für Antragsteller wählbar)</option>
@@ -199,11 +222,27 @@ $formAction = $isEdit && $blueprint !== null
         </div>
     </div>
 
-    <!-- 2. Dynamischer Intake-Fragebogen -->
+    <!-- 2. Verantwortlichkeiten, Mengengerüst & Budget (Schritt 2 Baukasten) -->
     <div class="card mb-4">
         <div class="card-header flex-between">
             <div>
-                <h3 class="h5 mb-0">1. Dynamischer Erstantrags-Fragebogen (Intake Schema)</h3>
+                <h3 class="h5 mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2 Baukasten)</h3>
+                <small class="text-muted">Konfigurieren Sie die Felder für Schritt 2 (Standardfelder anpassen, Pflichtfeld-Status steuern oder eigene Zusatzfelder wie Kostenstellen, Projektcodes etc. ergänzen).</small>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-add-gov-field">
+                + Zusatzfeld für Schritt 2 hinzufügen
+            </button>
+        </div>
+        <div class="card-body">
+            <div id="gov-fields-container"></div>
+        </div>
+    </div>
+
+    <!-- 3. Dynamischer Intake-Fragebogen -->
+    <div class="card mb-4">
+        <div class="card-header flex-between">
+            <div>
+                <h3 class="h5 mb-0">3. Fachlicher &amp; regulatorischer Erstfragebogen (Intake Schema)</h3>
                 <small class="text-muted">Diese Fragen beantwortet der Antragsteller (auf Wunsch per KI-Vorbefüllung aus Produktblättern/Angeboten).</small>
             </div>
             <button type="button" class="btn btn-outline btn-sm" id="btn-add-intake-field">
@@ -215,11 +254,11 @@ $formAction = $isEdit && $blueprint !== null
         </div>
     </div>
 
-    <!-- 3. Phasen (Stages) & Fachbereichs-Prüf-Gates (DAG + KI-Dokumentenbezug) -->
+    <!-- 4. Phasen (Stages) & Fachbereichs-Prüf-Gates (DAG + KI-Dokumentenbezug) -->
     <div class="card mb-4">
         <div class="card-header flex-between">
             <div>
-                <h3 class="h5 mb-0">2. Prozess-Phasen (Stages) &amp; Fachbereichs-Prüf-Gates (DAG)</h3>
+                <h3 class="h5 mb-0">4. Prozess-Phasen (Stages) &amp; Fachbereichs-Prüf-Gates (DAG)</h3>
                 <small class="text-muted">Definieren Sie Phasen, parallele oder abhängige Prüf-Gates (`depends_on_gate_keys`), Aktivierungsbedingungen (`condition`), bevorzugte KI-Dokumentkategorien (z. B. TOMs für ISB, AVV für DSB) und spezifische Gate-Checklisten.</small>
             </div>
             <button type="button" class="btn btn-primary btn-sm" id="btn-add-stage">
@@ -231,10 +270,10 @@ $formAction = $isEdit && $blueprint !== null
         </div>
     </div>
 
-    <!-- 4. PDF-Dossier-Konfiguration -->
+    <!-- 5. PDF-Dossier-Konfiguration -->
     <div class="card mb-4">
         <div class="card-header">
-            <h3 class="h5 mb-0">3. Abschluss- &amp; Revisions-PDF Konfiguration</h3>
+            <h3 class="h5 mb-0">5. Abschluss- &amp; Revisions-PDF Konfiguration</h3>
         </div>
         <div class="card-body">
             <div class="grid-two-col">
@@ -282,14 +321,124 @@ $formAction = $isEdit && $blueprint !== null
     </div>
 </form>
 
+<!-- Modal: Hilfe zu Gate-Bedingungen -->
+<div id="modal-condition-help" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;z-index:9999;">
+    <div style="background:#fff;border-radius:8px;max-width:700px;width:95%;max-height:90vh;overflow-y:auto;padding:1.5rem;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <div class="flex-between mb-3">
+            <h3 class="h5 mb-0 font-weight-bold">ℹ️ Bedingungs-Syntax &amp; Operatoren für Prüf-Gates</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-condition-help').style.display='none'">&times;</button>
+        </div>
+        <p class="small text-muted mb-3">
+            Mit einer Bedingung wird ein Prüf-Gate nur dann zur Pflichtprüfung aktiviert, wenn die Antragsdaten die Bedingung erfüllen. Trifft die Bedingung nicht zu, wird das Gate automatisch als <em>„Nicht erforderlich / Übersprungen“</em> markiert.
+        </p>
+
+        <h4 class="h6 font-weight-bold mb-1">Syntax</h4>
+        <p class="small mb-2">
+            <code>feld:operator:wert</code>
+        </p>
+        <ul class="small text-muted mb-3">
+            <li><strong>Intake-Fragebogen:</strong> Verwenden Sie das Präfix <code>intake.</code> gefolgt vom Feld-Key (z. B. <code>intake.processes_personal_data:equals:yes</code>).</li>
+            <li><strong>Antrags-Stammdaten:</strong> Ohne Präfix für Standardfelder (z. B. <code>deployment_model:equals:saas</code>, <code>target_ci_type:equals:cloud_service</code>, <code>estimated_users_count:gte:100</code>).</li>
+        </ul>
+
+        <h4 class="h6 font-weight-bold mb-1">Verfügbare Operatoren</h4>
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered small mb-0">
+                <thead class="thead-light">
+                    <tr>
+                        <th style="width:25%;">Operator</th>
+                        <th style="width:35%;">Bedeutung</th>
+                        <th style="width:40%;">Beispiel</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>equals</code> (oder <code>eq</code>)</td>
+                        <td>Wert ist exakt gleich</td>
+                        <td><code>intake.personal_data:equals:yes</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>not_equals</code> (oder <code>neq</code>)</td>
+                        <td>Wert ist ungleich</td>
+                        <td><code>deployment_model:neq:on_premise</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>in</code></td>
+                        <td>Wert ist in Pipe-Liste enthalten</td>
+                        <td><code>intake.protection:in:high|very_high</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>not_in</code></td>
+                        <td>Wert ist nicht in der Liste</td>
+                        <td><code>intake.hosting:not_in:de|eu</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>greater_than</code> (oder <code>gt</code>)</td>
+                        <td>Numerisch größer als</td>
+                        <td><code>estimated_tco:gt:50000</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>greater_than_or_equal</code> (oder <code>gte</code>)</td>
+                        <td>Numerisch größer oder gleich</td>
+                        <td><code>estimated_users_count:gte:50</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>less_than</code> (oder <code>lt</code>)</td>
+                        <td>Numerisch kleiner als</td>
+                        <td><code>estimated_tco:lt:10000</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>less_than_or_equal</code> (oder <code>lte</code>)</td>
+                        <td>Numerisch kleiner oder gleich</td>
+                        <td><code>estimated_users_count:lte:10</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>is_not_empty</code> (oder <code>not_empty</code>)</td>
+                        <td>Feld ausgefüllt (nicht leer)</td>
+                        <td><code>intake.custom_vendor:not_empty:1</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>is_empty</code> (oder <code>empty</code>)</td>
+                        <td>Feld ist leer / nicht befüllt</td>
+                        <td><code>intake.legacy_system:empty:1</code></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-end">
+            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-condition-help').style.display='none'">Verstanden &amp; Schließen</button>
+        </div>
+    </div>
+</div>
+
 <script>
 (function () {
+    var govSchema    = <?= json_encode($defaultGovernance, JSON_UNESCAPED_UNICODE) ?>;
     var intakeSchema = <?= json_encode($defaultIntake, JSON_UNESCAPED_UNICODE) ?>;
-    var stagesDef = <?= json_encode($defaultStages, JSON_UNESCAPED_UNICODE) ?>;
-    var pdfConfig = <?= json_encode($defaultPdfConfig, JSON_UNESCAPED_UNICODE) ?>;
+    var stagesDef    = <?= json_encode($defaultStages, JSON_UNESCAPED_UNICODE) ?>;
+    var pdfConfig    = <?= json_encode($defaultPdfConfig, JSON_UNESCAPED_UNICODE) ?>;
 
+    var systemRoles = <?= json_encode(array_map(static fn($r) => ['slug' => $r->slug, 'name' => $r->name], $roles ?? [
+        (object)['slug' => 'admin', 'name' => 'Administrator'],
+        (object)['slug' => 'teamlead', 'name' => 'Teamleiter'],
+        (object)['slug' => 'agent', 'name' => 'Agent'],
+        (object)['slug' => 'approver', 'name' => 'Genehmiger'],
+        (object)['slug' => 'revisor', 'name' => 'Revisor / ISB / DSB'],
+    ]), JSON_UNESCAPED_UNICODE) ?>;
+    var systemUsers     = <?= json_encode(array_map(static fn($u) => ['id' => (string)$u->id, 'name' => $u->fullName . ' (' . $u->email . ')'], $users ?? []), JSON_UNESCAPED_UNICODE) ?>;
+    var systemSCs       = <?= json_encode(array_map(static fn($sc) => ['id' => (string)$sc->id, 'name' => $sc->name], $serviceCenters ?? []), JSON_UNESCAPED_UNICODE) ?>;
+    var systemPositions = <?= json_encode(array_map(static fn($p) => ['id' => (string)$p->id, 'name' => $p->name . ($p->code ? ' (' . $p->code . ')' : '')], $positions ?? []), JSON_UNESCAPED_UNICODE) ?>;
+
+    var govContainer    = document.getElementById('gov-fields-container');
     var intakeContainer = document.getElementById('intake-fields-container');
     var stagesContainer = document.getElementById('stages-container');
+
+    var standardGovKeys = ['service_center_id', 'business_owner', 'technical_owner', 'estimated_users_count', 'cost_center', 'estimated_one_time_cost', 'estimated_annual_cost'];
+
+    function isStandardGovKey(key) {
+        return standardGovKeys.indexOf(key) !== -1;
+    }
 
     function esc(str) {
         return String(str === null || str === undefined ? '' : str)
@@ -297,6 +446,127 @@ $formAction = $isEdit && $blueprint !== null
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    function renderGovernanceFields() {
+        if (!govSchema.length) {
+            govContainer.innerHTML = '<p class="text-muted mb-0">Keine Governance-Felder definiert.</p>';
+            return;
+        }
+        var html = '';
+        govSchema.forEach(function (f, idx) {
+            var isStd = isStandardGovKey(f.key) || !!f.is_standard;
+            var isAct = f.is_active !== false;
+            var optsStr = Array.isArray(f.options)
+                ? f.options.map(function (o) { return (o.value || '') + ':' + (o.label || ''); }).join(', ')
+                : '';
+            var optSrc = f.options_source || 'custom';
+
+            html += '<div class="card mb-2" style="border:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);padding:0.85rem;' + (!isAct ? 'opacity:0.6;' : '') + '">' +
+                '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;align-items:end;">' +
+                    '<div>' +
+                        '<div class="flex-between mb-1">' +
+                            '<label class="small font-weight-bold mb-0">Anzeige-Label *</label>' +
+                            (isStd ? '<span class="badge badge-secondary" style="font-size:0.65rem;">Standard-Feld</span>' : '<span class="badge badge-info" style="font-size:0.65rem;">Zusatzfeld</span>') +
+                        '</div>' +
+                        '<input type="text" class="form-control form-control-sm gov-label" data-idx="' + idx + '" value="' + esc(f.label) + '" placeholder="Bezeichnung">' +
+                    '</div>' +
+                    '<div><label class="small font-weight-bold">Feld-Key *</label>' +
+                    '<input type="text" class="form-control form-control-sm gov-key" data-idx="' + idx + '" value="' + esc(f.key) + '" ' + (isStd ? 'readonly style="background:#f1f5f9;font-family:monospace;"' : 'style="font-family:monospace;"') + ' placeholder="z. B. project_code"></div>' +
+                    '<div><label class="small font-weight-bold">Feldtyp</label>' +
+                    '<select class="form-control form-control-sm gov-type" data-idx="' + idx + '" ' + (isStd ? 'disabled style="background:#f1f5f9;"' : '') + '>' +
+                        '<option value="text" ' + (f.type === 'text' ? 'selected' : '') + '>Textfeld (einzeilig)</option>' +
+                        '<option value="textarea" ' + (f.type === 'textarea' ? 'selected' : '') + '>Textbereich (mehrzeilig)</option>' +
+                        '<option value="select" ' + (f.type === 'select' ? 'selected' : '') + '>Auswahlfeld (Select)</option>' +
+                        '<option value="number" ' + (f.type === 'number' ? 'selected' : '') + '>Zahl / Währung</option>' +
+                    '</select></div>' +
+                    '<div>';
+            if (isStd) {
+                html += '<label class="small text-muted d-block" style="margin-bottom:0.25rem;">Sichtbarkeit</label>' +
+                    '<label class="small" style="cursor:pointer;"><input type="checkbox" class="gov-active" data-idx="' + idx + '" ' + (isAct ? 'checked' : '') + '> Aktiv</label>';
+            } else {
+                html += '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gov" data-idx="' + idx + '">Entfernen</button>';
+            }
+            html += '</div></div>';
+
+            if (f.type === 'select' && !isStd) {
+                html += '<div class="mt-2 p-2" style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;">' +
+                    '<div style="display:grid;grid-template-columns:1.2fr 2fr;gap:0.75rem;align-items:center;">' +
+                        '<div>' +
+                            '<label class="small font-weight-bold mb-1">Auswahllisten-Quelle</label>' +
+                            '<select class="form-control form-control-sm gov-opts-source" data-idx="' + idx + '">' +
+                                '<option value="custom" ' + (optSrc === 'custom' ? 'selected' : '') + '>Statische Optionen (Manuelle Eingabe)</option>' +
+                                '<option value="irm_positions" ' + (optSrc === 'irm_positions' ? 'selected' : '') + '>🏛️ Organisationsstellen (IRM)</option>' +
+                                '<option value="roles" ' + (optSrc === 'roles' ? 'selected' : '') + '>👥 System-Rollen</option>' +
+                                '<option value="users" ' + (optSrc === 'users' ? 'selected' : '') + '>👤 Aktive Benutzer</option>' +
+                                '<option value="service_centers" ' + (optSrc === 'service_centers' ? 'selected' : '') + '>🏢 Service-Center</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div>' +
+                            (optSrc === 'custom'
+                                ? '<label class="small text-muted mb-1">Auswahl-Optionen (Format: <code>wert:Anzeigename, wert2:Name2</code>)</label>' +
+                                  '<input type="text" class="form-control form-control-sm gov-opts" data-idx="' + idx + '" placeholder="opt1:Option 1, opt2:Option 2" value="' + esc(optsStr) + '">'
+                                : '<div class="small text-muted pt-3"><em>ℹ️ Auswahlliste wird im Antrag dynamisch aus den ServiceAnker-Stammdaten befüllt.</em></div>'
+                            ) +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+            }
+
+            html += '<div style="display:grid;grid-template-columns:1.5fr 1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
+                '<div><label class="small text-muted">Hilfetext / Erläuterung</label>' +
+                '<input type="text" class="form-control form-control-sm gov-help" data-idx="' + idx + '" value="' + esc(f.help_text || '') + '"></div>' +
+                '<div><label class="small text-muted">Platzhalter</label>' +
+                '<input type="text" class="form-control form-control-sm gov-placeholder" data-idx="' + idx + '" value="' + esc(f.placeholder || '') + '"></div>' +
+                '<div style="padding-top:1.1rem;"><label class="small"><input type="checkbox" class="gov-req" data-idx="' + idx + '" ' + (f.required ? 'checked' : '') + '> Pflichtfeld</label></div>' +
+            '</div>' +
+        '</div>';
+        });
+        govContainer.innerHTML = html;
+    }
+
+    function getAllGateKeys(excludeKey) {
+        var list = [];
+        stagesDef.forEach(function (st) {
+            (st.gates || []).forEach(function (g) {
+                if (g.gate_key && g.gate_key !== excludeKey) {
+                    list.push({ key: g.gate_key, title: g.title || g.gate_key, stage: st.title || st.stage_key });
+                }
+            });
+        });
+        return list;
+    }
+
+    function renderAssigneeValueSelect(sIdx, gIdx, aType, curVal) {
+        var html = '<select class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">';
+        if (aType === 'service_center') {
+            systemSCs.forEach(function (sc) {
+                html += '<option value="' + esc(sc.id) + '" ' + (String(curVal) === String(sc.id) ? 'selected' : '') + '>' + esc(sc.name) + '</option>';
+            });
+            if (!systemSCs.length) {
+                html += '<option value="0">– Keine Service-Center definiert –</option>';
+            }
+        } else if (aType === 'position') {
+            systemPositions.forEach(function (pos) {
+                html += '<option value="' + esc(pos.id) + '" ' + (String(curVal) === String(pos.id) ? 'selected' : '') + '>' + esc(pos.name) + '</option>';
+            });
+            if (!systemPositions.length) {
+                html += '<option value="0">– Keine IRM-Stellen definiert –</option>';
+            }
+        } else if (aType === 'user') {
+            systemUsers.forEach(function (u) {
+                html += '<option value="' + esc(u.id) + '" ' + (String(curVal) === String(u.id) ? 'selected' : '') + '>' + esc(u.name) + '</option>';
+            });
+            if (!systemUsers.length) {
+                html += '<option value="1">User #1</option>';
+            }
+        } else { // role
+            systemRoles.forEach(function (r) {
+                html += '<option value="' + esc(r.slug) + '" ' + (curVal === r.slug ? 'selected' : '') + '>' + esc(r.name) + ' (' + esc(r.slug) + ')</option>';
+            });
+        }
+        html += '</select>';
+        return html;
     }
 
     function renderIntakeFields() {
@@ -311,13 +581,14 @@ $formAction = $isEdit && $blueprint !== null
                 : '';
             var depField = (f.depends_on && f.depends_on.field) ? f.depends_on.field : '';
             var depVal   = (f.depends_on && f.depends_on.value) ? f.depends_on.value : '';
+            var optSrc   = f.options_source || 'custom';
 
             html += '<div class="card mb-2" style="border:1px solid var(--border-color,#cbd5e1);background:var(--bg-subtle,#f8fafc);padding:0.85rem;">' +
-                '<div style="display:grid;grid-template-columns:1fr 1.5fr 1fr auto;gap:0.75rem;align-items:end;">' +
-                    '<div><label class="small font-weight-bold">Feld-Key *</label>' +
-                    '<input type="text" class="form-control form-control-sm intake-key" data-idx="' + idx + '" value="' + esc(f.key) + '"></div>' +
+                '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;align-items:end;">' +
                     '<div><label class="small font-weight-bold">Anzeige-Label / Frage *</label>' +
-                    '<input type="text" class="form-control form-control-sm intake-label" data-idx="' + idx + '" value="' + esc(f.label) + '"></div>' +
+                    '<input type="text" class="form-control form-control-sm intake-label" data-idx="' + idx + '" value="' + esc(f.label) + '" placeholder="z. B. Hosting-Standort"></div>' +
+                    '<div><label class="small font-weight-bold">Feld-Key *</label>' +
+                    '<input type="text" class="form-control form-control-sm intake-key" data-idx="' + idx + '" value="' + esc(f.key) + '" placeholder="z. B. hosting_location"></div>' +
                     '<div><label class="small font-weight-bold">Feldtyp</label>' +
                     '<select class="form-control form-control-sm intake-type" data-idx="' + idx + '">' +
                         '<option value="text" ' + (f.type === 'text' ? 'selected' : '') + '>Textfeld (einzeilig)</option>' +
@@ -326,17 +597,41 @@ $formAction = $isEdit && $blueprint !== null
                         '<option value="number" ' + (f.type === 'number' ? 'selected' : '') + '>Zahl</option>' +
                     '</select></div>' +
                     '<div><button type="button" class="btn btn-outline btn-sm text-danger btn-del-intake" data-idx="' + idx + '">Entfernen</button></div>' +
-                '</div>' +
-                '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
-                    '<div><label class="small text-muted">Auswahl-Optionen (Format: <code>wert:Anzeigename, wert2:Name2</code>)</label>' +
-                    '<input type="text" class="form-control form-control-sm intake-opts" data-idx="' + idx + '" value="' + esc(optsStr) + '"></div>' +
-                    '<div><label class="small text-muted">Hilfetext</label>' +
-                    '<input type="text" class="form-control form-control-sm intake-help" data-idx="' + idx + '" value="' + esc(f.help_text || '') + '"></div>' +
-                    '<div><label class="small text-muted">Bedingt sichtbar (Feld=Wert)</label>' +
-                    '<input type="text" class="form-control form-control-sm intake-dep" data-idx="' + idx + '" placeholder="z.B. deployment_model=saas" value="' + esc(depField ? (depField + '=' + depVal) : '') + '"></div>' +
-                    '<div style="padding-top:1.1rem;"><label class="small"><input type="checkbox" class="intake-req" data-idx="' + idx + '" ' + (f.required ? 'checked' : '') + '> Pflicht</label></div>' +
-                '</div>' +
-            '</div>';
+                '</div>';
+
+            if (f.type === 'select') {
+                html += '<div class="mt-2 p-2" style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;">' +
+                    '<div style="display:grid;grid-template-columns:1.2fr 2fr;gap:0.75rem;align-items:center;">' +
+                        '<div>' +
+                            '<label class="small font-weight-bold mb-1">Auswahllisten-Quelle</label>' +
+                            '<select class="form-control form-control-sm intake-opts-source" data-idx="' + idx + '">' +
+                                '<option value="custom" ' + (optSrc === 'custom' ? 'selected' : '') + '>Statische Optionen (Manuelle Eingabe)</option>' +
+                                '<option value="irm_positions" ' + (optSrc === 'irm_positions' ? 'selected' : '') + '>🏛️ Organisationsstellen (IRM)</option>' +
+                                '<option value="roles" ' + (optSrc === 'roles' ? 'selected' : '') + '>👥 System-Rollen</option>' +
+                                '<option value="users" ' + (optSrc === 'users' ? 'selected' : '') + '>👤 Aktive Benutzer</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div>' +
+                            (optSrc === 'custom'
+                                ? '<label class="small text-muted mb-1">Auswahl-Optionen (Format: <code>wert:Anzeigename, wert2:Name2</code>)</label>' +
+                                  '<input type="text" class="form-control form-control-sm intake-opts" data-idx="' + idx + '" placeholder="de:Deutschland, eu:EU/EWR" value="' + esc(optsStr) + '">'
+                                : '<div class="small text-muted pt-3"><em>ℹ️ Auswahlliste wird im Antrag dynamisch aus den ServiceAnker-Stammdaten (' +
+                                  (optSrc === 'irm_positions' ? 'Organisationsstellen / IRM' : (optSrc === 'roles' ? 'System-Rollen' : 'Aktive Benutzer')) +
+                                  ') befüllt.</em></div>'
+                            ) +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+            }
+
+            html += '<div style="display:grid;grid-template-columns:1.5fr 1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
+                '<div><label class="small text-muted">Hilfetext</label>' +
+                '<input type="text" class="form-control form-control-sm intake-help" data-idx="' + idx + '" value="' + esc(f.help_text || '') + '"></div>' +
+                '<div><label class="small text-muted">Bedingt sichtbar (Feld=Wert)</label>' +
+                '<input type="text" class="form-control form-control-sm intake-dep" data-idx="' + idx + '" placeholder="z.B. deployment_model=saas" value="' + esc(depField ? (depField + '=' + depVal) : '') + '"></div>' +
+                '<div style="padding-top:1.1rem;"><label class="small"><input type="checkbox" class="intake-req" data-idx="' + idx + '" ' + (f.required ? 'checked' : '') + '> Pflicht</label></div>' +
+            '</div>' +
+        '</div>';
         });
         intakeContainer.innerHTML = html;
     }
@@ -352,11 +647,13 @@ $formAction = $isEdit && $blueprint !== null
             html += '<div class="card mb-3" style="border:2px solid var(--border-color,#cbd5e1);padding:1rem;">' +
                 '<div class="flex-between mb-2" style="gap:0.75rem;">' +
                     '<div style="display:flex;gap:0.75rem;flex-grow:1;flex-wrap:wrap;">' +
-                        '<input type="text" class="form-control form-control-sm stage-key" data-sidx="' + sIdx + '" style="max-width:200px;font-family:monospace;" value="' + esc(st.stage_key) + '" placeholder="stage_key">' +
-                        '<input type="text" class="form-control form-control-sm stage-title" data-sidx="' + sIdx + '" style="max-width:340px;font-weight:600;" value="' + esc(st.title) + '" placeholder="Phasen-Titel">' +
+                        '<input type="text" class="form-control form-control-sm stage-key" data-sidx="' + sIdx + '" style="max-width:180px;font-family:monospace;" value="' + esc(st.stage_key) + '" placeholder="stage_key">' +
+                        '<input type="text" class="form-control form-control-sm stage-title" data-sidx="' + sIdx + '" style="max-width:320px;font-weight:600;" value="' + esc(st.title) + '" placeholder="Phasen-Titel">' +
                         '<input type="text" class="form-control form-control-sm stage-desc" data-sidx="' + sIdx + '" style="flex-grow:1;" value="' + esc(st.description || '') + '" placeholder="Beschreibung der Phase">' +
                     '</div>' +
-                    '<div style="display:flex;gap:0.4rem;">' +
+                    '<div style="display:flex;gap:0.3rem;align-items:center;">' +
+                        (sIdx > 0 ? '<button type="button" class="btn btn-outline btn-sm btn-move-stage-up" data-sidx="' + sIdx + '" title="Phase nach oben">▲</button>' : '') +
+                        (sIdx < stagesDef.length - 1 ? '<button type="button" class="btn btn-outline btn-sm btn-move-stage-down" data-sidx="' + sIdx + '" title="Phase nach unten">▼</button>' : '') +
                         '<button type="button" class="btn btn-outline btn-sm btn-add-gate" data-sidx="' + sIdx + '">+ Prüf-Gate</button>' +
                         '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-stage" data-sidx="' + sIdx + '">Phase löschen</button>' +
                     '</div>' +
@@ -366,39 +663,65 @@ $formAction = $isEdit && $blueprint !== null
                 html += '<p class="text-muted small mb-0">Keine Gates in dieser Phase.</p>';
             } else {
                 gates.forEach(function (g, gIdx) {
-                    var depsStr = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys.join(', ') : '';
                     var prefCatsStr = Array.isArray(g.preferred_document_categories) ? g.preferred_document_categories.join(', ') : '';
                     var condStr = '';
                     if (g.condition && g.condition.field) {
                         condStr = g.condition.field + ':' + (g.condition.operator || 'eq') + ':' + (Array.isArray(g.condition.value) ? g.condition.value.join('|') : g.condition.value);
                     }
                     var gFields = Array.isArray(g.form_schema) ? g.form_schema : [];
+                    var otherGates = getAllGateKeys(g.gate_key);
+
+                    var depsHtml = '<div style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;padding:0.25rem 0.4rem;max-height:85px;overflow-y:auto;">';
+                    if (!otherGates.length) {
+                        depsHtml += '<span class="text-muted" style="font-size:0.75rem;">Keine weiteren Gates</span>';
+                    } else {
+                        otherGates.forEach(function (og) {
+                            var isChecked = Array.isArray(g.depends_on_gate_keys) && g.depends_on_gate_keys.indexOf(og.key) > -1;
+                            depsHtml += '<label class="d-block mb-1" style="font-size:0.75rem;cursor:pointer;white-space:nowrap;">' +
+                                '<input type="checkbox" class="gate-dep-check" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(og.key) + '" ' + (isChecked ? 'checked' : '') + '> ' +
+                                esc(og.title) + ' <code>(' + esc(og.key) + ')</code>' +
+                            '</label>';
+                        });
+                    }
+                    depsHtml += '</div>';
 
                     html += '<div class="card mt-2" style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);padding:0.85rem;">' +
-                        '<div style="display:grid;grid-template-columns:1fr 1.6fr 1fr 1fr auto;gap:0.6rem;align-items:end;">' +
-                            '<div><label class="small font-weight-bold">Gate-Key *</label>' +
-                            '<input type="text" class="form-control form-control-sm gate-key" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(g.gate_key) + '"></div>' +
+                        '<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr 1.2fr auto;gap:0.6rem;align-items:end;">' +
                             '<div><label class="small font-weight-bold">Fachbereich / Gate-Titel *</label>' +
-                            '<input type="text" class="form-control form-control-sm gate-title" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(g.title) + '"></div>' +
+                            '<input type="text" class="form-control form-control-sm gate-title" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(g.title) + '" placeholder="z. B. Informationssicherheit (ISB)"></div>' +
+                            '<div><label class="small font-weight-bold">Gate-Key *</label>' +
+                            '<input type="text" class="form-control form-control-sm gate-key" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(g.gate_key) + '" placeholder="z. B. isb_security"></div>' +
                             '<div><label class="small font-weight-bold">Zuständigkeitstyp</label>' +
                             '<select class="form-control form-control-sm gate-atype" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">' +
-                                '<option value="role" ' + (g.assignee_type === 'role' ? 'selected' : '') + '>Rolle (Role)</option>' +
+                                '<option value="role" ' + (g.assignee_type === 'role' ? 'selected' : '') + '>Rolle</option>' +
                                 '<option value="service_center" ' + (g.assignee_type === 'service_center' ? 'selected' : '') + '>Service-Center</option>' +
+                                '<option value="position" ' + (g.assignee_type === 'position' ? 'selected' : '') + '>Organisatorische Stelle (IRM)</option>' +
                                 '<option value="user" ' + (g.assignee_type === 'user' ? 'selected' : '') + '>Fester Benutzer</option>' +
                             '</select></div>' +
-                            '<div><label class="small font-weight-bold">Rolle / Empfänger</label>' +
-                            '<input type="text" class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(g.assignee_value || 'revisor') + '"></div>' +
-                            '<div><button type="button" class="btn btn-outline btn-sm text-danger btn-del-gate" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">Gate ×</button></div>' +
+                            '<div><label class="small font-weight-bold">Zuständige Einheit / Rolle</label>' +
+                            renderAssigneeValueSelect(sIdx, gIdx, g.assignee_type || 'role', g.assignee_value) +
+                            '</div>' +
+                            '<div style="display:flex;gap:0.2rem;align-items:center;">' +
+                                (gIdx > 0 ? '<button type="button" class="btn btn-outline btn-sm btn-move-gate-up" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" title="Gate nach oben" style="padding:0.15rem 0.4rem;">▲</button>' : '') +
+                                (gIdx < gates.length - 1 ? '<button type="button" class="btn btn-outline btn-sm btn-move-gate-down" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" title="Gate nach unten" style="padding:0.15rem 0.4rem;">▼</button>' : '') +
+                                '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gate" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" style="padding:0.15rem 0.4rem;">Gate ×</button>' +
+                            '</div>' +
                         '</div>' +
-                        '<div style="display:grid;grid-template-columns:0.8fr 1fr 1fr 1fr 1fr;gap:0.6rem;margin-top:0.5rem;">' +
+                        '<div style="display:grid;grid-template-columns:0.8fr 1fr 1.3fr 1fr 1fr;gap:0.6rem;margin-top:0.5rem;">' +
                             '<div><label class="small text-muted font-weight-bold">Quorum (Stimmen)</label>' +
                             '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + (g.required_approvals_count || 1) + '"></div>' +
                             '<div><label class="small text-muted">SLA-Ziel (Minuten)</label>' +
                             '<input type="number" min="0" step="30" class="form-control form-control-sm gate-sla" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z.B. 1440" value="' + (g.sla_target_minutes || '') + '"></div>' +
-                            '<div><label class="small text-muted">Vorausgesetzte Gates (DAG)</label>' +
-                            '<input type="text" class="form-control form-control-sm gate-deps" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z.B. gate_architecture" value="' + esc(depsStr) + '"></div>' +
-                            '<div><label class="small text-muted">Bedingung (<code>feld:op:wert</code>)</label>' +
-                            '<input type="text" class="form-control form-control-sm gate-cond" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="intake.processes_personal_data:neq:no" value="' + esc(condStr) + '"></div>' +
+                            '<div><label class="small text-muted font-weight-bold">Vorausgesetzte Gates (DAG)</label>' +
+                            depsHtml +
+                            '</div>' +
+                            '<div>' +
+                                '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                                    '<label class="small text-muted mb-0 font-weight-bold">Bedingung (<code>feld:op:wert</code>)</label>' +
+                                    '<button type="button" class="btn btn-outline btn-sm btn-cond-help" style="padding:0 0.35rem;font-size:0.7rem;line-height:1.2;" title="Operator-Hilfe">ℹ️ Hilfe</button>' +
+                                '</div>' +
+                                '<input type="text" class="form-control form-control-sm gate-cond" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="intake.personal_data:equals:yes" value="' + esc(condStr) + '">' +
+                            '</div>' +
                             '<div><label class="small text-muted">KI-Dokumentfokus</label>' +
                             '<input type="text" class="form-control form-control-sm gate-docs" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="toms_security, avv_gdpr" value="' + esc(prefCatsStr) + '"></div>' +
                         '</div>' +
@@ -447,6 +770,64 @@ $formAction = $isEdit && $blueprint !== null
     }
 
     function syncFromDom() {
+        // Sync Governance (Schritt 2 Baukasten)
+        document.querySelectorAll('.gov-key').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            if (!isStandardGovKey(govSchema[idx].key)) {
+                govSchema[idx].key = el.value.trim();
+            }
+        });
+        document.querySelectorAll('.gov-label').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            govSchema[idx].label = el.value.trim();
+        });
+        document.querySelectorAll('.gov-type').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            if (!isStandardGovKey(govSchema[idx].key)) {
+                govSchema[idx].type = el.value;
+            }
+        });
+        document.querySelectorAll('.gov-opts-source').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            var val = el.value.trim();
+            if (val === 'custom') {
+                delete govSchema[idx].options_source;
+            } else {
+                govSchema[idx].options_source = val;
+            }
+        });
+        document.querySelectorAll('.gov-opts').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            var opts = parseOptionsString(el.value);
+            if (opts.length) govSchema[idx].options = opts;
+            else delete govSchema[idx].options;
+        });
+        document.querySelectorAll('.gov-help').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            govSchema[idx].help_text = el.value.trim();
+        });
+        document.querySelectorAll('.gov-placeholder').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            govSchema[idx].placeholder = el.value.trim();
+        });
+        document.querySelectorAll('.gov-req').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            govSchema[idx].required = el.checked;
+        });
+        document.querySelectorAll('.gov-active').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!govSchema[idx]) return;
+            govSchema[idx].is_active = el.checked;
+        });
+
         // Sync Intake
         document.querySelectorAll('.intake-key').forEach(function (el) {
             var idx = parseInt(el.getAttribute('data-idx'), 10);
@@ -462,6 +843,16 @@ $formAction = $isEdit && $blueprint !== null
             var idx = parseInt(el.getAttribute('data-idx'), 10);
             if (!intakeSchema[idx]) return;
             intakeSchema[idx].type = el.value;
+        });
+        document.querySelectorAll('.intake-opts-source').forEach(function (el) {
+            var idx = parseInt(el.getAttribute('data-idx'), 10);
+            if (!intakeSchema[idx]) return;
+            var val = el.value.trim();
+            if (val === 'custom') {
+                delete intakeSchema[idx].options_source;
+            } else {
+                intakeSchema[idx].options_source = val;
+            }
         });
         document.querySelectorAll('.intake-opts').forEach(function (el) {
             var idx = parseInt(el.getAttribute('data-idx'), 10);
@@ -526,12 +917,14 @@ $formAction = $isEdit && $blueprint !== null
             var g = parseInt(el.getAttribute('data-gidx'), 10);
             if (stagesDef[s] && stagesDef[s].gates[g]) stagesDef[s].gates[g].assignee_value = el.value.trim();
         });
-        document.querySelectorAll('.gate-deps').forEach(function (el) {
-            var s = parseInt(el.getAttribute('data-sidx'), 10);
-            var g = parseInt(el.getAttribute('data-gidx'), 10);
-            if (stagesDef[s] && stagesDef[s].gates[g]) {
-                stagesDef[s].gates[g].depends_on_gate_keys = el.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-            }
+        stagesDef.forEach(function (st, s) {
+            (st.gates || []).forEach(function (g, gIdx) {
+                var checkedDeps = [];
+                document.querySelectorAll('.gate-dep-check[data-sidx="' + s + '"][data-gidx="' + gIdx + '"]:checked').forEach(function (chk) {
+                    checkedDeps.push(chk.value.trim());
+                });
+                g.depends_on_gate_keys = checkedDeps;
+            });
         });
         document.querySelectorAll('.gate-cond').forEach(function (el) {
             var s = parseInt(el.getAttribute('data-sidx'), 10);
@@ -621,10 +1014,27 @@ $formAction = $isEdit && $blueprint !== null
             completion_recipients: recList
         };
 
+        document.getElementById('governance_form_schema_json').value = JSON.stringify(govSchema);
         document.getElementById('intake_form_schema_json').value = JSON.stringify(intakeSchema);
         document.getElementById('stages_definition_json').value = JSON.stringify(stagesDef);
         document.getElementById('pdf_config_json').value = JSON.stringify(pdfConfig);
     }
+
+    document.getElementById('btn-add-gov-field').addEventListener('click', function () {
+        syncFromDom();
+        govSchema.push({
+            key: 'gov_custom_' + (govSchema.length + 1),
+            label: 'Neues Governance- / Budget-Feld',
+            type: 'text',
+            required: false,
+            is_standard: false,
+            is_active: true,
+            placeholder: '',
+            help_text: ''
+        });
+        renderGovernanceFields();
+        syncFromDom();
+    });
 
     document.getElementById('btn-add-intake-field').addEventListener('click', function () {
         syncFromDom();
@@ -738,6 +1148,71 @@ $formAction = $isEdit && $blueprint !== null
             stagesDef[sIdx4].gates[gIdx4].form_schema.splice(fIdx4, 1);
             renderStages();
             syncFromDom();
+        } else if (t.classList.contains('btn-move-stage-up')) {
+            syncFromDom();
+            var sUp = parseInt(t.getAttribute('data-sidx'), 10);
+            if (sUp > 0) {
+                var tmpS = stagesDef[sUp];
+                stagesDef[sUp] = stagesDef[sUp - 1];
+                stagesDef[sUp - 1] = tmpS;
+                renderStages();
+                syncFromDom();
+            }
+        } else if (t.classList.contains('btn-move-stage-down')) {
+            syncFromDom();
+            var sDown = parseInt(t.getAttribute('data-sidx'), 10);
+            if (sDown < stagesDef.length - 1) {
+                var tmpSD = stagesDef[sDown];
+                stagesDef[sDown] = stagesDef[sDown + 1];
+                stagesDef[sDown + 1] = tmpSD;
+                renderStages();
+                syncFromDom();
+            }
+        } else if (t.classList.contains('btn-move-gate-up')) {
+            syncFromDom();
+            var sIdxGu = parseInt(t.getAttribute('data-sidx'), 10);
+            var gIdxGu = parseInt(t.getAttribute('data-gidx'), 10);
+            if (stagesDef[sIdxGu] && gIdxGu > 0) {
+                var tmpG = stagesDef[sIdxGu].gates[gIdxGu];
+                stagesDef[sIdxGu].gates[gIdxGu] = stagesDef[sIdxGu].gates[gIdxGu - 1];
+                stagesDef[sIdxGu].gates[gIdxGu - 1] = tmpG;
+                renderStages();
+                syncFromDom();
+            }
+        } else if (t.classList.contains('btn-move-gate-down')) {
+            syncFromDom();
+            var sIdxGd = parseInt(t.getAttribute('data-sidx'), 10);
+            var gIdxGd = parseInt(t.getAttribute('data-gidx'), 10);
+            if (stagesDef[sIdxGd] && gIdxGd < stagesDef[sIdxGd].gates.length - 1) {
+                var tmpGD = stagesDef[sIdxGd].gates[gIdxGd];
+                stagesDef[sIdxGd].gates[gIdxGd] = stagesDef[sIdxGd].gates[gIdxGd + 1];
+                stagesDef[sIdxGd].gates[gIdxGd + 1] = tmpGD;
+                renderStages();
+                syncFromDom();
+            }
+        } else if (t.classList.contains('btn-del-gov')) {
+            syncFromDom();
+            var gIdxDel = parseInt(t.getAttribute('data-idx'), 10);
+            govSchema.splice(gIdxDel, 1);
+            renderGovernanceFields();
+            syncFromDom();
+        } else if (t.classList.contains('btn-cond-help')) {
+            document.getElementById('modal-condition-help').style.display = 'flex';
+        }
+    });
+
+    document.addEventListener('change', function (ev) {
+        if (ev.target.classList.contains('gate-atype')) {
+            syncFromDom();
+            renderStages();
+        } else if (ev.target.classList.contains('gov-type') || ev.target.classList.contains('gov-opts-source') || ev.target.classList.contains('gov-active')) {
+            syncFromDom();
+            renderGovernanceFields();
+        } else if (ev.target.classList.contains('intake-type') || ev.target.classList.contains('intake-opts-source')) {
+            syncFromDom();
+            renderIntakeFields();
+        } else if (ev.target.classList.contains('gate-dep-check')) {
+            syncFromDom();
         }
     });
 
@@ -745,6 +1220,7 @@ $formAction = $isEdit && $blueprint !== null
         syncFromDom();
     });
 
+    renderGovernanceFields();
     renderIntakeFields();
     renderStages();
 })();

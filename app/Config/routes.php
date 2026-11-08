@@ -617,6 +617,10 @@ $router->get('/app-procurement', [\App\Controllers\AppProcurementController::cla
 $router->get('/app-procurement/create', [\App\Controllers\AppProcurementController::class, 'create'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
 $router->post('/app-procurement', [\App\Controllers\AppProcurementController::class, 'store'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
 $router->get('/app-procurement/{id}', [\App\Controllers\AppProcurementController::class, 'show'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->get('/app-procurement/{id}/edit', [\App\Controllers\AppProcurementController::class, 'edit'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/edit', [\App\Controllers\AppProcurementController::class, 'update'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
+$router->post('/app-procurement/{id}', [\App\Controllers\AppProcurementController::class, 'update'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/submit', [\App\Controllers\AppProcurementController::class, 'submitDraft'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/decide', [\App\Controllers\AppProcurementController::class, 'decideGate'], [AuthMiddleware::class, 'can:procurement.gate.decide,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/vote', [\App\Controllers\AppProcurementController::class, 'voteGate'], [AuthMiddleware::class, 'can:procurement.gate.decide,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/clarify', [\App\Controllers\AppProcurementController::class, 'requestClarification'], [AuthMiddleware::class, 'can:procurement.clarification.request,procurement.gate.decide,procurement.manage', 'module:app_procurement']);

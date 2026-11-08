@@ -24,6 +24,8 @@ class AppProcurementPdfService
     private array $pages = [];
     private string $currentStream = '';
     private float $cursorY = 770.0;
+    /** @var array<string, array<int|string, string>> */
+    private array $assigneeLookups = [];
 
     public function __construct(?ClockInterface $clock = null)
     {
@@ -37,15 +39,18 @@ class AppProcurementPdfService
      * @param list<AppProcurementAttachment> $attachments
      * @param list<\App\Models\AppProcurementGateVote> $votes
      * @param list<\App\Models\AppProcurementClarification> $clarifications
+     * @param array<string, array<int|string, string>> $assigneeLookups
      */
     public function generateDossierPdf(
         AppProcurementRequest $request,
         array $gates,
         array $attachments,
         array $votes = [],
-        array $clarifications = []
+        array $clarifications = [],
+        array $assigneeLookups = []
     ): string {
         $this->pages = [];
+        $this->assigneeLookups = $assigneeLookups;
         $this->startNewPage($request);
 
         $pdfConfig = $request->blueprintSnapshot['pdf_config'] ?? [];
@@ -80,11 +85,33 @@ class AppProcurementPdfService
         $this->drawParagraph('Bezeichnung des Vorhabens: ' . $request->title, true);
 
         $intakeSchema = $request->blueprintSnapshot['intake_form_schema'] ?? [];
+        $govSchema    = $request->blueprintSnapshot['governance_form_schema'] ?? [];
+        $allSchemas   = array_merge(is_array($govSchema) ? $govSchema : [], is_array($intakeSchema) ? $intakeSchema : []);
         $schemaLabels = [];
-        if (is_array($intakeSchema)) {
-            foreach ($intakeSchema as $f) {
+        $intakeOptionsMap = [];
+        if ($allSchemas !== []) {
+            foreach ($allSchemas as $f) {
                 if (isset($f['key'], $f['label'])) {
-                    $schemaLabels[(string) $f['key']] = (string) $f['label'];
+                    $k = (string) $f['key'];
+                    $schemaLabels[$k] = (string) $f['label'];
+                    $src = (string) ($f['options_source'] ?? 'custom');
+                    if ($src === 'irm_positions') {
+                        $intakeOptionsMap[$k] = $this->assigneeLookups['positions'] ?? [];
+                    } elseif ($src === 'roles') {
+                        $intakeOptionsMap[$k] = $this->assigneeLookups['roles'] ?? [];
+                    } elseif ($src === 'users') {
+                        $intakeOptionsMap[$k] = $this->assigneeLookups['users'] ?? [];
+                    } elseif (isset($f['options']) && is_array($f['options'])) {
+                        foreach ($f['options'] as $optK => $optV) {
+                            if (is_array($optV)) {
+                                $intakeOptionsMap[$k][(string)($optV['value'] ?? $optK)] = (string)($optV['label'] ?? ($optV['value'] ?? $optK));
+                            } elseif (is_string($optK) && !is_numeric($optK)) {
+                                $intakeOptionsMap[$k][(string)$optK] = (string)$optV;
+                            } else {
+                                $intakeOptionsMap[$k][(string)$optV] = (string)$optV;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -95,7 +122,9 @@ class AppProcurementPdfService
             foreach ($request->intakeData as $k => $v) {
                 $label = $schemaLabels[$k] ?? (string) $k;
                 $valStr = is_scalar($v) ? (string) $v : (string) json_encode($v, JSON_UNESCAPED_UNICODE);
-                if ($valStr === 'yes') {
+                if (isset($intakeOptionsMap[$k][$valStr])) {
+                    $valStr = $intakeOptionsMap[$k][$valStr];
+                } elseif ($valStr === 'yes') {
                     $valStr = 'Ja';
                 } elseif ($valStr === 'no') {
                     $valStr = 'Nein';
@@ -116,7 +145,7 @@ class AppProcurementPdfService
             if ($currentStage !== $gate->stageKey) {
                 $currentStage = $gate->stageKey;
                 $this->ensureSpace(45, $request);
-                $this->drawSubHeading($gate->stageOrder . '. ' . $gate->stageTitle);
+                $this->drawSubHeading($gate->stageTitle);
             }
 
             $this->drawGateBlock($gate, $request);
@@ -166,19 +195,22 @@ class AppProcurementPdfService
                     if ($v->onBehalfOfName !== null) {
                         $voter .= ' (i. V. für ' . $v->onBehalfOfName . ')';
                     }
-                    $vLine = sprintf('   - Stimme: [%s] von %s am %s UTC%s', $v->vote, $voter, $v->createdAt->format('d.m.Y H:i'), $v->conditionsText ? ' (Auflagen: ' . $v->conditionsText . ')' : '');
+                    $vLine = sprintf('   - Stimme: [%s] von %s am %s UTC%s', $v->voteStatus->label(), $voter, $v->createdAt->format('d.m.Y H:i'), $v->conditionsText ? ' (Auflagen: ' . $v->conditionsText . ')' : '');
                     $this->drawParagraph($vLine, false, $request);
                 }
             }
         }
         $this->addVerticalSpace(10);
 
+        $secNum = 6;
         if ($clarifications !== []) {
-            $this->drawSectionHeading('6. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen');
+            $this->drawSectionHeading($secNum . '. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen');
+            $secNum++;
             foreach ($clarifications as $c) {
-                $qAuthor = $c->askedByName ?? ('User #' . $c->askedByUserId);
-                $qDate   = $c->createdAt->format('d.m.Y H:i') . ' UTC';
-                $this->drawParagraph(sprintf('• Rückfrage zu Gate #%d (%s):', $c->gateInstanceId, $qDate), true, $request);
+                $qAuthor   = $c->requestedByName ?? ('User #' . $c->requestedByUserId);
+                $qDate     = $c->createdAt->format('d.m.Y H:i') . ' UTC';
+                $gateLabel = $c->gateTitle ?? ('Gate #' . $c->gateInstanceId);
+                $this->drawParagraph(sprintf('• Rückfrage zu %s (%s):', $gateLabel, $qDate), true, $request);
                 $this->drawParagraph('  Frage: ' . $c->question, false, $request);
                 if ($c->isAnswered()) {
                     $aAuthor = $c->answeredByName ?? ($c->answeredByUserId ? 'User #' . $c->answeredByUserId : '–');
@@ -192,8 +224,9 @@ class AppProcurementPdfService
             $this->addVerticalSpace(8);
         }
 
-        // 6. Verknüpfte Folge-Artefakte & Anlagenverzeichnis (inkl. SHA-256 Hashes)
-        $this->drawSectionHeading('6. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis');
+        // Verknüpfte Folge-Artefakte & Anlagenverzeichnis (inkl. SHA-256 Hashes)
+        $this->drawSectionHeading($secNum . '. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis');
+        $secNum++;
         $this->drawKeyValueRow(
             'CMDB Configuration Item:',
             $request->linkedCmdbCiId !== null ? 'CI-ID #' . $request->linkedCmdbCiId : 'Noch nicht überführt',
@@ -228,7 +261,7 @@ class AppProcurementPdfService
         if ($includeSignatures) {
             $this->ensureSpace(95, $request);
             $this->addVerticalSpace(14);
-            $this->drawSectionHeading('7. Formelle Gegenzeichnung & Revisions-Prüfsiegel');
+            $this->drawSectionHeading($secNum . '. Formelle Gegenzeichnung & Revisions-Prüfsiegel');
             $roles = $pdfConfig['signature_roles'] ?? ['Antragsteller / Fachbereich', 'ISB / Datenschutz', 'IT-Leitung / Einkauf'];
             if (is_array($roles)) {
                 $this->drawSignatureLines(array_map('strval', $roles));
@@ -350,8 +383,8 @@ class AppProcurementPdfService
         // Gate Header Box mit klarem Kontrast (hellblaues Feld, tiefdunkle Schrift)
         $this->currentStream .= "0.90 0.94 0.98 rg 0.72 0.80 0.90 RG 0.5 w 46 " . sprintf('%.1f', $this->cursorY - 16) . " 504 16 re B\n";
         $this->drawTextAt(50, $this->cursorY - 11, 'Gate: ' . $gate->gateTitle . ' [' . $gate->status->label() . ']', 9, true, '0.06 0.16 0.30');
-        $assigneeLabel = 'Zuständig: ' . $gate->assigneeType . ' (' . $gate->assigneeValue . ')';
-        $this->drawTextAt(365, $this->cursorY - 11, $this->truncate($assigneeLabel, 38), 8, true, '0.14 0.22 0.34');
+        $assigneeLabel = 'Zuständig: ' . $this->formatAssigneeLabel($gate);
+        $this->drawTextAt(355, $this->cursorY - 11, $this->truncate($assigneeLabel, 40), 8, true, '0.14 0.22 0.34');
         $this->cursorY -= 20.0;
 
         // Schema-Labels & Options-Map aufbauen (unterstützt assoziative Maps und Listen aus {value, label})
@@ -428,6 +461,51 @@ class AppProcurementPdfService
         }
         $this->currentStream .= "0.07 0.09 0.14 rg\n";
         $this->cursorY -= 8.0;
+    }
+
+    private function formatAssigneeLabel(AppProcurementGateInstance $gate): string
+    {
+        $type = $gate->assigneeType;
+        $val  = $gate->assigneeValue;
+
+        if ($type === 'role') {
+            $roleName = $this->assigneeLookups['roles'][$val] ?? match ($val) {
+                'requester'     => 'Melder',
+                'agent'         => 'Bearbeiter',
+                'teamlead'      => 'Teamleitung',
+                'approver'      => 'Genehmiger',
+                'revisor'       => 'Prüfer',
+                'asset_manager' => 'Inventarverwaltung',
+                'admin'         => 'Administrator',
+                default         => ucfirst($val),
+            };
+            return 'Rolle: ' . $roleName;
+        }
+
+        if ($type === 'service_center') {
+            $name = $this->assigneeLookups['service_centers'][(int) $val] ?? null;
+            return 'Service-Center: ' . ($name ?? ('#' . $val));
+        }
+
+        if ($type === 'position') {
+            $title = $this->assigneeLookups['positions'][(int) $val] ?? null;
+            return 'Stelle: ' . ($title ?? ('#' . $val));
+        }
+
+        if ($type === 'user') {
+            $name = $this->assigneeLookups['users'][(int) $val] ?? null;
+            return 'Benutzer: ' . ($name ?? ('#' . $val));
+        }
+
+        if ($type === 'business_owner') {
+            return 'Fachverantwortlicher';
+        }
+
+        if ($type === 'technical_owner') {
+            return 'Technischer Betreuer';
+        }
+
+        return ucfirst($type) . ': ' . $val;
     }
 
     private function drawParagraph(string $text, bool $bold = false, ?AppProcurementRequest $request = null): void

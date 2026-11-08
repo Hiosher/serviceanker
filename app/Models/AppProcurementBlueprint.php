@@ -11,6 +11,7 @@ final readonly class AppProcurementBlueprint
      * @param list<array<string, mixed>> $intakeFormSchema
      * @param list<array<string, mixed>> $stagesDefinition
      * @param array<string, mixed> $pdfConfig
+     * @param list<array<string, mixed>> $governanceFormSchema
      */
     public function __construct(
         public int $id,
@@ -27,6 +28,8 @@ final readonly class AppProcurementBlueprint
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
         public ?string $serviceCenterName = null,
+        public string $defaultCiType = 'software',
+        public array $governanceFormSchema = [],
     ) {}
 
     public function getStageCount(): int

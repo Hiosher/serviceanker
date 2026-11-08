@@ -87,6 +87,9 @@ class AppProcurementBlueprintService
             throw new ValidationException('Das Kürzel (Slug) ist bereits durch einen anderen Blueprint belegt.', ['slug' => 'Bereits vergeben']);
         }
 
+        $this->blueprintRepository->ensureCiTypeColumn();
+        $this->blueprintRepository->ensureGovernanceSchemaColumn();
+
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
         $inTx = $this->pdo->inTransaction();
         if (!$inTx) {
@@ -137,7 +140,7 @@ class AppProcurementBlueprintService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
@@ -183,7 +186,12 @@ class AppProcurementBlueprintService
             pdfConfig:              $source->pdfConfig,
             defaultServiceCenterId: $source->defaultServiceCenterId,
             isActive:               true,
+            defaultCiType:          $source->defaultCiType,
+            governanceFormSchema:   $source->governanceFormSchema !== [] ? $source->governanceFormSchema : self::getDefaultGovernanceFormSchema(),
         );
+
+        $this->blueprintRepository->ensureCiTypeColumn();
+        $this->blueprintRepository->ensureGovernanceSchemaColumn();
 
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
         $inTx = $this->pdo->inTransaction();
@@ -219,7 +227,7 @@ class AppProcurementBlueprintService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
@@ -691,6 +699,8 @@ class AppProcurementBlueprintService
                 pdfConfig:              $defaultPdfConfig,
                 defaultServiceCenterId: null,
                 isActive:               true,
+                defaultCiType:          'cloud_service',
+                governanceFormSchema:   self::getDefaultGovernanceFormSchema(),
             ),
             new SaveProcurementBlueprintDto(
                 id:                     null,
@@ -703,7 +713,83 @@ class AppProcurementBlueprintService
                 pdfConfig:              $defaultPdfConfig,
                 defaultServiceCenterId: null,
                 isActive:               true,
+                defaultCiType:          'software',
+                governanceFormSchema:   self::getDefaultGovernanceFormSchema(),
             ),
+        ];
+    }
+
+    /**
+     * Standard-Felder für Schritt 2 (Verantwortlichkeiten, Mengengerüst & Budget / TCO).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function getDefaultGovernanceFormSchema(): array
+    {
+        return [
+            [
+                'key'            => 'service_center_id',
+                'label'          => 'Federführendes Service-Center',
+                'type'           => 'select',
+                'options_source' => 'service_centers',
+                'required'       => true,
+                'is_standard'    => true,
+                'help_text'      => 'Zuständiges Service-Center für Triage, Vorprüfung und Prozesskoordination (anhand des Blueprints vorbelegt).',
+            ],
+            [
+                'key'            => 'business_owner',
+                'label'          => 'Fachverantwortung / Data-Owner',
+                'type'           => 'select',
+                'options_source' => 'irm_positions',
+                'required'       => true,
+                'is_standard'    => true,
+                'help_text'      => 'Organisatorische Stelle (IRM) hat Vorrang vor System-Rollen.',
+            ],
+            [
+                'key'            => 'technical_owner',
+                'label'          => 'Technische Betreuung / Application Owner',
+                'type'           => 'select',
+                'options_source' => 'irm_positions',
+                'required'       => true,
+                'is_standard'    => true,
+                'help_text'      => 'Organisatorische Stelle (IRM) hat Vorrang vor System-Rollen.',
+            ],
+            [
+                'key'            => 'estimated_users_count',
+                'label'          => 'Geschätzte Anzahl Nutzer / Lizenzen',
+                'type'           => 'number',
+                'required'       => false,
+                'is_standard'    => true,
+                'placeholder'    => 'z. B. 50',
+                'help_text'      => '',
+            ],
+            [
+                'key'            => 'cost_center',
+                'label'          => 'Belastete Kostenstelle / Budgettopf',
+                'type'           => 'text',
+                'required'       => false,
+                'is_standard'    => true,
+                'placeholder'    => 'z. B. KST-4200 (Digitalisierung)',
+                'help_text'      => '',
+            ],
+            [
+                'key'            => 'estimated_one_time_cost',
+                'label'          => 'Geschätzte Einmalkosten / Setup (€ netto)',
+                'type'           => 'number',
+                'required'       => false,
+                'is_standard'    => true,
+                'placeholder'    => '0.00',
+                'help_text'      => '',
+            ],
+            [
+                'key'            => 'estimated_annual_cost',
+                'label'          => 'Geschätzte laufende Jahreskosten p. a. (€ netto)',
+                'type'           => 'number',
+                'required'       => false,
+                'is_standard'    => true,
+                'placeholder'    => 'z. B. 9600.00',
+                'help_text'      => '',
+            ],
         ];
     }
 }

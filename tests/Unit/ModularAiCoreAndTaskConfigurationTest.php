@@ -109,9 +109,9 @@ final class ModularAiCoreAndTaskConfigurationTest
         $this->assert(str_contains($module->label(), 'Intelligenz'), 'Label enthält Intelligenz');
 
         $tasks = AiTask::cases();
-        $this->assert(count($tasks) === 5, 'Exakt 5 Standard-AiTasks definiert');
+        $this->assert(count($tasks) === 6, 'Exakt 6 Standard-AiTasks definiert');
 
-        $expectedKeys = ['smart_search', 'ticket_reply', 'ticket_summary', 'ticket_triage', 'kb_draft'];
+        $expectedKeys = ['smart_search', 'ticket_reply', 'ticket_summary', 'ticket_triage', 'kb_draft', 'procurement_doc_analysis'];
         foreach ($tasks as $t) {
             $this->assert(in_array($t->value, $expectedKeys, true), "AiTask {$t->value} ist erwartet");
             $this->assert(!empty($t->label()), "Label für {$t->value} nicht leer");
@@ -242,7 +242,7 @@ final class ModularAiCoreAndTaskConfigurationTest
         $repo->ensureDefaultTasksExist();
 
         $all = $repo->findAll();
-        $this->assert(count($all) === 5, 'Nach ensureDefaultTasksExist exakt 5 Tasks in DB');
+        $this->assert(count($all) === count(AiTask::cases()), 'Nach ensureDefaultTasksExist alle Standard-Tasks in DB');
 
         $searchTask = $repo->findByTask(AiTask::SMART_SEARCH);
         $this->assert($searchTask !== null, 'SMART_SEARCH task existiert');

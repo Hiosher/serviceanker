@@ -31,5 +31,10 @@ final readonly class CreateProcurementRequestDto
         public bool $submitImmediately = true,
         public ?int $slaProfileId = null,
         public array $completionRecipients = [],
+        public string $businessOwnerType = 'role',
+        public string $businessOwnerValue = '',
+        public string $technicalOwnerType = 'role',
+        public string $technicalOwnerValue = '',
+        public string $targetCiType = 'software',
     ) {}
 }

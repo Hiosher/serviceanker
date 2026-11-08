@@ -812,9 +812,24 @@ Das SACM-Modul erweitert das Asset-Inventar um eine umfassende Steuerung und Ver
 
 Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PROCUREMENT`, `F-046`) unterstützt die strukturierte Neueinführung von Anwendungen, Cloud-/SaaS-Diensten und KI-Systemen (`APP#YYYY-MM-DD-XXXX`):
 
-* **Bedarfsantrag & Live-Duplikatprüfung (`/app-procurement/create`):**
-  * Auswahl eines durch die Administration frei gestaltbaren **Beschaffungs-Blueprints** (z. B. *Cloud / SaaS-Anwendung* oder *On-Premise Standard-Software*).
-  * Bereits während der Eingabe des Anwendungsnamens prüft das System live gegen die **CMDB** und laufende Beschaffungsanträge (`/api/app-procurement/check-duplicate`), ob bereits eine identische oder ähnliche Software im Haus existiert.
+* **Bedarfsantrag, Blueprint-Auswahl & Entwurfs-Wiederaufnahme (`/app-procurement/create`, `/app-procurement/{id}/edit`):**
+  * **Blueprint-Auswahl & kompaktes Banner:** Existieren mehrere Beschaffungs-Blueprints, führt ein vorgeschalteter Auswahlbildschirm mit visuellen Karten zur fundierten Entscheidung. Im Assistenten fasst ein gestrafftes Banner Icon, Blueprint-Name und Status-Pill kompakt in einer Zeile zusammen.
+  * **Stammdaten, CMDB-Zieltyp & optionale KI-Analyse:** Schritt 1 umfasst die Stammdaten mit automatischer Vorbelegung des im Blueprint hinterlegten federführenden Service-Centers als Pflichtfeld, die Auswahl des **CMDB-Zieltyps (Gerätetyp)** (`CiType`: z. B. Software, Cloud-Dienst, Server, Datenbank) zur Bestimmung des späteren CMDB-Objekttyps sowie die optionale, im Standard eingeklappte KI-Dokumentenanalyse.
+  * **Verantwortlichkeiten mit IRM-Priorität:** Bei der Zuweisung von Fachverantwortung und technischer Betreuung haben organisatorische Stellen aus dem IRM-Modul (`OrgPosition`) Vorrang vor System-Rollen (`Role`). Beides sind Pflichtfelder.
+  * **Entwurfsmodus & vollständige Wiederaufnahme:** Anträge können an jedem Schritt ohne Blockade durch spätere Pflichtfelder als Entwurf (`status = draft`, Button `formnovalidate`) gespeichert werden. Über die Aktenansicht („✏️ Entwurf bearbeiten & vervollständigen“, `/app-procurement/{id}/edit`) oder die Tabellenübersicht kann der Entwurf vollständig wiederaufgenommen werden, wobei alle Daten und der Intake-Fragebogen lückenlos erhalten bleiben.
+  * Bereits während der Eingabe des Anwendungsnamens prüft das System live gegen die **CMDB** und laufende Beschaffungsanträge (`/api/app-procurement/duplicate-check`), ob bereits eine identische oder ähnliche Software im Haus existiert.
+* **Phase 0: Triage & Rollen-Zustimmung vor Prozessstart:**
+  * Nach verbindlicher Einreichung durchläuft jeder Antrag zunächst die Phase 0 (`stage_0_triage`):
+    1. *Service-Center Triage & Prozess-Freigabe (`gate_triage_sc`):* Das federführende Service-Center prüft Vollständigkeit und strategische Passung. Eine Ablehnung beendet das Verfahren.
+    2. *Zustimmung Fachverantwortung (`gate_acceptance_business_owner`):* Zugewiesen an die ausgewählte IRM-Stelle oder Fachrolle.
+    3. *Zustimmung Technische Betreuung (`gate_acceptance_technical_owner`):* Zugewiesen an die ausgewählte IT-Betriebsstelle oder Rolle.
+    Erst nach erfolgreicher Triage und Zustimmung beider Verantwortlicher entsperrt das DAG-System die Fachprüfungen (Phase 1) des gewählten Blueprints.
+* **Dashboard-Filter „Meine offenen Prüfungen“ & „Mein Prüf-Fokus“-Cockpit (`/app-procurement`, `/app-procurement/{id}`):**
+  * Auf dem Dashboard filtert der Tab *„⚡ Meine offenen Prüfungen (X)“* mit Zähler-Badge alle Verfahren, bei denen der angemeldete Prüfer (über Rolle, IRM-Stelle, Benutzerzuweisung oder Service-Center) eine ausstehende Prüfung bearbeiten muss.
+  * In der Aktenansicht hebt das **„Mein Prüf-Fokus“-Cockpit** direkt unter der Kopfzeile die aktiven Fachbereichs-Gates des Prüfers hervor und ermöglicht den direkten Absprung zur Bewertung.
+* **Visuelle Chevron-Prozessleiste & Einklappbare Phasen (`/app-procurement/{id}`):**
+  * Die 5-stufige **Chevron-Pipeline** (*1. Entwurf &rarr; 2. Triage & Rollen &rarr; 3. Fachprüfung &rarr; 4. Freigabe &rarr; 5. Go-Live*) zeigt dem Antragsteller sofort den Gesamtfortschritt.
+  * Phasen (Stages) sind als einklappbare Akkordeons ausgeführt (bereits erledigte Phasen können minimiert werden, aktive Phasen stehen im Fokus).
 * **Herstellerunterlagen & Optionale KI-Vorbefüllung (`AiTask::PROCUREMENT_DOC_ANALYSIS`):**
   * Antragsteller und Fachprüfer können Herstellerdokumente kategorisiert hochladen (**Produktdatenblatt**, **Angebot**, **TOMs – Technische & Organisatorische Maßnahmen**, **AVV**, **ISO-27001-/BSI-C5-Zertifikate**).
   * Per Klick auf **„KI-Analyse aus Herstellerunterlagen“** extrahiert ServiceAnker lokal den Dokumententext und schlägt passende Feldwerte sowohl für den **Erstantrag** als auch für die **spezifischen Prüf-Checklisten der Fachbereiche** (z. B. ISB-Prüfung der TOMs auf Verschlüsselung, MFA und Zertifizierungen oder DSB-Prüfung des AVV auf Serverstandort und Subunternehmer) vor – inklusive **Quellenbeleg (Zitat & Fundstelle)**, Konfidenz-Badge und editierbarem **Auflagen-Entwurf**.
@@ -834,7 +849,7 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
 * **Automatisierter Dossier-Versand:**
   * Nach vollständiger Freigabe wird das finale PDF-Freigabedossier automatisch an alle im Blueprint oder Antrag hinterlegten E-Mail-Empfänger (Einkauf, Management) versendet.
 * **1-Klick Go-Live Transition (`POST /app-procurement/{id}/transition`):**
-  * Nach erfolgreicher Freigabe aller Gates können aus der Beschaffungsakte heraus per Knopfdruck das neue **CMDB Configuration Item (`CI#`)**, der **SAM-Vertrag (`CTR#`)**, der **Software-Lizenzpool** sowie ein **Rollout-Change (`CHG#`)** angelegt und dauerhaft verknüpft werden.
+  * Nach erfolgreicher Freigabe aller Gates können aus der Beschaffungsakte heraus per Knopfdruck das neue **CMDB Configuration Item (`CI#`)** mit dem vorausgewählten, bei Bedarf noch anpassbaren **CMDB-Gerätetyp**, der **SAM-Vertrag (`CTR#`)**, der **Software-Lizenzpool** sowie ein **Rollout-Change (`CHG#`)** angelegt und dauerhaft verknüpft werden.
 * **Revisionssicheres PDF-Freigabedossier (`GET /app-procurement/{id}/pdf`):**
   * Erzeugt jederzeit ein mehrseitiges, druckfertiges **Anwendungs- & Freigabedossier** mit Management Summary, allen Fach-Gate-Checklisten, Quorum- und Einzelstimmprotokoll, konsolidiertem **Auflagen-Register**, Klärungsschleifen-Historie, Go-Live-Referenzen sowie einem kryptografischen **SHA-256-Integritätssiegel**.
 

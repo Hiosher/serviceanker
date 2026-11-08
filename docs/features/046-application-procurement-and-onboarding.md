@@ -487,15 +487,15 @@ Gemäß **Architekturregel 1, 2 & 3** (`declare(strict_types=1)`, keine losen Ar
 * **Models (`App\Models\*`):**
   * `AppProcurementBlueprint`, `AppProcurementRequest`, `AppProcurementGateInstance`, `AppProcurementGateVote`, `AppProcurementClarification`, `AppProcurementComment`, `AppProcurementAttachment`
 * **Data Transfer Objects (`App\DTOs\Procurement\*`, `readonly class`):**
-  * `SaveProcurementBlueprintDto`: Kapselt Stammdaten, `intakeFormSchema`, `stagesDefinition` (inkl. Quorum `required_approvals_count`, SLA Zielzeiten), `pdfConfig` und `completionRecipients`.
-  * `CreateProcurementRequestDto`: Kapselt die Ersteinreichung durch den Antragsteller inkl. SLA-Profil und Dossier-Empfängern.
+  * `SaveProcurementBlueprintDto`: Kapselt Stammdaten, `intakeFormSchema`, `stagesDefinition` (inkl. Quorum `required_approvals_count`, SLA Zielzeiten), `pdfConfig`, `defaultCiType` (`CiType`) und `completionRecipients`.
+  * `CreateProcurementRequestDto` & `UpdateProcurementRequestDto`: Kapselt die Ersteinreichung und Entwurfsaktualisierung durch den Antragsteller inkl. `targetCiType` (`CiType`), Rollen-/Stellen-Verantwortlichen, SLA-Profil und Dossier-Empfängern.
   * `SubmitGateDecisionDto`: Kapselt Gate-ID, Prüfer-ID, ausgefüllte Gate-Formulardaten (`array $formData`), Votum (`ProcurementGateStatus`), verbindliche Auflagen (`?string $conditionsText`), Begründung sowie `bool $aiAssisted` und `list<int> $aiSourceAttachmentIds`.
   * `SubmitGateVoteDto`: Kapselt Einzelstimmabgaben im Quorum-Verfahren inkl. `voteStatus`, `conditionsText`, `decisionComment`, Stellvertreterbezug (`onBehalfOfUserId`) und Formular-Teildaten.
   * `RequestClarificationDto` & `AnswerClarificationDto`: Kapseln das Stellen und Beantworten von Klärungsfragen inkl. Netto-SLA Pausierung und Berechnung der Unterbrechungsminuten.
   * `ReopenGateDto`: Kapselt das begründete Wiedereröffnen bereits entschiedener Gates.
   * `InsertAdhocGateDto`: Kapselt das dynamische Einfügen von Ad-hoc Gates zur Laufzeit inkl. Phase, Nachfolger-Bindung und Quorum.
   * `AnalyzeProcurementDocumentsRequestDto` & `ProcurementAiPrefillResultDto`: Typisierte Ein- und Ausgabe für die KI-Dokumentenauswertung.
-  * `ExecuteProcurementTransitionDto`: Steuert die 1-Klick-Übernahme nach CMDB, SAM, IRM und Change Management am Prozessende.
+  * `ExecuteProcurementTransitionDto`: Steuert die 1-Klick-Übernahme nach CMDB, SAM, IRM und Change Management am Prozessende inkl. flexibler `cmdbCiType`-Auswahl.
 * **Repositories (`App\Repositories\*`):**
   * `AppProcurementBlueprintRepository`
   * `AppProcurementRepository` (inkl. SLA-Pausensteuerung `pauseSla`, `resumeSla`, Dossier-Empfängerverwaltung)
@@ -533,6 +533,7 @@ Gemäß **Architekturregel 4, 8 & 10** (`docs/gui_guidelines.md`):
   * `GET /app-procurement` – Dashboard & Filter-Übersicht aller Beschaffungsverfahren (mit Tabs: *„Alle Verfahren“*, *„Meine offenen Prüf-Gates“*, *„Meine Anträge“*, Phasen-Fortschrittsbalken und TCO-Kennzahlen).
   * `GET /app-procurement/create` – Blueprint-Auswahl und Antragsformular mit **Echtzeit-Duplikat- & Bestandsprüfung** sowie **„✨ Hersteller-Unterlagen hochladen & per KI vorbefüllen“**.
   * `POST /app-procurement` – Anlegen / Einreichen eines neuen Beschaffungsantrags (inkl. kategorisierter Erst-Unterlagen wie Produktblatt, Angebot, TOMs).
+  * `POST /app-procurement/{id}/submit` – Verbindliches Einreichen eines vorab als Entwurf (`status = draft`) gespeicherten Beschaffungsantrags.
   * `GET /app-procurement/{id}` – **Strukturierte digitale Beschaffungsakte**:
     * Visuelle Phasen- & Gate-Stepper-Leiste (zeigt auf einen Blick, welche Gates abgeschlossen, aktiv, bedingt übersprungen oder noch gesperrt sind).
     * **Zentraler Herstellerdokumenten-Pool:** Kategorisierte Übersicht aller Unterlagen (`TOMs`, `AVV`, `Zertifikate`, `Angebote`, `Datenblätter`) mit Upload-Möglichkeit für Antragsteller und Fachprüfer.

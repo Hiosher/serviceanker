@@ -9,6 +9,7 @@ use App\Core\SystemClock;
 use App\DTOs\Procurement\AddProcurementCommentDto;
 use App\DTOs\Procurement\AnswerClarificationDto;
 use App\DTOs\Procurement\CreateProcurementRequestDto;
+use App\DTOs\Procurement\UpdateProcurementRequestDto;
 use App\DTOs\Procurement\ExecuteProcurementTransitionDto;
 use App\DTOs\Procurement\InsertAdhocGateDto;
 use App\DTOs\Procurement\ReopenGateDto;
@@ -79,9 +80,209 @@ class AppProcurementService
     /**
      * @return list<AppProcurementRequest>
      */
-    public function getAllRequests(?ProcurementStatus $status = null, ?string $search = null, ?int $requesterUserId = null): array
+    /**
+     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>}|null $pendingForUser
+     * @return list<AppProcurementRequest>
+     */
+    public function getAllRequests(
+        ?ProcurementStatus $status = null,
+        ?string $search = null,
+        ?int $requesterUserId = null,
+        ?array $pendingForUser = null
+    ): array {
+        return $this->procurementRepository->findAll($status, $search, $requesterUserId, $pendingForUser);
+    }
+
+    /**
+     * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>} $pendingForUser
+     */
+    public function countPendingForUser(array $pendingForUser): int
     {
-        return $this->procurementRepository->findAll($status, $search, $requesterUserId);
+        return $this->procurementRepository->countPendingForUser($pendingForUser);
+    }
+
+    public function submitDraft(
+        int $procurementId,
+        int $actorUserId,
+        ?string $ip = null,
+        ?string $userAgent = null
+    ): AppProcurementRequest {
+        $req = $this->getRequestById($procurementId);
+        if ($req->status !== ProcurementStatus::DRAFT) {
+            throw new ValidationException('Nur Anträge im Entwurfsstatus können verbindlich eingereicht werden.');
+        }
+
+        $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
+        $this->procurementRepository->markSubmitted($procurementId, $nowStr, $nowStr);
+
+        $scGate = $this->gateRepository->findByKey($procurementId, 'gate_triage_sc');
+        if ($scGate !== null) {
+            $this->gateRepository->updateStatus($scGate->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
+        }
+
+        $this->reconcileDagAndRequestStatus($procurementId, $nowStr);
+
+        $this->auditLogRepository->record(new RecordAuditLogDto(
+            actorUserId: $actorUserId,
+            entityType:  'app_procurement_request',
+            entityId:    $procurementId,
+            action:      'procurement.submitted',
+            oldValues:   ['status' => ProcurementStatus::DRAFT->value],
+            newValues:   [
+                'request_number' => $req->requestNumber,
+                'application'    => $req->applicationName,
+                'status'         => ProcurementStatus::IN_REVIEW->value,
+            ],
+            ipAddress:   $ip,
+            userAgent:   $userAgent
+        ));
+
+        return $this->getRequestById($procurementId);
+    }
+
+    /**
+     * Aktualisiert einen bestehenden Entwurf und reicht ihn optional verbindlich ein.
+     */
+    public function updateDraft(
+        UpdateProcurementRequestDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AppProcurementRequest {
+        $req = $this->getRequestById($dto->id);
+        if ($req->status !== ProcurementStatus::DRAFT) {
+            throw new ValidationException('Nur Anträge im Entwurfsstatus können über den Assistenten bearbeitet werden.');
+        }
+
+        $blueprint = $this->blueprintRepository->findById($req->blueprintId);
+        if ($blueprint === null) {
+            throw new NotFoundException("Zugehöriger Beschaffungs-Blueprint #{$req->blueprintId} existiert nicht.");
+        }
+
+        $appName    = trim($dto->applicationName);
+        $vendorName = trim($dto->vendorName);
+        $title      = trim($dto->title) !== '' ? trim($dto->title) : "Einführung / Beschaffung: {$appName} ({$vendorName})";
+
+        if ($dto->submitImmediately) {
+            if ($appName === '') {
+                throw new ValidationException('Der Name der Anwendung ist ein Pflichtfeld.', ['application_name' => 'Pflichtfeld']);
+            }
+            if ($vendorName === '') {
+                throw new ValidationException('Der Hersteller/Anbieter ist ein Pflichtfeld.', ['vendor_name' => 'Pflichtfeld']);
+            }
+            if (($dto->serviceCenterId ?? 0) <= 0) {
+                throw new ValidationException('Das federführende Service-Center ist ein Pflichtfeld.', ['service_center_id' => 'Pflichtfeld']);
+            }
+            if ($dto->businessOwnerValue === '') {
+                throw new ValidationException('Bitte wählen Sie einen fachlichen Verantwortlichen (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+            }
+            if ($dto->technicalOwnerValue === '') {
+                throw new ValidationException('Bitte wählen Sie einen technischen Betreuer (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+            }
+
+            // Pflichtfelder des Blueprint-Intakes validieren
+            foreach ($blueprint->intakeFormSchema as $field) {
+                $isReq = (bool) ($field['required'] ?? false);
+                $fKey  = (string) ($field['key'] ?? '');
+                $fLbl  = (string) ($field['label'] ?? $fKey);
+                if ($isReq && $fKey !== '') {
+                    $val = $dto->intakeData[$fKey] ?? null;
+                    if ($val === null || trim((string) $val) === '') {
+                        throw new ValidationException("Bitte füllen Sie das Pflichtfeld „{$fLbl}“ im Intake-Fragebogen aus.", ['intake_' . $fKey => 'Pflichtfeld']);
+                    }
+                }
+            }
+        }
+
+        $this->procurementRepository->ensureEnterpriseGovernanceSchema();
+        $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
+
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $newStatus = $dto->submitImmediately ? ProcurementStatus::IN_REVIEW : null;
+            $submittedAt = $dto->submitImmediately ? $nowStr : null;
+
+            $this->procurementRepository->updateDraft($req->id, [
+                ':title'                     => $title,
+                ':application_name'          => $appName,
+                ':vendor_name'               => $vendorName,
+                ':target_version'            => $dto->targetVersion,
+                ':deployment_model'          => $dto->deploymentModel->value,
+                ':target_ci_type'            => $dto->targetCiType !== '' ? $dto->targetCiType : $req->targetCiType,
+                ':business_owner_user_id'    => $dto->businessOwnerUserId,
+                ':business_owner_type'       => $dto->businessOwnerType,
+                ':business_owner_value'      => $dto->businessOwnerValue,
+                ':technical_owner_user_id'   => $dto->technicalOwnerUserId,
+                ':technical_owner_type'      => $dto->technicalOwnerType,
+                ':technical_owner_value'     => $dto->technicalOwnerValue,
+                ':service_center_id'         => $dto->serviceCenterId ?? $req->serviceCenterId,
+                ':cost_center'               => $dto->costCenter,
+                ':estimated_users_count'     => $dto->estimatedUsersCount,
+                ':estimated_one_time_cost'   => $dto->estimatedOneTimeCost,
+                ':estimated_annual_cost'     => $dto->estimatedAnnualCost,
+                ':currency'                  => $dto->currency !== '' ? $dto->currency : 'EUR',
+                ':intake_data_json'          => json_encode($dto->intakeData, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                ':status'                    => $newStatus?->value,
+                ':submitted_at'              => $submittedAt,
+                ':updated_at'                => $nowStr,
+            ]);
+
+            // Phase 0 Gates Assignees aktualisieren
+            $scGate = $this->gateRepository->findByKey($req->id, 'gate_triage_sc');
+            if ($scGate !== null && $dto->serviceCenterId !== null) {
+                $this->gateRepository->updateAssignee($scGate->id, 'service_center', (string) $dto->serviceCenterId, $nowStr);
+                if ($dto->submitImmediately) {
+                    $this->gateRepository->updateStatus($scGate->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
+                }
+            }
+
+            $boGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_business_owner');
+            if ($boGate !== null && $dto->businessOwnerValue !== '') {
+                $this->gateRepository->updateAssignee($boGate->id, $dto->businessOwnerType, $dto->businessOwnerValue, $nowStr);
+            }
+
+            $toGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_technical_owner');
+            if ($toGate !== null && $dto->technicalOwnerValue !== '') {
+                $this->gateRepository->updateAssignee($toGate->id, $dto->technicalOwnerType, $dto->technicalOwnerValue, $nowStr);
+            }
+
+            if ($dto->submitImmediately) {
+                $this->reconcileDagAndRequestStatus($req->id, $nowStr);
+            }
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'app_procurement_request',
+                entityId:    $req->id,
+                action:      $dto->submitImmediately ? 'procurement.submitted' : 'procurement.draft.updated',
+                oldValues:   ['status' => $req->status->value],
+                newValues:   [
+                    'application_name' => $appName,
+                    'vendor_name'      => $vendorName,
+                    'submit'           => $dto->submitImmediately,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return $this->getRequestById($req->id);
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
+            }
+            throw $e;
+        }
     }
 
     public function getRequestById(int $id): AppProcurementRequest
@@ -193,19 +394,25 @@ class AppProcurementService
         $requestNumber = $this->generateNextRequestNumber();
 
         $snapshot = [
-            'blueprint_id'       => $blueprint->id,
-            'blueprint_name'     => $blueprint->name,
-            'blueprint_slug'     => $blueprint->slug,
-            'intake_form_schema' => $blueprint->intakeFormSchema,
-            'stages_definition'  => $blueprint->stagesDefinition,
-            'pdf_config'         => $blueprint->pdfConfig,
+            'blueprint_id'           => $blueprint->id,
+            'blueprint_name'         => $blueprint->name,
+            'blueprint_slug'         => $blueprint->slug,
+            'intake_form_schema'     => $blueprint->intakeFormSchema,
+            'governance_form_schema' => $blueprint->governanceFormSchema,
+            'stages_definition'      => $blueprint->stagesDefinition,
+            'pdf_config'             => $blueprint->pdfConfig,
+            'default_ci_type'        => $blueprint->defaultCiType,
         ];
 
-        $firstStageKey = isset($blueprint->stagesDefinition[0]['stage_key'])
-            ? (string) $blueprint->stagesDefinition[0]['stage_key']
-            : 'stage_1';
-
+        $firstStageKey = 'stage_0_triage';
         $initialStatus = $dto->submitImmediately ? ProcurementStatus::IN_REVIEW : ProcurementStatus::DRAFT;
+        $serviceCenterId = $dto->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? 1;
+        $targetCiType = $dto->targetCiType !== '' ? $dto->targetCiType : ($blueprint->defaultCiType ?? ($dto->deploymentModel->value === 'saas' ? 'cloud_service' : 'software'));
+
+        $boType = $dto->businessOwnerType !== '' ? $dto->businessOwnerType : ($dto->businessOwnerUserId ? 'user' : 'role');
+        $boVal  = $dto->businessOwnerValue !== '' ? $dto->businessOwnerValue : (string) ($dto->businessOwnerUserId ?? 'agent');
+        $toType = $dto->technicalOwnerType !== '' ? $dto->technicalOwnerType : ($dto->technicalOwnerUserId ? 'user' : 'role');
+        $toVal  = $dto->technicalOwnerValue !== '' ? $dto->technicalOwnerValue : (string) ($dto->technicalOwnerUserId ?? 'agent');
 
         // Kontext für Bedingungsprüfung (Stammdaten + Intake-Formularfelder)
         $evalContext = array_merge($dto->intakeData, [
@@ -235,12 +442,17 @@ class AppProcurementService
                 ':vendor_name'               => $vendorName,
                 ':target_version'            => $dto->targetVersion,
                 ':deployment_model'          => $dto->deploymentModel->value,
+                ':target_ci_type'            => $targetCiType,
                 ':status'                    => $initialStatus->value,
                 ':current_stage_key'         => $firstStageKey,
                 ':requester_user_id'         => $dto->requesterUserId,
                 ':business_owner_user_id'    => $dto->businessOwnerUserId,
                 ':technical_owner_user_id'   => $dto->technicalOwnerUserId,
-                ':service_center_id'         => $dto->serviceCenterId ?? $blueprint->defaultServiceCenterId,
+                ':business_owner_type'       => $boType,
+                ':business_owner_value'      => $boVal,
+                ':technical_owner_type'      => $toType,
+                ':technical_owner_value'     => $toVal,
+                ':service_center_id'         => $serviceCenterId,
                 ':cost_center'               => $dto->costCenter,
                 ':estimated_users_count'     => $dto->estimatedUsersCount,
                 ':estimated_one_time_cost'   => $dto->estimatedOneTimeCost,
@@ -255,7 +467,109 @@ class AppProcurementService
                 ':updated_at'                => $nowStr,
             ]);
 
-            // Instanziiere alle Phasen & Prüf-Gates
+            // Phase 0: Triage & Rollen-Zustimmung initialisieren
+            $triageGateStatus = $dto->submitImmediately ? ProcurementGateStatus::PENDING : ProcurementGateStatus::LOCKED;
+
+            // 1. Service-Center Triage & Prozess-Freigabe
+            $this->gateRepository->insert([
+                ':procurement_id'               => $procurementId,
+                ':stage_key'                    => 'stage_0_triage',
+                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
+                ':stage_order'                  => 0,
+                ':gate_key'                     => 'gate_triage_sc',
+                ':gate_title'                   => 'Service-Center Triage & Prozess-Freigabe',
+                ':gate_order'                   => 1,
+                ':depends_on_gate_keys_json'    => '[]',
+                ':assignee_type'                => 'service_center',
+                ':assignee_value'               => (string) $serviceCenterId,
+                ':status'                       => $triageGateStatus->value,
+                ':required_approvals_count'     => 1,
+                ':approvals_received_count'     => 0,
+                ':sla_target_minutes'           => null,
+                ':sla_due_at'                   => null,
+                ':is_adhoc'                     => 0,
+                ':reopened_count'               => 0,
+                ':form_schema_json'             => json_encode([
+                    ['key' => 'triage_assessment', 'label' => 'Ergebnis der Vorprüfung & Vollständigkeit', 'type' => 'textarea', 'required' => true],
+                ], JSON_UNESCAPED_UNICODE),
+                ':form_data_json'               => '{}',
+                ':conditions_text'              => null,
+                ':decision_comment'             => null,
+                ':ai_assisted'                  => 0,
+                ':ai_source_attachment_ids_json'=> '[]',
+                ':activated_at'                 => $triageGateStatus === ProcurementGateStatus::PENDING ? $nowStr : null,
+                ':decided_at'                   => null,
+                ':created_at'                   => $nowStr,
+                ':updated_at'                   => $nowStr,
+            ]);
+
+            // 2. Zustimmung Fachverantwortung
+            $this->gateRepository->insert([
+                ':procurement_id'               => $procurementId,
+                ':stage_key'                    => 'stage_0_triage',
+                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
+                ':stage_order'                  => 0,
+                ':gate_key'                     => 'gate_acceptance_business_owner',
+                ':gate_title'                   => 'Zustimmung Fachverantwortung',
+                ':gate_order'                   => 2,
+                ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
+                ':assignee_type'                => $boType,
+                ':assignee_value'               => $boVal,
+                ':status'                       => ProcurementGateStatus::LOCKED->value,
+                ':required_approvals_count'     => 1,
+                ':approvals_received_count'     => 0,
+                ':sla_target_minutes'           => null,
+                ':sla_due_at'                   => null,
+                ':is_adhoc'                     => 0,
+                ':reopened_count'               => 0,
+                ':form_schema_json'             => json_encode([
+                    ['key' => 'owner_consent', 'label' => 'Bestätigung der fachlichen Verantwortung für Betrieb & Daten', 'type' => 'text', 'required' => false],
+                ], JSON_UNESCAPED_UNICODE),
+                ':form_data_json'               => '{}',
+                ':conditions_text'              => null,
+                ':decision_comment'             => null,
+                ':ai_assisted'                  => 0,
+                ':ai_source_attachment_ids_json'=> '[]',
+                ':activated_at'                 => null,
+                ':decided_at'                   => null,
+                ':created_at'                   => $nowStr,
+                ':updated_at'                   => $nowStr,
+            ]);
+
+            // 3. Zustimmung Technische Betreuung
+            $this->gateRepository->insert([
+                ':procurement_id'               => $procurementId,
+                ':stage_key'                    => 'stage_0_triage',
+                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
+                ':stage_order'                  => 0,
+                ':gate_key'                     => 'gate_acceptance_technical_owner',
+                ':gate_title'                   => 'Zustimmung Technische Betreuung',
+                ':gate_order'                   => 3,
+                ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
+                ':assignee_type'                => $toType,
+                ':assignee_value'               => $toVal,
+                ':status'                       => ProcurementGateStatus::LOCKED->value,
+                ':required_approvals_count'     => 1,
+                ':approvals_received_count'     => 0,
+                ':sla_target_minutes'           => null,
+                ':sla_due_at'                   => null,
+                ':is_adhoc'                     => 0,
+                ':reopened_count'               => 0,
+                ':form_schema_json'             => json_encode([
+                    ['key' => 'tech_consent', 'label' => 'Bestätigung der technischen Betreuungsverantwortung', 'type' => 'text', 'required' => false],
+                ], JSON_UNESCAPED_UNICODE),
+                ':form_data_json'               => '{}',
+                ':conditions_text'              => null,
+                ':decision_comment'             => null,
+                ':ai_assisted'                  => 0,
+                ':ai_source_attachment_ids_json'=> '[]',
+                ':activated_at'                 => null,
+                ':decided_at'                   => null,
+                ':created_at'                   => $nowStr,
+                ':updated_at'                   => $nowStr,
+            ]);
+
+            // Instanziiere alle Blueprint-Phasen & Prüf-Gates (nachgelagert nach Phase 0)
             foreach ($blueprint->stagesDefinition as $sIdx => $stageDef) {
                 $stageKey   = (string) ($stageDef['stage_key'] ?? ('stage_' . ($sIdx + 1)));
                 $stageTitle = (string) ($stageDef['stage_title'] ?? $stageDef['title'] ?? ('Phase ' . ($sIdx + 1)));
@@ -269,14 +583,16 @@ class AppProcurementService
                     $deps       = isset($gateDef['depends_on_gate_keys']) && is_array($gateDef['depends_on_gate_keys'])
                         ? array_values(array_map('strval', $gateDef['depends_on_gate_keys']))
                         : [];
+                    if ($deps === []) {
+                        // Einstiegs-Gates des Blueprints hängen an der Zustimmung beider Verantwortlichen ab
+                        $deps = ['gate_acceptance_business_owner', 'gate_acceptance_technical_owner'];
+                    }
                     $condition  = isset($gateDef['condition']) && is_array($gateDef['condition']) ? $gateDef['condition'] : null;
                     $formSchema = isset($gateDef['form_schema']) && is_array($gateDef['form_schema']) ? $gateDef['form_schema'] : [];
 
                     $conditionMet = $this->evaluateGateCondition($condition, $evalContext);
                     if (!$conditionMet) {
                         $gateStatus = ProcurementGateStatus::SKIPPED_BY_CONDITION;
-                    } elseif ($deps === []) {
-                        $gateStatus = ProcurementGateStatus::PENDING;
                     } else {
                         $gateStatus = ProcurementGateStatus::LOCKED;
                     }
@@ -337,14 +653,18 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
             return $this->getRequestById($procurementId);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -467,14 +787,18 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -763,14 +1087,18 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -853,14 +1181,18 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -927,14 +1259,18 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -1055,14 +1391,18 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -1165,12 +1505,16 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -1204,6 +1548,7 @@ class AppProcurementService
 
         $sha256 = (string) hash_file('sha256', $targetPath);
         $extracted = $this->extractorService->extractFromFile($targetPath, $dto->mimeType, $dto->originalFilename);
+        $this->procurementRepository->ensureEnterpriseGovernanceSchema();
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
 
         $inTx = $this->pdo->inTransaction();
@@ -1244,7 +1589,7 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
@@ -1255,7 +1600,11 @@ class AppProcurementService
             return $att;
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -1304,7 +1653,8 @@ class AppProcurementService
                     'conditions'            => $req->compiledConditionsText,
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
-                $ciType = $req->deploymentModel->value === 'saas' ? 'cloud_service' : 'software';
+                $rawCiType = $dto->cmdbCiType ?? $req->targetCiType ?? ($req->deploymentModel->value === 'saas' ? 'cloud_service' : 'software');
+                $ciType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? 'software';
 
                 $stmtCi = $this->pdo->prepare(
                     'INSERT INTO configuration_items
@@ -1523,14 +1873,18 @@ class AppProcurementService
                 userAgent:   $ua,
             ));
 
-            if (!$inTx) {
+            if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
 
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                    // Ignorieren falls Transaktion bereits beendet
+                }
             }
             throw $e;
         }
@@ -1559,11 +1913,17 @@ class AppProcurementService
         $actual   = $context[$field] ?? null;
 
         return match ($operator) {
-            'equals', 'eq'         => (string) $actual === (string) $expected,
-            'not_equals', 'neq'    => (string) $actual !== (string) $expected,
-            'greater_than', 'gte'  => is_numeric($actual) && is_numeric($expected) && (float) $actual >= (float) $expected,
-            'is_not_empty'         => $actual !== null && trim((string) $actual) !== '',
-            default                => true,
+            'equals', 'eq'                 => (string) $actual === (string) $expected,
+            'not_equals', 'neq'            => (string) $actual !== (string) $expected,
+            'greater_than', 'gt'           => is_numeric($actual) && is_numeric($expected) && (float) $actual > (float) $expected,
+            'greater_than_or_equal', 'gte' => is_numeric($actual) && is_numeric($expected) && (float) $actual >= (float) $expected,
+            'less_than', 'lt'              => is_numeric($actual) && is_numeric($expected) && (float) $actual < (float) $expected,
+            'less_than_or_equal', 'lte'    => is_numeric($actual) && is_numeric($expected) && (float) $actual <= (float) $expected,
+            'in'                           => in_array((string) $actual, is_array($expected) ? array_map('strval', $expected) : explode('|', (string) $expected), true),
+            'not_in'                       => !in_array((string) $actual, is_array($expected) ? array_map('strval', $expected) : explode('|', (string) $expected), true),
+            'is_not_empty', 'not_empty'    => $actual !== null && trim((string) $actual) !== '',
+            'is_empty', 'empty'            => $actual === null || trim((string) $actual) === '',
+            default                        => true,
         };
     }
 
@@ -1573,6 +1933,11 @@ class AppProcurementService
      */
     private function reconcileDagAndRequestStatus(int $procurementId, string $nowStr): void
     {
+        $currentReq = $this->procurementRepository->findById($procurementId);
+        if ($currentReq !== null && $currentReq->status === ProcurementStatus::DRAFT) {
+            return;
+        }
+
         // Mehrere Durchläufe, falls kaskadierende Gates freigeschaltet werden
         for ($pass = 0; $pass < 5; $pass++) {
             $gates = $this->gateRepository->findByProcurementId($procurementId);

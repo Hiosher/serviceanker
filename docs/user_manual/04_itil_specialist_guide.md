@@ -220,8 +220,10 @@ Unter **CMDB** (`/cmdb`):
 
 ### 5.3 Anwendungsbeschaffung & Software-Onboarding (`AppProcurementController`, `/app-procurement`)
 * **Strukturierte Software-Einführung (`APP#`):** Unter `/app-procurement` steuern IT-Architekten, ISB, DSB, Betriebsrat und Einkauf die Neueinführung von Anwendungen und Cloud-/SaaS-Lösungen entlang frei definierbarer Prozess-Blueprints (`/admin/app-procurement/blueprints`).
+* **Phase 0 Triage & Rollen-Zustimmung:** Vor dem Start der fachlichen Prüfphasen prüft das federführende Service-Center die Vollständigkeit des Antrags (`gate_triage_sc`) und erteilt die Freigabe. Anschließend stimmen die benannten Fachverantwortlichen (`gate_acceptance_business_owner`) und technischen Betreuer (`gate_acceptance_technical_owner`) ihrer Verantwortungsübernahme zu, bevor Phase 1 freigeschaltet wird.
+* **Prüfer-Fokus & Inbox:** Über den Tab *„⚡ Meine offenen Prüfungen (X)“* filtert das Dashboard alle Vorgänge, bei denen für den angemeldeten Benutzer oder seine Rolle eine ausstehende Prüfung ansteht. In der Akte hebt das *„Mein Prüf-Fokus“-Cockpit* aktive Gates prominent hervor.
 * **KI-gestützte Auswertung von Herstellerunterlagen (`AiTask::PROCUREMENT_DOC_ANALYSIS`):** Hochgeladene **TOMs**, **AVVs**, **Zertifikate (ISO 27001 / BSI C5)** und **Angebote** können sowohl beim Erstantrag als auch in den nachgelagerten Fach-Gates per Knopfdruck ausgewertet werden, um Checklisten-Felder inklusive Quellenbeleg (Zitat & Fundstelle) und Auflagen-Entwurf vorzubefüllen.
-* **1-Klick Go-Live Transition & PDF-Dossier:** Nach Abschluss aller Prüf-Gates erzeugt `POST /app-procurement/{id}/transition` atomar das CMDB-CI (`CI#`), den SAM-Vertrag (`CTR#`), den Lizenzpool und den Rollout-Change (`CHG#`), während `GET /app-procurement/{id}/pdf` das mehrseitige Prüf- und Freigabedossier mit SHA-256-Siegel generiert.
+* **1-Klick Go-Live Transition & PDF-Dossier:** Nach Abschluss aller Prüf-Gates erzeugt `POST /app-procurement/{id}/transition` atomar das CMDB-CI (`CI#`) mit dem im Antrag gewählten (oder im Transition-Cockpit anpassbaren) CMDB-Gerätetyp (`CiType`), den SAM-Vertrag (`CTR#`), den Lizenzpool und den Rollout-Change (`CHG#`), während `GET /app-procurement/{id}/pdf` das mehrseitige Prüf- und Freigabedossier mit SHA-256-Siegel generiert.
 
 ---
 

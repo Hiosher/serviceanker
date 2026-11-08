@@ -537,15 +537,31 @@ Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt 
 ### 5.7 Beschaffungs-Blueprints & Workflow-Designer (Software-Onboarding)
 Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/blueprints`, `AppProcurementBlueprintController`, Berechtigung `procurement.blueprint.manage`) verwaltest du die Vorlagen für das kollaborative Software- und Cloud-Onboarding (`F-046`):
 * **Blueprint-Übersicht & Klonen:** Zeigt alle aktiven und inaktiven Blueprints (z. B. *Standard SaaS-/Cloud-Beschaffung*, *On-Premise Fachverfahren*, *KI-System nach EU AI Act*). Über den Button **„Klonen“** kann jeder bestehende Blueprint mit einem Klick als neuer Entwurf dupliziert werden, um Varianten schnell zu erstellen.
-* **Teil A – Antragsformular (`intake_form_schema`):** Visueller Formular-Baukasten für die Basisdaten des Antragstellers (Text, Textarea, Select, Checkbox, Budget/Zahlen, CMDB-Referenzen).
-* **Teil B – Phasen & Prüf-Gates (DAG-Designer):**
-  * Beliebig viele Phasen (z. B. *Architektur*, *Security & Compliance*, *Einkauf*, *Go-Live*).
-  * Parallele oder sequenzielle Gates mit flexibler DAG-Abhängigkeit (`depends_on_gate_keys`).
+* **Basis-Konfiguration & CMDB-Standard:**
+  * **Federführendes Service-Center:** Vorbelegung des koordinierenden Service-Centers für Triage und Prozesskoordination.
+  * **Standard CMDB-Gerätetyp (`default_ci_type`):** Vorgegebener CMDB-Typ (`CiType`: z. B. `cloud_service` für SaaS, `software` oder `server` für On-Premise, `database`, `workstation`, `network`), der im Antragsformular vorbelegt wird und bei der Go-Live Transition den Ziel-Gerätetyp in der CMDB bestimmt.
+* **Teil A – Verantwortlichkeiten, Mengengerüst & Budget (Schritt 2 Baukasten, `governance_form_schema`):** Visueller Formular-Baukasten für Schritt 2 des Antragsassistenten.
+  * Die 7 Standard-Felder (*Federführendes Service-Center*, *Fachverantwortung / Data-Owner*, *Technische Betreuung / Application Owner*, *Nutzeranzahl*, *Kostenstelle*, *Einmalkosten*, *Laufende Jahreskosten*) können individuell vorkonfiguriert werden (Label, Hilfetext, Platzhalter, Pflichtfeld-Status ja/nein oder Sichtbarkeit aktiv/inaktiv).
+  * Es können beliebig viele eigene Governance- und Budget-Zusatzfelder (z. B. PSP-Projektkonto, interne Abrechnungseinheit, Betriebsmodell-Details) hinzugefügt werden (Text, Textbereich, Zahl oder dynamische Auswahlfelder mit IRM-Stellen, Rollen, Benutzern oder Service-Centern).
+* **Teil B – Fachlicher & regulatorischer Erstfragebogen (`intake_form_schema`):** Visueller Formular-Baukasten für die Basis- und Compliance-Fragen des Antragstellers (Label, Feld-Key, Typ, Hilfetext, bedingte Sichtbarkeit, Pflichtfeld).
+  * **Dynamische Stammdaten-Auswahllisten:** Für den Typ *Auswahlfeld (Select)* kann neben statischen Key-Value-Optionen direkt eine dynamische Datenquelle gewählt werden:
+    * 🏛️ **Organisationsstellen (IRM):** Befüllt das Dropdown im Antrag automatisch mit den aktiven Stellen.
+    * 👥 **System-Rollen:** Bietet die definierten Benutzerrollen zur Auswahl an.
+    * 👤 **Aktive Benutzer:** Erlaubt die Auswahl aus allen aktiven Mitarbeitern.
+* **Teil C – Phasen & Prüf-Gates (DAG-Designer):**
+  * Beliebig viele Phasen (z. B. *Architektur*, *Security & Compliance*, *Einkauf*, *Go-Live*) mit Pfeiltasten (**▲ / ▼**) frei umsortierbar.
+  * Ergonomische Spaltenanordnung (Fachbereich / Gate-Titel vor Gate-Key).
+  * Parallele oder sequenzielle Gates mit strukturierter Multi-Select Checkbox-Auswahl aller im Blueprint definierten Vor-Gates (`depends_on_gate_keys`) und Umsortierung (**▲ / ▼**).
   * **Quorum & Vier-Augen-Prinzip (`required_approvals_count`):** Konfiguration, wie viele voneinander unabhängige Freigabestimmen je Gate erforderlich sind (z. B. 2 Stimmen beim Informationssicherheits-Gate).
   * **SLA-Zielzeit je Gate (`sla_target_minutes`):** Festlegung der Soll-Bearbeitungszeit für den jeweiligen Fachbereich.
-  * **Zuweisungstypen:** ITIL-Rolle (`role`), Benutzer (`user`), Gruppe (`group`), IRM-Stelle (`irm_position`), LDAP-Gruppe (`ldap_group`), dynamische Rollen.
+  * **Ergonomische Zuweisungsauswahl:** Dynamische Dropdowns für `assignee_value` basierend auf `assignee_type`:
+    * Rolle (`role`): Dropdown aller Systemrollen (`admin`, `teamlead`, `agent`, `approver`, `revisor`).
+    * Service-Center (`service_center`): Dropdown aller aktiven Service-Center.
+    * Organisatorische Stelle (`position`): Dropdown aller IRM-Stellen inklusive Code.
+    * Benutzer (`user`): Dropdown aller aktiven Benutzer.
+  * **Bedingte Gates & Operator-Hilfe:** Dynamische Aktivierung via `feld:op:wert` mit integriertem Hilfe-Dialog (Unterstützung für `equals`, `not_equals`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `is_not_empty`, `is_empty` sowie `intake.`-Präfix).
   * **Gate-spezifische Checklisten & Bevorzugte Dokumente:** Eigener Formular-Designer je Gate plus Vorauswahl relevanter Dokumentenkategorien (z. B. `toms_security` für den ISB).
-* **Teil C – Automatische Dossier-Empfänger & PDF-Layout:**
+* **Teil D – Automatische Dossier-Empfänger & PDF-Layout:**
   * **Empfängerliste (`completion_recipients`):** E-Mail-Adressen (z. B. Einkauf, Geschäftsführung, Datenschutzarchiv), die bei vollständiger Freigabe automatisch das finale Freigabedossier per E-Mail erhalten.
   * **PDF-Konfiguration:** Titel, Kapitel, Sichtbarkeit übersprungener Gates und Signaturzeilen.
 
