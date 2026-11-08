@@ -187,7 +187,7 @@ class AppProcurementBlueprintService
             defaultServiceCenterId: $source->defaultServiceCenterId,
             isActive:               true,
             defaultCiType:          $source->defaultCiType,
-            governanceFormSchema:   $source->governanceFormSchema !== [] ? $source->governanceFormSchema : self::getDefaultGovernanceFormSchema(),
+            governanceFormSchema:   $source->governanceFormSchema,
         );
 
         $this->blueprintRepository->ensureCiTypeColumn();

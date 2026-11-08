@@ -169,13 +169,31 @@ class AppProcurementService
             if ($vendorName === '') {
                 throw new ValidationException('Der Hersteller/Anbieter ist ein Pflichtfeld.', ['vendor_name' => 'Pflichtfeld']);
             }
-            if (($dto->serviceCenterId ?? 0) <= 0) {
+            $govFieldsByKey = [];
+            $effectiveGovSchema = $blueprint->governanceFormSchema !== []
+                ? $blueprint->governanceFormSchema
+                : AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+            foreach ($effectiveGovSchema as $gf) {
+                if (is_array($gf) && isset($gf['key'])) {
+                    $govFieldsByKey[(string)$gf['key']] = $gf;
+                }
+            }
+
+            $boField = $govFieldsByKey['business_owner'] ?? null;
+            $toField = $govFieldsByKey['technical_owner'] ?? null;
+            $scField = $govFieldsByKey['service_center_id'] ?? null;
+
+            $isBoRequired = $boField !== null && ($boField['is_active'] ?? true) !== false && !empty($boField['required']);
+            $isToRequired = $toField !== null && ($toField['is_active'] ?? true) !== false && !empty($toField['required']);
+            $isScRequired = $scField !== null && ($scField['is_active'] ?? true) !== false && !empty($scField['required']);
+
+            if ($isScRequired && ($dto->serviceCenterId ?? 0) <= 0) {
                 throw new ValidationException('Das federführende Service-Center ist ein Pflichtfeld.', ['service_center_id' => 'Pflichtfeld']);
             }
-            if ($dto->businessOwnerValue === '') {
+            if ($isBoRequired && $dto->businessOwnerValue === '') {
                 throw new ValidationException('Bitte wählen Sie einen fachlichen Verantwortlichen (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
             }
-            if ($dto->technicalOwnerValue === '') {
+            if ($isToRequired && $dto->technicalOwnerValue === '') {
                 throw new ValidationException('Bitte wählen Sie einen technischen Betreuer (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
             }
 

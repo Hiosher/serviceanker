@@ -114,7 +114,7 @@ $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
     ],
 ];
 
-$defaultGovernance = ($blueprint !== null && $blueprint->governanceFormSchema !== [])
+$defaultGovernance = $blueprint !== null
     ? $blueprint->governanceFormSchema
     : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
 
@@ -227,11 +227,16 @@ $formAction = $isEdit && $blueprint !== null
         <div class="card-header flex-between">
             <div>
                 <h3 class="h5 mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2 Baukasten)</h3>
-                <small class="text-muted">Konfigurieren Sie die Felder für Schritt 2 (Standardfelder anpassen, Pflichtfeld-Status steuern oder eigene Zusatzfelder wie Kostenstellen, Projektcodes etc. ergänzen).</small>
+                <small class="text-muted">Konfigurieren Sie die Felder für Schritt 2 (Standardfelder anpassen oder entfernen, Pflichtfeld-Status steuern oder eigene Zusatzfelder wie Kostenstellen, Projektcodes etc. ergänzen).</small>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-add-gov-field">
-                + Zusatzfeld für Schritt 2 hinzufügen
-            </button>
+            <div class="d-flex align-items-center" style="gap:0.5rem;flex-wrap:wrap;">
+                <select id="select-add-standard-gov-field" class="form-control form-control-sm" style="width:auto;display:none;">
+                    <option value="">+ Standardfeld wieder hinzufügen...</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-add-gov-field">
+                    + Zusatzfeld für Schritt 2 hinzufügen
+                </button>
+            </div>
         </div>
         <div class="card-body">
             <div id="gov-fields-container"></div>
@@ -435,6 +440,7 @@ $formAction = $isEdit && $blueprint !== null
     var stagesContainer = document.getElementById('stages-container');
 
     var standardGovKeys = ['service_center_id', 'business_owner', 'technical_owner', 'estimated_users_count', 'cost_center', 'estimated_one_time_cost', 'estimated_annual_cost'];
+    var defaultStandardGovFields = <?= json_encode(\App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema(), JSON_UNESCAPED_UNICODE) ?>;
 
     function isStandardGovKey(key) {
         return standardGovKeys.indexOf(key) !== -1;
@@ -448,9 +454,30 @@ $formAction = $isEdit && $blueprint !== null
             .replace(/"/g, '&quot;');
     }
 
+    function updateStandardGovDropdown() {
+        var sel = document.getElementById('select-add-standard-gov-field');
+        if (!sel) return;
+        var presentKeys = govSchema.map(function (f) { return f.key; });
+        var missing = defaultStandardGovFields.filter(function (df) {
+            return presentKeys.indexOf(df.key) === -1;
+        });
+        if (missing.length === 0) {
+            sel.style.display = 'none';
+            sel.innerHTML = '<option value="">+ Standardfeld wieder hinzufügen...</option>';
+        } else {
+            sel.style.display = 'inline-block';
+            var opts = '<option value="">+ Standardfeld wieder hinzufügen (' + missing.length + ' verfügbar)...</option>';
+            missing.forEach(function (mf) {
+                opts += '<option value="' + esc(mf.key) + '">' + esc(mf.label) + '</option>';
+            });
+            sel.innerHTML = opts;
+        }
+    }
+
     function renderGovernanceFields() {
+        updateStandardGovDropdown();
         if (!govSchema.length) {
-            govContainer.innerHTML = '<p class="text-muted mb-0">Keine Governance-Felder definiert.</p>';
+            govContainer.innerHTML = '<p class="text-muted mb-0">Keine Governance-Felder für Schritt 2 definiert. Alle Standard- und Zusatzfelder wurden entfernt.</p>';
             return;
         }
         var html = '';
@@ -480,13 +507,12 @@ $formAction = $isEdit && $blueprint !== null
                         '<option value="select" ' + (f.type === 'select' ? 'selected' : '') + '>Auswahlfeld (Select)</option>' +
                         '<option value="number" ' + (f.type === 'number' ? 'selected' : '') + '>Zahl / Währung</option>' +
                     '</select></div>' +
-                    '<div>';
+                    '<div style="display:flex;gap:0.5rem;align-items:center;padding-bottom:0.15rem;">';
             if (isStd) {
-                html += '<label class="small text-muted d-block" style="margin-bottom:0.25rem;">Sichtbarkeit</label>' +
-                    '<label class="small" style="cursor:pointer;"><input type="checkbox" class="gov-active" data-idx="' + idx + '" ' + (isAct ? 'checked' : '') + '> Aktiv</label>';
-            } else {
-                html += '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gov" data-idx="' + idx + '">Entfernen</button>';
+                html += '<label class="small mb-0" style="cursor:pointer;white-space:nowrap;" title="Feld vorübergehend aktiv/inaktiv schalten">' +
+                    '<input type="checkbox" class="gov-active" data-idx="' + idx + '" ' + (isAct ? 'checked' : '') + '> Aktiv</label>';
             }
+            html += '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gov" data-idx="' + idx + '" title="Feld aus Schritt 2 entfernen">Entfernen</button>';
             html += '</div></div>';
 
             if (f.type === 'select' && !isStd) {
@@ -1035,6 +1061,28 @@ $formAction = $isEdit && $blueprint !== null
         renderGovernanceFields();
         syncFromDom();
     });
+
+    var selAddStd = document.getElementById('select-add-standard-gov-field');
+    if (selAddStd) {
+        selAddStd.addEventListener('change', function () {
+            var key = this.value;
+            if (!key) return;
+            var fieldDef = null;
+            for (var i = 0; i < defaultStandardGovFields.length; i++) {
+                if (defaultStandardGovFields[i].key === key) {
+                    fieldDef = defaultStandardGovFields[i];
+                    break;
+                }
+            }
+            if (fieldDef) {
+                syncFromDom();
+                govSchema.push(JSON.parse(JSON.stringify(fieldDef)));
+                renderGovernanceFields();
+                syncFromDom();
+            }
+            this.value = '';
+        });
+    }
 
     document.getElementById('btn-add-intake-field').addEventListener('click', function () {
         syncFromDom();

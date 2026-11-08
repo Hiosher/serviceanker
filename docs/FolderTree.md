@@ -1118,8 +1118,7 @@ serviceanker/                       # Repository-Root
 ├── storage/                                # Dateispeicher (außerhalb des Document Roots)
 │   ├── .gitkeep
 │   ├── attachments/                        # Sichere Ticket-Dateianhänge (nicht öffentlich)
-│   │   ├── .gitkeep
-│   │   └── procurement/
+│   │   └── .gitkeep
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/

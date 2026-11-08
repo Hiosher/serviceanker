@@ -221,7 +221,13 @@ class AppProcurementBlueprintRepository
     private function hydrate(array $row): AppProcurementBlueprint
     {
         $intakeDecoded = json_decode((string) ($row['intake_form_schema_json'] ?? '[]'), true);
-        $govDecoded    = json_decode((string) ($row['governance_form_schema_json'] ?? '[]'), true);
+        $govRaw        = $row['governance_form_schema_json'] ?? null;
+        if ($govRaw === null) {
+            $govSchema = \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+        } else {
+            $govDecoded = json_decode((string) $govRaw, true);
+            $govSchema  = is_array($govDecoded) ? array_values($govDecoded) : [];
+        }
         $stagesDecoded = json_decode((string) ($row['stages_definition_json'] ?? '[]'), true);
         $pdfDecoded    = json_decode((string) ($row['pdf_config_json'] ?? '{}'), true);
 
@@ -241,7 +247,7 @@ class AppProcurementBlueprintRepository
             updatedAt:              new DateTimeImmutable((string) ($row['updated_at'] ?? 'now'), $this->utc),
             serviceCenterName:      isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
             defaultCiType:          (string) ($row['default_ci_type'] ?? 'software'),
-            governanceFormSchema:   is_array($govDecoded) ? array_values($govDecoded) : [],
+            governanceFormSchema:   $govSchema,
         );
     }
 }

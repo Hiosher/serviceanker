@@ -1250,6 +1250,9 @@ final class AppProcurementServiceTest
         $this->setUp();
         $this->testEvaluateGateConditionExtendedOperators();
 
+        $this->setUp();
+        $this->testGovernanceFormSchemaCustomizationAndCloning();
+
         echo "AppProcurementServiceTest: Alle Tests erfolgreich bestanden." . PHP_EOL;
     }
 
@@ -2744,5 +2747,37 @@ final class AppProcurementServiceTest
         // Klonen testen
         $cloned = $this->blueprintService->cloneBlueprint($saved->id);
         $this->assertSame($customGovSchema, $cloned->governanceFormSchema);
+
+        // Antrag anlegen mit Blueprint, bei dem Standardfelder entfernt wurden
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId:       $saved->id,
+            title:             'Test Antrag mit reduzierten Governance-Feldern',
+            applicationName:   'CustomGovApp',
+            vendorName:        'VendorXYZ',
+            deploymentModel:   ApplicationDeploymentModel::SAAS,
+            requesterUserId:   1,
+            submitImmediately: false,
+            serviceCenterId:   1,
+        ));
+
+        $this->assertSame('draft', $req->status->value);
+
+        // Update & Submit ohne business_owner/technical_owner (da im Blueprint nicht konfiguriert)
+        $updated = $this->procurementService->updateDraft(new \App\DTOs\Procurement\UpdateProcurementRequestDto(
+            id:                $req->id,
+            title:             $req->title,
+            applicationName:   $req->applicationName,
+            vendorName:        $req->vendorName,
+            deploymentModel:   $req->deploymentModel,
+            actorUserId:       1,
+            submitImmediately: true,
+            serviceCenterId:   1,
+            businessOwnerType: 'role',
+            businessOwnerValue: '',
+            technicalOwnerType: 'role',
+            technicalOwnerValue: '',
+        ));
+
+        $this->assertSame('in_review', $updated->status->value);
     }
 }

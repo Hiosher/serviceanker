@@ -218,35 +218,73 @@ final readonly class AppProcurementController
             $action = (string) $request->input('action', 'submit');
             $submitImmediately = $action !== 'draft' && $request->input('save_as_draft') !== '1';
 
+            $govFieldsByKey = [];
+            $effectiveGovSchema = $blueprint->governanceFormSchema !== []
+                ? $blueprint->governanceFormSchema
+                : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+            foreach ($effectiveGovSchema as $gf) {
+                if (is_array($gf) && isset($gf['key'])) {
+                    $govFieldsByKey[(string)$gf['key']] = $gf;
+                }
+            }
+
+            $boField = $govFieldsByKey['business_owner'] ?? null;
+            $toField = $govFieldsByKey['technical_owner'] ?? null;
+            $scField = $govFieldsByKey['service_center_id'] ?? null;
+
+            $isBoConfigured = $boField !== null && ($boField['is_active'] ?? true) !== false;
+            $isToConfigured = $toField !== null && ($toField['is_active'] ?? true) !== false;
+            $isScConfigured = $scField !== null && ($scField['is_active'] ?? true) !== false;
+
+            $isBoRequired = $isBoConfigured && !empty($boField['required']);
+            $isToRequired = $isToConfigured && !empty($toField['required']);
+            $isScRequired = $isScConfigured && !empty($scField['required']);
+
+            if (!$isScConfigured && $scId <= 0) {
+                $scId = $blueprint->defaultServiceCenterId ?? 1;
+            }
+
             if ($submitImmediately) {
-                if ($rawBo === '') {
+                if ($isBoRequired && $rawBo === '') {
                     throw new ValidationException('Bitte wählen Sie einen fachlichen Verantwortlichen (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
                 }
-                if ($rawTo === '') {
+                if ($isToRequired && $rawTo === '') {
                     throw new ValidationException('Bitte wählen Sie einen technischen Betreuer (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
                 }
-                if ($scId <= 0) {
+                if ($isScRequired && $scId <= 0) {
                     throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
                 }
 
-                foreach ($blueprint->governanceFormSchema as $gf) {
+                foreach ($effectiveGovSchema as $gf) {
                     $gKey = (string) ($gf['key'] ?? '');
-                    if (!empty($gf['required']) && !in_array($gKey, ['service_center_id', 'business_owner', 'technical_owner', 'cost_center', 'estimated_users_count', 'estimated_one_time_cost', 'estimated_annual_cost'], true)) {
-                        $cVal = $request->input('intake_' . $gKey, null);
-                        if ($cVal === null || trim((string) $cVal) === '') {
-                            throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                    if (!empty($gf['required']) && ($gf['is_active'] ?? true) !== false && !in_array($gKey, ['service_center_id', 'business_owner', 'technical_owner'], true)) {
+                        if (in_array($gKey, ['cost_center', 'estimated_users_count', 'estimated_one_time_cost', 'estimated_annual_cost'], true)) {
+                            $stdVal = match ($gKey) {
+                                'cost_center'             => $costCenter,
+                                'estimated_users_count'   => $usersCountStr !== '' ? $usersCountStr : null,
+                                'estimated_one_time_cost' => $oneTimeStr !== '' ? $oneTimeStr : null,
+                                'estimated_annual_cost'   => $annualStr !== '' ? $annualStr : null,
+                            };
+                            if ($stdVal === null || trim((string) $stdVal) === '') {
+                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
+                            }
+                        } else {
+                            $cVal = $request->input('intake_' . $gKey, null);
+                            if ($cVal === null || trim((string) $cVal) === '') {
+                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                            }
                         }
                     }
                 }
             }
 
             $boParts = explode(':', $rawBo, 2);
-            $boType  = count($boParts) === 2 ? $boParts[0] : 'role';
-            $boValue = count($boParts) === 2 ? $boParts[1] : $rawBo;
+            $boType  = count($boParts) === 2 ? $boParts[0] : ($rawBo !== '' ? 'role' : 'role');
+            $boValue = count($boParts) === 2 ? $boParts[1] : ($rawBo !== '' ? $rawBo : 'agent');
 
             $toParts = explode(':', $rawTo, 2);
-            $toType  = count($toParts) === 2 ? $toParts[0] : 'role';
-            $toValue = count($toParts) === 2 ? $toParts[1] : $rawTo;
+            $toType  = count($toParts) === 2 ? $toParts[0] : ($rawTo !== '' ? 'role' : 'role');
+            $toValue = count($toParts) === 2 ? $toParts[1] : ($rawTo !== '' ? $rawTo : 'agent');
 
             $bOwnerUserId = $boType === 'user' ? (int) $boValue : null;
             $tOwnerUserId = $toType === 'user' ? (int) $toValue : null;
@@ -395,15 +433,63 @@ final readonly class AppProcurementController
             $action = (string) $request->input('action', 'draft');
             $submitImmediately = $action === 'submit';
 
+            $govFieldsByKey = [];
+            $effectiveGovSchema = $blueprint->governanceFormSchema !== []
+                ? $blueprint->governanceFormSchema
+                : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+            foreach ($effectiveGovSchema as $gf) {
+                if (is_array($gf) && isset($gf['key'])) {
+                    $govFieldsByKey[(string)$gf['key']] = $gf;
+                }
+            }
+
+            $boField = $govFieldsByKey['business_owner'] ?? null;
+            $toField = $govFieldsByKey['technical_owner'] ?? null;
+            $scField = $govFieldsByKey['service_center_id'] ?? null;
+
+            $isBoConfigured = $boField !== null && ($boField['is_active'] ?? true) !== false;
+            $isToConfigured = $toField !== null && ($toField['is_active'] ?? true) !== false;
+            $isScConfigured = $scField !== null && ($scField['is_active'] ?? true) !== false;
+
+            $isBoRequired = $isBoConfigured && !empty($boField['required']);
+            $isToRequired = $isToConfigured && !empty($toField['required']);
+            $isScRequired = $isScConfigured && !empty($scField['required']);
+
+            if (!$isScConfigured && $scId <= 0) {
+                $scId = $proc->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? 1;
+            }
+
             if ($submitImmediately) {
-                if ($rawBo === '') {
+                if ($isBoRequired && $rawBo === '') {
                     throw new ValidationException('Bitte wählen Sie einen fachlichen Verantwortlichen (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
                 }
-                if ($rawTo === '') {
+                if ($isToRequired && $rawTo === '') {
                     throw new ValidationException('Bitte wählen Sie einen technischen Betreuer (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
                 }
-                if ($scId <= 0) {
+                if ($isScRequired && $scId <= 0) {
                     throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                }
+
+                foreach ($effectiveGovSchema as $gf) {
+                    $gKey = (string) ($gf['key'] ?? '');
+                    if (!empty($gf['required']) && ($gf['is_active'] ?? true) !== false && !in_array($gKey, ['service_center_id', 'business_owner', 'technical_owner'], true)) {
+                        if (in_array($gKey, ['cost_center', 'estimated_users_count', 'estimated_one_time_cost', 'estimated_annual_cost'], true)) {
+                            $stdVal = match ($gKey) {
+                                'cost_center'             => $costCenter,
+                                'estimated_users_count'   => $usersCountStr !== '' ? $usersCountStr : null,
+                                'estimated_one_time_cost' => $oneTimeStr !== '' ? $oneTimeStr : null,
+                                'estimated_annual_cost'   => $annualStr !== '' ? $annualStr : null,
+                            };
+                            if ($stdVal === null || trim((string) $stdVal) === '') {
+                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
+                            }
+                        } else {
+                            $cVal = $request->input('intake_' . $gKey, null);
+                            if ($cVal === null || trim((string) $cVal) === '') {
+                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                            }
+                        }
+                    }
                 }
             }
 

@@ -174,7 +174,7 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
                 <h3 class="h5 mb-3">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (TCO)</h3>
 
                 <?php
-                $govSchema = ($activeBlueprint !== null && $activeBlueprint->governanceFormSchema !== [])
+                $govSchema = $activeBlueprint !== null
                     ? $activeBlueprint->governanceFormSchema
                     : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
                 ?>
