@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS "app_procurement_requests" (
     "linked_contract_id" INTEGER NULL,
     "linked_license_id" INTEGER NULL,
     "linked_change_ticket_id" INTEGER NULL,
+    "completion_recipients_json" TEXT NULL,
+    "sla_profile_id" INTEGER NULL,
+    "sla_paused_at" TIMESTAMP NULL,
+    "total_sla_pause_minutes" INTEGER NOT NULL DEFAULT 0,
     "final_pdf_storage_path" VARCHAR(512) NULL,
     "final_pdf_sha256" VARCHAR(64) NULL,
     "submitted_at" TIMESTAMP NULL,
@@ -65,7 +69,8 @@ CREATE TABLE IF NOT EXISTS "app_procurement_requests" (
     CONSTRAINT "fk_proc_req_ci" FOREIGN KEY ("linked_cmdb_ci_id") REFERENCES "configuration_items" ("id") ON DELETE SET NULL,
     CONSTRAINT "fk_proc_req_contract" FOREIGN KEY ("linked_contract_id") REFERENCES "contracts" ("id") ON DELETE SET NULL,
     CONSTRAINT "fk_proc_req_license" FOREIGN KEY ("linked_license_id") REFERENCES "software_licenses" ("id") ON DELETE SET NULL,
-    CONSTRAINT "fk_proc_req_change" FOREIGN KEY ("linked_change_ticket_id") REFERENCES "tickets" ("id") ON DELETE SET NULL
+    CONSTRAINT "fk_proc_req_change" FOREIGN KEY ("linked_change_ticket_id") REFERENCES "tickets" ("id") ON DELETE SET NULL,
+    CONSTRAINT "fk_proc_req_sla" FOREIGN KEY ("sla_profile_id") REFERENCES "sla_profiles" ("id") ON DELETE SET NULL
 );
 
 CREATE INDEX IF NOT EXISTS "idx_proc_req_status" ON "app_procurement_requests" ("status", "current_stage_key");
@@ -85,6 +90,14 @@ CREATE TABLE IF NOT EXISTS "app_procurement_gate_instances" (
     "assignee_type" VARCHAR(32) NOT NULL,
     "assignee_value" VARCHAR(150) NOT NULL,
     "status" VARCHAR(32) NOT NULL DEFAULT 'pending',
+    "required_approvals_count" INTEGER NOT NULL DEFAULT 1,
+    "approvals_received_count" INTEGER NOT NULL DEFAULT 0,
+    "sla_target_minutes" INTEGER NULL,
+    "sla_due_at" TIMESTAMP NULL,
+    "is_adhoc" SMALLINT NOT NULL DEFAULT 0,
+    "reopened_count" INTEGER NOT NULL DEFAULT 0,
+    "reopened_at" TIMESTAMP NULL,
+    "reopened_by_user_id" INTEGER NULL,
     "form_schema_json" TEXT NULL,
     "form_data_json" TEXT NULL,
     "conditions_text" TEXT NULL,
@@ -100,10 +113,57 @@ CREATE TABLE IF NOT EXISTS "app_procurement_gate_instances" (
     CONSTRAINT "fk_proc_gate_req" FOREIGN KEY ("procurement_id") REFERENCES "app_procurement_requests" ("id") ON DELETE CASCADE,
     CONSTRAINT "fk_proc_gate_decider" FOREIGN KEY ("decided_by_user_id") REFERENCES "users" ("id") ON DELETE SET NULL,
     CONSTRAINT "fk_proc_gate_deputy" FOREIGN KEY ("on_behalf_of_user_id") REFERENCES "users" ("id") ON DELETE SET NULL,
+    CONSTRAINT "fk_proc_gate_reopener" FOREIGN KEY ("reopened_by_user_id") REFERENCES "users" ("id") ON DELETE SET NULL,
     CONSTRAINT "uq_proc_gate_key" UNIQUE ("procurement_id", "gate_key")
 );
 
 CREATE INDEX IF NOT EXISTS "idx_proc_gate_status" ON "app_procurement_gate_instances" ("procurement_id", "status");
+
+CREATE TABLE IF NOT EXISTS "app_procurement_gate_votes" (
+    "id" SERIAL PRIMARY KEY,
+    "procurement_id" INTEGER NOT NULL,
+    "gate_instance_id" INTEGER NOT NULL,
+    "user_id" INTEGER NOT NULL,
+    "on_behalf_of_user_id" INTEGER NULL,
+    "vote_status" VARCHAR(32) NOT NULL,
+    "conditions_text" TEXT NULL,
+    "decision_comment" TEXT NULL,
+    "form_data_json" TEXT NULL,
+    "ai_assisted" SMALLINT NOT NULL DEFAULT 0,
+    "ai_source_attachment_ids_json" TEXT NULL,
+    "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "fk_proc_vote_req" FOREIGN KEY ("procurement_id") REFERENCES "app_procurement_requests" ("id") ON DELETE CASCADE,
+    CONSTRAINT "fk_proc_vote_gate" FOREIGN KEY ("gate_instance_id") REFERENCES "app_procurement_gate_instances" ("id") ON DELETE CASCADE,
+    CONSTRAINT "fk_proc_vote_user" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE RESTRICT,
+    CONSTRAINT "fk_proc_vote_deputy" FOREIGN KEY ("on_behalf_of_user_id") REFERENCES "users" ("id") ON DELETE SET NULL,
+    CONSTRAINT "uq_proc_gate_user_vote" UNIQUE ("gate_instance_id", "user_id")
+);
+
+CREATE INDEX IF NOT EXISTS "idx_proc_gate_vote_gate" ON "app_procurement_gate_votes" ("gate_instance_id");
+
+CREATE TABLE IF NOT EXISTS "app_procurement_clarifications" (
+    "id" SERIAL PRIMARY KEY,
+    "procurement_id" INTEGER NOT NULL,
+    "gate_instance_id" INTEGER NOT NULL,
+    "requested_by_user_id" INTEGER NOT NULL,
+    "target_user_id" INTEGER NULL,
+    "question" TEXT NOT NULL,
+    "due_at" TIMESTAMP NULL,
+    "status" VARCHAR(32) NOT NULL DEFAULT 'open',
+    "answer" TEXT NULL,
+    "answered_by_user_id" INTEGER NULL,
+    "answered_at" TIMESTAMP NULL,
+    "sla_pause_minutes" INTEGER NOT NULL DEFAULT 0,
+    "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "fk_proc_clar_req" FOREIGN KEY ("procurement_id") REFERENCES "app_procurement_requests" ("id") ON DELETE CASCADE,
+    CONSTRAINT "fk_proc_clar_gate" FOREIGN KEY ("gate_instance_id") REFERENCES "app_procurement_gate_instances" ("id") ON DELETE CASCADE,
+    CONSTRAINT "fk_proc_clar_req_user" FOREIGN KEY ("requested_by_user_id") REFERENCES "users" ("id") ON DELETE RESTRICT,
+    CONSTRAINT "fk_proc_clar_tgt_user" FOREIGN KEY ("target_user_id") REFERENCES "users" ("id") ON DELETE SET NULL,
+    CONSTRAINT "fk_proc_clar_ans_user" FOREIGN KEY ("answered_by_user_id") REFERENCES "users" ("id") ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS "idx_proc_clar_status" ON "app_procurement_clarifications" ("procurement_id", "status");
 
 CREATE TABLE IF NOT EXISTS "app_procurement_comments" (
     "id" SERIAL PRIMARY KEY,
@@ -155,6 +215,9 @@ INSERT INTO "permissions" ("slug", "module", "description") VALUES
     ('procurement.gate.decide',      'app_procurement', 'Zugewiesene Fach- und Sicherheits-Gates prüfen, Checklisten ausfüllen und freigeben'),
     ('procurement.manage',           'app_procurement', 'Anwendungsbeschaffungsverfahren steuern, Phasen verwalten und abschließen'),
     ('procurement.blueprint.manage', 'app_procurement', 'Prozess-Blueprints, Phasen, Prüf-Gates und Formulare im GUI-Designer konfigurieren'),
+    ('procurement.gate.reopen',      'app_procurement', 'Bereits entschiedene Prüf-Gates begründet wiedereröffnen'),
+    ('procurement.gate.adhoc',       'app_procurement', 'Ad-hoc Prüf-Gates zur Laufzeit in ein Beschaffungsverfahren einfügen'),
+    ('procurement.clarification.request', 'app_procurement', 'Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen'),
     ('procurement.transition',       'app_procurement', '1-Klick Go-Live Transition nach CMDB, Vertrags-/Lizenzmanagement (SAM), IRM und Change Management ausführen'),
     ('procurement.pdf.export',       'app_procurement', 'Revisionssicheres PDF-Freigabe- und Compliance-Dossier generieren und herunterladen')
 ON CONFLICT ("slug") DO UPDATE SET
@@ -167,7 +230,8 @@ FROM "roles" r
 CROSS JOIN "permissions" p
 WHERE r."slug" = 'admin' AND p."slug" IN (
     'procurement.create', 'procurement.view.all', 'procurement.gate.decide',
-    'procurement.manage', 'procurement.blueprint.manage', 'procurement.transition', 'procurement.pdf.export'
+    'procurement.manage', 'procurement.blueprint.manage', 'procurement.transition', 'procurement.pdf.export',
+    'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request'
 )
 ON CONFLICT DO NOTHING;
 
@@ -177,7 +241,8 @@ FROM "roles" r
 CROSS JOIN "permissions" p
 WHERE r."slug" = 'teamlead' AND p."slug" IN (
     'procurement.create', 'procurement.view.all', 'procurement.gate.decide',
-    'procurement.manage', 'procurement.transition', 'procurement.pdf.export'
+    'procurement.manage', 'procurement.transition', 'procurement.pdf.export',
+    'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request'
 )
 ON CONFLICT DO NOTHING;
 
@@ -186,7 +251,8 @@ SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
 WHERE r."slug" = 'agent' AND p."slug" IN (
-    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export'
+    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
+    'procurement.clarification.request'
 )
 ON CONFLICT DO NOTHING;
 
@@ -195,7 +261,8 @@ SELECT r."id", p."id"
 FROM "roles" r
 CROSS JOIN "permissions" p
 WHERE r."slug" = 'approver' AND p."slug" IN (
-    'procurement.create', 'procurement.gate.decide', 'procurement.pdf.export'
+    'procurement.create', 'procurement.gate.decide', 'procurement.pdf.export',
+    'procurement.clarification.request'
 )
 ON CONFLICT DO NOTHING;
 

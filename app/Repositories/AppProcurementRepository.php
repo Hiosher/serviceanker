@@ -127,21 +127,161 @@ class AppProcurementRepository
      */
     public function insert(array $data): int
     {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO app_procurement_requests
+        $sql = 'INSERT INTO app_procurement_requests
                 (request_number, blueprint_id, title, application_name, vendor_name, target_version, deployment_model,
                  status, current_stage_key, requester_user_id, business_owner_user_id, technical_owner_user_id,
                  service_center_id, cost_center, estimated_users_count, estimated_one_time_cost, estimated_annual_cost,
-                 currency, intake_data_json, blueprint_snapshot_json, submitted_at, created_at, updated_at)
+                 currency, intake_data_json, blueprint_snapshot_json, completion_recipients_json, sla_profile_id,
+                 submitted_at, created_at, updated_at)
              VALUES
                 (:request_number, :blueprint_id, :title, :application_name, :vendor_name, :target_version, :deployment_model,
                  :status, :current_stage_key, :requester_user_id, :business_owner_user_id, :technical_owner_user_id,
                  :service_center_id, :cost_center, :estimated_users_count, :estimated_one_time_cost, :estimated_annual_cost,
-                 :currency, :intake_data_json, :blueprint_snapshot_json, :submitted_at, :created_at, :updated_at)'
-        );
-        $stmt->execute($data);
+                 :currency, :intake_data_json, :blueprint_snapshot_json, :completion_recipients_json, :sla_profile_id,
+                 :submitted_at, :created_at, :updated_at)';
 
-        return (int) $this->pdo->lastInsertId();
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($data);
+            return (int) $this->pdo->lastInsertId();
+        } catch (\PDOException $e) {
+            if ($e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'completion_recipients_json')) {
+                $this->ensureEnterpriseGovernanceSchema();
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute($data);
+                return (int) $this->pdo->lastInsertId();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Stellt sicher, dass alle Enterprise-Governance-Spalten und Tabellen (Migration 054)
+     * in der Datenbank vorhanden sind (Self-Healing bei unvollständigen Bestandsdatenbanken).
+     */
+    public function ensureEnterpriseGovernanceSchema(): void
+    {
+        try {
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        } catch (\Throwable) {
+            $driver = 'mysql';
+        }
+
+        if ($driver === 'pgsql') {
+            $statements = [
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "completion_recipients_json" TEXT NULL',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_profile_id" INTEGER NULL',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_paused_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "total_sla_pause_minutes" INTEGER NOT NULL DEFAULT 0',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "required_approvals_count" INTEGER NOT NULL DEFAULT 1',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "approvals_received_count" INTEGER NOT NULL DEFAULT 0',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "sla_target_minutes" INTEGER NULL',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "sla_due_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "is_adhoc" BOOLEAN NOT NULL DEFAULT FALSE',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "reopened_count" INTEGER NOT NULL DEFAULT 0',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "reopened_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL',
+                'ALTER TABLE "app_procurement_gate_instances" ADD COLUMN IF NOT EXISTS "reopened_by_user_id" INTEGER NULL',
+                'CREATE TABLE IF NOT EXISTS "app_procurement_gate_votes" (
+                    "id" SERIAL PRIMARY KEY,
+                    "procurement_id" INTEGER NOT NULL,
+                    "gate_instance_id" INTEGER NOT NULL,
+                    "user_id" INTEGER NOT NULL,
+                    "on_behalf_of_user_id" INTEGER NULL,
+                    "vote_status" VARCHAR(32) NOT NULL,
+                    "conditions_text" TEXT NULL,
+                    "decision_comment" TEXT NULL,
+                    "form_data_json" TEXT NULL,
+                    "ai_assisted" BOOLEAN NOT NULL DEFAULT FALSE,
+                    "ai_source_attachment_ids_json" TEXT NULL,
+                    "created_at" TIMESTAMP(3) WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )',
+                'CREATE TABLE IF NOT EXISTS "app_procurement_clarifications" (
+                    "id" SERIAL PRIMARY KEY,
+                    "procurement_id" INTEGER NOT NULL,
+                    "gate_instance_id" INTEGER NOT NULL,
+                    "requested_by_user_id" INTEGER NOT NULL,
+                    "target_user_id" INTEGER NULL,
+                    "question" TEXT NOT NULL,
+                    "due_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL,
+                    "status" VARCHAR(32) NOT NULL DEFAULT \'open\',
+                    "answer" TEXT NULL,
+                    "answered_by_user_id" INTEGER NULL,
+                    "answered_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL,
+                    "sla_pause_minutes" INTEGER NOT NULL DEFAULT 0,
+                    "created_at" TIMESTAMP(3) WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    "updated_at" TIMESTAMP(3) WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )',
+            ];
+        } elseif ($driver === 'sqlsrv') {
+            $statements = [
+                "IF COL_LENGTH('app_procurement_requests', 'completion_recipients_json') IS NULL ALTER TABLE app_procurement_requests ADD completion_recipients_json NVARCHAR(MAX) NULL",
+                "IF COL_LENGTH('app_procurement_requests', 'sla_profile_id') IS NULL ALTER TABLE app_procurement_requests ADD sla_profile_id INT NULL",
+                "IF COL_LENGTH('app_procurement_requests', 'sla_paused_at') IS NULL ALTER TABLE app_procurement_requests ADD sla_paused_at DATETIME2 NULL",
+                "IF COL_LENGTH('app_procurement_requests', 'total_sla_pause_minutes') IS NULL ALTER TABLE app_procurement_requests ADD total_sla_pause_minutes INT NOT NULL DEFAULT 0",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'required_approvals_count') IS NULL ALTER TABLE app_procurement_gate_instances ADD required_approvals_count INT NOT NULL DEFAULT 1",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'approvals_received_count') IS NULL ALTER TABLE app_procurement_gate_instances ADD approvals_received_count INT NOT NULL DEFAULT 0",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'sla_target_minutes') IS NULL ALTER TABLE app_procurement_gate_instances ADD sla_target_minutes INT NULL",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'sla_due_at') IS NULL ALTER TABLE app_procurement_gate_instances ADD sla_due_at DATETIME2 NULL",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'is_adhoc') IS NULL ALTER TABLE app_procurement_gate_instances ADD is_adhoc BIT NOT NULL DEFAULT 0",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'reopened_count') IS NULL ALTER TABLE app_procurement_gate_instances ADD reopened_count INT NOT NULL DEFAULT 0",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'reopened_at') IS NULL ALTER TABLE app_procurement_gate_instances ADD reopened_at DATETIME2 NULL",
+                "IF COL_LENGTH('app_procurement_gate_instances', 'reopened_by_user_id') IS NULL ALTER TABLE app_procurement_gate_instances ADD reopened_by_user_id INT NULL",
+            ];
+        } else {
+            // MySQL / MariaDB / SQLite
+            $statements = [
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `completion_recipients_json` TEXT NULL',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_profile_id` INT UNSIGNED NULL',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_paused_at` DATETIME(3) NULL',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `total_sla_pause_minutes` INT UNSIGNED NOT NULL DEFAULT 0',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `required_approvals_count` INT UNSIGNED NOT NULL DEFAULT 1',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `approvals_received_count` INT UNSIGNED NOT NULL DEFAULT 0',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `sla_target_minutes` INT UNSIGNED NULL',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `sla_due_at` DATETIME(3) NULL',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `is_adhoc` TINYINT(1) NOT NULL DEFAULT 0',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `reopened_count` INT UNSIGNED NOT NULL DEFAULT 0',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `reopened_at` DATETIME(3) NULL',
+                'ALTER TABLE `app_procurement_gate_instances` ADD COLUMN `reopened_by_user_id` INT UNSIGNED NULL',
+                'CREATE TABLE IF NOT EXISTS `app_procurement_gate_votes` (
+                    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                    `procurement_id` INT UNSIGNED NOT NULL,
+                    `gate_instance_id` INT UNSIGNED NOT NULL,
+                    `user_id` INT UNSIGNED NOT NULL,
+                    `on_behalf_of_user_id` INT UNSIGNED NULL,
+                    `vote_status` VARCHAR(32) NOT NULL,
+                    `conditions_text` MEDIUMTEXT NULL,
+                    `decision_comment` MEDIUMTEXT NULL,
+                    `form_data_json` LONGTEXT NULL,
+                    `ai_assisted` TINYINT(1) NOT NULL DEFAULT 0,
+                    `ai_source_attachment_ids_json` LONGTEXT NULL,
+                    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+                'CREATE TABLE IF NOT EXISTS `app_procurement_clarifications` (
+                    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                    `procurement_id` INT UNSIGNED NOT NULL,
+                    `gate_instance_id` INT UNSIGNED NOT NULL,
+                    `requested_by_user_id` INT UNSIGNED NOT NULL,
+                    `target_user_id` INT UNSIGNED NULL,
+                    `question` MEDIUMTEXT NOT NULL,
+                    `due_at` DATETIME(3) NULL,
+                    `status` VARCHAR(32) NOT NULL DEFAULT \'open\',
+                    `answer` MEDIUMTEXT NULL,
+                    `answered_by_user_id` INT UNSIGNED NULL,
+                    `answered_at` DATETIME(3) NULL,
+                    `sla_pause_minutes` INT UNSIGNED NOT NULL DEFAULT 0,
+                    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                    `updated_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+            ];
+        }
+
+        foreach ($statements as $sql) {
+            try {
+                $this->pdo->exec($sql);
+            } catch (\Throwable) {
+                // Falls Spalte oder Tabelle bereits existiert, silent ignorieren
+            }
+        }
     }
 
     public function updateStatusAndStage(
@@ -204,6 +344,40 @@ class AppProcurementRepository
         ]);
     }
 
+    public function pauseSla(int $id, string $pausedAt, string $updatedAt): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE app_procurement_requests
+             SET sla_paused_at = COALESCE(sla_paused_at, :paused_at),
+                 updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->execute([':id' => $id, ':paused_at' => $pausedAt, ':updated_at' => $updatedAt]);
+    }
+
+    public function resumeSla(int $id, int $addedMinutes, string $updatedAt): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE app_procurement_requests
+             SET sla_paused_at = NULL,
+                 total_sla_pause_minutes = total_sla_pause_minutes + :added_minutes,
+                 updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->execute([':id' => $id, ':added_minutes' => max(0, $addedMinutes), ':updated_at' => $updatedAt]);
+    }
+
+    public function updateCompletionRecipients(int $id, array $recipients, string $updatedAt): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE app_procurement_requests
+             SET completion_recipients_json = :json,
+                 updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->execute([':id' => $id, ':json' => json_encode(array_values($recipients)), ':updated_at' => $updatedAt]);
+    }
+
     public function updateFinalPdfArchive(int $id, string $storagePath, string $sha256, string $updatedAt): void
     {
         $stmt = $this->pdo->prepare(
@@ -249,10 +423,10 @@ class AppProcurementRepository
         $stmtProc = $this->pdo->prepare(
             'SELECT id, request_number, title, application_name, vendor_name, status, deployment_model
              FROM app_procurement_requests
-             WHERE application_name LIKE :q OR title LIKE :q
+             WHERE application_name LIKE :q1 OR title LIKE :q2
              ORDER BY id DESC LIMIT 5'
         );
-        $stmtProc->execute([':q' => $q]);
+        $stmtProc->execute([':q1' => $q, ':q2' => $q]);
         while ($r = $stmtProc->fetch(PDO::FETCH_ASSOC)) {
             $procMatches[] = $r;
         }
@@ -406,8 +580,9 @@ class AppProcurementRepository
      */
     private function hydrateRequest(array $row): AppProcurementRequest
     {
-        $intakeDecoded   = json_decode((string) ($row['intake_data_json'] ?? '{}'), true);
-        $snapshotDecoded = json_decode((string) ($row['blueprint_snapshot_json'] ?? '{}'), true);
+        $intakeDecoded     = json_decode((string) ($row['intake_data_json'] ?? '{}'), true);
+        $snapshotDecoded   = json_decode((string) ($row['blueprint_snapshot_json'] ?? '{}'), true);
+        $recipientsDecoded = json_decode((string) ($row['completion_recipients_json'] ?? '[]'), true);
 
         $reqName = trim(((string) ($row['req_fn'] ?? '')) . ' ' . ((string) ($row['req_ln'] ?? '')));
         $boName  = trim(((string) ($row['bo_fn'] ?? '')) . ' ' . ((string) ($row['bo_ln'] ?? '')));
@@ -447,6 +622,10 @@ class AppProcurementRepository
             completedAt:           !empty($row['completed_at']) ? new DateTimeImmutable((string) $row['completed_at'], $this->utc) : null,
             createdAt:             new DateTimeImmutable((string) ($row['created_at'] ?? 'now'), $this->utc),
             updatedAt:             new DateTimeImmutable((string) ($row['updated_at'] ?? 'now'), $this->utc),
+            completionRecipients:  is_array($recipientsDecoded) ? array_values(array_filter($recipientsDecoded, 'is_string')) : [],
+            slaProfileId:          isset($row['sla_profile_id']) ? (int) $row['sla_profile_id'] : null,
+            slaPausedAt:           !empty($row['sla_paused_at']) ? new DateTimeImmutable((string) $row['sla_paused_at'], $this->utc) : null,
+            totalSlaPauseMinutes:  (int) ($row['total_sla_pause_minutes'] ?? 0),
             blueprintName:         isset($row['blueprint_name']) ? (string) $row['blueprint_name'] : null,
             requesterName:         $reqName !== '' ? $reqName : null,
             businessOwnerName:     $boName !== '' ? $boName : null,

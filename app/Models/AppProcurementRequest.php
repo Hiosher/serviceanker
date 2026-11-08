@@ -12,6 +12,7 @@ final readonly class AppProcurementRequest
     /**
      * @param array<string, mixed> $intakeData
      * @param array<string, mixed> $blueprintSnapshot
+     * @param list<string> $completionRecipients
      */
     public function __construct(
         public int $id,
@@ -47,6 +48,10 @@ final readonly class AppProcurementRequest
         public ?DateTimeImmutable $completedAt,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public array $completionRecipients = [],
+        public ?int $slaProfileId = null,
+        public ?DateTimeImmutable $slaPausedAt = null,
+        public int $totalSlaPauseMinutes = 0,
         public ?string $blueprintName = null,
         public ?string $requesterName = null,
         public ?string $businessOwnerName = null,
@@ -70,5 +75,10 @@ final readonly class AppProcurementRequest
             || $this->linkedContractId !== null
             || $this->linkedLicenseId !== null
             || $this->linkedChangeTicketId !== null;
+    }
+
+    public function isSlaPaused(): bool
+    {
+        return $this->slaPausedAt !== null;
     }
 }

@@ -76,12 +76,12 @@ flowchart TD
 
 | Rolle | Berechtigung / Sichtbarkeit | Neue Permission-Slugs |
 | :--- | :--- | :--- |
-| **Admin** | Vollzugriff: Konfiguration der Prozess-Blueprints, Phasen, Gate-Formulare und PDF-Templates sowie Verwaltung aller Verfahren. | `procurement.blueprint.manage`, `procurement.manage`, `procurement.view.all`, `procurement.gate.decide`, `procurement.transition`, `procurement.pdf.export` |
-| **Teamlead / Portfolio Manager** | Übersicht über alle laufenden Beschaffungsverfahren, Steuerung von Phasen, Auslösen der 1-Klick-Transition (CMDB/SAM/IRM/Change) und PDF-Export. | `procurement.manage`, `procurement.view.all`, `procurement.gate.decide`, `procurement.transition`, `procurement.pdf.export` |
-| **Agent / Fachprüfer (ISB, DSB, Einkauf, Architektur)** | Bearbeitung und Entscheidung zugewiesener Prüf-Gates, Ausfüllen der Gate-Fachformulare, Erteilen von Auflagen, PDF-Export. | `procurement.view.all`, `procurement.gate.decide`, `procurement.pdf.export` |
-| **Approver** | Entscheidung über zugewiesene Management-/Budget-Gates und Einsicht in das PDF-Dossier der zu genehmigenden Beschaffung. | `procurement.gate.decide`, `procurement.pdf.export` |
-| **Requester** | Einreichen neuer Beschaffungsanträge (`procurement.create`), Beantworten von Rückfragen und Einsicht in eigene Anträge. | `procurement.create` |
-| **Revisor** | Revisionssicherer Lesezugriff auf alle Beschaffungsakten, Gate-Protokolle, PDF-Dossiers und den Audit-Trail. | `procurement.view.all`, `procurement.pdf.export`, `audit.view` |
+| **Admin** | Vollzugriff: Konfiguration der Prozess-Blueprints, Phasen, Gate-Formulare und PDF-Templates sowie Verwaltung aller Verfahren, Reopening und Ad-hoc Gates. | `procurement.blueprint.manage`, `procurement.manage`, `procurement.view.all`, `procurement.gate.decide`, `procurement.transition`, `procurement.pdf.export`, `procurement.gate.reopen`, `procurement.gate.adhoc`, `procurement.clarification.request` |
+| **Teamlead / Portfolio Manager** | Übersicht über alle laufenden Beschaffungsverfahren, Steuerung von Phasen, Wiedereröffnung von Gates, Einfügen von Ad-hoc Gates, Auslösen der 1-Klick-Transition (CMDB/SAM/IRM/Change) und PDF-Export. | `procurement.manage`, `procurement.view.all`, `procurement.gate.decide`, `procurement.transition`, `procurement.pdf.export`, `procurement.gate.reopen`, `procurement.gate.adhoc`, `procurement.clarification.request` |
+| **Agent / Fachprüfer (ISB, DSB, Einkauf, Architektur)** | Bearbeitung und Abstimmung zugewiesener Prüf-Gates (Quorum/Vier-Augen-Prinzip), Ausfüllen der Gate-Fachformulare, Erteilen von Auflagen, Stellen von Klärungsfragen, PDF-Export. | `procurement.view.all`, `procurement.gate.decide`, `procurement.pdf.export`, `procurement.clarification.request` |
+| **Approver** | Entscheidung/Stimmabgabe über zugewiesene Management-/Budget-Gates, Stellen von Klärungsfragen und Einsicht in das PDF-Dossier der zu genehmigenden Beschaffung. | `procurement.gate.decide`, `procurement.pdf.export`, `procurement.clarification.request` |
+| **Requester** | Einreichen neuer Beschaffungsanträge (`procurement.create`), Beantworten von Rückfragen (Fortsetzen des Netto-SLA) und Einsicht in eigene Anträge. | `procurement.create` |
+| **Revisor** | Revisionssicherer Lesezugriff auf alle Beschaffungsakten, Gate-Protokolle, Einzelstimmen, Klärungsthreads, PDF-Dossiers und den Audit-Trail. | `procurement.view.all`, `procurement.gate.decide`, `procurement.pdf.export`, `procurement.clarification.request`, `audit.view` |
 
 ---
 
@@ -230,7 +230,49 @@ CREATE TABLE IF NOT EXISTS `app_procurement_attachments` (
     CONSTRAINT `fk_proc_att_user` FOREIGN KEY (`uploaded_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 5. Neues KI-Task-Profil für Dokumenten- & Herstelleranalyse in ai_task_configurations (F-027)
+-- 5. Stimmabgaben & Vier-Augen-Prinzip / Quorum je Prüf-Gate
+CREATE TABLE IF NOT EXISTS `app_procurement_gate_votes` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `procurement_id` INT UNSIGNED NOT NULL,
+    `gate_instance_id` INT UNSIGNED NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
+    `on_behalf_of_user_id` INT UNSIGNED NULL COMMENT 'Im Vertretungsfall (F-039)',
+    `vote_status` VARCHAR(32) NOT NULL COMMENT 'approved, approved_with_conditions, rejected',
+    `conditions_text` TEXT NULL COMMENT 'Optionale verbindliche Auflagen dieser Einzelstimme',
+    `decision_comment` TEXT NULL COMMENT 'Begründung oder Auflagenkommentar',
+    `form_data_json` LONGTEXT NULL,
+    `ai_assisted` TINYINT(1) NOT NULL DEFAULT 0,
+    `ai_source_attachment_ids_json` LONGTEXT NULL,
+    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT `fk_proc_vote_req` FOREIGN KEY (`procurement_id`) REFERENCES `app_procurement_requests` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_vote_gate` FOREIGN KEY (`gate_instance_id`) REFERENCES `app_procurement_gate_instances` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_vote_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_proc_vote_deputy` FOREIGN KEY (`on_behalf_of_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `uk_proc_gate_user_vote` UNIQUE (`gate_instance_id`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. Rückfragen & Nachbesserungs-Schleifen (Netto-SLA-Pausierung)
+CREATE TABLE IF NOT EXISTS `app_procurement_clarifications` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `procurement_id` INT UNSIGNED NOT NULL,
+    `gate_instance_id` INT UNSIGNED NOT NULL,
+    `requested_by_user_id` INT UNSIGNED NOT NULL,
+    `target_user_id` INT UNSIGNED NULL COMMENT 'Empfänger (z. B. Antragsteller)',
+    `question` TEXT NOT NULL,
+    `answer` TEXT NULL,
+    `answered_by_user_id` INT UNSIGNED NULL,
+    `due_at` TIMESTAMP(3) NULL,
+    `sla_pause_minutes` INT NOT NULL DEFAULT 0 COMMENT 'Dauer der SLA-Pause durch diese Klärung',
+    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `answered_at` TIMESTAMP(3) NULL,
+    CONSTRAINT `fk_proc_clar_req` FOREIGN KEY (`procurement_id`) REFERENCES `app_procurement_requests` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_clar_gate` FOREIGN KEY (`gate_instance_id`) REFERENCES `app_procurement_gate_instances` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_clar_by` FOREIGN KEY (`requested_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_proc_clar_target` FOREIGN KEY (`target_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_proc_clar_ans` FOREIGN KEY (`answered_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7. Neues KI-Task-Profil für Dokumenten- & Herstelleranalyse in ai_task_configurations (F-027)
 INSERT IGNORE INTO `ai_task_configurations`
     (`task_key`, `is_enabled`, `provider`, `model_name`, `temperature`, `max_tokens`, `timeout_seconds`, `system_prompt`)
 VALUES
@@ -328,6 +370,49 @@ sequenceDiagram
 
 ---
 
+### 4.3 Quorum & Vier-Augen-Prinzip je Prüf-Gate (`required_approvals_count`)
+
+Zur Abbildung regulatorischer Vorgaben (z. B. MaRisk, BAIT, ISO 27001, BSI IT-Grundschutz) unterstützt jedes Prüf-Gate ein konfigurierbares Quorum:
+1. **Konfiguration im Blueprint-Designer:** Jedes Gate definiert über `required_approvals_count` (Standard: 1), wie viele voneinander unabhängige Freigabestimmen erforderlich sind, bevor das Gate als freigegeben gilt.
+2. **Revisionssichere Einzelstimm-Erfassung (`app_procurement_gate_votes`):** Jede Stimmabgabe wird mit Zeitstempel, Benutzer-ID, Vertretungsvermerk (`on_behalf_of_user_id`), Stimmvotum (`approved`, `approved_with_conditions`, `rejected`), individuellem Begründungstext und Auflagen erfasst.
+3. **Selbstfreigabe-Sperre (Strict Self-Approval Prevention):** Der Antragsteller (`requester_user_id`) kann niemals eine Freigabestimme für sein eigenes Beschaffungsverfahren abgeben. Versuche führen zur Abweisung mit `ValidationException`.
+4. **Sofort-Abbruch bei Ablehnung:** Sobald ein berechtigter Prüfer gegen das Gate stimmt (`rejected`), scheitert das Gate unmittelbar, um unnötige Folgearbeiten zu vermeiden.
+5. **Auflagen-Aggregation:** Bei Erreichen des Quorums aggregiert das System sämtliche von den Einzelprüfern erteilten Auflagen verbindlich in das Gate und das Gesamtdossier.
+
+---
+
+### 4.4 Klärungsschleifen & Netto-SLA-Pausierung (`app_procurement_clarifications`)
+
+Fehlen Fachprüfern Informationen (z. B. unvollständige AVV, unklare Schnittstellendokumentation), kann direkt aus dem Gate heraus eine strukturierte Klärungsschleife gestartet werden:
+1. **Rückfrage stellen (`POST /app-procurement/{id}/gates/{gateId}/clarify`):** Der Prüfer formuliert seine Frage. Das Gate wechselt in `clarification_requested`, das Verfahren in `clarification_needed`.
+2. **Netto-SLA-Stoppuhr (`isSlaPaused()`, `sla_paused_at`):** Die Netto-Bearbeitungszeit (SLA) wird automatisch angehalten. Die Wartezeit auf den Antragsteller wird ihm nicht als Durchlaufzeit des Prüfers angerechnet.
+3. **Beantwortung & Fortsetzung (`POST /app-procurement/{id}/clarifications/{clarId}/answer`):** Beantwortet der Antragsteller die Rückfrage, wird die pausierte Dauer in `total_sla_pause_minutes` aufaddiert, `sla_paused_at` zurückgesetzt und das Gate kehrt in den Prüfstatus zurück.
+4. **Transparenz:** Der vollständige Klärungsthread erscheint in der Aktenansicht und als eigenes Kapitel im PDF-Freigabedossier.
+
+---
+
+### 4.5 Gate-Dynamik: Wiedereröffnung (Reopening) & Ad-hoc Gates zur Laufzeit
+
+Reale Beschaffungsprozesse erfordern Flexibilität bei neuen Risiken oder Sonderkonstellationen:
+1. **Wiedereröffnung entschiedener Gates (`POST /app-procurement/{id}/gates/{gateId}/reopen`):** Werden nachträglich kritische Sicherheitslücken (z. B. CVE im Hersteller-Produkt) oder geänderte Vertragsbedingungen bekannt, können autorisierte Rollen (`procurement.gate.reopen`) ein bereits freigegebenes Gate begründet wieder in `pending` versetzen. Das Verfahren wechselt zurück in `in_review`, und der Reopening-Zähler wird inkrementiert.
+2. **Ad-hoc Gates zur Laufzeit (`POST /app-procurement/{id}/adhoc-gate`):** Zeigt sich während der Prüfung, dass eine zusätzliche Instanz beteiligt werden muss (z. B. Exportkontrolle, Spezial-Betriebsrat, erweiterte IT-Revision), kann ein Ad-hoc-Gate dynamisch in die Phasen- und DAG-Struktur eingefügt werden (`procurement.gate.adhoc`).
+
+---
+
+### 4.6 Enterprise-Routing & Stellvertreter-Regelung (`i. V.`)
+
+Die Zuweisung von Prüf-Gates (`assignee_type` / `assignee_value`) integriert sich nahtlos in das ServiceAnker-Rechtesystem:
+* **Unterstützte Zuweisungstypen:** ITIL-Rolle (`role`), konkreter Benutzer (`user`), Benutzergruppe (`group`), IRM-Stelle (`irm_position`), LDAP-Gruppe (`ldap_group`) und dynamische Rollen (`requester_supervisor`, `business_owner`).
+* **Stellvertreter-Regelung (`F-039`):** Ist ein Prüfer abwesend, können hinterlegte Stellvertreter die Stimme im Namen des Prüfers abgeben. Das System dokumentiert dies revisionssicher mit `on_behalf_of_user_id` und weist im PDF-Dossier den Vermerk `i. V. Vorname Nachname` aus.
+
+---
+
+### 4.7 Automatisierter Dossier-Versand bei Freigabe (`completion_recipients_json`)
+
+Sobald alle Phasen und Prüf-Gates erfolgreich durchlaufen sind (`approved` bzw. `approved_with_conditions`), generiert das System das finale PDF-Dossier und versendet es auf Wunsch vollautomatisch per E-Mail an die im Blueprint oder Antrag konfigurierten Empfänger (z. B. Einkauf, Geschäftsführung, Datenschutzarchiv).
+
+---
+
 ## 5. Ausführliches PDF-Freigabe- & Compliance-Dossier (`AppProcurementPdfService`)
 
 Am Ende des Beschaffungsprozesses (sowie jederzeit als Vorab-Abzug mit Wasserzeichen *„ENTWURF / IN PRÜFUNG“*) erzeugt ServiceAnker per Knopfdruck (`GET /app-procurement/{id}/pdf`) ein mehrseitiges, nativ generiertes **PDF-Dokument (Zero-Dependency Native PDF Generator)** ohne Abhängigkeit von externen Cloud-Diensten oder unsicheren Shell-Aufrufen:
@@ -347,12 +432,14 @@ Am Ende des Beschaffungsprozesses (sowie jederzeit als Vorab-Abzug mit Wasserzei
 4. **Kapitel 3 – Zusammenfassung aller verbindlichen Betriebsauflagen:**
    * Konsolidierte Checkliste sämtlicher Auflagen aus allen Gates, die vor oder während des Betriebs einzuhalten sind.
 5. **Kapitel 4 – Revisionssichere Freigabe- & Signaturtabelle:**
-   * Lückenloser Nachweis aller Entscheider: Gate-Name, Zuständige Stelle/Rolle, Name des unterzeichnenden Prüfers (inkl. `i. V.`-Vermerk bei Stellvertretern gemäß `F-039`), exakter Zeitstempel und Entscheidung.
+   * Lückenloser Nachweis aller Entscheider: Gate-Name, Quorum-Anforderung und erhaltene Stimmen, zuständige Stelle/Rolle, Name des unterzeichnenden Prüfers (inkl. `i. V.`-Vermerk bei Stellvertretern gemäß `F-039`), Einzelstimmenprotokoll, exakter Zeitstempel und Entscheidung.
    * Optionaler visueller Unterschriftsblock für physische/digitale Gegenzeichnung durch Geschäftsführung oder Einkauf.
 6. **Kapitel 5 – Verknüpfte Betriebs-Artefakte & Nachweisdokumente (Anlagenverzeichnis):**
    * Referenzen auf die per 1-Klick-Transition erzeugten Datensätze: CMDB-CI-Nummer (`CI#`), SAM-Vertragsnummer (`CTR#`), Lizenzpool und Change-Nummer (`CHG#`).
    * Liste aller der Akte beigefügten Dateien (Produktblätter, Angebote, TOMs, AVV, Zertifikate) inkl. Dokumentenkategorie, Dateigröße, Upload-Datum und **SHA-256-Prüfsumme** jeder Anlage.
-7. **Fußzeile & Kryptografisches Integritätssiegel:**
+7. **Kapitel 6 – Netto-SLA Klärungsschleifen & Rückfragen-Historie:**
+   * Lückenloser Nachweis sämtlicher Klärungsfragen, Antworten des Antragstellers, beteiligter Personen und der minutengenauen Dauer der Netto-SLA-Pausierung.
+8. **Fußzeile & Kryptografisches Integritätssiegel:**
    * Durchgehende Seitennummerierung (`Seite X von Y`), Vorgangsnummer auf jeder Seite sowie ein abschließender Revisionsblock mit dem **SHA-256-Hash** des Dossiers.
 
 ---
@@ -398,18 +485,21 @@ Gemäß **Architekturregel 1, 2 & 3** (`declare(strict_types=1)`, keine losen Ar
     * `DOSSIER_PDF = 'dossier_pdf'` (Archiviertes Freigabedossier)
     * `GENERAL = 'general'`
 * **Models (`App\Models\*`):**
-  * `AppProcurementBlueprint`, `AppProcurementRequest`, `AppProcurementGateInstance`, `AppProcurementComment`, `AppProcurementAttachment`
+  * `AppProcurementBlueprint`, `AppProcurementRequest`, `AppProcurementGateInstance`, `AppProcurementGateVote`, `AppProcurementClarification`, `AppProcurementComment`, `AppProcurementAttachment`
 * **Data Transfer Objects (`App\DTOs\Procurement\*`, `readonly class`):**
-  * `SaveProcurementBlueprintDto`: Kapselt Stammdaten, `intakeFormSchema`, `stagesDefinition` und `pdfConfig` aus dem GUI-Designer.
-  * `CreateProcurementRequestDto`: Kapselt die Ersteinreichung durch den Antragsteller.
+  * `SaveProcurementBlueprintDto`: Kapselt Stammdaten, `intakeFormSchema`, `stagesDefinition` (inkl. Quorum `required_approvals_count`, SLA Zielzeiten), `pdfConfig` und `completionRecipients`.
+  * `CreateProcurementRequestDto`: Kapselt die Ersteinreichung durch den Antragsteller inkl. SLA-Profil und Dossier-Empfängern.
   * `SubmitGateDecisionDto`: Kapselt Gate-ID, Prüfer-ID, ausgefüllte Gate-Formulardaten (`array $formData`), Votum (`ProcurementGateStatus`), verbindliche Auflagen (`?string $conditionsText`), Begründung sowie `bool $aiAssisted` und `list<int> $aiSourceAttachmentIds`.
-  * `RequestGateClarificationDto` & `AnswerGateClarificationDto`: Für strukturierte Rückfragen-Schleifen zwischen Fachprüfer und Antragsteller.
-  * `AnalyzeProcurementDocumentsRequestDto` & `ProcurementAiPrefillResultDto`: Typisierte Ein- und Ausgabe für die KI-Dokumentenauswertung (enthält vorgeschlagene Feldwerte, Quellenbelege/Zitate je Feld, vorgeschlagene Betriebsauflagen und Modell-Metadaten).
+  * `SubmitGateVoteDto`: Kapselt Einzelstimmabgaben im Quorum-Verfahren inkl. `voteStatus`, `conditionsText`, `decisionComment`, Stellvertreterbezug (`onBehalfOfUserId`) und Formular-Teildaten.
+  * `RequestClarificationDto` & `AnswerClarificationDto`: Kapseln das Stellen und Beantworten von Klärungsfragen inkl. Netto-SLA Pausierung und Berechnung der Unterbrechungsminuten.
+  * `ReopenGateDto`: Kapselt das begründete Wiedereröffnen bereits entschiedener Gates.
+  * `InsertAdhocGateDto`: Kapselt das dynamische Einfügen von Ad-hoc Gates zur Laufzeit inkl. Phase, Nachfolger-Bindung und Quorum.
+  * `AnalyzeProcurementDocumentsRequestDto` & `ProcurementAiPrefillResultDto`: Typisierte Ein- und Ausgabe für die KI-Dokumentenauswertung.
   * `ExecuteProcurementTransitionDto`: Steuert die 1-Klick-Übernahme nach CMDB, SAM, IRM und Change Management am Prozessende.
 * **Repositories (`App\Repositories\*`):**
   * `AppProcurementBlueprintRepository`
-  * `AppProcurementRepository`
-  * `AppProcurementGateRepository`
+  * `AppProcurementRepository` (inkl. SLA-Pausensteuerung `pauseSla`, `resumeSla`, Dossier-Empfängerverwaltung)
+  * `AppProcurementGateRepository` (inkl. Quorum-Voting `insertVote`, `countApprovalsForGate`, Klärungsschleifen, Reopening und Ad-hoc Gates)
 
 ---
 
@@ -449,6 +539,11 @@ Gemäß **Architekturregel 4, 8 & 10** (`docs/gui_guidelines.md`):
     * Dedizierte Reiter je Prüf-Gate mit den jeweiligen strukturierten Fachformularen, Button **„✨ Aus Dokumenten (z. B. TOMs / AVV) per KI vorbefüllen“**, Quellenbeleg-Anzeige je Feld, Auflagen-Boxen und Entscheidungs-Aktionen (*Freigeben*, *Mit Auflagen freigeben*, *Rückfrage stellen*, *Ablehnen*).
     * **Transition-Cockpit (ab Status `approved` / `approved_with_conditions`):** 1-Klick-Assistent zur Erzeugung von CMDB-CI, SAM-Vertrag, Lizenzpool und Rollout-Change (`CHG#`).
   * `POST /app-procurement/{id}/gates/{gateId}/decide` – Speichern der Fachprüfung und Gate-Entscheidung.
+  * `POST /app-procurement/{id}/gates/{gateId}/vote` – Abgabe einer Einzelstimme im Quorum-Verfahren (`approved`, `approved_with_conditions`, `rejected`) mit Selbstfreigabe-Sperre.
+  * `POST /app-procurement/{id}/gates/{gateId}/clarify` – Stellen einer strukturierten Klärungsfrage an den Antragsteller (pausiert Netto-SLA).
+  * `POST /app-procurement/{id}/clarifications/{clarId}/answer` – Beantwortung einer Klärungsfrage durch den Antragsteller (setzt Netto-SLA fort).
+  * `POST /app-procurement/{id}/gates/{gateId}/reopen` – Begründete Wiedereröffnung eines bereits entschiedenen Gates.
+  * `POST /app-procurement/{id}/adhoc-gate` – Dynamisches Einfügen eines Ad-hoc Prüf-Gates zur Laufzeit.
   * `POST /app-procurement/{id}/attachments` – Hochladen und Kategorisieren weiterer Herstellerunterlagen (z. B. nachgereichte TOMs oder AVV) inkl. automatischer lokaler Textextraktion.
   * `POST /app-procurement/{id}/transition` – Ausführen der 1-Klick-Überführung in CMDB, SAM, IRM und Change Management.
   * `GET /app-procurement/{id}/pdf` – Generierung und Download des ausführlichen **PDF-Freigabe- & Compliance-Dossiers** (wahlweise als Live-Download oder revisionssichere Final-Archivierung).

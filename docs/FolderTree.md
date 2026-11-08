@@ -263,11 +263,16 @@ serviceanker/                       # Repository-Root
 │   │   ├── Procurement/
 │   │   │   ├── AddProcurementCommentDto.php
 │   │   │   ├── AnalyzeProcurementDocumentsRequestDto.php
+│   │   │   ├── AnswerClarificationDto.php
 │   │   │   ├── CreateProcurementRequestDto.php
 │   │   │   ├── ExecuteProcurementTransitionDto.php
+│   │   │   ├── InsertAdhocGateDto.php
 │   │   │   ├── ProcurementAiPrefillResultDto.php
+│   │   │   ├── ReopenGateDto.php
+│   │   │   ├── RequestClarificationDto.php
 │   │   │   ├── SaveProcurementBlueprintDto.php
 │   │   │   ├── SubmitGateDecisionDto.php
+│   │   │   ├── SubmitGateVoteDto.php
 │   │   │   └── UploadProcurementAttachmentDto.php
 │   │   ├── QuickLinkCreateDto.php
 │   │   ├── QuickLinkUpdateDto.php
@@ -477,8 +482,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── AiTaskConfiguration.php
 │   │   ├── AppProcurementAttachment.php
 │   │   ├── AppProcurementBlueprint.php
+│   │   ├── AppProcurementClarification.php
 │   │   ├── AppProcurementComment.php
 │   │   ├── AppProcurementGateInstance.php
+│   │   ├── AppProcurementGateVote.php
 │   │   ├── AppProcurementRequest.php
 │   │   ├── AssetDisposal.php
 │   │   ├── AuditLog.php
@@ -824,6 +831,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 051_create_category_management_and_service_center_mapping.sql
 │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
 │   │   ├── 053_create_application_procurement_and_onboarding.sql
+│   │   ├── 054_update_application_procurement_enterprise_governance.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -876,7 +884,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 050_create_service_configuration_management_sacm.sql
 │   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
 │   │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
-│   │   │   └── 053_create_application_procurement_and_onboarding.sql
+│   │   │   ├── 053_create_application_procurement_and_onboarding.sql
+│   │   │   └── 054_update_application_procurement_enterprise_governance.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -929,7 +938,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 050_create_service_configuration_management_sacm.sql
 │   │   │   ├── 051_create_category_management_and_service_center_mapping.sql
 │   │   │   ├── 052_external_cmdb_connectors_and_sync_queue.sql
-│   │   │   └── 053_create_application_procurement_and_onboarding.sql
+│   │   │   ├── 053_create_application_procurement_and_onboarding.sql
+│   │   │   └── 054_update_application_procurement_enterprise_governance.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -982,7 +992,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 050_create_service_configuration_management_sacm.sql
 │   │       ├── 051_create_category_management_and_service_center_mapping.sql
 │   │       ├── 052_external_cmdb_connectors_and_sync_queue.sql
-│   │       └── 053_create_application_procurement_and_onboarding.sql
+│   │       ├── 053_create_application_procurement_and_onboarding.sql
+│   │       └── 054_update_application_procurement_enterprise_governance.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php

@@ -59,6 +59,10 @@ BEGIN
         [linked_contract_id] INT NULL,
         [linked_license_id] INT NULL,
         [linked_change_ticket_id] INT NULL,
+        [completion_recipients_json] NVARCHAR(MAX) NULL,
+        [sla_profile_id] INT NULL,
+        [sla_paused_at] DATETIME2 NULL,
+        [total_sla_pause_minutes] INT NOT NULL DEFAULT 0,
         [final_pdf_storage_path] NVARCHAR(512) NULL,
         [final_pdf_sha256] NVARCHAR(64) NULL,
         [submitted_at] DATETIME2 NULL,
@@ -73,7 +77,8 @@ BEGIN
         CONSTRAINT [fk_proc_req_ci] FOREIGN KEY ([linked_cmdb_ci_id]) REFERENCES [configuration_items] ([id]),
         CONSTRAINT [fk_proc_req_contract] FOREIGN KEY ([linked_contract_id]) REFERENCES [contracts] ([id]),
         CONSTRAINT [fk_proc_req_license] FOREIGN KEY ([linked_license_id]) REFERENCES [software_licenses] ([id]),
-        CONSTRAINT [fk_proc_req_change] FOREIGN KEY ([linked_change_ticket_id]) REFERENCES [tickets] ([id])
+        CONSTRAINT [fk_proc_req_change] FOREIGN KEY ([linked_change_ticket_id]) REFERENCES [tickets] ([id]),
+        CONSTRAINT [fk_proc_req_sla] FOREIGN KEY ([sla_profile_id]) REFERENCES [sla_profiles] ([id])
     );
 END;
 
@@ -92,6 +97,14 @@ BEGIN
         [assignee_type] NVARCHAR(32) NOT NULL,
         [assignee_value] NVARCHAR(150) NOT NULL,
         [status] NVARCHAR(32) NOT NULL DEFAULT 'pending',
+        [required_approvals_count] INT NOT NULL DEFAULT 1,
+        [approvals_received_count] INT NOT NULL DEFAULT 0,
+        [sla_target_minutes] INT NULL,
+        [sla_due_at] DATETIME2 NULL,
+        [is_adhoc] TINYINT NOT NULL DEFAULT 0,
+        [reopened_count] INT NOT NULL DEFAULT 0,
+        [reopened_at] DATETIME2 NULL,
+        [reopened_by_user_id] INT NULL,
         [form_schema_json] NVARCHAR(MAX) NULL,
         [form_data_json] NVARCHAR(MAX) NULL,
         [conditions_text] NVARCHAR(MAX) NULL,
@@ -105,7 +118,58 @@ BEGIN
         [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         [updated_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT [fk_proc_gate_req] FOREIGN KEY ([procurement_id]) REFERENCES [app_procurement_requests] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_proc_gate_decider] FOREIGN KEY ([decided_by_user_id]) REFERENCES [users] ([id]),
+        CONSTRAINT [fk_proc_gate_deputy] FOREIGN KEY ([on_behalf_of_user_id]) REFERENCES [users] ([id]),
+        CONSTRAINT [fk_proc_gate_reopener] FOREIGN KEY ([reopened_by_user_id]) REFERENCES [users] ([id]),
         CONSTRAINT [uq_proc_gate_key] UNIQUE ([procurement_id], [gate_key])
+    );
+END;
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'app_procurement_gate_votes')
+BEGIN
+    CREATE TABLE [app_procurement_gate_votes] (
+        [id] INT IDENTITY(1,1) PRIMARY KEY,
+        [procurement_id] INT NOT NULL,
+        [gate_instance_id] INT NOT NULL,
+        [user_id] INT NOT NULL,
+        [on_behalf_of_user_id] INT NULL,
+        [vote_status] NVARCHAR(32) NOT NULL,
+        [conditions_text] NVARCHAR(MAX) NULL,
+        [decision_comment] NVARCHAR(MAX) NULL,
+        [form_data_json] NVARCHAR(MAX) NULL,
+        [ai_assisted] TINYINT NOT NULL DEFAULT 0,
+        [ai_source_attachment_ids_json] NVARCHAR(MAX) NULL,
+        [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT [fk_proc_vote_req] FOREIGN KEY ([procurement_id]) REFERENCES [app_procurement_requests] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_proc_vote_gate] FOREIGN KEY ([gate_instance_id]) REFERENCES [app_procurement_gate_instances] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_proc_vote_user] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]),
+        CONSTRAINT [fk_proc_vote_deputy] FOREIGN KEY ([on_behalf_of_user_id]) REFERENCES [users] ([id]),
+        CONSTRAINT [uq_proc_gate_user_vote] UNIQUE ([gate_instance_id], [user_id])
+    );
+END;
+
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'app_procurement_clarifications')
+BEGIN
+    CREATE TABLE [app_procurement_clarifications] (
+        [id] INT IDENTITY(1,1) PRIMARY KEY,
+        [procurement_id] INT NOT NULL,
+        [gate_instance_id] INT NOT NULL,
+        [requested_by_user_id] INT NOT NULL,
+        [target_user_id] INT NULL,
+        [question] NVARCHAR(MAX) NOT NULL,
+        [due_at] DATETIME2 NULL,
+        [status] NVARCHAR(32) NOT NULL DEFAULT 'open',
+        [answer] NVARCHAR(MAX) NULL,
+        [answered_by_user_id] INT NULL,
+        [answered_at] DATETIME2 NULL,
+        [sla_pause_minutes] INT NOT NULL DEFAULT 0,
+        [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        [updated_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT [fk_proc_clar_req] FOREIGN KEY ([procurement_id]) REFERENCES [app_procurement_requests] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_proc_clar_gate] FOREIGN KEY ([gate_instance_id]) REFERENCES [app_procurement_gate_instances] ([id]) ON DELETE CASCADE,
+        CONSTRAINT [fk_proc_clar_req_user] FOREIGN KEY ([requested_by_user_id]) REFERENCES [users] ([id]),
+        CONSTRAINT [fk_proc_clar_tgt_user] FOREIGN KEY ([target_user_id]) REFERENCES [users] ([id]),
+        CONSTRAINT [fk_proc_clar_ans_user] FOREIGN KEY ([answered_by_user_id]) REFERENCES [users] ([id])
     );
 END;
 
@@ -153,6 +217,9 @@ USING (VALUES
     ('procurement.gate.decide',      'app_procurement', 'Zugewiesene Fach- und Sicherheits-Gates prüfen, Checklisten ausfüllen und freigeben'),
     ('procurement.manage',           'app_procurement', 'Anwendungsbeschaffungsverfahren steuern, Phasen verwalten und abschließen'),
     ('procurement.blueprint.manage', 'app_procurement', 'Prozess-Blueprints, Phasen, Prüf-Gates und Formulare im GUI-Designer konfigurieren'),
+    ('procurement.gate.reopen',      'app_procurement', 'Bereits entschiedene Prüf-Gates begründet wiedereröffnen'),
+    ('procurement.gate.adhoc',       'app_procurement', 'Ad-hoc Prüf-Gates zur Laufzeit in ein Beschaffungsverfahren einfügen'),
+    ('procurement.clarification.request', 'app_procurement', 'Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen'),
     ('procurement.transition',       'app_procurement', '1-Klick Go-Live Transition nach CMDB, Vertrags-/Lizenzmanagement (SAM), IRM und Change Management ausführen'),
     ('procurement.pdf.export',       'app_procurement', 'Revisionssicheres PDF-Freigabe- und Compliance-Dossier generieren und herunterladen')
 ) AS source ([slug], [module], [description])

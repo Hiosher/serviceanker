@@ -39,8 +39,17 @@ final readonly class AppProcurementGateInstance
         public ?DateTimeImmutable $decidedAt,
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
+        public int $requiredApprovalsCount = 1,
+        public int $approvalsReceivedCount = 0,
+        public ?int $slaTargetMinutes = null,
+        public ?DateTimeImmutable $slaDueAt = null,
+        public bool $isAdhoc = false,
+        public int $reopenedCount = 0,
+        public ?DateTimeImmutable $reopenedAt = null,
+        public ?int $reopenedByUserId = null,
         public ?string $decidedByName = null,
         public ?string $onBehalfOfName = null,
+        public ?string $reopenedByName = null,
     ) {}
 
     public function isActionable(): bool
@@ -50,5 +59,24 @@ final readonly class AppProcurementGateInstance
             ProcurementGateStatus::IN_PROGRESS,
             ProcurementGateStatus::CLARIFICATION_REQUESTED,
         ], true);
+    }
+
+    public function isQuorumSatisfied(): bool
+    {
+        return $this->approvalsReceivedCount >= $this->requiredApprovalsCount;
+    }
+
+    public function isDecided(): bool
+    {
+        return in_array($this->status, [
+            ProcurementGateStatus::APPROVED,
+            ProcurementGateStatus::APPROVED_WITH_CONDITIONS,
+            ProcurementGateStatus::REJECTED,
+        ], true);
+    }
+
+    public function isReopened(): bool
+    {
+        return $this->reopenedCount > 0;
     }
 }

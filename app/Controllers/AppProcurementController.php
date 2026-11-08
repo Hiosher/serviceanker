@@ -9,9 +9,14 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\View;
 use App\DTOs\Procurement\AddProcurementCommentDto;
+use App\DTOs\Procurement\AnswerClarificationDto;
 use App\DTOs\Procurement\CreateProcurementRequestDto;
 use App\DTOs\Procurement\ExecuteProcurementTransitionDto;
+use App\DTOs\Procurement\InsertAdhocGateDto;
+use App\DTOs\Procurement\ReopenGateDto;
+use App\DTOs\Procurement\RequestClarificationDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
+use App\DTOs\Procurement\SubmitGateVoteDto;
 use App\DTOs\Procurement\UploadProcurementAttachmentDto;
 use App\Enums\ApplicationDeploymentModel;
 use App\Enums\ProcurementDocumentCategory;
@@ -225,11 +230,18 @@ final readonly class AppProcurementController
             $gates = $this->procurementService->getGatesForRequest($proc->id);
             $comments = $this->procurementService->getCommentsForRequest($proc->id);
             $attachments = $this->procurementService->getAttachmentsForRequest($proc->id);
+            $votes = $this->procurementService->getVotesForRequest($proc->id);
+            $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
 
-            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $currentUserId  = (int) Session::get('user_id', 0);
+            $roleSlug       = (string) Session::get('role_slug', 'requester');
             $canDecideGates = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.decide') || Session::hasPermission('procurement.manage');
+            $canVote        = $canDecideGates;
+            $canReopen      = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.reopen') || Session::hasPermission('procurement.manage');
+            $canAdhoc       = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.adhoc') || Session::hasPermission('procurement.manage');
+            $canClarify     = $roleSlug === 'admin' || Session::hasPermission('procurement.clarification.request') || Session::hasPermission('procurement.gate.decide') || Session::hasPermission('procurement.manage');
             $canTransition  = $roleSlug === 'admin' || Session::hasPermission('procurement.transition') || Session::hasPermission('procurement.manage');
-            $canExportPdf   = $roleSlug === 'admin' || Session::hasPermission('procurement.pdf.export') || $proc->requesterUserId === (int) Session::get('user_id', 0);
+            $canExportPdf   = $roleSlug === 'admin' || Session::hasPermission('procurement.pdf.export') || $proc->requesterUserId === $currentUserId;
             $aiAvailable    = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
 
             View::render('procurement/show', [
@@ -238,8 +250,16 @@ final readonly class AppProcurementController
                 'gates'              => $gates,
                 'comments'           => $comments,
                 'attachments'        => $attachments,
+                'votes'              => $votes,
+                'clarifications'     => $clarifications,
                 'documentCategories' => ProcurementDocumentCategory::cases(),
+                'currentUserId'      => $currentUserId,
+                'roleSlug'           => $roleSlug,
                 'canDecideGates'     => $canDecideGates,
+                'canVote'            => $canVote,
+                'canReopen'          => $canReopen,
+                'canAdhoc'           => $canAdhoc,
+                'canClarify'         => $canClarify,
                 'canTransition'      => $canTransition,
                 'canExportPdf'       => $canExportPdf,
                 'aiAvailable'        => $aiAvailable,
@@ -312,6 +332,154 @@ final readonly class AppProcurementController
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
             Session::flash('error', 'Fehler beim Speichern der Gate-Entscheidung: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . (int) $id);
+    }
+
+    public function voteGate(Request $request, string $id, string $gateId): void
+    {
+        try {
+            $procId = (int) $id;
+            $gId    = (int) $gateId;
+            $voteRaw  = (string) $request->input('vote', 'approved');
+            $reason   = trim((string) $request->input('reason', '')) ?: null;
+            $conds    = trim((string) $request->input('conditions_text', '')) ?: null;
+            $onBehalf = (int) $request->input('on_behalf_of_user_id', 0);
+
+            $voteStatus = match ($voteRaw) {
+                'approved_with_conditions' => ProcurementGateStatus::APPROVED_WITH_CONDITIONS,
+                'rejected'                 => ProcurementGateStatus::REJECTED,
+                default                    => ProcurementGateStatus::APPROVED,
+            };
+
+            $dto = new SubmitGateVoteDto(
+                procurementId:    $procId,
+                gateInstanceId:   $gId,
+                actorUserId:      (int) Session::get('user_id', 1),
+                voteStatus:       $voteStatus,
+                formData:         [],
+                conditionsText:   $conds,
+                decisionComment:  $reason,
+                aiAssisted:       false,
+                aiSourceAttachmentIds: [],
+                onBehalfOfUserId: $onBehalf > 0 ? $onBehalf : null,
+            );
+
+            $this->procurementService->submitGateVote($dto, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Ihre Stimme zum Prüf-Gate wurde erfolgreich verbucht.');
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler bei der Stimmabgabe: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . (int) $id);
+    }
+
+    public function requestClarification(Request $request, string $id, string $gateId): void
+    {
+        try {
+            $procId   = (int) $id;
+            $gId      = (int) $gateId;
+            $question = trim((string) $request->input('question', ''));
+
+            $dto = new RequestClarificationDto(
+                procurementId:  $procId,
+                gateInstanceId: $gId,
+                actorUserId:    (int) Session::get('user_id', 1),
+                question:       $question,
+            );
+
+            $this->procurementService->requestClarification($dto, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Rückfrage wurde gestellt und an den Antragsteller übermittelt (Netto-SLA pausiert).');
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Senden der Rückfrage: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . (int) $id);
+    }
+
+    public function answerClarification(Request $request, string $id, string $clarId): void
+    {
+        try {
+            $cId    = (int) $clarId;
+            $answer = trim((string) $request->input('answer', ''));
+
+            $dto = new AnswerClarificationDto(
+                clarificationId: $cId,
+                actorUserId:     (int) Session::get('user_id', 1),
+                answer:          $answer,
+            );
+
+            $this->procurementService->answerClarification($dto, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Antwort auf die Rückfrage wurde gespeichert (Netto-SLA wieder aktiv).');
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Beantworten der Rückfrage: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . (int) $id);
+    }
+
+    public function reopenGate(Request $request, string $id, string $gateId): void
+    {
+        try {
+            $procId = (int) $id;
+            $gId    = (int) $gateId;
+            $reason = trim((string) $request->input('reason', ''));
+
+            $dto = new ReopenGateDto(
+                procurementId:  $procId,
+                gateInstanceId: $gId,
+                actorUserId:    (int) Session::get('user_id', 1),
+                reason:         $reason,
+            );
+
+            $this->procurementService->reopenGate($dto, $request->ip(), $request->userAgent());
+            Session::flash('success', 'Prüf-Gate wurde erfolgreich wiedereröffnet.');
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler bei der Wiedereröffnung des Prüf-Gates: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . (int) $id);
+    }
+
+    public function insertAdhocGate(Request $request, string $id): void
+    {
+        try {
+            $procId    = (int) $id;
+            $title     = trim((string) $request->input('gate_title', ''));
+            $stageKey  = trim((string) $request->input('stage_key', 'stage_adhoc'));
+            $afterKey  = trim((string) $request->input('insert_after_gate_key', '')) ?: null;
+            $assignType= trim((string) $request->input('assignee_type', 'role'));
+            $assignVal = trim((string) $request->input('assignee_value', 'agent'));
+            $quorum    = (int) $request->input('required_approvals_count', 1);
+            $slaMin    = (int) $request->input('sla_target_minutes', 0);
+
+            $dto = new InsertAdhocGateDto(
+                procurementId:          $procId,
+                actorUserId:            (int) Session::get('user_id', 1),
+                gateTitle:              $title,
+                stageKey:               $stageKey,
+                insertAfterGateKey:     $afterKey,
+                assigneeType:           $assignType !== '' ? $assignType : 'role',
+                assigneeValue:          $assignVal !== '' ? $assignVal : 'agent',
+                requiredApprovalsCount: max(1, $quorum),
+                slaTargetMinutes:       $slaMin > 0 ? $slaMin : null,
+            );
+
+            $this->procurementService->insertAdhocGate($dto, $request->ip(), $request->userAgent());
+            Session::flash('success', "Ad-hoc Prüf-Gate „{$title}“ wurde erfolgreich eingefügt.");
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Einfügen des Ad-hoc Gates: ' . $e->getMessage());
         }
 
         Response::redirect('/app-procurement/' . (int) $id);
@@ -431,11 +599,13 @@ final readonly class AppProcurementController
     public function exportPdf(Request $request, string $id): void
     {
         try {
-            $proc = $this->procurementService->getRequestById((int) $id);
-            $gates = $this->procurementService->getGatesForRequest($proc->id);
-            $attachments = $this->procurementService->getAttachmentsForRequest($proc->id);
+            $proc           = $this->procurementService->getRequestById((int) $id);
+            $gates          = $this->procurementService->getGatesForRequest($proc->id);
+            $attachments    = $this->procurementService->getAttachmentsForRequest($proc->id);
+            $votes          = $this->procurementService->getVotesForRequest($proc->id);
+            $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
 
-            $pdfBytes = $this->pdfService->generateDossierPdf($proc, $gates, $attachments);
+            $pdfBytes = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications);
             $safeNum  = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
             $filename = "Beschaffungsdossier_{$safeNum}.pdf";
 

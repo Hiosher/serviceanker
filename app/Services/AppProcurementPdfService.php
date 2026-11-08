@@ -35,11 +35,15 @@ class AppProcurementPdfService
      *
      * @param list<AppProcurementGateInstance> $gates
      * @param list<AppProcurementAttachment> $attachments
+     * @param list<\App\Models\AppProcurementGateVote> $votes
+     * @param list<\App\Models\AppProcurementClarification> $clarifications
      */
     public function generateDossierPdf(
         AppProcurementRequest $request,
         array $gates,
-        array $attachments
+        array $attachments,
+        array $votes = [],
+        array $clarifications = []
     ): string {
         $this->pages = [];
         $this->startNewPage($request);
@@ -130,24 +134,63 @@ class AppProcurementPdfService
 
         // 5. Revisionssichere Freigabe- & Signaturtabelle
         $this->drawSectionHeading('5. Revisionssichere Freigabe- & Entscheidungstabelle');
+        $votesByGate = [];
+        foreach ($votes as $v) {
+            $votesByGate[$v->gateInstanceId][] = $v;
+        }
+
         foreach ($gates as $gate) {
             $decider = $gate->decidedByName ?? ($gate->decidedByUserId !== null ? 'User #' . $gate->decidedByUserId : '–');
             if ($gate->onBehalfOfName !== null) {
                 $decider .= ' (i. V. für ' . $gate->onBehalfOfName . ')';
             }
             $dateStr = $gate->decidedAt !== null ? $gate->decidedAt->format('d.m.Y H:i') . ' UTC' : 'Ausstehend';
-            $aiBadge = $gate->aiAssisted ? ' [KI-gestützte Dokumentenauswertung bestätigt]' : '';
+            $aiBadge = $gate->aiAssisted ? ' [KI-gestützt]' : '';
+            $quorumBadge = $gate->requiredApprovalsCount > 1 ? sprintf(' [Quorum: %d/%d Stimmen]', $gate->approvalsReceivedCount, $gate->requiredApprovalsCount) : '';
+            $adhocBadge = $gate->isAdhoc ? ' [Ad-hoc]' : '';
             $line = sprintf(
-                '• [%s] %s | Prüfer: %s | Datum: %s%s',
+                '• [%s] %s | Prüfer: %s | Datum: %s%s%s%s',
                 $gate->status->label(),
                 $gate->gateTitle,
                 $decider,
                 $dateStr,
+                $quorumBadge,
+                $adhocBadge,
                 $aiBadge
             );
             $this->drawParagraph($line, false, $request);
+
+            if (isset($votesByGate[$gate->id])) {
+                foreach ($votesByGate[$gate->id] as $v) {
+                    $voter = $v->voterName ?? ('User #' . $v->userId);
+                    if ($v->onBehalfOfName !== null) {
+                        $voter .= ' (i. V. für ' . $v->onBehalfOfName . ')';
+                    }
+                    $vLine = sprintf('   - Stimme: [%s] von %s am %s UTC%s', $v->vote, $voter, $v->createdAt->format('d.m.Y H:i'), $v->conditionsText ? ' (Auflagen: ' . $v->conditionsText . ')' : '');
+                    $this->drawParagraph($vLine, false, $request);
+                }
+            }
         }
         $this->addVerticalSpace(10);
+
+        if ($clarifications !== []) {
+            $this->drawSectionHeading('6. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen');
+            foreach ($clarifications as $c) {
+                $qAuthor = $c->askedByName ?? ('User #' . $c->askedByUserId);
+                $qDate   = $c->createdAt->format('d.m.Y H:i') . ' UTC';
+                $this->drawParagraph(sprintf('• Rückfrage zu Gate #%d (%s):', $c->gateInstanceId, $qDate), true, $request);
+                $this->drawParagraph('  Frage: ' . $c->question, false, $request);
+                if ($c->isAnswered()) {
+                    $aAuthor = $c->answeredByName ?? ($c->answeredByUserId ? 'User #' . $c->answeredByUserId : '–');
+                    $aDate   = $c->answeredAt !== null ? $c->answeredAt->format('d.m.Y H:i') . ' UTC' : '';
+                    $this->drawParagraph(sprintf('  Antwort von %s (%s): %s', $aAuthor, $aDate, (string) $c->answer), false, $request);
+                } else {
+                    $this->drawParagraph('  Status: Offen (Netto-SLA pausiert)', false, $request);
+                }
+                $this->addVerticalSpace(4);
+            }
+            $this->addVerticalSpace(8);
+        }
 
         // 6. Verknüpfte Folge-Artefakte & Anlagenverzeichnis (inkl. SHA-256 Hashes)
         $this->drawSectionHeading('6. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis');

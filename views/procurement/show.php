@@ -34,10 +34,20 @@ foreach ($gates as $gate) {
         ];
     }
 }
+
+$votesByGate = [];
+foreach ($votes ?? [] as $v) {
+    $votesByGate[$v->gateInstanceId][] = $v;
+}
 ?>
 <div class="mb-3 flex-between">
     <a href="/app-procurement" class="btn btn-outline btn-sm">&larr; Zurück zur Verfahrensübersicht</a>
     <div class="d-flex gap-2">
+        <?php if (!empty($canAdhoc) && !$procurement->status->isTerminal()): ?>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-adhoc-gate').style.display='flex'">
+                ⚡ + Ad-hoc Gate einfügen
+            </button>
+        <?php endif; ?>
         <?php if ($canExportPdf): ?>
             <a href="/app-procurement/<?= e((string) $procurement->id) ?>/pdf" class="btn btn-primary btn-sm">
                 <?= svg_icon('file-text') ?> Vollständiges Beschaffungs- &amp; Revisions-PDF erzeugen
@@ -45,6 +55,15 @@ foreach ($gates as $gate) {
         <?php endif; ?>
     </div>
 </div>
+
+<?php if ($procurement->isSlaPaused()): ?>
+    <div class="alert alert-warning mb-3 d-flex align-items-center gap-2">
+        <span style="font-size:1.25rem;">⏸️</span>
+        <div>
+            <strong>Netto-SLA aktuell pausiert:</strong> Es liegt eine offene Rückfrage an den Antragsteller vor. Die SLA-Bearbeitungszeit ist angehalten, bis die Rückfrage beantwortet wird.
+        </div>
+    </div>
+<?php endif; ?>
 
 <!-- Dossier-Kopfbereich -->
 <div class="card mb-4">
@@ -249,8 +268,22 @@ foreach ($gates as $gate) {
                                 <span class="badge <?= e($gate->status->badgeClass()) ?> ml-2">
                                     <?= e($gate->status->label()) ?>
                                 </span>
+                                <?php if ($gate->requiredApprovalsCount > 1): ?>
+                                    <span class="badge badge-secondary ml-1" title="Quorum: <?= $gate->approvalsReceivedCount ?> von <?= $gate->requiredApprovalsCount ?> Stimmen">
+                                        👥 Quorum: <?= $gate->approvalsReceivedCount ?>/<?= $gate->requiredApprovalsCount ?>
+                                    </span>
+                                <?php endif; ?>
+                                <?php if ($gate->isAdhoc): ?>
+                                    <span class="badge badge-warning ml-1">⚡ Ad-hoc</span>
+                                <?php endif; ?>
+                                <?php if ($gate->isReopened()): ?>
+                                    <span class="badge badge-danger ml-1">↺ Wiedereröffnet (<?= $gate->reopenedCount ?>x)</span>
+                                <?php endif; ?>
+                                <?php if ($gate->slaTargetMinutes): ?>
+                                    <span class="badge badge-light ml-1" title="SLA-Zielzeit">⏱️ SLA: <?= $gate->slaTargetMinutes ?> Min</span>
+                                <?php endif; ?>
                                 <?php if ($gate->aiAssisted): ?>
-                                    <span class="badge badge-info">✨ KI-unterstützt vorbereitet</span>
+                                    <span class="badge badge-info ml-1">✨ KI-unterstützt</span>
                                 <?php endif; ?>
                             </h4>
                             <div class="small text-muted">
@@ -260,17 +293,36 @@ foreach ($gates as $gate) {
                                 <?php endif; ?>
                             </div>
                         </div>
-                        <?php if ($canDecideGates && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
-                            <div>
+                        <div class="d-flex gap-2">
+                            <?php if ($canDecideGates && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
                                 <button type="button"
                                         class="btn btn-secondary btn-sm btn-ai-gate-prefill"
                                         data-proc-id="<?= e((string) $procurement->id) ?>"
                                         data-gate-id="<?= e((string) $gate->id) ?>">
-                                    ✨ Gate-Checkliste aus Dokumenten (z. B. TOMs / AVV) per KI vorbefüllen
+                                    ✨ Gate-Checkliste per KI vorbefüllen
                                 </button>
-                            </div>
-                        <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
                     </div>
+
+                    <?php $gateVotes = $votesByGate[$gate->id] ?? []; ?>
+                    <?php if ($gateVotes !== []): ?>
+                        <div class="mt-2 mb-2 p-2" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;">
+                            <span class="small font-weight-bold text-muted">Bisher abgegebene Stimmen (<?= count($gateVotes) ?> von <?= $gate->requiredApprovalsCount ?> erforderlich):</span>
+                            <ul class="mb-0 pl-3 small">
+                                <?php foreach ($gateVotes as $gv): ?>
+                                    <li>
+                                        <strong><?= e($gv->voterName ?? ('User #' . $gv->userId)) ?></strong>
+                                        <?php if ($gv->onBehalfOfName): ?><span class="text-muted">(i. V. für <?= e($gv->onBehalfOfName) ?>)</span><?php endif; ?>:
+                                        <span class="badge <?= $gv->isApproval() ? 'badge-success' : 'badge-danger' ?>"><?= e($gv->voteStatus->label()) ?></span>
+                                        <span class="text-muted">(<?= e($gv->createdAt->format('d.m.Y H:i')) ?> UTC)</span>
+                                        <?= $gv->decisionComment ? ' – <em>' . e($gv->decisionComment) . '</em>' : '' ?>
+                                        <?= $gv->conditionsText ? ' – <strong>Auflagen:</strong> ' . e($gv->conditionsText) : '' ?>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
 
                     <div id="ai-gate-status-<?= e((string) $gate->id) ?>" class="small text-info mb-2" style="display:none;"></div>
 
@@ -367,6 +419,70 @@ foreach ($gates as $gate) {
                                 </button>
                             </div>
                         </form>
+
+                        <?php
+                        $userHasVoted = false;
+                        foreach ($gateVotes as $gv) {
+                            if ($gv->userId === ($currentUserId ?? 0)) {
+                                $userHasVoted = true;
+                                break;
+                            }
+                        }
+                        $isRequester = $procurement->requesterUserId === ($currentUserId ?? 0);
+                        ?>
+                        <?php if ($isRequester): ?>
+                            <div class="small text-muted mt-2 p-1" style="background:#f8fafc;">
+                                <em>ℹ️ Selbstfreigabe-Sperre: Als Antragsteller unterliegen Sie dem Vier-Augen-Prinzip (keine Freigabestimme zulässig).</em>
+                            </div>
+                        <?php elseif (!$userHasVoted && !empty($canVote)): ?>
+                            <details class="mt-2" style="background:#f0fdf4;border:1px solid #86efac;border-radius:4px;padding:0.4rem 0.6rem;">
+                                <summary class="small font-weight-bold" style="color:#166534;cursor:pointer;">
+                                    🗳️ Eigene Stimme für Quorum abgeben (Vier-Augen-Prinzip)
+                                </summary>
+                                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/vote" class="mt-2">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <div class="grid-two-col mb-2">
+                                        <div>
+                                            <label class="small font-weight-bold">Ihr Votum:</label>
+                                            <select name="vote" class="form-control form-control-sm">
+                                                <option value="approved">Freigabe (Approved)</option>
+                                                <option value="approved_with_conditions">Freigabe unter Auflagen</option>
+                                                <option value="rejected">Ablehnung (Veto)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="small text-muted">Vertretung (Optional User-ID):</label>
+                                            <input type="number" name="on_behalf_of_user_id" class="form-control form-control-sm" placeholder="i. V. für Kollege">
+                                        </div>
+                                    </div>
+                                    <div class="form-group mb-2">
+                                        <label class="small font-weight-bold">Auflagen (nur bei Freigabe unter Auflagen):</label>
+                                        <input type="text" name="conditions_text" class="form-control form-control-sm" placeholder="z. B. SAML 2.0 Zwang">
+                                    </div>
+                                    <div class="form-group mb-2">
+                                        <label class="small text-muted">Begründung / Prüfhinweis:</label>
+                                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Bemerkung zur Stimmabgabe">
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-sm">Stimme verbindlich erfassen</button>
+                                </form>
+                            </details>
+                        <?php endif; ?>
+
+                        <?php if (!empty($canClarify)): ?>
+                            <details class="mt-2" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:4px;padding:0.4rem 0.6rem;">
+                                <summary class="small font-weight-bold" style="color:#0369a1;cursor:pointer;">
+                                    ❓ Strukturierte Rückfrage an Antragsteller stellen (Netto-SLA pausieren)
+                                </summary>
+                                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/clarify" class="mt-2">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <div class="form-group mb-2">
+                                        <label class="small font-weight-bold">Frage an den Antragsteller *</label>
+                                        <textarea name="question" class="form-control form-control-sm" rows="2" placeholder="Was genau muss nachgereicht oder präzisiert werden?" required></textarea>
+                                    </div>
+                                    <button type="submit" class="btn btn-info btn-sm">Rückfrage absenden &amp; SLA anhalten</button>
+                                </form>
+                            </details>
+                        <?php endif; ?>
                     <?php else: ?>
                         <!-- Schreibgeschützte Anzeige abgeschlossener oder wartender Gates -->
                         <?php if ($gate->formData !== []): ?>
@@ -393,6 +509,22 @@ foreach ($gates as $gate) {
                                 Entschieden durch <strong><?= e($gate->decidedByName ?? ('User #' . $gate->decidedByUserId)) ?></strong> am <?= e($gate->decidedAt->format('d.m.Y H:i')) ?>
                                 <?= $gate->decisionComment ? ' – „' . e($gate->decisionComment) . '“' : '' ?>
                             </div>
+                        <?php endif; ?>
+
+                        <?php if ($gate->isDecided() && !empty($canReopen) && !$procurement->status->isTerminal()): ?>
+                            <details class="mt-2" style="background:#fff1f2;border:1px solid #fecdd3;border-radius:4px;padding:0.4rem 0.6rem;">
+                                <summary class="small font-weight-bold" style="color:#9f1239;cursor:pointer;">
+                                    ↺ Gate wiedereröffnen (Reopening)
+                                </summary>
+                                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/reopen" class="mt-2">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <div class="form-group mb-2">
+                                        <label class="small font-weight-bold">Begründung der Wiedereröffnung *</label>
+                                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="z. B. Sicherheitsanforderungen haben sich geändert..." required>
+                                    </div>
+                                    <button type="submit" class="btn btn-danger btn-sm">Gate verbindlich wiedereröffnen</button>
+                                </form>
+                            </details>
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>
@@ -465,6 +597,54 @@ foreach ($gates as $gate) {
     </div>
 <?php endif; ?>
 
+<!-- Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen -->
+<?php if (($clarifications ?? []) !== []): ?>
+    <div class="card mb-4" style="border:1px solid #38bdf8;">
+        <div class="card-header" style="background:#f0f9ff;">
+            <h3 class="h5 mb-0" style="color:#0369a1;">💬 Dokumentierte Rückfragen &amp; Netto-SLA-Klärungsschleifen</h3>
+        </div>
+        <div class="card-body">
+            <?php foreach ($clarifications as $clar): ?>
+                <div class="p-3 mb-3" style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;">
+                    <div class="flex-between mb-1">
+                        <strong><?= e($clar->gateTitle ?? ('Gate #' . $clar->gateInstanceId)) ?> &middot; Rückfrage von <?= e($clar->requestedByName ?? ('User #' . $clar->requestedByUserId)) ?></strong>
+                        <span class="small text-muted"><?= e($clar->createdAt->format('d.m.Y H:i')) ?> UTC</span>
+                    </div>
+                    <div class="mb-2 p-2" style="background:#f8fafc;border-left:3px solid #0284c7;">
+                        <?= nl2br(e($clar->question)) ?>
+                    </div>
+                    <?php if ($clar->isAnswered()): ?>
+                        <div class="mt-2 text-success small">
+                            <strong>✓ Beantwortet von <?= e($clar->answeredByName ?? ('User #' . $clar->answeredByUserId)) ?> am <?= e($clar->answeredAt?->format('d.m.Y H:i') ?? '') ?> UTC:</strong>
+                            <div class="mt-1 p-2" style="background:#ecfdf5;border-left:3px solid #10b981;color:#065f46;">
+                                <?= nl2br(e($clar->answer)) ?>
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div class="mt-2 p-2" style="background:#fffbeb;border-left:3px solid #f59e0b;">
+                            <span class="badge badge-warning mb-2">⏳ Rückfrage noch offen &ndash; Netto-SLA pausiert</span>
+                            <?php if ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin'): ?>
+                                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/clarifications/<?= e((string) $clar->id) ?>/answer" class="mt-2">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <div class="form-group mb-2">
+                                        <label class="small font-weight-bold">Ihre Antwort an den Prüfer:</label>
+                                        <textarea name="answer" class="form-control form-control-sm" rows="2" placeholder="Ergänzende Angaben / Klärung zur Rückfrage..." required></textarea>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        Rückfrage beantworten &amp; Netto-SLA fortsetzen
+                                    </button>
+                                </form>
+                            <?php else: ?>
+                                <div class="small text-muted">Wartet auf Beantwortung durch den Antragsteller (<?= e($procurement->requesterName ?? '–') ?>).</div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
 <!-- Fachfragebogen (Intake-Daten) & Rückfragen/Kommentare -->
 <div class="grid-two-col mb-5">
     <div class="card">
@@ -514,6 +694,60 @@ foreach ($gates as $gate) {
                 </div>
             </form>
         </div>
+    </div>
+</div>
+
+<!-- Modal: Ad-hoc Prüf-Gate einfügen -->
+<div id="modal-adhoc-gate" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;z-index:9999;">
+    <div style="background:#fff;border-radius:8px;max-width:550px;width:90%;padding:1.5rem;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <div class="flex-between mb-3">
+            <h3 class="h5 mb-0">⚡ Ad-hoc Prüf-Gate dynamisch einfügen</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-adhoc-gate').style.display='none'">&times;</button>
+        </div>
+        <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/adhoc-gate">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <div class="form-group mb-2">
+                <label class="small font-weight-bold">Titel des Prüf-Gates *</label>
+                <input type="text" name="gate_title" class="form-control form-control-sm" placeholder="z. B. Betriebsrat (BR) Mitbestimmungsprüfung" required>
+            </div>
+            <div class="grid-two-col mb-2">
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold">Zuständigkeitstyp</label>
+                    <select name="assignee_type" class="form-control form-control-sm">
+                        <option value="role">Rolle (Role)</option>
+                        <option value="user">Fester Benutzer</option>
+                        <option value="service_center">Service-Center</option>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold">Rolle / Empfänger</label>
+                    <input type="text" name="assignee_value" class="form-control form-control-sm" value="revisor" required>
+                </div>
+            </div>
+            <div class="grid-two-col mb-2">
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold">Quorum (Stimmen)</label>
+                    <input type="number" name="required_approvals_count" class="form-control form-control-sm" min="1" max="10" value="1">
+                </div>
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold">SLA-Zielzeit (Minuten)</label>
+                    <input type="number" name="sla_target_minutes" class="form-control form-control-sm" placeholder="z. B. 1440 (24h)">
+                </div>
+            </div>
+            <div class="form-group mb-3">
+                <label class="small font-weight-bold">Einordnen nach Gate (Voraussetzung / DAG)</label>
+                <select name="insert_after_gate_key" class="form-control form-control-sm">
+                    <option value="">– Sofort aktivierbar (keine Abhängigkeit) –</option>
+                    <?php foreach ($gates as $g): ?>
+                        <option value="<?= e($g->gateKey) ?>"><?= e($g->stageTitle) ?> &rsaquo; <?= e($g->gateTitle) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-adhoc-gate').style.display='none'">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-sm">Gate jetzt zur Akte hinzufügen</button>
+            </div>
+        </form>
     </div>
 </div>
 

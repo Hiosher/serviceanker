@@ -142,7 +142,7 @@ In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matr
 
 ## 4. Detaillierte Referenz aller 108 Berechtigungen nach Modulen
 
-Nachfolgend sind sämtliche **108 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
+Nachfolgend sind sämtliche **111 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
 
 ---
 
@@ -466,7 +466,10 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 | **`procurement.view.all`** | Alle Anwendungsbeschaffungs-Vorgänge und Prüf-Gates systemweit einsehen | Schaltet die systemweite Übersicht aller laufenden und abgeschlossenen Beschaffungsakten (`GET /app-procurement`, `GET /app-procurement/{id}`) inklusive sämtlicher Prüf-Gates, Checklisten-Antworten und Auflagen frei. | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.gate.decide`** | Zugewiesene Fachbereichs-Prüf-Gates (z. B. Architektur, ISB, DSB, Einkauf) bearbeiten und abstimmen | Berechtigt Fachprüfer (IT-Architektur, Informationssicherheitsbeauftragter/ISB, Datenschutzbeauftragter/DSB, Betriebsrat, Einkauf, Management) dazu, zugewiesene Prüf-Gates auszufüllen (`POST /app-procurement/{id}/gates/{gateId}/decide`), die KI-Dokumentenanalyse für Gate-Checklisten (z. B. TOM- oder AVV-Auswertung) auszuführen und das Gate zu genehmigen, mit verbindlichen Auflagen freizugeben, zur Nachbesserung zurückzuweisen oder abzulehnen. | `agent`, `teamlead`, `approver`, `admin` |
 | **`procurement.manage`** | Anwendungsbeschaffungs-Prozesse operativ steuern, Gates neu zuweisen und Status verwalten | Prozess-Owner-Berechtigung für das Software-Onboarding: Erlaubt die übergeordnete Steuerung aller Beschaffungsakten, das Neuzuweisen von Prüf-Gates im Eskalationsfall sowie die Verwaltung aller Fachbereichs-Gates. | `teamlead`, `admin` |
-| **`procurement.blueprint.manage`** | Beschaffungs-Blueprints, Phasen, Prüf-Gates und Checklisten im WebGUI-Designer verwalten | Administrative Berechtigung für den visuellen Prozess- & Blueprint-Designer (`/admin/app-procurement/blueprints`): Erlaubt das Erstellen, Bearbeiten, Versionieren und Aktivieren/Deaktivieren von Beschaffungs-Blueprints inklusive Phasen, DAG-Gate-Abhängigkeiten, Aktivierungsbedingungen und individuellen Gate-Checklisten. | `admin` |
+| **`procurement.blueprint.manage`** | Beschaffungs-Blueprints, Phasen, Prüf-Gates und Checklisten im WebGUI-Designer verwalten | Administrative Berechtigung für den visuellen Prozess- & Blueprint-Designer (`/admin/app-procurement/blueprints`): Erlaubt das Erstellen, Bearbeiten, Versionieren und Aktivieren/Deaktivieren von Beschaffungs-Blueprints inklusive Phasen, DAG-Gate-Abhängigkeiten, Quorum/Vier-Augen-Prinzip, Aktivierungsbedingungen und individuellen Gate-Checklisten. | `admin` |
+| **`procurement.gate.reopen`** | Bereits entschiedene Prüf-Gates begründet wiedereröffnen | Erlaubt autorisierten Rollen (`POST /app-procurement/{id}/gates/{gateId}/reopen`), ein bereits freigegebenes oder abgelehntes Prüf-Gate bei neuen Sachverhalten oder Risiken begründet wieder in den Status PENDING zu versetzen. | `teamlead`, `admin` |
+| **`procurement.gate.adhoc`** | Ad-hoc Prüf-Gates zur Laufzeit in ein Beschaffungsverfahren einfügen | Erlaubt autorisierten Rollen (`POST /app-procurement/{id}/adhoc-gate`), dynamisch zusätzliche Prüfschritte (z. B. Betriebsrat, Exportkontrolle, Spezial-Compliance) mit frei wählbarer Quorum-Anforderung und DAG-Einbindung zur Laufzeit in die Beschaffungsakte einzufügen. | `teamlead`, `admin` |
+| **`procurement.clarification.request`** | Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen | Erlaubt Prüfern (`POST /app-procurement/{id}/gates/{gateId}/clarify`), strukturierte Rückfragen an den Antragsteller zu stellen, wodurch das Gate in den Status `clarification_requested` wechselt und das Netto-SLA der Beschaffungsakte bis zur Beantwortung automatisch pausiert wird. | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.transition`** | 1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) ausführen | Berechtigt nach vollständiger Freigabe eines Beschaffungsantrags dazu, über `POST /app-procurement/{id}/transition` atomar das neue CMDB-Configuration-Item (`CI#`), den SAM-Vertrag (`CTR#`), den Software-Lizenzpool sowie den Rollout-Change (`CHG#`) zu erzeugen. | `teamlead`, `asset_manager`, `admin` |
 | **`procurement.pdf.export`** | Vollständiges PDF-Prüf- und Freigabe-Dossier einer Anwendungsbeschaffung generieren und herunterladen | Erlaubt über `GET /app-procurement/{id}/pdf` das Generieren und Herunterladen des mehrseitigen, revisionssicheren PDF-Freigabedossiers inklusive Management Summary, allen Fach-Gate-Checklisten, Auflagenregister und SHA-256-Integritätssiegel. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 
@@ -474,7 +477,7 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 
 ## 5. Vollständige Rollen-Berechtigungs-Matrix (Gesamtübersicht)
 
-Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
+Die folgende Matrix zeigt für alle **111 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
 
 **Legende:**
 * ✅ = Standardmäßig zugewiesen
@@ -574,12 +577,15 @@ Die folgende Matrix zeigt für alle **108 aktiven Berechtigungen** die ausgelief
 | 77 | `problem.manage` | `problem` | – | – | – | – | – | – | ✅ |
 | 78 | `problem.view` | `problem` | – | ✅ | ✅ | – | 📖 | – | ✅ |
 | 79 | `procurement.blueprint.manage` | `app_procurement` | – | – | – | – | – | – | ✅ |
-| 80 | `procurement.create` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 81 | `procurement.gate.decide` | `app_procurement` | – | ✅ | ✅ | ✅ | – | – | ✅ |
-| 82 | `procurement.manage` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
-| 83 | `procurement.pdf.export` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 84 | `procurement.transition` | `app_procurement` | – | – | ✅ | – | – | ✅ | ✅ |
-| 85 | `procurement.view.all` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 80 | `procurement.clarification.request` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 81 | `procurement.create` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 82 | `procurement.gate.adhoc` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 83 | `procurement.gate.decide` | `app_procurement` | – | ✅ | ✅ | ✅ | – | – | ✅ |
+| 84 | `procurement.gate.reopen` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 85 | `procurement.manage` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 86 | `procurement.pdf.export` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 87 | `procurement.transition` | `app_procurement` | – | – | ✅ | – | – | ✅ | ✅ |
+| 88 | `procurement.view.all` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 86 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 80 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 81 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |

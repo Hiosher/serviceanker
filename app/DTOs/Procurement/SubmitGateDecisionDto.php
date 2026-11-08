@@ -16,12 +16,11 @@ final readonly class SubmitGateDecisionDto
         public int $gateInstanceId,
         public int $actorUserId,
         public ProcurementGateStatus $decisionStatus,
-        public array $formData,
-        public ?string $conditionsText,
-        public ?string $decisionComment,
+        public array $formData = [],
+        public ?string $conditionsText = null,
+        public ?string $decisionComment = null,
         public bool $aiAssisted = false,
         public array $aiSourceAttachmentIds = [],
         public ?int $onBehalfOfUserId = null,
     ) {}
 }
-

@@ -9,25 +9,27 @@ final readonly class CreateProcurementRequestDto
 {
     /**
      * @param array<string, mixed> $intakeData
+     * @param list<string> $completionRecipients
      */
     public function __construct(
         public int $blueprintId,
         public string $title,
         public string $applicationName,
         public string $vendorName,
-        public ?string $targetVersion,
         public ApplicationDeploymentModel $deploymentModel,
         public int $requesterUserId,
-        public ?int $businessOwnerUserId,
-        public ?int $technicalOwnerUserId,
-        public ?int $serviceCenterId,
-        public ?string $costCenter,
-        public ?int $estimatedUsersCount,
-        public ?float $estimatedOneTimeCost,
-        public ?float $estimatedAnnualCost,
-        public string $currency,
-        public array $intakeData,
+        public ?string $targetVersion = null,
+        public ?int $businessOwnerUserId = null,
+        public ?int $technicalOwnerUserId = null,
+        public ?int $serviceCenterId = null,
+        public ?string $costCenter = null,
+        public ?int $estimatedUsersCount = null,
+        public ?float $estimatedOneTimeCost = null,
+        public ?float $estimatedAnnualCost = null,
+        public string $currency = 'EUR',
+        public array $intakeData = [],
         public bool $submitImmediately = true,
+        public ?int $slaProfileId = null,
+        public array $completionRecipients = [],
     ) {}
 }
-

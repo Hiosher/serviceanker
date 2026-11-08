@@ -821,11 +821,22 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * Gemäß den KI-Leitplanken erfolgt niemals eine automatische Speicherung oder Freigabe; jeder Vorschlag wird vom Bearbeiter geprüft und übernommen (*Human-in-the-Loop*).
 * **Parallele & Bedingte Fachbereichs-Gates (`/app-procurement/{id}`):**
   * Je nach Blueprint und Antragsdaten (z. B. `processes_personal_data = true` oder `estimated_annual_cost >= 10000`) werden die zuständigen Prüf-Gates (**IT-Architektur**, **Informationssicherheit / ISB**, **Datenschutz / DSB**, **Betriebsrat**, **Einkauf**, **Management**) parallel oder mehrstufig aktiviert.
-  * Jeder Prüfer füllt sein eigenes Gate-Formular aus und entscheidet zwischen *Genehmigen*, *Genehmigen mit verbindlichen Betriebs-Auflagen*, *Rückfrage / Nachbesserung anfordern* oder *Ablehnen (Veto)*.
+  * Jeder Prüfer füllt sein eigenes Gate-Formular aus und stimmt über sein Gate ab (*Freigeben*, *Freigabe unter verbindlichen Betriebs-Auflagen* oder *Ablehnen*).
+* **Quorum & Vier-Augen-Prinzip (`POST /app-procurement/{id}/gates/{gateId}/vote`):**
+  * Prüf-Gates können ein Quorum mehrerer Stimmen verlangen (`required_approvals_count`, z. B. Erst- und Zweitprüfer bei kritischer Software). Jede Stimme wird mit Begründung, Zeitstempel und eventuellen Auflagen einzeln erfasst.
+  * **Strikte Selbstfreigabe-Sperre:** Der Antragsteller kann sein eigenes Beschaffungsverfahren niemals selbst freigeben.
+* **Klärungsschleifen & Netto-SLA-Stoppuhr (`/clarify`, `/clarifications/{clarId}/answer`):**
+  * Fachprüfer können strukturiert Rückfragen an den Antragsteller richten. Das Gate wechselt in `clarification_requested` und die Netto-SLA-Bearbeitungszeit wird automatisch angehalten.
+  * Sobald der Antragsteller über das Formular in der Akte antwortet, läuft die SLA-Stoppuhr weiter und die Pausendauer wird transparent dokumentiert.
+* **Gate-Wiedereröffnung & Ad-hoc Gates (`/reopen`, `/adhoc-gate`):**
+  * **Wiedereröffnung:** Werden nachträglich neue Sicherheitslücken (CVEs) oder geänderte Vertragsbedingungen bekannt, können autorisierte Bearbeiter (`procurement.gate.reopen`) ein bereits freigegebenes Gate begründet zurücksetzen.
+  * **Ad-hoc Gates:** Über den Button *„+ Ad-hoc Gate einfügen“* (`procurement.gate.adhoc`) können zusätzliche Prüfinstanzen (z. B. Betriebsrat, Exportkontrolle) dynamisch zur Laufzeit in das Verfahren eingebunden werden.
+* **Automatisierter Dossier-Versand:**
+  * Nach vollständiger Freigabe wird das finale PDF-Freigabedossier automatisch an alle im Blueprint oder Antrag hinterlegten E-Mail-Empfänger (Einkauf, Management) versendet.
 * **1-Klick Go-Live Transition (`POST /app-procurement/{id}/transition`):**
   * Nach erfolgreicher Freigabe aller Gates können aus der Beschaffungsakte heraus per Knopfdruck das neue **CMDB Configuration Item (`CI#`)**, der **SAM-Vertrag (`CTR#`)**, der **Software-Lizenzpool** sowie ein **Rollout-Change (`CHG#`)** angelegt und dauerhaft verknüpft werden.
 * **Revisionssicheres PDF-Freigabedossier (`GET /app-procurement/{id}/pdf`):**
-  * Erzeugt jederzeit ein mehrseitiges, druckfertiges **Anwendungs- & Freigabedossier** mit Management Summary, allen Fach-Gate-Checklisten, einem konsolidierten **Auflagen-Register**, den Go-Live-Referenzen sowie einem kryptografischen **SHA-256-Integritätssiegel**.
+  * Erzeugt jederzeit ein mehrseitiges, druckfertiges **Anwendungs- & Freigabedossier** mit Management Summary, allen Fach-Gate-Checklisten, Quorum- und Einzelstimmprotokoll, konsolidiertem **Auflagen-Register**, Klärungsschleifen-Historie, Go-Live-Referenzen sowie einem kryptografischen **SHA-256-Integritätssiegel**.
 
 ---
 

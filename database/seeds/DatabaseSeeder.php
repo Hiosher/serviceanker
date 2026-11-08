@@ -222,6 +222,9 @@ final class DatabaseSeeder
                 ['slug' => 'procurement.gate.decide',      'module' => 'app_procurement', 'description' => 'Zugewiesene Fachbereichs-Prüf-Gates (Architektur, ISB, DSB, Betriebsrat, Einkauf) bearbeiten und freigeben'],
                 ['slug' => 'procurement.manage',           'module' => 'app_procurement', 'description' => 'Beschaffungsprozesse administrativ steuern, Gates neu zuweisen und Verfahren abschließen'],
                 ['slug' => 'procurement.blueprint.manage', 'module' => 'app_procurement', 'description' => 'Prozess-Blueprints, Phasen, Prüf-Gates, Checklisten und Bedingungen im WebGUI-Designer konfigurieren'],
+                ['slug' => 'procurement.gate.reopen',      'module' => 'app_procurement', 'description' => 'Bereits entschiedene Prüf-Gates begründet wiedereröffnen'],
+                ['slug' => 'procurement.gate.adhoc',       'module' => 'app_procurement', 'description' => 'Ad-hoc Prüf-Gates zur Laufzeit in ein Beschaffungsverfahren einfügen'],
+                ['slug' => 'procurement.clarification.request', 'module' => 'app_procurement', 'description' => 'Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen'],
                 ['slug' => 'procurement.transition',       'module' => 'app_procurement', 'description' => '1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) auslösen'],
                 ['slug' => 'procurement.pdf.export',       'module' => 'app_procurement', 'description' => 'Vollständiges Beschaffungs- und Compliance-Dossier als PDF herunterladen'],
             ];
@@ -263,6 +266,7 @@ final class DatabaseSeeder
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
+                    'procurement.clarification.request',
                 ],
                 'teamlead' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
@@ -280,6 +284,7 @@ final class DatabaseSeeder
                     'problem.view', 'problem.create', 'problem.edit', 'problem.broadcast', 'problem.link_incident', 'problem.close',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.manage', 'procurement.transition', 'procurement.pdf.export',
+                    'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request',
                 ],
                 'approver' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'approval.decide',
@@ -288,6 +293,7 @@ final class DatabaseSeeder
                     'user.self_mfa', 'user.notifications.manage',
                     'user.quick_links.manage', 'search.global',
                     'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
+                    'procurement.clarification.request',
                 ],
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',
@@ -303,6 +309,7 @@ final class DatabaseSeeder
                     'problem.view',
                     'user.quick_links.manage', 'search.global',
                     'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
+                    'procurement.clarification.request',
                 ],
                 'admin' => array_keys($permMap),
             ];

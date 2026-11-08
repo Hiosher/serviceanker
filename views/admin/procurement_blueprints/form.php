@@ -262,6 +262,15 @@ $formAction = $isEdit && $blueprint !== null
                            value="<?= e((string) ($defaultPdfConfig['footer_text'] ?? 'ServiceAnker – Revisionssicheres Anwendungsbeschaffungs-Dossier')) ?>">
                 </div>
             </div>
+            <div class="form-group mt-3 mb-0">
+                <label for="completion_recipients" class="font-weight-bold">
+                    Automatische Dossier-Zustellung bei finaler Freigabe (E-Mail-Empfänger)
+                </label>
+                <input type="text" id="completion_recipients" class="form-control"
+                       placeholder="isb@firma.de, einkauf@firma.de, compliance@firma.de"
+                       value="<?= e(implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
+                <small class="text-muted">Kommagetrennte Liste von E-Mail-Adressen, die das vollständige Freigabedossier bei Genehmigung erhalten.</small>
+            </div>
         </div>
     </div>
 
@@ -381,13 +390,17 @@ $formAction = $isEdit && $blueprint !== null
                             '<input type="text" class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(g.assignee_value || 'revisor') + '"></div>' +
                             '<div><button type="button" class="btn btn-outline btn-sm text-danger btn-del-gate" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">Gate ×</button></div>' +
                         '</div>' +
-                        '<div style="display:grid;grid-template-columns:1fr 1.2fr 1.2fr;gap:0.6rem;margin-top:0.5rem;">' +
-                            '<div><label class="small text-muted">Vorausgesetzte Gates (DAG, kommagetrennt)</label>' +
+                        '<div style="display:grid;grid-template-columns:0.8fr 1fr 1fr 1fr 1fr;gap:0.6rem;margin-top:0.5rem;">' +
+                            '<div><label class="small text-muted font-weight-bold">Quorum (Stimmen)</label>' +
+                            '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + (g.required_approvals_count || 1) + '"></div>' +
+                            '<div><label class="small text-muted">SLA-Ziel (Minuten)</label>' +
+                            '<input type="number" min="0" step="30" class="form-control form-control-sm gate-sla" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z.B. 1440" value="' + (g.sla_target_minutes || '') + '"></div>' +
+                            '<div><label class="small text-muted">Vorausgesetzte Gates (DAG)</label>' +
                             '<input type="text" class="form-control form-control-sm gate-deps" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z.B. gate_architecture" value="' + esc(depsStr) + '"></div>' +
-                            '<div><label class="small text-muted">Aktivierungsbedingung (Format: <code>feld:op:wert</code>)</label>' +
-                            '<input type="text" class="form-control form-control-sm gate-cond" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z.B. intake.processes_personal_data:neq:no" value="' + esc(condStr) + '"></div>' +
-                            '<div><label class="small text-muted">KI-Dokumentfokus (z.B. <code>toms_security, avv_gdpr</code>)</label>' +
-                            '<input type="text" class="form-control form-control-sm gate-docs" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="toms_security, avv_gdpr, commercial_offer" value="' + esc(prefCatsStr) + '"></div>' +
+                            '<div><label class="small text-muted">Bedingung (<code>feld:op:wert</code>)</label>' +
+                            '<input type="text" class="form-control form-control-sm gate-cond" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="intake.processes_personal_data:neq:no" value="' + esc(condStr) + '"></div>' +
+                            '<div><label class="small text-muted">KI-Dokumentfokus</label>' +
+                            '<input type="text" class="form-control form-control-sm gate-docs" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="toms_security, avv_gdpr" value="' + esc(prefCatsStr) + '"></div>' +
                         '</div>' +
                         '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color,#cbd5e1);">' +
                             '<div class="flex-between mb-1">' +
@@ -545,6 +558,21 @@ $formAction = $isEdit && $blueprint !== null
                 stagesDef[s].gates[g].preferred_document_categories = el.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
             }
         });
+        document.querySelectorAll('.gate-quorum').forEach(function (el) {
+            var s = parseInt(el.getAttribute('data-sidx'), 10);
+            var g = parseInt(el.getAttribute('data-gidx'), 10);
+            if (stagesDef[s] && stagesDef[s].gates[g]) {
+                stagesDef[s].gates[g].required_approvals_count = Math.max(1, parseInt(el.value, 10) || 1);
+            }
+        });
+        document.querySelectorAll('.gate-sla').forEach(function (el) {
+            var s = parseInt(el.getAttribute('data-sidx'), 10);
+            var g = parseInt(el.getAttribute('data-gidx'), 10);
+            if (stagesDef[s] && stagesDef[s].gates[g]) {
+                var v = parseInt(el.value, 10);
+                stagesDef[s].gates[g].sla_target_minutes = (v > 0) ? v : null;
+            }
+        });
 
         document.querySelectorAll('.gf-key').forEach(function (el) {
             var s = parseInt(el.getAttribute('data-sidx'), 10);
@@ -581,12 +609,16 @@ $formAction = $isEdit && $blueprint !== null
             }
         });
 
+        var recEl = document.getElementById('completion_recipients');
+        var recList = recEl ? recEl.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [];
+
         pdfConfig = {
             include_intake: document.getElementById('pdf_inc_intake').checked,
             include_gate_details: document.getElementById('pdf_inc_gates').checked,
             include_conditions_summary: document.getElementById('pdf_inc_cond').checked,
             include_signature_block: document.getElementById('pdf_inc_sig').checked,
-            footer_text: document.getElementById('pdf_footer_text').value.trim()
+            footer_text: document.getElementById('pdf_footer_text').value.trim(),
+            completion_recipients: recList
         };
 
         document.getElementById('intake_form_schema_json').value = JSON.stringify(intakeSchema);

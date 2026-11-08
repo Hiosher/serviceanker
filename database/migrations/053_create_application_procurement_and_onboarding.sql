@@ -59,6 +59,10 @@ CREATE TABLE IF NOT EXISTS `app_procurement_requests` (
     `linked_contract_id` INT UNSIGNED NULL COMMENT 'Erzeugter Vertrag in SAM (F-035)',
     `linked_license_id` INT UNSIGNED NULL COMMENT 'Erzeugter Lizenzpool in SAM (F-035)',
     `linked_change_ticket_id` INT UNSIGNED NULL COMMENT 'Erzeugter Rollout-Change (CHG#)',
+    `completion_recipients_json` TEXT NULL COMMENT 'JSON-Array von E-Mail-Adressen für den automatischen PDF-Dossierversand bei Freigabe',
+    `sla_profile_id` INT UNSIGNED NULL COMMENT 'Optionales SLA-Profil für Durchlaufzeiten',
+    `sla_paused_at` DATETIME(3) NULL COMMENT 'Startzeitpunkt der aktuellen SLA-Pause durch Klärungsbedarf',
+    `total_sla_pause_minutes` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Akkumulierte Netto-SLA-Pausenzeit in Minuten',
     `final_pdf_storage_path` VARCHAR(512) NULL COMMENT 'Pfad zum revisionssicher archivierten Abschluss-PDF',
     `final_pdf_sha256` VARCHAR(64) NULL COMMENT 'Kryptografischer SHA-256 Hash des Abschluss-PDFs',
     `submitted_at` DATETIME(3) NULL,
@@ -74,6 +78,7 @@ CREATE TABLE IF NOT EXISTS `app_procurement_requests` (
     CONSTRAINT `fk_proc_req_contract` FOREIGN KEY (`linked_contract_id`) REFERENCES `contracts` (`id`) ON DELETE SET NULL,
     CONSTRAINT `fk_proc_req_license` FOREIGN KEY (`linked_license_id`) REFERENCES `software_licenses` (`id`) ON DELETE SET NULL,
     CONSTRAINT `fk_proc_req_change` FOREIGN KEY (`linked_change_ticket_id`) REFERENCES `tickets` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_proc_req_sla` FOREIGN KEY (`sla_profile_id`) REFERENCES `sla_profiles` (`id`) ON DELETE SET NULL,
     INDEX `idx_proc_req_status` (`status`, `current_stage_key`),
     INDEX `idx_proc_req_app_name` (`application_name`),
     INDEX `idx_proc_req_requester` (`requester_user_id`)
@@ -95,6 +100,14 @@ CREATE TABLE IF NOT EXISTS `app_procurement_gate_instances` (
     `assignee_type` VARCHAR(32) NOT NULL COMMENT 'role, user, position, custom_group, ldap_group, service_center, business_owner',
     `assignee_value` VARCHAR(150) NOT NULL,
     `status` VARCHAR(32) NOT NULL DEFAULT 'pending' COMMENT 'locked, pending, in_progress, clarification_requested, approved, approved_with_conditions, rejected, skipped_by_condition',
+    `required_approvals_count` INT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'Quorum / Vier-Augen-Prinzip: Anzahl erforderlicher Freigabestimmen',
+    `approvals_received_count` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Anzahl bisher erteilter Freigabestimmen',
+    `sla_target_minutes` INT UNSIGNED NULL COMMENT 'Soll-Durchlaufzeit für dieses Gate in Minuten',
+    `sla_due_at` DATETIME(3) NULL COMMENT 'Fristzeitpunkt unter Berücksichtigung von Geschäftszeiten und Pausen',
+    `is_adhoc` TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'Zur Laufzeit dynamisch eingefügtes Gate',
+    `reopened_count` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Wie oft wurde dieses Gate wiedereröffnet?',
+    `reopened_at` DATETIME(3) NULL,
+    `reopened_by_user_id` INT UNSIGNED NULL,
     `form_schema_json` LONGTEXT NULL COMMENT 'Spezifische Checklisten- & Prüffelder dieses Gates',
     `form_data_json` LONGTEXT NULL COMMENT 'Vom Fachprüfer ausgefüllte strukturierte Prüfdaten',
     `conditions_text` MEDIUMTEXT NULL COMMENT 'Verbindliche Auflagen dieses Fachbereichs (z. B. Nur mit aktivem SSO & AVV)',
@@ -110,8 +123,59 @@ CREATE TABLE IF NOT EXISTS `app_procurement_gate_instances` (
     CONSTRAINT `fk_proc_gate_req` FOREIGN KEY (`procurement_id`) REFERENCES `app_procurement_requests` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_proc_gate_decider` FOREIGN KEY (`decided_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
     CONSTRAINT `fk_proc_gate_deputy` FOREIGN KEY (`on_behalf_of_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_proc_gate_reopener` FOREIGN KEY (`reopened_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
     UNIQUE KEY `uq_proc_gate_key` (`procurement_id`, `gate_key`),
     INDEX `idx_proc_gate_status` (`procurement_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 3b. Tabelle: app_procurement_gate_votes (Quorum / Vier-Augen-Stimmen je Gate)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `app_procurement_gate_votes` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `procurement_id` INT UNSIGNED NOT NULL,
+    `gate_instance_id` INT UNSIGNED NOT NULL,
+    `user_id` INT UNSIGNED NOT NULL,
+    `on_behalf_of_user_id` INT UNSIGNED NULL COMMENT 'Stellvertreter-Nachweis (i. V.)',
+    `vote_status` VARCHAR(32) NOT NULL COMMENT 'approved, approved_with_conditions, rejected, clarification_requested',
+    `conditions_text` MEDIUMTEXT NULL,
+    `decision_comment` MEDIUMTEXT NULL,
+    `form_data_json` LONGTEXT NULL,
+    `ai_assisted` TINYINT(1) NOT NULL DEFAULT 0,
+    `ai_source_attachment_ids_json` JSON NULL,
+    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT `fk_proc_vote_req` FOREIGN KEY (`procurement_id`) REFERENCES `app_procurement_requests` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_vote_gate` FOREIGN KEY (`gate_instance_id`) REFERENCES `app_procurement_gate_instances` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_vote_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_proc_vote_deputy` FOREIGN KEY (`on_behalf_of_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    UNIQUE KEY `uq_proc_gate_user_vote` (`gate_instance_id`, `user_id`),
+    INDEX `idx_proc_gate_vote_gate` (`gate_instance_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 3c. Tabelle: app_procurement_clarifications (Strukturierte Rückfragen & SLA-Pausen)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `app_procurement_clarifications` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `procurement_id` INT UNSIGNED NOT NULL,
+    `gate_instance_id` INT UNSIGNED NOT NULL,
+    `requested_by_user_id` INT UNSIGNED NOT NULL,
+    `target_user_id` INT UNSIGNED NULL,
+    `question` MEDIUMTEXT NOT NULL,
+    `due_at` DATETIME(3) NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'open' COMMENT 'open, answered, cancelled',
+    `answer` MEDIUMTEXT NULL,
+    `answered_by_user_id` INT UNSIGNED NULL,
+    `answered_at` DATETIME(3) NULL,
+    `sla_pause_minutes` INT UNSIGNED NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CONSTRAINT `fk_proc_clar_req` FOREIGN KEY (`procurement_id`) REFERENCES `app_procurement_requests` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_clar_gate` FOREIGN KEY (`gate_instance_id`) REFERENCES `app_procurement_gate_instances` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_proc_clar_req_user` FOREIGN KEY (`requested_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_proc_clar_tgt_user` FOREIGN KEY (`target_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_proc_clar_ans_user` FOREIGN KEY (`answered_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    INDEX `idx_proc_clar_status` (`procurement_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -177,6 +241,9 @@ INSERT INTO `permissions` (`slug`, `module`, `description`) VALUES
     ('procurement.gate.decide',      'app_procurement', 'Zugewiesene Fach- und Sicherheits-Gates prüfen, Checklisten ausfüllen und freigeben'),
     ('procurement.manage',           'app_procurement', 'Anwendungsbeschaffungsverfahren steuern, Phasen verwalten und abschließen'),
     ('procurement.blueprint.manage', 'app_procurement', 'Prozess-Blueprints, Phasen, Prüf-Gates und Formulare im GUI-Designer konfigurieren'),
+    ('procurement.gate.reopen',      'app_procurement', 'Bereits entschiedene Prüf-Gates begründet wiedereröffnen'),
+    ('procurement.gate.adhoc',       'app_procurement', 'Ad-hoc Prüf-Gates zur Laufzeit in ein Beschaffungsverfahren einfügen'),
+    ('procurement.clarification.request', 'app_procurement', 'Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen'),
     ('procurement.transition',       'app_procurement', '1-Klick Go-Live Transition nach CMDB, Vertrags-/Lizenzmanagement (SAM), IRM und Change Management ausführen'),
     ('procurement.pdf.export',       'app_procurement', 'Revisionssicheres PDF-Freigabe- und Compliance-Dossier generieren und herunterladen')
 ON DUPLICATE KEY UPDATE
@@ -190,7 +257,8 @@ FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'admin' AND p.`slug` IN (
     'procurement.create', 'procurement.view.all', 'procurement.gate.decide',
-    'procurement.manage', 'procurement.blueprint.manage', 'procurement.transition', 'procurement.pdf.export'
+    'procurement.manage', 'procurement.blueprint.manage', 'procurement.transition', 'procurement.pdf.export',
+    'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request'
 );
 
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
@@ -199,7 +267,8 @@ FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'teamlead' AND p.`slug` IN (
     'procurement.create', 'procurement.view.all', 'procurement.gate.decide',
-    'procurement.manage', 'procurement.transition', 'procurement.pdf.export'
+    'procurement.manage', 'procurement.transition', 'procurement.pdf.export',
+    'procurement.gate.reopen', 'procurement.gate.adhoc', 'procurement.clarification.request'
 );
 
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
@@ -207,7 +276,8 @@ SELECT r.`id`, p.`id`
 FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'agent' AND p.`slug` IN (
-    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export'
+    'procurement.create', 'procurement.view.all', 'procurement.gate.decide', 'procurement.pdf.export',
+    'procurement.clarification.request'
 );
 
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)
@@ -215,7 +285,8 @@ SELECT r.`id`, p.`id`
 FROM `roles` r
 CROSS JOIN `permissions` p
 WHERE r.`slug` = 'approver' AND p.`slug` IN (
-    'procurement.create', 'procurement.gate.decide', 'procurement.pdf.export'
+    'procurement.create', 'procurement.gate.decide', 'procurement.pdf.export',
+    'procurement.clarification.request'
 );
 
 INSERT IGNORE INTO `role_permissions` (`role_id`, `permission_id`)

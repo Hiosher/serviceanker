@@ -534,6 +534,21 @@ Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt 
     6. `transfer_service_center`: Ticket an ein anderes Service-Center übergeben.
   * Alle Schritte eines Makros werden in einer einzigen atomaren Datenbanktransaktion ausgeführt und im Audit-Log als `macro_executed` dokumentiert.
 
+### 5.7 Beschaffungs-Blueprints & Workflow-Designer (Software-Onboarding)
+Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/blueprints`, `AppProcurementBlueprintController`, Berechtigung `procurement.blueprint.manage`) verwaltest du die Vorlagen für das kollaborative Software- und Cloud-Onboarding (`F-046`):
+* **Blueprint-Übersicht & Klonen:** Zeigt alle aktiven und inaktiven Blueprints (z. B. *Standard SaaS-/Cloud-Beschaffung*, *On-Premise Fachverfahren*, *KI-System nach EU AI Act*). Über den Button **„Klonen“** kann jeder bestehende Blueprint mit einem Klick als neuer Entwurf dupliziert werden, um Varianten schnell zu erstellen.
+* **Teil A – Antragsformular (`intake_form_schema`):** Visueller Formular-Baukasten für die Basisdaten des Antragstellers (Text, Textarea, Select, Checkbox, Budget/Zahlen, CMDB-Referenzen).
+* **Teil B – Phasen & Prüf-Gates (DAG-Designer):**
+  * Beliebig viele Phasen (z. B. *Architektur*, *Security & Compliance*, *Einkauf*, *Go-Live*).
+  * Parallele oder sequenzielle Gates mit flexibler DAG-Abhängigkeit (`depends_on_gate_keys`).
+  * **Quorum & Vier-Augen-Prinzip (`required_approvals_count`):** Konfiguration, wie viele voneinander unabhängige Freigabestimmen je Gate erforderlich sind (z. B. 2 Stimmen beim Informationssicherheits-Gate).
+  * **SLA-Zielzeit je Gate (`sla_target_minutes`):** Festlegung der Soll-Bearbeitungszeit für den jeweiligen Fachbereich.
+  * **Zuweisungstypen:** ITIL-Rolle (`role`), Benutzer (`user`), Gruppe (`group`), IRM-Stelle (`irm_position`), LDAP-Gruppe (`ldap_group`), dynamische Rollen.
+  * **Gate-spezifische Checklisten & Bevorzugte Dokumente:** Eigener Formular-Designer je Gate plus Vorauswahl relevanter Dokumentenkategorien (z. B. `toms_security` für den ISB).
+* **Teil C – Automatische Dossier-Empfänger & PDF-Layout:**
+  * **Empfängerliste (`completion_recipients`):** E-Mail-Adressen (z. B. Einkauf, Geschäftsführung, Datenschutzarchiv), die bei vollständiger Freigabe automatisch das finale Freigabedossier per E-Mail erhalten.
+  * **PDF-Konfiguration:** Titel, Kapitel, Sichtbarkeit übersprungener Gates und Signaturzeilen.
+
 ---
 
 ## 6. SLA-Profile, Prioritätsmatrix & Feiertagskalender

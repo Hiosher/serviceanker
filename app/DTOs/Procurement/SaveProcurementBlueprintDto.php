@@ -9,6 +9,7 @@ final readonly class SaveProcurementBlueprintDto
      * @param list<array<string, mixed>> $intakeFormSchema
      * @param list<array<string, mixed>> $stagesDefinition
      * @param array<string, mixed> $pdfConfig
+     * @param list<string> $completionRecipients
      */
     public function __construct(
         public ?int $id,
@@ -21,6 +22,6 @@ final readonly class SaveProcurementBlueprintDto
         public array $pdfConfig,
         public ?int $defaultServiceCenterId,
         public bool $isActive,
+        public array $completionRecipients = [],
     ) {}
 }
-

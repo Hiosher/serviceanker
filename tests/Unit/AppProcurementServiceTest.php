@@ -290,6 +290,10 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 completedAt: null,
                 createdAt: $now,
                 updatedAt: $now,
+                completionRecipients: json_decode((string) ($data[':completion_recipients_json'] ?? '[]'), true) ?: [],
+                slaProfileId: isset($data[':sla_profile_id']) ? (int) $data[':sla_profile_id'] : null,
+                slaPausedAt: null,
+                totalSlaPauseMinutes: 0,
                 blueprintName: (string) ($snapshotDecoded['blueprint_name'] ?? 'Blueprint'),
                 requesterName: 'Sabine Antragsteller',
                 businessOwnerName: 'Sabine Antragsteller',
@@ -297,6 +301,90 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 serviceCenterName: 'IT Governance & Einkauf',
             );
             return $id;
+        }
+
+        public function pauseSla(int $id, string $pausedAt, string $updatedAt): void
+        {
+            $old = $this->requests[$id] ?? null;
+            if ($old === null) return;
+            $utc = new DateTimeZone('UTC');
+            $this->requests[$id] = new AppProcurementRequest(
+                id: $old->id, requestNumber: $old->requestNumber, blueprintId: $old->blueprintId, title: $old->title,
+                applicationName: $old->applicationName, vendorName: $old->vendorName, targetVersion: $old->targetVersion,
+                deploymentModel: $old->deploymentModel, status: $old->status, currentStageKey: $old->currentStageKey,
+                requesterUserId: $old->requesterUserId, businessOwnerUserId: $old->businessOwnerUserId,
+                technicalOwnerUserId: $old->technicalOwnerUserId, serviceCenterId: $old->serviceCenterId,
+                costCenter: $old->costCenter, estimatedUsersCount: $old->estimatedUsersCount,
+                estimatedOneTimeCost: $old->estimatedOneTimeCost, estimatedAnnualCost: $old->estimatedAnnualCost,
+                currency: $old->currency, intakeData: $old->intakeData, blueprintSnapshot: $old->blueprintSnapshot,
+                finalDecisionSummary: $old->finalDecisionSummary, compiledConditionsText: $old->compiledConditionsText,
+                linkedCmdbCiId: $old->linkedCmdbCiId, linkedContractId: $old->linkedContractId,
+                linkedLicenseId: $old->linkedLicenseId, linkedChangeTicketId: $old->linkedChangeTicketId,
+                finalPdfStoragePath: $old->finalPdfStoragePath, finalPdfSha256: $old->finalPdfSha256,
+                submittedAt: $old->submittedAt, completedAt: $old->completedAt, createdAt: $old->createdAt,
+                updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                completionRecipients: $old->completionRecipients, slaProfileId: $old->slaProfileId,
+                slaPausedAt: $old->slaPausedAt ?? new DateTimeImmutable($pausedAt, $utc),
+                totalSlaPauseMinutes: $old->totalSlaPauseMinutes, blueprintName: $old->blueprintName,
+                requesterName: $old->requesterName, businessOwnerName: $old->businessOwnerName,
+                technicalOwnerName: $old->technicalOwnerName, serviceCenterName: $old->serviceCenterName
+            );
+        }
+
+        public function resumeSla(int $id, int $addedMinutes, string $updatedAt): void
+        {
+            $old = $this->requests[$id] ?? null;
+            if ($old === null) return;
+            $utc = new DateTimeZone('UTC');
+            $this->requests[$id] = new AppProcurementRequest(
+                id: $old->id, requestNumber: $old->requestNumber, blueprintId: $old->blueprintId, title: $old->title,
+                applicationName: $old->applicationName, vendorName: $old->vendorName, targetVersion: $old->targetVersion,
+                deploymentModel: $old->deploymentModel, status: $old->status, currentStageKey: $old->currentStageKey,
+                requesterUserId: $old->requesterUserId, businessOwnerUserId: $old->businessOwnerUserId,
+                technicalOwnerUserId: $old->technicalOwnerUserId, serviceCenterId: $old->serviceCenterId,
+                costCenter: $old->costCenter, estimatedUsersCount: $old->estimatedUsersCount,
+                estimatedOneTimeCost: $old->estimatedOneTimeCost, estimatedAnnualCost: $old->estimatedAnnualCost,
+                currency: $old->currency, intakeData: $old->intakeData, blueprintSnapshot: $old->blueprintSnapshot,
+                finalDecisionSummary: $old->finalDecisionSummary, compiledConditionsText: $old->compiledConditionsText,
+                linkedCmdbCiId: $old->linkedCmdbCiId, linkedContractId: $old->linkedContractId,
+                linkedLicenseId: $old->linkedLicenseId, linkedChangeTicketId: $old->linkedChangeTicketId,
+                finalPdfStoragePath: $old->finalPdfStoragePath, finalPdfSha256: $old->finalPdfSha256,
+                submittedAt: $old->submittedAt, completedAt: $old->completedAt, createdAt: $old->createdAt,
+                updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                completionRecipients: $old->completionRecipients, slaProfileId: $old->slaProfileId,
+                slaPausedAt: null, totalSlaPauseMinutes: $old->totalSlaPauseMinutes + $addedMinutes,
+                blueprintName: $old->blueprintName, requesterName: $old->requesterName,
+                businessOwnerName: $old->businessOwnerName, technicalOwnerName: $old->technicalOwnerName,
+                serviceCenterName: $old->serviceCenterName
+            );
+        }
+
+        public function updateCompletionRecipients(int $id, array $recipients, string $updatedAt): void
+        {
+            $old = $this->requests[$id] ?? null;
+            if ($old === null) return;
+            $utc = new DateTimeZone('UTC');
+            $this->requests[$id] = new AppProcurementRequest(
+                id: $old->id, requestNumber: $old->requestNumber, blueprintId: $old->blueprintId, title: $old->title,
+                applicationName: $old->applicationName, vendorName: $old->vendorName, targetVersion: $old->targetVersion,
+                deploymentModel: $old->deploymentModel, status: $old->status, currentStageKey: $old->currentStageKey,
+                requesterUserId: $old->requesterUserId, businessOwnerUserId: $old->businessOwnerUserId,
+                technicalOwnerUserId: $old->technicalOwnerUserId, serviceCenterId: $old->serviceCenterId,
+                costCenter: $old->costCenter, estimatedUsersCount: $old->estimatedUsersCount,
+                estimatedOneTimeCost: $old->estimatedOneTimeCost, estimatedAnnualCost: $old->estimatedAnnualCost,
+                currency: $old->currency, intakeData: $old->intakeData, blueprintSnapshot: $old->blueprintSnapshot,
+                finalDecisionSummary: $old->finalDecisionSummary, compiledConditionsText: $old->compiledConditionsText,
+                linkedCmdbCiId: $old->linkedCmdbCiId, linkedContractId: $old->linkedContractId,
+                linkedLicenseId: $old->linkedLicenseId, linkedChangeTicketId: $old->linkedChangeTicketId,
+                finalPdfStoragePath: $old->finalPdfStoragePath, finalPdfSha256: $old->finalPdfSha256,
+                submittedAt: $old->submittedAt, completedAt: $old->completedAt, createdAt: $old->createdAt,
+                updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                completionRecipients: array_values($recipients), slaProfileId: $old->slaProfileId,
+                slaPausedAt: $old->slaPausedAt, totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
+                blueprintName: $old->blueprintName, requesterName: $old->requesterName,
+                businessOwnerName: $old->businessOwnerName, technicalOwnerName: $old->technicalOwnerName,
+                serviceCenterName: $old->serviceCenterName
+            );
         }
 
         public function updateStatusAndStage(
@@ -346,6 +434,10 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 completedAt: $completedAt !== null ? new DateTimeImmutable($completedAt, $utc) : $old->completedAt,
                 createdAt: $old->createdAt,
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                completionRecipients: $old->completionRecipients,
+                slaProfileId: $old->slaProfileId,
+                slaPausedAt: $old->slaPausedAt,
+                totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
@@ -403,6 +495,10 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 completedAt: $completedAt !== null ? new DateTimeImmutable($completedAt, $utc) : $old->completedAt,
                 createdAt: $old->createdAt,
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                completionRecipients: $old->completionRecipients,
+                slaProfileId: $old->slaProfileId,
+                slaPausedAt: $old->slaPausedAt,
+                totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
@@ -452,6 +548,10 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 completedAt: $old->completedAt,
                 createdAt: $old->createdAt,
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                completionRecipients: $old->completionRecipients,
+                slaProfileId: $old->slaProfileId,
+                slaPausedAt: $old->slaPausedAt,
+                totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
@@ -546,7 +646,13 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
     {
         /** @var array<int, AppProcurementGateInstance> */
         public array $gates = [];
+        /** @var array<int, \App\Models\AppProcurementGateVote> */
+        public array $votes = [];
+        /** @var array<int, \App\Models\AppProcurementClarification> */
+        public array $clarifications = [];
         private int $nextId = 1;
+        private int $nextVoteId = 1;
+        private int $nextClarId = 1;
 
         public function __construct() {}
 
@@ -596,6 +702,12 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
                 decidedAt: !empty($data[':decided_at']) ? new DateTimeImmutable((string) $data[':decided_at'], $utc) : null,
                 createdAt: $now,
                 updatedAt: $now,
+                requiredApprovalsCount: (int) ($data[':required_approvals_count'] ?? 1),
+                approvalsReceivedCount: (int) ($data[':approvals_received_count'] ?? 0),
+                slaTargetMinutes: isset($data[':sla_target_minutes']) && $data[':sla_target_minutes'] !== null ? (int) $data[':sla_target_minutes'] : null,
+                slaDueAt: !empty($data[':sla_due_at']) ? new DateTimeImmutable((string) $data[':sla_due_at'], $utc) : null,
+                isAdhoc: ((int) ($data[':is_adhoc'] ?? 0)) === 1,
+                reopenedCount: (int) ($data[':reopened_count'] ?? 0),
             );
             return $id;
         }
@@ -632,7 +744,14 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
                 decidedAt: $old->decidedAt,
                 createdAt: $old->createdAt,
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                requiredApprovalsCount: $old->requiredApprovalsCount,
+                approvalsReceivedCount: $old->approvalsReceivedCount,
+                slaTargetMinutes: $old->slaTargetMinutes,
+                slaDueAt: $old->slaDueAt,
+                isAdhoc: $old->isAdhoc,
+                reopenedCount: $old->reopenedCount,
                 decidedByName: $old->decidedByName,
+                onBehalfOfName: $old->onBehalfOfName,
             );
         }
 
@@ -647,7 +766,8 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
             int $decidedByUserId,
             ?int $onBehalfOfUserId,
             ?string $decidedAt,
-            string $updatedAt
+            string $updatedAt,
+            int $approvalsReceivedCount = 1
         ): void {
             $old = $this->gates[$id] ?? null;
             if ($old === null) {
@@ -680,7 +800,198 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
                 decidedAt: $dt,
                 createdAt: $old->createdAt,
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                requiredApprovalsCount: $old->requiredApprovalsCount,
+                approvalsReceivedCount: $approvalsReceivedCount,
+                slaTargetMinutes: $old->slaTargetMinutes,
+                slaDueAt: $old->slaDueAt,
+                isAdhoc: $old->isAdhoc,
+                reopenedCount: $old->reopenedCount,
                 decidedByName: 'Martin Security (ISB)',
+                onBehalfOfName: null,
+            );
+        }
+
+        public function insertVote(
+            int $procurementId,
+            int $gateInstanceId,
+            int $userId,
+            ?int $onBehalfOfUserId,
+            ProcurementGateStatus $voteStatus,
+            ?string $conditionsText,
+            ?string $decisionComment,
+            array $formData,
+            bool $aiAssisted,
+            array $aiSourceAttachmentIds,
+            string $createdAt
+        ): int {
+            $id = $this->nextVoteId++;
+            $utc = new DateTimeZone('UTC');
+            $this->votes[$id] = new \App\Models\AppProcurementGateVote(
+                id: $id,
+                procurementId: $procurementId,
+                gateInstanceId: $gateInstanceId,
+                userId: $userId,
+                onBehalfOfUserId: $onBehalfOfUserId,
+                voteStatus: $voteStatus,
+                conditionsText: $conditionsText,
+                decisionComment: $decisionComment,
+                formData: $formData,
+                aiAssisted: $aiAssisted,
+                aiSourceAttachmentIds: $aiSourceAttachmentIds,
+                createdAt: new DateTimeImmutable($createdAt, $utc),
+                voterName: 'Prüfer #' . $userId,
+                onBehalfOfName: null
+            );
+            return $id;
+        }
+
+        public function findVotesByGateId(int $gateId): array
+        {
+            return array_values(array_filter(
+                $this->votes,
+                static fn(\App\Models\AppProcurementGateVote $v): bool => $v->gateInstanceId === $gateId
+            ));
+        }
+
+        public function findVotesByProcurementId(int $procurementId): array
+        {
+            $gateIds = array_keys(array_filter(
+                $this->gates,
+                static fn(AppProcurementGateInstance $g): bool => $g->procurementId === $procurementId
+            ));
+            return array_values(array_filter(
+                $this->votes,
+                static fn(\App\Models\AppProcurementGateVote $v): bool => in_array($v->gateInstanceId, $gateIds, true)
+            ));
+        }
+
+        public function countApprovalsForGate(int $gateId): int
+        {
+            $count = 0;
+            foreach ($this->votes as $v) {
+                if ($v->gateInstanceId === $gateId && $v->isApproval()) {
+                    $count++;
+                }
+            }
+            return $count;
+        }
+
+        public function hasUserVotedOnGate(int $gateId, int $userId): bool
+        {
+            foreach ($this->votes as $v) {
+                if ($v->gateInstanceId === $gateId && ($v->userId === $userId || $v->onBehalfOfUserId === $userId)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public function updateApprovalsCount(int $id, int $count, string $updatedAt, ?ProcurementGateStatus $status = null): void
+        {
+            $old = $this->gates[$id] ?? null;
+            if ($old === null) return;
+            $utc = new DateTimeZone('UTC');
+            $this->gates[$id] = new AppProcurementGateInstance(
+                id: $old->id, procurementId: $old->procurementId, stageKey: $old->stageKey, stageTitle: $old->stageTitle,
+                stageOrder: $old->stageOrder, gateKey: $old->gateKey, gateTitle: $old->gateTitle, gateOrder: $old->gateOrder,
+                dependsOnGateKeys: $old->dependsOnGateKeys, assigneeType: $old->assigneeType, assigneeValue: $old->assigneeValue,
+                status: $status ?? $old->status, formSchema: $old->formSchema, formData: $old->formData,
+                conditionsText: $old->conditionsText, decisionComment: $old->decisionComment, aiAssisted: $old->aiAssisted,
+                aiSourceAttachmentIds: $old->aiSourceAttachmentIds, decidedByUserId: $old->decidedByUserId,
+                onBehalfOfUserId: $old->onBehalfOfUserId, activatedAt: $old->activatedAt, decidedAt: $old->decidedAt,
+                createdAt: $old->createdAt, updatedAt: new DateTimeImmutable($updatedAt, $utc),
+                requiredApprovalsCount: $old->requiredApprovalsCount, approvalsReceivedCount: $count,
+                slaTargetMinutes: $old->slaTargetMinutes, slaDueAt: $old->slaDueAt, isAdhoc: $old->isAdhoc,
+                reopenedCount: $old->reopenedCount, decidedByName: $old->decidedByName, onBehalfOfName: $old->onBehalfOfName
+            );
+        }
+
+        public function insertClarification(
+            int $procurementId,
+            int $gateInstanceId,
+            int $requestedByUserId,
+            ?int $targetUserId,
+            string $question,
+            ?string $dueAt,
+            string $createdAt
+        ): int {
+            $id = $this->nextClarId++;
+            $utc = new DateTimeZone('UTC');
+            $this->clarifications[$id] = new \App\Models\AppProcurementClarification(
+                id: $id,
+                procurementId: $procurementId,
+                gateInstanceId: $gateInstanceId,
+                requestedByUserId: $requestedByUserId,
+                targetUserId: $targetUserId,
+                question: $question,
+                dueAt: $dueAt !== null ? new DateTimeImmutable($dueAt, $utc) : null,
+                status: 'open',
+                answer: null,
+                answeredByUserId: null,
+                answeredAt: null,
+                slaPauseMinutes: 0,
+                createdAt: new DateTimeImmutable($createdAt, $utc),
+                updatedAt: new DateTimeImmutable($createdAt, $utc),
+                requestedByName: 'Prüfer #' . $requestedByUserId
+            );
+            return $id;
+        }
+
+        public function findClarificationById(int $id): ?\App\Models\AppProcurementClarification
+        {
+            return $this->clarifications[$id] ?? null;
+        }
+
+        public function findClarificationsByProcurementId(int $procurementId): array
+        {
+            return array_values(array_filter(
+                $this->clarifications,
+                static fn(\App\Models\AppProcurementClarification $c): bool => $c->procurementId === $procurementId
+            ));
+        }
+
+        public function answerClarification(int $id, int $answeredByUserId, string $answer, int $slaPauseMinutes, string $answeredAt): void
+        {
+            $old = $this->clarifications[$id] ?? null;
+            if ($old === null) return;
+            $utc = new DateTimeZone('UTC');
+            $this->clarifications[$id] = new \App\Models\AppProcurementClarification(
+                id: $old->id,
+                procurementId: $old->procurementId,
+                gateInstanceId: $old->gateInstanceId,
+                requestedByUserId: $old->requestedByUserId,
+                targetUserId: $old->targetUserId,
+                question: $old->question,
+                dueAt: $old->dueAt,
+                status: 'answered',
+                answer: $answer,
+                answeredByUserId: $answeredByUserId,
+                answeredAt: new DateTimeImmutable($answeredAt, $utc),
+                slaPauseMinutes: $slaPauseMinutes,
+                createdAt: $old->createdAt,
+                updatedAt: new DateTimeImmutable($answeredAt, $utc),
+                requestedByName: $old->requestedByName,
+                answeredByName: 'Antragsteller #' . $answeredByUserId
+            );
+        }
+
+        public function reopenGate(int $id, int $reopenedByUserId, string $nowStr): void
+        {
+            $old = $this->gates[$id] ?? null;
+            if ($old === null) return;
+            $utc = new DateTimeZone('UTC');
+            $this->gates[$id] = new AppProcurementGateInstance(
+                id: $old->id, procurementId: $old->procurementId, stageKey: $old->stageKey, stageTitle: $old->stageTitle,
+                stageOrder: $old->stageOrder, gateKey: $old->gateKey, gateTitle: $old->gateTitle, gateOrder: $old->gateOrder,
+                dependsOnGateKeys: $old->dependsOnGateKeys, assigneeType: $old->assigneeType, assigneeValue: $old->assigneeValue,
+                status: ProcurementGateStatus::PENDING, formSchema: $old->formSchema, formData: $old->formData,
+                conditionsText: null, decisionComment: null, aiAssisted: $old->aiAssisted,
+                aiSourceAttachmentIds: $old->aiSourceAttachmentIds, decidedByUserId: null,
+                onBehalfOfUserId: null, activatedAt: new DateTimeImmutable($nowStr, $utc), decidedAt: null,
+                createdAt: $old->createdAt, updatedAt: new DateTimeImmutable($nowStr, $utc),
+                requiredApprovalsCount: $old->requiredApprovalsCount, approvalsReceivedCount: 0,
+                slaTargetMinutes: $old->slaTargetMinutes, slaDueAt: null, isAdhoc: $old->isAdhoc,
+                reopenedCount: $old->reopenedCount + 1, decidedByName: null, onBehalfOfName: null
             );
         }
     }
@@ -705,6 +1016,21 @@ final class AppProcurementServiceTest
 
         $this->setUp();
         $this->testFullProcurementLifecycleWithAiDocumentAnalysisTransitionAndPdf();
+
+        $this->setUp();
+        $this->testQuorumVotingMultipleApproversRequired();
+
+        $this->setUp();
+        $this->testSelfApprovalBlockedForRequester();
+
+        $this->setUp();
+        $this->testClarificationLoopPausesAndResumesSla();
+
+        $this->setUp();
+        $this->testReopenGate();
+
+        $this->setUp();
+        $this->testAdhocGateInsertion();
 
         echo "AppProcurementServiceTest: Alle Tests erfolgreich bestanden." . PHP_EOL;
     }
@@ -792,6 +1118,27 @@ final class AppProcurementServiceTest
     {
         if ($expected !== $actual) {
             throw new RuntimeException(($msg !== '' ? $msg . ': ' : '') . 'Expected ' . var_export($expected, true) . ', got ' . var_export($actual, true));
+        }
+    }
+
+    private function assertFalse(bool $cond, string $msg = 'Assertion failed'): void
+    {
+        if ($cond) {
+            throw new RuntimeException($msg);
+        }
+    }
+
+    private function assertNotNull(mixed $val, string $msg = 'Value is null'): void
+    {
+        if ($val === null) {
+            throw new RuntimeException($msg);
+        }
+    }
+
+    private function assertNull(mixed $val, string $msg = 'Value is not null'): void
+    {
+        if ($val !== null) {
+            throw new RuntimeException($msg . ': ' . var_export($val, true));
         }
     }
 
@@ -1114,5 +1461,387 @@ final class AppProcurementServiceTest
         $this->assertTrue(str_contains($pdfBytes, 'CollabBoard Enterprise'));
         $this->assertTrue(str_contains($pdfBytes, 'SAML-2.0 IdP'));
         $this->assertTrue(str_contains($pdfBytes, '%%EOF'));
+    }
+
+    public function testQuorumVotingMultipleApproversRequired(): void
+    {
+        // Erzeuge Blueprint mit einem Gate, das 2 Freigabestimmen erfordert
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Dual Approval Blueprint',
+            slug: 'dual-approval',
+            description: 'Vier-Augen-Prinzip',
+            icon: 'shield',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'title' => 'Sicherheitsprüfung',
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_security',
+                            'title' => 'Sicherheits- & ISB-Freigabe',
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'revisor',
+                            'required_approvals_count' => 2,
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                            'form_schema' => [],
+                        ],
+                    ],
+                ],
+            ],
+            pdfConfig: [],
+            defaultServiceCenterId: 1,
+            isActive: true,
+        ));
+
+        // Starte Beschaffung (Antragsteller = User 10)
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId: $bp->id,
+            title: 'SaaS Tool Beschaffung',
+            applicationName: 'SecureTool',
+            vendorName: 'SecCorp',
+            targetVersion: '2.0',
+            deploymentModel: ApplicationDeploymentModel::SAAS,
+            requesterUserId: 10,
+            submitImmediately: true,
+        ));
+
+        $gates = $this->procurementService->getGatesForRequest($req->id);
+        $secGate = $gates[0];
+        $this->assertSame(2, $secGate->requiredApprovalsCount);
+        $this->assertSame(0, $secGate->approvalsReceivedCount);
+        $this->assertSame(ProcurementGateStatus::PENDING, $secGate->status);
+
+        // 1. Erste Stimme von User 20 -> Quorum noch nicht erreicht -> Status IN_PROGRESS
+        $afterVote1 = $this->procurementService->submitGateVote(new \App\DTOs\Procurement\SubmitGateVoteDto(
+            procurementId: $req->id,
+            gateInstanceId: $secGate->id,
+            actorUserId: 20,
+            voteStatus: \App\Enums\ProcurementGateStatus::APPROVED,
+            decisionComment: 'ISB Freigabe erteilt'
+        ));
+
+        $gatesAfter1 = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(1, $gatesAfter1[0]->approvalsReceivedCount);
+        $this->assertSame(ProcurementGateStatus::IN_PROGRESS, $gatesAfter1[0]->status);
+        $this->assertSame(ProcurementStatus::IN_REVIEW, $afterVote1->status);
+
+        // Dublettenprüfung: User 20 darf nicht nochmals stimmen
+        $caughtDup = false;
+        try {
+            $this->procurementService->submitGateVote(new \App\DTOs\Procurement\SubmitGateVoteDto(
+                procurementId: $req->id,
+                gateInstanceId: $secGate->id,
+                actorUserId: 20,
+                voteStatus: \App\Enums\ProcurementGateStatus::APPROVED,
+            ));
+        } catch (ValidationException $e) {
+            $caughtDup = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'bereits eine Stimme abgegeben'));
+        }
+        $this->assertTrue($caughtDup);
+
+        // 2. Zweite Stimme von User 21 -> Quorum erreicht! -> Status APPROVED
+        $afterVote2 = $this->procurementService->submitGateVote(new \App\DTOs\Procurement\SubmitGateVoteDto(
+            procurementId: $req->id,
+            gateInstanceId: $secGate->id,
+            actorUserId: 21,
+            voteStatus: \App\Enums\ProcurementGateStatus::APPROVED,
+            decisionComment: 'CISO Zweitfreigabe erteilt'
+        ));
+
+        $gatesAfter2 = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(2, $gatesAfter2[0]->approvalsReceivedCount);
+        $this->assertSame(ProcurementGateStatus::APPROVED, $gatesAfter2[0]->status);
+        $this->assertSame(ProcurementStatus::APPROVED, $afterVote2->status);
+
+        $votes = $this->procurementService->getVotesForGate($secGate->id);
+        $this->assertSame(2, count($votes));
+    }
+
+    public function testSelfApprovalBlockedForRequester(): void
+    {
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Self Approval Test BP',
+            slug: 'self-approval-bp',
+            description: 'Test',
+            icon: 'shield',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'title' => 'Prüfung',
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_approval',
+                            'title' => 'Freigabe',
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'agent',
+                            'required_approvals_count' => 1,
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                            'form_schema' => [],
+                        ],
+                    ],
+                ],
+            ],
+            pdfConfig: [],
+            defaultServiceCenterId: 1,
+            isActive: true,
+        ));
+
+        // Antragsteller ist User 10
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId: $bp->id,
+            title: 'Eigenantrag',
+            applicationName: 'ToolX',
+            vendorName: 'VendorX',
+            deploymentModel: ApplicationDeploymentModel::SAAS,
+            requesterUserId: 10,
+            submitImmediately: true,
+        ));
+
+        $gates = $this->procurementService->getGatesForRequest($req->id);
+        $gate = $gates[0];
+
+        $caught = false;
+        try {
+            $this->procurementService->submitGateVote(new \App\DTOs\Procurement\SubmitGateVoteDto(
+                procurementId: $req->id,
+                gateInstanceId: $gate->id,
+                actorUserId: 10, // Selber Benutzer wie requesterUserId!
+                voteStatus: \App\Enums\ProcurementGateStatus::APPROVED,
+            ));
+        } catch (ValidationException $e) {
+            $caught = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'Selbstfreigabe nicht zulässig'));
+        }
+        $this->assertTrue($caught);
+    }
+
+    public function testClarificationLoopPausesAndResumesSla(): void
+    {
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Clarification BP',
+            slug: 'clarification-bp',
+            description: 'Test',
+            icon: 'help-circle',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'title' => 'Prüfphase',
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_data_privacy',
+                            'title' => 'Datenschutz (DSB)',
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'revisor',
+                            'required_approvals_count' => 1,
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                            'form_schema' => [],
+                        ],
+                    ],
+                ],
+            ],
+            pdfConfig: [],
+            defaultServiceCenterId: 1,
+            isActive: true,
+        ));
+
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId: $bp->id,
+            title: 'SaaS Onboarding',
+            applicationName: 'CRM Tool',
+            vendorName: 'Vendor Y',
+            deploymentModel: ApplicationDeploymentModel::SAAS,
+            requesterUserId: 5,
+            submitImmediately: true,
+        ));
+
+        $gates = $this->procurementService->getGatesForRequest($req->id);
+        $gate = $gates[0];
+
+        // 1. DSB stellt Rückfrage -> SLA wird pausiert
+        $afterClarRequest = $this->procurementService->requestClarification(new \App\DTOs\Procurement\RequestClarificationDto(
+            procurementId: $req->id,
+            gateInstanceId: $gate->id,
+            actorUserId: 30,
+            question: 'Liegt eine AVV-Ergänzung für Datentransfers in Drittländer vor?'
+        ));
+
+        $this->assertSame(ProcurementStatus::CLARIFICATION_NEEDED, $afterClarRequest->status);
+        $this->assertTrue($afterClarRequest->isSlaPaused());
+        $this->assertNotNull($afterClarRequest->slaPausedAt);
+
+        $gatesAfterClar = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(ProcurementGateStatus::CLARIFICATION_REQUESTED, $gatesAfterClar[0]->status);
+
+        $clars = $this->procurementService->getClarificationsForRequest($req->id);
+        $this->assertSame(1, count($clars));
+        $this->assertFalse($clars[0]->isAnswered());
+
+        // 2. Antragsteller (User 5) beantwortet die Rückfrage -> SLA wird fortgesetzt
+        $afterAnswer = $this->procurementService->answerClarification(new \App\DTOs\Procurement\AnswerClarificationDto(
+            clarificationId: $clars[0]->id,
+            actorUserId: 5,
+            answer: 'Ja, Standardvertragsklauseln (SCCs) mit TIA wurden beigefügt.'
+        ));
+
+        $this->assertFalse($afterAnswer->isSlaPaused());
+        $this->assertNull($afterAnswer->slaPausedAt);
+        $this->assertSame(ProcurementStatus::IN_REVIEW, $afterAnswer->status);
+
+        $gatesAfterAns = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(ProcurementGateStatus::PENDING, $gatesAfterAns[0]->status);
+
+        $updatedClars = $this->procurementService->getClarificationsForRequest($req->id);
+        $this->assertTrue($updatedClars[0]->isAnswered());
+        $this->assertSame('Ja, Standardvertragsklauseln (SCCs) mit TIA wurden beigefügt.', $updatedClars[0]->answer);
+    }
+
+    public function testReopenGate(): void
+    {
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Reopen BP',
+            slug: 'reopen-bp',
+            description: 'Test',
+            icon: 'refresh-cw',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'title' => 'Phase 1',
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_it_sec',
+                            'title' => 'IT-Security',
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'revisor',
+                            'required_approvals_count' => 1,
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                            'form_schema' => [],
+                        ],
+                    ],
+                ],
+            ],
+            pdfConfig: [],
+            defaultServiceCenterId: 1,
+            isActive: true,
+        ));
+
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId: $bp->id,
+            title: 'Procurement Reopen Test',
+            applicationName: 'SecGateApp',
+            vendorName: 'SecCorp',
+            deploymentModel: ApplicationDeploymentModel::ON_PREMISE,
+            requesterUserId: 8,
+            submitImmediately: true,
+        ));
+
+        $gates = $this->procurementService->getGatesForRequest($req->id);
+        $gate = $gates[0];
+
+        // Freigabe erteilen
+        $this->procurementService->submitGateDecision(new SubmitGateDecisionDto(
+            procurementId: $req->id,
+            gateInstanceId: $gate->id,
+            actorUserId: 40,
+            decisionStatus: ProcurementGateStatus::APPROVED,
+        ));
+
+        $approvedGates = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(ProcurementGateStatus::APPROVED, $approvedGates[0]->status);
+
+        // Wiedereröffnung (Reopening) auslösen
+        $afterReopen = $this->procurementService->reopenGate(new \App\DTOs\Procurement\ReopenGateDto(
+            procurementId: $req->id,
+            gateInstanceId: $gate->id,
+            actorUserId: 40,
+            reason: 'Schwachstelle CVE-2026-9999 im Hersteller-Produkt bekannt geworden.'
+        ));
+
+        $reopenedGates = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(ProcurementGateStatus::PENDING, $reopenedGates[0]->status);
+        $this->assertSame(1, $reopenedGates[0]->reopenedCount);
+        $this->assertSame(ProcurementStatus::IN_REVIEW, $afterReopen->status);
+    }
+
+    public function testAdhocGateInsertion(): void
+    {
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Adhoc BP',
+            slug: 'adhoc-bp',
+            description: 'Test',
+            icon: 'plus',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'title' => 'Initial Phase',
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_initial',
+                            'title' => 'Vorprüfung',
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'agent',
+                            'required_approvals_count' => 1,
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                            'form_schema' => [],
+                        ],
+                    ],
+                ],
+            ],
+            pdfConfig: [],
+            defaultServiceCenterId: 1,
+            isActive: true,
+        ));
+
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId: $bp->id,
+            title: 'Ad-hoc Gate Test',
+            applicationName: 'CustomSoftware',
+            vendorName: 'Vendor Custom',
+            deploymentModel: ApplicationDeploymentModel::SAAS,
+            requesterUserId: 8,
+            submitImmediately: true,
+        ));
+
+        $initialGates = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(1, count($initialGates));
+
+        // Füge dynamisch ein Ad-hoc Gate für den Betriebsrat ein
+        $afterAdhoc = $this->procurementService->insertAdhocGate(new \App\DTOs\Procurement\InsertAdhocGateDto(
+            procurementId: $req->id,
+            actorUserId: 1,
+            gateTitle: 'Betriebsrat (BR) Mitbestimmungsprüfung',
+            stageKey: 'stage_1',
+            insertAfterGateKey: 'gate_initial',
+            assigneeType: 'role',
+            assigneeValue: 'works_council',
+            requiredApprovalsCount: 2,
+            slaTargetMinutes: 2880
+        ));
+
+        $gatesAfterAdhoc = $this->procurementService->getGatesForRequest($req->id);
+        $this->assertSame(2, count($gatesAfterAdhoc));
+
+        $adhocGate = $gatesAfterAdhoc[1];
+        $this->assertTrue($adhocGate->isAdhoc);
+        $this->assertSame('Betriebsrat (BR) Mitbestimmungsprüfung', $adhocGate->gateTitle);
+        $this->assertSame(2, $adhocGate->requiredApprovalsCount);
+        $this->assertSame(2880, $adhocGate->slaTargetMinutes);
+        $this->assertSame(['gate_initial'], $adhocGate->dependsOnGateKeys);
+        $this->assertSame(ProcurementGateStatus::LOCKED, $adhocGate->status);
     }
 }
