@@ -14,6 +14,7 @@
  */
 $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 $selectedBoKey = $procurement->businessOwnerType . ':' . $procurement->businessOwnerValue;
+$selectedFaKey = $procurement->functionalAdminType . ':' . $procurement->functionalAdminValue;
 $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technicalOwnerValue;
 ?>
 <div class="mb-3 flex-between">
@@ -229,6 +230,33 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
                                 <optgroup label="👥 System-Rollen (Alternativ)">
                                     <?php foreach ($roles as $role): ?>
                                         <option value="role:<?= e($role->slug) ?>" <?= ($selectedBoKey === 'role:' . $role->slug) ? 'selected' : '' ?>>
+                                            Rolle: <?= e($role->name) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                    <?php elseif ($gKey === 'functional_admin'): ?>
+                        <div class="form-group mb-3">
+                            <label for="functional_admin" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
+                            <?php if ($gHelp !== ''): ?>
+                                <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
+                            <?php endif; ?>
+                            <select id="functional_admin" name="functional_admin" class="form-control" <?= $gReq ? 'required' : '' ?>>
+                                <option value="">-- Bitte Verantwortlichen auswählen <?= $gReq ? '(Pflichtfeld)' : '' ?> --</option>
+                                <?php if (!empty($positions)): ?>
+                                    <optgroup label="🏛️ Organisatorische Stellen (IRM – Vorrangig)">
+                                        <?php foreach ($positions as $pos): ?>
+                                            <option value="position:<?= $pos->id ?>" <?= ($selectedFaKey === 'position:' . $pos->id) ? 'selected' : '' ?>>
+                                                Stelle: <?= e($pos->name) ?> (<?= e($pos->code) ?><?= $pos->department ? ' – ' . e($pos->department) : '' ?>)
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endif; ?>
+                                <optgroup label="👥 System-Rollen (Alternativ)">
+                                    <?php foreach ($roles as $role): ?>
+                                        <option value="role:<?= e($role->slug) ?>" <?= ($selectedFaKey === 'role:' . $role->slug) ? 'selected' : '' ?>>
                                             Rolle: <?= e($role->name) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -671,6 +699,8 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
         var ciText = (ciSelect && ciSelect.selectedIndex >= 0) ? ciSelect.options[ciSelect.selectedIndex].text : '–';
         var boSelect = document.getElementById('business_owner');
         var boText = (boSelect && boSelect.selectedIndex >= 0) ? boSelect.options[boSelect.selectedIndex].text : '–';
+        var faSelect = document.getElementById('functional_admin');
+        var faText = (faSelect && faSelect.selectedIndex >= 0) ? faSelect.options[faSelect.selectedIndex].text : '–';
         var toSelect = document.getElementById('technical_owner');
         var toText = (toSelect && toSelect.selectedIndex >= 0) ? toSelect.options[toSelect.selectedIndex].text : '–';
         var usersCount = (document.getElementById('estimated_users_count') || {}).value || 'k. A.';
@@ -687,8 +717,9 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
             '<div class="mb-1"><strong>Federf. Service-Center:</strong> ' + scText + '</div>' +
             '</div>' +
             '<div>' +
-            '<div class="mb-1"><strong>Fachverantwortung:</strong> ' + boText + '</div>' +
-            '<div class="mb-1"><strong>Techn. Betreuung:</strong> ' + toText + '</div>' +
+            '<div class="mb-1"><strong>Anwendungsverantwortung:</strong> ' + boText + '</div>' +
+            '<div class="mb-1"><strong>Fachl. Administration:</strong> ' + faText + '</div>' +
+            '<div class="mb-1"><strong>Techn. Administration:</strong> ' + toText + '</div>' +
             '<div class="mb-1"><strong>Nutzer / Kostenstelle:</strong> ' + usersCount + ' Nutzer &middot; ' + costCenter + '</div>' +
             '<div class="mb-1"><strong>Kosten:</strong> ' + oneTime + ' € einmalig &middot; ' + annual + ' € p. a.</div>' +
             '</div>';

@@ -12,6 +12,7 @@ use App\DTOs\Procurement\CreateProcurementRequestDto;
 use App\DTOs\Procurement\UpdateProcurementRequestDto;
 use App\DTOs\Procurement\ExecuteProcurementTransitionDto;
 use App\DTOs\Procurement\InsertAdhocGateDto;
+use App\DTOs\Procurement\ReassignProcurementGateDto;
 use App\DTOs\Procurement\ReopenGateDto;
 use App\DTOs\Procurement\RequestClarificationDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
@@ -180,10 +181,12 @@ class AppProcurementService
             }
 
             $boField = $govFieldsByKey['business_owner'] ?? null;
+            $faField = $govFieldsByKey['functional_admin'] ?? null;
             $toField = $govFieldsByKey['technical_owner'] ?? null;
             $scField = $govFieldsByKey['service_center_id'] ?? null;
 
             $isBoRequired = $boField !== null && ($boField['is_active'] ?? true) !== false && !empty($boField['required']);
+            $isFaRequired = $faField !== null && ($faField['is_active'] ?? true) !== false && !empty($faField['required']);
             $isToRequired = $toField !== null && ($toField['is_active'] ?? true) !== false && !empty($toField['required']);
             $isScRequired = $scField !== null && ($scField['is_active'] ?? true) !== false && !empty($scField['required']);
 
@@ -191,10 +194,13 @@ class AppProcurementService
                 throw new ValidationException('Das federführende Service-Center ist ein Pflichtfeld.', ['service_center_id' => 'Pflichtfeld']);
             }
             if ($isBoRequired && $dto->businessOwnerValue === '') {
-                throw new ValidationException('Bitte wählen Sie einen fachlichen Verantwortlichen (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+                throw new ValidationException('Bitte wählen Sie einen Verantwortlichen für die Anwendungsverantwortung (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+            }
+            if ($isFaRequired && $dto->functionalAdminValue === '') {
+                throw new ValidationException('Bitte wählen Sie eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
             }
             if ($isToRequired && $dto->technicalOwnerValue === '') {
-                throw new ValidationException('Bitte wählen Sie einen technischen Betreuer (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                throw new ValidationException('Bitte wählen Sie eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
             }
 
             // Pflichtfelder des Blueprint-Intakes validieren
@@ -233,6 +239,9 @@ class AppProcurementService
                 ':business_owner_user_id'    => $dto->businessOwnerUserId,
                 ':business_owner_type'       => $dto->businessOwnerType,
                 ':business_owner_value'      => $dto->businessOwnerValue,
+                ':functional_admin_user_id'  => $dto->functionalAdminUserId,
+                ':functional_admin_type'     => $dto->functionalAdminType,
+                ':functional_admin_value'    => $dto->functionalAdminValue,
                 ':technical_owner_user_id'   => $dto->technicalOwnerUserId,
                 ':technical_owner_type'      => $dto->technicalOwnerType,
                 ':technical_owner_value'     => $dto->technicalOwnerValue,
@@ -260,6 +269,11 @@ class AppProcurementService
             $boGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_business_owner');
             if ($boGate !== null && $dto->businessOwnerValue !== '') {
                 $this->gateRepository->updateAssignee($boGate->id, $dto->businessOwnerType, $dto->businessOwnerValue, $nowStr);
+            }
+
+            $faGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_functional_admin');
+            if ($faGate !== null && $dto->functionalAdminValue !== '') {
+                $this->gateRepository->updateAssignee($faGate->id, $dto->functionalAdminType, $dto->functionalAdminValue, $nowStr);
             }
 
             $toGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_technical_owner');
@@ -429,6 +443,8 @@ class AppProcurementService
 
         $boType = $dto->businessOwnerType !== '' ? $dto->businessOwnerType : ($dto->businessOwnerUserId ? 'user' : 'role');
         $boVal  = $dto->businessOwnerValue !== '' ? $dto->businessOwnerValue : (string) ($dto->businessOwnerUserId ?? 'agent');
+        $faType = $dto->functionalAdminType !== '' ? $dto->functionalAdminType : ($dto->functionalAdminUserId ? 'user' : 'role');
+        $faVal  = $dto->functionalAdminValue !== '' ? $dto->functionalAdminValue : (string) ($dto->functionalAdminUserId ?? 'agent');
         $toType = $dto->technicalOwnerType !== '' ? $dto->technicalOwnerType : ($dto->technicalOwnerUserId ? 'user' : 'role');
         $toVal  = $dto->technicalOwnerValue !== '' ? $dto->technicalOwnerValue : (string) ($dto->technicalOwnerUserId ?? 'agent');
 
@@ -468,6 +484,9 @@ class AppProcurementService
                 ':technical_owner_user_id'   => $dto->technicalOwnerUserId,
                 ':business_owner_type'       => $boType,
                 ':business_owner_value'      => $boVal,
+                ':functional_admin_user_id'  => $dto->functionalAdminUserId,
+                ':functional_admin_type'     => $faType,
+                ':functional_admin_value'    => $faVal,
                 ':technical_owner_type'      => $toType,
                 ':technical_owner_value'     => $toVal,
                 ':service_center_id'         => $serviceCenterId,
@@ -521,14 +540,14 @@ class AppProcurementService
                 ':updated_at'                   => $nowStr,
             ]);
 
-            // 2. Zustimmung Fachverantwortung
+            // 2. Zustimmung Anwendungsverantwortung
             $this->gateRepository->insert([
                 ':procurement_id'               => $procurementId,
                 ':stage_key'                    => 'stage_0_triage',
                 ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
                 ':stage_order'                  => 0,
                 ':gate_key'                     => 'gate_acceptance_business_owner',
-                ':gate_title'                   => 'Zustimmung Fachverantwortung',
+                ':gate_title'                   => 'Zustimmung Anwendungsverantwortung',
                 ':gate_order'                   => 2,
                 ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
                 ':assignee_type'                => $boType,
@@ -541,7 +560,7 @@ class AppProcurementService
                 ':is_adhoc'                     => 0,
                 ':reopened_count'               => 0,
                 ':form_schema_json'             => json_encode([
-                    ['key' => 'owner_consent', 'label' => 'Bestätigung der fachlichen Verantwortung für Betrieb & Daten', 'type' => 'text', 'required' => false],
+                    ['key' => 'owner_consent', 'label' => 'Bestätigung der Anwendungsverantwortung für Betrieb & Daten', 'type' => 'text', 'required' => false],
                 ], JSON_UNESCAPED_UNICODE),
                 ':form_data_json'               => '{}',
                 ':conditions_text'              => null,
@@ -554,15 +573,48 @@ class AppProcurementService
                 ':updated_at'                   => $nowStr,
             ]);
 
-            // 3. Zustimmung Technische Betreuung
+            // 3. Zustimmung Fachliche Administration
+            $this->gateRepository->insert([
+                ':procurement_id'               => $procurementId,
+                ':stage_key'                    => 'stage_0_triage',
+                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
+                ':stage_order'                  => 0,
+                ':gate_key'                     => 'gate_acceptance_functional_admin',
+                ':gate_title'                   => 'Zustimmung Fachliche Administration',
+                ':gate_order'                   => 3,
+                ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
+                ':assignee_type'                => $faType,
+                ':assignee_value'               => $faVal,
+                ':status'                       => ProcurementGateStatus::LOCKED->value,
+                ':required_approvals_count'     => 1,
+                ':approvals_received_count'     => 0,
+                ':sla_target_minutes'           => null,
+                ':sla_due_at'                   => null,
+                ':is_adhoc'                     => 0,
+                ':reopened_count'               => 0,
+                ':form_schema_json'             => json_encode([
+                    ['key' => 'functional_consent', 'label' => 'Bestätigung der fachlichen Administrationsverantwortung', 'type' => 'text', 'required' => false],
+                ], JSON_UNESCAPED_UNICODE),
+                ':form_data_json'               => '{}',
+                ':conditions_text'              => null,
+                ':decision_comment'             => null,
+                ':ai_assisted'                  => 0,
+                ':ai_source_attachment_ids_json'=> '[]',
+                ':activated_at'                 => null,
+                ':decided_at'                   => null,
+                ':created_at'                   => $nowStr,
+                ':updated_at'                   => $nowStr,
+            ]);
+
+            // 4. Zustimmung Technische Administration
             $this->gateRepository->insert([
                 ':procurement_id'               => $procurementId,
                 ':stage_key'                    => 'stage_0_triage',
                 ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
                 ':stage_order'                  => 0,
                 ':gate_key'                     => 'gate_acceptance_technical_owner',
-                ':gate_title'                   => 'Zustimmung Technische Betreuung',
-                ':gate_order'                   => 3,
+                ':gate_title'                   => 'Zustimmung Technische Administration',
+                ':gate_order'                   => 4,
                 ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
                 ':assignee_type'                => $toType,
                 ':assignee_value'               => $toVal,
@@ -574,7 +626,7 @@ class AppProcurementService
                 ':is_adhoc'                     => 0,
                 ':reopened_count'               => 0,
                 ':form_schema_json'             => json_encode([
-                    ['key' => 'tech_consent', 'label' => 'Bestätigung der technischen Betreuungsverantwortung', 'type' => 'text', 'required' => false],
+                    ['key' => 'tech_consent', 'label' => 'Bestätigung der technischen Administrationsverantwortung', 'type' => 'text', 'required' => false],
                 ], JSON_UNESCAPED_UNICODE),
                 ':form_data_json'               => '{}',
                 ':conditions_text'              => null,
@@ -602,8 +654,8 @@ class AppProcurementService
                         ? array_values(array_map('strval', $gateDef['depends_on_gate_keys']))
                         : [];
                     if ($deps === []) {
-                        // Einstiegs-Gates des Blueprints hängen an der Zustimmung beider Verantwortlichen ab
-                        $deps = ['gate_acceptance_business_owner', 'gate_acceptance_technical_owner'];
+                        // Einstiegs-Gates des Blueprints hängen an der Zustimmung aller drei Verantwortlichen ab
+                        $deps = ['gate_acceptance_business_owner', 'gate_acceptance_functional_admin', 'gate_acceptance_technical_owner'];
                     }
                     $condition  = isset($gateDef['condition']) && is_array($gateDef['condition']) ? $gateDef['condition'] : null;
                     $formSchema = isset($gateDef['form_schema']) && is_array($gateDef['form_schema']) ? $gateDef['form_schema'] : [];
@@ -1292,6 +1344,97 @@ class AppProcurementService
                     $this->pdo->rollBack();
                 } catch (\Throwable) {
                     // Ignorieren falls Transaktion bereits beendet
+                }
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Delegiert oder weist ein Prüf-Gate einer neuen Stelle, Rolle, Service-Center oder Benutzer zu.
+     */
+    public function reassignGate(
+        ReassignProcurementGateDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AppProcurementRequest {
+        $req  = $this->getRequestById($dto->procurementId);
+        $gate = $this->gateRepository->findById($dto->gateInstanceId);
+        if ($gate === null || $gate->procurementId !== $req->id) {
+            throw new NotFoundException("Prüf-Gate #{$dto->gateInstanceId} wurde in dieser Beschaffungsakte nicht gefunden.");
+        }
+
+        if ($gate->status->isTerminal()) {
+            throw new ValidationException('Bereits abgeschlossene oder abgelehnte Prüf-Gates können nicht mehr neu zugewiesen werden.');
+        }
+
+        $type = trim($dto->assigneeType);
+        $val  = trim($dto->assigneeValue);
+        if (!in_array($type, ['role', 'position', 'user', 'service_center', 'requester'], true)) {
+            throw new ValidationException('Ungültiger Zuständigkeitstyp.', ['assignee_type' => 'Ungültiger Typ']);
+        }
+        if ($val === '') {
+            throw new ValidationException('Bitte wählen Sie einen gültigen Zuständigkeitsempfänger aus.', ['assignee_value' => 'Pflichtfeld']);
+        }
+
+        $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $oldType  = $gate->assigneeType;
+            $oldValue = $gate->assigneeValue;
+
+            $this->gateRepository->updateAssignee($gate->id, $type, $val, $nowStr);
+
+            $reasonText = $dto->reason !== null && trim($dto->reason) !== '' ? "\nBegründung: " . trim($dto->reason) : '';
+            $commentBody = sprintf(
+                "Zuständigkeit für Prüf-Gate „%s“ wurde geändert von [%s: %s] auf [%s: %s].%s",
+                $gate->gateTitle,
+                $oldType,
+                $oldValue,
+                $type,
+                $val,
+                $reasonText
+            );
+
+            $this->procurementRepository->insertComment(
+                procurementId:  $req->id,
+                gateInstanceId: $gate->id,
+                userId:         $dto->actorUserId,
+                commentType:    'system_event',
+                isInternal:     false,
+                body:           $commentBody,
+                createdAt:      $nowStr
+            );
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'app_procurement_gate',
+                entityId:    $gate->id,
+                action:      'procurement.gate.reassigned',
+                oldValues:   ['assignee_type' => $oldType, 'assignee_value' => $oldValue],
+                newValues:   [
+                    'assignee_type'  => $type,
+                    'assignee_value' => $val,
+                    'reason'         => $dto->reason,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return $this->getRequestById($req->id);
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
                 }
             }
             throw $e;

@@ -551,7 +551,10 @@ Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/bl
 * **Teil C – Phasen & Prüf-Gates (DAG-Designer):**
   * Beliebig viele Phasen (z. B. *Architektur*, *Security & Compliance*, *Einkauf*, *Go-Live*) mit Pfeiltasten (**▲ / ▼**) frei umsortierbar.
   * Ergonomische Spaltenanordnung (Fachbereich / Gate-Titel vor Gate-Key).
-  * Parallele oder sequenzielle Gates mit strukturierter Multi-Select Checkbox-Auswahl aller im Blueprint definierten Vor-Gates (`depends_on_gate_keys`) und Umsortierung (**▲ / ▼**).
+  * **Ergonomische DAG-Abhängigkeiten (`depends_on_gate_keys`):**
+    * Jedes Gate verfügt über eine eigene, übersichtliche DAG-Abhängigkeitsleiste mit Status-Badge (`🟢 Start-Gate` oder `N Vorgänger-Gates`) und interaktiven Chips (mit Phasen-Präfix, Gate-Titel, Key und Direkt-Entfernen via `×`).
+    * **Phasengruppierter Auswahldialog mit Volltext-Filter:** Über *„⚙️ Vorgänger auswählen / bearbeiten“* öffnet sich ein modaler Dialog, der alle Gates nach Phasen strukturiert anzeigt, zwischen Vor-Phasen, parallelen Gates und Nachfolge-Phasen unterscheidet, Zyklen visuell warnt und Schnellaktionen (*„Alle aus Vor-Phasen“*, *„Auswahl leeren“*, Phasen-Presets) bietet.
+    * **Interaktiver DAG-Ablaufgraph:** Oberhalb der Phasen kann über *„🗺️ DAG-Ablaufgraph visualisieren“* ein horizontaler Flowchart-Graph eingeblendet werden, der Phasen, parallele Gates, DAG-Kanten und automatische Zykluserkennung live darstellt.
   * **Quorum & Vier-Augen-Prinzip (`required_approvals_count`):** Konfiguration, wie viele voneinander unabhängige Freigabestimmen je Gate erforderlich sind (z. B. 2 Stimmen beim Informationssicherheits-Gate).
   * **SLA-Zielzeit je Gate (`sla_target_minutes`):** Festlegung der Soll-Bearbeitungszeit für den jeweiligen Fachbereich.
   * **Ergonomische Zuweisungsauswahl:** Dynamische Steuerung von `assignee_value` basierend auf `assignee_type`:
@@ -565,6 +568,8 @@ Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/bl
 * **Teil D – Automatische Dossier-Empfänger & PDF-Layout:**
   * **Empfängerliste (`completion_recipients`):** E-Mail-Adressen (z. B. Einkauf, Geschäftsführung, Datenschutzarchiv), die bei vollständiger Freigabe automatisch das finale Freigabedossier per E-Mail erhalten.
   * **PDF-Konfiguration:** Titel, Kapitel, Sichtbarkeit übersprungener Gates und Signaturzeilen.
+* **Operative Gate-Zuweisung, Delegation & Berechtigung (`procurement.gate.assign`):**
+  Prüf-Gates werden im Standard gemäß Blueprint initial zugewiesen. Bei Urlaub, Vertretung oder geänderten Zuständigkeiten können zugewiesene Prüfer ihr aktives Gate eigenständig delegieren. Übergeordnete Rollen (`admin`, `teamlead` mit `procurement.gate.assign` oder `procurement.manage`) können jedes beliebige offene Gate in der Beschaffungsakte (`/app-procurement/{id}`) über **„🔄 Zuweisen / Delegieren“** an andere IRM-Stellen, Rollen, Service-Center oder feste Benutzer reallozieren. Jede Änderung wird revisionssicher im Audit-Log (`procurement.gate.reassigned`) und im Vorgangsverlauf protokolliert.
 
 ---
 

@@ -626,6 +626,7 @@ $router->post('/app-procurement/{id}/gates/{gateId}/vote', [\App\Controllers\App
 $router->post('/app-procurement/{id}/gates/{gateId}/clarify', [\App\Controllers\AppProcurementController::class, 'requestClarification'], [AuthMiddleware::class, 'can:procurement.clarification.request,procurement.gate.decide,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/clarifications/{clarId}/answer', [\App\Controllers\AppProcurementController::class, 'answerClarification'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/reopen', [\App\Controllers\AppProcurementController::class, 'reopenGate'], [AuthMiddleware::class, 'can:procurement.gate.reopen,procurement.manage', 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/reassign', [\App\Controllers\AppProcurementController::class, 'reassignGate'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/adhoc-gate', [\App\Controllers\AppProcurementController::class, 'insertAdhocGate'], [AuthMiddleware::class, 'can:procurement.gate.adhoc,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/comments', [\App\Controllers\AppProcurementController::class, 'addComment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/attachments', [\App\Controllers\AppProcurementController::class, 'uploadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);

@@ -292,7 +292,7 @@ Ein Kernmerkmal von **F-046** ist, dass Administratoren und Prozessverantwortlic
    * Definiert, welche Basisfragen der Antragsteller beim Start beantworten muss (z. B. *„Werden personenbezogene Daten verarbeitet?“*, *„Werden Cloud-/KI-Funktionen genutzt?“*, *„Geschätzte Nutzerzahl“*).
 2. **Teil B – Frei konfigurierbare Phasen (`Stages`) & Prüf-Gates (`Gates`):**
    * **Beliebige Phasen:** Phasen lassen sich frei anlegen, umbenennen, umsortieren und löschen (z. B. *Phase 1: Vorprüfung & Architektur*, *Phase 2: Compliance & Sicherheit*, *Phase 3: Kaufmännische Prüfung & Einkauf*, *Phase 4: Bereitstellung & Go-Live*).
-   * **Parallele & Sequenzielle Prüf-Gates (DAG):** Innerhalb einer Phase können beliebig viele Gates angelegt werden, die entweder **parallel** (z. B. *ISB*, *Datenschutz* und *Betriebsrat* prüfen gleichzeitig) oder **sequenziell** (`depends_on_gate_keys`, z. B. *Budgetfreigabe erst nach positivem Architektur- & Sicherheits-Votum*) ablaufen.
+   * **Parallele & Sequenzielle Prüf-Gates (DAG):** Innerhalb einer Phase können beliebig viele Gates angelegt werden, die entweder **parallel** (z. B. *ISB*, *Datenschutz* und *Betriebsrat* prüfen gleichzeitig) oder **sequenziell** (`depends_on_gate_keys`, z. B. *Budgetfreigabe erst nach positivem Architektur- & Sicherheits-Votum*) ablaufen. Im Blueprint-Designer werden Abhängigkeiten über eine ergonomische DAG-Leiste mit Chips, Direkt-Entfernen (`×`), phasengruppiertem Such- und Auswahldialog sowie interaktiver Flowchart-Graphvorschau visualisiert.
    * **Bedingte Gate-Aktivierung (Conditional Rules):** Für jedes Gate kann im GUI-Editor eine Aktivierungsregel hinterlegt werden, die sich auf Felder des Antragsformulars oder vorheriger Gates bezieht:
      * *Beispiel 1:* Gate **„Datenschutz & AVV-Prüfung (DSB)“** wird nur aktiv, wenn `intake.personal_data != 'no'`. Andernfalls erhält das Gate automatisch den Status `skipped_by_condition` (*„Nicht erforderlich gemäß Antragsdaten“*) und wird im PDF-Dossier entsprechend ausgewiesen.
      * *Beispiel 2:* Gate **„Vorstandsfreigabe“** wird nur aktiv, wenn `estimated_annual_cost >= 25000`.
@@ -545,6 +545,7 @@ Gemäß **Architekturregel 4, 8 & 10** (`docs/gui_guidelines.md`):
   * `POST /app-procurement/{id}/gates/{gateId}/clarify` – Stellen einer strukturierten Klärungsfrage an den Antragsteller (pausiert Netto-SLA).
   * `POST /app-procurement/{id}/clarifications/{clarId}/answer` – Beantwortung einer Klärungsfrage durch den Antragsteller (setzt Netto-SLA fort).
   * `POST /app-procurement/{id}/gates/{gateId}/reopen` – Begründete Wiedereröffnung eines bereits entschiedenen Gates.
+  * `POST /app-procurement/{id}/gates/{gateId}/reassign` – Neuzuweisung oder fachliche Delegation eines aktiven Prüf-Gates an eine andere IRM-Stelle, Rolle, Service-Center oder Benutzer (`ReassignProcurementGateDto`).
   * `POST /app-procurement/{id}/adhoc-gate` – Dynamisches Einfügen eines Ad-hoc Prüf-Gates zur Laufzeit.
   * `POST /app-procurement/{id}/attachments` – Hochladen und Kategorisieren weiterer Herstellerunterlagen (z. B. nachgereichte TOMs oder AVV) inkl. automatischer lokaler Textextraktion.
   * `POST /app-procurement/{id}/transition` – Ausführen der 1-Klick-Überführung in CMDB, SAM, IRM und Change Management.

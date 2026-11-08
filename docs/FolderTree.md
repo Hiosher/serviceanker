@@ -268,6 +268,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ExecuteProcurementTransitionDto.php
 │   │   │   ├── InsertAdhocGateDto.php
 │   │   │   ├── ProcurementAiPrefillResultDto.php
+│   │   │   ├── ReassignProcurementGateDto.php
 │   │   │   ├── ReopenGateDto.php
 │   │   │   ├── RequestClarificationDto.php
 │   │   │   ├── SaveProcurementBlueprintDto.php
@@ -836,6 +837,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── 055_add_procurement_ownership_and_triage_support.sql
 │   │   ├── 056_add_target_ci_type_to_procurement.sql
 │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
+│   │   ├── 058_add_procurement_gate_assign_permission.sql
+│   │   ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -892,7 +895,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 054_update_application_procurement_enterprise_governance.sql
 │   │   │   ├── 055_add_procurement_ownership_and_triage_support.sql
 │   │   │   ├── 056_add_target_ci_type_to_procurement.sql
-│   │   │   └── 057_add_governance_form_schema_to_blueprints.sql
+│   │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
+│   │   │   ├── 058_add_procurement_gate_assign_permission.sql
+│   │   │   └── 059_add_procurement_functional_admin_and_roles.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -949,7 +954,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 054_update_application_procurement_enterprise_governance.sql
 │   │   │   ├── 055_add_procurement_ownership_and_triage_support.sql
 │   │   │   ├── 056_add_target_ci_type_to_procurement.sql
-│   │   │   └── 057_add_governance_form_schema_to_blueprints.sql
+│   │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
+│   │   │   ├── 058_add_procurement_gate_assign_permission.sql
+│   │   │   └── 059_add_procurement_functional_admin_and_roles.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1006,7 +1013,9 @@ serviceanker/                       # Repository-Root
 │   │       ├── 054_update_application_procurement_enterprise_governance.sql
 │   │       ├── 055_add_procurement_ownership_and_triage_support.sql
 │   │       ├── 056_add_target_ci_type_to_procurement.sql
-│   │       └── 057_add_governance_form_schema_to_blueprints.sql
+│   │       ├── 057_add_governance_form_schema_to_blueprints.sql
+│   │       ├── 058_add_procurement_gate_assign_permission.sql
+│   │       └── 059_add_procurement_functional_admin_and_roles.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1118,7 +1127,8 @@ serviceanker/                       # Repository-Root
 ├── storage/                                # Dateispeicher (außerhalb des Document Roots)
 │   ├── .gitkeep
 │   ├── attachments/                        # Sichere Ticket-Dateianhänge (nicht öffentlich)
-│   │   └── .gitkeep
+│   │   ├── .gitkeep
+│   │   └── procurement/
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/

@@ -727,6 +727,16 @@ body {
 .gap-3 { gap: 1rem; }
 .gap-4 { gap: 1.5rem; }
 
+.mt-1 { margin-top: 0.25rem !important; }
+.mt-2 { margin-top: 0.5rem !important; }
+.mt-3 { margin-top: 1rem !important; }
+.mt-4 { margin-top: 1.5rem !important; }
+.mt-5 { margin-top: 2rem !important; }
+.mb-1 { margin-bottom: 0.25rem !important; }
+.mb-2 { margin-bottom: 0.5rem !important; }
+.mb-3 { margin-bottom: 1rem !important; }
+.mb-4 { margin-bottom: 1.5rem !important; }
+.mb-5 { margin-bottom: 2rem !important; }
 .mt-lg { margin-top: 1.5rem; }
 .mb-lg { margin-bottom: 1.5rem; }
 .text-muted { color: var(--text-muted); }

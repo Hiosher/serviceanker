@@ -738,7 +738,16 @@ class AppProcurementBlueprintService
             ],
             [
                 'key'            => 'business_owner',
-                'label'          => 'Fachverantwortung / Data-Owner',
+                'label'          => 'Anwendungsverantwortung',
+                'type'           => 'select',
+                'options_source' => 'irm_positions',
+                'required'       => true,
+                'is_standard'    => true,
+                'help_text'      => 'Organisatorische Stelle (IRM) hat Vorrang vor System-Rollen.',
+            ],
+            [
+                'key'            => 'functional_admin',
+                'label'          => 'Fachliche Administration',
                 'type'           => 'select',
                 'options_source' => 'irm_positions',
                 'required'       => true,
@@ -747,7 +756,7 @@ class AppProcurementBlueprintService
             ],
             [
                 'key'            => 'technical_owner',
-                'label'          => 'Technische Betreuung / Application Owner',
+                'label'          => 'Technische Administration',
                 'type'           => 'select',
                 'options_source' => 'irm_positions',
                 'required'       => true,

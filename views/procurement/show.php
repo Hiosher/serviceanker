@@ -24,6 +24,8 @@ $userMap = $userMap ?? [];
 $serviceCenters = $serviceCenters ?? [];
 $positions = $positions ?? [];
 $users = $users ?? [];
+$userServiceCenterIds = $userServiceCenterIds ?? [];
+$userPositionIds = $userPositionIds ?? [];
 
 $blueprintSnapshot = $procurement->blueprintSnapshot;
 $intakeSchema = is_array($blueprintSnapshot['intake_form_schema'] ?? null) ? $blueprintSnapshot['intake_form_schema'] : [];
@@ -90,10 +92,13 @@ $resolveAssigneeLabel = static function (\App\Models\AppProcurementGateInstance 
         return 'Antragsteller' . ($uName ? ': ' . $uName : '');
     }
     if ($type === 'business_owner') {
-        return 'Fachverantwortlicher (Business Owner)';
+        return 'Anwendungsverantwortung (Business Owner)';
+    }
+    if ($type === 'functional_admin') {
+        return 'Fachliche Administration';
     }
     if ($type === 'technical_owner') {
-        return 'Technischer Betreuer (Technical Owner)';
+        return 'Technische Administration (Technical Owner)';
     }
 
     return ucfirst($type) . ': ' . $val;
@@ -138,7 +143,7 @@ foreach ($votes ?? [] as $v) {
 $pipelineStep = match ($procurement->status) {
     \App\Enums\ProcurementStatus::DRAFT => 1,
     \App\Enums\ProcurementStatus::SUBMITTED => 2,
-    \App\Enums\ProcurementStatus::IN_REVIEW, \App\Enums\ProcurementStatus::CLARIFICATION_NEEDED => 3,
+    \App\Enums\ProcurementStatus::IN_REVIEW, \App\Enums\ProcurementStatus::CLARIFICATION_NEEDED => ($procurement->currentStageKey === 'stage_0_triage' ? 2 : 3),
     \App\Enums\ProcurementStatus::APPROVED, \App\Enums\ProcurementStatus::APPROVED_WITH_CONDITIONS => 4,
     \App\Enums\ProcurementStatus::PURCHASING, \App\Enums\ProcurementStatus::ROLLOUT, \App\Enums\ProcurementStatus::COMPLETED => 5,
     default => 0,
@@ -152,13 +157,13 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:0.5rem;align-items:center;" class="proc-pipeline">
             <?php
             $steps = [
-                1 => ['title' => '1. Entwurf', 'desc' => 'Vorbereitung'],
-                2 => ['title' => '2. Triage & Rollen', 'desc' => 'SC-Triage & Owners'],
-                3 => ['title' => '3. Fachprüfung', 'desc' => 'ISB, DSB, BR, Einkauf'],
-                4 => ['title' => '4. Freigabe', 'desc' => 'Beschluss & Budget'],
-                5 => ['title' => '5. Go-Live', 'desc' => 'Betrieb & Transition'],
+                1 => '1. Entwurf',
+                2 => '2. Vorprüfung',
+                3 => '3. Fachprüfung',
+                4 => '4. Freigabe',
+                5 => '5. Go-Live',
             ];
-            foreach ($steps as $sNum => $sData):
+            foreach ($steps as $sNum => $sTitle):
                 $isPassed = $pipelineStep > $sNum && !$isTerminalRejected;
                 $isCurrent = $pipelineStep === $sNum && !$isTerminalRejected;
                 $bg = $isPassed ? '#ecfdf5' : ($isCurrent ? '#eff6ff' : '#f8fafc');
@@ -166,9 +171,8 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 $textColor = $isPassed ? '#065f46' : ($isCurrent ? '#1e40af' : '#64748b');
                 $icon = $isPassed ? '✓ ' : ($isCurrent ? '▶ ' : '');
             ?>
-                <div style="background:<?= $bg ?>;border:1px solid <?= $border ?>;border-radius:6px;padding:0.4rem 0.6rem;text-align:center;">
-                    <div style="font-size:0.8rem;font-weight:700;color:<?= $textColor ?>;"><?= $icon ?><?= e($sData['title']) ?></div>
-                    <div style="font-size:0.7rem;color:<?= $textColor ?>;opacity:0.85;"><?= e($sData['desc']) ?></div>
+                <div style="background:<?= $bg ?>;border:1px solid <?= $border ?>;border-radius:6px;padding:0.45rem 0.6rem;text-align:center;">
+                    <div style="font-size:0.8rem;font-weight:700;color:<?= $textColor ?>;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= $icon ?><?= e($sTitle) ?></div>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -253,12 +257,46 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 <strong><?= e($procurement->requesterName ?? ('User #' . $procurement->requesterUserId)) ?></strong>
             </div>
             <div>
-                <div class="small text-muted">Business Owner (Fachverantwortung)</div>
-                <strong><?= e($procurement->businessOwnerName ?? 'Nicht zugewiesen') ?></strong>
+                <div class="small text-muted">Anwendungsverantwortung</div>
+                <strong>
+                    <?php
+                    if ($procurement->businessOwnerType === 'position' && isset($positionMap[(int) $procurement->businessOwnerValue])) {
+                        echo e('Stelle: ' . $positionMap[(int) $procurement->businessOwnerValue]);
+                    } elseif ($procurement->businessOwnerType === 'role' && !empty($procurement->businessOwnerValue)) {
+                        echo e('Rolle: ' . ($roleMap[$procurement->businessOwnerValue] ?? $procurement->businessOwnerValue));
+                    } else {
+                        echo e($procurement->businessOwnerName ?? 'Nicht zugewiesen');
+                    }
+                    ?>
+                </strong>
             </div>
             <div>
-                <div class="small text-muted">Technical Owner (App-Admin)</div>
-                <strong><?= e($procurement->technicalOwnerName ?? 'Nicht zugewiesen') ?></strong>
+                <div class="small text-muted">Fachliche Administration</div>
+                <strong>
+                    <?php
+                    if ($procurement->functionalAdminType === 'position' && isset($positionMap[(int) $procurement->functionalAdminValue])) {
+                        echo e('Stelle: ' . $positionMap[(int) $procurement->functionalAdminValue]);
+                    } elseif ($procurement->functionalAdminType === 'role' && !empty($procurement->functionalAdminValue)) {
+                        echo e('Rolle: ' . ($roleMap[$procurement->functionalAdminValue] ?? $procurement->functionalAdminValue));
+                    } else {
+                        echo e($procurement->functionalAdminName ?? 'Nicht zugewiesen');
+                    }
+                    ?>
+                </strong>
+            </div>
+            <div>
+                <div class="small text-muted">Technische Administration</div>
+                <strong>
+                    <?php
+                    if ($procurement->technicalOwnerType === 'position' && isset($positionMap[(int) $procurement->technicalOwnerValue])) {
+                        echo e('Stelle: ' . $positionMap[(int) $procurement->technicalOwnerValue]);
+                    } elseif ($procurement->technicalOwnerType === 'role' && !empty($procurement->technicalOwnerValue)) {
+                        echo e('Rolle: ' . ($roleMap[$procurement->technicalOwnerValue] ?? $procurement->technicalOwnerValue));
+                    } else {
+                        echo e($procurement->technicalOwnerName ?? 'Nicht zugewiesen');
+                    }
+                    ?>
+                </strong>
             </div>
             <div>
                 <div class="small text-muted">Nutzeranzahl &amp; Kostenstelle</div>
@@ -319,13 +357,10 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 <?php endif; ?>
 
 <!-- Zentraler Hersteller-Dokumentenpool (TOMs, AVV, Angebote, Zertifikate) -->
-<div class="card mb-4">
+<div class="card mb-4" style="margin-bottom:1.5rem;">
     <div class="card-header flex-between">
         <div>
             <h2 class="h4 mb-0">Zentraler Hersteller-Dokumentenpool (TOMs, AVV, Zertifikate, Angebote)</h2>
-            <small class="text-muted">
-                Hochgeladene Dokumente werden lokal indexiert (SHA-256) und stehen allen nachfolgenden Fachbereichs-Prüfern (z. B. ISB für TOM-Prüfung, DSB für AVV-Prüfung) zur KI-gestützten Checklisten-Vorbefüllung zur Verfügung.
-            </small>
         </div>
     </div>
     <div class="card-body">
@@ -337,7 +372,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <th>Dokumentkategorie</th>
                             <th>Dateiname</th>
                             <th>KI-Textextraktion</th>
-                            <th>SHA-256 Prüfsumme</th>
                             <th>Hochgeladen von</th>
                             <th class="text-right">Download</th>
                         </tr>
@@ -350,7 +384,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                         <?= e($att->documentCategory->label()) ?>
                                     </span>
                                 </td>
-                                <td class="font-weight-bold"><?= e($att->originalFilename) ?></td>
+                                <td class="font-weight-bold" title="SHA-256: <?= e($att->sha256Hash) ?>"><?= e($att->originalFilename) ?></td>
                                 <td>
                                     <?php if ($att->hasExtractedText()): ?>
                                         <span class="badge badge-success">✓ Für KI-Gate-Analyse bereit</span>
@@ -358,7 +392,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                         <span class="badge badge-secondary">Binärdatei</span>
                                     <?php endif; ?>
                                 </td>
-                                <td><code class="small"><?= e(substr($att->sha256Hash, 0, 16)) ?>…</code></td>
                                 <td class="small text-muted"><?= e($att->uploadedByName ?? ('User #' . $att->uploadedByUserId)) ?></td>
                                 <td class="text-right">
                                     <a href="/app-procurement/<?= e((string) $procurement->id) ?>/attachments/<?= e((string) $att->id) ?>/download" class="btn btn-outline btn-sm">
@@ -391,7 +424,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 <input type="file" id="up_doc_file" name="document" class="form-control form-control-sm" required>
             </div>
             <button type="submit" class="btn btn-secondary btn-sm">
-                + Unterlage hochladen &amp; für KI-Prüfung indexieren
+                + Dokument hochladen
             </button>
         </form>
     </div>
@@ -439,33 +472,91 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 <?php endif; ?>
 
 <!-- Phasen (Stages) & Fachbereichs-Prüf-Gates -->
-<h2 class="h4 mb-3">Prozess-Phasen &amp; Fachbereichs-Prüf-Gates</h2>
+<h2 class="h4 mb-3" style="margin-bottom:1rem;">Prozess-Phasen &amp; Fachbereichs-Prüf-Gates</h2>
 <?php foreach ($gatesByStage as $stageKey => $stageGates): ?>
     <?php
     $parts = explode('|', $stageKey, 2);
     $stageTitle = $parts[1] ?? $stageKey;
 
+    $totalStageGates = count($stageGates);
+    $satisfiedGatesCount = 0;
     $stageHasActive = false;
+    $stageHasRejected = false;
+
     foreach ($stageGates as $sg) {
+        if ($sg->status->isSatisfied()) {
+            $satisfiedGatesCount++;
+        }
         if ($sg->isActionable()) {
             $stageHasActive = true;
-            break;
+        }
+        if ($sg->status === \App\Enums\ProcurementGateStatus::REJECTED) {
+            $stageHasRejected = true;
         }
     }
-    $isStageOpen = $stageHasActive || $procurement->status->isTerminal();
+
+    $isStageCompleted = ($totalStageGates > 0 && $satisfiedGatesCount === $totalStageGates);
+    $isStageOpen = $stageHasActive || $procurement->status->isTerminal() || (!$isStageCompleted && $stageHasRejected);
+
+    if ($isStageCompleted) {
+        $stageBorderLeft = 'border-left: 4px solid var(--success, #10b981) !important;';
+        $stageBadgeClass = 'badge-success';
+        $stageBadgeText  = '✓ Abgeschlossen (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+    } elseif ($stageHasRejected) {
+        $stageBorderLeft = 'border-left: 4px solid var(--danger, #ef4444) !important;';
+        $stageBadgeClass = 'badge-danger';
+        $stageBadgeText  = '✕ Abgelehnt (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+    } elseif ($stageHasActive) {
+        $stageBorderLeft = 'border-left: 4px solid var(--primary, #2563eb) !important;';
+        $stageBadgeClass = 'badge-info';
+        $stageBadgeText  = '▶ In Bearbeitung (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+    } else {
+        $stageBorderLeft = 'border-left: 4px solid var(--border-color, #cbd5e1) !important;';
+        $stageBadgeClass = 'badge-secondary';
+        $stageBadgeText  = '⏳ Wartend (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+    }
     ?>
-    <details class="card mb-4" <?= $isStageOpen ? 'open' : '' ?> style="border:1px solid var(--border-color,#cbd5e1);">
+    <details class="card mb-4" <?= $isStageOpen ? 'open' : '' ?> style="border:1px solid var(--border-color,#cbd5e1);<?= $stageBorderLeft ?>margin-bottom:1.5rem;">
         <summary class="card-header flex-between" style="cursor:pointer;list-style:none;user-select:none;">
             <h3 class="h5 mb-0 d-flex align-items-center gap-2">
                 <span class="text-muted" style="font-size:0.85rem;">▼</span>
                 <?= e($stageTitle) ?>
-                <span class="badge badge-secondary ml-2 font-weight-normal"><?= count($stageGates) ?> Gates</span>
             </h3>
-            <span class="small text-muted">Klicken zum Ein-/Ausklappen</span>
+            <div>
+                <span class="badge <?= e($stageBadgeClass) ?> font-weight-normal"><?= e($stageBadgeText) ?></span>
+            </div>
         </summary>
         <div class="card-body">
             <?php foreach ($stageGates as $gate): ?>
-                <div class="card mb-3" id="gate-card-<?= e((string) $gate->id) ?>" style="border:1px solid var(--border-color,#cbd5e1);padding:1rem;">
+                <?php
+                $isRequesterForGate = $procurement->requesterUserId === ($currentUserId ?? 0);
+                $isAssignedToGate = false;
+                if (!empty($canDecideGates)) {
+                    $isAssignedToGate = true;
+                } elseif ($gate->assigneeType === 'user' && (int) $gate->assigneeValue === ($currentUserId ?? 0)) {
+                    $isAssignedToGate = true;
+                } elseif ($gate->assigneeType === 'requester' && ((int) $gate->assigneeValue === ($currentUserId ?? 0) || $isRequesterForGate)) {
+                    $isAssignedToGate = true;
+                } elseif ($gate->assigneeType === 'role' && ($gate->assigneeValue === ($roleSlug ?? '') || ($roleSlug ?? '') === 'admin')) {
+                    $isAssignedToGate = true;
+                } elseif ($gate->assigneeType === 'service_center' && in_array((int) $gate->assigneeValue, $userServiceCenterIds ?? [], true)) {
+                    $isAssignedToGate = true;
+                } elseif ($gate->assigneeType === 'position' && in_array((int) $gate->assigneeValue, $userPositionIds ?? [], true)) {
+                    $isAssignedToGate = true;
+                }
+
+                $canDecideThisGate  = $isAssignedToGate;
+                $canVoteThisGate    = $isAssignedToGate;
+                $canReassignThisGate = $isAssignedToGate || !empty($canAssignAnyGate);
+
+                $gateBorderLeft = match ($gate->status) {
+                    \App\Enums\ProcurementGateStatus::APPROVED, \App\Enums\ProcurementGateStatus::APPROVED_WITH_CONDITIONS => 'border-left: 4px solid var(--success, #10b981) !important;',
+                    \App\Enums\ProcurementGateStatus::PENDING, \App\Enums\ProcurementGateStatus::IN_PROGRESS, \App\Enums\ProcurementGateStatus::CLARIFICATION_REQUESTED => 'border-left: 4px solid var(--primary, #2563eb) !important;',
+                    \App\Enums\ProcurementGateStatus::REJECTED => 'border-left: 4px solid var(--danger, #ef4444) !important;',
+                    default => 'border-left: 4px solid var(--border-color, #cbd5e1) !important;',
+                };
+                ?>
+                <div class="card mb-3" id="gate-card-<?= e((string) $gate->id) ?>" style="border:1px solid var(--border-color,#cbd5e1);<?= $gateBorderLeft ?>margin-bottom:1rem;padding:1rem;">
                     <div class="flex-between mb-2">
                         <div>
                             <h4 class="h5 mb-1">
@@ -493,6 +584,11 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             </h4>
                             <div class="small text-muted">
                                 Zuständig: <strong><?= e($resolveAssigneeLabel($gate)) ?></strong>
+                                <?php if ($canReassignThisGate && !$gate->status->isTerminal() && !$procurement->status->isTerminal()): ?>
+                                    <button type="button" class="btn btn-outline btn-xs ml-2" onclick="openReassignModal(<?= (int) $gate->id ?>, '<?= e(addslashes($gate->gateTitle)) ?>', '<?= e($gate->assigneeType) ?>', '<?= e($gate->assigneeValue) ?>')">
+                                        🔄 Zuweisen / Delegieren
+                                    </button>
+                                <?php endif; ?>
                                 <?php if ($gate->dependsOnGateKeys !== []): ?>
                                     <?php
                                     $depLabels = [];
@@ -505,7 +601,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             </div>
                         </div>
                         <div class="d-flex gap-2">
-                            <?php if ($canDecideGates && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
+                            <?php if ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
                                 <button type="button"
                                         class="btn btn-secondary btn-sm btn-ai-gate-prefill"
                                         data-proc-id="<?= e((string) $procurement->id) ?>"
@@ -541,11 +637,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         <p class="text-muted small mb-0">
                             <em>Dieses Prüf-Gate wurde aufgrund der Antragsdaten automatisch als „Nicht erforderlich“ übersprungen.</em>
                         </p>
-                    <?php
-                    $isRequesterForGate = $procurement->requesterUserId === ($currentUserId ?? 0);
-                    $canDecideThisGate  = $canDecideGates || ($gate->assigneeType === 'requester' && $isRequesterForGate);
-                    $canVoteThisGate    = !empty($canVote) || ($gate->assigneeType === 'requester' && $isRequesterForGate);
-                    ?>
                     <?php elseif ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
                         <!-- Interaktives Prüf- & Freigabeformular für das aktive Fachbereichs-Gate -->
                         <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/decide" class="mt-2">
@@ -664,42 +755,44 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         }
                         $isRequester = $procurement->requesterUserId === ($currentUserId ?? 0);
                         ?>
-                        <?php if ($isRequester && $gate->assigneeType !== 'requester'): ?>
-                            <div class="small text-muted mt-2 p-1" style="background:#f8fafc;">
-                                <em>ℹ️ Selbstfreigabe-Sperre: Als Antragsteller unterliegen Sie dem Vier-Augen-Prinzip (keine Freigabestimme zulässig).</em>
-                            </div>
-                        <?php elseif (!$userHasVoted && !empty($canVoteThisGate)): ?>
-                            <details class="mt-2" style="background:#f0fdf4;border:1px solid #86efac;border-radius:4px;padding:0.4rem 0.6rem;">
-                                <summary class="small font-weight-bold" style="color:#166534;cursor:pointer;">
-                                    🗳️ Eigene Stimme für Quorum abgeben (Vier-Augen-Prinzip)
-                                </summary>
-                                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/vote" class="mt-2">
-                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                    <div class="grid-two-col mb-2">
-                                        <div>
-                                            <label class="small font-weight-bold">Ihr Votum:</label>
-                                            <select name="vote" class="form-control form-control-sm">
-                                                <option value="approved">Freigabe (Approved)</option>
-                                                <option value="approved_with_conditions">Freigabe unter Auflagen</option>
-                                                <option value="rejected">Ablehnung (Veto)</option>
-                                            </select>
+                        <?php if ($gate->requiredApprovalsCount > 1): ?>
+                            <?php if ($isRequester && $gate->assigneeType !== 'requester'): ?>
+                                <div class="small text-muted mt-2 p-1" style="background:#f8fafc;">
+                                    <em>ℹ️ Selbstfreigabe-Sperre: Als Antragsteller unterliegen Sie dem Vier-Augen-Prinzip (keine Freigabestimme zulässig).</em>
+                                </div>
+                            <?php elseif (!$userHasVoted && !empty($canVoteThisGate)): ?>
+                                <details class="mt-2" style="background:#f0fdf4;border:1px solid #86efac;border-radius:4px;padding:0.4rem 0.6rem;">
+                                    <summary class="small font-weight-bold" style="color:#166534;cursor:pointer;">
+                                        🗳️ Eigene Stimme für Quorum abgeben (Vier-Augen-Prinzip)
+                                    </summary>
+                                    <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/vote" class="mt-2">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <div class="grid-two-col mb-2">
+                                            <div>
+                                                <label class="small font-weight-bold">Ihr Votum:</label>
+                                                <select name="vote" class="form-control form-control-sm">
+                                                    <option value="approved">Freigabe (Approved)</option>
+                                                    <option value="approved_with_conditions">Freigabe unter Auflagen</option>
+                                                    <option value="rejected">Ablehnung (Veto)</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="small text-muted">Vertretung (Optional User-ID):</label>
+                                                <input type="number" name="on_behalf_of_user_id" class="form-control form-control-sm" placeholder="i. V. für Kollege">
+                                            </div>
                                         </div>
-                                        <div>
-                                            <label class="small text-muted">Vertretung (Optional User-ID):</label>
-                                            <input type="number" name="on_behalf_of_user_id" class="form-control form-control-sm" placeholder="i. V. für Kollege">
+                                        <div class="form-group mb-2">
+                                            <label class="small font-weight-bold">Auflagen (nur bei Freigabe unter Auflagen):</label>
+                                            <input type="text" name="conditions_text" class="form-control form-control-sm" placeholder="z. B. SAML 2.0 Zwang">
                                         </div>
-                                    </div>
-                                    <div class="form-group mb-2">
-                                        <label class="small font-weight-bold">Auflagen (nur bei Freigabe unter Auflagen):</label>
-                                        <input type="text" name="conditions_text" class="form-control form-control-sm" placeholder="z. B. SAML 2.0 Zwang">
-                                    </div>
-                                    <div class="form-group mb-2">
-                                        <label class="small text-muted">Begründung / Prüfhinweis:</label>
-                                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Bemerkung zur Stimmabgabe">
-                                    </div>
-                                    <button type="submit" class="btn btn-success btn-sm">Stimme verbindlich erfassen</button>
-                                </form>
-                            </details>
+                                        <div class="form-group mb-2">
+                                            <label class="small text-muted">Begründung / Prüfhinweis:</label>
+                                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="Bemerkung zur Stimmabgabe">
+                                        </div>
+                                        <button type="submit" class="btn btn-success btn-sm">Stimme verbindlich erfassen</button>
+                                    </form>
+                                </details>
+                            <?php endif; ?>
                         <?php endif; ?>
 
                         <?php if (!empty($canClarify)): ?>
@@ -718,7 +811,12 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             </details>
                         <?php endif; ?>
                     <?php else: ?>
-                        <!-- Schreibgeschützte Anzeige abgeschlossener oder wartender Gates -->
+                        <!-- Schreibgeschützte Anzeige: Formularwerte, Auflagen, Entscheidungshistorie -->
+                        <?php if ($gate->status === \App\Enums\ProcurementGateStatus::LOCKED): ?>
+                            <div class="small text-muted mt-2">
+                                <em>⏳ Wird nach Freigabe der vorgeschalteten Gates aktiviert.</em>
+                            </div>
+                        <?php endif; ?>
                         <?php if ($gate->formData !== []): ?>
                             <div class="mt-2">
                                 <?php foreach ($gate->formSchema as $field): ?>
@@ -921,11 +1019,15 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 <?php endif; ?>
 
 <!-- Fachfragebogen (Intake-Daten) & Rückfragen/Kommentare -->
-<div class="grid-two-col mb-5">
-    <div class="card">
-        <div class="card-header">
-            <h3 class="h5 mb-0">Angaben aus dem Erstantrag (Intake-Fragebogen)</h3>
-        </div>
+<div class="grid-two-col mb-5" style="align-items:start;margin-bottom:2rem;">
+    <details class="card mb-4" style="border:1px solid var(--border-color,#cbd5e1);margin-bottom:1.5rem;">
+        <summary class="card-header flex-between" style="cursor:pointer;list-style:none;user-select:none;">
+            <h3 class="h5 mb-0 d-flex align-items-center gap-2">
+                <span class="text-muted" style="font-size:0.85rem;">▼</span>
+                Angaben aus dem Erstantrag (Intake-Fragebogen)
+            </h3>
+            <span class="badge badge-secondary font-weight-normal"><?= count($procurement->intakeData) ?> Felder</span>
+        </summary>
         <div class="card-body">
             <?php if ($procurement->intakeData === []): ?>
                 <p class="text-muted mb-0">Keine zusätzlichen Intake-Felder erfasst.</p>
@@ -951,9 +1053,9 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
-    </div>
+    </details>
 
-    <div class="card">
+    <div class="card mb-4" style="margin-bottom:1.5rem;">
         <div class="card-header">
             <h3 class="h5 mb-0">Rückfragen, Stellungnahmen &amp; Verfahrenskommunikation</h3>
         </div>
@@ -1073,6 +1175,78 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 </div>
 
+<!-- Modal: Prüf-Gate zuweisen / delegieren -->
+<div id="modal-reassign-gate" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;z-index:9999;">
+    <div style="background:#fff;border-radius:8px;max-width:550px;width:90%;padding:1.5rem;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <div class="flex-between mb-3">
+            <h3 class="h5 mb-0" id="reassign-modal-title">🔄 Zuständigkeit übertragen / delegieren</h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeReassignModal()">&times;</button>
+        </div>
+        <form id="reassign-gate-form" method="post" action="">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            
+            <div class="grid-two-col mb-3">
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold">Zuständigkeitstyp</label>
+                    <select name="assignee_type" id="reassign_assignee_type" class="form-control form-control-sm">
+                        <option value="role">Rolle</option>
+                        <option value="service_center">Service-Center</option>
+                        <?php if ($positions !== []): ?>
+                            <option value="position">Organisatorische Stelle (IRM)</option>
+                        <?php endif; ?>
+                        <option value="user">Fester Benutzer</option>
+                        <option value="requester">Antragsteller</option>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="small font-weight-bold">Zuständige Einheit / Rolle / Person</label>
+                    <input type="hidden" name="assignee_value" id="reassign_assignee_value" value="">
+
+                    <select id="reassign_val_role" class="form-control form-control-sm reassign-val-picker">
+                        <?php foreach (\App\Enums\UserRole::cases() as $ur): ?>
+                            <option value="<?= e($ur->value) ?>">
+                                Rolle: <?= e($ur->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <select id="reassign_val_service_center" class="form-control form-control-sm reassign-val-picker" style="display:none;">
+                        <?php foreach ($serviceCenters as $sc): ?>
+                            <option value="<?= e((string) $sc->id) ?>">Service-Center: <?= e($sc->name) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <?php if ($positions !== []): ?>
+                        <select id="reassign_val_position" class="form-control form-control-sm reassign-val-picker" style="display:none;">
+                            <?php foreach ($positions as $pos): ?>
+                                <option value="<?= e((string) $pos->id) ?>">Stelle: <?= e($positionMap[(int) $pos->id] ?? $pos->name) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+
+                    <select id="reassign_val_user" class="form-control form-control-sm reassign-val-picker" style="display:none;">
+                        <?php foreach ($users as $u): ?>
+                            <option value="<?= e((string) $u->id) ?>">Benutzer: <?= e($u->fullName()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+
+                    <input type="text" id="reassign_val_requester" class="form-control form-control-sm reassign-val-picker" style="display:none;background:#f1f5f9;color:#475569;" value="Antragsteller (<?= e($userMap[$procurement->requesterUserId] ?? ('#' . $procurement->requesterUserId)) ?>)" readonly>
+                </div>
+            </div>
+
+            <div class="form-group mb-3">
+                <label class="small font-weight-bold">Begründung für die Übertragung / Delegation</label>
+                <textarea name="reason" class="form-control form-control-sm" rows="3" placeholder="z. B. Fachliche Vertretung / Zuständigkeit liegt bei Fachstelle X..."></textarea>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline btn-sm" onclick="closeReassignModal()">Abbrechen</button>
+                <button type="submit" class="btn btn-primary btn-sm">Zuständigkeit verbindlich übertragen</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
 (function () {
     document.querySelectorAll('.btn-ai-gate-prefill').forEach(function (btn) {
@@ -1170,5 +1344,60 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         });
         syncAdhocVal();
     }
+
+    var reassignTypeSel = document.getElementById('reassign_assignee_type');
+    var reassignHiddenVal = document.getElementById('reassign_assignee_value');
+
+    function syncReassignVal(preferredVal) {
+        if (!reassignTypeSel || !reassignHiddenVal) return;
+        var t = reassignTypeSel.value;
+        ['role', 'service_center', 'position', 'user', 'requester'].forEach(function (typeKey) {
+            var el = document.getElementById('reassign_val_' + typeKey);
+            if (el) {
+                if (typeKey === t) {
+                    el.style.display = 'block';
+                    if (preferredVal !== undefined && preferredVal !== null && preferredVal !== '') {
+                        el.value = preferredVal;
+                    }
+                    reassignHiddenVal.value = (t === 'requester') ? '<?= (int) $procurement->requesterUserId ?>' : el.value;
+                } else {
+                    el.style.display = 'none';
+                }
+            }
+        });
+    }
+
+    if (reassignTypeSel && reassignHiddenVal) {
+        reassignTypeSel.addEventListener('change', function () {
+            syncReassignVal();
+        });
+        document.querySelectorAll('.reassign-val-picker').forEach(function (el) {
+            el.addEventListener('change', function () {
+                reassignHiddenVal.value = this.value;
+            });
+        });
+    }
+
+    window.openReassignModal = function (gateId, gateTitle, currentType, currentValue) {
+        var form = document.getElementById('reassign-gate-form');
+        if (form) {
+            form.action = '/app-procurement/<?= (int) $procurement->id ?>/gates/' + gateId + '/reassign';
+        }
+        var titleEl = document.getElementById('reassign-modal-title');
+        if (titleEl) {
+            titleEl.textContent = '🔄 Zuständigkeit übertragen: ' + gateTitle;
+        }
+        if (reassignTypeSel) {
+            reassignTypeSel.value = currentType || 'role';
+        }
+        syncReassignVal(currentValue);
+        var modal = document.getElementById('modal-reassign-gate');
+        if (modal) modal.style.display = 'flex';
+    };
+
+    window.closeReassignModal = function () {
+        var modal = document.getElementById('modal-reassign-gate');
+        if (modal) modal.style.display = 'none';
+    };
 })();
 </script>

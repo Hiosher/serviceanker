@@ -49,5 +49,13 @@ enum ProcurementGateStatus: string
             default => false,
         };
     }
+
+    public function isTerminal(): bool
+    {
+        return match ($this) {
+            self::APPROVED, self::APPROVED_WITH_CONDITIONS, self::REJECTED, self::SKIPPED_BY_CONDITION => true,
+            default => false,
+        };
+    }
 }
 

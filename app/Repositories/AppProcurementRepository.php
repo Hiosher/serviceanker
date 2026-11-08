@@ -17,6 +17,8 @@ class AppProcurementRepository
 {
     private DateTimeZone $utc;
     private static bool $enterpriseSchemaEnsured = false;
+    /** @var array<int, string> */
+    private array $positionLabelCache = [];
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -48,12 +50,14 @@ class AppProcurementRepository
                        sc.name AS service_center_name,
                        u_req.first_name AS req_fn, u_req.last_name AS req_ln,
                        u_bo.first_name AS bo_fn, u_bo.last_name AS bo_ln,
+                       u_fa.first_name AS fa_fn, u_fa.last_name AS fa_ln,
                        u_to.first_name AS to_fn, u_to.last_name AS to_ln
                 FROM app_procurement_requests r
                 LEFT JOIN app_procurement_blueprints bp ON bp.id = r.blueprint_id
                 LEFT JOIN service_centers sc ON sc.id = r.service_center_id
                 LEFT JOIN users u_req ON u_req.id = r.requester_user_id
                 LEFT JOIN users u_bo ON u_bo.id = r.business_owner_user_id
+                LEFT JOIN users u_fa ON u_fa.id = r.functional_admin_user_id
                 LEFT JOIN users u_to ON u_to.id = r.technical_owner_user_id
                 WHERE 1=1";
         $params = [];
@@ -94,13 +98,15 @@ class AppProcurementRepository
                   AND g.status IN ('pending', 'in_progress', 'clarification_requested')
                   AND (
                       (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
-                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_user_id OR r.requester_user_id = :pa_user_id))
+                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_req_val OR r.requester_user_id = :pa_req_uid))
                       OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
                       {$scClause}
                       {$posClause}
                   )
             )";
             $params[':pa_user_id'] = (string) $uId;
+            $params[':pa_req_val'] = (string) $uId;
+            $params[':pa_req_uid'] = $uId;
             $params[':pa_role'] = $rSlug;
             $params[':pa_is_admin'] = $isAdmin;
         }
@@ -146,7 +152,7 @@ class AppProcurementRepository
                   AND g.status IN ('pending', 'in_progress', 'clarification_requested')
                   AND (
                       (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
-                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_user_id OR r.requester_user_id = :pa_user_id))
+                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_req_val OR r.requester_user_id = :pa_req_uid))
                       OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
                       {$scClause}
                       {$posClause}
@@ -155,6 +161,8 @@ class AppProcurementRepository
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
             ':pa_user_id'  => (string) $uId,
+            ':pa_req_val'  => (string) $uId,
+            ':pa_req_uid'  => $uId,
             ':pa_role'     => $rSlug,
             ':pa_is_admin' => $isAdmin,
         ]);
@@ -169,12 +177,14 @@ class AppProcurementRepository
                     sc.name AS service_center_name,
                     u_req.first_name AS req_fn, u_req.last_name AS req_ln,
                     u_bo.first_name AS bo_fn, u_bo.last_name AS bo_ln,
+                    u_fa.first_name AS fa_fn, u_fa.last_name AS fa_ln,
                     u_to.first_name AS to_fn, u_to.last_name AS to_ln
              FROM app_procurement_requests r
              LEFT JOIN app_procurement_blueprints bp ON bp.id = r.blueprint_id
              LEFT JOIN service_centers sc ON sc.id = r.service_center_id
              LEFT JOIN users u_req ON u_req.id = r.requester_user_id
              LEFT JOIN users u_bo ON u_bo.id = r.business_owner_user_id
+             LEFT JOIN users u_fa ON u_fa.id = r.functional_admin_user_id
              LEFT JOIN users u_to ON u_to.id = r.technical_owner_user_id
              WHERE r.id = :id LIMIT 1'
         );
@@ -192,12 +202,14 @@ class AppProcurementRepository
                     sc.name AS service_center_name,
                     u_req.first_name AS req_fn, u_req.last_name AS req_ln,
                     u_bo.first_name AS bo_fn, u_bo.last_name AS bo_ln,
+                    u_fa.first_name AS fa_fn, u_fa.last_name AS fa_ln,
                     u_to.first_name AS to_fn, u_to.last_name AS to_ln
              FROM app_procurement_requests r
              LEFT JOIN app_procurement_blueprints bp ON bp.id = r.blueprint_id
              LEFT JOIN service_centers sc ON sc.id = r.service_center_id
              LEFT JOIN users u_req ON u_req.id = r.requester_user_id
              LEFT JOIN users u_bo ON u_bo.id = r.business_owner_user_id
+             LEFT JOIN users u_fa ON u_fa.id = r.functional_admin_user_id
              LEFT JOIN users u_to ON u_to.id = r.technical_owner_user_id
              WHERE r.request_number = :num LIMIT 1'
         );
@@ -224,14 +236,14 @@ class AppProcurementRepository
         $sql = 'INSERT INTO app_procurement_requests
                 (request_number, blueprint_id, title, application_name, vendor_name, target_version, deployment_model, target_ci_type,
                  status, current_stage_key, requester_user_id, business_owner_user_id, technical_owner_user_id,
-                 business_owner_type, business_owner_value, technical_owner_type, technical_owner_value,
+                 business_owner_type, business_owner_value, functional_admin_user_id, functional_admin_type, functional_admin_value, technical_owner_type, technical_owner_value,
                  service_center_id, cost_center, estimated_users_count, estimated_one_time_cost, estimated_annual_cost,
                  currency, intake_data_json, blueprint_snapshot_json, completion_recipients_json, sla_profile_id,
                  submitted_at, created_at, updated_at)
              VALUES
                 (:request_number, :blueprint_id, :title, :application_name, :vendor_name, :target_version, :deployment_model, :target_ci_type,
                  :status, :current_stage_key, :requester_user_id, :business_owner_user_id, :technical_owner_user_id,
-                 :business_owner_type, :business_owner_value, :technical_owner_type, :technical_owner_value,
+                 :business_owner_type, :business_owner_value, :functional_admin_user_id, :functional_admin_type, :functional_admin_value, :technical_owner_type, :technical_owner_value,
                  :service_center_id, :cost_center, :estimated_users_count, :estimated_one_time_cost, :estimated_annual_cost,
                  :currency, :intake_data_json, :blueprint_snapshot_json, :completion_recipients_json, :sla_profile_id,
                  :submitted_at, :created_at, :updated_at)';
@@ -266,6 +278,9 @@ class AppProcurementRepository
                     business_owner_user_id = :business_owner_user_id,
                     business_owner_type = :business_owner_type,
                     business_owner_value = :business_owner_value,
+                    functional_admin_user_id = :functional_admin_user_id,
+                    functional_admin_type = :functional_admin_type,
+                    functional_admin_value = :functional_admin_value,
                     technical_owner_user_id = :technical_owner_user_id,
                     technical_owner_type = :technical_owner_type,
                     technical_owner_value = :technical_owner_value,
@@ -315,6 +330,9 @@ class AppProcurementRepository
             $statements = [
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "business_owner_type" VARCHAR(32) NOT NULL DEFAULT \'role\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "business_owner_value" VARCHAR(150) NOT NULL DEFAULT \'\'',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "functional_admin_user_id" INTEGER NULL',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "functional_admin_type" VARCHAR(32) NOT NULL DEFAULT \'role\'',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "functional_admin_value" VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "technical_owner_type" VARCHAR(32) NOT NULL DEFAULT \'role\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "technical_owner_value" VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "target_ci_type" VARCHAR(50) NOT NULL DEFAULT \'software\'',
@@ -365,6 +383,9 @@ class AppProcurementRepository
             $statements = [
                 "IF COL_LENGTH('app_procurement_requests', 'business_owner_type') IS NULL ALTER TABLE app_procurement_requests ADD business_owner_type NVARCHAR(32) NOT NULL DEFAULT 'role'",
                 "IF COL_LENGTH('app_procurement_requests', 'business_owner_value') IS NULL ALTER TABLE app_procurement_requests ADD business_owner_value NVARCHAR(150) NOT NULL DEFAULT ''",
+                "IF COL_LENGTH('app_procurement_requests', 'functional_admin_user_id') IS NULL ALTER TABLE app_procurement_requests ADD functional_admin_user_id INT NULL",
+                "IF COL_LENGTH('app_procurement_requests', 'functional_admin_type') IS NULL ALTER TABLE app_procurement_requests ADD functional_admin_type NVARCHAR(32) NOT NULL DEFAULT 'role'",
+                "IF COL_LENGTH('app_procurement_requests', 'functional_admin_value') IS NULL ALTER TABLE app_procurement_requests ADD functional_admin_value NVARCHAR(150) NOT NULL DEFAULT ''",
                 "IF COL_LENGTH('app_procurement_requests', 'technical_owner_type') IS NULL ALTER TABLE app_procurement_requests ADD technical_owner_type NVARCHAR(32) NOT NULL DEFAULT 'role'",
                 "IF COL_LENGTH('app_procurement_requests', 'technical_owner_value') IS NULL ALTER TABLE app_procurement_requests ADD technical_owner_value NVARCHAR(150) NOT NULL DEFAULT ''",
                 "IF COL_LENGTH('app_procurement_requests', 'target_ci_type') IS NULL ALTER TABLE app_procurement_requests ADD target_ci_type NVARCHAR(50) NOT NULL DEFAULT 'software'",
@@ -386,6 +407,9 @@ class AppProcurementRepository
             $statements = [
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `business_owner_type` VARCHAR(32) NOT NULL DEFAULT \'role\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `business_owner_value` VARCHAR(150) NOT NULL DEFAULT \'\'',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `functional_admin_user_id` INT UNSIGNED NULL',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `functional_admin_type` VARCHAR(32) NOT NULL DEFAULT \'role\'',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `functional_admin_value` VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `technical_owner_type` VARCHAR(32) NOT NULL DEFAULT \'role\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `technical_owner_value` VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `target_ci_type` VARCHAR(50) NOT NULL DEFAULT \'software\'',
@@ -752,6 +776,43 @@ class AppProcurementRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    private function resolvePositionLabel(string $posVal): string
+    {
+        $id = (int) $posVal;
+        if ($id <= 0) {
+            return 'Stelle #' . $posVal;
+        }
+
+        if (isset($this->positionLabelCache[$id])) {
+            return $this->positionLabelCache[$id];
+        }
+
+        try {
+            $stmt = $this->pdo->prepare('SELECT name, code, department FROM org_positions WHERE id = :id LIMIT 1');
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (is_array($row) && !empty($row['name'])) {
+                $code = trim((string) ($row['code'] ?? ''));
+                $dept = trim((string) ($row['department'] ?? ''));
+                $suffix = '';
+                if ($code !== '') {
+                    $suffix = ' (' . $code . ($dept !== '' ? ' – ' . $dept : '') . ')';
+                } elseif ($dept !== '') {
+                    $suffix = ' (' . $dept . ')';
+                }
+                $label = 'Stelle: ' . $row['name'] . $suffix;
+                $this->positionLabelCache[$id] = $label;
+                return $label;
+            }
+        } catch (\Throwable) {
+            // Bei nicht migrierter Tabelle oder DB-Fehler
+        }
+
+        $fallback = 'Stelle #' . $posVal;
+        $this->positionLabelCache[$id] = $fallback;
+        return $fallback;
+    }
+
     /**
      * @param array<string, mixed> $row
      */
@@ -763,17 +824,23 @@ class AppProcurementRepository
 
         $reqName = trim(((string) ($row['req_fn'] ?? '')) . ' ' . ((string) ($row['req_ln'] ?? '')));
         $boName  = trim(((string) ($row['bo_fn'] ?? '')) . ' ' . ((string) ($row['bo_ln'] ?? '')));
+        $faName  = trim(((string) ($row['fa_fn'] ?? '')) . ' ' . ((string) ($row['fa_ln'] ?? '')));
         $toName  = trim(((string) ($row['to_fn'] ?? '')) . ' ' . ((string) ($row['to_ln'] ?? '')));
 
         if ($boName === '' && !empty($row['business_owner_value'])) {
             $boType = (string) ($row['business_owner_type'] ?? 'role');
             $boVal  = (string) $row['business_owner_value'];
-            $boName = $boType === 'position' ? 'Stelle #' . $boVal : ($boType === 'role' ? 'Rolle: ' . $boVal : $boVal);
+            $boName = $boType === 'position' ? $this->resolvePositionLabel($boVal) : ($boType === 'role' ? 'Rolle: ' . $boVal : $boVal);
+        }
+        if ($faName === '' && !empty($row['functional_admin_value'])) {
+            $faType = (string) ($row['functional_admin_type'] ?? 'role');
+            $faVal  = (string) $row['functional_admin_value'];
+            $faName = $faType === 'position' ? $this->resolvePositionLabel($faVal) : ($faType === 'role' ? 'Rolle: ' . $faVal : $faVal);
         }
         if ($toName === '' && !empty($row['technical_owner_value'])) {
             $toType = (string) ($row['technical_owner_type'] ?? 'role');
             $toVal  = (string) $row['technical_owner_value'];
-            $toName = $toType === 'position' ? 'Stelle #' . $toVal : ($toType === 'role' ? 'Rolle: ' . $toVal : $toVal);
+            $toName = $toType === 'position' ? $this->resolvePositionLabel($toVal) : ($toType === 'role' ? 'Rolle: ' . $toVal : $toVal);
         }
 
         return new AppProcurementRequest(
@@ -816,12 +883,16 @@ class AppProcurementRepository
             totalSlaPauseMinutes:  (int) ($row['total_sla_pause_minutes'] ?? 0),
             businessOwnerType:     (string) ($row['business_owner_type'] ?? 'role'),
             businessOwnerValue:    (string) ($row['business_owner_value'] ?? ''),
+            functionalAdminUserId: isset($row['functional_admin_user_id']) ? (int) $row['functional_admin_user_id'] : null,
+            functionalAdminType:   (string) ($row['functional_admin_type'] ?? 'role'),
+            functionalAdminValue:  (string) ($row['functional_admin_value'] ?? ''),
             technicalOwnerType:    (string) ($row['technical_owner_type'] ?? 'role'),
             technicalOwnerValue:   (string) ($row['technical_owner_value'] ?? ''),
             targetCiType:          (string) ($row['target_ci_type'] ?? (((string) ($row['deployment_model'] ?? '')) === 'saas' ? 'cloud_service' : 'software')),
             blueprintName:         isset($row['blueprint_name']) ? (string) $row['blueprint_name'] : null,
             requesterName:         $reqName !== '' ? $reqName : null,
             businessOwnerName:     $boName !== '' ? $boName : null,
+            functionalAdminName:   $faName !== '' ? $faName : null,
             technicalOwnerName:    $toName !== '' ? $toName : null,
             serviceCenterName:     isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
         );

@@ -68,8 +68,39 @@ class AppProcurementPdfService
         $this->drawKeyValueRow('Anwendung / Lösung:', $request->applicationName, 'Hersteller / Anbieter:', $request->vendorName);
         $this->drawKeyValueRow('Ziel-Version / Edition:', $request->targetVersion ?? 'Standard / Aktuell', 'Betriebsmodell:', $request->deploymentModel->label());
         $this->drawKeyValueRow('Prozess-Blueprint:', $request->blueprintName ?? 'Standard', 'Service-Center:', $request->serviceCenterName ?? 'Zentrale IT');
-        $this->drawKeyValueRow('Antragsteller:', $request->requesterName ?? ('User #' . $request->requesterUserId), 'Fachverantwortlicher:', $request->businessOwnerName ?? '–');
-        $this->drawKeyValueRow('Techn. Verantwortlicher:', $request->technicalOwnerName ?? '–', 'Kostenstelle:', $request->costCenter ?? '–');
+        $boDisplay = $request->businessOwnerName ?? '–';
+        if ($request->businessOwnerType === 'position' && !empty($request->businessOwnerValue)) {
+            $posId = (int) $request->businessOwnerValue;
+            if (isset($this->assigneeLookups['positions'][$posId])) {
+                $boDisplay = 'Stelle: ' . $this->assigneeLookups['positions'][$posId];
+            }
+        } elseif ($request->businessOwnerType === 'role' && !empty($request->businessOwnerValue)) {
+            $boDisplay = 'Rolle: ' . ($this->assigneeLookups['roles'][$request->businessOwnerValue] ?? $request->businessOwnerValue);
+        }
+
+        $faDisplay = $request->functionalAdminName ?? '–';
+        if ($request->functionalAdminType === 'position' && !empty($request->functionalAdminValue)) {
+            $posId = (int) $request->functionalAdminValue;
+            if (isset($this->assigneeLookups['positions'][$posId])) {
+                $faDisplay = 'Stelle: ' . $this->assigneeLookups['positions'][$posId];
+            }
+        } elseif ($request->functionalAdminType === 'role' && !empty($request->functionalAdminValue)) {
+            $faDisplay = 'Rolle: ' . ($this->assigneeLookups['roles'][$request->functionalAdminValue] ?? $request->functionalAdminValue);
+        }
+
+        $toDisplay = $request->technicalOwnerName ?? '–';
+        if ($request->technicalOwnerType === 'position' && !empty($request->technicalOwnerValue)) {
+            $posId = (int) $request->technicalOwnerValue;
+            if (isset($this->assigneeLookups['positions'][$posId])) {
+                $toDisplay = 'Stelle: ' . $this->assigneeLookups['positions'][$posId];
+            }
+        } elseif ($request->technicalOwnerType === 'role' && !empty($request->technicalOwnerValue)) {
+            $toDisplay = 'Rolle: ' . ($this->assigneeLookups['roles'][$request->technicalOwnerValue] ?? $request->technicalOwnerValue);
+        }
+
+        $this->drawKeyValueRow('Antragsteller:', $request->requesterName ?? ('User #' . $request->requesterUserId), 'Anwendungsverantwortung:', $boDisplay);
+        $this->drawKeyValueRow('Fachl. Administration:', $faDisplay, 'Techn. Administration:', $toDisplay);
+        $this->drawKeyValueRow('Kostenstelle:', $request->costCenter ?? '–', 'Bereitstellungsmodell:', $request->deploymentModel->label());
 
         $oneTimeStr = $request->estimatedOneTimeCost !== null ? number_format($request->estimatedOneTimeCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;
         $annualStr  = $request->estimatedAnnualCost !== null ? number_format($request->estimatedAnnualCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;

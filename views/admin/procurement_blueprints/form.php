@@ -261,16 +261,22 @@ $formAction = $isEdit && $blueprint !== null
 
     <!-- 4. Phasen (Stages) & Fachbereichs-Prüf-Gates (DAG + KI-Dokumentenbezug) -->
     <div class="card mb-4">
-        <div class="card-header flex-between">
+        <div class="card-header flex-between" style="flex-wrap:wrap;gap:0.5rem;">
             <div>
                 <h3 class="h5 mb-0">4. Prozess-Phasen (Stages) &amp; Fachbereichs-Prüf-Gates (DAG)</h3>
-                <small class="text-muted">Definieren Sie Phasen, parallele oder abhängige Prüf-Gates (`depends_on_gate_keys`), Aktivierungsbedingungen (`condition`), bevorzugte KI-Dokumentkategorien (z. B. TOMs für ISB, AVV für DSB) und spezifische Gate-Checklisten.</small>
+                <small class="text-muted">Definieren Sie Phasen, parallele oder abhängige Prüf-Gates (DAG), Aktivierungsbedingungen, KI-Dokumentfokus und spezifische Gate-Checklisten.</small>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-add-stage">
-                + Neue Prozess-Phase (Stage) hinzufügen
-            </button>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
+                    🗺️ DAG-Ablaufgraph visualisieren
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-add-stage">
+                    + Neue Prozess-Phase (Stage) hinzufügen
+                </button>
+            </div>
         </div>
         <div class="card-body">
+            <div id="dag-graph-wrapper" class="mb-4 p-3" style="display:none;background:#f8fafc;border:1px solid var(--border-color,#cbd5e1);border-radius:6px;"></div>
             <div id="stages-container"></div>
         </div>
     </div>
@@ -417,6 +423,46 @@ $formAction = $isEdit && $blueprint !== null
     </div>
 </div>
 
+<!-- Modal: Vorausgesetzte Gates (DAG) Auswahldialog -->
+<div id="modal-gate-deps" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;z-index:9999;">
+    <div style="background:#fff;border-radius:8px;max-width:780px;width:95%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <div class="flex-between p-3" style="border-bottom:1px solid var(--border-color,#cbd5e1);">
+            <div>
+                <h3 class="h5 mb-1 font-weight-bold">🔗 Vorausgesetzte Gates festlegen (DAG)</h3>
+                <div class="small text-muted">
+                    Ziel-Gate: <strong id="modal-deps-target-title" class="text-dark"></strong> 
+                    <code id="modal-deps-target-key" class="text-muted"></code> 
+                    (<span id="modal-deps-target-stage" class="text-muted"></span>)
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm btn-close-deps-modal" style="font-size:1.1rem;line-height:1;padding:0.2rem 0.5rem;">&times;</button>
+        </div>
+        <div class="p-3 bg-light" style="border-bottom:1px solid var(--border-color,#cbd5e1);display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
+            <div style="flex-grow:1;min-width:220px;">
+                <input type="text" id="modal-deps-filter" class="form-control form-control-sm" placeholder="🔍 Gates nach Titel, Key oder Phase filtern...">
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-deps-select-prev-stages" title="Wählt alle Gates aus vorherigen Phasen als Vorgänger aus">
+                    Alle aus Vor-Phasen
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-deps-clear-all" title="Entfernt alle Abhängigkeiten (Sofort aktivierbar)">
+                    Auswahl leeren (Start-Gate)
+                </button>
+            </div>
+        </div>
+        <div id="modal-deps-list" class="p-3" style="overflow-y:auto;flex-grow:1;max-height:55vh;"></div>
+        <div class="flex-between p-3" style="border-top:1px solid var(--border-color,#cbd5e1);background:#f8fafc;">
+            <div class="small" id="modal-deps-summary"></div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline btn-sm btn-close-deps-modal">Abbrechen</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-save-gate-deps">
+                    <?= svg_icon('check') ?> Übernehmen
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 (function () {
     var govSchema    = <?= json_encode($defaultGovernance, JSON_UNESCAPED_UNICODE) ?>;
@@ -439,7 +485,7 @@ $formAction = $isEdit && $blueprint !== null
     var intakeContainer = document.getElementById('intake-fields-container');
     var stagesContainer = document.getElementById('stages-container');
 
-    var standardGovKeys = ['service_center_id', 'business_owner', 'technical_owner', 'estimated_users_count', 'cost_center', 'estimated_one_time_cost', 'estimated_annual_cost'];
+    var standardGovKeys = ['service_center_id', 'business_owner', 'functional_admin', 'technical_owner', 'estimated_users_count', 'cost_center', 'estimated_one_time_cost', 'estimated_annual_cost'];
     var defaultStandardGovFields = <?= json_encode(\App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema(), JSON_UNESCAPED_UNICODE) ?>;
 
     function isStandardGovKey(key) {
@@ -562,6 +608,272 @@ $formAction = $isEdit && $blueprint !== null
             });
         });
         return list;
+    }
+
+    function getGateByKey(gateKey) {
+        if (!gateKey) return null;
+        for (var s = 0; s < stagesDef.length; s++) {
+            var st = stagesDef[s];
+            var gates = Array.isArray(st.gates) ? st.gates : [];
+            for (var g = 0; g < gates.length; g++) {
+                if (gates[g].gate_key === gateKey) {
+                    return {
+                        stageIndex: s,
+                        stageKey: st.stage_key,
+                        stageTitle: st.title || st.stage_key,
+                        gate: gates[g],
+                        title: gates[g].title || gates[g].gate_key
+                    };
+                }
+            }
+        }
+        return null;
+    }
+
+    var activeDepsTarget = {
+        sIdx: null,
+        gIdx: null,
+        tempDeps: []
+    };
+
+    function updateModalDepsSummary() {
+        var count = activeDepsTarget.tempDeps.length;
+        var summaryEl = document.getElementById('modal-deps-summary');
+        if (!summaryEl) return;
+        if (count === 0) {
+            summaryEl.innerHTML = '<span class="text-success font-weight-bold">🟢 Keine Voraussetzungen</span> (Gate startet sofort bzw. parallel)';
+        } else {
+            summaryEl.innerHTML = '<strong class="text-primary">' + count + ' ' + (count === 1 ? 'Gate' : 'Gates') + '</strong> als Voraussetzung ausgewählt';
+        }
+    }
+
+    function renderModalDepsList() {
+        var sIdx = activeDepsTarget.sIdx;
+        var gIdx = activeDepsTarget.gIdx;
+        if (sIdx === null || gIdx === null || !stagesDef[sIdx] || !stagesDef[sIdx].gates[gIdx]) return;
+        var curGate = stagesDef[sIdx].gates[gIdx];
+        var listEl = document.getElementById('modal-deps-list');
+        var filterEl = document.getElementById('modal-deps-filter');
+        var filter = (filterEl ? filterEl.value : '').toLowerCase().trim();
+
+        var html = '';
+        var totalAvailable = 0;
+
+        stagesDef.forEach(function (st, s) {
+            var gates = Array.isArray(st.gates) ? st.gates : [];
+            var stageGates = [];
+
+            gates.forEach(function (g, gI) {
+                if (s === sIdx && gI === gIdx) return;
+                if (!g.gate_key) return;
+
+                var matchesFilter = !filter ||
+                    (g.title || '').toLowerCase().indexOf(filter) > -1 ||
+                    (g.gate_key || '').toLowerCase().indexOf(filter) > -1 ||
+                    (st.title || '').toLowerCase().indexOf(filter) > -1;
+
+                if (matchesFilter) {
+                    stageGates.push({ gate: g, sIdx: s, gIdx: gI });
+                }
+            });
+
+            if (stageGates.length > 0) {
+                totalAvailable += stageGates.length;
+                var stageRelationBadge = '';
+                if (s < sIdx) {
+                    stageRelationBadge = '<span class="badge" style="background:#dbeafe;color:#1e40af;font-size:0.7rem;font-weight:normal;">Vorherige Phase</span>';
+                } else if (s === sIdx) {
+                    stageRelationBadge = '<span class="badge" style="background:#fef3c7;color:#92400e;font-size:0.7rem;font-weight:normal;">Gleiche Phase (Paralleles Gate)</span>';
+                } else {
+                    stageRelationBadge = '<span class="badge" style="background:#f1f5f9;color:#64748b;font-size:0.7rem;font-weight:normal;">Nachfolgende Phase</span>';
+                }
+
+                html += '<div class="card mb-3 p-2" style="border:1px solid var(--border-color,#cbd5e1);background:#fff;">' +
+                    '<div class="flex-between mb-2 pb-1" style="border-bottom:1px solid #f1f5f9;">' +
+                        '<div class="d-flex align-items-center gap-2">' +
+                            '<strong style="font-size:0.85rem;">📁 ' + esc(st.title || ('Phase #' + (s + 1))) + '</strong> ' +
+                            '<code class="text-muted" style="font-size:0.75rem;">(' + esc(st.stage_key) + ')</code> ' +
+                            stageRelationBadge +
+                        '</div>' +
+                        '<div class="d-flex gap-1">' +
+                            '<button type="button" class="btn btn-outline btn-sm btn-deps-stage-all" data-stage="' + s + '" style="font-size:0.7rem;padding:0.1rem 0.4rem;">Alle wählen</button>' +
+                            '<button type="button" class="btn btn-outline btn-sm btn-deps-stage-none" data-stage="' + s + '" style="font-size:0.7rem;padding:0.1rem 0.4rem;">Keine</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="d-flex flex-column gap-1">';
+
+                stageGates.forEach(function (item) {
+                    var g = item.gate;
+                    var isSelected = activeDepsTarget.tempDeps.indexOf(g.gate_key) > -1;
+                    var causesDirectCycle = Array.isArray(g.depends_on_gate_keys) && g.depends_on_gate_keys.indexOf(curGate.gate_key) > -1;
+
+                    var rowBg = isSelected ? '#f0f9ff' : '#ffffff';
+                    var borderCol = isSelected ? '#93c5fd' : '#e2e8f0';
+
+                    html += '<div class="modal-dep-item p-2 rounded" data-key="' + esc(g.gate_key) + '" data-stage="' + item.sIdx + '" style="background:' + rowBg + ';border:1px solid ' + borderCol + ';cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all 0.15s ease;">' +
+                        '<div class="d-flex align-items-center gap-2" style="flex-grow:1;">' +
+                            '<input type="checkbox" class="modal-dep-chk" data-key="' + esc(g.gate_key) + '" ' + (isSelected ? 'checked' : '') + ' style="cursor:pointer;width:16px;height:16px;">' +
+                            '<div>' +
+                                '<div style="font-weight:600;font-size:0.85rem;color:var(--text-color,#1e293b);">' + esc(g.title) + '</div>' +
+                                '<div class="d-flex align-items-center gap-2 text-muted" style="font-size:0.75rem;">' +
+                                    '<code>' + esc(g.gate_key) + '</code>' +
+                                    '<span>&bull; Zuständig: ' + esc(g.assignee_type || 'role') + (g.assignee_value ? ' (' + esc(g.assignee_value) + ')' : '') + '</span>' +
+                                    (causesDirectCycle ? '<span class="badge" style="background:#fee2e2;color:#991b1b;font-size:0.68rem;">⚠️ Zirkulär: Hängt bereits von diesem Gate ab!</span>' : '') +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div>' +
+                            (isSelected ? '<span class="badge" style="background:#0284c7;color:#fff;font-size:0.7rem;">Ausgewählt</span>' : '<span class="text-muted" style="font-size:0.7rem;">Nicht aktiv</span>') +
+                        '</div>' +
+                    '</div>';
+                });
+
+                html += '</div></div>';
+            }
+        });
+
+        if (totalAvailable === 0) {
+            html = '<div class="text-center text-muted p-4"><p class="mb-0">Keine weiteren Gates vorhanden oder Filter liefert keine Treffer.</p></div>';
+        }
+
+        listEl.innerHTML = html;
+        updateModalDepsSummary();
+    }
+
+    function renderDagGraph() {
+        var wrapper = document.getElementById('dag-graph-wrapper');
+        if (!wrapper || wrapper.style.display === 'none') return;
+
+        var allGates = {};
+        var adj = {};
+        var totalGates = 0;
+        var totalEdges = 0;
+
+        stagesDef.forEach(function (st) {
+            (st.gates || []).forEach(function (g) {
+                if (g.gate_key) {
+                    totalGates++;
+                    allGates[g.gate_key] = {
+                        title: g.title || g.gate_key,
+                        stageTitle: st.title || st.stage_key,
+                        assignee: (g.assignee_type || 'role') + (g.assignee_value ? ': ' + g.assignee_value : ''),
+                        deps: Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : []
+                    };
+                    adj[g.gate_key] = allGates[g.gate_key].deps;
+                    totalEdges += allGates[g.gate_key].deps.length;
+                }
+            });
+        });
+
+        var visited = {};
+        var recStack = {};
+        var cycleDetected = null;
+
+        function detectCycle(node, path) {
+            visited[node] = true;
+            recStack[node] = true;
+            var neighbors = adj[node] || [];
+            for (var i = 0; i < neighbors.length; i++) {
+                var neighbor = neighbors[i];
+                if (!visited[neighbor]) {
+                    if (detectCycle(neighbor, path.concat([neighbor]))) return true;
+                } else if (recStack[neighbor]) {
+                    cycleDetected = path.concat([neighbor]).join(' ➔ ');
+                    return true;
+                }
+            }
+            recStack[node] = false;
+            return false;
+        }
+
+        for (var k in allGates) {
+            if (!visited[k]) {
+                if (detectCycle(k, [k])) break;
+            }
+        }
+
+        var alertHtml = '';
+        if (cycleDetected) {
+            alertHtml = '<div class="alert alert-danger mb-3 p-2 d-flex align-items-center gap-2" style="font-size:0.85rem;">' +
+                '<strong>⚠️ Zirkuläre Gate-Abhängigkeit entdeckt:</strong> ' +
+                '<span><code>' + esc(cycleDetected) + '</code>. Bitte lösen Sie diesen Zyklus auf.</span>' +
+            '</div>';
+        } else {
+            alertHtml = '<div class="alert alert-success mb-3 p-2 d-flex justify-content-between align-items-center" style="font-size:0.85rem;background:#f0fdf4;border-color:#bbf7d0;color:#166534;">' +
+                '<div><strong>✅ Gültiger DAG:</strong> Alle Gate-Abhängigkeiten sind azyklisch und auflösbar.</div>' +
+                '<div class="small">' + stagesDef.length + ' Phasen &bull; ' + totalGates + ' Prüf-Gates &bull; ' + totalEdges + ' DAG-Kanten</div>' +
+            '</div>';
+        }
+
+        var flowHtml = '<div style="display:flex;gap:0.75rem;overflow-x:auto;padding-bottom:0.5rem;align-items:stretch;">';
+
+        stagesDef.forEach(function (st, sIdx) {
+            var gates = Array.isArray(st.gates) ? st.gates : [];
+            flowHtml += '<div style="flex:1;min-width:240px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:0.75rem;display:flex;flex-direction:column;">' +
+                '<div class="mb-2 pb-1" style="border-bottom:2px solid var(--primary-color,#0284c7);">' +
+                    '<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.68rem;text-transform:uppercase;">Phase ' + (sIdx + 1) + '</span>' +
+                    '<div style="font-weight:700;font-size:0.85rem;color:var(--text-color,#1e293b);">' + esc(st.title || st.stage_key) + '</div>' +
+                    '<code class="text-muted" style="font-size:0.7rem;">' + esc(st.stage_key) + '</code>' +
+                '</div>' +
+                '<div style="display:flex;flex-direction:column;gap:0.5rem;flex-grow:1;">';
+
+            if (!gates.length) {
+                flowHtml += '<div class="text-muted small p-2 text-center" style="font-style:italic;">Keine Gates</div>';
+            } else {
+                gates.forEach(function (g) {
+                    var deps = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : [];
+                    var hasDeps = deps.length > 0;
+                    flowHtml += '<div class="p-2 rounded" style="background:#f8fafc;border:1px solid #e2e8f0;font-size:0.8rem;">' +
+                        '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                            '<strong style="color:var(--text-color,#1e293b);">' + esc(g.title || g.gate_key) + '</strong>' +
+                        '</div>' +
+                        '<div class="text-muted mb-1" style="font-size:0.7rem;"><code>' + esc(g.gate_key) + '</code></div>';
+
+                    if (hasDeps) {
+                        flowHtml += '<div class="mt-1 pt-1" style="border-top:1px dashed #e2e8f0;font-size:0.72rem;">' +
+                            '<span class="text-muted">↳ Wartet auf:</span> ' +
+                            '<div class="d-flex flex-wrap gap-1 mt-1">';
+                        deps.forEach(function (dKey) {
+                            var dInfo = allGates[dKey];
+                            var dTitle = dInfo ? dInfo.title : dKey;
+                            flowHtml += '<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:0.68rem;padding:0.15rem 0.35rem;" title="' + esc(dTitle) + '">➔ ' + esc(dTitle) + '</span>';
+                        });
+                        flowHtml += '</div></div>';
+                    } else {
+                        flowHtml += '<div class="mt-1 pt-1" style="border-top:1px dashed #e2e8f0;font-size:0.72rem;">' +
+                            '<span class="badge" style="background:#f0fdf4;color:#166534;font-size:0.68rem;padding:0.15rem 0.35rem;">🟢 Sofort aktiv (Parallel)</span>' +
+                        '</div>';
+                    }
+
+                    flowHtml += '</div>';
+                });
+            }
+
+            flowHtml += '</div></div>';
+
+            if (sIdx < stagesDef.length - 1) {
+                flowHtml += '<div style="display:flex;align-items:center;color:#94a3b8;font-size:1.3rem;user-select:none;">➔</div>';
+            }
+        });
+
+        flowHtml += '</div>';
+
+        wrapper.innerHTML = '<div class="flex-between mb-2">' +
+            '<h4 class="h6 mb-0 font-weight-bold">🗺️ DAG-Ablaufgraph der Prüf-Gates</h4>' +
+            '<button type="button" class="btn btn-outline btn-sm" id="btn-close-dag-graph" style="font-size:0.75rem;padding:0.15rem 0.4rem;">Schließen &times;</button>' +
+        '</div>' + alertHtml + flowHtml;
+
+        var closeBtn = document.getElementById('btn-close-dag-graph');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function () {
+                wrapper.style.display = 'none';
+                var btnDagToggle = document.getElementById('btn-toggle-dag-graph');
+                if (btnDagToggle) {
+                    btnDagToggle.classList.remove('btn-primary');
+                    btnDagToggle.classList.add('btn-outline');
+                }
+            });
+        }
     }
 
     function renderAssigneeValueSelect(sIdx, gIdx, aType, curVal) {
@@ -700,21 +1012,32 @@ $formAction = $isEdit && $blueprint !== null
                         condStr = g.condition.field + ':' + (g.condition.operator || 'eq') + ':' + (Array.isArray(g.condition.value) ? g.condition.value.join('|') : g.condition.value);
                     }
                     var gFields = Array.isArray(g.form_schema) ? g.form_schema : [];
-                    var otherGates = getAllGateKeys(g.gate_key);
+                    var gDeps = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : [];
+                    var depsChipsHtml = '';
+                    var depsHiddenInputs = '';
 
-                    var depsHtml = '<div style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;padding:0.25rem 0.4rem;max-height:85px;overflow-y:auto;">';
-                    if (!otherGates.length) {
-                        depsHtml += '<span class="text-muted" style="font-size:0.75rem;">Keine weiteren Gates</span>';
+                    if (!gDeps.length) {
+                        depsChipsHtml = '<span class="badge" style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:0.75rem;padding:0.25rem 0.55rem;font-weight:500;">' +
+                            '🟢 Keine Voraussetzungen (Start-Gate – startet sofort oder parallel zu anderen Gates)' +
+                        '</span>';
                     } else {
-                        otherGates.forEach(function (og) {
-                            var isChecked = Array.isArray(g.depends_on_gate_keys) && g.depends_on_gate_keys.indexOf(og.key) > -1;
-                            depsHtml += '<label class="d-block mb-1" style="font-size:0.75rem;cursor:pointer;white-space:nowrap;">' +
-                                '<input type="checkbox" class="gate-dep-check" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(og.key) + '" ' + (isChecked ? 'checked' : '') + '> ' +
-                                esc(og.title) + ' <code>(' + esc(og.key) + ')</code>' +
-                            '</label>';
+                        gDeps.forEach(function (depKey) {
+                            var depInfo = getGateByKey(depKey);
+                            var depTitle = depInfo ? depInfo.title : depKey;
+                            var depStage = depInfo ? depInfo.stageTitle : '';
+                            depsChipsHtml += '<span class="badge gate-dep-chip" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:0.25rem 0.55rem;font-size:0.75rem;display:inline-flex;align-items:center;gap:0.35rem;" title="Phase: ' + esc(depStage) + '">' +
+                                (depStage ? '<span style="opacity:0.75;font-size:0.7rem;font-weight:normal;">[' + esc(depStage) + ']</span> ' : '') +
+                                '<strong>' + esc(depTitle) + '</strong> ' +
+                                '<code style="font-size:0.7rem;background:rgba(255,255,255,0.7);padding:1px 3px;border-radius:2px;">(' + esc(depKey) + ')</code>' +
+                                '<button type="button" class="btn-del-dep-chip" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-dep="' + esc(depKey) + '" style="background:transparent;border:none;color:#0369a1;padding:0;margin-left:2px;cursor:pointer;font-weight:bold;font-size:0.85rem;line-height:1;" title="Abhängigkeit entfernen">&times;</button>' +
+                            '</span>';
+                            depsHiddenInputs += '<input type="hidden" class="gate-dep-val" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + esc(depKey) + '">';
                         });
                     }
-                    depsHtml += '</div>';
+
+                    var depsBadge = gDeps.length > 0
+                        ? '<span class="badge" style="background:#0284c7;color:#fff;font-size:0.7rem;font-weight:600;padding:0.2rem 0.45rem;">' + gDeps.length + ' ' + (gDeps.length === 1 ? 'Vorgänger-Gate' : 'Vorgänger-Gates') + '</span>'
+                        : '<span class="badge" style="background:#dcfce7;color:#15803d;font-size:0.7rem;font-weight:500;padding:0.2rem 0.45rem;">Start-Gate</span>';
 
                     html += '<div class="card mt-2" style="background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);padding:0.85rem;">' +
                         '<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr 1.2fr auto;gap:0.6rem;align-items:end;">' +
@@ -739,14 +1062,11 @@ $formAction = $isEdit && $blueprint !== null
                                 '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gate" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" style="padding:0.15rem 0.4rem;">Gate ×</button>' +
                             '</div>' +
                         '</div>' +
-                        '<div style="display:grid;grid-template-columns:0.8fr 1fr 1.3fr 1fr 1fr;gap:0.6rem;margin-top:0.5rem;">' +
+                        '<div style="display:grid;grid-template-columns:0.8fr 1.1fr 1.6fr 1.5fr;gap:0.6rem;margin-top:0.5rem;align-items:end;">' +
                             '<div><label class="small text-muted font-weight-bold">Quorum (Stimmen)</label>' +
                             '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + (g.required_approvals_count || 1) + '"></div>' +
                             '<div><label class="small text-muted">SLA-Ziel (Minuten)</label>' +
                             '<input type="number" min="0" step="30" class="form-control form-control-sm gate-sla" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z.B. 1440" value="' + (g.sla_target_minutes || '') + '"></div>' +
-                            '<div><label class="small text-muted font-weight-bold">Vorausgesetzte Gates (DAG)</label>' +
-                            depsHtml +
-                            '</div>' +
                             '<div>' +
                                 '<div class="d-flex justify-content-between align-items-center mb-1">' +
                                     '<label class="small text-muted mb-0 font-weight-bold">Bedingung (<code>feld:op:wert</code>)</label>' +
@@ -756,6 +1076,21 @@ $formAction = $isEdit && $blueprint !== null
                             '</div>' +
                             '<div><label class="small text-muted">KI-Dokumentfokus</label>' +
                             '<input type="text" class="form-control form-control-sm gate-docs" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="toms_security, avv_gdpr" value="' + esc(prefCatsStr) + '"></div>' +
+                        '</div>' +
+                        '<div class="gate-dag-bar mt-2 p-2" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;">' +
+                            '<div class="flex-between mb-1" style="flex-wrap:wrap;gap:0.4rem;">' +
+                                '<div class="d-flex align-items-center gap-2">' +
+                                    '<span class="small font-weight-bold" style="color:var(--text-color,#1e293b);">🔗 Vorausgesetzte Gates (DAG):</span>' +
+                                    depsBadge +
+                                '</div>' +
+                                '<button type="button" class="btn btn-outline btn-sm btn-edit-gate-deps" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" style="padding:0.15rem 0.55rem;font-size:0.75rem;">' +
+                                    '⚙️ Vorgänger auswählen / bearbeiten' +
+                                '</button>' +
+                            '</div>' +
+                            '<div class="d-flex flex-wrap gap-1 align-items-center mt-1">' +
+                                depsChipsHtml +
+                            '</div>' +
+                            depsHiddenInputs +
                         '</div>' +
                         '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color,#cbd5e1);">' +
                             '<div class="flex-between mb-1">' +
@@ -787,6 +1122,10 @@ $formAction = $isEdit && $blueprint !== null
             html += '</div>';
         });
         stagesContainer.innerHTML = html;
+        var dagWrapper = document.getElementById('dag-graph-wrapper');
+        if (dagWrapper && dagWrapper.style.display !== 'none') {
+            renderDagGraph();
+        }
     }
 
     function parseOptionsString(raw) {
@@ -957,11 +1296,16 @@ $formAction = $isEdit && $blueprint !== null
         });
         stagesDef.forEach(function (st, s) {
             (st.gates || []).forEach(function (g, gIdx) {
+                var depInputs = document.querySelectorAll('.gate-dep-val[data-sidx="' + s + '"][data-gidx="' + gIdx + '"]');
                 var checkedDeps = [];
-                document.querySelectorAll('.gate-dep-check[data-sidx="' + s + '"][data-gidx="' + gIdx + '"]:checked').forEach(function (chk) {
-                    checkedDeps.push(chk.value.trim());
+                depInputs.forEach(function (chk) {
+                    var v = chk.value.trim();
+                    if (v && checkedDeps.indexOf(v) === -1) checkedDeps.push(v);
                 });
-                g.depends_on_gate_keys = checkedDeps;
+                var barEl = document.querySelector('.gate-dag-bar[data-sidx="' + s + '"][data-gidx="' + gIdx + '"]');
+                if (barEl) {
+                    g.depends_on_gate_keys = checkedDeps;
+                }
             });
         });
         document.querySelectorAll('.gate-cond').forEach(function (el) {
@@ -1258,8 +1602,117 @@ $formAction = $isEdit && $blueprint !== null
             syncFromDom();
         } else if (t.classList.contains('btn-cond-help')) {
             document.getElementById('modal-condition-help').style.display = 'flex';
+        } else if (t.classList.contains('btn-edit-gate-deps')) {
+            syncFromDom();
+            var sIdxEd = parseInt(t.getAttribute('data-sidx'), 10);
+            var gIdxEd = parseInt(t.getAttribute('data-gidx'), 10);
+            if (stagesDef[sIdxEd] && stagesDef[sIdxEd].gates[gIdxEd]) {
+                activeDepsTarget.sIdx = sIdxEd;
+                activeDepsTarget.gIdx = gIdxEd;
+                var curG = stagesDef[sIdxEd].gates[gIdxEd];
+                activeDepsTarget.tempDeps = Array.isArray(curG.depends_on_gate_keys) ? curG.depends_on_gate_keys.slice() : [];
+                document.getElementById('modal-deps-target-title').textContent = curG.title || curG.gate_key;
+                document.getElementById('modal-deps-target-key').textContent = '(' + (curG.gate_key || 'kein Key') + ')';
+                document.getElementById('modal-deps-target-stage').textContent = stagesDef[sIdxEd].title || ('Phase #' + (sIdxEd + 1));
+                var filterInpEl = document.getElementById('modal-deps-filter');
+                if (filterInpEl) filterInpEl.value = '';
+                renderModalDepsList();
+                document.getElementById('modal-gate-deps').style.display = 'flex';
+            }
+        } else if (t.classList.contains('btn-del-dep-chip')) {
+            syncFromDom();
+            var sIdxChip = parseInt(t.getAttribute('data-sidx'), 10);
+            var gIdxChip = parseInt(t.getAttribute('data-gidx'), 10);
+            var depToRemove = t.getAttribute('data-dep');
+            if (stagesDef[sIdxChip] && stagesDef[sIdxChip].gates[gIdxChip]) {
+                var curDeps = Array.isArray(stagesDef[sIdxChip].gates[gIdxChip].depends_on_gate_keys)
+                    ? stagesDef[sIdxChip].gates[gIdxChip].depends_on_gate_keys
+                    : [];
+                stagesDef[sIdxChip].gates[gIdxChip].depends_on_gate_keys = curDeps.filter(function (k) { return k !== depToRemove; });
+                renderStages();
+                syncFromDom();
+            }
+        } else if (t.classList.contains('btn-close-deps-modal')) {
+            document.getElementById('modal-gate-deps').style.display = 'none';
+        } else if (t.id === 'btn-save-gate-deps') {
+            if (activeDepsTarget.sIdx !== null && activeDepsTarget.gIdx !== null && stagesDef[activeDepsTarget.sIdx] && stagesDef[activeDepsTarget.sIdx].gates[activeDepsTarget.gIdx]) {
+                stagesDef[activeDepsTarget.sIdx].gates[activeDepsTarget.gIdx].depends_on_gate_keys = activeDepsTarget.tempDeps.slice();
+                renderStages();
+                syncFromDom();
+                document.getElementById('modal-gate-deps').style.display = 'none';
+            }
+        } else if (t.id === 'btn-deps-select-prev-stages') {
+            if (activeDepsTarget.sIdx !== null) {
+                for (var s = 0; s < activeDepsTarget.sIdx; s++) {
+                    (stagesDef[s].gates || []).forEach(function (g) {
+                        if (g.gate_key && activeDepsTarget.tempDeps.indexOf(g.gate_key) === -1) {
+                            activeDepsTarget.tempDeps.push(g.gate_key);
+                        }
+                    });
+                }
+                renderModalDepsList();
+            }
+        } else if (t.id === 'btn-deps-clear-all') {
+            activeDepsTarget.tempDeps = [];
+            renderModalDepsList();
+        } else if (t.classList.contains('btn-deps-stage-all')) {
+            var stIdxAll = parseInt(t.getAttribute('data-stage'), 10);
+            if (stagesDef[stIdxAll]) {
+                (stagesDef[stIdxAll].gates || []).forEach(function (g, gI) {
+                    if (stIdxAll === activeDepsTarget.sIdx && gI === activeDepsTarget.gIdx) return;
+                    if (g.gate_key && activeDepsTarget.tempDeps.indexOf(g.gate_key) === -1) {
+                        activeDepsTarget.tempDeps.push(g.gate_key);
+                    }
+                });
+                renderModalDepsList();
+            }
+        } else if (t.classList.contains('btn-deps-stage-none')) {
+            var stIdxNone = parseInt(t.getAttribute('data-stage'), 10);
+            if (stagesDef[stIdxNone]) {
+                (stagesDef[stIdxNone].gates || []).forEach(function (g) {
+                    var idx = activeDepsTarget.tempDeps.indexOf(g.gate_key);
+                    if (idx > -1) activeDepsTarget.tempDeps.splice(idx, 1);
+                });
+                renderModalDepsList();
+            }
+        } else if (t.closest('.modal-dep-item')) {
+            var depItem = t.closest('.modal-dep-item');
+            var depKey = depItem.getAttribute('data-key');
+            var idx2 = activeDepsTarget.tempDeps.indexOf(depKey);
+            if (idx2 > -1) {
+                activeDepsTarget.tempDeps.splice(idx2, 1);
+            } else {
+                activeDepsTarget.tempDeps.push(depKey);
+            }
+            renderModalDepsList();
         }
     });
+
+    var btnDagToggle = document.getElementById('btn-toggle-dag-graph');
+    if (btnDagToggle) {
+        btnDagToggle.addEventListener('click', function () {
+            var wrapper = document.getElementById('dag-graph-wrapper');
+            if (!wrapper) return;
+            syncFromDom();
+            if (wrapper.style.display === 'none') {
+                wrapper.style.display = 'block';
+                renderDagGraph();
+                btnDagToggle.classList.add('btn-primary');
+                btnDagToggle.classList.remove('btn-outline');
+            } else {
+                wrapper.style.display = 'none';
+                btnDagToggle.classList.remove('btn-primary');
+                btnDagToggle.classList.add('btn-outline');
+            }
+        });
+    }
+
+    var filterInp = document.getElementById('modal-deps-filter');
+    if (filterInp) {
+        filterInp.addEventListener('input', function () {
+            renderModalDepsList();
+        });
+    }
 
     document.addEventListener('change', function (ev) {
         if (ev.target.classList.contains('gate-atype')) {
@@ -1271,8 +1724,6 @@ $formAction = $isEdit && $blueprint !== null
         } else if (ev.target.classList.contains('intake-type') || ev.target.classList.contains('intake-opts-source')) {
             syncFromDom();
             renderIntakeFields();
-        } else if (ev.target.classList.contains('gate-dep-check')) {
-            syncFromDom();
         }
     });
 

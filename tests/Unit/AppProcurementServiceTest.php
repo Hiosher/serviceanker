@@ -7,6 +7,7 @@ use App\Core\Autoloader;
 use App\DTOs\Procurement\AnalyzeProcurementDocumentsRequestDto;
 use App\DTOs\Procurement\CreateProcurementRequestDto;
 use App\DTOs\Procurement\ExecuteProcurementTransitionDto;
+use App\DTOs\Procurement\ReassignProcurementGateDto;
 use App\DTOs\Procurement\SaveProcurementBlueprintDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
 use App\DTOs\Procurement\UploadProcurementAttachmentDto;
@@ -296,10 +297,18 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 slaProfileId: $old->slaProfileId,
                 slaPausedAt: $old->slaPausedAt,
                 totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
+                businessOwnerType: $old->businessOwnerType,
+                businessOwnerValue: $old->businessOwnerValue,
+                functionalAdminUserId: $old->functionalAdminUserId,
+                functionalAdminType: $old->functionalAdminType,
+                functionalAdminValue: $old->functionalAdminValue,
+                technicalOwnerType: $old->technicalOwnerType,
+                technicalOwnerValue: $old->technicalOwnerValue,
                 targetCiType: $old->targetCiType,
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
                 technicalOwnerName: $old->technicalOwnerName,
                 serviceCenterName: $old->serviceCenterName,
             );
@@ -371,10 +380,18 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 slaProfileId: isset($data[':sla_profile_id']) ? (int) $data[':sla_profile_id'] : null,
                 slaPausedAt: null,
                 totalSlaPauseMinutes: 0,
+                businessOwnerType: (string) ($data[':business_owner_type'] ?? 'role'),
+                businessOwnerValue: (string) ($data[':business_owner_value'] ?? ''),
+                functionalAdminUserId: isset($data[':functional_admin_user_id']) ? (int) $data[':functional_admin_user_id'] : null,
+                functionalAdminType: (string) ($data[':functional_admin_type'] ?? 'role'),
+                functionalAdminValue: (string) ($data[':functional_admin_value'] ?? ''),
+                technicalOwnerType: (string) ($data[':technical_owner_type'] ?? 'role'),
+                technicalOwnerValue: (string) ($data[':technical_owner_value'] ?? ''),
                 targetCiType: (string) ($data[':target_ci_type'] ?? 'software'),
                 blueprintName: (string) ($snapshotDecoded['blueprint_name'] ?? 'Blueprint'),
                 requesterName: 'Sabine Antragsteller',
                 businessOwnerName: 'Sabine Antragsteller',
+                functionalAdminName: 'Felix Fachadmin',
                 technicalOwnerName: 'Martin Security',
                 serviceCenterName: 'IT Governance & Einkauf',
             );
@@ -436,12 +453,16 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
                 businessOwnerType: (string) ($data[':business_owner_type'] ?? $old->businessOwnerType),
                 businessOwnerValue: (string) ($data[':business_owner_value'] ?? $old->businessOwnerValue),
+                functionalAdminUserId: isset($data[':functional_admin_user_id']) ? (int) $data[':functional_admin_user_id'] : $old->functionalAdminUserId,
+                functionalAdminType: (string) ($data[':functional_admin_type'] ?? $old->functionalAdminType),
+                functionalAdminValue: (string) ($data[':functional_admin_value'] ?? $old->functionalAdminValue),
                 technicalOwnerType: (string) ($data[':technical_owner_type'] ?? $old->technicalOwnerType),
                 technicalOwnerValue: (string) ($data[':technical_owner_value'] ?? $old->technicalOwnerValue),
                 targetCiType: (string) ($data[':target_ci_type'] ?? $old->targetCiType),
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
                 technicalOwnerName: $old->technicalOwnerName,
                 serviceCenterName: $old->serviceCenterName,
             );
@@ -469,9 +490,21 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
                 completionRecipients: $old->completionRecipients, slaProfileId: $old->slaProfileId,
                 slaPausedAt: $old->slaPausedAt ?? new DateTimeImmutable($pausedAt, $utc),
-                totalSlaPauseMinutes: $old->totalSlaPauseMinutes, blueprintName: $old->blueprintName,
-                requesterName: $old->requesterName, businessOwnerName: $old->businessOwnerName,
-                technicalOwnerName: $old->technicalOwnerName, serviceCenterName: $old->serviceCenterName
+                totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
+                businessOwnerType: $old->businessOwnerType,
+                businessOwnerValue: $old->businessOwnerValue,
+                functionalAdminUserId: $old->functionalAdminUserId,
+                functionalAdminType: $old->functionalAdminType,
+                functionalAdminValue: $old->functionalAdminValue,
+                technicalOwnerType: $old->technicalOwnerType,
+                technicalOwnerValue: $old->technicalOwnerValue,
+                targetCiType: $old->targetCiType,
+                blueprintName: $old->blueprintName,
+                requesterName: $old->requesterName,
+                businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
+                technicalOwnerName: $old->technicalOwnerName,
+                serviceCenterName: $old->serviceCenterName
             );
         }
 
@@ -497,9 +530,18 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
                 completionRecipients: $old->completionRecipients, slaProfileId: $old->slaProfileId,
                 slaPausedAt: null, totalSlaPauseMinutes: $old->totalSlaPauseMinutes + $addedMinutes,
+                businessOwnerType: $old->businessOwnerType,
+                businessOwnerValue: $old->businessOwnerValue,
+                functionalAdminUserId: $old->functionalAdminUserId,
+                functionalAdminType: $old->functionalAdminType,
+                functionalAdminValue: $old->functionalAdminValue,
+                technicalOwnerType: $old->technicalOwnerType,
+                technicalOwnerValue: $old->technicalOwnerValue,
                 targetCiType: $old->targetCiType,
                 blueprintName: $old->blueprintName, requesterName: $old->requesterName,
-                businessOwnerName: $old->businessOwnerName, technicalOwnerName: $old->technicalOwnerName,
+                businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
+                technicalOwnerName: $old->technicalOwnerName,
                 serviceCenterName: $old->serviceCenterName
             );
         }
@@ -526,9 +568,18 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 updatedAt: new DateTimeImmutable($updatedAt, $utc),
                 completionRecipients: array_values($recipients), slaProfileId: $old->slaProfileId,
                 slaPausedAt: $old->slaPausedAt, totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
+                businessOwnerType: $old->businessOwnerType,
+                businessOwnerValue: $old->businessOwnerValue,
+                functionalAdminUserId: $old->functionalAdminUserId,
+                functionalAdminType: $old->functionalAdminType,
+                functionalAdminValue: $old->functionalAdminValue,
+                technicalOwnerType: $old->technicalOwnerType,
+                technicalOwnerValue: $old->technicalOwnerValue,
                 targetCiType: $old->targetCiType,
                 blueprintName: $old->blueprintName, requesterName: $old->requesterName,
-                businessOwnerName: $old->businessOwnerName, technicalOwnerName: $old->technicalOwnerName,
+                businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
+                technicalOwnerName: $old->technicalOwnerName,
                 serviceCenterName: $old->serviceCenterName
             );
         }
@@ -584,10 +635,18 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 slaProfileId: $old->slaProfileId,
                 slaPausedAt: $old->slaPausedAt,
                 totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
+                businessOwnerType: $old->businessOwnerType,
+                businessOwnerValue: $old->businessOwnerValue,
+                functionalAdminUserId: $old->functionalAdminUserId,
+                functionalAdminType: $old->functionalAdminType,
+                functionalAdminValue: $old->functionalAdminValue,
+                technicalOwnerType: $old->technicalOwnerType,
+                technicalOwnerValue: $old->technicalOwnerValue,
                 targetCiType: $old->targetCiType,
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
                 technicalOwnerName: $old->technicalOwnerName,
                 serviceCenterName: $old->serviceCenterName,
             );
@@ -646,10 +705,18 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 slaProfileId: $old->slaProfileId,
                 slaPausedAt: $old->slaPausedAt,
                 totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
+                businessOwnerType: $old->businessOwnerType,
+                businessOwnerValue: $old->businessOwnerValue,
+                functionalAdminUserId: $old->functionalAdminUserId,
+                functionalAdminType: $old->functionalAdminType,
+                functionalAdminValue: $old->functionalAdminValue,
+                technicalOwnerType: $old->technicalOwnerType,
+                technicalOwnerValue: $old->technicalOwnerValue,
                 targetCiType: $old->targetCiType,
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
                 technicalOwnerName: $old->technicalOwnerName,
                 serviceCenterName: $old->serviceCenterName,
             );
@@ -700,10 +767,18 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 slaProfileId: $old->slaProfileId,
                 slaPausedAt: $old->slaPausedAt,
                 totalSlaPauseMinutes: $old->totalSlaPauseMinutes,
+                businessOwnerType: $old->businessOwnerType,
+                businessOwnerValue: $old->businessOwnerValue,
+                functionalAdminUserId: $old->functionalAdminUserId,
+                functionalAdminType: $old->functionalAdminType,
+                functionalAdminValue: $old->functionalAdminValue,
+                technicalOwnerType: $old->technicalOwnerType,
+                technicalOwnerValue: $old->technicalOwnerValue,
                 targetCiType: $old->targetCiType,
                 blueprintName: $old->blueprintName,
                 requesterName: $old->requesterName,
                 businessOwnerName: $old->businessOwnerName,
+                functionalAdminName: $old->functionalAdminName,
                 technicalOwnerName: $old->technicalOwnerName,
                 serviceCenterName: $old->serviceCenterName,
             );
@@ -1239,6 +1314,9 @@ final class AppProcurementServiceTest
         $this->testDraftCreationAndSubsequentSubmission();
 
         $this->setUp();
+        $this->testIrmPositionFullLabelResolutionInPdf();
+
+        $this->setUp();
         $this->testPhase0TriageApprovalAndOwnerAcceptanceGateCascading();
 
         $this->setUp();
@@ -1252,6 +1330,12 @@ final class AppProcurementServiceTest
 
         $this->setUp();
         $this->testGovernanceFormSchemaCustomizationAndCloning();
+
+        $this->setUp();
+        $this->testReassignGate();
+
+        $this->setUp();
+        $this->testThreeApplicationRolesInBlueprintAndProcurementDossier();
 
         echo "AppProcurementServiceTest: Alle Tests erfolgreich bestanden." . PHP_EOL;
     }
@@ -1368,12 +1452,15 @@ final class AppProcurementServiceTest
         $gates = $this->procurementService->getGatesForRequest($procurementId);
         $triageGate = null;
         $boGate = null;
+        $faGate = null;
         $toGate = null;
         foreach ($gates as $g) {
             if ($g->gateKey === 'gate_triage_sc') {
                 $triageGate = $g;
             } elseif ($g->gateKey === 'gate_acceptance_business_owner') {
                 $boGate = $g;
+            } elseif ($g->gateKey === 'gate_acceptance_functional_admin') {
+                $faGate = $g;
             } elseif ($g->gateKey === 'gate_acceptance_technical_owner') {
                 $toGate = $g;
             }
@@ -1402,6 +1489,21 @@ final class AppProcurementServiceTest
                     formData: ['owner_consent' => 'Zustimmung als Fachverantwortlicher erteilt'],
                     conditionsText: null,
                     decisionComment: 'Fachverantwortung übernommen',
+                ));
+            }
+        }
+
+        if ($faGate !== null) {
+            $refreshed = $this->gateRepo->findById($faGate->id);
+            if ($refreshed !== null && $refreshed->status === ProcurementGateStatus::PENDING) {
+                $this->procurementService->submitGateDecision(new SubmitGateDecisionDto(
+                    procurementId: $procurementId,
+                    gateInstanceId: $refreshed->id,
+                    actorUserId: $actorUserId,
+                    decisionStatus: ProcurementGateStatus::APPROVED,
+                    formData: ['functional_consent' => 'Zustimmung als fachliche Administration erteilt'],
+                    conditionsText: null,
+                    decisionComment: 'Fachliche Administration übernommen',
                 ));
             }
         }
@@ -1596,6 +1698,7 @@ final class AppProcurementServiceTest
             deploymentModel: ApplicationDeploymentModel::SAAS,
             requesterUserId: 1,
             businessOwnerUserId: 1,
+            functionalAdminUserId: 1,
             technicalOwnerUserId: 2,
             serviceCenterId: 1,
             costCenter: 'KST-9000',
@@ -1614,7 +1717,7 @@ final class AppProcurementServiceTest
         $this->assertSame(28500.00, $request->calculateThreeYearTco());
 
         $gates = $this->procurementService->getGatesForRequest($request->id);
-        $this->assertSame(6, count($gates));
+        $this->assertSame(7, count($gates));
 
         $triageGate = $this->gateRepo->findByKey($request->id, 'gate_triage_sc');
         $this->assertNotNull($triageGate);
@@ -1623,6 +1726,10 @@ final class AppProcurementServiceTest
         $boGate = $this->gateRepo->findByKey($request->id, 'gate_acceptance_business_owner');
         $this->assertNotNull($boGate);
         $this->assertSame(ProcurementGateStatus::LOCKED, $boGate->status);
+
+        $faGate = $this->gateRepo->findByKey($request->id, 'gate_acceptance_functional_admin');
+        $this->assertNotNull($faGate);
+        $this->assertSame(ProcurementGateStatus::LOCKED, $faGate->status);
 
         $toGate = $this->gateRepo->findByKey($request->id, 'gate_acceptance_technical_owner');
         $this->assertNotNull($toGate);
@@ -2130,7 +2237,7 @@ final class AppProcurementServiceTest
         $this->passPhase0TriageAndAcceptance($req->id, 2);
 
         $initialGates = $this->procurementService->getGatesForRequest($req->id);
-        $this->assertSame(4, count($initialGates)); // 3 Phase 0 + 1 initial gate
+        $this->assertSame(5, count($initialGates)); // 4 Phase 0 + 1 initial gate
 
         // Füge dynamisch ein Ad-hoc Gate für den Betriebsrat ein
         $afterAdhoc = $this->procurementService->insertAdhocGate(new \App\DTOs\Procurement\InsertAdhocGateDto(
@@ -2146,7 +2253,7 @@ final class AppProcurementServiceTest
         ));
 
         $gatesAfterAdhoc = $this->procurementService->getGatesForRequest($req->id);
-        $this->assertSame(5, count($gatesAfterAdhoc));
+        $this->assertSame(6, count($gatesAfterAdhoc));
 
         $adhocGate = null;
         foreach ($gatesAfterAdhoc as $g) {
@@ -2313,11 +2420,13 @@ final class AppProcurementServiceTest
 
         $triageGate2 = $this->gateRepo->findByKey($req2->id, 'gate_triage_sc');
         $boGate2 = $this->gateRepo->findByKey($req2->id, 'gate_acceptance_business_owner');
+        $faGate2 = $this->gateRepo->findByKey($req2->id, 'gate_acceptance_functional_admin');
         $toGate2 = $this->gateRepo->findByKey($req2->id, 'gate_acceptance_technical_owner');
         $phase1Gate = $this->gateRepo->findByKey($req2->id, 'gate_specialist_1');
 
         $this->assertSame(ProcurementGateStatus::PENDING, $triageGate2->status);
         $this->assertSame(ProcurementGateStatus::LOCKED, $boGate2->status);
+        $this->assertSame(ProcurementGateStatus::LOCKED, $faGate2->status);
         $this->assertSame(ProcurementGateStatus::LOCKED, $toGate2->status);
         $this->assertSame(ProcurementGateStatus::LOCKED, $phase1Gate->status);
 
@@ -2332,16 +2441,18 @@ final class AppProcurementServiceTest
             decisionComment: 'Triage bestanden.',
         ));
 
-        // Nun müssen BEIDE Rollen-Gates PENDING sein, aber das Blueprint-Gate weiterhin LOCKED!
+        // Nun müssen ALLE DREI Rollen-Gates PENDING sein, aber das Blueprint-Gate weiterhin LOCKED!
         $boGate2 = $this->gateRepo->findById($boGate2->id);
+        $faGate2 = $this->gateRepo->findById($faGate2->id);
         $toGate2 = $this->gateRepo->findById($toGate2->id);
         $phase1Gate = $this->gateRepo->findById($phase1Gate->id);
 
         $this->assertSame(ProcurementGateStatus::PENDING, $boGate2->status);
+        $this->assertSame(ProcurementGateStatus::PENDING, $faGate2->status);
         $this->assertSame(ProcurementGateStatus::PENDING, $toGate2->status);
         $this->assertSame(ProcurementGateStatus::LOCKED, $phase1Gate->status);
 
-        // Fachverantwortlicher stimmt zu -> Phase 1 weiterhin LOCKED
+        // Anwendungsverantwortlicher stimmt zu -> Phase 1 weiterhin LOCKED
         $this->procurementService->submitGateDecision(new SubmitGateDecisionDto(
             procurementId: $req2->id,
             gateInstanceId: $boGate2->id,
@@ -2349,19 +2460,33 @@ final class AppProcurementServiceTest
             decisionStatus: ProcurementGateStatus::APPROVED,
             formData: ['owner_consent' => 'Zustimmung erteilt.'],
             conditionsText: null,
-            decisionComment: 'Verantwortung übernommen.',
+            decisionComment: 'Anwendungsverantwortung übernommen.',
         ));
 
         $phase1Gate = $this->gateRepo->findById($phase1Gate->id);
         $this->assertSame(ProcurementGateStatus::LOCKED, $phase1Gate->status);
 
-        // Technischer Betreuer stimmt zu -> JETZT schaltet Phase 1 frei!
+        // Fachliche Administration stimmt zu -> Phase 1 weiterhin LOCKED
+        $this->procurementService->submitGateDecision(new SubmitGateDecisionDto(
+            procurementId: $req2->id,
+            gateInstanceId: $faGate2->id,
+            actorUserId: 12,
+            decisionStatus: ProcurementGateStatus::APPROVED,
+            formData: ['functional_consent' => 'Zustimmung erteilt.'],
+            conditionsText: null,
+            decisionComment: 'Fachliche Administration übernommen.',
+        ));
+
+        $phase1Gate = $this->gateRepo->findById($phase1Gate->id);
+        $this->assertSame(ProcurementGateStatus::LOCKED, $phase1Gate->status);
+
+        // Technische Administration stimmt zu -> JETZT schaltet Phase 1 frei!
         $this->procurementService->submitGateDecision(new SubmitGateDecisionDto(
             procurementId: $req2->id,
             gateInstanceId: $toGate2->id,
             actorUserId: 11,
             decisionStatus: ProcurementGateStatus::APPROVED,
-            formData: ['tech_consent' => 'Zustimmung zur technischen Betreuung erteilt.'],
+            formData: ['tech_consent' => 'Zustimmung zur technischen Administration erteilt.'],
             conditionsText: null,
             decisionComment: 'Betreuung übernommen.',
         ));
@@ -2431,6 +2556,8 @@ final class AppProcurementServiceTest
             deploymentModel: ApplicationDeploymentModel::SAAS,
             businessOwnerType: 'role',
             businessOwnerValue: 'manager',
+            functionalAdminType: 'role',
+            functionalAdminValue: 'teamlead',
             technicalOwnerType: 'role',
             technicalOwnerValue: 'agent',
             serviceCenterId: 2,
@@ -2460,6 +2587,8 @@ final class AppProcurementServiceTest
                 deploymentModel: ApplicationDeploymentModel::SAAS,
                 businessOwnerType: 'role',
                 businessOwnerValue: 'manager',
+                functionalAdminType: 'role',
+                functionalAdminValue: 'teamlead',
                 technicalOwnerType: 'role',
                 technicalOwnerValue: 'agent',
                 serviceCenterId: 2,
@@ -2488,6 +2617,8 @@ final class AppProcurementServiceTest
             deploymentModel: ApplicationDeploymentModel::SAAS,
             businessOwnerType: 'role',
             businessOwnerValue: 'manager',
+            functionalAdminType: 'role',
+            functionalAdminValue: 'teamlead',
             technicalOwnerType: 'role',
             technicalOwnerValue: 'agent',
             serviceCenterId: 2,
@@ -2563,6 +2694,8 @@ final class AppProcurementServiceTest
             serviceCenterId: 1,
             businessOwnerType: 'role',
             businessOwnerValue: 'manager',
+            functionalAdminType: 'role',
+            functionalAdminValue: 'agent',
             technicalOwnerType: 'role',
             technicalOwnerValue: 'agent',
             submitImmediately: false,
@@ -2581,6 +2714,8 @@ final class AppProcurementServiceTest
             actorUserId: 5,
             businessOwnerType: 'role',
             businessOwnerValue: 'manager',
+            functionalAdminType: 'role',
+            functionalAdminValue: 'agent',
             technicalOwnerType: 'role',
             technicalOwnerValue: 'agent',
             serviceCenterId: 1,
@@ -2610,6 +2745,17 @@ final class AppProcurementServiceTest
                 actorUserId: 1,
                 decisionStatus: ProcurementGateStatus::APPROVED,
                 formData: ['owner_consent' => 'Zustimmung erteilt.'],
+            ));
+        }
+
+        $faGate = $this->gateRepo->findByKey($updatedReq->id, 'gate_acceptance_functional_admin');
+        if ($faGate !== null) {
+            $this->procurementService->submitGateDecision(new SubmitGateDecisionDto(
+                procurementId: $updatedReq->id,
+                gateInstanceId: $faGate->id,
+                actorUserId: 1,
+                decisionStatus: ProcurementGateStatus::APPROVED,
+                formData: ['functional_consent' => 'Zustimmung erteilt.'],
             ));
         }
 
@@ -2949,5 +3095,371 @@ final class AppProcurementServiceTest
             aiAssisted:      false,
             aiSourceAttachmentIds: [],
         ));
+    }
+
+    public function testIrmPositionFullLabelResolutionInPdf(): void
+    {
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Position Test Blueprint',
+            slug: 'position-test-bp',
+            description: 'Test IRM-Stellenaufloesung',
+            icon: 'award',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'title' => 'Testphase',
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_test_1',
+                            'title' => 'Testgate',
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'admin',
+                            'required_approvals_count' => 1,
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                        ],
+                    ],
+                ],
+            ],
+            governanceFormSchema: [],
+            pdfConfig: [],
+            isActive: true,
+            defaultServiceCenterId: 1,
+            defaultCiType: 'software',
+        ));
+
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId:       $bp->id,
+            title:             'Test App mit IRM Stelle',
+            applicationName:   'IRMApp',
+            vendorName:        'VendorXYZ',
+            targetVersion:     '1.0',
+            deploymentModel:   ApplicationDeploymentModel::SAAS,
+            requesterUserId:   1,
+            businessOwnerType: 'position',
+            businessOwnerValue: '10',
+            technicalOwnerType: 'position',
+            technicalOwnerValue: '20',
+            serviceCenterId:   1,
+            submitImmediately: false,
+        ));
+
+        $pdfBytes = $this->pdfService->generateDossierPdf(
+            $req,
+            [],
+            [],
+            [],
+            [],
+            [
+                'positions' => [
+                    10 => 'IT-Leitung (ITL – IT)',
+                    20 => 'Applikationsbetrieb (APP-OPS)',
+                ],
+            ]
+        );
+
+        $this->assertTrue(str_contains($pdfBytes, 'IT-Leitung'));
+        $this->assertTrue(str_contains($pdfBytes, 'Applikationsbetrieb'));
+    }
+
+    private function testReassignGate(): void
+    {
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Procurement Workflow mit Delegation',
+            slug: 'procurement-delegation-test',
+            description: null,
+            icon: 'award',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'title' => 'Prüfphase',
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_sec',
+                            'title' => 'Security Audit',
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'security_officer',
+                            'required_approvals_count' => 1,
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                        ],
+                    ],
+                ],
+            ],
+            governanceFormSchema: [],
+            pdfConfig: [],
+            isActive: true,
+            defaultServiceCenterId: 1,
+            defaultCiType: 'software',
+        ));
+
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId:       $bp->id,
+            title:             'Security Test App',
+            applicationName:   'SecApp',
+            vendorName:        'VendorXYZ',
+            targetVersion:     '1.0',
+            deploymentModel:   ApplicationDeploymentModel::SAAS,
+            requesterUserId:   1,
+            businessOwnerType: 'role',
+            businessOwnerValue: 'manager',
+            technicalOwnerType: 'role',
+            technicalOwnerValue: 'admin',
+            serviceCenterId:   1,
+            submitImmediately: true,
+        ));
+
+        $gates = $this->procurementService->getGatesForRequest($req->id);
+        $gate = null;
+        foreach ($gates as $g) {
+            if ($g->gateKey === 'gate_sec') {
+                $gate = $g;
+                break;
+            }
+        }
+        $this->assertNotNull($gate);
+        $this->assertSame('role', $gate->assigneeType);
+        $this->assertSame('security_officer', $gate->assigneeValue);
+
+        // Reassign to position
+        $dto = new ReassignProcurementGateDto(
+            procurementId:  $req->id,
+            gateInstanceId: $gate->id,
+            actorUserId:    1,
+            assigneeType:   'position',
+            assigneeValue:  '42',
+            reason:         'Fachliche Delegation an IRM-Stelle',
+        );
+
+        $this->procurementService->reassignGate($dto);
+
+        $updatedGate = $this->gateRepo->findById($gate->id);
+        $this->assertNotNull($updatedGate);
+        $this->assertSame('position', $updatedGate->assigneeType);
+        $this->assertSame('42', $updatedGate->assigneeValue);
+
+        // Check comment was logged
+        $comments = $this->procurementService->getCommentsForRequest($req->id);
+        $foundComment = false;
+        foreach ($comments as $c) {
+            if (str_contains($c->body, 'Zuständigkeit für Prüf-Gate „Security Audit“ wurde geändert')
+                && str_contains($c->body, 'Fachliche Delegation an IRM-Stelle')) {
+                $foundComment = true;
+                break;
+            }
+        }
+        $this->assertTrue($foundComment);
+
+        // Check audit log
+        $foundAudit = false;
+        foreach ($this->auditRepo->logs as $log) {
+            if ($log->action === 'procurement.gate.reassigned' && $log->entityId === $gate->id) {
+                $foundAudit = true;
+                $this->assertSame('position', $log->newValues['assignee_type'] ?? null);
+                $this->assertSame('42', $log->newValues['assignee_value'] ?? null);
+                break;
+            }
+        }
+        $this->assertTrue($foundAudit);
+
+        // Validation: Invalid type
+        $rejectedType = false;
+        try {
+            $this->procurementService->reassignGate(new ReassignProcurementGateDto(
+                procurementId:  $req->id,
+                gateInstanceId: $gate->id,
+                actorUserId:    1,
+                assigneeType:   'invalid_type',
+                assigneeValue:  'test',
+            ));
+        } catch (ValidationException $e) {
+            $rejectedType = true;
+        }
+        $this->assertTrue($rejectedType);
+
+        // Validation: Empty value
+        $rejectedVal = false;
+        try {
+            $this->procurementService->reassignGate(new ReassignProcurementGateDto(
+                procurementId:  $req->id,
+                gateInstanceId: $gate->id,
+                actorUserId:    1,
+                assigneeType:   'user',
+                assigneeValue:  '',
+            ));
+        } catch (ValidationException $e) {
+            $rejectedVal = true;
+        }
+        $this->assertTrue($rejectedVal);
+    }
+
+    private function testThreeApplicationRolesInBlueprintAndProcurementDossier(): void
+    {
+        // 1. Prüfe Default Governance Form Schema auf die drei Anwendungsrollen
+        $defaultGov = AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+        $fieldsByKey = [];
+        foreach ($defaultGov as $f) {
+            $fieldsByKey[$f['key']] = $f;
+        }
+
+        $this->assertTrue(isset($fieldsByKey['business_owner']));
+        $this->assertSame('Anwendungsverantwortung', $fieldsByKey['business_owner']['label']);
+        $this->assertTrue($fieldsByKey['business_owner']['required']);
+        $this->assertSame('irm_positions', $fieldsByKey['business_owner']['options_source']);
+
+        $this->assertTrue(isset($fieldsByKey['functional_admin']));
+        $this->assertSame('Fachliche Administration', $fieldsByKey['functional_admin']['label']);
+        $this->assertTrue($fieldsByKey['functional_admin']['required']);
+        $this->assertSame('irm_positions', $fieldsByKey['functional_admin']['options_source']);
+
+        $this->assertTrue(isset($fieldsByKey['technical_owner']));
+        $this->assertSame('Technische Administration', $fieldsByKey['technical_owner']['label']);
+        $this->assertTrue($fieldsByKey['technical_owner']['required']);
+        $this->assertSame('irm_positions', $fieldsByKey['technical_owner']['options_source']);
+
+        // 2. Blueprint anlegen
+        $bp = $this->blueprintService->saveBlueprint(new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Drei Rollen Prozess',
+            slug: 'drei-rollen-prozess',
+            description: 'Testprozess für Anwendungsverantwortung, fachl. Admin & techn. Admin',
+            icon: 'layers',
+            intakeFormSchema: [],
+            stagesDefinition: [
+                [
+                    'stage_key' => 'stage_1',
+                    'stage_title' => 'Fachprüfung',
+                    'stage_order' => 1,
+                    'gates' => [
+                        [
+                            'gate_key' => 'gate_sec_review',
+                            'gate_title' => 'Sicherheitsprüfung',
+                            'gate_order' => 1,
+                            'assignee_type' => 'role',
+                            'assignee_value' => 'approver',
+                            'depends_on_gate_keys' => [],
+                            'condition' => null,
+                            'form_schema' => [],
+                        ],
+                    ],
+                ],
+            ],
+            pdfConfig: [],
+            defaultServiceCenterId: 1,
+            isActive: true,
+            defaultCiType: 'software',
+            governanceFormSchema: $defaultGov,
+        ));
+
+        // 3. Validierung: Fehlen von functional_admin bei verbindlicher Einreichung wirft Fehler
+        $draft = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId:           $bp->id,
+            title:                 'App ohne fachlichen Admin (Entwurf)',
+            applicationName:       'TestApp Roles',
+            vendorName:            'TestVendor',
+            deploymentModel:       ApplicationDeploymentModel::SAAS,
+            requesterUserId:       1,
+            businessOwnerType:     'position',
+            businessOwnerValue:    '12',
+            functionalAdminType:   'role',
+            functionalAdminValue:  '', // Leer
+            technicalOwnerType:    'role',
+            technicalOwnerValue:   'admin',
+            serviceCenterId:       1,
+            submitImmediately:     false,
+        ));
+
+        $failedFaValidation = false;
+        try {
+            $this->procurementService->updateDraft(new \App\DTOs\Procurement\UpdateProcurementRequestDto(
+                id:                    $draft->id,
+                title:                 $draft->title,
+                applicationName:       $draft->applicationName,
+                vendorName:            $draft->vendorName,
+                deploymentModel:       $draft->deploymentModel,
+                actorUserId:           1,
+                businessOwnerType:     'position',
+                businessOwnerValue:    '12',
+                functionalAdminType:   'role',
+                functionalAdminValue:  '', // Leer -> Fehler bei Einreichung erwartet!
+                technicalOwnerType:    'role',
+                technicalOwnerValue:   'admin',
+                serviceCenterId:       1,
+                submitImmediately:     true,
+            ));
+        } catch (ValidationException $e) {
+            $failedFaValidation = true;
+            $this->assertTrue(str_contains($e->getMessage(), 'fachliche Administration'));
+        }
+        $this->assertTrue($failedFaValidation);
+
+        // 4. Erfolgreiche Erstellung mit allen drei Rollen
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId:           $bp->id,
+            title:                 'Enterprise Portal Onboarding',
+            applicationName:       'EnterprisePortal',
+            vendorName:            'PortalVendor',
+            deploymentModel:       ApplicationDeploymentModel::SAAS,
+            requesterUserId:       1,
+            businessOwnerType:     'position',
+            businessOwnerValue:    '101',
+            functionalAdminType:   'position',
+            functionalAdminValue:  '102',
+            technicalOwnerType:    'role',
+            technicalOwnerValue:   'admin',
+            serviceCenterId:       1,
+            submitImmediately:     true,
+        ));
+
+        $this->assertSame('position', $req->businessOwnerType);
+        $this->assertSame('101', $req->businessOwnerValue);
+        $this->assertSame('position', $req->functionalAdminType);
+        $this->assertSame('102', $req->functionalAdminValue);
+        $this->assertSame('role', $req->technicalOwnerType);
+        $this->assertSame('admin', $req->technicalOwnerValue);
+
+        // Prüfe Phase 0 Gates
+        $gates = $this->procurementService->getGatesForRequest($req->id);
+        $boGate = null;
+        $faGate = null;
+        $toGate = null;
+        $secGate = null;
+        foreach ($gates as $g) {
+            if ($g->gateKey === 'gate_acceptance_business_owner') {
+                $boGate = $g;
+            } elseif ($g->gateKey === 'gate_acceptance_functional_admin') {
+                $faGate = $g;
+            } elseif ($g->gateKey === 'gate_acceptance_technical_owner') {
+                $toGate = $g;
+            } elseif ($g->gateKey === 'gate_sec_review') {
+                $secGate = $g;
+            }
+        }
+
+        $this->assertNotNull($boGate);
+        $this->assertSame('Zustimmung Anwendungsverantwortung', $boGate->gateTitle);
+        $this->assertSame('position', $boGate->assigneeType);
+        $this->assertSame('101', $boGate->assigneeValue);
+
+        $this->assertNotNull($faGate);
+        $this->assertSame('Zustimmung Fachliche Administration', $faGate->gateTitle);
+        $this->assertSame('position', $faGate->assigneeType);
+        $this->assertSame('102', $faGate->assigneeValue);
+
+        $this->assertNotNull($toGate);
+        $this->assertSame('Zustimmung Technische Administration', $toGate->gateTitle);
+        $this->assertSame('role', $toGate->assigneeType);
+        $this->assertSame('admin', $toGate->assigneeValue);
+
+        // Das Blueprint-Gate muss von allen drei Rollen-Zustimmungen abhängen
+        $this->assertNotNull($secGate);
+        $this->assertSame(
+            ['gate_acceptance_business_owner', 'gate_acceptance_functional_admin', 'gate_acceptance_technical_owner'],
+            $secGate->dependsOnGateKeys
+        );
     }
 }
