@@ -402,7 +402,8 @@ Reale Beschaffungsprozesse erfordern Flexibilität bei neuen Risiken oder Sonder
 ### 4.6 Enterprise-Routing & Stellvertreter-Regelung (`i. V.`)
 
 Die Zuweisung von Prüf-Gates (`assignee_type` / `assignee_value`) integriert sich nahtlos in das ServiceAnker-Rechtesystem:
-* **Unterstützte Zuweisungstypen:** ITIL-Rolle (`role`), konkreter Benutzer (`user`), Benutzergruppe (`group`), IRM-Stelle (`irm_position`), LDAP-Gruppe (`ldap_group`) und dynamische Rollen (`requester_supervisor`, `business_owner`).
+* **Unterstützte Zuweisungstypen:** ITIL-Rolle (`role`), konkreter Benutzer (`user`), Benutzergruppe (`group`), IRM-Stelle (`position`), Service-Center (`service_center`), Antragsteller (`requester` für dynamische Zuweisung an den einreichenden User) und dynamische Rollen (`business_owner`, `technical_owner`).
+* **Unterstützte Formularfeldtypen in Blueprints & Gates:** Einzeiliger Text (`text`), Mehrzeiliger Textbereich (`textarea`), Numerische Werte (`number`), Datumsangaben (`date` mit Datepicker) sowie statische oder dynamische Auswahllisten (`select`).
 * **Stellvertreter-Regelung (`F-039`):** Ist ein Prüfer abwesend, können hinterlegte Stellvertreter die Stimme im Namen des Prüfers abgeben. Das System dokumentiert dies revisionssicher mit `on_behalf_of_user_id` und weist im PDF-Dossier den Vermerk `i. V. Vorname Nachname` aus.
 
 ---

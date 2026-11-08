@@ -497,6 +497,11 @@ class AppProcurementPdfService
             return 'Benutzer: ' . ($name ?? ('#' . $val));
         }
 
+        if ($type === 'requester') {
+            $name = $this->assigneeLookups['users'][(int) $val] ?? null;
+            return 'Antragsteller' . ($name ? ': ' . $name : '');
+        }
+
         if ($type === 'business_owner') {
             return 'Fachverantwortlicher';
         }

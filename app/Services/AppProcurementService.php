@@ -618,6 +618,9 @@ class AppProcurementService
                     $reqApprovals = max(1, (int) ($gateDef['required_approvals_count'] ?? 1));
                     $slaTargetMin = isset($gateDef['sla_target_minutes']) && $gateDef['sla_target_minutes'] !== null ? (int) $gateDef['sla_target_minutes'] : null;
 
+                    $bpAssigneeType = (string) ($gateDef['assignee_type'] ?? 'role');
+                    $bpAssigneeVal  = $bpAssigneeType === 'requester' ? (string) $dto->requesterUserId : (string) ($gateDef['assignee_value'] ?? 'agent');
+
                     $this->gateRepository->insert([
                         ':procurement_id'               => $procurementId,
                         ':stage_key'                    => $stageKey,
@@ -627,8 +630,8 @@ class AppProcurementService
                         ':gate_title'                   => $gateTitle,
                         ':gate_order'                   => $gateOrder,
                         ':depends_on_gate_keys_json'    => json_encode($deps, JSON_THROW_ON_ERROR),
-                        ':assignee_type'                => (string) ($gateDef['assignee_type'] ?? 'role'),
-                        ':assignee_value'               => (string) ($gateDef['assignee_value'] ?? 'agent'),
+                        ':assignee_type'                => $bpAssigneeType,
+                        ':assignee_value'               => $bpAssigneeVal,
                         ':status'                       => $gateStatus->value,
                         ':required_approvals_count'     => $reqApprovals,
                         ':approvals_received_count'     => 0,
@@ -842,8 +845,9 @@ class AppProcurementService
             throw new ValidationException('Für dieses Prüf-Gate kann aktuell keine Stimme abgegeben werden.');
         }
 
-        // Vier-Augen-Prinzip / Selbstfreigabe-Sperre: Antragsteller darf eigenes Verfahren nicht freigeben
-        if ($dto->voteStatus !== ProcurementGateStatus::REJECTED && $dto->actorUserId === $req->requesterUserId) {
+        // Vier-Augen-Prinzip / Selbstfreigabe-Sperre: Antragsteller darf eigenes Verfahren nicht freigeben,
+        // außer wenn das Prüf-Gate explizit dem Antragsteller zugewiesen ist (z. B. Bestätigung, Abnahme oder Klärung).
+        if ($dto->voteStatus !== ProcurementGateStatus::REJECTED && $dto->actorUserId === $req->requesterUserId && $gate->assigneeType !== 'requester') {
             throw new ValidationException('Selbstfreigabe nicht zulässig: Als Antragsteller können Sie keine Freigabestimme für Ihr eigenes Verfahren abgeben.', ['actor_user_id' => 'Selbstfreigabe unzulässig']);
         }
 

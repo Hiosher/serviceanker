@@ -149,6 +149,7 @@ Möchtest du eine komplett neue Anwendung oder SaaS-Lösung einführen, die noch
    * **Entwurfs-Wiederaufnahme:** Gespeicherte Entwürfe können über die Aktenansicht („✏️ Entwurf bearbeiten & vervollständigen“, `/app-procurement/{id}/edit`) jederzeit mit allen bisherigen Eingaben und dem vollständigen Fragebogen weiterbearbeitet und ergänzt werden.
    * **Verbindlich einreichen:** Nach vollständigem Ausfüllen reichst du den Antrag verbindlich ein.
 * **Prozess-Tracking & Phase 0 Triage:** In der Beschaffungsakte (`/app-procurement/{id}`) zeigt die **Chevron-Prozessleiste** den aktuellen Status. Bevor die eigentlichen Fachprüfungen starten, durchläuft der Antrag die **Phase 0: Triage & Rollen-Zustimmung**: Das federführende Service-Center erteilt nach Vorprüfung die Prozessfreigabe, und die ausgewählten fachlich und technisch Verantwortlichen stimmen der Verantwortungsübernahme zu. Erst danach schalten die weiteren Fach-Gates frei.
+* **Antragsteller-Prüf-Gates & Datumseingaben:** Enthält der Blueprint ein Gate, das dir als Antragsteller zugewiesen ist (z. B. Bestätigung von Nutzungsbedingungen oder Go-Live-Abnahme), kannst du dieses Gate direkt in deiner Akte bewerten und freigeben. In Fragebögen und Checklisten werden hierbei auch native Datumsfelder (z. B. für geplante Go-Live-Daten oder Unterzeichnungsdaten) unterstützt.
 
 ---
 

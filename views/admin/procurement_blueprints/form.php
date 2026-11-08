@@ -506,6 +506,7 @@ $formAction = $isEdit && $blueprint !== null
                         '<option value="textarea" ' + (f.type === 'textarea' ? 'selected' : '') + '>Textbereich (mehrzeilig)</option>' +
                         '<option value="select" ' + (f.type === 'select' ? 'selected' : '') + '>Auswahlfeld (Select)</option>' +
                         '<option value="number" ' + (f.type === 'number' ? 'selected' : '') + '>Zahl / Währung</option>' +
+                        '<option value="date" ' + (f.type === 'date' ? 'selected' : '') + '>Datum</option>' +
                     '</select></div>' +
                     '<div style="display:flex;gap:0.5rem;align-items:center;padding-bottom:0.15rem;">';
             if (isStd) {
@@ -564,6 +565,9 @@ $formAction = $isEdit && $blueprint !== null
     }
 
     function renderAssigneeValueSelect(sIdx, gIdx, aType, curVal) {
+        if (aType === 'requester') {
+            return '<input type="text" class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="requester" readonly style="background:#f1f5f9;color:#475569;font-style:italic;" title="Wird beim Einreichen automatisch auf den jeweiligen Antragsteller aufgelöst">';
+        }
         var html = '<select class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">';
         if (aType === 'service_center') {
             systemSCs.forEach(function (sc) {
@@ -621,6 +625,7 @@ $formAction = $isEdit && $blueprint !== null
                         '<option value="textarea" ' + (f.type === 'textarea' ? 'selected' : '') + '>Textbereich (mehrzeilig)</option>' +
                         '<option value="select" ' + (f.type === 'select' ? 'selected' : '') + '>Auswahlfeld (Select)</option>' +
                         '<option value="number" ' + (f.type === 'number' ? 'selected' : '') + '>Zahl</option>' +
+                        '<option value="date" ' + (f.type === 'date' ? 'selected' : '') + '>Datum</option>' +
                     '</select></div>' +
                     '<div><button type="button" class="btn btn-outline btn-sm text-danger btn-del-intake" data-idx="' + idx + '">Entfernen</button></div>' +
                 '</div>';
@@ -723,6 +728,7 @@ $formAction = $isEdit && $blueprint !== null
                                 '<option value="service_center" ' + (g.assignee_type === 'service_center' ? 'selected' : '') + '>Service-Center</option>' +
                                 '<option value="position" ' + (g.assignee_type === 'position' ? 'selected' : '') + '>Organisatorische Stelle (IRM)</option>' +
                                 '<option value="user" ' + (g.assignee_type === 'user' ? 'selected' : '') + '>Fester Benutzer</option>' +
+                                '<option value="requester" ' + (g.assignee_type === 'requester' ? 'selected' : '') + '>Antragsteller</option>' +
                             '</select></div>' +
                             '<div><label class="small font-weight-bold">Zuständige Einheit / Rolle</label>' +
                             renderAssigneeValueSelect(sIdx, gIdx, g.assignee_type || 'role', g.assignee_value) +
@@ -768,6 +774,7 @@ $formAction = $isEdit && $blueprint !== null
                                 '<option value="select" ' + (gf.type === 'select' ? 'selected' : '') + '>Auswahl</option>' +
                                 '<option value="textarea" ' + (gf.type === 'textarea' ? 'selected' : '') + '>Textarea</option>' +
                                 '<option value="text" ' + (gf.type === 'text' ? 'selected' : '') + '>Text</option>' +
+                                '<option value="date" ' + (gf.type === 'date' ? 'selected' : '') + '>Datum</option>' +
                             '</select>' +
                             '<input type="text" class="form-control form-control-sm gf-opts" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-fidx="' + fIdx + '" placeholder="ok:Erfüllt, nok:Nicht erfüllt" value="' + esc(gfOpts) + '">' +
                             '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gf" style="padding:0.15rem 0.4rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-fidx="' + fIdx + '">×</button>' +
@@ -936,7 +943,12 @@ $formAction = $isEdit && $blueprint !== null
         document.querySelectorAll('.gate-atype').forEach(function (el) {
             var s = parseInt(el.getAttribute('data-sidx'), 10);
             var g = parseInt(el.getAttribute('data-gidx'), 10);
-            if (stagesDef[s] && stagesDef[s].gates[g]) stagesDef[s].gates[g].assignee_type = el.value;
+            if (stagesDef[s] && stagesDef[s].gates[g]) {
+                stagesDef[s].gates[g].assignee_type = el.value;
+                if (el.value === 'requester') {
+                    stagesDef[s].gates[g].assignee_value = 'requester';
+                }
+            }
         });
         document.querySelectorAll('.gate-aval').forEach(function (el) {
             var s = parseInt(el.getAttribute('data-sidx'), 10);

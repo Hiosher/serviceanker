@@ -85,6 +85,10 @@ $resolveAssigneeLabel = static function (\App\Models\AppProcurementGateInstance 
         $uName = $userMap[(int) $val] ?? null;
         return 'Benutzer: ' . ($uName ?? ('#' . $val));
     }
+    if ($type === 'requester') {
+        $uName = $userMap[(int) $val] ?? null;
+        return 'Antragsteller' . ($uName ? ': ' . $uName : '');
+    }
     if ($type === 'business_owner') {
         return 'Fachverantwortlicher (Business Owner)';
     }
@@ -537,7 +541,12 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         <p class="text-muted small mb-0">
                             <em>Dieses Prüf-Gate wurde aufgrund der Antragsdaten automatisch als „Nicht erforderlich“ übersprungen.</em>
                         </p>
-                    <?php elseif ($canDecideGates && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
+                    <?php
+                    $isRequesterForGate = $procurement->requesterUserId === ($currentUserId ?? 0);
+                    $canDecideThisGate  = $canDecideGates || ($gate->assigneeType === 'requester' && $isRequesterForGate);
+                    $canVoteThisGate    = !empty($canVote) || ($gate->assigneeType === 'requester' && $isRequesterForGate);
+                    ?>
+                    <?php elseif ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
                         <!-- Interaktives Prüf- & Freigabeformular für das aktive Fachbereichs-Gate -->
                         <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/decide" class="mt-2">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -587,6 +596,13 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                                   class="form-control form-control-sm"
                                                   rows="2"
                                                   <?= $fReq ? 'required' : '' ?>><?= e($curVal) ?></textarea>
+                                    <?php elseif ($fType === 'date'): ?>
+                                        <input type="date"
+                                               id="gf_<?= e((string) $gate->id) ?>_<?= e($fKey) ?>"
+                                               name="gate_field_<?= e($fKey) ?>"
+                                               class="form-control form-control-sm"
+                                               value="<?= e($curVal) ?>"
+                                               <?= $fReq ? 'required' : '' ?>>
                                     <?php else: ?>
                                         <input type="text"
                                                id="gf_<?= e((string) $gate->id) ?>_<?= e($fKey) ?>"
@@ -648,11 +664,11 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         }
                         $isRequester = $procurement->requesterUserId === ($currentUserId ?? 0);
                         ?>
-                        <?php if ($isRequester): ?>
+                        <?php if ($isRequester && $gate->assigneeType !== 'requester'): ?>
                             <div class="small text-muted mt-2 p-1" style="background:#f8fafc;">
                                 <em>ℹ️ Selbstfreigabe-Sperre: Als Antragsteller unterliegen Sie dem Vier-Augen-Prinzip (keine Freigabestimme zulässig).</em>
                             </div>
-                        <?php elseif (!$userHasVoted && !empty($canVote)): ?>
+                        <?php elseif (!$userHasVoted && !empty($canVoteThisGate)): ?>
                             <details class="mt-2" style="background:#f0fdf4;border:1px solid #86efac;border-radius:4px;padding:0.4rem 0.6rem;">
                                 <summary class="small font-weight-bold" style="color:#166534;cursor:pointer;">
                                     🗳️ Eigene Stimme für Quorum abgeben (Vier-Augen-Prinzip)
@@ -992,6 +1008,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <option value="position">Organisatorische Stelle (IRM)</option>
                         <?php endif; ?>
                         <option value="user">Fester Benutzer</option>
+                        <option value="requester">Antragsteller</option>
                     </select>
                 </div>
                 <div class="form-group mb-0">
@@ -1025,6 +1042,8 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <option value="<?= e((string) $u->id) ?>">Benutzer: <?= e($u->fullName()) ?></option>
                         <?php endforeach; ?>
                     </select>
+
+                    <input type="text" id="adhoc_val_requester" class="form-control form-control-sm adhoc-val-picker" style="display:none;background:#f1f5f9;color:#475569;" value="Antragsteller (<?= e($userMap[$procurement->requesterUserId] ?? ('#' . $procurement->requesterUserId)) ?>)" readonly>
                 </div>
             </div>
             <div class="grid-two-col mb-2">
@@ -1131,12 +1150,12 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     if (adhocTypeSel && adhocHiddenVal) {
         var syncAdhocVal = function () {
             var t = adhocTypeSel.value;
-            ['role', 'service_center', 'position', 'user'].forEach(function (typeKey) {
+            ['role', 'service_center', 'position', 'user', 'requester'].forEach(function (typeKey) {
                 var el = document.getElementById('adhoc_val_' + typeKey);
                 if (el) {
                     if (typeKey === t) {
                         el.style.display = 'block';
-                        adhocHiddenVal.value = el.value;
+                        adhocHiddenVal.value = (t === 'requester') ? '<?= (int) $procurement->requesterUserId ?>' : el.value;
                     } else {
                         el.style.display = 'none';
                     }

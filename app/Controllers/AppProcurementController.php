@@ -593,6 +593,8 @@ final readonly class AppProcurementController
                     $matches = false;
                     if ($g->assigneeType === 'user' && (int) $g->assigneeValue === $currentUserId) {
                         $matches = true;
+                    } elseif ($g->assigneeType === 'requester' && ((int) $g->assigneeValue === $currentUserId || $proc->requesterUserId === $currentUserId || $roleSlug === 'admin')) {
+                        $matches = true;
                     } elseif ($g->assigneeType === 'role' && ($g->assigneeValue === $roleSlug || $roleSlug === 'admin')) {
                         $matches = true;
                     } elseif ($g->assigneeType === 'service_center' && (in_array((int) $g->assigneeValue, $userServiceCenterIds, true) || $roleSlug === 'admin')) {
@@ -713,6 +715,15 @@ final readonly class AppProcurementController
                 throw new NotFoundException('Prüf-Gate nicht gefunden.');
             }
 
+            $actorId = (int) Session::get('user_id', 1);
+            $roleSlug = (string) Session::get('role', 'requester');
+            $proc = $this->procurementService->getRequestById($procId);
+            $canDecideGeneral = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.decide') || Session::hasPermission('procurement.manage');
+            $isGateAssignee = ($targetGate->assigneeType === 'requester' && $proc->requesterUserId === $actorId);
+            if (!$canDecideGeneral && !$isGateAssignee) {
+                throw new ValidationException('Sie sind nicht berechtigt, dieses Prüf-Gate zu entscheiden.');
+            }
+
             $formData = [];
             foreach ($targetGate->formSchema as $field) {
                 $fKey = (string) ($field['key'] ?? '');
@@ -768,6 +779,27 @@ final readonly class AppProcurementController
         try {
             $procId = (int) $id;
             $gId    = (int) $gateId;
+            $proc   = $this->procurementService->getRequestById($procId);
+            $gates  = $this->procurementService->getGatesForRequest($procId);
+            $targetGate = null;
+            foreach ($gates as $g) {
+                if ($g->id === $gId) {
+                    $targetGate = $g;
+                    break;
+                }
+            }
+            if ($targetGate === null) {
+                throw new NotFoundException('Prüf-Gate nicht gefunden.');
+            }
+
+            $actorId  = (int) Session::get('user_id', 1);
+            $roleSlug = (string) Session::get('role', 'requester');
+            $canDecideGeneral = $roleSlug === 'admin' || Session::hasPermission('procurement.gate.decide') || Session::hasPermission('procurement.manage');
+            $isGateAssignee   = ($targetGate->assigneeType === 'requester' && $proc->requesterUserId === $actorId);
+            if (!$canDecideGeneral && !$isGateAssignee) {
+                throw new ValidationException('Sie sind nicht berechtigt, für dieses Prüf-Gate abzustimmen.');
+            }
+
             $voteRaw  = (string) $request->input('vote', 'approved');
             $reason   = trim((string) $request->input('reason', '')) ?: null;
             $conds    = trim((string) $request->input('conditions_text', '')) ?: null;
@@ -885,6 +917,10 @@ final readonly class AppProcurementController
             $afterKey  = trim((string) $request->input('insert_after_gate_key', '')) ?: null;
             $assignType= trim((string) $request->input('assignee_type', 'role'));
             $assignVal = trim((string) $request->input('assignee_value', 'agent'));
+            if ($assignType === 'requester') {
+                $proc = $this->procurementService->getRequestById($procId);
+                $assignVal = (string) $proc->requesterUserId;
+            }
             $quorum    = (int) $request->input('required_approvals_count', 1);
             $slaMin    = (int) $request->input('sla_target_minutes', 0);
 

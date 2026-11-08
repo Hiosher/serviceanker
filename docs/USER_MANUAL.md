@@ -839,7 +839,7 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * Jeder Prüfer füllt sein eigenes Gate-Formular aus und stimmt über sein Gate ab (*Freigeben*, *Freigabe unter verbindlichen Betriebs-Auflagen* oder *Ablehnen*).
 * **Quorum & Vier-Augen-Prinzip (`POST /app-procurement/{id}/gates/{gateId}/vote`):**
   * Prüf-Gates können ein Quorum mehrerer Stimmen verlangen (`required_approvals_count`, z. B. Erst- und Zweitprüfer bei kritischer Software). Jede Stimme wird mit Begründung, Zeitstempel und eventuellen Auflagen einzeln erfasst.
-  * **Strikte Selbstfreigabe-Sperre:** Der Antragsteller kann sein eigenes Beschaffungsverfahren niemals selbst freigeben.
+  * **Strikte Selbstfreigabe-Sperre mit Ausnahme expliziter Antragsteller-Zuständigkeit:** Der Antragsteller kann reguläre Fachprüf- und Management-Gates seines eigenen Beschaffungsverfahrens nicht selbst freigeben (Vier-Augen-Prinzip). Ist ein Gate im Blueprint oder ad-hoc jedoch explizit dem Antragsteller zugewiesen (`assignee_type = requester`, z. B. für Abnahmebestätigungen, Datenschutzunterweisungen oder Vollständigkeitserklärungen), ist der Antragsteller für dieses Gate abstimm- und entscheidungsberechtigt. Formular- und Gate-Checklisten unterstützen dabei neben Text, Zahlen und Auswahllisten auch native Datumsfelder (`date`).
 * **Klärungsschleifen & Netto-SLA-Stoppuhr (`/clarify`, `/clarifications/{clarId}/answer`):**
   * Fachprüfer können strukturiert Rückfragen an den Antragsteller richten. Das Gate wechselt in `clarification_requested` und die Netto-SLA-Bearbeitungszeit wird automatisch angehalten.
   * Sobald der Antragsteller über das Formular in der Akte antwortet, läuft die SLA-Stoppuhr weiter und die Pausendauer wird transparent dokumentiert.

@@ -298,6 +298,8 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                                 <textarea id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" rows="3" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>></textarea>
                             <?php elseif ($gType === 'number'): ?>
                                 <input type="number" step="any" id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>>
+                            <?php elseif ($gType === 'date'): ?>
+                                <input type="date" id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>>
                             <?php elseif ($gType === 'select'): ?>
                                 <select id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" <?= $gReq ? 'required' : '' ?>>
                                     <option value="">-- Bitte wählen --</option>
@@ -407,6 +409,12 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
+                            <?php elseif ($fType === 'date'): ?>
+                                <input type="date"
+                                       id="intake_<?= e($fKey) ?>"
+                                       name="intake_<?= e($fKey) ?>"
+                                       class="form-control"
+                                       <?= $fReq ? 'required' : '' ?>>
                             <?php else: ?>
                                 <input type="<?= $fType === 'number' ? 'number' : 'text' ?>"
                                        id="intake_<?= e($fKey) ?>"

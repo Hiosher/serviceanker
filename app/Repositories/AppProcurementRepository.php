@@ -94,6 +94,7 @@ class AppProcurementRepository
                   AND g.status IN ('pending', 'in_progress', 'clarification_requested')
                   AND (
                       (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
+                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_user_id OR r.requester_user_id = :pa_user_id))
                       OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
                       {$scClause}
                       {$posClause}
@@ -145,6 +146,7 @@ class AppProcurementRepository
                   AND g.status IN ('pending', 'in_progress', 'clarification_requested')
                   AND (
                       (g.assignee_type = 'user' AND g.assignee_value = :pa_user_id)
+                      OR (g.assignee_type = 'requester' AND (g.assignee_value = :pa_user_id OR r.requester_user_id = :pa_user_id))
                       OR (g.assignee_type = 'role' AND (g.assignee_value = :pa_role OR :pa_is_admin = 1))
                       {$scClause}
                       {$posClause}

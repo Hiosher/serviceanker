@@ -2780,4 +2780,174 @@ final class AppProcurementServiceTest
 
         $this->assertSame('in_review', $updated->status->value);
     }
+
+    public function testDateFieldTypeAndRequesterAssigneeInBlueprintAndGateWorkflow(): void
+    {
+        $govSchemaWithDate = [
+            [
+                'key' => 'go_live_target_date',
+                'label' => 'Geplantes Go-Live-Datum',
+                'type' => 'date',
+                'required' => true,
+                'is_standard' => false,
+                'is_active' => true,
+            ],
+        ];
+
+        $intakeSchemaWithDate = [
+            [
+                'key' => 'contract_start_date',
+                'label' => 'Gewünschter Vertragsbeginn',
+                'type' => 'date',
+                'required' => false,
+            ],
+        ];
+
+        $stagesWithRequesterGate = [
+            [
+                'stage_key' => 'stage_requester_confirmation',
+                'title' => 'Phase Antragsteller-Bestätigung',
+                'description' => 'Bestätigung von Rahmenbedingungen durch den Antragsteller',
+                'gates' => [
+                    [
+                        'gate_key' => 'gate_applicant_acceptance',
+                        'title' => 'Nutzungsvereinbarung & Datenschutzunterweisung',
+                        'assignee_type' => 'requester',
+                        'assignee_value' => 'requester',
+                        'required' => true,
+                        'required_approvals_count' => 1,
+                        'form_schema' => [
+                            [
+                                'key' => 'accepted_terms_date',
+                                'label' => 'Datum der Bestätigung',
+                                'type' => 'date',
+                                'required' => true,
+                            ],
+                        ],
+                    ],
+                    [
+                        'gate_key' => 'gate_secondary_review',
+                        'title' => 'Sekundärprüfung Fachabteilung',
+                        'assignee_type' => 'role',
+                        'assignee_value' => 'agent',
+                        'required' => true,
+                        'required_approvals_count' => 1,
+                        'form_schema' => [],
+                    ],
+                ],
+            ],
+        ];
+
+        $dto = new SaveProcurementBlueprintDto(
+            id: null,
+            name: 'Blueprint mit Datum und Antragsteller-Zuweisung',
+            slug: 'bp-date-requester-test',
+            description: 'Test für Feldtyp Datum und Zuständigkeitstyp Antragsteller',
+            icon: 'calendar',
+            intakeFormSchema: $intakeSchemaWithDate,
+            stagesDefinition: $stagesWithRequesterGate,
+            pdfConfig: [],
+            defaultServiceCenterId: 1,
+            isActive: true,
+            defaultCiType: 'cloud_service',
+            governanceFormSchema: $govSchemaWithDate,
+        );
+
+        $savedBp = $this->blueprintService->saveBlueprint($dto);
+        $this->assertSame('date', $savedBp->governanceFormSchema[0]['type']);
+        $this->assertSame('date', $savedBp->intakeFormSchema[0]['type']);
+        $this->assertSame('requester', $savedBp->stagesDefinition[0]['gates'][0]['assignee_type']);
+        $this->assertSame('date', $savedBp->stagesDefinition[0]['gates'][0]['form_schema'][0]['type']);
+
+        // Beschaffungsantrag erstellen
+        $requesterUserId = 42;
+        $req = $this->procurementService->createRequest(new CreateProcurementRequestDto(
+            blueprintId:       $savedBp->id,
+            title:             'Beschaffung mit Antragsteller-Gate',
+            applicationName:   'DateApp',
+            vendorName:        'DateVendor',
+            deploymentModel:   ApplicationDeploymentModel::SAAS,
+            requesterUserId:   $requesterUserId,
+            submitImmediately: true,
+            serviceCenterId:   1,
+            intakeData: [
+                'go_live_target_date' => '2026-12-01',
+                'contract_start_date' => '2026-11-15',
+            ],
+            businessOwnerType: 'user',
+            businessOwnerValue: '42',
+            technicalOwnerType: 'user',
+            technicalOwnerValue: '42',
+        ));
+
+        $gates = $this->procurementService->getGatesForRequest($req->id);
+        $applicantGate = null;
+        $secondaryGate = null;
+        foreach ($gates as $g) {
+            if ($g->gateKey === 'gate_applicant_acceptance') {
+                $applicantGate = $g;
+            } elseif ($g->gateKey === 'gate_secondary_review') {
+                $secondaryGate = $g;
+            }
+        }
+
+        $this->assertNotNull($applicantGate);
+        $this->assertSame('requester', $applicantGate->assigneeType);
+        $this->assertSame((string) $requesterUserId, $applicantGate->assigneeValue);
+
+        // Vorgänger-Gates freigeben, damit applicantGate auf PENDING springt
+        foreach ($gates as $g) {
+            if (in_array($g->gateKey, ['gate_triage_sc', 'gate_acceptance_business_owner', 'gate_acceptance_technical_owner'], true)) {
+                $this->gateRepository->updateDecision(
+                    id:              $g->id,
+                    status:          ProcurementGateStatus::APPROVED,
+                    formData:        [],
+                    conditionsText:  null,
+                    decisionComment: 'OK',
+                    aiAssisted:      false,
+                    aiSourceAttachmentIds: [],
+                    decidedByUserId: 1,
+                    onBehalfOfUserId: null,
+                    decidedAt:       '2026-11-08 12:00:00',
+                    updatedAt:       '2026-11-08 12:00:00'
+                );
+            }
+        }
+        $this->procurementService->reconcileDagAndRequestStatus($req->id, '2026-11-08 12:01:00');
+
+        $reloadedApplicantGate = $this->gateRepository->findById($applicantGate->id);
+        $this->assertSame(ProcurementGateStatus::PENDING, $reloadedApplicantGate->status);
+
+        // Antragsteller darf für das ihm zugewiesene Gate abstimmen (Selbstfreigabe-Sperre greift hier nicht)
+        $this->procurementService->submitGateVote(new SubmitGateVoteDto(
+            procurementId:   $req->id,
+            gateInstanceId:  $applicantGate->id,
+            actorUserId:     $requesterUserId,
+            voteStatus:      ProcurementGateStatus::APPROVED,
+            formData:        ['accepted_terms_date' => '2026-11-08'],
+            conditionsText:  null,
+            decisionComment: 'Ich habe die Vereinbarung zur Kenntnis genommen und akzeptiert.',
+            aiAssisted:      false,
+            aiSourceAttachmentIds: [],
+        ));
+
+        $afterVoteGate = $this->gateRepository->findById($applicantGate->id);
+        $this->assertSame(ProcurementGateStatus::APPROVED, $afterVoteGate->status);
+
+        // Aber auf einem Nicht-Antragsteller-Gate (z.B. secondaryGate) greift die Selbstfreigabe-Sperre für den Antragsteller weiterhin!
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('Selbstfreigabe nicht zulässig');
+
+        $this->procurementService->submitGateVote(new SubmitGateVoteDto(
+            procurementId:   $req->id,
+            gateInstanceId:  $secondaryGate->id,
+            actorUserId:     $requesterUserId,
+            voteStatus:      ProcurementGateStatus::APPROVED,
+            formData:        [],
+            conditionsText:  null,
+            decisionComment: 'Versuch der Selbstfreigabe',
+            aiAssisted:      false,
+            aiSourceAttachmentIds: [],
+        ));
+    }
 }
