@@ -46,6 +46,7 @@ class AppProcurementRepository
     ): array
     {
         $sql = "SELECT r.*,
+                       r_parent.request_number AS replaces_request_number,
                        bp.name AS blueprint_name,
                        sc.name AS service_center_name,
                        u_req.first_name AS req_fn, u_req.last_name AS req_ln,
@@ -53,6 +54,7 @@ class AppProcurementRepository
                        u_fa.first_name AS fa_fn, u_fa.last_name AS fa_ln,
                        u_to.first_name AS to_fn, u_to.last_name AS to_ln
                 FROM app_procurement_requests r
+                LEFT JOIN app_procurement_requests r_parent ON r_parent.id = r.replaces_procurement_id
                 LEFT JOIN app_procurement_blueprints bp ON bp.id = r.blueprint_id
                 LEFT JOIN service_centers sc ON sc.id = r.service_center_id
                 LEFT JOIN users u_req ON u_req.id = r.requester_user_id
@@ -173,6 +175,7 @@ class AppProcurementRepository
     {
         $stmt = $this->pdo->prepare(
             'SELECT r.*,
+                    r_parent.request_number AS replaces_request_number,
                     bp.name AS blueprint_name,
                     sc.name AS service_center_name,
                     u_req.first_name AS req_fn, u_req.last_name AS req_ln,
@@ -180,6 +183,7 @@ class AppProcurementRepository
                     u_fa.first_name AS fa_fn, u_fa.last_name AS fa_ln,
                     u_to.first_name AS to_fn, u_to.last_name AS to_ln
              FROM app_procurement_requests r
+             LEFT JOIN app_procurement_requests r_parent ON r_parent.id = r.replaces_procurement_id
              LEFT JOIN app_procurement_blueprints bp ON bp.id = r.blueprint_id
              LEFT JOIN service_centers sc ON sc.id = r.service_center_id
              LEFT JOIN users u_req ON u_req.id = r.requester_user_id
@@ -198,6 +202,7 @@ class AppProcurementRepository
     {
         $stmt = $this->pdo->prepare(
             'SELECT r.*,
+                    r_parent.request_number AS replaces_request_number,
                     bp.name AS blueprint_name,
                     sc.name AS service_center_name,
                     u_req.first_name AS req_fn, u_req.last_name AS req_ln,
@@ -205,6 +210,7 @@ class AppProcurementRepository
                     u_fa.first_name AS fa_fn, u_fa.last_name AS fa_ln,
                     u_to.first_name AS to_fn, u_to.last_name AS to_ln
              FROM app_procurement_requests r
+             LEFT JOIN app_procurement_requests r_parent ON r_parent.id = r.replaces_procurement_id
              LEFT JOIN app_procurement_blueprints bp ON bp.id = r.blueprint_id
              LEFT JOIN service_centers sc ON sc.id = r.service_center_id
              LEFT JOIN users u_req ON u_req.id = r.requester_user_id
@@ -229,12 +235,52 @@ class AppProcurementRepository
     }
 
     /**
+     * @return list<AppProcurementRequest>
+     */
+    public function findSuccessors(int $sourceProcurementId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT r.*,
+                    r_parent.request_number AS replaces_request_number,
+                    bp.name AS blueprint_name,
+                    sc.name AS service_center_name,
+                    u_req.first_name AS req_fn, u_req.last_name AS req_ln,
+                    u_bo.first_name AS bo_fn, u_bo.last_name AS bo_ln,
+                    u_fa.first_name AS fa_fn, u_fa.last_name AS fa_ln,
+                    u_to.first_name AS to_fn, u_to.last_name AS to_ln
+             FROM app_procurement_requests r
+             LEFT JOIN app_procurement_requests r_parent ON r_parent.id = r.replaces_procurement_id
+             LEFT JOIN app_procurement_blueprints bp ON bp.id = r.blueprint_id
+             LEFT JOIN service_centers sc ON sc.id = r.service_center_id
+             LEFT JOIN users u_req ON u_req.id = r.requester_user_id
+             LEFT JOIN users u_bo ON u_bo.id = r.business_owner_user_id
+             LEFT JOIN users u_fa ON u_fa.id = r.functional_admin_user_id
+             LEFT JOIN users u_to ON u_to.id = r.technical_owner_user_id
+             WHERE r.replaces_procurement_id = :source_id
+             ORDER BY r.id DESC'
+        );
+        $stmt->execute([':source_id' => $sourceProcurementId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $items = [];
+        foreach ($rows as $row) {
+            $items[] = $this->hydrateRequest($row);
+        }
+        return $items;
+    }
+
+    /**
      * @param array<string, mixed> $data
      */
     public function insert(array $data): int
     {
+        if (!array_key_exists(':replaces_procurement_id', $data)) {
+            $data[':replaces_procurement_id'] = null;
+        }
+
         $sql = 'INSERT INTO app_procurement_requests
                 (request_number, blueprint_id, title, application_name, vendor_name, target_version, deployment_model, target_ci_type,
+                 replaces_procurement_id,
                  status, current_stage_key, requester_user_id, business_owner_user_id, technical_owner_user_id,
                  business_owner_type, business_owner_value, functional_admin_user_id, functional_admin_type, functional_admin_value, technical_owner_type, technical_owner_value,
                  service_center_id, cost_center, estimated_users_count, estimated_one_time_cost, estimated_annual_cost,
@@ -242,6 +288,7 @@ class AppProcurementRepository
                  submitted_at, created_at, updated_at)
              VALUES
                 (:request_number, :blueprint_id, :title, :application_name, :vendor_name, :target_version, :deployment_model, :target_ci_type,
+                 :replaces_procurement_id,
                  :status, :current_stage_key, :requester_user_id, :business_owner_user_id, :technical_owner_user_id,
                  :business_owner_type, :business_owner_value, :functional_admin_user_id, :functional_admin_type, :functional_admin_value, :technical_owner_type, :technical_owner_value,
                  :service_center_id, :cost_center, :estimated_users_count, :estimated_one_time_cost, :estimated_annual_cost,
@@ -253,7 +300,7 @@ class AppProcurementRepository
             $stmt->execute($data);
             return (int) $this->pdo->lastInsertId();
         } catch (\PDOException $e) {
-            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'completion_recipients_json') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type')) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), '1054') || str_contains($e->getMessage(), 'completion_recipients_json') || str_contains($e->getMessage(), 'business_owner_type') || str_contains($e->getMessage(), 'target_ci_type') || str_contains($e->getMessage(), 'replaces_procurement_id')) {
                 $this->ensureEnterpriseGovernanceSchema();
                 $stmt = $this->pdo->prepare($sql);
                 $stmt->execute($data);
@@ -336,6 +383,7 @@ class AppProcurementRepository
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "technical_owner_type" VARCHAR(32) NOT NULL DEFAULT \'role\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "technical_owner_value" VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "target_ci_type" VARCHAR(50) NOT NULL DEFAULT \'software\'',
+                'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "replaces_procurement_id" INTEGER NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "completion_recipients_json" TEXT NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_profile_id" INTEGER NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_paused_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL',
@@ -389,6 +437,7 @@ class AppProcurementRepository
                 "IF COL_LENGTH('app_procurement_requests', 'technical_owner_type') IS NULL ALTER TABLE app_procurement_requests ADD technical_owner_type NVARCHAR(32) NOT NULL DEFAULT 'role'",
                 "IF COL_LENGTH('app_procurement_requests', 'technical_owner_value') IS NULL ALTER TABLE app_procurement_requests ADD technical_owner_value NVARCHAR(150) NOT NULL DEFAULT ''",
                 "IF COL_LENGTH('app_procurement_requests', 'target_ci_type') IS NULL ALTER TABLE app_procurement_requests ADD target_ci_type NVARCHAR(50) NOT NULL DEFAULT 'software'",
+                "IF COL_LENGTH('app_procurement_requests', 'replaces_procurement_id') IS NULL ALTER TABLE app_procurement_requests ADD replaces_procurement_id INT NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'completion_recipients_json') IS NULL ALTER TABLE app_procurement_requests ADD completion_recipients_json NVARCHAR(MAX) NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_profile_id') IS NULL ALTER TABLE app_procurement_requests ADD sla_profile_id INT NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_paused_at') IS NULL ALTER TABLE app_procurement_requests ADD sla_paused_at DATETIME2 NULL",
@@ -413,6 +462,7 @@ class AppProcurementRepository
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `technical_owner_type` VARCHAR(32) NOT NULL DEFAULT \'role\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `technical_owner_value` VARCHAR(150) NOT NULL DEFAULT \'\'',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `target_ci_type` VARCHAR(50) NOT NULL DEFAULT \'software\'',
+                'ALTER TABLE `app_procurement_requests` ADD COLUMN `replaces_procurement_id` INT UNSIGNED NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `completion_recipients_json` TEXT NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_profile_id` INT UNSIGNED NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_paused_at` DATETIME(3) NULL',
@@ -891,12 +941,14 @@ class AppProcurementRepository
             technicalOwnerType:    (string) ($row['technical_owner_type'] ?? 'role'),
             technicalOwnerValue:   (string) ($row['technical_owner_value'] ?? ''),
             targetCiType:          (string) ($row['target_ci_type'] ?? (((string) ($row['deployment_model'] ?? '')) === 'saas' ? 'cloud_service' : 'software')),
+            replacesProcurementId: isset($row['replaces_procurement_id']) ? (int) $row['replaces_procurement_id'] : null,
             blueprintName:         isset($row['blueprint_name']) ? (string) $row['blueprint_name'] : null,
             requesterName:         $reqName !== '' ? $reqName : null,
             businessOwnerName:     $boName !== '' ? $boName : null,
             functionalAdminName:   $faName !== '' ? $faName : null,
             technicalOwnerName:    $toName !== '' ? $toName : null,
             serviceCenterName:     isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
+            replacesRequestNumber: isset($row['replaces_request_number']) && $row['replaces_request_number'] !== '' ? (string) $row['replaces_request_number'] : null,
         );
     }
 

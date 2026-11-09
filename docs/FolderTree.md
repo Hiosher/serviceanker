@@ -273,6 +273,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ReassignProcurementGateDto.php
 │   │   │   ├── ReopenGateDto.php
 │   │   │   ├── RequestClarificationDto.php
+│   │   │   ├── RestartProcurementFromRejectedDto.php
 │   │   │   ├── SaveProcurementBlueprintDto.php
 │   │   │   ├── SaveProcurementTestCaseDto.php
 │   │   │   ├── SubmitGateDecisionDto.php
@@ -854,6 +855,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │   ├── 060_create_app_procurement_test_cases.sql
 │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
+│   │   ├── 062_add_replaces_procurement_id.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -914,7 +916,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 058_add_procurement_gate_assign_permission.sql
 │   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │   │   ├── 060_create_app_procurement_test_cases.sql
-│   │   │   └── 061_add_procurement_notifications_and_blueprint_recipients.sql
+│   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
+│   │   │   └── 062_add_replaces_procurement_id.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -975,7 +978,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 058_add_procurement_gate_assign_permission.sql
 │   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │   │   ├── 060_create_app_procurement_test_cases.sql
-│   │   │   └── 061_add_procurement_notifications_and_blueprint_recipients.sql
+│   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
+│   │   │   └── 062_add_replaces_procurement_id.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1036,7 +1040,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 058_add_procurement_gate_assign_permission.sql
 │   │       ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │       ├── 060_create_app_procurement_test_cases.sql
-│   │       └── 061_add_procurement_notifications_and_blueprint_recipients.sql
+│   │       ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
+│   │       └── 062_add_replaces_procurement_id.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1104,6 +1109,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 046-application-procurement-and-onboarding.md
 │   │   ├── 047-app-procurement-test-documentation.md
 │   │   ├── 048-procurement-workflow-notifications.md
+│   │   ├── 049-procurement-restart-from-rejected.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1170,6 +1176,7 @@ serviceanker/                       # Repository-Root
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php
+│       ├── AppProcurementRestartTest.php
 │       ├── AppProcurementServiceTest.php
 │       ├── AppProcurementTestDocumentationTest.php
 │       ├── AuditViewIpAndDualControlTest.php

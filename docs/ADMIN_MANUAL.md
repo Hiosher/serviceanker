@@ -574,6 +574,8 @@ Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/bl
   * **PDF-Konfiguration:** Titel, Kapitel, Sichtbarkeit übersprungener Gates und Signaturzeilen.
 * **Operative Gate-Zuweisung, Delegation & Berechtigung (`procurement.gate.assign`):**
   Prüf-Gates werden im Standard gemäß Blueprint initial zugewiesen. Bei Urlaub, Vertretung oder geänderten Zuständigkeiten können zugewiesene Prüfer ihr aktives Gate eigenständig delegieren. Übergeordnete Rollen (`admin`, `teamlead` mit `procurement.gate.assign` oder `procurement.manage`) können jedes beliebige offene Gate in der Beschaffungsakte (`/app-procurement/{id}`) über **„🔄 Zuweisen / Delegieren“** an andere IRM-Stellen, Rollen, Service-Center oder feste Benutzer reallozieren. Jede Änderung wird revisionssicher im Audit-Log (`procurement.gate.reassigned`) und im Vorgangsverlauf protokolliert.
+* **Neuantrag aus abgelehntem Vorgang mit Intake-Übernahme (F-049):**
+  Wird ein Beschaffungsantrag durch ein Prüf-Gate abgelehnt (`status = rejected`), können Administratoren und Procurement-Manager (`procurement.manage`) direkt aus der Akte über **„🔄 Neuen Vorgang aus Vorlage starten“** einen neuen Entwurf im Namen des ursprünglichen Antragstellers anlegen (`POST /app-procurement/{id}/restart`). Alle Intake-Daten, Verantwortlichkeiten und allgemeinen Anhänge werden atomar übernommen; im neuen Entwurf wird dem Antragsteller die offizielle Ablehnungsbegründung des Vorgängers angezeigt, während beide Vorgänge über `replaces_procurement_id` nachvollziehbar verknüpft bleiben.
 
 ---
 

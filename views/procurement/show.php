@@ -184,6 +184,75 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 </div>
 
+<?php if ($procurement->status === \App\Enums\ProcurementStatus::REJECTED): ?>
+    <div class="card mb-4" style="border:2px solid #ef4444;background:#fef2f2;">
+        <div class="card-body flex-between" style="gap:1rem;flex-wrap:wrap;">
+            <div>
+                <h3 class="h5 mb-1" style="color:#991b1b;">🛑 Dieser Beschaffungsantrag wurde abgelehnt</h3>
+                <p class="small mb-0" style="color:#b91c1c;">
+                    Das Verfahren wurde in einem Prüf-Gate abgelehnt und ist beendet. Sie können aus diesem Vorgang einen neuen Entwurf starten, der alle Intake-Daten, Fragebogen-Antworten und allgemeinen Anhänge übernimmt.
+                </p>
+            </div>
+            <?php if (!empty($canRestart)): ?>
+                <div>
+                    <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/restart" style="margin:0;">
+                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                        <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Möchten Sie einen neuen Vorgang im Entwurfsstatus auf Basis dieses abgelehnten Antrags starten? Die Intake-Daten und allgemeinen Anhänge werden übernommen.');">
+                            🔄 Neuen Vorgang aus Vorlage starten
+                        </button>
+                    </form>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if (!empty($successors)): ?>
+    <div class="card mb-4" style="border-left:4px solid #3b82f6;">
+        <div class="card-body">
+            <h4 class="h6 mb-2">📋 Nachfolge-Vorgänge zu diesem Antrag:</h4>
+            <div class="d-flex flex-column gap-2">
+                <?php foreach ($successors as $succ): ?>
+                    <div class="d-flex align-items-center justify-content-between p-2 rounded" style="background:var(--color-bg-secondary, #f8fafc);border:1px solid var(--color-border, #e2e8f0);">
+                        <div class="d-flex align-items-center gap-2">
+                            <a href="/app-procurement/<?= e((string) $succ->id) ?>" class="font-weight-bold">
+                                <code><?= e($succ->requestNumber) ?></code> &ndash; <?= e($succ->title) ?>
+                            </a>
+                            <span class="badge <?= e($succ->status->badgeClass()) ?>"><?= e($succ->status->label()) ?></span>
+                        </div>
+                        <small class="text-muted"><?= e($succ->createdAt->format('d.m.Y H:i')) ?> Uhr</small>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php if ($procurement->replacesProcurementId !== null): ?>
+    <div class="alert alert-info mb-4" style="border-left:4px solid #2563eb;">
+        <div class="d-flex align-items-start gap-2">
+            <span style="font-size:1.3rem;">ℹ️</span>
+            <div class="flex-grow-1">
+                <strong>Nachfolge-Antrag:</strong> Dieser Vorgang basiert auf dem zuvor abgelehnten Antrag
+                <a href="/app-procurement/<?= e((string) $procurement->replacesProcurementId) ?>" class="font-weight-bold">
+                    <code><?= e($procurement->replacesRequestNumber ?? ('#' . $procurement->replacesProcurementId)) ?></code>
+                    <?php if (!empty($predecessorProc)): ?>
+                        (<?= e($predecessorProc->applicationName) ?>)
+                    <?php endif; ?>
+                </a>.
+                <?php if (!empty($rejectionDetails)): ?>
+                    <div class="mt-2 p-2 rounded" style="background:rgba(239, 68, 68, 0.08);border:1px solid rgba(239, 68, 68, 0.2);color:#991b1b;">
+                        <div class="small font-weight-bold">
+                            🛑 Ablehnungsgrund im Vorgänger-Gate „<?= e((string) ($rejectionDetails['gate_title'] ?? '')) ?>“:
+                        </div>
+                        <div class="small mt-1" style="white-space:pre-wrap;"><?= e((string) ($rejectionDetails['decision_comment'] ?? 'Keine Begründung angegeben')) ?></div>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
+
 <?php if ($procurement->status === \App\Enums\ProcurementStatus::DRAFT): ?>
     <div class="card mb-4" style="border:2px solid #3b82f6;background:#eff6ff;">
         <div class="card-body flex-between" style="gap:1rem;flex-wrap:wrap;">

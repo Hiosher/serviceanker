@@ -18,6 +18,7 @@ use App\DTOs\Procurement\InsertAdhocGateDto;
 use App\DTOs\Procurement\ReassignProcurementGateDto;
 use App\DTOs\Procurement\ReopenGateDto;
 use App\DTOs\Procurement\RequestClarificationDto;
+use App\DTOs\Procurement\RestartProcurementFromRejectedDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
 use App\DTOs\Procurement\SubmitGateVoteDto;
 use App\DTOs\Procurement\UploadProcurementAttachmentDto;
@@ -536,6 +537,7 @@ class AppProcurementService
                 ':target_version'            => $dto->targetVersion,
                 ':deployment_model'          => $dto->deploymentModel->value,
                 ':target_ci_type'            => $targetCiType,
+                ':replaces_procurement_id'   => $dto->replacesProcurementId,
                 ':status'                    => $initialStatus->value,
                 ':current_stage_key'         => $firstStageKey,
                 ':requester_user_id'         => $dto->requesterUserId,
@@ -2395,6 +2397,183 @@ class AppProcurementService
                     ));
                 }
             }
+        }
+    }
+
+    /**
+     * @return list<AppProcurementRequest>
+     */
+    public function getSuccessorsForRequest(int $procurementId): array
+    {
+        return $this->procurementRepository->findSuccessors($procurementId);
+    }
+
+    /**
+     * Ermittelt Details über das ablehnende Gate und die Begründung.
+     *
+     * @return array{gate_key: string, gate_title: string, decision_comment: ?string, decided_at: ?\DateTimeImmutable, decided_by_name: ?string}|null
+     */
+    public function getRejectionDetails(int $procurementId): ?array
+    {
+        $gates = $this->gateRepository->findByProcurementId($procurementId);
+        $rejectedGate = null;
+        foreach ($gates as $g) {
+            if ($g->status === ProcurementGateStatus::REJECTED) {
+                $rejectedGate = $g;
+                break;
+            }
+        }
+
+        if ($rejectedGate === null) {
+            return null;
+        }
+
+        $comment = $rejectedGate->decisionComment;
+        if ($comment === null || trim($comment) === '') {
+            $votes = $this->gateRepository->findVotesByGateId($rejectedGate->id);
+            foreach ($votes as $v) {
+                if ($v->voteStatus === ProcurementGateStatus::REJECTED && $v->decisionComment !== null && trim($v->decisionComment) !== '') {
+                    $comment = $v->decisionComment;
+                    break;
+                }
+            }
+        }
+
+        return [
+            'gate_key'         => $rejectedGate->gateKey,
+            'gate_title'       => $rejectedGate->gateTitle,
+            'decision_comment' => $comment,
+            'decided_at'       => $rejectedGate->decidedAt,
+            'decided_by_name'  => $rejectedGate->decidedByName,
+        ];
+    }
+
+    /**
+     * Erstellt aus einem abgelehnten Beschaffungsantrag einen neuen Entwurf (DRAFT)
+     * mit Übernahme aller Intake-Felder, Stammdaten und allgemeinen Dateianhänge.
+     */
+    public function restartFromRejected(
+        RestartProcurementFromRejectedDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AppProcurementRequest {
+        $source = $this->getRequestById($dto->sourceProcurementId);
+        if ($source->status !== ProcurementStatus::REJECTED) {
+            throw new ValidationException('Nur abgelehnte Beschaffungsanträge können als Vorlage für einen neuen Vorgang verwendet werden.');
+        }
+
+        // Blueprint auflösen (aktuelle Version)
+        $blueprint = $this->blueprintRepository->findById($source->blueprintId);
+        if ($blueprint === null || !$blueprint->isActive) {
+            $blueprint = $this->blueprintRepository->findDefault();
+            if ($blueprint === null) {
+                throw new ValidationException('Der Beschaffungs-Blueprint des Vorantrags ist nicht mehr aktiv und es ist kein Standard-Blueprint definiert.');
+            }
+        }
+
+        $createDto = new CreateProcurementRequestDto(
+            blueprintId:           $blueprint->id,
+            title:                 $source->title,
+            applicationName:       $source->applicationName,
+            vendorName:            $source->vendorName,
+            deploymentModel:       $source->deploymentModel,
+            requesterUserId:       $source->requesterUserId,
+            targetVersion:         $source->targetVersion,
+            businessOwnerUserId:   $source->businessOwnerUserId,
+            technicalOwnerUserId:  $source->technicalOwnerUserId,
+            serviceCenterId:       $source->serviceCenterId,
+            costCenter:            $source->costCenter,
+            estimatedUsersCount:   $source->estimatedUsersCount,
+            estimatedOneTimeCost:  $source->estimatedOneTimeCost,
+            estimatedAnnualCost:   $source->estimatedAnnualCost,
+            currency:              $source->currency,
+            intakeData:            $source->intakeData,
+            submitImmediately:     false,
+            slaProfileId:          $source->slaProfileId,
+            completionRecipients:  $source->completionRecipients,
+            businessOwnerType:     $source->businessOwnerType,
+            businessOwnerValue:    $source->businessOwnerValue,
+            functionalAdminUserId: $source->functionalAdminUserId,
+            functionalAdminType:   $source->functionalAdminType,
+            functionalAdminValue:  $source->functionalAdminValue,
+            technicalOwnerType:    $source->technicalOwnerType,
+            technicalOwnerValue:   $source->technicalOwnerValue,
+            targetCiType:          $source->targetCiType,
+            replacesProcurementId: $source->id,
+        );
+
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $created = $this->createRequest($createDto, $ip, $ua);
+
+            // Allgemeine Intake-Dateianhänge (ohne Gate- und TestCase-Bindung) kopieren
+            $sourceAttachments = $this->procurementRepository->findAttachmentsByProcurementId($source->id);
+            $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
+
+            foreach ($sourceAttachments as $att) {
+                if ($att->gateInstanceId === null && $att->testCaseId === null) {
+                    $this->procurementRepository->insertAttachment(
+                        procurementId:    $created->id,
+                        gateInstanceId:   null,
+                        uploadedByUserId: $att->uploadedByUserId,
+                        category:         $att->documentCategory,
+                        originalFilename: $att->originalFilename,
+                        storagePath:      $att->storagePath,
+                        mimeType:         $att->mimeType,
+                        fileSizeBytes:    $att->fileSizeBytes,
+                        sha256Hash:       $att->sha256Hash,
+                        extractedText:    $att->extractedText,
+                        extractionStatus: $att->extractionStatus,
+                        createdAt:        $nowStr,
+                        testCaseId:       null
+                    );
+                }
+            }
+
+            // AuditLog auf dem Quell-Vorgang
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'app_procurement_request',
+                entityId:    $source->id,
+                action:      'procurement.restarted_as_successor',
+                oldValues:   ['status' => $source->status->value],
+                newValues:   [
+                    'successor_procurement_id' => $created->id,
+                    'successor_request_number' => $created->requestNumber,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua
+            ));
+
+            // AuditLog auf dem neuen Vorgang
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'app_procurement_request',
+                entityId:    $created->id,
+                action:      'procurement.created_from_rejected',
+                oldValues:   [],
+                newValues:   [
+                    'replaces_procurement_id' => $source->id,
+                    'replaces_request_number' => $source->requestNumber,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua
+            ));
+
+            if (!$inTx) {
+                $this->pdo->commit();
+            }
+
+            return $created;
+        } catch (\Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
     }
 }

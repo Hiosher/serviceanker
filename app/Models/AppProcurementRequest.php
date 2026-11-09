@@ -60,12 +60,14 @@ final readonly class AppProcurementRequest
         public string $technicalOwnerType = 'role',
         public string $technicalOwnerValue = '',
         public string $targetCiType = 'software',
+        public ?int $replacesProcurementId = null,
         public ?string $blueprintName = null,
         public ?string $requesterName = null,
         public ?string $businessOwnerName = null,
         public ?string $functionalAdminName = null,
         public ?string $technicalOwnerName = null,
         public ?string $serviceCenterName = null,
+        public ?string $replacesRequestNumber = null,
     ) {}
 
     public function getTotalFirstYearCost(): float

@@ -819,6 +819,12 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * **Verantwortlichkeiten mit IRM-Priorität:** Bei der Zuweisung von Fachverantwortung und technischer Betreuung haben organisatorische Stellen aus dem IRM-Modul (`OrgPosition`) Vorrang vor System-Rollen (`Role`). Beides sind Pflichtfelder.
   * **Entwurfsmodus & vollständige Wiederaufnahme:** Anträge können an jedem Schritt ohne Blockade durch spätere Pflichtfelder als Entwurf (`status = draft`, Button `formnovalidate`) gespeichert werden. Über die Aktenansicht („✏️ Entwurf bearbeiten & vervollständigen“, `/app-procurement/{id}/edit`) oder die Tabellenübersicht kann der Entwurf vollständig wiederaufgenommen werden, wobei alle Daten und der Intake-Fragebogen lückenlos erhalten bleiben.
   * Bereits während der Eingabe des Anwendungsnamens prüft das System live gegen die **CMDB** und laufende Beschaffungsanträge (`/api/app-procurement/duplicate-check`), ob bereits eine identische oder ähnliche Software im Haus existiert.
+* **Neuantrag aus abgelehntem Vorgang mit Datenübernahme (`POST /app-procurement/{id}/restart`, F-049):**
+  * Wird ein Beschaffungsverfahren in einem Prüf-Gate abgelehnt (`status = rejected`), wechselt der Vorgang in den Terminal-Status.
+  * Antragsteller sowie Administratoren und Beschaffungs-Manager (`procurement.manage`) können über den Button **„🔄 Neuen Vorgang aus Vorlage starten“** sofort einen neuen Entwurf (`draft`) generieren.
+  * **Vollständige Datenübernahme:** Alle Stammdaten, Verantwortlichkeiten, Mengengerüste, Kosten, die individuellen Antworten des Intake-Fragebogens (`intakeData`) sowie alle allgemeinen Dateianhänge (ohne Gate-Bindung) werden atomar übernommen.
+  * **Transparenter Ablehnungskontext:** Im neuen Entwurf hebt ein prominenter Hinweiskasten das ablehnende Gate und die offizielle Ablehnungsbegründung hervor, damit der Antragsteller gezielte Nachbesserungen (z. B. Hosting-Region, AVV, Sicherheitsauflagen) vornehmen kann.
+  * **Vollständige Lineage:** Am abgelehnten Vorgang werden alle daraus entstandenen Nachfolge-Vorgänge mit aktuellem Status übersichtlich aufgelistet.
 * **Phase 0: Triage & Rollen-Zustimmung vor Prozessstart:**
   * Nach verbindlicher Einreichung durchläuft jeder Antrag zunächst die Phase 0 (`stage_0_triage`):
     1. *Service-Center Triage & Prozess-Freigabe (`gate_triage_sc`):* Das federführende Service-Center prüft Vollständigkeit und strategische Passung. Eine Ablehnung beendet das Verfahren.

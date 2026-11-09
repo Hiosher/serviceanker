@@ -39,5 +39,6 @@ final readonly class CreateProcurementRequestDto
         public string $technicalOwnerType = 'role',
         public string $technicalOwnerValue = '',
         public string $targetCiType = 'software',
+        public ?int $replacesProcurementId = null,
     ) {}
 }

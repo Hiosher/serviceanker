@@ -21,6 +21,31 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
     <a href="/app-procurement/<?= $procurement->id ?>" class="btn btn-outline btn-sm">&larr; Zurück zum Vorgang (<?= e($procurement->requestNumber) ?>)</a>
 </div>
 
+<?php if ($procurement->replacesProcurementId !== null): ?>
+    <div class="alert alert-info mb-4" style="border-left:4px solid #2563eb;">
+        <div class="d-flex align-items-start gap-2">
+            <span style="font-size:1.3rem;">ℹ️</span>
+            <div class="flex-grow-1">
+                <strong>Nachfolge-Entwurf:</strong> Dieser Entwurf basiert auf dem zuvor abgelehnten Beschaffungsantrag
+                <a href="/app-procurement/<?= e((string) $procurement->replacesProcurementId) ?>" class="font-weight-bold" target="_blank">
+                    <code><?= e($procurement->replacesRequestNumber ?? ('#' . $procurement->replacesProcurementId)) ?></code>
+                    <?php if (!empty($predecessorProc)): ?>
+                        (<?= e($predecessorProc->applicationName) ?>)
+                    <?php endif; ?>
+                </a>.
+                <?php if (!empty($rejectionDetails)): ?>
+                    <div class="mt-2 p-2 rounded" style="background:rgba(239, 68, 68, 0.08);border:1px solid rgba(239, 68, 68, 0.2);color:#991b1b;">
+                        <div class="small font-weight-bold">
+                            🛑 Ablehnungsgrund im Vorantrag (Gate „<?= e((string) ($rejectionDetails['gate_title'] ?? '')) ?>“):
+                        </div>
+                        <div class="small mt-1" style="white-space:pre-wrap;"><?= e((string) ($rejectionDetails['decision_comment'] ?? 'Keine Begründung angegeben')) ?></div>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
+
 <div class="card mb-4">
     <div class="card-header flex-between">
         <div>

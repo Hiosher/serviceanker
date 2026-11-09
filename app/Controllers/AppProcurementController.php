@@ -16,6 +16,7 @@ use App\DTOs\Procurement\InsertAdhocGateDto;
 use App\DTOs\Procurement\ReassignProcurementGateDto;
 use App\DTOs\Procurement\ReopenGateDto;
 use App\DTOs\Procurement\RequestClarificationDto;
+use App\DTOs\Procurement\RestartProcurementFromRejectedDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
 use App\DTOs\Procurement\DelegateProcurementTestGateDto;
 use App\DTOs\Procurement\SaveProcurementTestCaseDto;
@@ -411,9 +412,20 @@ final readonly class AppProcurementController
             $serviceCenters = $this->serviceCenterRepository->findAllActive();
             $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($proc->serviceCenterId);
 
+            $predecessorProc = null;
+            $rejectionDetails = null;
+            if ($proc->replacesProcurementId !== null) {
+                try {
+                    $predecessorProc = $this->procurementService->getRequestById($proc->replacesProcurementId);
+                    $rejectionDetails = $this->procurementService->getRejectionDetails($proc->replacesProcurementId);
+                } catch (\Throwable) {}
+            }
+
             View::render('procurement/edit', [
                 'pageTitle'          => 'Entwurf bearbeiten: ' . $proc->requestNumber . ' – ServiceAnker',
                 'procurement'        => $proc,
+                'predecessorProc'    => $predecessorProc,
+                'rejectionDetails'   => $rejectionDetails,
                 'activeBlueprint'    => $blueprint,
                 'blueprints'         => $blueprints,
                 'deploymentModels'   => ApplicationDeploymentModel::cases(),
@@ -685,9 +697,28 @@ final readonly class AppProcurementController
                 $testCasesByGate[$tc->gateInstanceId][] = $tc;
             }
 
+            $predecessorProc = null;
+            $rejectionDetails = null;
+            if ($proc->replacesProcurementId !== null) {
+                try {
+                    $predecessorProc = $this->procurementService->getRequestById($proc->replacesProcurementId);
+                    $rejectionDetails = $this->procurementService->getRejectionDetails($proc->replacesProcurementId);
+                } catch (\Throwable) {}
+            }
+            $successors = $this->procurementService->getSuccessorsForRequest($proc->id);
+            $canRestart = ($proc->status === ProcurementStatus::REJECTED) && (
+                $roleSlug === 'admin'
+                || $proc->requesterUserId === $currentUserId
+                || Session::hasPermission('procurement.manage')
+            );
+
             View::render('procurement/show', [
                 'pageTitle'          => $proc->requestNumber . ' – ' . $proc->applicationName . ' – ServiceAnker',
                 'procurement'        => $proc,
+                'predecessorProc'    => $predecessorProc,
+                'rejectionDetails'   => $rejectionDetails,
+                'successors'         => $successors,
+                'canRestart'         => $canRestart,
                 'gates'              => $gates,
                 'myActiveGates'      => $myActiveGates,
                 'comments'           => $comments,
@@ -753,6 +784,48 @@ final readonly class AppProcurementController
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
             Session::flash('error', 'Fehler beim Einreichen des Antrags: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $id);
+    }
+
+    public function restart(Request $request, string $id): void
+    {
+        try {
+            $this->validateCsrf($request);
+            $procId  = (int) $id;
+            $actorId = (int) Session::get('user_id', 0);
+            $proc    = $this->procurementService->getRequestById($procId);
+
+            $roleSlug   = (string) Session::get('role_slug', 'requester');
+            $canRestart = ($proc->status === ProcurementStatus::REJECTED) && (
+                $roleSlug === 'admin'
+                || $proc->requesterUserId === $actorId
+                || Session::hasPermission('procurement.manage')
+            );
+
+            if (!$canRestart) {
+                throw new ValidationException('Sie sind nicht berechtigt, aus diesem Vorgang einen neuen Entwurf zu erstellen.');
+            }
+
+            $dto = new RestartProcurementFromRejectedDto(
+                sourceProcurementId: $procId,
+                actorUserId:         $actorId,
+            );
+
+            $created = $this->procurementService->restartFromRejected(
+                $dto,
+                $request->ip(),
+                $request->userAgent()
+            );
+
+            Session::flash('success', "Neuer Entwurf {$created->requestNumber} auf Basis des abgelehnten Vorgangs {$proc->requestNumber} wurde angelegt. Bitte prüfen und passen Sie Ihre Angaben an.");
+            Response::redirect('/app-procurement/' . $created->id . '/edit');
+            return;
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Erstellen des neuen Entwurfs: ' . $e->getMessage());
         }
 
         Response::redirect('/app-procurement/' . $id);
