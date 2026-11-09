@@ -112,6 +112,7 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
 * **Aufruf:** Öffne die URL deines ServiceAnker-Systems (z. B. `http://localhost:8080/login`).
 * **Anmeldung:** Gib deinen Benutzernamen (oder E-Mail-Adresse) und dein Kennwort ein.
 * **Abmeldung:** Klicke oben rechts in der Navigationsleiste auf deinen Benutzernamen und wähle **Abmelden**.
+* **Direktlinks (Deeplinks):** Klickst du auf einen Link in einer Benachrichtigungs-E-Mail (z. B. zu einem Ticket `/tickets/123`, einer Genehmigung oder einer Beschaffungsakte `/app-procurement/45`) und bist noch nicht angemeldet, wirst du zur Anmeldemaske geführt. Nach erfolgreicher Authentifizierung (inkl. optionaler 2-Faktor-Abfrage oder Enterprise SSO) leitet ServiceAnker dich automatisch direkt zum gewünschten Vorgang weiter.
 
 ### 1.2 Kennwort vergessen & Kennwort zurücksetzen
 Hast du dein Kennwort vergessen, kannst du es selbstständig zurücksetzen:

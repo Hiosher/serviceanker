@@ -1115,6 +1115,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 048-procurement-workflow-notifications.md
 │   │   ├── 049-procurement-restart-from-rejected.md
 │   │   ├── 050-blueprint-service-center-restriction.md
+│   │   ├── 051-deep-link-redirect-after-login.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1198,6 +1199,7 @@ serviceanker/                       # Repository-Root
 │       ├── ContractAndLicenseManagementTest.php
 │       ├── CsatFeedbackLoopTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
+│       ├── DeepLinkPostLoginRedirectTest.php
 │       ├── DocumentationIntegrityTest.php
 │       ├── DynamicDualControlAndPrivilegedRolesTest.php
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php

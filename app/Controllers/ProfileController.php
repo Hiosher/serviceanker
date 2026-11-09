@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\View;
 use App\DTOs\ChangePasswordDto;
 use App\Exceptions\ValidationException;
+use App\Middleware\AuthMiddleware;
 use App\Repositories\UserRepository;
 use App\Services\UserService;
 
@@ -51,10 +52,10 @@ final readonly class ProfileController
         try {
             $this->userService->changePassword($dto);
             Session::flash('success', 'Dein Kennwort wurde erfolgreich aktualisiert.');
+            Response::redirect(AuthMiddleware::consumeIntendedUrl('/profile'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
+            Response::redirect('/profile');
         }
-
-        Response::redirect('/profile');
     }
 }

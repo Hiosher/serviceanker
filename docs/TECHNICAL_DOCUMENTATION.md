@@ -185,7 +185,7 @@ Der Router registriert HTTP-Routen (`GET`, `POST`, `PUT`, `DELETE`) und verwalte
    * `CsrfMiddleware`: Validiert CSRF-Tokens für alle zustandsverändernden HTTP-Methoden (`POST`, `PUT`, `DELETE`).
    * `RevisorReadOnlyMiddleware`: Unterbindet operative Bearbeiter- und IT-Änderungsaktionen für Benutzer mit der Rolle `revisor` (HTTP 403 Read-Only Enforced), während persönliche Mitarbeiter-Self-Service- und Genehmigungspfade freigeschaltet bleiben.
 2. **Routenspezifische Middlewares:**
-   * `AuthMiddleware`: Authentifizierungsprüfung und Session-Validierung.
+   * `AuthMiddleware`: Authentifizierungsprüfung und Session-Validierung. Unterstützt **Deeplink- & Intended-URL-Erhalt (F-051)**: Unauthentifizierte GET-Anfragen werden sitzungsgebunden (`$_SESSION['intended_url']`) zwischengespeichert und nach erfolgreicher Authentifizierung via `AuthMiddleware::consumeIntendedUrl('/')` angesteuert. Integrierte Open-Redirect-Prävention (`AuthMiddleware::isSafeRedirectUrl()`) blockiert protokoll-relative URLs (`//`, `/\`), externe Schemata, CR-LF-Injections sowie Auth-Endlosschleifen.
    * `can:<permission>`: Granulare RBAC-Berechtigungsprüfung (z. B. `can:ticket.create`, `can:irm.admin`).
 
 ### 4.5 Session-Management (`App\Core\Session`)

@@ -10,6 +10,7 @@ use App\Core\View;
 use App\DTOs\LoginRequestDto;
 use App\DTOs\OidcCallbackDto;
 use App\Exceptions\ValidationException;
+use App\Middleware\AuthMiddleware;
 use App\Repositories\OidcConfigRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
@@ -30,7 +31,12 @@ final readonly class AuthController
     public function showLogin(Request $request): void
     {
         if (Session::has('user_id')) {
-            Response::redirect('/');
+            Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
+        }
+
+        $returnTo = (string) ($request->query('return_to') ?? $request->query('redirect') ?? '');
+        if ($returnTo !== '' && !Session::has(AuthMiddleware::INTENDED_URL_SESSION_KEY) && AuthMiddleware::isSafeRedirectUrl($returnTo)) {
+            Session::set(AuthMiddleware::INTENDED_URL_SESSION_KEY, $returnTo);
         }
 
         $oidcConfig = $this->oidcConfigRepository?->get();
@@ -82,7 +88,7 @@ final readonly class AuthController
             }
 
             Session::flash('success', "Willkommen zurück, {$user->fullName()} ({$user->role->label()})!");
-            Response::redirect('/');
+            Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/login');
@@ -169,7 +175,7 @@ final readonly class AuthController
             ]);
 
             Session::flash('success', "Willkommen zurück, {$user->fullName()}!");
-            Response::redirect('/');
+            Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         }
 
         // Setup abschließen für erzwungene Rolle
@@ -303,7 +309,7 @@ final readonly class AuthController
             ]);
 
             Session::flash('success', "Willkommen, {$user->fullName()}! Erfolgreich angemeldet über {$config->providerName}.");
-            Response::redirect('/');
+            Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/login');

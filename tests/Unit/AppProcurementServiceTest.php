@@ -1931,6 +1931,7 @@ final class AppProcurementServiceTest
             targetVersion: '2.0',
             deploymentModel: ApplicationDeploymentModel::SAAS,
             requesterUserId: 10,
+            serviceCenterId: 1,
             submitImmediately: true,
         ));
 
@@ -2030,6 +2031,7 @@ final class AppProcurementServiceTest
             vendorName: 'VendorX',
             deploymentModel: ApplicationDeploymentModel::SAAS,
             requesterUserId: 10,
+            serviceCenterId: 1,
             submitImmediately: true,
         ));
 
@@ -2091,6 +2093,7 @@ final class AppProcurementServiceTest
             vendorName: 'Vendor Y',
             deploymentModel: ApplicationDeploymentModel::SAAS,
             requesterUserId: 5,
+            serviceCenterId: 1,
             submitImmediately: true,
         ));
 
@@ -2175,6 +2178,7 @@ final class AppProcurementServiceTest
             vendorName: 'SecCorp',
             deploymentModel: ApplicationDeploymentModel::ON_PREMISE,
             requesterUserId: 8,
+            serviceCenterId: 1,
             submitImmediately: true,
         ));
 
@@ -2246,6 +2250,7 @@ final class AppProcurementServiceTest
             vendorName: 'Vendor Custom',
             deploymentModel: ApplicationDeploymentModel::SAAS,
             requesterUserId: 8,
+            serviceCenterId: 1,
             submitImmediately: true,
         ));
 

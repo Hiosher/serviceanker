@@ -66,8 +66,15 @@ final class Response
         exit;
     }
 
+    /** @var (\Closure(array, int): never)|null */
+    public static ?\Closure $jsonHandler = null;
+
     public static function json(array $data, int $statusCode = 200): never
     {
+        if (self::$jsonHandler !== null) {
+            (self::$jsonHandler)($data, $statusCode);
+        }
+
         self::sendSecurityHeaders();
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
