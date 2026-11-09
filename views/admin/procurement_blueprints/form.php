@@ -241,16 +241,26 @@ $formAction = $isEdit && $blueprint !== null
     : '/admin/app-procurement/blueprints';
 ?>
 
-<div class="mb-3 flex-between">
-    <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm">&larr; Zurück zur Blueprint-Übersicht</a>
-    <?php if ($isEdit && $blueprint !== null && $blueprint->id > 0): ?>
-        <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $blueprint->id) ?>/clone" style="display:inline;margin:0;">
-            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-            <button type="submit" class="btn btn-outline btn-sm">
-                <?= svg_icon('copy') ?> Als neuen Blueprint klonen
-            </button>
-        </form>
-    <?php endif; ?>
+<div class="mb-3 flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+    <div class="d-flex align-items-center gap-2">
+        <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm">&larr; Zurück zur Blueprint-Übersicht</a>
+        <?php if ($isEdit && $blueprint !== null && $blueprint->id > 0): ?>
+            <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $blueprint->id) ?>/clone" style="display:inline;margin:0;">
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <button type="submit" class="btn btn-outline btn-sm">
+                    <?= svg_icon('copy') ?> Als neuen Blueprint klonen
+                </button>
+            </form>
+        <?php endif; ?>
+    </div>
+    <div class="d-flex align-items-center gap-1" style="background:var(--bg-subtle,#f1f5f9);padding:3px;border-radius:6px;border:1px solid var(--border-color,#cbd5e1);">
+        <button type="button" class="btn btn-sm btn-primary" id="btn-mode-visual" style="padding:0.25rem 0.65rem;">
+            🎨 Visueller Designer
+        </button>
+        <button type="button" class="btn btn-sm btn-outline" id="btn-mode-json" style="padding:0.25rem 0.65rem;border:none;background:transparent;">
+            { } JSON-Code-Editor
+        </button>
+    </div>
 </div>
 
 <form method="post" action="<?= e($formAction) ?>" id="blueprint-designer-form">
@@ -266,7 +276,7 @@ $formAction = $isEdit && $blueprint !== null
             <h2 class="h4 mb-0">
                 <?= $isEdit ? 'Prozess-Blueprint bearbeiten: ' . e($blueprint->name ?? '') : 'Neuen Beschaffungs-Blueprint konfigurieren' ?>
             </h2>
-            <span class="badge badge-info">Visueller Prozess- &amp; Gate-Designer</span>
+            <span class="badge badge-info" id="active-mode-badge">Visueller Designer</span>
         </div>
         <div class="card-body">
             <div class="grid-two-col">
@@ -332,76 +342,114 @@ $formAction = $isEdit && $blueprint !== null
         </div>
     </div>
 
-    <!-- 2. Verantwortlichkeiten, Mengengerüst & Budget (Schritt 2 Baukasten) -->
-    <div class="card mb-4">
-        <div class="card-header flex-between">
-            <div>
-                <h3 class="h5 mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2 Baukasten)</h3>
-                <small class="text-muted">Konfigurieren Sie die Felder für Schritt 2 (Standardfelder anpassen oder entfernen, Pflichtfeld-Status steuern oder eigene Zusatzfelder wie Kostenstellen, Projektcodes etc. ergänzen).</small>
-            </div>
-            <div class="d-flex align-items-center" style="gap:0.5rem;flex-wrap:wrap;">
-                <select id="select-add-standard-gov-field" class="form-control form-control-sm" style="width:auto;display:none;">
-                    <option value="">+ Standardfeld wieder hinzufügen...</option>
-                </select>
-                <button type="button" class="btn btn-outline btn-sm" id="btn-add-gov-field">
-                    + Zusatzfeld für Schritt 2 hinzufügen
-                </button>
-            </div>
-        </div>
-        <div class="card-body">
-            <div id="gov-fields-container"></div>
-        </div>
-    </div>
-
-    <!-- 3. Dynamischer Intake-Fragebogen -->
-    <div class="card mb-4">
-        <div class="card-header flex-between">
-            <div>
-                <h3 class="h5 mb-0">3. Fachlicher &amp; regulatorischer Erstfragebogen (Intake Schema)</h3>
-                <small class="text-muted">Diese Fragen beantwortet der Antragsteller (auf Wunsch per KI-Vorbefüllung aus Produktblättern/Angeboten).</small>
-            </div>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-add-intake-field">
-                + Intake-Frage hinzufügen
-            </button>
-        </div>
-        <div class="card-body">
-            <div id="intake-fields-container"></div>
-        </div>
-    </div>
-
-    <!-- 4. Phasen (Stages) & Fachbereichs-Prüf-Gates (DAG + KI-Dokumentenbezug) -->
-    <div class="card mb-4">
+    <!-- JSON-Code-Editor Modus -->
+    <div id="json-designer-section" class="card mb-4" style="display:none;">
         <div class="card-header flex-between" style="flex-wrap:wrap;gap:0.5rem;">
             <div>
-                <h3 class="h5 mb-0">4. Prozess-Phasen (Stages) &amp; Fachbereichs-Prüf-Gates (DAG)</h3>
-                <small class="text-muted">Definieren Sie Phasen, parallele oder abhängige Prüf-Gates (DAG), Aktivierungsbedingungen, KI-Dokumentfokus und spezifische Gate-Checklisten.</small>
+                <h3 class="h5 mb-0">{ } Vollständige Prozess-Blueprint-Definition (JSON)</h3>
+                <small class="text-muted">Direkte Bearbeitung aller Phasen, Gates, DAG-Abhängigkeiten, Checklisten, Governance- und Intake-Felder sowie PDF-Einstellungen.</small>
             </div>
-            <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
-                    🗺️ DAG-Ablaufgraph visualisieren
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-json-beautify" title="JSON mit 2 Leerzeichen formatieren">
+                    ✨ Formatieren
                 </button>
-                <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-test-stage" title="Fügt die standardisierte Test- & Qualitätssicherungs-Phase (F-047) mit den 3 Gates und Standard-Testfällen mit einem Klick ein">
-                    🧪 Standard-Testphase (F-047) einfügen
+                <button type="button" class="btn btn-outline btn-sm" id="btn-json-validate" title="JSON-Syntax prüfen">
+                    🔍 Prüfen
                 </button>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-add-stage">
-                    + Neue Prozess-Phase (Stage) hinzufügen
+                <button type="button" class="btn btn-outline btn-sm" id="btn-json-copy" title="In Zwischenablage kopieren">
+                    📋 Kopieren
                 </button>
             </div>
         </div>
         <div class="card-body">
-            <div id="dag-graph-wrapper" class="mb-4 p-3" style="display:none;background:#f8fafc;border:1px solid var(--border-color,#cbd5e1);border-radius:6px;"></div>
-            <div id="stages-container"></div>
+            <div id="json-editor-alert" class="alert alert-danger mb-3" style="display:none;"></div>
+            <div id="json-editor-success" class="alert alert-success mb-3" style="display:none;"></div>
+            <div class="form-group mb-0">
+                <textarea id="raw-blueprint-json" class="form-control" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:0.85rem;line-height:1.45;min-height:580px;white-space:pre;tab-size:2;background:#f8fafc;border:1px solid var(--border-color,#cbd5e1);" spellcheck="false" placeholder="Lade Blueprint-JSON..."></textarea>
+            </div>
+            <small class="text-muted d-block mt-2">
+                ℹ️ Das JSON umfasst die Schlüssel <code>stages</code> (Phasen &amp; DAG-Gates), <code>governance_form_schema</code> (Schritt 2 Baukasten), <code>intake_form_schema</code> (Fachfragen) und <code>pdf_config</code> (Abschluss-Dossier). Beim Wechsel zurück in den visuellen Modus oder beim Speichern wird die Syntax automatisch validiert und in die Formularfelder übernommen.
+            </small>
         </div>
     </div>
 
-    <!-- 5. PDF-Dossier-Konfiguration -->
-    <div class="card mb-4">
-        <div class="card-header">
-            <h3 class="h5 mb-0">5. Abschluss- &amp; Revisions-PDF Konfiguration</h3>
-        </div>
-        <div class="card-body">
-            <div class="grid-two-col">
+    <!-- Visueller Designer (Bereiche 2 bis 5) -->
+    <div id="visual-designer-sections">
+        <!-- 2. Verantwortlichkeiten, Mengengerüst & Budget (Schritt 2 Baukasten) -->
+        <div class="card mb-4">
+            <div class="card-header flex-between">
                 <div>
+                    <h3 class="h5 mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2 Baukasten)</h3>
+                    <small class="text-muted">Konfigurieren Sie die Felder für Schritt 2 (Standardfelder anpassen oder entfernen, Pflichtfeld-Status steuern oder eigene Zusatzfelder wie Kostenstellen, Projektcodes etc. ergänzen).</small>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="gov-fields-container"></div>
+                <div class="mt-3 d-flex align-items-center gap-2" id="gov-fields-actions">
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100" id="btn-add-gov-field" style="border:2px dashed var(--border-color,#cbd5e1);background:var(--bg-surface,#fff);padding:0.5rem;font-weight:500;">
+                        + Zusatzfeld für Schritt 2 hinzufügen
+                    </button>
+                    <select id="select-add-standard-gov-field" class="form-control form-control-sm" style="width:auto;display:none;min-width:240px;">
+                        <option value="">+ Standardfeld wieder hinzufügen...</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Dynamischer Intake-Fragebogen -->
+        <div class="card mb-4">
+            <div class="card-header flex-between">
+                <div>
+                    <h3 class="h5 mb-0">3. Fachlicher &amp; regulatorischer Erstfragebogen (Intake Schema)</h3>
+                    <small class="text-muted">Diese Fragen beantwortet der Antragsteller (auf Wunsch per KI-Vorbefüllung aus Produktblättern/Angeboten).</small>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="intake-fields-container"></div>
+                <div class="mt-3">
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100" id="btn-add-intake-field" style="border:2px dashed var(--border-color,#cbd5e1);background:var(--bg-surface,#fff);padding:0.5rem;font-weight:500;">
+                        + Intake-Frage hinzufügen
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Phasen (Stages) & Fachbereichs-Prüf-Gates (DAG + KI-Dokumentenbezug) -->
+        <div class="card mb-4">
+            <div class="card-header flex-between" style="flex-wrap:wrap;gap:0.5rem;">
+                <div>
+                    <h3 class="h5 mb-0">4. Prozess-Phasen (Stages) &amp; Fachbereichs-Prüf-Gates (DAG)</h3>
+                    <small class="text-muted">Definieren Sie Phasen, parallele oder abhängige Prüf-Gates (DAG), Aktivierungsbedingungen, KI-Dokumentfokus und spezifische Gate-Checklisten.</small>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
+                        🗺️ DAG-Ablaufgraph visualisieren
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="dag-graph-wrapper" class="mb-4 p-3" style="display:none;background:#f8fafc;border:1px solid var(--border-color,#cbd5e1);border-radius:6px;"></div>
+                <div id="stages-container"></div>
+                <div class="mt-3 d-flex flex-column gap-2" id="stages-footer-actions">
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100" id="btn-add-stage" style="border:2px dashed var(--border-color,#cbd5e1);background:var(--bg-surface,#fff);padding:0.65rem;font-weight:600;">
+                        + Neue Prozess-Phase (Stage) hinzufügen
+                    </button>
+                    <div class="text-center">
+                        <button type="button" class="btn btn-link btn-sm text-muted" id="btn-insert-standard-test-stage" title="Fügt die standardisierte Test- &amp; Qualitätssicherungs-Phase (F-047) mit den 3 Gates und Standard-Testfällen mit einem Klick ein">
+                            🧪 Vorlage: Standard-Testphase (F-047) einfügen
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. PDF-Dossier-Konfiguration -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h3 class="h5 mb-0">5. Abschluss- &amp; Revisions-PDF Konfiguration</h3>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
                     <label class="d-block mb-2">
                         <input type="checkbox" id="pdf_inc_intake" <?= !empty($defaultPdfConfig['include_intake']) ? 'checked' : '' ?>>
                         Intake-Fachfragebogen im PDF-Dossier ausgeben
@@ -419,20 +467,20 @@ $formAction = $isEdit && $blueprint !== null
                         Signatur- &amp; Freigabematrix inkl. SHA-256 Prüfsiegel anhängen
                     </label>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-3">
                     <label for="pdf_footer_text">Fußzeilentext auf allen PDF-Dossier-Seiten</label>
                     <input type="text" id="pdf_footer_text" class="form-control"
                            value="<?= e((string) ($defaultPdfConfig['footer_text'] ?? 'ServiceAnker – Revisionssicheres Anwendungsbeschaffungs-Dossier')) ?>">
                 </div>
-            </div>
-            <div class="form-group mt-3 mb-0">
-                <label for="completion_recipients" class="font-weight-bold">
-                    Automatische Dossier-Zustellung bei finaler Freigabe (E-Mail-Empfänger)
-                </label>
-                <input type="text" id="completion_recipients" class="form-control"
-                       placeholder="isb@firma.de, einkauf@firma.de, compliance@firma.de"
-                       value="<?= e(implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
-                <small class="text-muted">Kommagetrennte Liste von E-Mail-Adressen, die das vollständige Freigabedossier bei Genehmigung erhalten.</small>
+                <div class="form-group mb-0">
+                    <label for="completion_recipients" class="font-weight-bold">
+                        Automatische Dossier-Zustellung bei finaler Freigabe (E-Mail-Empfänger)
+                    </label>
+                    <input type="text" id="completion_recipients" class="form-control"
+                           placeholder="isb@firma.de, einkauf@firma.de, compliance@firma.de"
+                           value="<?= e(implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
+                    <small class="text-muted">Kommagetrennte Liste von E-Mail-Adressen, die das vollständige Freigabedossier bei Genehmigung erhalten.</small>
+                </div>
             </div>
         </div>
     </div>
@@ -1110,7 +1158,6 @@ $formAction = $isEdit && $blueprint !== null
                     '<div style="display:flex;gap:0.3rem;align-items:center;">' +
                         (sIdx > 0 ? '<button type="button" class="btn btn-outline btn-sm btn-move-stage-up" data-sidx="' + sIdx + '" title="Phase nach oben">▲</button>' : '') +
                         (sIdx < stagesDef.length - 1 ? '<button type="button" class="btn btn-outline btn-sm btn-move-stage-down" data-sidx="' + sIdx + '" title="Phase nach unten">▼</button>' : '') +
-                        '<button type="button" class="btn btn-outline btn-sm btn-add-gate" data-sidx="' + sIdx + '">+ Prüf-Gate</button>' +
                         '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-stage" data-sidx="' + sIdx + '">Phase löschen</button>' +
                     '</div>' +
                 '</div>';
@@ -1206,9 +1253,8 @@ $formAction = $isEdit && $blueprint !== null
                             depsHiddenInputs +
                         '</div>' +
                         '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color,#cbd5e1);">' +
-                            '<div class="flex-between mb-1">' +
+                            '<div class="mb-1">' +
                                 '<span class="small font-weight-bold">Gate-Checkliste / Prüffragen (' + gFields.length + ')</span>' +
-                                '<button type="button" class="btn btn-outline btn-sm btn-add-gate-field" style="padding:0.15rem 0.5rem;font-size:0.75rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">+ Prüffrage hinzufügen</button>' +
                             '</div>';
 
                     gFields.forEach(function (gf, fIdx) {
@@ -1228,13 +1274,15 @@ $formAction = $isEdit && $blueprint !== null
                             '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gf" style="padding:0.15rem 0.4rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-fidx="' + fIdx + '">×</button>' +
                         '</div>';
                     });
-                    html += '</div>';
+                    html += '<div class="mt-2 text-center">' +
+                        '<button type="button" class="btn btn-outline btn-sm btn-add-gate-field w-100" style="border:1px dashed var(--border-color,#cbd5e1);padding:0.25rem 0.5rem;font-size:0.75rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">+ Prüffrage hinzufügen</button>' +
+                    '</div>' +
+                    '</div>';
 
                     var gTestCases = Array.isArray(g.default_test_cases) ? g.default_test_cases : [];
                     html += '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color,#cbd5e1);">' +
-                        '<div class="flex-between mb-1">' +
+                        '<div class="mb-1">' +
                             '<span class="small font-weight-bold" style="color:var(--text-color,#1e293b);">📋 Standard-Testfälle / Vordefinierte Testmatrix (' + gTestCases.length + ')</span>' +
-                            '<button type="button" class="btn btn-outline btn-sm btn-add-gate-tc" style="padding:0.15rem 0.5rem;font-size:0.75rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">+ Standard-Testfall hinzufügen</button>' +
                         '</div>' +
                         '<small class="text-muted d-block mb-2" style="font-size:0.75rem;">Vordefinierte Testzeilen, die bei neuen Anträgen automatisch in die Testmatrix dieses Gates vorbefüllt werden (F-047).</small>';
 
@@ -1249,11 +1297,19 @@ $formAction = $isEdit && $blueprint !== null
                             '</div>';
                         });
                     }
-                    html += '</div>';
+                    html += '<div class="mt-2 text-center">' +
+                        '<button type="button" class="btn btn-outline btn-sm btn-add-gate-tc w-100" style="border:1px dashed var(--border-color,#cbd5e1);padding:0.25rem 0.5rem;font-size:0.75rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">+ Standard-Testfall hinzufügen</button>' +
+                    '</div>' +
+                    '</div>';
 
                     html += '</div>';
                 });
             }
+            html += '<div class="mt-3">' +
+                '<button type="button" class="btn btn-outline-primary btn-sm btn-add-gate w-100" data-sidx="' + sIdx + '" style="border:2px dashed var(--border-color,#cbd5e1);background:var(--bg-surface,#fff);padding:0.5rem;font-weight:500;">' +
+                    '+ Prüf-Gate zu dieser Phase hinzufügen' +
+                '</button>' +
+            '</div>';
             html += '</div>';
         });
         stagesContainer.innerHTML = html;
@@ -1559,6 +1615,19 @@ $formAction = $isEdit && $blueprint !== null
         document.getElementById('pdf_config_json').value = JSON.stringify(pdfConfig);
     }
 
+    function focusElement(selector, block) {
+        setTimeout(function () {
+            var el = document.querySelector(selector);
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: block || 'nearest' });
+                el.focus();
+                if (typeof el.select === 'function') {
+                    el.select();
+                }
+            }
+        }, 60);
+    }
+
     document.getElementById('btn-add-gov-field').addEventListener('click', function () {
         syncFromDom();
         govSchema.push({
@@ -1573,6 +1642,8 @@ $formAction = $isEdit && $blueprint !== null
         });
         renderGovernanceFields();
         syncFromDom();
+        var newIdx = govSchema.length - 1;
+        focusElement('.gov-label[data-idx="' + newIdx + '"]');
     });
 
     var selAddStd = document.getElementById('select-add-standard-gov-field');
@@ -1592,6 +1663,8 @@ $formAction = $isEdit && $blueprint !== null
                 govSchema.push(JSON.parse(JSON.stringify(fieldDef)));
                 renderGovernanceFields();
                 syncFromDom();
+                var newIdx = govSchema.length - 1;
+                focusElement('.gov-label[data-idx="' + newIdx + '"]');
             }
             this.value = '';
         });
@@ -1608,6 +1681,8 @@ $formAction = $isEdit && $blueprint !== null
         });
         renderIntakeFields();
         syncFromDom();
+        var newIdx = intakeSchema.length - 1;
+        focusElement('.intake-label[data-idx="' + newIdx + '"]');
     });
 
     document.getElementById('btn-add-stage').addEventListener('click', function () {
@@ -1644,6 +1719,8 @@ $formAction = $isEdit && $blueprint !== null
         });
         renderStages();
         syncFromDom();
+        var newSIdx = stagesDef.length - 1;
+        focusElement('.stage-title[data-sidx="' + newSIdx + '"]', 'center');
     });
 
     var btnInsertTest = document.getElementById('btn-insert-standard-test-stage');
@@ -1768,6 +1845,8 @@ $formAction = $isEdit && $blueprint !== null
 
             renderStages();
             syncFromDom();
+            var targetIdx = commercialIdx > -1 ? commercialIdx : (stagesDef.length - 1);
+            focusElement('.stage-title[data-sidx="' + targetIdx + '"]', 'center');
         });
     }
 
@@ -1800,6 +1879,8 @@ $formAction = $isEdit && $blueprint !== null
             });
             renderStages();
             syncFromDom();
+            var newGIdx = stagesDef[sIdx].gates.length - 1;
+            focusElement('.gate-title[data-sidx="' + sIdx + '"][data-gidx="' + newGIdx + '"]', 'center');
         } else if (t.classList.contains('btn-del-gate')) {
             syncFromDom();
             var sIdx2 = parseInt(t.getAttribute('data-sidx'), 10);
@@ -1827,6 +1908,8 @@ $formAction = $isEdit && $blueprint !== null
             });
             renderStages();
             syncFromDom();
+            var newFIdx = stagesDef[sIdx3].gates[gIdx3].form_schema.length - 1;
+            focusElement('.gf-label[data-sidx="' + sIdx3 + '"][data-gidx="' + gIdx3 + '"][data-fidx="' + newFIdx + '"]');
         } else if (t.classList.contains('btn-del-gf')) {
             syncFromDom();
             var sIdx4 = parseInt(t.getAttribute('data-sidx'), 10);
@@ -1849,6 +1932,8 @@ $formAction = $isEdit && $blueprint !== null
             });
             renderStages();
             syncFromDom();
+            var newTcIdx = stagesDef[sIdxTc].gates[gIdxTc].default_test_cases.length - 1;
+            focusElement('.tc-title[data-sidx="' + sIdxTc + '"][data-gidx="' + gIdxTc + '"][data-tcidx="' + newTcIdx + '"]');
         } else if (t.classList.contains('btn-del-tc')) {
             syncFromDom();
             var sIdxTc2 = parseInt(t.getAttribute('data-sidx'), 10);
@@ -2034,8 +2119,238 @@ $formAction = $isEdit && $blueprint !== null
         }
     });
 
-    document.getElementById('blueprint-designer-form').addEventListener('submit', function () {
+    // ==========================================
+    // JSON-Code-Editor & Modus-Umschaltung
+    // ==========================================
+    var currentMode = 'visual';
+    var visualSections = document.getElementById('visual-designer-sections');
+    var jsonSection = document.getElementById('json-designer-section');
+    var rawJsonEl = document.getElementById('raw-blueprint-json');
+    var jsonAlert = document.getElementById('json-editor-alert');
+    var jsonSuccess = document.getElementById('json-editor-success');
+    var btnModeVisual = document.getElementById('btn-mode-visual');
+    var btnModeJson = document.getElementById('btn-mode-json');
+    var modeBadge = document.getElementById('active-mode-badge');
+
+    function getFullBlueprintJsonObject() {
+        return {
+            stages: stagesDef,
+            governance_form_schema: govSchema,
+            intake_form_schema: intakeSchema,
+            pdf_config: pdfConfig
+        };
+    }
+
+    function applyJsonEditorToState() {
+        if (!rawJsonEl) return true;
+        if (jsonAlert) jsonAlert.style.display = 'none';
+        if (jsonSuccess) jsonSuccess.style.display = 'none';
+
+        var text = rawJsonEl.value;
+        var parsed;
+        try {
+            parsed = JSON.parse(text);
+        } catch (err) {
+            if (jsonAlert) {
+                jsonAlert.textContent = '❌ Ungültige JSON-Syntax: ' + err.message;
+                jsonAlert.style.display = 'block';
+            }
+            return false;
+        }
+
+        if (typeof parsed !== 'object' || parsed === null) {
+            if (jsonAlert) {
+                jsonAlert.textContent = '❌ Das JSON muss ein valides JSON-Objekt sein (z.B. { "stages": [...] }).';
+                jsonAlert.style.display = 'block';
+            }
+            return false;
+        }
+
+        if (Array.isArray(parsed.stages)) {
+            stagesDef = parsed.stages;
+        }
+        if (Array.isArray(parsed.governance_form_schema)) {
+            govSchema = parsed.governance_form_schema;
+        }
+        if (Array.isArray(parsed.intake_form_schema)) {
+            intakeSchema = parsed.intake_form_schema;
+        }
+        if (typeof parsed.pdf_config === 'object' && parsed.pdf_config !== null) {
+            pdfConfig = parsed.pdf_config;
+            var incIntake = document.getElementById('pdf_inc_intake');
+            if (incIntake) incIntake.checked = !!pdfConfig.include_intake;
+            var incGates = document.getElementById('pdf_inc_gates');
+            if (incGates) incGates.checked = !!pdfConfig.include_gate_details;
+            var incCond = document.getElementById('pdf_inc_cond');
+            if (incCond) incCond.checked = !!pdfConfig.include_conditions_summary;
+            var incSig = document.getElementById('pdf_inc_sig');
+            if (incSig) incSig.checked = !!pdfConfig.include_signature_block;
+            var footText = document.getElementById('pdf_footer_text');
+            if (footText) footText.value = pdfConfig.footer_text || '';
+            var recEl = document.getElementById('completion_recipients');
+            if (recEl) {
+                recEl.value = Array.isArray(pdfConfig.completion_recipients)
+                    ? pdfConfig.completion_recipients.join(', ')
+                    : (pdfConfig.completion_recipients || '');
+            }
+        }
+
+        document.getElementById('governance_form_schema_json').value = JSON.stringify(govSchema);
+        document.getElementById('intake_form_schema_json').value = JSON.stringify(intakeSchema);
+        document.getElementById('stages_definition_json').value = JSON.stringify(stagesDef);
+        document.getElementById('pdf_config_json').value = JSON.stringify(pdfConfig);
+
+        return true;
+    }
+
+    function switchToVisualMode() {
+        if (!applyJsonEditorToState()) {
+            return;
+        }
+        currentMode = 'visual';
+        renderGovernanceFields();
+        renderIntakeFields();
+        renderStages();
+        if (jsonSection) jsonSection.style.display = 'none';
+        if (visualSections) visualSections.style.display = 'block';
+        if (btnModeVisual) {
+            btnModeVisual.className = 'btn btn-sm btn-primary';
+            btnModeVisual.style.border = '';
+            btnModeVisual.style.background = '';
+        }
+        if (btnModeJson) {
+            btnModeJson.className = 'btn btn-sm btn-outline';
+            btnModeJson.style.border = 'none';
+            btnModeJson.style.background = 'transparent';
+        }
+        if (modeBadge) {
+            modeBadge.className = 'badge badge-info';
+            modeBadge.textContent = 'Visueller Designer';
+        }
+    }
+
+    function switchToJsonMode() {
         syncFromDom();
+        currentMode = 'json';
+        if (rawJsonEl) {
+            rawJsonEl.value = JSON.stringify(getFullBlueprintJsonObject(), null, 2);
+        }
+        if (jsonAlert) jsonAlert.style.display = 'none';
+        if (jsonSuccess) jsonSuccess.style.display = 'none';
+        if (visualSections) visualSections.style.display = 'none';
+        if (jsonSection) jsonSection.style.display = 'block';
+        if (btnModeJson) {
+            btnModeJson.className = 'btn btn-sm btn-primary';
+            btnModeJson.style.border = '';
+            btnModeJson.style.background = '';
+        }
+        if (btnModeVisual) {
+            btnModeVisual.className = 'btn btn-sm btn-outline';
+            btnModeVisual.style.border = 'none';
+            btnModeVisual.style.background = 'transparent';
+        }
+        if (modeBadge) {
+            modeBadge.className = 'badge badge-warning';
+            modeBadge.textContent = '{ } JSON-Code-Editor aktiv';
+        }
+        if (rawJsonEl) rawJsonEl.focus();
+    }
+
+    if (btnModeVisual) {
+        btnModeVisual.addEventListener('click', function () {
+            if (currentMode !== 'visual') {
+                switchToVisualMode();
+            }
+        });
+    }
+
+    if (btnModeJson) {
+        btnModeJson.addEventListener('click', function () {
+            if (currentMode !== 'json') {
+                switchToJsonMode();
+            }
+        });
+    }
+
+    var btnJsonBeautify = document.getElementById('btn-json-beautify');
+    if (btnJsonBeautify) {
+        btnJsonBeautify.addEventListener('click', function () {
+            try {
+                var obj = JSON.parse(rawJsonEl.value);
+                rawJsonEl.value = JSON.stringify(obj, null, 2);
+                if (jsonAlert) jsonAlert.style.display = 'none';
+                if (jsonSuccess) {
+                    jsonSuccess.textContent = '✅ JSON wurde erfolgreich mit 2 Leerzeichen formatiert.';
+                    jsonSuccess.style.display = 'block';
+                    setTimeout(function () { jsonSuccess.style.display = 'none'; }, 2500);
+                }
+            } catch (err) {
+                if (jsonSuccess) jsonSuccess.style.display = 'none';
+                if (jsonAlert) {
+                    jsonAlert.textContent = '❌ Syntaxfehler: ' + err.message;
+                    jsonAlert.style.display = 'block';
+                }
+            }
+        });
+    }
+
+    var btnJsonValidate = document.getElementById('btn-json-validate');
+    if (btnJsonValidate) {
+        btnJsonValidate.addEventListener('click', function () {
+            try {
+                JSON.parse(rawJsonEl.value);
+                if (jsonAlert) jsonAlert.style.display = 'none';
+                if (jsonSuccess) {
+                    jsonSuccess.textContent = '✅ JSON ist syntaktisch vollkommen fehlerfrei.';
+                    jsonSuccess.style.display = 'block';
+                    setTimeout(function () { jsonSuccess.style.display = 'none'; }, 2500);
+                }
+            } catch (err) {
+                if (jsonSuccess) jsonSuccess.style.display = 'none';
+                if (jsonAlert) {
+                    jsonAlert.textContent = '❌ Syntaxfehler: ' + err.message;
+                    jsonAlert.style.display = 'block';
+                }
+            }
+        });
+    }
+
+    var btnJsonCopy = document.getElementById('btn-json-copy');
+    if (btnJsonCopy) {
+        btnJsonCopy.addEventListener('click', function () {
+            var val = rawJsonEl ? rawJsonEl.value : '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(val).then(function () {
+                    if (jsonSuccess) {
+                        jsonSuccess.textContent = '📋 Vollständiges Blueprint-JSON in Zwischenablage kopiert.';
+                        jsonSuccess.style.display = 'block';
+                        setTimeout(function () { jsonSuccess.style.display = 'none'; }, 2500);
+                    }
+                });
+            } else {
+                if (rawJsonEl) {
+                    rawJsonEl.select();
+                    document.execCommand('copy');
+                }
+                if (jsonSuccess) {
+                    jsonSuccess.textContent = '📋 Vollständiges Blueprint-JSON in Zwischenablage kopiert.';
+                    jsonSuccess.style.display = 'block';
+                    setTimeout(function () { jsonSuccess.style.display = 'none'; }, 2500);
+                }
+            }
+        });
+    }
+
+    document.getElementById('blueprint-designer-form').addEventListener('submit', function (ev) {
+        if (currentMode === 'json') {
+            if (!applyJsonEditorToState()) {
+                ev.preventDefault();
+                alert('Das Formular kann nicht gespeichert werden, da das Blueprint-JSON Syntaxfehler enthält. Bitte korrigieren Sie das JSON vor dem Speichern.');
+                return false;
+            }
+        } else {
+            syncFromDom();
+        }
     });
 
     renderGovernanceFields();

@@ -537,6 +537,7 @@ Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt 
 ### 5.7 Beschaffungs-Blueprints & Workflow-Designer (Software-Onboarding)
 Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/blueprints`, `AppProcurementBlueprintController`, Berechtigung `procurement.blueprint.manage`) verwaltest du die Vorlagen für das kollaborative Software- und Cloud-Onboarding (`F-046`):
 * **Blueprint-Übersicht & Klonen:** Zeigt alle aktiven und inaktiven Blueprints (z. B. *Standard SaaS-/Cloud-Beschaffung*, *On-Premise Fachverfahren*, *KI-System nach EU AI Act*). Über den Button **„Klonen“** kann jeder bestehende Blueprint mit einem Klick als neuer Entwurf dupliziert werden, um Varianten schnell zu erstellen.
+* **Dualer Editor-Modus (Visuell vs. JSON-Code):** Über den Modus-Umschalter in der Kopfleiste kann jederzeit nahtlos zwischen dem **🎨 Visuellen Designer** und dem **{ } JSON-Code-Editor** gewechselt werden. Der JSON-Editor erlaubt das direkte Bearbeiten, Kopieren (`📋`) und Formatieren (`✨`) der gesamten Blueprint-Struktur (Phasen, Gates, DAG-Abhängigkeiten, Governance- und Intake-Felder sowie PDF-Konfiguration) mit automatischer Syntaxprüfung (`🔍`) und Validierungsschutz vor dem Speichern oder Zurückwechseln.
 * **Basis-Konfiguration & CMDB-Standard:**
   * **Federführendes Service-Center:** Vorbelegung des koordinierenden Service-Centers für Triage und Prozesskoordination.
   * **Standard CMDB-Gerätetyp (`default_ci_type`):** Vorgegebener CMDB-Typ (`CiType`: z. B. `cloud_service` für SaaS, `software` oder `server` für On-Premise, `database`, `workstation`, `network`), der im Antragsformular vorbelegt wird und bei der Go-Live Transition den Ziel-Gerätetyp in der CMDB bestimmt.
@@ -549,7 +550,7 @@ Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/bl
     * 👥 **System-Rollen:** Bietet die definierten Benutzerrollen zur Auswahl an.
     * 👤 **Aktive Benutzer:** Erlaubt die Auswahl aus allen aktiven Mitarbeitern.
 * **Teil C – Phasen & Prüf-Gates (DAG-Designer):**
-  * Beliebig viele Phasen (z. B. *Architektur*, *Security & Compliance*, *Einkauf*, *Go-Live*) mit Pfeiltasten (**▲ / ▼**) frei umsortierbar.
+  * Beliebig viele Phasen (z. B. *Architektur*, *Security & Compliance*, *Einkauf*, *Go-Live*) mit Pfeiltasten (**▲ / ▼**) frei umsortierbar; die Schaltflächen zum Hinzufügen neuer Phasen, Gates, Prüffragen und Testfälle sind einheitlich und intuitiv am jeweiligen Listenende als dezente Einfügezonen platziert und fokussieren nach Klick automatisch das neue Eingabefeld.
   * Ergonomische Spaltenanordnung (Fachbereich / Gate-Titel vor Gate-Key).
   * **Ergonomische DAG-Abhängigkeiten (`depends_on_gate_keys`):**
     * Jedes Gate verfügt über eine eigene, übersichtliche DAG-Abhängigkeitsleiste mit Status-Badge (`🟢 Start-Gate` oder `N Vorgänger-Gates`) und interaktiven Chips (mit Phasen-Präfix, Gate-Titel, Key und Direkt-Entfernen via `×`).
@@ -567,6 +568,7 @@ Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/bl
   * **Gate-spezifische Checklisten & Bevorzugte Dokumente:** Eigener Formular-Designer je Gate mit Feldtypen für Auswahl, Textarea, Text und Datum (`date`) plus Vorauswahl relevanter Dokumentenkategorien (z. B. `toms_security` für den ISB).
   * **Standard-Testfälle & Testmatrix (`default_test_cases`, F-047):** Jedes Prüf-Gate (insbesondere in Test- und QS-Phasen) kann mit beliebig vielen vordefinierten Testzeilen konfiguriert werden (*Funktionsbezeichnung / Testfall* und *Erwartetes Verhalten*). Wird aus dem Blueprint ein neuer Beschaffungsantrag erstellt, werden diese Testfälle automatisch in die Testmatrix des jeweiligen Gates vorbefüllt, sodass Tester sofort standardisierte Prüfungen durchführen, bewerten und per Screenshot belegen können. In bestehenden oder individuell gestalteten Blueprints kann die vollständige Phase 3 inklusive aller drei Test-Gates (`test_technical`, `test_functional_integration`, `test_functional_features`) und Standard-Testfälle jederzeit mit einem einzigen Klick über den Button **„🧪 Standard-Testphase (F-047) einfügen“** nachgerüstet werden.
 * **Teil D – Automatische Dossier-Empfänger & PDF-Layout:**
+  * Vertikal gestaffelte Konfiguration aller PDF-Parameter: Checkboxen für Intake, Gate-Details, Auflagen und Signatur-Matrix, gefolgt vom globalen Fußzeilentext und der automatischen E-Mail-Empfängerliste (`completion_recipients`).
   * **Empfängerliste (`completion_recipients`):** E-Mail-Adressen (z. B. Einkauf, Geschäftsführung, Datenschutzarchiv), die bei vollständiger Freigabe automatisch das finale Freigabedossier per E-Mail erhalten.
   * **PDF-Konfiguration:** Titel, Kapitel, Sichtbarkeit übersprungener Gates und Signaturzeilen.
 * **Operative Gate-Zuweisung, Delegation & Berechtigung (`procurement.gate.assign`):**
