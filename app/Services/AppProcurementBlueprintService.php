@@ -872,12 +872,7 @@ class AppProcurementBlueprintService
         ];
 
         $defaultPdfConfig = [
-            'document_title'          => 'Prüf-, Compliance- & Freigabedossier zur Anwendungsbeschaffung',
-            'document_subtitle'       => 'Revisionssicherer Nachweis gemäß IT-Governance, Informationssicherheit (ISB) & DSGVO',
-            'include_skipped_gates'   => true,
-            'include_signature_block' => true,
-            'signature_roles'         => ['Antragsteller / Fachbereich', 'Informationssicherheit / Datenschutz', 'IT-Leitung / Einkauf'],
-            'footer_notice'           => 'Dieses Dokument wurde elektronisch in ServiceAnker erstellt und mit einem kryptografischen SHA-256-Siegel gesichert.',
+            'completion_recipients' => [],
         ];
 
         return [

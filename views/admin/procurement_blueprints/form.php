@@ -229,11 +229,7 @@ $defaultGovernance = $blueprint !== null
     : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
 
 $defaultPdfConfig = $blueprint !== null ? $blueprint->pdfConfig : [
-    'include_intake' => true,
-    'include_gate_details' => true,
-    'include_conditions_summary' => true,
-    'include_signature_block' => true,
-    'footer_text' => 'ServiceAnker – Revisionssicheres Anwendungsbeschaffungs- & Software-Onboarding-Dossier',
+    'completion_recipients' => [],
 ];
 
 $formAction = $isEdit && $blueprint !== null
@@ -403,7 +399,7 @@ $formAction = $isEdit && $blueprint !== null
                 <textarea id="raw-blueprint-json" class="form-control" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:0.85rem;line-height:1.45;min-height:580px;white-space:pre;tab-size:2;background:#f8fafc;border:1px solid var(--border-color,#cbd5e1);" spellcheck="false" placeholder="Lade Blueprint-JSON..."></textarea>
             </div>
             <small class="text-muted d-block mt-2">
-                ℹ️ Das JSON umfasst die Schlüssel <code>stages</code> (Phasen &amp; DAG-Gates), <code>governance_form_schema</code> (Schritt 2 Baukasten), <code>intake_form_schema</code> (Fachfragen) und <code>pdf_config</code> (Abschluss-Dossier). Beim Wechsel zurück in den visuellen Modus oder beim Speichern wird die Syntax automatisch validiert und in die Formularfelder übernommen.
+                ℹ️ Das JSON umfasst die Schlüssel <code>stages</code> (Phasen &amp; DAG-Gates), <code>governance_form_schema</code> (Schritt 2 Baukasten), <code>intake_form_schema</code> (Fachfragen) und <code>pdf_config</code> (Abschluss-Zustellung). Beim Wechsel zurück in den visuellen Modus oder beim Speichern wird die Syntax automatisch validiert und in die Formularfelder übernommen.
             </small>
         </div>
     </div>
@@ -478,34 +474,14 @@ $formAction = $isEdit && $blueprint !== null
             </div>
         </div>
 
-        <!-- 5. PDF-Dossier-Konfiguration -->
+        <!-- 5. Abschluss & Benachrichtigungen -->
         <div class="card mb-4">
             <div class="card-header">
-                <h3 class="h5 mb-0">5. Abschluss- &amp; Revisions-PDF Konfiguration</h3>
+                <h3 class="h5 mb-0">5. Abschluss &amp; Benachrichtigungen</h3>
             </div>
             <div class="card-body">
-                <div class="mb-3">
-                    <label class="d-block mb-2">
-                        <input type="checkbox" id="pdf_inc_intake" <?= !empty($defaultPdfConfig['include_intake']) ? 'checked' : '' ?>>
-                        Intake-Fachfragebogen im PDF-Dossier ausgeben
-                    </label>
-                    <label class="d-block mb-2">
-                        <input type="checkbox" id="pdf_inc_gates" <?= !empty($defaultPdfConfig['include_gate_details']) ? 'checked' : '' ?>>
-                        Alle Gate-Checklisten &amp; Einzelantworten detailliert aufführen
-                    </label>
-                    <label class="d-block mb-2">
-                        <input type="checkbox" id="pdf_inc_cond" <?= !empty($defaultPdfConfig['include_conditions_summary']) ? 'checked' : '' ?>>
-                        Konsolidiertes Kapitel „Verbindliche Betriebsauflagen (ISB/DSB/BR)“ erzeugen
-                    </label>
-                    <label class="d-block mb-2">
-                        <input type="checkbox" id="pdf_inc_sig" <?= !empty($defaultPdfConfig['include_signature_block']) ? 'checked' : '' ?>>
-                        Signatur- &amp; Freigabematrix inkl. SHA-256 Prüfsiegel anhängen
-                    </label>
-                </div>
-                <div class="form-group mb-3">
-                    <label for="pdf_footer_text">Fußzeilentext auf allen PDF-Dossier-Seiten</label>
-                    <input type="text" id="pdf_footer_text" class="form-control"
-                           value="<?= e((string) ($defaultPdfConfig['footer_text'] ?? 'ServiceAnker – Revisionssicheres Anwendungsbeschaffungs-Dossier')) ?>">
+                <div class="alert alert-info mb-3" style="font-size:0.875rem;">
+                    ℹ️ Das PDF-Compliance- &amp; Freigabedossier wird automatisch nach dem organisationsweit einheitlichen Vollständigkeitsstandard generiert. Dokumententitel, Untertitel und Fußzeile werden zentral in den <a href="/admin/settings?tab=procurement" class="alert-link" target="_blank">Systemeinstellungen</a> gepflegt.
                 </div>
                 <div class="form-group mb-0">
                     <label for="completion_recipients" class="font-weight-bold">
@@ -1650,11 +1626,6 @@ $formAction = $isEdit && $blueprint !== null
         var recList = recEl ? recEl.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [];
 
         pdfConfig = {
-            include_intake: document.getElementById('pdf_inc_intake').checked,
-            include_gate_details: document.getElementById('pdf_inc_gates').checked,
-            include_conditions_summary: document.getElementById('pdf_inc_cond').checked,
-            include_signature_block: document.getElementById('pdf_inc_sig').checked,
-            footer_text: document.getElementById('pdf_footer_text').value.trim(),
             completion_recipients: recList
         };
 
@@ -2226,16 +2197,6 @@ $formAction = $isEdit && $blueprint !== null
         }
         if (typeof parsed.pdf_config === 'object' && parsed.pdf_config !== null) {
             pdfConfig = parsed.pdf_config;
-            var incIntake = document.getElementById('pdf_inc_intake');
-            if (incIntake) incIntake.checked = !!pdfConfig.include_intake;
-            var incGates = document.getElementById('pdf_inc_gates');
-            if (incGates) incGates.checked = !!pdfConfig.include_gate_details;
-            var incCond = document.getElementById('pdf_inc_cond');
-            if (incCond) incCond.checked = !!pdfConfig.include_conditions_summary;
-            var incSig = document.getElementById('pdf_inc_sig');
-            if (incSig) incSig.checked = !!pdfConfig.include_signature_block;
-            var footText = document.getElementById('pdf_footer_text');
-            if (footText) footText.value = pdfConfig.footer_text || '';
             var recEl = document.getElementById('completion_recipients');
             if (recEl) {
                 recEl.value = Array.isArray(pdfConfig.completion_recipients)

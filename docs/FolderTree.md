@@ -275,6 +275,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── RequestClarificationDto.php
 │   │   │   ├── RestartProcurementFromRejectedDto.php
 │   │   │   ├── SaveProcurementBlueprintDto.php
+│   │   │   ├── SaveProcurementPdfSettingsDto.php
 │   │   │   ├── SaveProcurementTestCaseDto.php
 │   │   │   ├── SubmitGateDecisionDto.php
 │   │   │   ├── SubmitGateVoteDto.php
@@ -1116,6 +1117,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 049-procurement-restart-from-rejected.md
 │   │   ├── 050-blueprint-service-center-restriction.md
 │   │   ├── 051-deep-link-redirect-after-login.md
+│   │   ├── 052-procurement-standardized-dossier-pdf.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1225,6 +1227,7 @@ serviceanker/                       # Repository-Root
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
 │       ├── ProblemManagementTest.php
+│       ├── ProcurementStandardizedDossierPdfTest.php
 │       ├── ProcurementWorkflowNotificationsTest.php
 │       ├── ProfilePasswordChangeTest.php
 │       ├── RequestTest.php

@@ -77,6 +77,9 @@ $maint = $maintenanceStatus ?? [
         <button type="button" class="tab-btn <?= $activeTab === 'csat' ? 'active' : '' ?>" data-tab="tab-csat">
             <?= svg_icon('check-circle', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> CSAT &amp; Kundenbefragung
         </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'procurement' ? 'active' : '' ?>" data-tab="tab-procurement">
+            <?= svg_icon('file-text', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Beschaffung &amp; Compliance-PDF
+        </button>
         <button type="button" class="tab-btn <?= $activeTab === 'database' ? 'active' : '' ?>" data-tab="tab-database">
             <?= svg_icon('database', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?> Externe DB &amp; Migration
         </button>
@@ -1690,6 +1693,69 @@ $maint = $maintenanceStatus ?? [
                     <?= svg_icon('check') ?> CSAT-Einstellungen speichern
                 </button>
                 <a href="/admin/csat" class="btn btn-outline">Abbrechen</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB: BESCHAFFUNG & COMPLIANCE-PDF DOSSIER                               -->
+    <!-- ======================================================================= -->
+    <?php
+    $pdfSettings = $procurementPdfSettings ?? [
+        'document_title'    => \App\Services\AppProcurementPdfService::DEFAULT_TITLE,
+        'document_subtitle' => \App\Services\AppProcurementPdfService::DEFAULT_SUBTITLE,
+        'footer_text'       => \App\Services\AppProcurementPdfService::DEFAULT_FOOTER,
+    ];
+    ?>
+    <div id="tab-procurement" class="tab-content <?= $activeTab === 'procurement' ? 'active' : '' ?>" style="padding:0 1rem 1rem;">
+        <form method="post" action="/admin/settings/procurement-pdf" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <fieldset class="schema-fieldset mb-lg">
+                <legend>Organisationsweiter PDF-Dossier-Standard (F-052)</legend>
+
+                <div class="alert alert-info mb-4" style="font-size:0.875rem;">
+                    <strong>Zentralisierte Governance:</strong> Das Prüf-, Compliance- &amp; Freigabedossier zur Anwendungsbeschaffung wird in ServiceAnker standardmäßig mit maximalem Detaillierungsgrad erzeugt (inklusive aller Phasen, DAG-Gates, Checklisten-Antworten, Betriebsauflagen, QS-Testmatrizen, Klärungsschleifen, verknüpften Folge-Artefakten, Anlagenverzeichnis mit SHA-256 Hashes und lückenlosem Statuswechsel-Audit-Trail). Hier legen Sie die organisationsweit gültigen redaktionellen Metadaten fest.
+                </div>
+
+                <div class="form-group mb-3">
+                    <label for="pdf_document_title" class="form-label font-weight-bold">
+                        Dokumententitel (Hauptüberschrift im Dossier) *
+                    </label>
+                    <input type="text" id="pdf_document_title" name="document_title" class="form-control"
+                           value="<?= e($pdfSettings['document_title']) ?>" required
+                           placeholder="z. B. Prüf-, Compliance- &amp; Freigabedossier zur Anwendungsbeschaffung">
+                    <small class="text-muted">Erscheint als prominenter Titel im Kopfbereich jeder generierten PDF-Dossier-Erstseite.</small>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label for="pdf_document_subtitle" class="form-label font-weight-bold">
+                        Untertitel &amp; Governance-Referenz *
+                    </label>
+                    <input type="text" id="pdf_document_subtitle" name="document_subtitle" class="form-control"
+                           value="<?= e($pdfSettings['document_subtitle']) ?>" required
+                           placeholder="z. B. Revisionssicherer Nachweis gemäß IT-Governance, Informationssicherheit (ISB) &amp; DSGVO">
+                    <small class="text-muted">Beschreibt den regulatorischen und methodischen Rahmen des Prüfnachweises im Header.</small>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label for="pdf_footer_text" class="form-label font-weight-bold">
+                        Fußzeilentext auf allen PDF-Dossier-Seiten *
+                    </label>
+                    <input type="text" id="pdf_footer_text" name="footer_text" class="form-control"
+                           value="<?= e($pdfSettings['footer_text']) ?>" required
+                           placeholder="ServiceAnker Compliance-Dossier | Vorgang: {request_number}">
+                    <small class="text-muted">
+                        Wird am unteren Rand jeder Seite links neben der automatischen Seitenzählung (<em>Seite X von Y</em>) angedruckt. Der Platzhalter <code>{request_number}</code> wird automatisch durch die jeweilige Antragsnummer ersetzt.
+                    </small>
+                </div>
+            </fieldset>
+
+            <div class="flex-between">
+                <button type="submit" class="btn btn-primary">
+                    <?= svg_icon('check') ?> PDF-Standardeinstellungen speichern
+                </button>
+                <a href="/admin/settings?tab=procurement" class="btn btn-outline">Zurücksetzen</a>
             </div>
         </form>
     </div>

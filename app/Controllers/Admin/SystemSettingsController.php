@@ -11,6 +11,7 @@ use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\Module\RequestModuleStateChangeDto;
 use App\DTOs\Module\ReviewModuleStateChangeDto;
+use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
 use App\DTOs\TicketStateMachineConfigDto;
@@ -18,6 +19,7 @@ use App\Enums\ModuleRequestStatus;
 use App\Enums\StateMachineMode;
 use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
+use App\Services\AppProcurementPdfService;
 use App\Services\AuditLoggerService;
 use App\Services\CsatService;
 use App\Services\DatabaseGrantGeneratorService;
@@ -34,6 +36,7 @@ final class SystemSettingsController
     private MaintenanceModeService $maintenanceService;
     private ModuleManagementService $moduleService;
     private TicketStateMachine $ticketStateMachine;
+    private AppProcurementPdfService $procurementPdfService;
 
     public function __construct(
         private ?CsatService $csatService = null,
@@ -44,11 +47,13 @@ final class SystemSettingsController
         ?ModuleManagementService $moduleService = null,
         ?TicketStateMachine $ticketStateMachine = null,
         private ?DatabaseGrantGeneratorService $grantGeneratorService = null,
+        ?AppProcurementPdfService $procurementPdfService = null,
     ) {
-        $this->systemHealthService   = $systemHealthService ?? new SystemHealthService();
-        $this->maintenanceService    = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
-        $this->moduleService         = $moduleService ?? new ModuleManagementService();
-        $this->grantGeneratorService = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
+        $this->systemHealthService    = $systemHealthService ?? new SystemHealthService();
+        $this->maintenanceService     = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
+        $this->moduleService          = $moduleService ?? new ModuleManagementService();
+        $this->grantGeneratorService  = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
+        $this->procurementPdfService  = $procurementPdfService ?? new AppProcurementPdfService();
         if ($ticketStateMachine !== null) {
             $this->ticketStateMachine = $ticketStateMachine;
         } else {
@@ -146,7 +151,9 @@ final class SystemSettingsController
             $stateMachineConfig = TicketStateMachine::createItilDefaultConfig();
         }
 
-        $allowedTabs = ['system', 'modules', 'dashboard', 'transitions', 'maintenance', 'ssl', 'csat', 'database', 'documentation'];
+        $procurementPdfSettings = $this->procurementPdfService->getPdfSettings();
+
+        $allowedTabs = ['system', 'modules', 'dashboard', 'transitions', 'maintenance', 'ssl', 'csat', 'procurement', 'database', 'documentation'];
 
         View::render('admin/settings/index', [
             'pageTitle'                   => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
@@ -155,6 +162,7 @@ final class SystemSettingsController
             'systemHealth'                => $systemHealth,
             'maintenanceStatus'           => $maintenanceStatus,
             'activeTab'                   => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
+            'procurementPdfSettings'      => $procurementPdfSettings,
             'dbInfo'                      => $migrationService->getMaskedActiveDatabaseInfo(),
             'dbHardening'                 => $this->grantGeneratorService->getHardeningStatus(),
             'techDocHtml'                 => $techDocHtml,
@@ -665,5 +673,34 @@ final class SystemSettingsController
         }
 
         Response::redirect('/admin/settings?tab=transitions');
+    }
+
+    /**
+     * Speichert die organisationsweiten PDF-Dossier-Vorgaben für die Anwendungsbeschaffung (F-052).
+     */
+    public function saveProcurementPdf(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        $dto = new SaveProcurementPdfSettingsDto(
+            documentTitle:    (string) $request->input('document_title', ''),
+            documentSubtitle: (string) $request->input('document_subtitle', ''),
+            footerText:       (string) $request->input('footer_text', ''),
+        );
+
+        try {
+            $this->procurementPdfService->savePdfSettings(
+                dto:         $dto,
+                actorUserId: $userId,
+                ip:          $request->ip(),
+                ua:          $request->userAgent(),
+            );
+
+            Session::flash('success', 'Die Vorgaben für das Beschaffungs- und Compliance-PDF-Dossier wurden erfolgreich gespeichert.');
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern der Beschaffungs-PDF-Einstellungen: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=procurement');
     }
 }

@@ -139,7 +139,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 
 | Bereich | URL-Pfad | Zuständiger Controller | Benötigtes Recht |
 | :--- | :--- | :--- | :--- |
-| **System-Einstellungen, SSL & Statusübergänge** | `/admin/settings` (inkl. `?tab=transitions`) | `SystemSettingsController` | `can:system.settings` |
+| **System-Einstellungen, SSL & Beschaffungs-PDF** | `/admin/settings` (inkl. `?tab=procurement`, `?tab=transitions`) | `SystemSettingsController` | `can:system.settings` |
 | **Dokumentations-Center (/docs)** | `/documentation/admin` (Alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` oder Rolle `admin`/`revisor` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
@@ -344,6 +344,17 @@ Unter **Administration → Einstellungen → Ticket-Statusübergänge** (`/admin
 | **Warten auf Drittanbieter (`pending_vendor`)** | `in_progress`, `pending_customer`, `resolved` | `assigned`, `in_progress`, `pending_customer`, `resolved`, `closed` | – | – |
 | **Gelöst (`resolved`)** | `in_progress`, `closed` | `in_progress`, `pending_customer`, `closed` | `closed`, `in_progress` | – |
 | **Geschlossen (`closed`)** | *(Endstatus)* | `in_progress` *(Reopen)* | *(Endstatus)* | – |
+
+### 2.10 Zentraler Standard für Beschaffungs- & Compliance-PDF-Dossiers (F-052)
+Unter **Administration → Einstellungen → Beschaffung & Compliance-PDF** (`/admin/settings?tab=procurement`, Berechtigung `can:system.settings`) konfigurierst du die organisationsweiten Metadaten für das generierte PDF-Abschluss- und Freigabedossier der Anwendungsbeschaffung:
+* **Fester Vollständigkeitsstandard:** Jedes generierte Dossier folgt ausnahmslos einem einheitlichen 10-stufigen Prüfungs- und Revisionsstandard mit maximalem Detailgrad (Steckbrief, Intake-Fragebogen, Phasen & Gates inkl. übersprungener Prüfungen mit Begründung, Checklisten-Antworten, konsolidierte Auflagen, Freigabetabelle mit Quorum-Einzelstimmen, QS-Testprotokoll, Klärungsschleifen, verknüpfte Folge-Artefakte und vollständiges Anlagenverzeichnis).
+* **Entfall manueller Signaturblöcke:** Analoge Papier-Unterschriftszeilen entfallen vollständig; die Revisionssicherheit wird digital über das kryptografische SHA-256 Integritätssiegel und Zeitstempel gewährleistet.
+* **Chronologie & Audit-Trail (Kapitel 9):** Im Dossier wird automatisch eine chronologische Historie aller Statuswechsel und Phasenübergänge mit Zeitstempel (UTC) und handelndem Benutzer angedruckt.
+* **Zentral konfigurierbare Metadaten:**
+  * **Dokumententitel (`document_title`):** Hauptüberschrift im Kopfbereich des Dossiers (Standard: *Prüf-, Compliance- & Freigabedossier zur Anwendungsbeschaffung*).
+  * **Untertitel & Governance-Referenz (`document_subtitle`):** Regulatorischer Nachweisrahmen (Standard: *Revisionssicherer Nachweis gemäß IT-Governance, Informationssicherheit (ISB) & DSGVO*).
+  * **Fußzeilentext (`footer_text`):** Fußzeile auf allen Seiten mit automatischer Ersetzung des Platzhalters `{request_number}` (Standard: *ServiceAnker Compliance-Dossier | Vorgang: {request_number}*).
+* **Revisionssicherheit:** Änderungen an den Einstellungen (`POST /admin/settings/procurement-pdf`) werden atomar im Audit-Log unter `procurement.pdf_settings.updated` protokolliert.
 
 ---
 
@@ -569,11 +580,10 @@ Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/bl
   * **Bedingte Gates & Operator-Hilfe:** Dynamische Aktivierung via `feld:op:wert` mit integriertem Hilfe-Dialog (Unterstützung für `equals`, `not_equals`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte`, `is_not_empty`, `is_empty` sowie `intake.`-Präfix).
   * **Gate-spezifische Checklisten & Bevorzugte Dokumente:** Eigener Formular-Designer je Gate mit Feldtypen für Auswahl, Textarea, Text und Datum (`date`) plus Vorauswahl relevanter Dokumentenkategorien (z. B. `toms_security` für den ISB).
   * **Standard-Testfälle & Testmatrix (`default_test_cases`, F-047):** Jedes Prüf-Gate (insbesondere in Test- und QS-Phasen) kann mit beliebig vielen vordefinierten Testzeilen konfiguriert werden (*Funktionsbezeichnung / Testfall* und *Erwartetes Verhalten*). Wird aus dem Blueprint ein neuer Beschaffungsantrag erstellt, werden diese Testfälle automatisch in die Testmatrix des jeweiligen Gates vorbefüllt, sodass Tester sofort standardisierte Prüfungen durchführen, bewerten und per Screenshot belegen können. In bestehenden oder individuell gestalteten Blueprints kann die vollständige Phase 3 inklusive aller drei Test-Gates (`test_technical`, `test_functional_integration`, `test_functional_features`) und Standard-Testfälle jederzeit mit einem einzigen Klick über den Button **„🧪 Standard-Testphase (F-047) einfügen“** nachgerüstet werden.
-* **Teil D – Automatische Dossier-Empfänger & PDF-Layout:**
-  * Vertikal gestaffelte Konfiguration aller PDF-Parameter: Checkboxen für Intake, Gate-Details, Auflagen und Signatur-Matrix, gefolgt vom globalen Fußzeilentext und der automatischen E-Mail-Empfängerliste (`completion_recipients` / `notification_recipients`).
-  * **Empfängerliste (`completion_recipients` / `notification_recipients`, F-048):** E-Mail-Adressen (z. B. Einkauf, Geschäftsführung, Controlling), die bei vollständiger Freigabe automatisch per E-Mail über den erfolgreichen Abschluss und eventuelle Auflagen informiert werden (inkl. Deep-Link zum Abruf des Dossiers).
+* **Teil D – Abschluss & Benachrichtigungen (`completion_recipients`, F-048 / F-052):**
+  * **Empfängerliste (`completion_recipients` / `notification_recipients`):** E-Mail-Adressen (z. B. Einkauf, Geschäftsführung, Controlling), die bei vollständiger Freigabe automatisch per E-Mail das fertige PDF-Dossier als Anhang erhalten und über den erfolgreichen Abschluss informiert werden.
   * **Asynchroner E-Mail-Workflow (F-048):** Automatischer Benachrichtigungsversand bei Gate-Aktivierung/Zuweisung, Prüfer-Rückfragen (Clarifications), Melder-Antworten sowie Freigabe und Ablehnung über die asynchrone ServiceAnker Mail-Queue unter Berücksichtigung der Benutzerpräferenzen.
-  * **PDF-Konfiguration:** Titel, Kapitel, Sichtbarkeit übersprungener Gates und Signaturzeilen.
+  * **Standardisiertes PDF-Dossier (F-052):** Der Umfang des PDF-Dossiers ist organisationsweit einheitlich auf maximalen Detaillierungsgrad standardisiert; Dokumententitel, Untertitel und Fußzeilen werden zentral unter **Administration → Einstellungen → Beschaffung & Compliance-PDF** gepflegt.
 * **Operative Gate-Zuweisung, Delegation & Berechtigung (`procurement.gate.assign`):**
   Prüf-Gates werden im Standard gemäß Blueprint initial zugewiesen. Bei Urlaub, Vertretung oder geänderten Zuständigkeiten können zugewiesene Prüfer ihr aktives Gate eigenständig delegieren. Übergeordnete Rollen (`admin`, `teamlead` mit `procurement.gate.assign` oder `procurement.manage`) können jedes beliebige offene Gate in der Beschaffungsakte (`/app-procurement/{id}`) über **„🔄 Zuweisen / Delegieren“** an andere IRM-Stellen, Rollen, Service-Center oder feste Benutzer reallozieren. Jede Änderung wird revisionssicher im Audit-Log (`procurement.gate.reassigned`) und im Vorgangsverlauf protokolliert.
 * **Neuantrag aus abgelehntem Vorgang mit Intake-Übernahme (F-049):**

@@ -6,20 +6,34 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Database;
 use App\Core\SystemClock;
+use App\DTOs\AuditLogFilterDto;
+use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
+use App\DTOs\RecordAuditLogDto;
 use App\Models\AppProcurementAttachment;
 use App\Models\AppProcurementGateInstance;
 use App\Models\AppProcurementRequest;
 use App\Models\AppProcurementTestCase;
+use App\Models\AuditLog;
+use App\Repositories\AuditLogRepository;
+use DateTimeZone;
 use PDO;
 use Throwable;
 
 /**
  * Zero-Dependency Native PDF Generator (ISO 32000-1 PDF 1.4) für das
- * ausführliche Anwendungsbeschaffungs-, Compliance- & Freigabedossier (F-046).
+ * ausführliche Anwendungsbeschaffungs-, Compliance- & Freigabedossier (F-046 / F-052).
  */
 class AppProcurementPdfService
 {
+    public const DEFAULT_TITLE    = 'Prüf-, Compliance- & Freigabedossier zur Anwendungsbeschaffung';
+    public const DEFAULT_SUBTITLE = 'Revisionssicherer Nachweis gemäß IT-Governance, Informationssicherheit (ISB) & DSGVO';
+    public const DEFAULT_FOOTER   = 'ServiceAnker Compliance-Dossier | Vorgang: {request_number}';
+
     private ClockInterface $clock;
+    private ?PDO $pdo = null;
+    private ?AuditLogRepository $auditLogRepository = null;
+    private DateTimeZone $utc;
+    private string $currentFooterTemplate = self::DEFAULT_FOOTER;
 
     /** @var list<string> */
     private array $pages = [];
@@ -28,9 +42,118 @@ class AppProcurementPdfService
     /** @var array<string, array<int|string, string>> */
     private array $assigneeLookups = [];
 
-    public function __construct(?ClockInterface $clock = null)
-    {
+    public function __construct(
+        ?ClockInterface $clock = null,
+        ?PDO $pdo = null,
+        ?AuditLogRepository $auditLogRepository = null
+    ) {
         $this->clock = $clock ?? new SystemClock();
+        $this->utc   = new DateTimeZone('UTC');
+
+        if ($pdo !== null) {
+            $this->pdo = $pdo;
+        } else {
+            try {
+                $this->pdo = Database::getConnection();
+            } catch (Throwable) {
+                $this->pdo = null;
+            }
+        }
+
+        if ($auditLogRepository !== null) {
+            $this->auditLogRepository = $auditLogRepository;
+        } elseif ($this->pdo !== null) {
+            $this->auditLogRepository = new AuditLogRepository($this->pdo);
+        }
+    }
+
+    /**
+     * Ermittelt die zentralen PDF-Dossier-Vorgaben aus den Systemeinstellungen.
+     *
+     * @return array{document_title: string, document_subtitle: string, footer_text: string}
+     */
+    public function getPdfSettings(): array
+    {
+        $settings = [
+            'document_title'    => self::DEFAULT_TITLE,
+            'document_subtitle' => self::DEFAULT_SUBTITLE,
+            'footer_text'       => self::DEFAULT_FOOTER,
+        ];
+
+        if ($this->pdo === null) {
+            return $settings;
+        }
+
+        try {
+            $stmt = $this->pdo->query("SELECT `setting_key`, `setting_value` FROM `system_settings` WHERE `setting_key` LIKE 'procurement.pdf_%'");
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $key = (string) $row['setting_key'];
+                $val = trim((string) ($row['setting_value'] ?? ''));
+                if ($key === 'procurement.pdf_document_title' && $val !== '') {
+                    $settings['document_title'] = $val;
+                } elseif ($key === 'procurement.pdf_document_subtitle' && $val !== '') {
+                    $settings['document_subtitle'] = $val;
+                } elseif ($key === 'procurement.pdf_footer_text' && $val !== '') {
+                    $settings['footer_text'] = $val;
+                }
+            }
+        } catch (Throwable) {
+            // Fallback auf Standardwerte
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Speichert die zentralen PDF-Dossier-Vorgaben revisionssicher in system_settings und audit_logs.
+     */
+    public function savePdfSettings(
+        SaveProcurementPdfSettingsDto $dto,
+        int $actorUserId,
+        ?string $ip = null,
+        ?string $ua = null
+    ): void {
+        if ($this->pdo === null) {
+            return;
+        }
+
+        $nowStr = $this->clock->now()->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $oldSettings = $this->getPdfSettings();
+
+        $pairs = [
+            'procurement.pdf_document_title'    => trim($dto->documentTitle) !== '' ? trim($dto->documentTitle) : self::DEFAULT_TITLE,
+            'procurement.pdf_document_subtitle' => trim($dto->documentSubtitle) !== '' ? trim($dto->documentSubtitle) : self::DEFAULT_SUBTITLE,
+            'procurement.pdf_footer_text'       => trim($dto->footerText) !== '' ? trim($dto->footerText) : self::DEFAULT_FOOTER,
+        ];
+
+        foreach ($pairs as $key => $val) {
+            $checkStmt = $this->pdo->prepare("SELECT COUNT(*) FROM `system_settings` WHERE `setting_key` = :key");
+            $checkStmt->execute([':key' => $key]);
+            if (((int) $checkStmt->fetchColumn()) > 0) {
+                $upd = $this->pdo->prepare("UPDATE `system_settings` SET `setting_value` = :val, `updated_at` = :updated_at WHERE `setting_key` = :key");
+                $upd->execute([':val' => $val, ':updated_at' => $nowStr, ':key' => $key]);
+            } else {
+                $ins = $this->pdo->prepare("INSERT INTO `system_settings` (`setting_key`, `setting_value`, `created_at`, `updated_at`) VALUES (:key, :val, :created_at, :updated_at)");
+                $ins->execute([':key' => $key, ':val' => $val, ':created_at' => $nowStr, ':updated_at' => $nowStr]);
+            }
+        }
+
+        if ($this->auditLogRepository !== null) {
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'system_settings',
+                entityId:    0,
+                action:      'procurement.pdf_settings.updated',
+                oldValues:   $oldSettings,
+                newValues:   [
+                    'document_title'    => $pairs['procurement.pdf_document_title'],
+                    'document_subtitle' => $pairs['procurement.pdf_document_subtitle'],
+                    'footer_text'       => $pairs['procurement.pdf_footer_text'],
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+        }
     }
 
     /**
@@ -50,17 +173,31 @@ class AppProcurementPdfService
         array $votes = [],
         array $clarifications = [],
         array $assigneeLookups = [],
-        array $testCases = []
+        array $testCases = [],
+        array $auditLogs = []
     ): string {
         $this->pages = [];
         $this->assigneeLookups = $assigneeLookups;
         $this->startNewPage($request);
 
-        $pdfConfig = $request->blueprintSnapshot['pdf_config'] ?? [];
-        $docTitle    = (string) ($pdfConfig['document_title'] ?? 'Prüf-, Compliance- & Freigabedossier zur Anwendungsbeschaffung');
-        $docSubtitle = (string) ($pdfConfig['document_subtitle'] ?? 'Revisionssicherer Nachweis gemäß IT-Governance, Informationssicherheit (ISB) & DSGVO');
-        $includeSkipped = (bool) ($pdfConfig['include_skipped_gates'] ?? true);
-        $includeSignatures = (bool) ($pdfConfig['include_signature_block'] ?? true);
+        $settings = $this->getPdfSettings();
+        $docTitle    = $settings['document_title'];
+        $docSubtitle = $settings['document_subtitle'];
+        $this->currentFooterTemplate = $settings['footer_text'];
+
+        if ($auditLogs === [] && $this->auditLogRepository !== null) {
+            try {
+                $filter = new AuditLogFilterDto(
+                    entityType: 'app_procurement_request',
+                    entityId:   $request->id,
+                    limit:      200,
+                );
+                $auditLogs = $this->auditLogRepository->findByFilter($filter);
+                usort($auditLogs, static fn(AuditLog $a, AuditLog $b): int => $a->createdAt <=> $b->createdAt);
+            } catch (Throwable) {
+                $auditLogs = [];
+            }
+        }
 
         // 1. Titelblock & Management Summary
         $this->drawTitleBanner($docTitle, $docSubtitle, $request);
@@ -173,9 +310,6 @@ class AppProcurementPdfService
 
         $currentStage = null;
         foreach ($gates as $gate) {
-            if (!$includeSkipped && $gate->status->value === 'skipped_by_condition') {
-                continue;
-            }
             if ($currentStage !== $gate->stageKey) {
                 $currentStage = $gate->stageKey;
                 $this->ensureSpace(45, $request);
@@ -195,7 +329,7 @@ class AppProcurementPdfService
         }
         $this->addVerticalSpace(10);
 
-        // 5. Revisionssichere Freigabe- & Signaturtabelle
+        // 5. Revisionssichere Freigabe- & Entscheidungstabelle
         $this->drawSectionHeading('5. Revisionssichere Freigabe- & Entscheidungstabelle');
         $votesByGate = [];
         foreach ($votes as $v) {
@@ -236,11 +370,10 @@ class AppProcurementPdfService
         }
         $this->addVerticalSpace(10);
 
-        $secNum = 6;
+        // 6. Test- & Qualitätssicherungs-Protokoll (Technisch & Fachlich)
+        $this->ensureSpace(50, $request);
+        $this->drawSectionHeading('6. Test- & Qualitätssicherungs-Protokoll (Technisch & Fachlich)');
         if ($testCases !== []) {
-            $this->ensureSpace(60, $request);
-            $this->drawSectionHeading($secNum . '. Test- & Qualitätssicherungs-Protokoll (Technisch & Fachlich)');
-            $secNum++;
             $this->drawParagraph('Dokumentierte Testfälle und Qualitätssicherungs-Ergebnisse vor Freigabe:', true, $request);
             $this->addVerticalSpace(4);
 
@@ -272,11 +405,14 @@ class AppProcurementPdfService
                 $this->addVerticalSpace(4);
             }
             $this->addVerticalSpace(8);
+        } else {
+            $this->drawParagraph('Keine gesonderten Qualitätssicherungstests protokolliert.', false, $request);
+            $this->addVerticalSpace(8);
         }
 
+        // 7. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen
+        $this->drawSectionHeading('7. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen');
         if ($clarifications !== []) {
-            $this->drawSectionHeading($secNum . '. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen');
-            $secNum++;
             foreach ($clarifications as $c) {
                 $qAuthor   = $c->requestedByName ?? ('User #' . $c->requestedByUserId);
                 $qDate     = $c->createdAt->format('d.m.Y H:i') . ' UTC';
@@ -293,11 +429,13 @@ class AppProcurementPdfService
                 $this->addVerticalSpace(4);
             }
             $this->addVerticalSpace(8);
+        } else {
+            $this->drawParagraph('Keine Klärungsschleifen erforderlich – reibungslose Prüfung ohne Rückfragen.', false, $request);
+            $this->addVerticalSpace(8);
         }
 
-        // Verknüpfte Folge-Artefakte & Anlagenverzeichnis (inkl. SHA-256 Hashes)
-        $this->drawSectionHeading($secNum . '. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis');
-        $secNum++;
+        // 8. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis
+        $this->drawSectionHeading('8. Verknüpfte Betriebs-Artefakte (Transition) & Anlagenverzeichnis');
         $this->drawKeyValueRow(
             'CMDB Configuration Item:',
             $request->linkedCmdbCiId !== null ? 'CI-ID #' . $request->linkedCmdbCiId : 'Noch nicht überführt',
@@ -327,18 +465,12 @@ class AppProcurementPdfService
                 $this->drawParagraph($attLine, false, $request);
             }
         }
+        $this->addVerticalSpace(10);
 
-        // 7. Optionaler Unterschriftsblock & Kryptografisches Integritätssiegel
-        if ($includeSignatures) {
-            $this->ensureSpace(95, $request);
-            $this->addVerticalSpace(14);
-            $this->drawSectionHeading($secNum . '. Formelle Gegenzeichnung & Revisions-Prüfsiegel');
-            $roles = $pdfConfig['signature_roles'] ?? ['Antragsteller / Fachbereich', 'ISB / Datenschutz', 'IT-Leitung / Einkauf'];
-            if (is_array($roles)) {
-                $this->drawSignatureLines(array_map('strval', $roles));
-            }
-        }
+        // 9. Chronologie & Audit-Trail der Statuswechsel
+        $this->drawAuditLogSection($auditLogs, $request);
 
+        // Kryptografisches Integritätssiegel
         $sealPayload = $request->requestNumber . '|' . $request->applicationName . '|' . $request->status->value . '|' . count($gates);
         $sealHash = hash('sha256', $sealPayload);
         $this->ensureSpace(35, $request);
@@ -670,6 +802,56 @@ class AppProcurementPdfService
         return substr($text, 0, $maxLen - 1) . '...';
     }
 
+    /**
+     * @param list<AuditLog> $auditLogs
+     */
+    private function drawAuditLogSection(array $auditLogs, AppProcurementRequest $request): void
+    {
+        $this->ensureSpace(50, $request);
+        $this->drawSectionHeading('9. Chronologie & Audit-Trail der Statuswechsel');
+
+        if ($auditLogs === []) {
+            $this->drawParagraph('Keine gesonderten Status-Audit-Einträge erfasst.', false, $request);
+            $this->addVerticalSpace(8);
+            return;
+        }
+
+        foreach ($auditLogs as $log) {
+            $this->ensureSpace(14.0, $request);
+            $dtStr = $log->createdAt->setTimezone($this->utc)->format('d.m.Y H:i') . ' UTC';
+            $actor = $log->actorFullName ?: ($log->actorUsername ?: ($log->actorUserId ? 'User #' . $log->actorUserId : 'System'));
+
+            $desc = $this->formatAuditActionDescription($log);
+            $line = sprintf('• [%s] %s | Akteur: %s', $dtStr, $desc, $actor);
+            $this->drawParagraph($line, false, $request);
+        }
+        $this->addVerticalSpace(8);
+    }
+
+    private function formatAuditActionDescription(AuditLog $log): string
+    {
+        $action    = $log->action;
+        $oldStatus = $log->oldValues['status'] ?? null;
+        $newStatus = $log->newValues['status'] ?? null;
+
+        if ($oldStatus !== null && $newStatus !== null && $oldStatus !== $newStatus) {
+            return sprintf('Statuswechsel: %s -> %s', (string) $oldStatus, (string) $newStatus);
+        }
+
+        return match ($action) {
+            'procurement.submitted'              => 'Antrag eingereicht' . ($newStatus ? ' [Status: ' . $newStatus . ']' : ''),
+            'procurement.transition.executed'     => '1-Klick Go-Live Transition ausgeführt [Status: completed]',
+            'procurement.gate.decided'            => 'Gate-Prüfentscheidung dokumentiert',
+            'procurement.reopened'                => 'Vorgang zur Nachbesserung wiedereröffnet',
+            'procurement.clarification.requested' => 'Klärungsschleife / Rückfrage eingeleitet (Netto-SLA pausiert)',
+            'procurement.clarification.answered'  => 'Rückfrage beantwortet (Netto-SLA fortgesetzt)',
+            'procurement.adhoc_gate.added'        => 'Zusätzliches Ad-hoc-Gate ergänzt',
+            'procurement.test_case.created'       => 'QS-Testfall dokumentiert',
+            'procurement.test_case.executed'      => 'QS-Testergebnis protokolliert',
+            default                               => 'Ereignis: ' . $action,
+        };
+    }
+
     private function compilePdfDocument(string $title, string $requestNumber): string
     {
         $totalPages = max(1, count($this->pages));
@@ -688,7 +870,8 @@ class AppProcurementPdfService
             // Fußzeile mit Seitennummer anhängen
             $footerStream = "0.75 0.80 0.86 RG 0.5 w 40 42 m 555 42 l S\n";
             $footerStream .= "0.35 0.35 0.35 rg\n";
-            $footerLeft = $this->encodePdfText("ServiceAnker Compliance-Dossier | Vorgang: {$requestNumber}");
+            $footerLeftRaw = str_replace('{request_number}', $requestNumber, $this->currentFooterTemplate);
+            $footerLeft = $this->encodePdfText($this->truncate($footerLeftRaw, 72));
             $footerRight = $this->encodePdfText("Seite {$pageNum} von {$totalPages}");
             $footerStream .= sprintf("BT /F1 8.0 Tf 46.0 30.0 Td (%s) Tj ET\n", $footerLeft);
             $footerStream .= sprintf("BT /F2 8.0 Tf 490.0 30.0 Td (%s) Tj ET\n", $footerRight);
