@@ -19,7 +19,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| *Aktuell keine offenen Einträge im Backlog* | – | – | – | – |
+| **F-047** | **Anwendungsbeschaffung: Test- & Qualitätssicherungs-Dokumentation (Technischer Test, Fachliche Integration & Funktion mit Screenshots, Delegation & Freigabesperre)**<br>Integrierte Testphase nach Abschluss der Fachprüfung mit 3 parallelen Gates (Technischer Test durch Service-Center, Fachliche Integration und Funktion durch Antragsteller), strukturierte tabellarische Dokumentation der getesteten Funktionen, Screenshot-Upload per Zwischenablage (`Ctrl+V`) und Drag & Drop inkl. SHA-256-Hash, ergonomische Test-Delegation per Modal, Freigabesperre bei offenen Fehlern sowie PDF-Dossier-Kapitel mit vollständiger Testmatrix. | Service Request Management, Service Validation and Testing, Architecture Management, Service Desk | [`047-app-procurement-test-documentation.md`](features/047-app-procurement-test-documentation.md) | 📝 Konzeption / Geplant |
 
 
 

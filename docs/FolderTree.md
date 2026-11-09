@@ -1081,6 +1081,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 044-central-category-management-and-service-center-mapping.md
 │   │   ├── 045-bidirectional-external-cmdb-connector.md
 │   │   ├── 046-application-procurement-and-onboarding.md
+│   │   ├── 047-app-procurement-test-documentation.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
