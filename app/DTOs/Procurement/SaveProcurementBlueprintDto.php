@@ -12,6 +12,7 @@ final readonly class SaveProcurementBlueprintDto
      * @param list<string> $completionRecipients
      * @param list<array<string, mixed>> $governanceFormSchema
      * @param list<string> $notificationRecipients
+     * @param list<int> $allowedServiceCenterIds
      */
     public function __construct(
         public ?int $id,
@@ -28,5 +29,6 @@ final readonly class SaveProcurementBlueprintDto
         public string $defaultCiType = 'software',
         public array $governanceFormSchema = [],
         public array $notificationRecipients = [],
+        public array $allowedServiceCenterIds = [],
     ) {}
 }

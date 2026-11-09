@@ -185,20 +185,45 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                     ?>
 
                     <?php if ($gKey === 'service_center_id'): ?>
-                        <div class="form-group mb-3">
-                            <label for="service_center_id" class="font-weight-bold"><?= e($gLabel) ?> <?= $gReq ? '<span class="text-danger">*</span>' : '' ?></label>
-                            <?php if ($gHelp !== ''): ?>
-                                <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
-                            <?php endif; ?>
-                            <select id="service_center_id" name="service_center_id" class="form-control" <?= $gReq ? 'required' : '' ?>>
-                                <option value="">-- Bitte Service-Center wählen --</option>
-                                <?php foreach ($serviceCenters as $sc): ?>
-                                    <option value="<?= e((string) $sc->id) ?>" <?= ($activeBlueprint?->defaultServiceCenterId === $sc->id || ($activeBlueprint?->defaultServiceCenterId === null && $sc->id === 1)) ? 'selected' : '' ?>>
-                                        <?= e($sc->name) ?><?= $sc->codePrefix !== '' ? ' (' . e($sc->codePrefix) . ')' : '' ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
+                        <?php
+                        $bpAllowedScIds = $activeBlueprint?->allowedServiceCenterIds ?? [];
+                        $filteredServiceCenters = array_values(array_filter(
+                            $serviceCenters ?? [],
+                            fn($sc) => $bpAllowedScIds === [] || in_array((int)$sc->id, $bpAllowedScIds, true)
+                        ));
+                        $preselectedScId = (int) ($request->input('service_center_id', 0) ?: ($activeBlueprint?->defaultServiceCenterId ?? 1));
+                        $isSingleSc = count($filteredServiceCenters) === 1;
+                        ?>
+                        <?php if ($isSingleSc): ?>
+                            <?php $singleSc = $filteredServiceCenters[0]; ?>
+                            <div class="form-group mb-3">
+                                <label class="font-weight-bold"><?= e($gLabel) ?> <span class="text-danger">*</span></label>
+                                <?php if ($gHelp !== ''): ?>
+                                    <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
+                                <?php endif; ?>
+                                <div class="input-group" style="max-width:540px;">
+                                    <input type="text" class="form-control" value="<?= e($singleSc->name) ?><?= $singleSc->codePrefix !== '' ? ' (' . e($singleSc->codePrefix) . ')' : '' ?>" readonly style="background:var(--bg-subtle,#f8fafc);font-weight:600;">
+                                    <input type="hidden" id="service_center_id" name="service_center_id" value="<?= e((string)$singleSc->id) ?>">
+                                </div>
+                                <small class="text-muted d-block mt-1">🔒 Durch Prozess-Blueprint fest vorgegebenes Service-Center.</small>
+                            </div>
+                        <?php else: ?>
+                            <div class="form-group mb-3">
+                                <label for="service_center_id" class="font-weight-bold"><?= e($gLabel) ?> <span class="text-danger">*</span></label>
+                                <?php if ($gHelp !== ''): ?>
+                                    <p class="text-muted small mb-1"><?= e($gHelp) ?></p>
+                                <?php endif; ?>
+                                <select id="service_center_id" name="service_center_id" class="form-control" required>
+                                    <option value="">-- Bitte Service-Center wählen --</option>
+                                    <?php foreach ($filteredServiceCenters as $sc): ?>
+                                        <option value="<?= e((string) $sc->id) ?>" <?= ($preselectedScId === (int)$sc->id) ? 'selected' : '' ?>>
+                                            <?= e($sc->name) ?><?= $sc->codePrefix !== '' ? ' (' . e($sc->codePrefix) . ')' : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="text-muted d-block mt-1">Auswahl auf die für diesen Blueprint freigegebenen Service-Center beschränkt.</small>
+                            </div>
+                        <?php endif; ?>
 
                     <?php elseif ($gKey === 'business_owner'): ?>
                         <div class="form-group mb-3">
@@ -667,8 +692,16 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
         var oneTime = (document.getElementById('estimated_one_time_cost') || {}).value || '0.00';
         var annual = (document.getElementById('estimated_annual_cost') || {}).value || '0.00';
 
-        var scSelect = document.getElementById('service_center_id');
-        var scText = (scSelect && scSelect.selectedIndex >= 0) ? scSelect.options[scSelect.selectedIndex].text : '–';
+        var scEl = document.getElementById('service_center_id');
+        var scText = '–';
+        if (scEl) {
+            if (scEl.tagName === 'SELECT' && scEl.selectedIndex >= 0) {
+                scText = scEl.options[scEl.selectedIndex].text;
+            } else if (scEl.tagName === 'INPUT') {
+                var prevInp = scEl.previousElementSibling;
+                scText = (prevInp && prevInp.tagName === 'INPUT') ? prevInp.value : scEl.value;
+            }
+        }
         var ciSelect = document.getElementById('target_ci_type');
         var ciText = (ciSelect && ciSelect.selectedIndex >= 0) ? ciSelect.options[ciSelect.selectedIndex].text : '–';
         var boSelect = document.getElementById('business_owner');

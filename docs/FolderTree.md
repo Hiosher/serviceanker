@@ -856,6 +856,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 060_create_app_procurement_test_cases.sql
 │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   ├── 062_add_replaces_procurement_id.sql
+│   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -917,7 +918,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │   │   ├── 060_create_app_procurement_test_cases.sql
 │   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
-│   │   │   └── 062_add_replaces_procurement_id.sql
+│   │   │   ├── 062_add_replaces_procurement_id.sql
+│   │   │   └── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -979,7 +981,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │   │   ├── 060_create_app_procurement_test_cases.sql
 │   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
-│   │   │   └── 062_add_replaces_procurement_id.sql
+│   │   │   ├── 062_add_replaces_procurement_id.sql
+│   │   │   └── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1041,7 +1044,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │       ├── 060_create_app_procurement_test_cases.sql
 │   │       ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
-│   │       └── 062_add_replaces_procurement_id.sql
+│   │       ├── 062_add_replaces_procurement_id.sql
+│   │       └── 063_add_procurement_blueprint_allowed_service_centers.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1110,6 +1114,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 047-app-procurement-test-documentation.md
 │   │   ├── 048-procurement-workflow-notifications.md
 │   │   ├── 049-procurement-restart-from-rejected.md
+│   │   ├── 050-blueprint-service-center-restriction.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1181,6 +1186,7 @@ serviceanker/                       # Repository-Root
 │       ├── AppProcurementTestDocumentationTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
+│       ├── BlueprintServiceCenterRestrictionTest.php
 │       ├── CannedResponsesAndMacrosTest.php
 │       ├── CategoryManagementTest.php
 │       ├── CmdbAssetTrackingAndDiscoveryTest.php

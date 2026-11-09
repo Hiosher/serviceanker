@@ -21,6 +21,7 @@ class AppProcurementBlueprintRepository
                 $this->ensureCiTypeColumn();
                 $this->ensureGovernanceSchemaColumn();
                 $this->ensureNotificationRecipientsColumn();
+                $this->ensureAllowedServiceCentersColumn();
             }
         } catch (\Throwable) {
             // Bei Mock-PDO oder Rechten ignorieren
@@ -85,11 +86,12 @@ class AppProcurementBlueprintRepository
         $this->ensureCiTypeColumn();
         $this->ensureGovernanceSchemaColumn();
         $this->ensureNotificationRecipientsColumn();
+        $this->ensureAllowedServiceCentersColumn();
         $stmt = $this->pdo->prepare(
             'INSERT INTO app_procurement_blueprints
-                (name, slug, description, icon, intake_form_schema_json, governance_form_schema_json, notification_recipients_json, stages_definition_json, pdf_config_json, default_service_center_id, default_ci_type, is_active, created_by_user_id, created_at, updated_at)
+                (name, slug, description, icon, intake_form_schema_json, governance_form_schema_json, notification_recipients_json, stages_definition_json, pdf_config_json, default_service_center_id, allowed_service_center_ids_json, default_ci_type, is_active, created_by_user_id, created_at, updated_at)
              VALUES
-                (:name, :slug, :description, :icon, :intake_schema, :gov_schema, :notif_recipients, :stages_def, :pdf_config, :sc_id, :default_ci_type, :is_active, :created_by, :created_at, :updated_at)'
+                (:name, :slug, :description, :icon, :intake_schema, :gov_schema, :notif_recipients, :stages_def, :pdf_config, :sc_id, :allowed_sc_ids, :default_ci_type, :is_active, :created_by, :created_at, :updated_at)'
         );
 
         $recipients = $dto->notificationRecipients !== [] ? $dto->notificationRecipients : $dto->completionRecipients;
@@ -105,6 +107,7 @@ class AppProcurementBlueprintRepository
             ':stages_def'       => json_encode($dto->stagesDefinition, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':pdf_config'       => json_encode($dto->pdfConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':sc_id'            => $dto->defaultServiceCenterId,
+            ':allowed_sc_ids'   => json_encode(array_values(array_unique(array_filter(array_map('intval', $dto->allowedServiceCenterIds), fn(int $id) => $id > 0))), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':default_ci_type'  => $dto->defaultCiType !== '' ? $dto->defaultCiType : 'software',
             ':is_active'        => $dto->isActive ? 1 : 0,
             ':created_by'       => $createdByUserId,
@@ -120,6 +123,7 @@ class AppProcurementBlueprintRepository
         $this->ensureCiTypeColumn();
         $this->ensureGovernanceSchemaColumn();
         $this->ensureNotificationRecipientsColumn();
+        $this->ensureAllowedServiceCentersColumn();
         $stmt = $this->pdo->prepare(
             'UPDATE app_procurement_blueprints
              SET name = :name,
@@ -132,6 +136,7 @@ class AppProcurementBlueprintRepository
                  stages_definition_json = :stages_def,
                  pdf_config_json = :pdf_config,
                  default_service_center_id = :sc_id,
+                 allowed_service_center_ids_json = :allowed_sc_ids,
                  default_ci_type = :default_ci_type,
                  is_active = :is_active,
                  updated_at = :updated_at
@@ -152,6 +157,7 @@ class AppProcurementBlueprintRepository
             ':stages_def'       => json_encode($dto->stagesDefinition, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':pdf_config'       => json_encode($dto->pdfConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':sc_id'            => $dto->defaultServiceCenterId,
+            ':allowed_sc_ids'   => json_encode(array_values(array_unique(array_filter(array_map('intval', $dto->allowedServiceCenterIds), fn(int $id) => $id > 0))), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':default_ci_type'  => $dto->defaultCiType !== '' ? $dto->defaultCiType : 'software',
             ':is_active'        => $dto->isActive ? 1 : 0,
             ':updated_at'       => $nowStr,
@@ -161,6 +167,40 @@ class AppProcurementBlueprintRepository
     private static bool $ciTypeColumnEnsured = false;
     private static bool $govColumnEnsured = false;
     private static bool $notifRecipientsColumnEnsured = false;
+    private static bool $allowedServiceCentersColumnEnsured = false;
+
+    public function ensureAllowedServiceCentersColumn(): void
+    {
+        if (self::$allowedServiceCentersColumnEnsured) {
+            return;
+        }
+
+        if ($this->pdo->inTransaction()) {
+            return;
+        }
+
+        try {
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        } catch (\Throwable) {
+            $driver = 'mysql';
+        }
+
+        try {
+            if ($driver === 'pgsql') {
+                $this->pdo->exec('ALTER TABLE "app_procurement_blueprints" ADD COLUMN IF NOT EXISTS "allowed_service_center_ids_json" TEXT NULL');
+            } elseif ($driver === 'sqlsrv') {
+                $this->pdo->exec("IF COL_LENGTH('app_procurement_blueprints', 'allowed_service_center_ids_json') IS NULL ALTER TABLE app_procurement_blueprints ADD allowed_service_center_ids_json NVARCHAR(MAX) NULL");
+            } elseif ($driver === 'sqlite') {
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `allowed_service_center_ids_json` TEXT NULL");
+            } else {
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `allowed_service_center_ids_json` LONGTEXT NULL");
+            }
+        } catch (\Throwable) {
+            // Bereits vorhanden
+        }
+
+        self::$allowedServiceCentersColumnEnsured = true;
+    }
 
     public function ensureNotificationRecipientsColumn(): void
     {
@@ -281,6 +321,15 @@ class AppProcurementBlueprintRepository
             $notifRecipients = is_array($notifDecoded) ? array_values(array_filter($notifDecoded, fn($m) => is_string($m) && trim($m) !== '')) : [];
         }
 
+        $allowedScRaw = $row['allowed_service_center_ids_json'] ?? null;
+        $allowedScIds = [];
+        if ($allowedScRaw !== null && $allowedScRaw !== '') {
+            $allowedScDecoded = json_decode((string) $allowedScRaw, true);
+            if (is_array($allowedScDecoded)) {
+                $allowedScIds = array_values(array_unique(array_filter(array_map('intval', $allowedScDecoded), fn(int $id) => $id > 0)));
+            }
+        }
+
         return new AppProcurementBlueprint(
             id:                     (int) $row['id'],
             name:                   (string) $row['name'],
@@ -299,6 +348,7 @@ class AppProcurementBlueprintRepository
             defaultCiType:          (string) ($row['default_ci_type'] ?? 'software'),
             governanceFormSchema:   $govSchema,
             notificationRecipients: $notifRecipients,
+            allowedServiceCenterIds: $allowedScIds,
         );
     }
 }

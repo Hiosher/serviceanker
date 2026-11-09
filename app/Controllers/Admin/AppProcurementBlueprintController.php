@@ -174,6 +174,13 @@ final readonly class AppProcurementBlueprintController
             $description = trim((string) $request->input('description', '')) ?: null;
             $icon        = trim((string) $request->input('icon', 'layers')) ?: 'layers';
             $scIdRaw     = (int) $request->input('default_service_center_id', 0);
+            $rawAllowedSc = $request->input('allowed_service_center_ids', []);
+            $allowedScIds = [];
+            if (is_array($rawAllowedSc)) {
+                $allowedScIds = array_values(array_unique(array_filter(array_map('intval', $rawAllowedSc), fn(int $sid) => $sid > 0)));
+            } elseif (is_string($rawAllowedSc) && $rawAllowedSc !== '') {
+                $allowedScIds = array_values(array_unique(array_filter(array_map('intval', explode(',', $rawAllowedSc)), fn(int $sid) => $sid > 0)));
+            }
             $isActive    = ((string) $request->input('is_active', '1')) === '1';
             $rawCiType   = trim((string) $request->input('default_ci_type', 'software'));
             $defaultCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? 'software';
@@ -212,6 +219,7 @@ final readonly class AppProcurementBlueprintController
                 defaultCiType:          $defaultCiType,
                 governanceFormSchema:   is_array($governanceSchema) ? array_values($governanceSchema) : [],
                 notificationRecipients: $notifRecipients,
+                allowedServiceCenterIds: $allowedScIds,
             );
 
             $actorId = (int) Session::get('user_id', 0);

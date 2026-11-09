@@ -295,17 +295,45 @@ $formAction = $isEdit && $blueprint !== null
                 </div>
             </div>
 
+            <?php
+            $currentScId = $blueprint?->defaultServiceCenterId ?? 1;
+            $allowedScIds = $blueprint?->allowedServiceCenterIds ?? [];
+            if ($allowedScIds === []) {
+                $allowedScIds = array_map(fn($sc) => (int)$sc->id, $serviceCenters ?? []);
+            }
+            ?>
+            <div class="form-group mb-3">
+                <label class="font-weight-bold">Freigegebene Service-Center (Whitelist für Antragsteller) *</label>
+                <div class="small text-muted mb-2">
+                    Legen Sie fest, welche Service-Center bei Anträgen für diesen Blueprint gewählt werden dürfen.
+                    Das unten ausgewählte Standard-Service-Center muss zwingend zu den freigegebenen Service-Centern gehören.
+                </div>
+                <div class="mb-2" style="display:flex;gap:0.5rem;">
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-sc-select-all">Alle auswählen</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-sc-invert">Auswahl umkehren</button>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));gap:0.5rem;padding:0.75rem;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);border-radius:4px;">
+                    <?php foreach ($serviceCenters as $sc): ?>
+                        <?php $isScChecked = in_array((int)$sc->id, $allowedScIds, true); ?>
+                        <label class="mb-0" style="cursor:pointer;display:flex;align-items:center;gap:0.5rem;">
+                            <input type="checkbox" name="allowed_service_center_ids[]" class="allowed-sc-checkbox" value="<?= e((string)$sc->id) ?>" data-name="<?= e($sc->name) ?>" <?= $isScChecked ? 'checked' : '' ?>>
+                            <span><?= e($sc->name) ?><?= !empty($sc->codePrefix) ? ' (' . e($sc->codePrefix) . ')' : '' ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="bp_sc">Federführendes Service-Center (optional)</label>
-                    <select id="bp_sc" name="default_service_center_id" class="form-control">
-                        <option value="0">– Kein festes Service-Center –</option>
+                    <label for="bp_sc">Federführendes Standard-Service-Center *</label>
+                    <select id="bp_sc" name="default_service_center_id" class="form-control" required>
                         <?php foreach ($serviceCenters as $sc): ?>
-                            <option value="<?= e((string) $sc->id) ?>" <?= ($blueprint?->defaultServiceCenterId === $sc->id) ? 'selected' : '' ?>>
+                            <option value="<?= e((string) $sc->id) ?>" <?= ($currentScId === (int)$sc->id) ? 'selected' : '' ?>>
                                 <?= e($sc->name) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
+                    <small class="text-muted">Standard-Service-Center, das im Antragsformular vorbelegt wird. Muss aus den freigegebenen SCs stammen.</small>
                 </div>
                 <div class="form-group">
                     <label for="bp_ci_type">Standard CMDB-Gerätetyp (CI-Typ) *</label>
@@ -724,10 +752,16 @@ $formAction = $isEdit && $blueprint !== null
                     '</select></div>' +
                     '<div style="display:flex;gap:0.5rem;align-items:center;padding-bottom:0.15rem;">';
             if (isStd) {
-                html += '<label class="small mb-0" style="cursor:pointer;white-space:nowrap;" title="Feld vorübergehend aktiv/inaktiv schalten">' +
-                    '<input type="checkbox" class="gov-active" data-idx="' + idx + '" ' + (isAct ? 'checked' : '') + '> Aktiv</label>';
+                if (f.key === 'service_center_id') {
+                    html += '<span class="badge badge-success small" style="white-space:nowrap;" title="Das Service-Center ist für diesen Blueprint zwingend aktiv und verpflichtend">Zwingend aktiv</span>';
+                } else {
+                    html += '<label class="small mb-0" style="cursor:pointer;white-space:nowrap;" title="Feld vorübergehend aktiv/inaktiv schalten">' +
+                        '<input type="checkbox" class="gov-active" data-idx="' + idx + '" ' + (isAct ? 'checked' : '') + '> Aktiv</label>';
+                }
             }
-            html += '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gov" data-idx="' + idx + '" title="Feld aus Schritt 2 entfernen">Entfernen</button>';
+            if (f.key !== 'service_center_id') {
+                html += '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gov" data-idx="' + idx + '" title="Feld aus Schritt 2 entfernen">Entfernen</button>';
+            }
             html += '</div></div>';
 
             if (f.type === 'select' && !isStd) {
@@ -759,7 +793,7 @@ $formAction = $isEdit && $blueprint !== null
                 '<input type="text" class="form-control form-control-sm gov-help" data-idx="' + idx + '" value="' + esc(f.help_text || '') + '"></div>' +
                 '<div><label class="small text-muted">Platzhalter</label>' +
                 '<input type="text" class="form-control form-control-sm gov-placeholder" data-idx="' + idx + '" value="' + esc(f.placeholder || '') + '"></div>' +
-                '<div style="padding-top:1.1rem;"><label class="small"><input type="checkbox" class="gov-req" data-idx="' + idx + '" ' + (f.required ? 'checked' : '') + '> Pflichtfeld</label></div>' +
+                '<div style="padding-top:1.1rem;"><label class="small' + (f.key === 'service_center_id' ? ' text-muted' : '') + '"><input type="checkbox" class="gov-req" data-idx="' + idx + '" ' + ((f.required || f.key === 'service_center_id') ? 'checked' : '') + (f.key === 'service_center_id' ? ' disabled' : '') + '> Pflichtfeld' + (f.key === 'service_center_id' ? ' (fixiert)' : '') + '</label></div>' +
             '</div>' +
         '</div>';
         });
@@ -1396,6 +1430,14 @@ $formAction = $isEdit && $blueprint !== null
             var idx = parseInt(el.getAttribute('data-idx'), 10);
             if (!govSchema[idx]) return;
             govSchema[idx].is_active = el.checked;
+        });
+
+        // service_center_id ist zwingend aktiv und Pflichtfeld
+        govSchema.forEach(function (f) {
+            if (f.key === 'service_center_id') {
+                f.required = true;
+                f.is_active = true;
+            }
         });
 
         // Sync Intake
@@ -2348,7 +2390,71 @@ $formAction = $isEdit && $blueprint !== null
         });
     }
 
+    function syncDefaultScDropdown() {
+        var scSelect = document.getElementById('bp_sc');
+        if (!scSelect) return;
+        var curVal = scSelect.value;
+        var checkboxes = document.querySelectorAll('.allowed-sc-checkbox');
+        var checkedItems = [];
+        checkboxes.forEach(function (cb) {
+            if (cb.checked) {
+                checkedItems.push({ id: cb.value, name: cb.getAttribute('data-name') || cb.value });
+            }
+        });
+
+        if (checkedItems.length === 0 && checkboxes.length > 0) {
+            alert('Mindestens ein Service-Center muss freigegeben bleiben.');
+            checkboxes[0].checked = true;
+            checkedItems.push({ id: checkboxes[0].value, name: checkboxes[0].getAttribute('data-name') || checkboxes[0].value });
+        }
+
+        var opts = '';
+        var curValFound = false;
+        checkedItems.forEach(function (item) {
+            if (item.id === curVal) {
+                curValFound = true;
+            }
+            opts += '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>';
+        });
+        scSelect.innerHTML = opts;
+
+        if (curValFound) {
+            scSelect.value = curVal;
+        } else if (checkedItems.length > 0) {
+            scSelect.value = checkedItems[0].id;
+        }
+    }
+
+    var btnScAll = document.getElementById('btn-sc-select-all');
+    if (btnScAll) {
+        btnScAll.addEventListener('click', function () {
+            document.querySelectorAll('.allowed-sc-checkbox').forEach(function (cb) { cb.checked = true; });
+            syncDefaultScDropdown();
+        });
+    }
+
+    var btnScInvert = document.getElementById('btn-sc-invert');
+    if (btnScInvert) {
+        btnScInvert.addEventListener('click', function () {
+            document.querySelectorAll('.allowed-sc-checkbox').forEach(function (cb) { cb.checked = !cb.checked; });
+            syncDefaultScDropdown();
+        });
+    }
+
+    document.querySelectorAll('.allowed-sc-checkbox').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            syncDefaultScDropdown();
+        });
+    });
+
     document.getElementById('blueprint-designer-form').addEventListener('submit', function (ev) {
+        var scCheckboxes = document.querySelectorAll('.allowed-sc-checkbox:checked');
+        if (scCheckboxes.length === 0) {
+            ev.preventDefault();
+            alert('Bitte wählen Sie mindestens ein freigegebenes Service-Center für diesen Blueprint aus.');
+            return false;
+        }
+
         if (currentMode === 'json') {
             if (!applyJsonEditorToState()) {
                 ev.preventDefault();
@@ -2360,6 +2466,7 @@ $formAction = $isEdit && $blueprint !== null
         }
     });
 
+    syncDefaultScDropdown();
     renderGovernanceFields();
     renderIntakeFields();
     renderStages();

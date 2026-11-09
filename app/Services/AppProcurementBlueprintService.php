@@ -80,6 +80,35 @@ class AppProcurementBlueprintService
             throw new ValidationException('Ein Blueprint muss mindestens eine Prozess-Phase mit einem Prüf-Gate enthalten.', ['stages_definition' => 'Mindestens eine Phase erforderlich']);
         }
 
+        if ($dto->defaultServiceCenterId === null || $dto->defaultServiceCenterId <= 0) {
+            throw new ValidationException('Bitte wählen Sie ein federführendes Standard-Service-Center für den Blueprint aus.', ['default_service_center_id' => 'Pflichtfeld']);
+        }
+
+        $allowedScIds = array_values(array_unique(array_filter(array_map('intval', $dto->allowedServiceCenterIds), fn(int $id) => $id > 0)));
+        if ($allowedScIds === []) {
+            $allowedScIds = [$dto->defaultServiceCenterId];
+        } elseif (!in_array($dto->defaultServiceCenterId, $allowedScIds, true)) {
+            throw new ValidationException('Das Standard-Service-Center muss in der Liste der freigegebenen Service-Center enthalten sein.', ['default_service_center_id' => 'Ungültige Auswahl']);
+        }
+
+        $dtoToSave = new SaveProcurementBlueprintDto(
+            id:                     $dto->id,
+            name:                   $dto->name,
+            slug:                   $dto->slug,
+            description:            $dto->description,
+            icon:                   $dto->icon,
+            intakeFormSchema:       $dto->intakeFormSchema,
+            stagesDefinition:       $dto->stagesDefinition,
+            pdfConfig:              $dto->pdfConfig,
+            defaultServiceCenterId: $dto->defaultServiceCenterId,
+            isActive:               $dto->isActive,
+            completionRecipients:   $dto->completionRecipients,
+            defaultCiType:          $dto->defaultCiType,
+            governanceFormSchema:   $dto->governanceFormSchema,
+            notificationRecipients: $dto->notificationRecipients,
+            allowedServiceCenterIds: $allowedScIds,
+        );
+
         $this->validateStagesAndDag($dto->stagesDefinition);
 
         $existingBySlug = $this->blueprintRepository->findBySlug($slug);
@@ -97,23 +126,25 @@ class AppProcurementBlueprintService
         }
 
         try {
-            if ($dto->id !== null && $dto->id > 0) {
-                $existing = $this->blueprintRepository->findById($dto->id);
+            if ($dtoToSave->id !== null && $dtoToSave->id > 0) {
+                $existing = $this->blueprintRepository->findById($dtoToSave->id);
                 if ($existing === null) {
-                    throw new NotFoundException("Blueprint #{$dto->id} nicht gefunden.");
+                    throw new NotFoundException("Blueprint #{$dtoToSave->id} nicht gefunden.");
                 }
-                $this->blueprintRepository->update($dto, $nowStr);
-                $savedId = $dto->id;
+                $this->blueprintRepository->update($dtoToSave, $nowStr);
+                $savedId = $dtoToSave->id;
                 $action = 'procurement_blueprint.updated';
                 $oldVals = [
-                    'name'        => $existing->name,
-                    'slug'        => $existing->slug,
-                    'stage_count' => $existing->getStageCount(),
-                    'gate_count'  => $existing->getGateCount(),
-                    'is_active'   => $existing->isActive,
+                    'name'                      => $existing->name,
+                    'slug'                      => $existing->slug,
+                    'default_service_center_id' => $existing->defaultServiceCenterId,
+                    'allowed_service_center_ids' => $existing->allowedServiceCenterIds,
+                    'stage_count'               => $existing->getStageCount(),
+                    'gate_count'                => $existing->getGateCount(),
+                    'is_active'                 => $existing->isActive,
                 ];
             } else {
-                $savedId = $this->blueprintRepository->insert($dto, $actorUserId, $nowStr);
+                $savedId = $this->blueprintRepository->insert($dtoToSave, $actorUserId, $nowStr);
                 $action = 'procurement_blueprint.created';
                 $oldVals = null;
             }
@@ -130,11 +161,13 @@ class AppProcurementBlueprintService
                 action:      $action,
                 oldValues:   $oldVals,
                 newValues:   [
-                    'name'        => $saved->name,
-                    'slug'        => $saved->slug,
-                    'stage_count' => $saved->getStageCount(),
-                    'gate_count'  => $saved->getGateCount(),
-                    'is_active'   => $saved->isActive,
+                    'name'                      => $saved->name,
+                    'slug'                      => $saved->slug,
+                    'default_service_center_id' => $saved->defaultServiceCenterId,
+                    'allowed_service_center_ids' => $saved->allowedServiceCenterIds,
+                    'stage_count'               => $saved->getStageCount(),
+                    'gate_count'                => $saved->getGateCount(),
+                    'is_active'                 => $saved->isActive,
                 ],
                 ipAddress:   $ip,
                 userAgent:   $ua,
@@ -188,6 +221,8 @@ class AppProcurementBlueprintService
             isActive:               true,
             defaultCiType:          $source->defaultCiType,
             governanceFormSchema:   $source->governanceFormSchema,
+            notificationRecipients: $source->notificationRecipients,
+            allowedServiceCenterIds: $source->allowedServiceCenterIds,
         );
 
         $this->blueprintRepository->ensureCiTypeColumn();
@@ -855,10 +890,11 @@ class AppProcurementBlueprintService
                 intakeFormSchema:       $saasIntakeSchema,
                 stagesDefinition:       $saasStages,
                 pdfConfig:              $defaultPdfConfig,
-                defaultServiceCenterId: null,
+                defaultServiceCenterId: 1,
                 isActive:               true,
                 defaultCiType:          'cloud_service',
                 governanceFormSchema:   self::getDefaultGovernanceFormSchema(),
+                allowedServiceCenterIds: [1],
             ),
             new SaveProcurementBlueprintDto(
                 id:                     null,
@@ -869,10 +905,11 @@ class AppProcurementBlueprintService
                 intakeFormSchema:       array_slice($saasIntakeSchema, 0, 4),
                 stagesDefinition:       $onPremStages,
                 pdfConfig:              $defaultPdfConfig,
-                defaultServiceCenterId: null,
+                defaultServiceCenterId: 1,
                 isActive:               true,
                 defaultCiType:          'software',
                 governanceFormSchema:   self::getDefaultGovernanceFormSchema(),
+                allowedServiceCenterIds: [1],
             ),
         ];
     }

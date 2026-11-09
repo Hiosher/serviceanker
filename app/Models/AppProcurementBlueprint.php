@@ -13,6 +13,7 @@ final readonly class AppProcurementBlueprint
      * @param array<string, mixed> $pdfConfig
      * @param list<array<string, mixed>> $governanceFormSchema
      * @param list<string> $notificationRecipients
+     * @param list<int> $allowedServiceCenterIds
      */
     public function __construct(
         public int $id,
@@ -32,7 +33,16 @@ final readonly class AppProcurementBlueprint
         public string $defaultCiType = 'software',
         public array $governanceFormSchema = [],
         public array $notificationRecipients = [],
+        public array $allowedServiceCenterIds = [],
     ) {}
+
+    public function isServiceCenterAllowed(int $serviceCenterId): bool
+    {
+        if ($this->allowedServiceCenterIds === []) {
+            return true;
+        }
+        return in_array($serviceCenterId, $this->allowedServiceCenterIds, true);
+    }
 
     public function getStageCount(): int
     {

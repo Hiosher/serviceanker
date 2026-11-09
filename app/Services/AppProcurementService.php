@@ -245,8 +245,13 @@ class AppProcurementService
             $isToRequired = $toField !== null && ($toField['is_active'] ?? true) !== false && !empty($toField['required']);
             $isScRequired = $scField !== null && ($scField['is_active'] ?? true) !== false && !empty($scField['required']);
 
-            if ($isScRequired && ($dto->serviceCenterId ?? 0) <= 0) {
-                throw new ValidationException('Das federführende Service-Center ist ein Pflichtfeld.', ['service_center_id' => 'Pflichtfeld']);
+            if ($dto->submitImmediately) {
+                if (($dto->serviceCenterId ?? 0) <= 0) {
+                    throw new ValidationException('Das federführende Service-Center ist ein Pflichtfeld.', ['service_center_id' => 'Pflichtfeld']);
+                }
+                if ($blueprint !== null && !$blueprint->isServiceCenterAllowed((int) $dto->serviceCenterId)) {
+                    throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
+                }
             }
             if ($isBoRequired && $dto->businessOwnerValue === '') {
                 throw new ValidationException('Bitte wählen Sie einen Verantwortlichen für die Anwendungsverantwortung (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
@@ -480,6 +485,15 @@ class AppProcurementService
         $blueprint = $this->blueprintRepository->findById($dto->blueprintId);
         if ($blueprint === null) {
             throw new NotFoundException("Gewählter Beschaffungs-Blueprint #{$dto->blueprintId} existiert nicht.");
+        }
+
+        if ($dto->submitImmediately) {
+            if ($dto->serviceCenterId === null || $dto->serviceCenterId <= 0) {
+                throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+            }
+            if (!$blueprint->isServiceCenterAllowed($dto->serviceCenterId)) {
+                throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
+            }
         }
 
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');

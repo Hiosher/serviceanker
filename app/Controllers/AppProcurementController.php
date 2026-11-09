@@ -269,8 +269,11 @@ final readonly class AppProcurementController
                 if ($isToRequired && $rawTo === '') {
                     throw new ValidationException('Bitte wählen Sie eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
                 }
-                if ($isScRequired && $scId <= 0) {
+                if ($scId <= 0) {
                     throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                }
+                if (!$blueprint->isServiceCenterAllowed($scId)) {
+                    throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
                 }
 
                 foreach ($effectiveGovSchema as $gf) {
@@ -510,8 +513,11 @@ final readonly class AppProcurementController
                 if ($isToRequired && $rawTo === '') {
                     throw new ValidationException('Bitte wählen Sie eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
                 }
-                if ($isScRequired && $scId <= 0) {
+                if ($scId <= 0) {
                     throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                }
+                if (!$blueprint->isServiceCenterAllowed($scId)) {
+                    throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
                 }
 
                 foreach ($effectiveGovSchema as $gf) {
