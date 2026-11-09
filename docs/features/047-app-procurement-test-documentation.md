@@ -1,6 +1,6 @@
 # [F-047] Anwendungsbeschaffung: Test- & Qualitätssicherungs-Dokumentation (Technischer Test, Fachliche Integration & Funktion mit Screenshots, Delegation & Freigabesperre)
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management, Service Validation and Testing, Architecture Management, Service Desk, Continual Improvement
 * **Verwandte Features:** [`F-046 (Anwendungsbeschaffung & Software-Onboarding)`](046-application-procurement-and-onboarding.md), [`F-014 (IRM)`](014-identity-and-rights-management-irm.md), [`F-039 (Erweiterte Genehmiger-Quellen & Stellvertreter)`](039-extended-approvals-positions-groups-deputies.md), [`F-041 (Einheitliches modales Dialog- & Toast-System)`](041-unified-modal-and-toast-system.md)
 
@@ -89,11 +89,11 @@ Die Berechtigungen fügen sich nahtlos in das bestehende Berechtigungsmodell von
 
 ## 3. Datenbank-Design & Migrationen
 
-Geplante Migration unter `database/migrations/059_create_app_procurement_test_cases.sql` (sowie synchron unter `mysql/`, `pgsql/`, `sqlsrv/`):
+Geplante Migration unter `database/migrations/060_create_app_procurement_test_cases.sql` (sowie synchron unter `mysql/`, `pgsql/`, `sqlsrv/`):
 
 ```sql
 -- ----------------------------------------------------------------------------
--- Migration 059: Anwendungsbeschaffung Test- & Qualitätssicherungs-Dokumentation (F-047)
+-- Migration 060: Anwendungsbeschaffung Test- & Qualitätssicherungs-Dokumentation (F-047)
 -- ----------------------------------------------------------------------------
 
 -- 1. Tabelle für einzelne dokumentierte Testfälle / Testzeilen
@@ -200,11 +200,11 @@ Jede Änderung wird atomar in derselben Datenbanktransaktion historisiert:
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Strikte Typisierung:** Jede neue PHP-Datei deklariert `declare(strict_types=1);`.
-- [ ] **Datenbank-Migration:** Migration 059 läuft fehlerfrei auf MySQL, PostgreSQL und SQLite/SQL Server durch.
-- [ ] **Testfall-Erfassung:** Tester können beliebig viele Testfälle mit Erwartung, Status und Ergebnis protokollieren.
-- [ ] **Screenshot-Upload:** Screenshots lassen sich per Dateiauswahl, Drag & Drop und `Ctrl+V` (Clipboard) hochladen und werden mit SHA-256-Hash gespeichert.
-- [ ] **Delegation:** Test-Gates können an andere Benutzer delegiert werden; der Vorgang erzeugt einen System-Kommentar und einen Audit-Eintrag.
-- [ ] **Freigabesperre:** Ein Test-Gate mit Status `failed` bei mindestens einem Testfall kann nicht freigegeben werden (`ValidationException`).
-- [ ] **PDF-Dossier:** Das generierte Freigabedossier enthält das neue Kapitel mit vollständiger Testmatrix und Screenshot-Referenzen.
-- [ ] **Dokumentations-Integrität:** `php bin/verify_docs.php` meldet Erfolg für alle Prüfungen.
+- [x] **Strikte Typisierung:** Jede neue PHP-Datei deklariert `declare(strict_types=1);`.
+- [x] **Datenbank-Migration:** Migration 060 läuft fehlerfrei auf MySQL, PostgreSQL und SQLite/SQL Server durch.
+- [x] **Testfall-Erfassung:** Tester können beliebig viele Testfälle mit Erwartung, Status und Ergebnis protokollieren.
+- [x] **Screenshot-Upload:** Screenshots lassen sich per Dateiauswahl, Drag & Drop und `Ctrl+V` (Clipboard) hochladen und werden mit SHA-256-Hash gespeichert.
+- [x] **Delegation:** Test-Gates können an andere Benutzer delegiert werden; der Vorgang erzeugt einen System-Kommentar und einen Audit-Eintrag.
+- [x] **Freigabesperre:** Ein Test-Gate mit Status `failed` bei mindestens einem Testfall kann nicht freigegeben werden (`ValidationException`).
+- [x] **PDF-Dossier:** Das generierte Freigabedossier enthält das neue Kapitel mit vollständiger Testmatrix und Screenshot-Referenzen.
+- [x] **Dokumentations-Integrität:** `php bin/verify_docs.php` meldet Erfolg für alle Prüfungen.

@@ -627,6 +627,10 @@ $router->post('/app-procurement/{id}/gates/{gateId}/clarify', [\App\Controllers\
 $router->post('/app-procurement/{id}/clarifications/{clarId}/answer', [\App\Controllers\AppProcurementController::class, 'answerClarification'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/reopen', [\App\Controllers\AppProcurementController::class, 'reopenGate'], [AuthMiddleware::class, 'can:procurement.gate.reopen,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/gates/{gateId}/reassign', [\App\Controllers\AppProcurementController::class, 'reassignGate'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/delegate', [\App\Controllers\AppProcurementController::class, 'delegateGate'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/gates/{gateId}/test-cases', [\App\Controllers\AppProcurementController::class, 'saveTestCase'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/test-cases/{caseId}/delete', [\App\Controllers\AppProcurementController::class, 'deleteTestCase'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/app-procurement/{id}/test-cases/{caseId}/screenshots', [\App\Controllers\AppProcurementController::class, 'uploadTestScreenshot'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/adhoc-gate', [\App\Controllers\AppProcurementController::class, 'insertAdhocGate'], [AuthMiddleware::class, 'can:procurement.gate.adhoc,procurement.manage', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/comments', [\App\Controllers\AppProcurementController::class, 'addComment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/attachments', [\App\Controllers\AppProcurementController::class, 'uploadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);

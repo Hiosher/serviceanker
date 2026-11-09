@@ -265,13 +265,16 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── AnalyzeProcurementDocumentsRequestDto.php
 │   │   │   ├── AnswerClarificationDto.php
 │   │   │   ├── CreateProcurementRequestDto.php
+│   │   │   ├── DelegateProcurementTestGateDto.php
 │   │   │   ├── ExecuteProcurementTransitionDto.php
 │   │   │   ├── InsertAdhocGateDto.php
 │   │   │   ├── ProcurementAiPrefillResultDto.php
+│   │   │   ├── ProcurementTestSummaryDto.php
 │   │   │   ├── ReassignProcurementGateDto.php
 │   │   │   ├── ReopenGateDto.php
 │   │   │   ├── RequestClarificationDto.php
 │   │   │   ├── SaveProcurementBlueprintDto.php
+│   │   │   ├── SaveProcurementTestCaseDto.php
 │   │   │   ├── SubmitGateDecisionDto.php
 │   │   │   ├── SubmitGateVoteDto.php
 │   │   │   ├── UpdateProcurementRequestDto.php
@@ -425,6 +428,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProcurementDocumentCategory.php
 │   │   ├── ProcurementGateStatus.php
 │   │   ├── ProcurementStatus.php
+│   │   ├── ProcurementTestStatus.php
 │   │   ├── ReportType.php
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
@@ -489,6 +493,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AppProcurementGateInstance.php
 │   │   ├── AppProcurementGateVote.php
 │   │   ├── AppProcurementRequest.php
+│   │   ├── AppProcurementTestCase.php
 │   │   ├── AssetDisposal.php
 │   │   ├── AuditLog.php
 │   │   ├── BroadcastSubscriber.php
@@ -586,6 +591,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AppProcurementBlueprintRepository.php
 │   │   ├── AppProcurementGateRepository.php
 │   │   ├── AppProcurementRepository.php
+│   │   ├── AppProcurementTestCaseRepository.php
 │   │   ├── AssetDisposalRepository.php
 │   │   ├── AuditLogRepository.php
 │   │   ├── CannedResponseRepository.php
@@ -653,6 +659,7 @@ serviceanker/                       # Repository-Root
 │       ├── AppProcurementBlueprintService.php
 │       ├── AppProcurementPdfService.php
 │       ├── AppProcurementService.php
+│       ├── AppProcurementTestService.php
 │       ├── ApprovalWorkflowService.php
 │       ├── AssetDisposalService.php
 │       ├── AssetLabelService.php
@@ -839,6 +846,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │   ├── 058_add_procurement_gate_assign_permission.sql
 │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
+│   │   ├── 060_create_app_procurement_test_cases.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -897,7 +905,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 056_add_target_ci_type_to_procurement.sql
 │   │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │   │   ├── 058_add_procurement_gate_assign_permission.sql
-│   │   │   └── 059_add_procurement_functional_admin_and_roles.sql
+│   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
+│   │   │   └── 060_create_app_procurement_test_cases.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -956,7 +965,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 056_add_target_ci_type_to_procurement.sql
 │   │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │   │   ├── 058_add_procurement_gate_assign_permission.sql
-│   │   │   └── 059_add_procurement_functional_admin_and_roles.sql
+│   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
+│   │   │   └── 060_create_app_procurement_test_cases.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1015,7 +1025,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 056_add_target_ci_type_to_procurement.sql
 │   │       ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │       ├── 058_add_procurement_gate_assign_permission.sql
-│   │       └── 059_add_procurement_functional_admin_and_roles.sql
+│   │       ├── 059_add_procurement_functional_admin_and_roles.sql
+│   │       └── 060_create_app_procurement_test_cases.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1141,6 +1152,7 @@ serviceanker/                       # Repository-Root
 │   │   └── .gitkeep
 │   ├── logs/                               # Applikations- & Cronjob-Logs
 │   │   └── .gitkeep
+│   ├── procurement_attachments/
 │   ├── ssl/
 │   │   └── .gitkeep
 │   └── templates/
@@ -1148,6 +1160,7 @@ serviceanker/                       # Repository-Root
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php
 │       ├── AppProcurementServiceTest.php
+│       ├── AppProcurementTestDocumentationTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
 │       ├── CannedResponsesAndMacrosTest.php
@@ -1362,7 +1375,8 @@ serviceanker/                       # Repository-Root
     │   ├── edit.php
     │   ├── index.php
     │   ├── select_blueprint.php
-    │   └── show.php
+    │   ├── show.php
+    │   └── _test_matrix.php
     ├── profile/
     │   ├── deputies.php
     │   ├── index.php

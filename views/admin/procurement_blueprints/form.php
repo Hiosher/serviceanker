@@ -29,8 +29,8 @@ $defaultIntake = $blueprint !== null ? $blueprint->intakeFormSchema : [
 
 $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
     [
-        'stage_key' => 'stage_1_triage',
-        'title' => 'Phase 1: Bedarfs- & Architektur-Vorprüfung',
+        'stage_key' => 'stage_1_architecture',
+        'title' => 'Phase 1: Vorprüfung & IT-Architektur',
         'description' => 'Prüfung auf vorhandene Standardlösungen und technische Machbarkeit.',
         'gates' => [
             [
@@ -54,6 +54,7 @@ $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
                         ],
                     ],
                 ],
+                'default_test_cases' => [],
             ],
         ],
     ],
@@ -83,6 +84,7 @@ $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
                         ],
                     ],
                 ],
+                'default_test_cases' => [],
             ],
             [
                 'gate_key' => 'gate_dsb',
@@ -109,6 +111,114 @@ $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
                         ],
                     ],
                 ],
+                'default_test_cases' => [],
+            ],
+        ],
+    ],
+    [
+        'stage_key' => 'stage_3_testing',
+        'title' => 'Phase 3: Test, Integration & Qualitätssicherung',
+        'description' => 'Parallele Durchführung von technischem Test durch das Service-Center sowie fachlicher Integration und Funktion durch den Antragsteller.',
+        'gates' => [
+            [
+                'gate_key' => 'test_technical',
+                'title' => 'Technischer Test & Systemstabilität',
+                'assignee_type' => 'service_center',
+                'assignee_value' => 'selected',
+                'required' => true,
+                'depends_on_gate_keys' => ['gate_isb', 'gate_dsb'],
+                'condition' => null,
+                'preferred_document_categories' => ['architecture_diagram', 'product_sheet'],
+                'form_schema' => [
+                    [
+                        'key' => 'tech_test_summary',
+                        'label' => 'Zusammenfassung des technischen Tests',
+                        'type' => 'textarea',
+                        'required' => true,
+                        'placeholder' => 'Bewertung von Authentifizierung, SSO, Netzwerkverbindung, Stabilität und Bereitstellung',
+                    ],
+                ],
+                'default_test_cases' => [
+                    ['title' => 'SSO- & MFA-Authentifizierung', 'expected' => 'Erfolgreicher Login via Unternehmens-SSO (OIDC/SAML)'],
+                    ['title' => 'Netzwerk- & Firewall-Konnektivität', 'expected' => 'Vollständige Erreichbarkeit aller benötigten Endpunkte/Ports'],
+                    ['title' => 'Berechtigungs- & Rollenmodell', 'expected' => 'Rollenkonzept entspricht Minimal-Privilegien und greift fehlerfrei'],
+                ],
+            ],
+            [
+                'gate_key' => 'test_functional_integration',
+                'title' => 'Fachliche Integration & Schnittstellen',
+                'assignee_type' => 'requester',
+                'assignee_value' => 'requester',
+                'required' => true,
+                'depends_on_gate_keys' => ['gate_isb', 'gate_dsb'],
+                'condition' => null,
+                'preferred_document_categories' => ['product_sheet'],
+                'form_schema' => [
+                    [
+                        'key' => 'integration_test_summary',
+                        'label' => 'Zusammenfassung der Integrationsprüfung',
+                        'type' => 'textarea',
+                        'required' => true,
+                        'placeholder' => 'Bewertung des Datenflusses und Schnittstellen zu vor- und nachgelagerten Systemen',
+                    ],
+                ],
+                'default_test_cases' => [
+                    ['title' => 'End-to-End Datenfluss & Schnittstellen', 'expected' => 'Datenaustausch mit vor- und nachgelagerten Systemen funktioniert'],
+                    ['title' => 'Import- & Exportfunktionen', 'expected' => 'Dateiexporte und -importe werden korrekt und vollständig verarbeitet'],
+                ],
+            ],
+            [
+                'gate_key' => 'test_functional_features',
+                'title' => 'Fachliche Funktion & Kernanwendungsfälle',
+                'assignee_type' => 'requester',
+                'assignee_value' => 'requester',
+                'required' => true,
+                'depends_on_gate_keys' => ['gate_isb', 'gate_dsb'],
+                'condition' => null,
+                'preferred_document_categories' => ['product_sheet'],
+                'form_schema' => [
+                    [
+                        'key' => 'functional_test_summary',
+                        'label' => 'Zusammenfassung der Funktionsprüfung',
+                        'type' => 'textarea',
+                        'required' => true,
+                        'placeholder' => 'Bewertung der Fachlogik, Usability und Eignung für den Fachbereich',
+                    ],
+                ],
+                'default_test_cases' => [
+                    ['title' => 'Kern-Geschäftslogik & Workflows', 'expected' => 'Fachliche Standard-Workflows lassen sich fehlerfrei durchführen'],
+                    ['title' => 'Benutzeroberfläche & Usability', 'expected' => 'UI entspricht den fachlichen Anforderungen und Erwartungen'],
+                ],
+            ],
+        ],
+    ],
+    [
+        'stage_key' => 'stage_4_commercial',
+        'title' => 'Phase 4: Einkauf, Lizenzmodell & Budgetfreigabe',
+        'description' => 'Kaufmännische Prüfung, Vertragsverhandlung und Budgetfreigabe.',
+        'gates' => [
+            [
+                'gate_key' => 'gate_commercial',
+                'title' => 'Einkauf, Vertragsprüfung & Budgetfreigabe',
+                'assignee_type' => 'role',
+                'assignee_value' => 'teamlead',
+                'required' => true,
+                'depends_on_gate_keys' => ['test_technical', 'test_functional_integration', 'test_functional_features'],
+                'condition' => null,
+                'preferred_document_categories' => ['offer'],
+                'form_schema' => [
+                    [
+                        'key' => 'commercial_terms_ok',
+                        'label' => 'Kaufmännische und lizenzrechtliche Prüfung erfolgreich?',
+                        'type' => 'select',
+                        'required' => true,
+                        'options' => [
+                            ['value' => 'approved', 'label' => 'Freigegeben'],
+                            ['value' => 'renegotiate', 'label' => 'Nachverhandlung erforderlich'],
+                        ],
+                    ],
+                ],
+                'default_test_cases' => [],
             ],
         ],
     ],
@@ -269,6 +379,9 @@ $formAction = $isEdit && $blueprint !== null
             <div class="d-flex gap-2">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
                     🗺️ DAG-Ablaufgraph visualisieren
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-test-stage" title="Fügt die standardisierte Test- & Qualitätssicherungs-Phase (F-047) mit den 3 Gates und Standard-Testfällen mit einem Klick ein">
+                    🧪 Standard-Testphase (F-047) einfügen
                 </button>
                 <button type="button" class="btn btn-primary btn-sm" id="btn-add-stage">
                     + Neue Prozess-Phase (Stage) hinzufügen
@@ -1115,8 +1228,30 @@ $formAction = $isEdit && $blueprint !== null
                             '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gf" style="padding:0.15rem 0.4rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-fidx="' + fIdx + '">×</button>' +
                         '</div>';
                     });
+                    html += '</div>';
 
-                    html += '</div></div>';
+                    var gTestCases = Array.isArray(g.default_test_cases) ? g.default_test_cases : [];
+                    html += '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color,#cbd5e1);">' +
+                        '<div class="flex-between mb-1">' +
+                            '<span class="small font-weight-bold" style="color:var(--text-color,#1e293b);">📋 Standard-Testfälle / Vordefinierte Testmatrix (' + gTestCases.length + ')</span>' +
+                            '<button type="button" class="btn btn-outline btn-sm btn-add-gate-tc" style="padding:0.15rem 0.5rem;font-size:0.75rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">+ Standard-Testfall hinzufügen</button>' +
+                        '</div>' +
+                        '<small class="text-muted d-block mb-2" style="font-size:0.75rem;">Vordefinierte Testzeilen, die bei neuen Anträgen automatisch in die Testmatrix dieses Gates vorbefüllt werden (F-047).</small>';
+
+                    if (!gTestCases.length) {
+                        html += '<p class="text-muted small mb-0" style="font-style:italic;">Keine Standard-Testfälle für dieses Gate hinterlegt (Tester erfassen Testfälle manuell).</p>';
+                    } else {
+                        gTestCases.forEach(function (tc, tcIdx) {
+                            html += '<div style="display:grid;grid-template-columns:1.5fr 2fr auto;gap:0.4rem;margin-bottom:0.35rem;align-items:center;">' +
+                                '<input type="text" class="form-control form-control-sm tc-title" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-tcidx="' + tcIdx + '" placeholder="Funktionsbezeichnung / Testfall" value="' + esc(tc.title || '') + '">' +
+                                '<input type="text" class="form-control form-control-sm tc-expected" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-tcidx="' + tcIdx + '" placeholder="Erwartetes Verhalten" value="' + esc(tc.expected || '') + '">' +
+                                '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-tc" style="padding:0.15rem 0.4rem;" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" data-tcidx="' + tcIdx + '" title="Testfall entfernen">×</button>' +
+                            '</div>';
+                        });
+                    }
+                    html += '</div>';
+
+                    html += '</div>';
                 });
             }
             html += '</div>';
@@ -1384,6 +1519,28 @@ $formAction = $isEdit && $blueprint !== null
             }
         });
 
+        document.querySelectorAll('.tc-title').forEach(function (el) {
+            var s = parseInt(el.getAttribute('data-sidx'), 10);
+            var g = parseInt(el.getAttribute('data-gidx'), 10);
+            var tc = parseInt(el.getAttribute('data-tcidx'), 10);
+            if (stagesDef[s] && stagesDef[s].gates[g]) {
+                if (!Array.isArray(stagesDef[s].gates[g].default_test_cases)) {
+                    stagesDef[s].gates[g].default_test_cases = [];
+                }
+                if (stagesDef[s].gates[g].default_test_cases[tc]) {
+                    stagesDef[s].gates[g].default_test_cases[tc].title = el.value.trim();
+                }
+            }
+        });
+        document.querySelectorAll('.tc-expected').forEach(function (el) {
+            var s = parseInt(el.getAttribute('data-sidx'), 10);
+            var g = parseInt(el.getAttribute('data-gidx'), 10);
+            var tc = parseInt(el.getAttribute('data-tcidx'), 10);
+            if (stagesDef[s] && stagesDef[s].gates[g] && stagesDef[s].gates[g].default_test_cases && stagesDef[s].gates[g].default_test_cases[tc]) {
+                stagesDef[s].gates[g].default_test_cases[tc].expected = el.value.trim();
+            }
+        });
+
         var recEl = document.getElementById('completion_recipients');
         var recList = recEl ? recEl.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [];
 
@@ -1489,6 +1646,131 @@ $formAction = $isEdit && $blueprint !== null
         syncFromDom();
     });
 
+    var btnInsertTest = document.getElementById('btn-insert-standard-test-stage');
+    if (btnInsertTest) {
+        btnInsertTest.addEventListener('click', function () {
+            syncFromDom();
+            var hasTestStage = stagesDef.some(function (st) {
+                return (st.stage_key || '').indexOf('test') > -1 || (st.gates || []).some(function (g) {
+                    return (g.gate_key || '').indexOf('test_') === 0;
+                });
+            });
+
+            if (hasTestStage && !confirm('Es existiert bereits eine Test-Phase oder Test-Gates in diesem Blueprint. Möchten Sie die Standard-Testphase (F-047) dennoch einfügen?')) {
+                return;
+            }
+
+            var prevGateKeys = [];
+            stagesDef.forEach(function (st) {
+                if ((st.stage_key || '').indexOf('test') === -1 && (st.stage_key || '').indexOf('commercial') === -1) {
+                    (st.gates || []).forEach(function (g) {
+                        if (g.gate_key && prevGateKeys.indexOf(g.gate_key) === -1) {
+                            prevGateKeys.push(g.gate_key);
+                        }
+                    });
+                }
+            });
+
+            var newTestStage = {
+                stage_key: 'stage_3_testing',
+                title: 'Phase 3: Test, Integration & Qualitätssicherung',
+                description: 'Parallele Durchführung von technischem Test durch das Service-Center sowie fachlicher Integration und Funktion durch den Antragsteller.',
+                gates: [
+                    {
+                        gate_key: 'test_technical',
+                        title: 'Technischer Test & Systemstabilität',
+                        assignee_type: 'service_center',
+                        assignee_value: 'selected',
+                        required_approvals_count: 1,
+                        sla_target_minutes: null,
+                        depends_on_gate_keys: prevGateKeys.slice(0, 2),
+                        condition: null,
+                        preferred_document_categories: ['architecture_diagram', 'product_sheet'],
+                        form_schema: [
+                            {
+                                key: 'tech_test_summary',
+                                label: 'Zusammenfassung des technischen Tests',
+                                type: 'textarea',
+                                required: true,
+                                placeholder: 'Bewertung von Authentifizierung, SSO, Netzwerkverbindung, Stabilität und Bereitstellung'
+                            }
+                        ],
+                        default_test_cases: [
+                            { title: 'SSO- & MFA-Authentifizierung', expected: 'Erfolgreicher Login via Unternehmens-SSO (OIDC/SAML)' },
+                            { title: 'Netzwerk- & Firewall-Konnektivität', expected: 'Vollständige Erreichbarkeit aller benötigten Endpunkte/Ports' },
+                            { title: 'Berechtigungs- & Rollenmodell', expected: 'Rollenkonzept entspricht Minimal-Privilegien und greift fehlerfrei' }
+                        ]
+                    },
+                    {
+                        gate_key: 'test_functional_integration',
+                        title: 'Fachliche Integration & Schnittstellen',
+                        assignee_type: 'requester',
+                        assignee_value: 'requester',
+                        required_approvals_count: 1,
+                        sla_target_minutes: null,
+                        depends_on_gate_keys: prevGateKeys.slice(0, 2),
+                        condition: null,
+                        preferred_document_categories: ['product_sheet'],
+                        form_schema: [
+                            {
+                                key: 'integration_test_summary',
+                                label: 'Zusammenfassung der Integrationsprüfung',
+                                type: 'textarea',
+                                required: true,
+                                placeholder: 'Bewertung des Datenflusses und Schnittstellen zu vor- und nachgelagerten Systemen'
+                            }
+                        ],
+                        default_test_cases: [
+                            { title: 'End-to-End Datenfluss & Schnittstellen', expected: 'Datenaustausch mit vor- und nachgelagerten Systemen funktioniert' },
+                            { title: 'Import- & Exportfunktionen', expected: 'Dateiexporte und -importe werden korrekt und vollständig verarbeitet' }
+                        ]
+                    },
+                    {
+                        gate_key: 'test_functional_features',
+                        title: 'Fachliche Funktion & Kernanwendungsfälle',
+                        assignee_type: 'requester',
+                        assignee_value: 'requester',
+                        required_approvals_count: 1,
+                        sla_target_minutes: null,
+                        depends_on_gate_keys: prevGateKeys.slice(0, 2),
+                        condition: null,
+                        preferred_document_categories: ['product_sheet'],
+                        form_schema: [
+                            {
+                                key: 'functional_test_summary',
+                                label: 'Zusammenfassung der Funktionsprüfung',
+                                type: 'textarea',
+                                required: true,
+                                placeholder: 'Bewertung der Fachlogik, Usability und Eignung für den Fachbereich'
+                            }
+                        ],
+                        default_test_cases: [
+                            { title: 'Kern-Geschäftslogik & Workflows', expected: 'Fachliche Standard-Workflows lassen sich fehlerfrei durchführen' },
+                            { title: 'Benutzeroberfläche & Usability', expected: 'UI entspricht den fachlichen Anforderungen und Erwartungen' }
+                        ]
+                    }
+                ]
+            };
+
+            var commercialIdx = -1;
+            for (var i = 0; i < stagesDef.length; i++) {
+                if ((stagesDef[i].stage_key || '').indexOf('commercial') > -1) {
+                    commercialIdx = i;
+                    break;
+                }
+            }
+
+            if (commercialIdx > -1) {
+                stagesDef.splice(commercialIdx, 0, newTestStage);
+            } else {
+                stagesDef.push(newTestStage);
+            }
+
+            renderStages();
+            syncFromDom();
+        });
+    }
+
     document.addEventListener('click', function (ev) {
         var t = ev.target;
         if (t.classList.contains('btn-del-intake')) {
@@ -1513,7 +1795,8 @@ $formAction = $isEdit && $blueprint !== null
                 depends_on_gate_keys: [],
                 condition: null,
                 preferred_document_categories: ['general'],
-                form_schema: []
+                form_schema: [],
+                default_test_cases: []
             });
             renderStages();
             syncFromDom();
@@ -1550,6 +1833,30 @@ $formAction = $isEdit && $blueprint !== null
             var gIdx4 = parseInt(t.getAttribute('data-gidx'), 10);
             var fIdx4 = parseInt(t.getAttribute('data-fidx'), 10);
             stagesDef[sIdx4].gates[gIdx4].form_schema.splice(fIdx4, 1);
+            renderStages();
+            syncFromDom();
+        } else if (t.classList.contains('btn-add-gate-tc')) {
+            syncFromDom();
+            var sIdxTc = parseInt(t.getAttribute('data-sidx'), 10);
+            var gIdxTc = parseInt(t.getAttribute('data-gidx'), 10);
+            if (!Array.isArray(stagesDef[sIdxTc].gates[gIdxTc].default_test_cases)) {
+                stagesDef[sIdxTc].gates[gIdxTc].default_test_cases = [];
+            }
+            var nextTc = stagesDef[sIdxTc].gates[gIdxTc].default_test_cases.length + 1;
+            stagesDef[sIdxTc].gates[gIdxTc].default_test_cases.push({
+                title: 'Neuer Testfall #' + nextTc,
+                expected: 'Erwartetes Verhalten dokumentieren'
+            });
+            renderStages();
+            syncFromDom();
+        } else if (t.classList.contains('btn-del-tc')) {
+            syncFromDom();
+            var sIdxTc2 = parseInt(t.getAttribute('data-sidx'), 10);
+            var gIdxTc2 = parseInt(t.getAttribute('data-gidx'), 10);
+            var tcIdx2  = parseInt(t.getAttribute('data-tcidx'), 10);
+            if (Array.isArray(stagesDef[sIdxTc2].gates[gIdxTc2].default_test_cases)) {
+                stagesDef[sIdxTc2].gates[gIdxTc2].default_test_cases.splice(tcIdx2, 1);
+            }
             renderStages();
             syncFromDom();
         } else if (t.classList.contains('btn-move-stage-up')) {

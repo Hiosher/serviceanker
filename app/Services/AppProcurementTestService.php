@@ -1,0 +1,496 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\DTOs\Procurement\DelegateProcurementTestGateDto;
+use App\DTOs\Procurement\ProcurementTestSummaryDto;
+use App\DTOs\Procurement\SaveProcurementTestCaseDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\ProcurementDocumentCategory;
+use App\Enums\ProcurementTestStatus;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Models\AppProcurementAttachment;
+use App\Models\AppProcurementTestCase;
+use App\Repositories\AppProcurementGateRepository;
+use App\Repositories\AppProcurementRepository;
+use App\Repositories\AppProcurementTestCaseRepository;
+use App\Repositories\AuditLogRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+use App\Core\ClockInterface;
+use App\Core\SystemClock;
+use Throwable;
+
+class AppProcurementTestService
+{
+    private DateTimeZone $utc;
+    private string $storageBaseDir;
+
+    public function __construct(
+        private readonly PDO $pdo,
+        private readonly AppProcurementTestCaseRepository $testCaseRepository,
+        private readonly AppProcurementGateRepository $gateRepository,
+        private readonly AppProcurementRepository $procurementRepository,
+        private readonly AuditLogRepository $auditLogRepository,
+        private readonly ?ClockInterface $clock = null,
+        ?string $storageBaseDir = null
+    ) {
+        $this->utc = new DateTimeZone('UTC');
+        $this->storageBaseDir = $storageBaseDir ?? (dirname(__DIR__, 2) . '/storage/procurement_attachments');
+    }
+
+    private function now(): DateTimeImmutable
+    {
+        return $this->clock !== null ? $this->clock->now() : new DateTimeImmutable('now', $this->utc);
+    }
+
+    /**
+     * @return list<AppProcurementTestCase>
+     */
+    public function getTestCasesForGate(int $gateInstanceId): array
+    {
+        return $this->testCaseRepository->findByGateInstanceId($gateInstanceId);
+    }
+
+    /**
+     * @return list<AppProcurementTestCase>
+     */
+    public function getTestCasesForProcurement(int $procurementId): array
+    {
+        return $this->testCaseRepository->findByProcurementId($procurementId);
+    }
+
+    public function getTestSummary(int $gateInstanceId): ProcurementTestSummaryDto
+    {
+        $counts = $this->testCaseRepository->countByGate($gateInstanceId);
+
+        $total   = $counts['total'];
+        $passed  = $counts['passed'];
+        $withCond= $counts['passed_with_conditions'];
+        $failed  = $counts['failed'];
+        $pending = $counts['pending'];
+
+        $blockingReasons = [];
+        if ($total === 0) {
+            $blockingReasons[] = 'Mindestens ein Testfall muss dokumentiert sein.';
+        }
+        if ($failed > 0) {
+            $blockingReasons[] = sprintf('%d Testfall/Testfälle sind fehlgeschlagen und müssen behoben werden.', $failed);
+        }
+
+        $isReady = ($total > 0 && $failed === 0);
+
+        return new ProcurementTestSummaryDto(
+            totalCount:                $total,
+            passedCount:               $passed,
+            passedWithConditionsCount: $withCond,
+            failedCount:               $failed,
+            pendingCount:              $pending,
+            isReadyForApproval:        $isReady,
+            blockingReasons:           $blockingReasons,
+        );
+    }
+
+    public function isTestGate(string $gateKey, int $gateInstanceId): bool
+    {
+        if (str_starts_with($gateKey, 'test_')) {
+            return true;
+        }
+
+        $summary = $this->testCaseRepository->countByGate($gateInstanceId);
+        return $summary['total'] > 0;
+    }
+
+    public function validateGateForApproval(int $gateInstanceId, string $gateTitle): void
+    {
+        $summary = $this->getTestSummary($gateInstanceId);
+
+        if (!$summary->isReadyForApproval) {
+            $message = sprintf(
+                "Freigabesperre für Test-Gate „%s“: %s",
+                $gateTitle,
+                implode(' ', $summary->blockingReasons)
+            );
+            throw new ValidationException($message, ['test_status' => $message]);
+        }
+    }
+
+    public function saveTestCase(
+        SaveProcurementTestCaseDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AppProcurementTestCase {
+        $title = trim($dto->testCaseTitle);
+        if ($title === '') {
+            throw new ValidationException('Die Funktionsbezeichnung / der Testfall darf nicht leer sein.', ['test_case_title' => 'Pflichtfeld']);
+        }
+
+        $gate = $this->gateRepository->findById($dto->gateInstanceId);
+        if ($gate === null || $gate->procurementId !== $dto->procurementId) {
+            throw new NotFoundException("Prüf-Gate #{$dto->gateInstanceId} wurde in dieser Beschaffungsakte nicht gefunden.");
+        }
+
+        $nowStr = $this->now()->format('Y-m-d H:i:s.v');
+        $executedAt = $dto->testStatus !== ProcurementTestStatus::PENDING ? $nowStr : null;
+        $executedBy = $dto->testStatus !== ProcurementTestStatus::PENDING ? $dto->actorUserId : null;
+
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            if ($dto->id === null) {
+                $sort = $dto->sortOrder > 0 ? $dto->sortOrder : $this->testCaseRepository->getNextSortOrder($dto->gateInstanceId);
+                $tcId = $this->testCaseRepository->insert(
+                    procurementId:    $dto->procurementId,
+                    gateInstanceId:   $dto->gateInstanceId,
+                    sortOrder:        $sort,
+                    testCaseTitle:    $title,
+                    expectedBehavior: $dto->expectedBehavior !== null && trim($dto->expectedBehavior) !== '' ? trim($dto->expectedBehavior) : null,
+                    testStatus:       $dto->testStatus,
+                    actualResult:     $dto->actualResult !== null && trim($dto->actualResult) !== '' ? trim($dto->actualResult) : null,
+                    executedByUserId: $executedBy,
+                    executedAt:       $executedAt,
+                    createdByUserId:  $dto->actorUserId,
+                    createdAt:        $nowStr
+                );
+
+                $this->auditLogRepository->record(new RecordAuditLogDto(
+                    actorUserId: $dto->actorUserId,
+                    entityType:  'app_procurement_test_case',
+                    entityId:    $tcId,
+                    action:      'procurement.test_case.created',
+                    oldValues:   null,
+                    newValues:   [
+                        'gate_id'           => $dto->gateInstanceId,
+                        'test_case_title'   => $title,
+                        'test_status'       => $dto->testStatus->value,
+                    ],
+                    ipAddress:   $ip,
+                    userAgent:   $ua,
+                ));
+            } else {
+                $existing = $this->testCaseRepository->findById($dto->id);
+                if ($existing === null || $existing->procurementId !== $dto->procurementId) {
+                    throw new NotFoundException("Testfall #{$dto->id} wurde nicht gefunden.");
+                }
+
+                $tcId = $existing->id;
+                $this->testCaseRepository->update(
+                    id:               $tcId,
+                    testCaseTitle:    $title,
+                    expectedBehavior: $dto->expectedBehavior !== null && trim($dto->expectedBehavior) !== '' ? trim($dto->expectedBehavior) : null,
+                    testStatus:       $dto->testStatus,
+                    actualResult:     $dto->actualResult !== null && trim($dto->actualResult) !== '' ? trim($dto->actualResult) : null,
+                    executedByUserId: $executedBy ?? $existing->executedByUserId,
+                    executedAt:       $executedAt ?? ($existing->executedAt?->format('Y-m-d H:i:s.v')),
+                    updatedAt:        $nowStr
+                );
+
+                $this->auditLogRepository->record(new RecordAuditLogDto(
+                    actorUserId: $dto->actorUserId,
+                    entityType:  'app_procurement_test_case',
+                    entityId:    $tcId,
+                    action:      'procurement.test_case.updated',
+                    oldValues:   [
+                        'test_case_title' => $existing->testCaseTitle,
+                        'test_status'     => $existing->testStatus->value,
+                        'actual_result'   => $existing->actualResult,
+                    ],
+                    newValues:   [
+                        'test_case_title' => $title,
+                        'test_status'     => $dto->testStatus->value,
+                        'actual_result'   => $dto->actualResult,
+                    ],
+                    ipAddress:   $ip,
+                    userAgent:   $ua,
+                ));
+            }
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            $saved = $this->testCaseRepository->findById($tcId);
+            if ($saved === null) {
+                throw new \RuntimeException('Fehler beim Laden des gespeicherten Testfalls.');
+            }
+            return $saved;
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {}
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteTestCase(
+        int $testCaseId,
+        int $actorUserId,
+        ?string $ip = null,
+        ?string $ua = null
+    ): bool {
+        $existing = $this->testCaseRepository->findById($testCaseId);
+        if ($existing === null) {
+            throw new NotFoundException("Testfall #{$testCaseId} wurde nicht gefunden.");
+        }
+
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $this->testCaseRepository->delete($testCaseId);
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'app_procurement_test_case',
+                entityId:    $testCaseId,
+                action:      'procurement.test_case.deleted',
+                oldValues:   [
+                    'test_case_title' => $existing->testCaseTitle,
+                    'gate_id'         => $existing->gateInstanceId,
+                ],
+                newValues:   null,
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {}
+            }
+            throw $e;
+        }
+    }
+
+    public function attachScreenshot(
+        int $testCaseId,
+        int $actorUserId,
+        string $originalFilename,
+        string $tmpFilePath,
+        string $mimeType,
+        ?string $ip = null,
+        ?string $ua = null
+    ): AppProcurementAttachment {
+        $tc = $this->testCaseRepository->findById($testCaseId);
+        if ($tc === null) {
+            throw new NotFoundException("Testfall #{$testCaseId} wurde nicht gefunden.");
+        }
+
+        if (!is_file($tmpFilePath)) {
+            throw new ValidationException('Die Screenshot-Datei konnte nicht gelesen werden.');
+        }
+
+        $allowedMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'];
+        if (!in_array(strtolower($mimeType), $allowedMimes, true)) {
+            throw new ValidationException('Erlaubt sind nur Bilddateien (PNG, JPEG, WEBP, GIF) oder PDF.', ['mime_type' => 'Ungültiges Dateiformat']);
+        }
+
+        if (!is_dir($this->storageBaseDir)) {
+            @mkdir($this->storageBaseDir, 0775, true);
+        }
+
+        $safeExt = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($originalFilename, PATHINFO_EXTENSION))) ?: 'png';
+        $storedFilename = sprintf('test_%d_%d_%s.%s', $tc->procurementId, $tc->id, bin2hex(random_bytes(8)), $safeExt);
+        $targetPath = $this->storageBaseDir . '/' . $storedFilename;
+
+        if (!@copy($tmpFilePath, $targetPath)) {
+            throw new \RuntimeException('Screenshot konnte nicht im Storage abgelegt werden.');
+        }
+
+        $fileSizeBytes = (int) filesize($targetPath);
+        $sha256 = (string) hash_file('sha256', $targetPath);
+        $nowStr = $this->now()->format('Y-m-d H:i:s.v');
+
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $attId = $this->procurementRepository->insertAttachment(
+                procurementId:    $tc->procurementId,
+                gateInstanceId:   $tc->gateInstanceId,
+                uploadedByUserId: $actorUserId,
+                category:         ProcurementDocumentCategory::GENERAL,
+                originalFilename: $originalFilename,
+                storagePath:      $targetPath,
+                mimeType:         $mimeType,
+                fileSizeBytes:    $fileSizeBytes,
+                sha256Hash:       $sha256,
+                extractedText:    null,
+                extractionStatus: 'none',
+                createdAt:        $nowStr,
+                testCaseId:       $tc->id
+            );
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'app_procurement_test_case',
+                entityId:    $tc->id,
+                action:      'procurement.test_case.screenshot_attached',
+                oldValues:   null,
+                newValues:   [
+                    'attachment_id'     => $attId,
+                    'original_filename' => $originalFilename,
+                    'sha256_hash'       => $sha256,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            $att = $this->procurementRepository->findAttachmentById($attId);
+            if ($att === null) {
+                throw new \RuntimeException('Fehler beim Laden des gespeicherten Screenshot-Attachments.');
+            }
+            return $att;
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {}
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param list<array{title: string, expected?: string}> $defaultTestCases
+     */
+    public function initializeDefaultTestCasesFromBlueprint(
+        int $procurementId,
+        int $gateInstanceId,
+        array $defaultTestCases,
+        int $actorUserId
+    ): void {
+        $existing = $this->testCaseRepository->findByGateInstanceId($gateInstanceId);
+        if (!empty($existing) || empty($defaultTestCases)) {
+            return;
+        }
+
+        $nowStr = $this->now()->format('Y-m-d H:i:s.v');
+        $order = 1;
+
+        foreach ($defaultTestCases as $item) {
+            $title = trim((string) ($item['title'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            $expected = isset($item['expected']) ? trim((string) $item['expected']) : null;
+
+            $this->testCaseRepository->insert(
+                procurementId:    $procurementId,
+                gateInstanceId:   $gateInstanceId,
+                sortOrder:        $order++,
+                testCaseTitle:    $title,
+                expectedBehavior: $expected !== '' ? $expected : null,
+                testStatus:       ProcurementTestStatus::PENDING,
+                actualResult:     null,
+                executedByUserId: null,
+                executedAt:       null,
+                createdByUserId:  $actorUserId,
+                createdAt:        $nowStr
+            );
+        }
+    }
+
+    public function delegateTestGate(
+        DelegateProcurementTestGateDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): void {
+        $gate = $this->gateRepository->findById($dto->gateInstanceId);
+        if ($gate === null || $gate->procurementId !== $dto->procurementId) {
+            throw new NotFoundException("Prüf-Gate #{$dto->gateInstanceId} wurde in dieser Beschaffungsakte nicht gefunden.");
+        }
+
+        $type = trim($dto->assigneeType);
+        $val  = trim($dto->assigneeValue);
+
+        if (!in_array($type, ['role', 'position', 'user', 'service_center', 'requester'], true)) {
+            throw new ValidationException('Ungültiger Zuständigkeitstyp für Delegation.', ['assignee_type' => 'Ungültiger Typ']);
+        }
+        if ($val === '') {
+            throw new ValidationException('Bitte wählen Sie einen gültigen Empfänger für die Delegation aus.', ['assignee_value' => 'Pflichtfeld']);
+        }
+
+        $nowStr = $this->now()->format('Y-m-d H:i:s.v');
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $oldType  = $gate->assigneeType;
+            $oldValue = $gate->assigneeValue;
+
+            $this->gateRepository->updateAssignee($gate->id, $type, $val, $nowStr);
+
+            $reasonText = $dto->reason !== null && trim($dto->reason) !== '' ? "\nBegründung: " . trim($dto->reason) : '';
+            $commentBody = sprintf(
+                "Test-Gate „%s“ wurde delegiert von [%s: %s] an [%s: %s].%s",
+                $gate->gateTitle,
+                $oldType,
+                $oldValue,
+                $type,
+                $val,
+                $reasonText
+            );
+
+            $this->procurementRepository->insertComment(
+                procurementId:  $dto->procurementId,
+                gateInstanceId: $gate->id,
+                userId:         $dto->actorUserId,
+                commentType:    'system_event',
+                isInternal:     false,
+                body:           $commentBody,
+                createdAt:      $nowStr
+            );
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'app_procurement_gate',
+                entityId:    $gate->id,
+                action:      'procurement.gate.delegated',
+                oldValues:   ['assignee_type' => $oldType, 'assignee_value' => $oldValue],
+                newValues:   [
+                    'assignee_type'  => $type,
+                    'assignee_value' => $val,
+                    'reason'         => $dto->reason,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            ));
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {}
+            }
+            throw $e;
+        }
+    }
+}

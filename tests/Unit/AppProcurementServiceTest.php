@@ -58,6 +58,18 @@ if (!class_exists('Tests\Unit\MockProcurementPdoStatement')) {
         {
             return true;
         }
+        public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+        {
+            return false;
+        }
+        public function fetchColumn(int $column = 0): mixed
+        {
+            return false;
+        }
+        public function fetchAll(int $mode = PDO::FETCH_DEFAULT, ...$args): array
+        {
+            return [];
+        }
     }
 }
 
@@ -841,7 +853,8 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
             string $sha256Hash,
             ?string $extractedText,
             string $extractionStatus,
-            string $createdAt
+            string $createdAt,
+            ?int $testCaseId = null
         ): int {
             $id = $this->nextAttId++;
             $this->attachments[$id] = new AppProcurementAttachment(
@@ -859,6 +872,8 @@ if (!class_exists('Tests\Unit\InMemoryProcurementRepo')) {
                 extractionStatus: $extractionStatus,
                 createdAt: new DateTimeImmutable($createdAt, new DateTimeZone('UTC')),
                 uploadedByName: 'Sabine Antragsteller',
+                gateTitle: null,
+                testCaseId: $testCaseId
             );
             return $id;
         }

@@ -551,9 +551,86 @@ class AppProcurementBlueprintService
                 ],
             ],
             [
-                'stage_key'   => 'stage_3_commercial',
-                'stage_title' => 'Phase 3: Einkauf, Lizenzmodell & Budgetfreigabe',
+                'stage_key'   => 'stage_3_testing',
+                'stage_title' => 'Phase 3: Test, Integration & Qualitätssicherung',
                 'stage_order' => 3,
+                'gates'       => [
+                    [
+                        'gate_key'                => 'test_technical',
+                        'gate_title'              => 'Technischer Test & Bereitstellung',
+                        'gate_order'              => 1,
+                        'assignee_type'           => 'service_center',
+                        'assignee_value'          => 'selected',
+                        'depends_on_gate_keys'    => ['isb_security', 'dsb_gdpr'],
+                        'condition'               => null,
+                        'preferred_doc_categories'=> ['architecture_diagram', 'product_sheet'],
+                        'form_schema'             => [
+                            [
+                                'key'         => 'tech_test_summary',
+                                'label'       => 'Zusammenfassung des technischen Tests',
+                                'type'        => 'textarea',
+                                'required'    => true,
+                                'placeholder' => 'Bewertung von Authentifizierung, SSO, Netzwerkverbindung, Stabilität und Bereitstellung',
+                            ],
+                        ],
+                        'default_test_cases'      => [
+                            ['title' => 'SSO- & MFA-Authentifizierung', 'expected' => 'Erfolgreicher Login via Unternehmens-SSO (OIDC/SAML)'],
+                            ['title' => 'Netzwerk- & Firewall-Konnektivität', 'expected' => 'Vollständige Erreichbarkeit aller benötigten Endpunkte/Ports'],
+                            ['title' => 'Berechtigungs- & Rollenmodell', 'expected' => 'Rollenkonzept entspricht Minimal-Privilegien und greift fehlerfrei'],
+                        ],
+                    ],
+                    [
+                        'gate_key'                => 'test_functional_integration',
+                        'gate_title'              => 'Fachliche Integration & Schnittstellen',
+                        'gate_order'              => 2,
+                        'assignee_type'           => 'requester',
+                        'assignee_value'          => 'requester',
+                        'depends_on_gate_keys'    => ['isb_security', 'dsb_gdpr'],
+                        'condition'               => null,
+                        'preferred_doc_categories'=> ['product_sheet'],
+                        'form_schema'             => [
+                            [
+                                'key'         => 'integration_test_summary',
+                                'label'       => 'Zusammenfassung der Integrationsprüfung',
+                                'type'        => 'textarea',
+                                'required'    => true,
+                                'placeholder' => 'Bewertung des Datenflusses und Schnittstellen zu vor- und nachgelagerten Systemen',
+                            ],
+                        ],
+                        'default_test_cases'      => [
+                            ['title' => 'End-to-End Datenfluss & Schnittstellen', 'expected' => 'Datenaustausch mit vor- und nachgelagerten Systemen funktioniert'],
+                            ['title' => 'Import- & Exportfunktionen', 'expected' => 'Dateiexporte und -importe werden korrekt und vollständig verarbeitet'],
+                        ],
+                    ],
+                    [
+                        'gate_key'                => 'test_functional_features',
+                        'gate_title'              => 'Fachliche Funktion & Kernanwendungsfälle',
+                        'gate_order'              => 3,
+                        'assignee_type'           => 'requester',
+                        'assignee_value'          => 'requester',
+                        'depends_on_gate_keys'    => ['isb_security', 'dsb_gdpr'],
+                        'condition'               => null,
+                        'preferred_doc_categories'=> ['product_sheet'],
+                        'form_schema'             => [
+                            [
+                                'key'         => 'functional_test_summary',
+                                'label'       => 'Zusammenfassung der Funktionsprüfung',
+                                'type'        => 'textarea',
+                                'required'    => true,
+                                'placeholder' => 'Bewertung der Fachlogik, Usability und Eignung für den Fachbereich',
+                            ],
+                        ],
+                        'default_test_cases'      => [
+                            ['title' => 'Kern-Geschäftslogik & Workflows', 'expected' => 'Fachliche Standard-Workflows lassen sich fehlerfrei durchführen'],
+                            ['title' => 'Benutzeroberfläche & Usability', 'expected' => 'UI entspricht den fachlichen Anforderungen und Erwartungen'],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'stage_key'   => 'stage_4_commercial',
+                'stage_title' => 'Phase 4: Einkauf, Lizenzmodell & Budgetfreigabe',
+                'stage_order' => 4,
                 'gates'       => [
                     [
                         'gate_key'                => 'commercial_procurement',
@@ -561,7 +638,7 @@ class AppProcurementBlueprintService
                         'gate_order'              => 1,
                         'assignee_type'           => 'role',
                         'assignee_value'          => 'teamlead',
-                        'depends_on_gate_keys'    => ['isb_security', 'dsb_gdpr', 'works_council'],
+                        'depends_on_gate_keys'    => ['test_technical', 'test_functional_integration', 'test_functional_features', 'works_council'],
                         'condition'               => null,
                         'preferred_doc_categories'=> ['offer'],
                         'form_schema'             => [
@@ -632,8 +709,8 @@ class AppProcurementBlueprintService
                 ],
             ],
             [
-                'stage_key'   => 'stage_2_sec_comm',
-                'stage_title' => 'Phase 2: Sicherheit & Kaufmännische Freigabe',
+                'stage_key'   => 'stage_2_security',
+                'stage_title' => 'Phase 2: Informationssicherheit (ISB) & Compliance',
                 'stage_order' => 2,
                 'gates'       => [
                     [
@@ -655,13 +732,94 @@ class AppProcurementBlueprintService
                             ],
                         ],
                     ],
+                ],
+            ],
+            [
+                'stage_key'   => 'stage_3_testing',
+                'stage_title' => 'Phase 3: Test, Integration & Qualitätssicherung',
+                'stage_order' => 3,
+                'gates'       => [
+                    [
+                        'gate_key'                => 'test_technical',
+                        'gate_title'              => 'Technischer Test & Systembereitstellung',
+                        'gate_order'              => 1,
+                        'assignee_type'           => 'service_center',
+                        'assignee_value'          => 'selected',
+                        'depends_on_gate_keys'    => ['onprem_security'],
+                        'condition'               => null,
+                        'preferred_doc_categories'=> ['architecture_diagram', 'product_sheet'],
+                        'form_schema'             => [
+                            [
+                                'key'         => 'tech_test_summary',
+                                'label'       => 'Zusammenfassung technischer Installationstest',
+                                'type'        => 'textarea',
+                                'required'    => true,
+                                'placeholder' => 'Bewertung von Installation, Dienststart, OS-Paketen und Logging',
+                            ],
+                        ],
+                        'default_test_cases'      => [
+                            ['title' => 'Dienst-Start & Port-Bindung', 'expected' => 'Alle Applikationsdienste starten fehlerfrei'],
+                            ['title' => 'Datenbank-Verbindung & Migrationen', 'expected' => 'Verbindung zur Datenbank ist stabil und Tabellen initialisiert'],
+                        ],
+                    ],
+                    [
+                        'gate_key'                => 'test_functional_integration',
+                        'gate_title'              => 'Fachliche Integration & Datenanbindung',
+                        'gate_order'              => 2,
+                        'assignee_type'           => 'requester',
+                        'assignee_value'          => 'requester',
+                        'depends_on_gate_keys'    => ['onprem_security'],
+                        'condition'               => null,
+                        'preferred_doc_categories'=> ['product_sheet'],
+                        'form_schema'             => [
+                            [
+                                'key'         => 'integration_test_summary',
+                                'label'       => 'Zusammenfassung Integrationsprüfung',
+                                'type'        => 'textarea',
+                                'required'    => true,
+                                'placeholder' => 'Bewertung von Schnittstellen und Datenaustausch',
+                            ],
+                        ],
+                        'default_test_cases'      => [
+                            ['title' => 'Schnittstellen & Datenanbindung', 'expected' => 'Datenaustausch mit Partnersystemen funktioniert fehlerfrei'],
+                        ],
+                    ],
+                    [
+                        'gate_key'                => 'test_functional_features',
+                        'gate_title'              => 'Fachliche Funktion & Abnahmetest',
+                        'gate_order'              => 3,
+                        'assignee_type'           => 'requester',
+                        'assignee_value'          => 'requester',
+                        'depends_on_gate_keys'    => ['onprem_security'],
+                        'condition'               => null,
+                        'preferred_doc_categories'=> ['product_sheet'],
+                        'form_schema'             => [
+                            [
+                                'key'         => 'functional_test_summary',
+                                'label'       => 'Zusammenfassung Funktionsprüfung',
+                                'type'        => 'textarea',
+                                'required'    => true,
+                                'placeholder' => 'Bewertung der Fachfunktionen durch den Anforderer',
+                            ],
+                        ],
+                        'default_test_cases'      => [
+                            ['title' => 'Kern-Fachfunktionen', 'expected' => 'Kernanwendungsfälle sind erfolgreich getestet'],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'stage_key'   => 'stage_4_commercial',
+                'stage_title' => 'Phase 4: Einkauf & Wartungsvertrag',
+                'stage_order' => 4,
+                'gates'       => [
                     [
                         'gate_key'                => 'onprem_commercial',
                         'gate_title'              => 'Einkauf & Wartungsvertrag',
-                        'gate_order'              => 2,
+                        'gate_order'              => 1,
                         'assignee_type'           => 'role',
                         'assignee_value'          => 'teamlead',
-                        'depends_on_gate_keys'    => ['infra_sizing'],
+                        'depends_on_gate_keys'    => ['test_technical', 'test_functional_integration', 'test_functional_features'],
                         'condition'               => null,
                         'preferred_doc_categories'=> ['offer'],
                         'form_schema'             => [

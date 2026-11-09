@@ -850,6 +850,16 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
 * **Gate-Wiedereröffnung & Ad-hoc Gates (`/reopen`, `/adhoc-gate`):**
   * **Wiedereröffnung:** Werden nachträglich neue Sicherheitslücken (CVEs) oder geänderte Vertragsbedingungen bekannt, können autorisierte Bearbeiter (`procurement.gate.reopen`) ein bereits freigegebenes Gate begründet zurücksetzen.
   * **Ad-hoc Gates:** Über den Button *„+ Ad-hoc Gate einfügen“* (`procurement.gate.adhoc`) können zusätzliche Prüfinstanzen (z. B. Betriebsrat, Exportkontrolle) dynamisch zur Laufzeit in das Verfahren eingebunden werden.
+* **Test- & Qualitätssicherungs-Phase (F-047):**
+  * **3 parallele Test-Gates:** Nach Abschluss der vorgelagerten Fachprüfungen (Architektur, ISB, DSB) starten 3 parallele Gates:
+    1. *Technischer Test (`test_technical`):* Zuständig ist das federführende Service-Center (SSO, SCIM, Schnittstellen, Stabilität).
+    2. *Fachliche Integration (`test_functional_integration`):* Zuständig ist der Antragsteller bzw. Fachbereich (End-to-End-Datenflüsse, Umsysteme).
+    3. *Fachliche Funktion (`test_functional_features`):* Zuständig ist der Antragsteller bzw. Fachbereich (Fachlogik, Benutzeroberfläche, Rollen).
+  * **Strukturierte Testmatrix:** Tester dokumentieren einzelne Funktionen zeilenweise mit den Spalten *Funktionsbezeichnung/Testfall*, *Erwartetes Verhalten*, *Testergebnis* (`pending`, `passed`, `passed_with_conditions`, `failed`), *Festgestelltes Ergebnis/Bemerkung* und *Screenshots*.
+  * **Screenshots per Zwischenablage (`Ctrl+V`):** Screenshots können direkt per Tastenkürzel (`Ctrl+V`), Drag & Drop oder Datei-Upload angehängt werden. Bildnachweise werden mit SHA-256 Hash gespeichert und verfügen über eine interaktive Lightbox-Vorschau.
+  * **Ergonomische Test-Delegation:** Über die Schaltfläche *„🔄 Test delegieren“* kann der zuständige Tester das Gate an spezialisierte Fachkollegen oder Testgruppen übertragen, inklusive Begründung und Audit-Trail.
+  * **Freigabesperre:** Ein Test-Gate kann erst freigegeben werden, wenn mindestens ein Testfall dokumentiert wurde. Ist mindestens ein Testfall mit *Fehlgeschlagen (`failed`)* bewertet, sperrt das System die Freigabe des Test-Gates technisch und signalisiert dies im Web-Interface mit einem Warnhinweis.
+  * **Testprotokoll im Freigabedossier:** Das exportierte PDF-Dossier enthält ein dediziertes Kapitel mit der vollständigen tabellarischen Testmatrix und kryptografischen SHA-256-Nachweisen aller Screenshots.
 * **Automatisierter Dossier-Versand:**
   * Nach vollständiger Freigabe wird das finale PDF-Freigabedossier automatisch an alle im Blueprint oder Antrag hinterlegten E-Mail-Empfänger (Einkauf, Management) versendet.
 * **1-Klick Go-Live Transition (`POST /app-procurement/{id}/transition`):**

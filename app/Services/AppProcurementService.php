@@ -10,6 +10,7 @@ use App\DTOs\Procurement\AddProcurementCommentDto;
 use App\DTOs\Procurement\AnswerClarificationDto;
 use App\DTOs\Procurement\CreateProcurementRequestDto;
 use App\DTOs\Procurement\UpdateProcurementRequestDto;
+use App\DTOs\Procurement\DelegateProcurementTestGateDto;
 use App\DTOs\Procurement\ExecuteProcurementTransitionDto;
 use App\DTOs\Procurement\InsertAdhocGateDto;
 use App\DTOs\Procurement\ReassignProcurementGateDto;
@@ -32,6 +33,7 @@ use App\Models\AppProcurementRequest;
 use App\Repositories\AppProcurementBlueprintRepository;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
+use App\Repositories\AppProcurementTestCaseRepository;
 use App\Repositories\AuditLogRepository;
 use PDO;
 use Throwable;
@@ -45,6 +47,7 @@ class AppProcurementService
     private AuditLogRepository $auditLogRepository;
     private ProcurementDocumentExtractorService $extractorService;
     private AppProcurementPdfService $pdfService;
+    private AppProcurementTestService $testService;
     private ClockInterface $clock;
     private string $storageBaseDir;
 
@@ -58,6 +61,7 @@ class AppProcurementService
         ?AppProcurementPdfService $pdfService = null,
         ?ClockInterface $clock = null,
         ?string $storageBaseDir = null,
+        ?AppProcurementTestService $testService = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -75,7 +79,20 @@ class AppProcurementService
         $this->auditLogRepository    = $auditLogRepository ?? new AuditLogRepository($this->pdo);
         $this->extractorService      = $extractorService ?? new ProcurementDocumentExtractorService();
         $this->pdfService            = $pdfService ?? new AppProcurementPdfService($this->clock);
+        $this->testService           = $testService ?? new AppProcurementTestService(
+            $this->pdo,
+            new AppProcurementTestCaseRepository($this->pdo),
+            $this->gateRepository,
+            $this->procurementRepository,
+            $this->auditLogRepository,
+            $this->clock
+        );
         $this->storageBaseDir        = $storageBaseDir ?? dirname(__DIR__, 2) . '/storage/attachments/procurement';
+    }
+
+    public function getTestService(): AppProcurementTestService
+    {
+        return $this->testService;
     }
 
     /**
@@ -332,6 +349,11 @@ class AppProcurementService
     public function getGatesForRequest(int $procurementId): array
     {
         return $this->gateRepository->findByProcurementId($procurementId);
+    }
+
+    public function getGateById(int $gateId): ?AppProcurementGateInstance
+    {
+        return $this->gateRepository->findById($gateId);
     }
 
     /**
@@ -671,9 +693,15 @@ class AppProcurementService
                     $slaTargetMin = isset($gateDef['sla_target_minutes']) && $gateDef['sla_target_minutes'] !== null ? (int) $gateDef['sla_target_minutes'] : null;
 
                     $bpAssigneeType = (string) ($gateDef['assignee_type'] ?? 'role');
-                    $bpAssigneeVal  = $bpAssigneeType === 'requester' ? (string) $dto->requesterUserId : (string) ($gateDef['assignee_value'] ?? 'agent');
+                    if ($bpAssigneeType === 'requester') {
+                        $bpAssigneeVal = (string) $dto->requesterUserId;
+                    } elseif ($bpAssigneeType === 'service_center' && in_array((string) ($gateDef['assignee_value'] ?? ''), ['', 'selected', '0'], true)) {
+                        $bpAssigneeVal = (string) ($dto->serviceCenterId ?? 0);
+                    } else {
+                        $bpAssigneeVal = (string) ($gateDef['assignee_value'] ?? 'agent');
+                    }
 
-                    $this->gateRepository->insert([
+                    $newGateId = $this->gateRepository->insert([
                         ':procurement_id'               => $procurementId,
                         ':stage_key'                    => $stageKey,
                         ':stage_title'                  => $stageTitle,
@@ -702,6 +730,15 @@ class AppProcurementService
                         ':created_at'                   => $nowStr,
                         ':updated_at'                   => $nowStr,
                     ]);
+
+                    if (isset($gateDef['default_test_cases']) && is_array($gateDef['default_test_cases']) && !empty($gateDef['default_test_cases'])) {
+                        $this->testService->initializeDefaultTestCasesFromBlueprint(
+                            $procurementId,
+                            $newGateId,
+                            $gateDef['default_test_cases'],
+                            $dto->requesterUserId
+                        );
+                    }
                 }
             }
 
@@ -764,6 +801,9 @@ class AppProcurementService
 
         // Bei Freigabe (mit oder ohne Auflagen) Pflichtfelder des Gate-Formulars prüfen
         if (in_array($dto->decisionStatus, [ProcurementGateStatus::APPROVED, ProcurementGateStatus::APPROVED_WITH_CONDITIONS], true)) {
+            if ($this->testService->isTestGate($gate->gateKey, $gate->id)) {
+                $this->testService->validateGateForApproval($gate->id, $gate->gateTitle);
+            }
             foreach ($gate->formSchema as $fieldDef) {
                 $isReq = (bool) ($fieldDef['required'] ?? false);
                 $fKey  = (string) ($fieldDef['key'] ?? '');
@@ -928,6 +968,12 @@ class AppProcurementService
                 ProcurementGateStatus::REJECTED                 => ProcurementGateStatus::REJECTED,
                 default                                         => ProcurementGateStatus::APPROVED,
             };
+
+            if (in_array($voteStatus, [ProcurementGateStatus::APPROVED, ProcurementGateStatus::APPROVED_WITH_CONDITIONS], true)) {
+                if ($this->testService->isTestGate($gate->gateKey, $gate->id)) {
+                    $this->testService->validateGateForApproval($gate->id, $gate->gateTitle);
+                }
+            }
 
             $voteId = $this->gateRepository->insertVote(
                 procurementId:         $req->id,
@@ -1439,6 +1485,17 @@ class AppProcurementService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Delegiert ein Test-Gate an einen anderen Benutzer oder eine Rolle/Gruppe.
+     */
+    public function delegateTestGate(
+        DelegateProcurementTestGateDto $dto,
+        ?string $ip = null,
+        ?string $ua = null
+    ): void {
+        $this->testService->delegateTestGate($dto, $ip, $ua);
     }
 
     /**
@@ -2008,7 +2065,8 @@ class AppProcurementService
             $atts           = $this->procurementRepository->findAttachmentsByProcurementId($req->id);
             $votes          = $this->gateRepository->findVotesByProcurementId($req->id);
             $clarifications = $this->gateRepository->findClarificationsByProcurementId($req->id);
-            $pdfBytes       = $this->pdfService->generateDossierPdf($updatedReq, $gates, $atts, $votes, $clarifications);
+            $testCases      = $this->testService->getTestCasesForProcurement($req->id);
+            $pdfBytes       = $this->pdfService->generateDossierPdf($updatedReq, $gates, $atts, $votes, $clarifications, [], $testCases);
             $pdfSha256      = hash('sha256', $pdfBytes);
 
             if (!is_dir($this->storageBaseDir)) {

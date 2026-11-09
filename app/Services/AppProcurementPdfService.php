@@ -9,6 +9,7 @@ use App\Core\SystemClock;
 use App\Models\AppProcurementAttachment;
 use App\Models\AppProcurementGateInstance;
 use App\Models\AppProcurementRequest;
+use App\Models\AppProcurementTestCase;
 use PDO;
 use Throwable;
 
@@ -40,6 +41,7 @@ class AppProcurementPdfService
      * @param list<\App\Models\AppProcurementGateVote> $votes
      * @param list<\App\Models\AppProcurementClarification> $clarifications
      * @param array<string, array<int|string, string>> $assigneeLookups
+     * @param list<AppProcurementTestCase> $testCases
      */
     public function generateDossierPdf(
         AppProcurementRequest $request,
@@ -47,7 +49,8 @@ class AppProcurementPdfService
         array $attachments,
         array $votes = [],
         array $clarifications = [],
-        array $assigneeLookups = []
+        array $assigneeLookups = [],
+        array $testCases = []
     ): string {
         $this->pages = [];
         $this->assigneeLookups = $assigneeLookups;
@@ -234,6 +237,43 @@ class AppProcurementPdfService
         $this->addVerticalSpace(10);
 
         $secNum = 6;
+        if ($testCases !== []) {
+            $this->ensureSpace(60, $request);
+            $this->drawSectionHeading($secNum . '. Test- & Qualitätssicherungs-Protokoll (Technisch & Fachlich)');
+            $secNum++;
+            $this->drawParagraph('Dokumentierte Testfälle und Qualitätssicherungs-Ergebnisse vor Freigabe:', true, $request);
+            $this->addVerticalSpace(4);
+
+            $gateTitles = [];
+            foreach ($gates as $g) {
+                $gateTitles[$g->id] = $g->gateTitle;
+            }
+
+            foreach ($testCases as $tc) {
+                $this->ensureSpace(35, $request);
+                $gTitle = $gateTitles[$tc->gateInstanceId] ?? ('Gate #' . $tc->gateInstanceId);
+                $execInfo = $tc->executedByName !== null ? (' durch ' . $tc->executedByName) : '';
+                $execDate = $tc->executedAt !== null ? (' am ' . $tc->executedAt->format('d.m.Y H:i') . ' UTC') : '';
+                $header = sprintf('• [%s] %s (%s)%s', $tc->testStatus->label(), $tc->testCaseTitle, $gTitle, $execInfo . $execDate);
+                $this->drawParagraph($header, true, $request);
+                if ($tc->expectedBehavior !== null && $tc->expectedBehavior !== '') {
+                    $this->drawParagraph('   Erwartet: ' . $tc->expectedBehavior, false, $request);
+                }
+                if ($tc->actualResult !== null && $tc->actualResult !== '') {
+                    $this->drawParagraph('   Ergebnis: ' . $tc->actualResult, false, $request);
+                }
+                if (!empty($tc->screenshots)) {
+                    $scList = [];
+                    foreach ($tc->screenshots as $sc) {
+                        $scList[] = sprintf('%s (SHA-256: %s...)', $sc->originalFilename, substr($sc->sha256Hash, 0, 16));
+                    }
+                    $this->drawParagraph('   Screenshots: ' . implode(', ', $scList), false, $request);
+                }
+                $this->addVerticalSpace(4);
+            }
+            $this->addVerticalSpace(8);
+        }
+
         if ($clarifications !== []) {
             $this->drawSectionHeading($secNum . '. Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen');
             $secNum++;

@@ -749,18 +749,20 @@ class AppProcurementRepository
         string $sha256Hash,
         ?string $extractedText,
         string $extractionStatus,
-        string $createdAt
+        string $createdAt,
+        ?int $testCaseId = null
     ): int {
         $stmt = $this->pdo->prepare(
             'INSERT INTO app_procurement_attachments
-                (procurement_id, gate_instance_id, uploaded_by_user_id, document_category, original_filename,
+                (procurement_id, gate_instance_id, test_case_id, uploaded_by_user_id, document_category, original_filename,
                  storage_path, mime_type, file_size_bytes, sha256_hash, extracted_text, extraction_status, created_at)
              VALUES
-                (:pid, :gid, :uid, :cat, :orig, :path, :mime, :size, :sha, :text, :status, :created_at)'
+                (:pid, :gid, :tcid, :uid, :cat, :orig, :path, :mime, :size, :sha, :text, :status, :created_at)'
         );
         $stmt->execute([
             ':pid'        => $procurementId,
             ':gid'        => $gateInstanceId,
+            ':tcid'       => $testCaseId,
             ':uid'        => $uploadedByUserId,
             ':cat'        => $category->value,
             ':orig'       => $originalFilename,
@@ -921,6 +923,7 @@ class AppProcurementRepository
             createdAt:        new DateTimeImmutable((string) ($row['created_at'] ?? 'now'), $this->utc),
             uploadedByName:   $uploader !== '' ? $uploader : null,
             gateTitle:        isset($row['gate_title']) ? (string) $row['gate_title'] : null,
+            testCaseId:       isset($row['test_case_id']) && $row['test_case_id'] !== null ? (int) $row['test_case_id'] : null,
         );
     }
 }

@@ -150,6 +150,11 @@ Möchtest du eine komplett neue Anwendung oder SaaS-Lösung einführen, die noch
    * **Verbindlich einreichen:** Nach vollständigem Ausfüllen reichst du den Antrag verbindlich ein.
 * **Prozess-Tracking & Phase 0 Triage:** In der Beschaffungsakte (`/app-procurement/{id}`) zeigt die **Chevron-Prozessleiste** den aktuellen Status. Bevor die eigentlichen Fachprüfungen starten, durchläuft der Antrag die **Phase 0: Triage & Rollen-Zustimmung**: Das federführende Service-Center erteilt nach Vorprüfung die Prozessfreigabe, und die ausgewählten fachlich und technisch Verantwortlichen stimmen der Verantwortungsübernahme zu. Erst danach schalten die weiteren Fach-Gates frei.
 * **Antragsteller-Prüf-Gates & Datumseingaben:** Enthält der Blueprint ein Gate, das dir als Antragsteller zugewiesen ist (z. B. Bestätigung von Nutzungsbedingungen oder Go-Live-Abnahme), kannst du dieses Gate direkt in deiner Akte bewerten und freigeben. In Fragebögen und Checklisten werden hierbei auch native Datumsfelder (z. B. für geplante Go-Live-Daten oder Unterzeichnungsdaten) unterstützt.
+* **Testphase & Qualitätssicherung (Fachliche Tests, F-047):** Nach Abschluss der Fachprüfungen (Architektur, ISB, DSB) bist du als Antragsteller für die beiden Gates **Fachliche Integration** (`test_functional_integration`) und **Fachliche Funktion** (`test_functional_features`) zuständig:
+  * In der Akte steht dir eine **strukturierte Testmatrix** zur Verfügung, in der du getestete Funktionen zeilenweise mit erwartetem und festgestelltem Verhalten sowie Status (*Bestanden*, *Bestanden mit Auflagen*, *Fehlgeschlagen*) dokumentierst.
+  * **Screenshots per Zwischenablage:** Du kannst Screenshots direkt mit Tastenkombination `Ctrl+V` (oder per Drag & Drop) an jede Testzeile anhängen.
+  * **Test delegieren:** Über die Schaltfläche *„🔄 Test delegieren“* kannst du das Test-Gate bei Bedarf an Fachkollegen oder Key-User übertragen.
+  * **Freigabesperre:** Ein Test-Gate kann erst freigegeben werden, wenn mindestens ein Testfall dokumentiert wurde und keine offenen Fehler (`failed`) mehr vorliegen.
 
 ---
 

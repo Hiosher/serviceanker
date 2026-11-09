@@ -633,6 +633,13 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 
                     <div id="ai-gate-status-<?= e((string) $gate->id) ?>" class="small text-info mb-2" style="display:none;"></div>
 
+                    <?php if (isset($testService) && $testService->isTestGate($gate->gateKey, $gate->id)): ?>
+                        <?php
+                        $testCases = $testCasesByGate[$gate->id] ?? [];
+                        require __DIR__ . '/_test_matrix.php';
+                        ?>
+                    <?php endif; ?>
+
                     <?php if ($gate->status === \App\Enums\ProcurementGateStatus::SKIPPED_BY_CONDITION): ?>
                         <p class="text-muted small mb-0">
                             <em>Dieses Prüf-Gate wurde aufgrund der Antragsdaten automatisch als „Nicht erforderlich“ übersprungen.</em>
@@ -730,16 +737,27 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             </div>
 
                             <div class="d-flex justify-content-between align-items-center mt-2 pt-2" style="border-top:1px solid var(--border-color,#e2e8f0);">
+                                <?php
+                                $isTestGate = isset($testService) && $testService->isTestGate($gate->gateKey, $gate->id);
+                                $testSummary = $isTestGate ? $testService->getTestSummary($gate->id) : null;
+                                $isTestBlocked = $testSummary !== null && !$testSummary->isReadyForApproval;
+                                ?>
                                 <div class="d-flex align-items-center gap-2">
                                     <label class="small font-weight-bold mb-0" for="gdec_<?= e((string) $gate->id) ?>">Votum / Entscheidung:</label>
-                                    <select id="gdec_<?= e((string) $gate->id) ?>" name="decision_status" class="form-control form-control-sm" style="max-width:260px;">
+                                    <select id="gdec_<?= e((string) $gate->id) ?>"
+                                            name="decision_status"
+                                            class="form-control form-control-sm"
+                                            style="max-width:260px;"
+                                            onchange="var btn = this.closest('form').querySelector('button[type=submit]'); if (this.value === 'rejected' || this.value === 'clarification_required') { btn.disabled = false; btn.title = ''; } else if (<?= $isTestBlocked ? 'true' : 'false' ?>) { btn.disabled = true; btn.title = 'Freigabesperre aktiv: Offene Fehler vorhanden'; }">
                                         <option value="approved">Freigegeben (Ohne Auflagen)</option>
                                         <option value="approved_with_conditions">Freigegeben mit Betriebsauflagen</option>
                                         <option value="clarification_required">Rückfrage an Antragsteller</option>
                                         <option value="rejected">Abgelehnt (Veto)</option>
                                     </select>
                                 </div>
-                                <button type="submit" class="btn btn-primary btn-sm">
+                                <button type="submit"
+                                        class="btn btn-primary btn-sm"
+                                        <?= $isTestBlocked ? 'disabled title="Freigabesperre aktiv: Bitte beheben Sie fehlgeschlagene Tests vor der Freigabe."' : '' ?>>
                                     Gate-Entscheidung verbindlich dokumentieren
                                 </button>
                             </div>

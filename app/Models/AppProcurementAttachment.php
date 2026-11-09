@@ -24,6 +24,7 @@ final readonly class AppProcurementAttachment
         public DateTimeImmutable $createdAt,
         public ?string $uploadedByName = null,
         public ?string $gateTitle = null,
+        public ?int $testCaseId = null,
     ) {}
 
     public function hasExtractedText(): bool

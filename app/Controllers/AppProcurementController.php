@@ -17,6 +17,8 @@ use App\DTOs\Procurement\ReassignProcurementGateDto;
 use App\DTOs\Procurement\ReopenGateDto;
 use App\DTOs\Procurement\RequestClarificationDto;
 use App\DTOs\Procurement\SubmitGateDecisionDto;
+use App\DTOs\Procurement\DelegateProcurementTestGateDto;
+use App\DTOs\Procurement\SaveProcurementTestCaseDto;
 use App\DTOs\Procurement\SubmitGateVoteDto;
 use App\DTOs\Procurement\UpdateProcurementRequestDto;
 use App\DTOs\Procurement\UploadProcurementAttachmentDto;
@@ -24,6 +26,7 @@ use App\Enums\ApplicationDeploymentModel;
 use App\Enums\ProcurementDocumentCategory;
 use App\Enums\ProcurementGateStatus;
 use App\Enums\ProcurementStatus;
+use App\Enums\ProcurementTestStatus;
 use App\Enums\SystemModule;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -38,6 +41,7 @@ use App\Services\AppProcurementAiAssistantService;
 use App\Services\AppProcurementBlueprintService;
 use App\Services\AppProcurementPdfService;
 use App\Services\AppProcurementService;
+use App\Services\AppProcurementTestService;
 use App\Services\ModuleManagementService;
 use PDO;
 use Throwable;
@@ -48,6 +52,7 @@ final readonly class AppProcurementController
     private AppProcurementBlueprintService $blueprintService;
     private AppProcurementAiAssistantService $aiAssistantService;
     private AppProcurementPdfService $pdfService;
+    private AppProcurementTestService $testService;
     private AppProcurementRepository $procurementRepository;
     private UserRepository $userRepository;
     private ServiceCenterRepository $serviceCenterRepository;
@@ -60,6 +65,7 @@ final readonly class AppProcurementController
         ?AppProcurementBlueprintService $blueprintService = null,
         ?AppProcurementAiAssistantService $aiAssistantService = null,
         ?AppProcurementPdfService $pdfService = null,
+        ?AppProcurementTestService $testService = null,
         ?AppProcurementRepository $procurementRepository = null,
         ?UserRepository $userRepository = null,
         ?ServiceCenterRepository $serviceCenterRepository = null,
@@ -78,6 +84,7 @@ final readonly class AppProcurementController
         $this->blueprintService        = $blueprintService ?? new AppProcurementBlueprintService($pdo);
         $this->aiAssistantService      = $aiAssistantService ?? new AppProcurementAiAssistantService($pdo);
         $this->pdfService              = $pdfService ?? new AppProcurementPdfService();
+        $this->testService             = $testService ?? $this->procurementService->getTestService();
         $this->procurementRepository   = $procurementRepository ?? new AppProcurementRepository($pdo);
         $this->userRepository          = $userRepository ?? new UserRepository($pdo);
         $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
@@ -672,6 +679,12 @@ final readonly class AppProcurementController
                 $userMap[(int) $u->id] = $u->fullName();
             }
 
+            $allTestCases = $this->testService->getTestCasesForProcurement($proc->id);
+            $testCasesByGate = [];
+            foreach ($allTestCases as $tc) {
+                $testCasesByGate[$tc->gateInstanceId][] = $tc;
+            }
+
             View::render('procurement/show', [
                 'pageTitle'          => $proc->requestNumber . ' – ' . $proc->applicationName . ' – ServiceAnker',
                 'procurement'        => $proc,
@@ -681,6 +694,8 @@ final readonly class AppProcurementController
                 'attachments'        => $attachments,
                 'votes'              => $votes,
                 'clarifications'     => $clarifications,
+                'testCasesByGate'    => $testCasesByGate,
+                'testService'        => $this->testService,
                 'documentCategories' => ProcurementDocumentCategory::cases(),
                 'serviceCenters'     => $serviceCenters,
                 'positions'          => $positions,
@@ -1124,8 +1139,11 @@ final readonly class AppProcurementController
             return;
         }
 
-        header('Content-Type: application/octet-stream');
-        header('Content-Disposition: attachment; filename="' . addslashes(basename($att->originalFilename)) . '"');
+        $isInline = $request->input('inline') === '1' || str_starts_with($att->mimeType, 'image/');
+        $disposition = $isInline ? 'inline' : 'attachment';
+
+        header('Content-Type: ' . ($isInline ? $att->mimeType : 'application/octet-stream'));
+        header('Content-Disposition: ' . $disposition . '; filename="' . addslashes(basename($att->originalFilename)) . '"');
         header('X-Content-Type-Options: nosniff');
         header('Content-Length: ' . (string) filesize($att->storagePath));
         readfile($att->storagePath);
@@ -1202,9 +1220,10 @@ final readonly class AppProcurementController
                 'users'           => $userMap,
             ];
 
-            $pdfBytes = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications, $assigneeLookups);
-            $safeNum  = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
-            $filename = "Beschaffungsdossier_{$safeNum}.pdf";
+            $testCases = $this->testService->getTestCasesForProcurement($proc->id);
+            $pdfBytes  = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications, $assigneeLookups, $testCases);
+            $safeNum   = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
+            $filename  = "Beschaffungsdossier_{$safeNum}.pdf";
 
             header('Content-Type: application/pdf');
             header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -1213,9 +1232,218 @@ final readonly class AppProcurementController
             echo $pdfBytes;
             exit;
         } catch (Throwable $e) {
-            Session::flash('error', 'PDF-Erzeugung fehlgeschlagen: ' . $e->getMessage());
+            Session::flash('error', 'PDF-Generierung fehlgeschlagen: ' . $e->getMessage());
             Response::redirect('/app-procurement/' . (int) $id);
         }
+    }
+
+    public function saveTestCase(Request $request, string $id, string $gateId): void
+    {
+        $procId = (int) $id;
+        $gId    = (int) $gateId;
+        $actorId = (int) Session::get('user_id', 1);
+
+        try {
+            $proc = $this->procurementService->getRequestById($procId);
+            $gate = $this->procurementService->getGateById($gId);
+            if ($gate === null || $gate->procurementId !== $proc->id) {
+                throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+            }
+
+            $tcId      = (int) $request->input('test_case_id', 0);
+            $title     = trim((string) $request->input('test_case_title', ''));
+            $expected  = trim((string) $request->input('expected_behavior', '')) ?: null;
+            $statusStr = (string) $request->input('test_status', 'pending');
+            $status    = ProcurementTestStatus::tryFrom($statusStr) ?? ProcurementTestStatus::PENDING;
+            $actual    = trim((string) $request->input('actual_result', '')) ?: null;
+            $sort      = (int) $request->input('sort_order', 0);
+
+            $dto = new SaveProcurementTestCaseDto(
+                id:               $tcId > 0 ? $tcId : null,
+                procurementId:    $procId,
+                gateInstanceId:   $gId,
+                sortOrder:        $sort,
+                testCaseTitle:    $title,
+                expectedBehavior: $expected,
+                testStatus:       $status,
+                actualResult:     $actual,
+                actorUserId:      $actorId,
+            );
+
+            $saved = $this->testService->saveTestCase($dto, $request->ip(), $request->userAgent());
+
+            if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
+                Response::json(['success' => true, 'test_case' => $saved]);
+                return;
+            }
+
+            Session::flash('success', "Testfall „{$saved->testCaseTitle}“ wurde erfolgreich gespeichert.");
+        } catch (ValidationException | NotFoundException $e) {
+            if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
+                Response::json(['success' => false, 'error' => $e->getMessage()], 422);
+                return;
+            }
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
+                Response::json(['success' => false, 'error' => $e->getMessage()], 500);
+                return;
+            }
+            Session::flash('error', 'Fehler beim Speichern des Testfalls: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $procId . '#gate-card-' . $gId);
+    }
+
+    public function deleteTestCase(Request $request, string $id, string $caseId): void
+    {
+        $procId = (int) $id;
+        $cId    = (int) $caseId;
+        $actorId = (int) Session::get('user_id', 1);
+
+        try {
+            $this->testService->deleteTestCase($cId, $actorId, $request->ip(), $request->userAgent());
+
+            if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
+                Response::json(['success' => true]);
+                return;
+            }
+
+            Session::flash('success', 'Testfall wurde gelöscht.');
+        } catch (Throwable $e) {
+            if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
+                Response::json(['success' => false, 'error' => $e->getMessage()], 400);
+                return;
+            }
+            Session::flash('error', 'Fehler beim Löschen des Testfalls: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $procId);
+    }
+
+    public function uploadTestScreenshot(Request $request, string $id, string $caseId): void
+    {
+        $procId = (int) $id;
+        $cId    = (int) $caseId;
+        $actorId = (int) Session::get('user_id', 1);
+
+        try {
+            $dataUri = $request->input('data_uri');
+            $tmpFile = null;
+            $origFilename = 'screenshot_' . date('Ymd_His') . '.png';
+            $mimeType = 'image/png';
+
+            if (is_string($dataUri) && str_starts_with($dataUri, 'data:')) {
+                if (preg_match('/^data:([^;]+);base64,(.*)$/', $dataUri, $matches)) {
+                    $mimeType = $matches[1];
+                    $data = base64_decode($matches[2], true);
+                    if ($data === false) {
+                        throw new ValidationException('Ungültige Bilddaten aus der Zwischenablage.');
+                    }
+                    $tmpFile = tempnam(sys_get_temp_dir(), 'test_paste_');
+                    file_put_contents($tmpFile, $data);
+                    $inputFilename = trim((string) $request->input('filename', ''));
+                    if ($inputFilename !== '') {
+                        $origFilename = $inputFilename;
+                    } else {
+                        $ext = match ($mimeType) {
+                            'image/jpeg' => 'jpg',
+                            'image/webp' => 'webp',
+                            'image/gif'  => 'gif',
+                            default      => 'png',
+                        };
+                        $origFilename = 'screenshot_' . date('Ymd_His') . '.' . $ext;
+                    }
+                } else {
+                    throw new ValidationException('Ungültiges Data-URI Format.');
+                }
+            } elseif (isset($_FILES['screenshot']) && is_uploaded_file($_FILES['screenshot']['tmp_name'])) {
+                $tmpFile = $_FILES['screenshot']['tmp_name'];
+                $origFilename = $_FILES['screenshot']['name'] ?: 'screenshot.png';
+                $mimeType = $_FILES['screenshot']['type'] ?: 'image/png';
+            } else {
+                throw new ValidationException('Keine Datei oder Bilddaten übermittelt.');
+            }
+
+            $att = $this->testService->attachScreenshot(
+                testCaseId:       $cId,
+                actorUserId:      $actorId,
+                originalFilename: $origFilename,
+                tmpFilePath:      $tmpFile,
+                mimeType:         $mimeType,
+                ip:               $request->ip(),
+                ua:               $request->userAgent()
+            );
+
+            if ($tmpFile !== null && is_file($tmpFile) && str_contains($tmpFile, 'test_paste_')) {
+                @unlink($tmpFile);
+            }
+
+            if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
+                Response::json([
+                    'success'    => true,
+                    'attachment' => [
+                        'id'                => $att->id,
+                        'original_filename' => $att->originalFilename,
+                        'sha256_hash'       => $att->sha256Hash,
+                        'file_size_bytes'   => $att->fileSizeBytes,
+                        'download_url'      => '/app-procurement/' . $procId . '/attachments/' . $att->id . '/download?inline=1',
+                    ],
+                ]);
+                return;
+            }
+
+            Session::flash('success', "Screenshot „{$att->originalFilename}“ wurde erfolgreich angehängt.");
+        } catch (Throwable $e) {
+            if ($request->isAjax() || str_contains((string) $request->header('Accept'), 'application/json')) {
+                Response::json(['success' => false, 'error' => $e->getMessage()], 400);
+                return;
+            }
+            Session::flash('error', 'Fehler beim Hochladen des Screenshots: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $procId);
+    }
+
+    public function delegateGate(Request $request, string $id, string $gateId): void
+    {
+        $procId = (int) $id;
+        $gId    = (int) $gateId;
+        $actorId = (int) Session::get('user_id', 1);
+
+        try {
+            $proc = $this->procurementService->getRequestById($procId);
+            $targetGate = $this->procurementService->getGateById($gId);
+            if ($targetGate === null || $targetGate->procurementId !== $proc->id) {
+                throw new NotFoundException('Prüf-Gate wurde nicht gefunden.');
+            }
+
+            $assigneeType  = trim((string) $request->input('assignee_type', ''));
+            $assigneeValue = trim((string) $request->input('assignee_value', ''));
+            $reason        = trim((string) $request->input('reason', '')) ?: null;
+
+            if ($assigneeType === 'requester') {
+                $assigneeValue = (string) $proc->requesterUserId;
+            }
+
+            $dto = new DelegateProcurementTestGateDto(
+                procurementId:  $procId,
+                gateInstanceId: $gId,
+                assigneeType:   $assigneeType,
+                assigneeValue:  $assigneeValue,
+                reason:         $reason,
+                actorUserId:    $actorId,
+            );
+
+            $this->procurementService->delegateTestGate($dto, $request->ip(), $request->userAgent());
+            Session::flash('success', "Test-Gate „{$targetGate->gateTitle}“ wurde erfolgreich delegiert.");
+        } catch (ValidationException | NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Delegieren des Test-Gates: ' . $e->getMessage());
+        }
+
+        Response::redirect('/app-procurement/' . $procId . '#gate-card-' . $gId);
     }
 
     private function isUserAuthorizedForGate(
