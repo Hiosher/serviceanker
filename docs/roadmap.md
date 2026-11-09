@@ -17,7 +17,9 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 ## 2. Geplante funktionale Erweiterungen (Backlog & Roadmap)
 
-*Aktuell befinden sich alle geplanten Erweiterungen in Umsetzung oder sind bereits abgeschlossen.*
+| ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **F-048** | **Anwendungsbeschaffung: E-Mail-Benachrichtigungsworkflow & Stakeholder-Dispatch**<br>Asynchrone E-Mail-Benachrichtigungen für den Beschaffungs-Lebenszyklus (Gate-Aktivierung, Rückfragen, Freigabe, Ablehnung), dynamische Empfängerauflösung (User, Rolle, Gruppe, Stelle, Service-Center), nahtlose Integration in das modulare Benachrichtigungs- & Präferenzsystem (`F-038`), Blueprint-Abschlussverteiler und sichere Deep-Links ins Portal. | Service Request Management, Portfolio Management, Information Security Management, Supplier Management, Service Desk | [`048-procurement-workflow-notifications.md`](features/048-procurement-workflow-notifications.md) | 📝 Konzeption / Geplant |
 
 ---
 

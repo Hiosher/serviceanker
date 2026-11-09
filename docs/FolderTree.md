@@ -1093,6 +1093,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 045-bidirectional-external-cmdb-connector.md
 │   │   ├── 046-application-procurement-and-onboarding.md
 │   │   ├── 047-app-procurement-test-documentation.md
+│   │   ├── 048-procurement-workflow-notifications.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
