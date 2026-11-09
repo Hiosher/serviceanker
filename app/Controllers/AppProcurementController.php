@@ -792,7 +792,6 @@ final readonly class AppProcurementController
     public function restart(Request $request, string $id): void
     {
         try {
-            $this->validateCsrf($request);
             $procId  = (int) $id;
             $actorId = (int) Session::get('user_id', 0);
             $proc    = $this->procurementService->getRequestById($procId);
