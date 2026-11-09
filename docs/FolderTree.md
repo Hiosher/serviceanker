@@ -455,9 +455,15 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── PauseSlaOnPendingListener.php
 │   │   │   ├── QueueCsatFeedbackListener.php
 │   │   │   ├── QueueNotificationMailListener.php
+│   │   │   ├── QueueProcurementNotificationMailListener.php
 │   │   │   ├── QueueWebhookEventListener.php
 │   │   │   ├── StartSlaTimerListener.php
 │   │   │   └── WorkflowChildTicketListener.php
+│   │   ├── ProcurementClarificationAnsweredEvent.php
+│   │   ├── ProcurementClarificationRequestedEvent.php
+│   │   ├── ProcurementCompletedEvent.php
+│   │   ├── ProcurementGateAssignedEvent.php
+│   │   ├── ProcurementRejectedEvent.php
 │   │   ├── SlaBreachedEvent.php
 │   │   ├── TicketApprovalRejectedEvent.php
 │   │   ├── TicketAssignedEvent.php
@@ -847,6 +853,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 058_add_procurement_gate_assign_permission.sql
 │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
 │   │   ├── 060_create_app_procurement_test_cases.sql
+│   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -906,7 +913,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │   │   ├── 058_add_procurement_gate_assign_permission.sql
 │   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
-│   │   │   └── 060_create_app_procurement_test_cases.sql
+│   │   │   ├── 060_create_app_procurement_test_cases.sql
+│   │   │   └── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -966,7 +974,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │   │   ├── 058_add_procurement_gate_assign_permission.sql
 │   │   │   ├── 059_add_procurement_functional_admin_and_roles.sql
-│   │   │   └── 060_create_app_procurement_test_cases.sql
+│   │   │   ├── 060_create_app_procurement_test_cases.sql
+│   │   │   └── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1026,7 +1035,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 057_add_governance_form_schema_to_blueprints.sql
 │   │       ├── 058_add_procurement_gate_assign_permission.sql
 │   │       ├── 059_add_procurement_functional_admin_and_roles.sql
-│   │       └── 060_create_app_procurement_test_cases.sql
+│   │       ├── 060_create_app_procurement_test_cases.sql
+│   │       └── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1200,6 +1210,7 @@ serviceanker/                       # Repository-Root
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
 │       ├── ProblemManagementTest.php
+│       ├── ProcurementWorkflowNotificationsTest.php
 │       ├── ProfilePasswordChangeTest.php
 │       ├── RequestTest.php
 │       ├── RoleBasedDocumentationCenterTest.php

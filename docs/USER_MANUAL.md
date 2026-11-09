@@ -134,10 +134,11 @@ Unter **Mein Profil → MFA** (`/profile/mfa`, `ProfileMfaController`):
 
 ### 1.3.2 Modulare Benachrichtigungs-Präferenzen (E-Mail-Steuerung)
 Unter **Mein Profil → Benachrichtigungen** (`/profile/notifications`, `ProfileNotificationController`):
-* **Steuerung nach Modulen und Ereignissen:** Du kannst für jedes Modul (Ticketing, SLAs, Genehmigungen, Changes, Major Incidents, Verträge) granular festlegen, ob du bei Ereignissen per E-Mail benachrichtigt werden möchtest.
+* **Steuerung nach Modulen und Ereignissen:** Du kannst für jedes Modul (Ticketing, SLAs, Genehmigungen, Changes, Major Incidents, Verträge, Anwendungsbeschaffung & Onboarding F-048) granular festlegen, ob du bei Ereignissen per E-Mail benachrichtigt werden möchtest.
+* **Anwendungsbeschaffung & Onboarding (F-048):** Eigene Kategorie für Prüf-Gate Zuweisungen, Prüfer-Rückfragen (Clarifications), Melder-Antworten sowie Freigabe- und Ablehnungsbescheide inklusive direkter Deep-Links ins Portal (`/procurement/{id}#gate-{gateId}`).
 * **1-Klick-Schnellvoreinstellungen (Presets):**
-  * **Nur Notfälle & Zuweisungen (Empfohlen für 2nd/3rd-Level):** Benachrichtigt dich sofort bei dir direkt zugewiesenen Tickets (`ticket.assigned`), SLA-Eskalationen, offenen Genehmigungsanträgen und Major Incident Broadcasts – schaltet jedoch Routine-Mails (Statuswechsel, Kommentare) stumm.
-  * **Standard / Meine Vorgänge (Empfohlen für aktive Bearbeiter):** Aktiviert E-Mails für alle Vorgänge, bei denen du Bearbeiter, Melder oder Genehmiger bist.
+  * **Nur Notfälle & Zuweisungen (Empfohlen für 2nd/3rd-Level):** Benachrichtigt dich sofort bei dir direkt zugewiesenen Tickets (`ticket.assigned`), zugewiesenen Beschaffungs-Gates (`procurement.gate_assigned`), offenen Rückfragen, SLA-Eskalationen, Genehmigungsanträgen und Major Incident Broadcasts – schaltet jedoch Routine-Mails stumm.
+  * **Standard / Meine Vorgänge (Empfohlen für aktive Bearbeiter):** Aktiviert E-Mails für alle Vorgänge, bei denen du Bearbeiter, Melder, Prüfer oder Genehmiger bist.
   * **Vollständiger Feed (Alles):** Schaltet sämtliche Benachrichtigungen inklusive Center-Transfers ein.
   * **Keine E-Mails (Stummschaltung):** Deaktiviert alle E-Mail-Benachrichtigungen.
 * **Sicherheits-Pflichtbenachrichtigungen:** Transaktionale Sicherheits- und Account-Mails (z. B. Passwort-Reset-Links) sind als Pflichtbenachrichtigungen markiert und können aus Sicherheitsgründen niemals deaktiviert werden.

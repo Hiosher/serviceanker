@@ -1,6 +1,6 @@
 # [F-048] Anwendungsbeschaffung: E-Mail-Benachrichtigungsworkflow & Stakeholder-Dispatch
 
-* **Status:** 📝 Konzeption / Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management, Portfolio Management, Information Security Management, Supplier Management, Service Desk
 * **Verwandte Features:** [`F-038 (Modulares Benachrichtigungs- & E-Mail-Präferenzmanagement)`](038-modular-notification-and-email-preferences.md), [`F-046 (Anwendungsbeschaffung & Software-Onboarding)`](046-application-procurement-and-onboarding.md), [`F-047 (Anwendungsbeschaffung: Test- & QS-Dokumentation)`](047-app-procurement-test-documentation.md), [`F-005 (Microsoft Graph & Multi-Account E-Mail-Integration)`](005-ms-graph-mail-integration.md), [`F-006 (Zentrale Mail-Administration & Mail-Monitor)`](006-mail-administration-and-monitor.md)
 
@@ -45,19 +45,14 @@ Das Benachrichtigungs-Feature nutzt die bestehenden Berechtigungen aus `F-046` u
 
 ## 3. Datenbank-Design & Migrationen
 
-Geplante Migration unter `database/migrations/048_add_procurement_notifications_and_blueprint_recipients.sql`:
+Geplante Migration unter `database/migrations/061_add_procurement_notifications_and_blueprint_recipients.sql`:
 
 ```sql
--- Migration 048: Benachrichtigungsempfänger für Beschaffungs-Blueprints
+-- Migration 061: Benachrichtigungsempfänger für Beschaffungs-Blueprints
 -- Erweitert die Tabelle procurement_blueprints um zusätzliche Benachrichtigungs-Empfänger
 
 ALTER TABLE `app_procurement_blueprints`
-    ADD COLUMN `notification_recipients` JSON NULL AFTER `stages_definition`;
-
--- Aktualisierung des Schemas für Standard-Blueprints
-UPDATE `app_procurement_blueprints`
-SET `notification_recipients` = JSON_ARRAY()
-WHERE `notification_recipients` IS NULL;
+    ADD COLUMN `notification_recipients_json` LONGTEXT NULL COMMENT 'JSON-Array zusätzlicher E-Mail-Empfänger / Verteiler (z. B. Einkauf, Controlling)' AFTER `governance_form_schema_json`;
 ```
 
 ---

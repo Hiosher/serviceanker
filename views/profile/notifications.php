@@ -117,8 +117,16 @@ function applyPresetValues(presetName) {
         presetInput.value = presetName;
     }
 
-    const urgentKeys = ['ticket.assigned', 'sla.warning', 'sla.breached', 'approval.requested', 'major_incident.broadcast'];
-    const myWorkKeys = ['ticket.assigned', 'ticket.commented', 'ticket.created', 'ticket.status_changed', 'sla.warning', 'sla.breached', 'approval.requested', 'approval.decided', 'major_incident.broadcast'];
+    const urgentKeys = [
+        'ticket.assigned', 'sla.warning', 'sla.breached', 'approval.requested', 'major_incident.broadcast',
+        'procurement.gate_assigned', 'procurement.clarification_requested'
+    ];
+    const myWorkKeys = [
+        'ticket.assigned', 'ticket.commented', 'ticket.created', 'ticket.status_changed',
+        'sla.warning', 'sla.breached', 'approval.requested', 'approval.decided', 'major_incident.broadcast',
+        'procurement.gate_assigned', 'procurement.clarification_requested', 'procurement.clarification_answered',
+        'procurement.completed', 'procurement.rejected'
+    ];
 
     const checkboxes = document.querySelectorAll('#notificationsForm input[type="checkbox"]:not([disabled])');
     checkboxes.forEach(cb => {

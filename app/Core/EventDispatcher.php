@@ -12,8 +12,14 @@ use App\Events\Listeners\IrmTicketApprovalListener;
 use App\Events\Listeners\PauseSlaOnPendingListener;
 use App\Events\Listeners\QueueCsatFeedbackListener;
 use App\Events\Listeners\QueueNotificationMailListener;
+use App\Events\Listeners\QueueProcurementNotificationMailListener;
 use App\Events\Listeners\QueueWebhookEventListener;
 use App\Events\Listeners\StartSlaTimerListener;
+use App\Events\ProcurementClarificationAnsweredEvent;
+use App\Events\ProcurementClarificationRequestedEvent;
+use App\Events\ProcurementCompletedEvent;
+use App\Events\ProcurementGateAssignedEvent;
+use App\Events\ProcurementRejectedEvent;
 use App\Events\SlaBreachedEvent;
 use App\Events\TicketApprovalRejectedEvent;
 use App\Events\TicketAssignedEvent;
@@ -65,6 +71,13 @@ final class EventDispatcher
         $dispatcher->listen(TicketFullyApprovedEvent::class, ChangeTicketApprovalListener::class);
         $dispatcher->listen(TicketApprovalRejectedEvent::class, IrmTicketApprovalListener::class);
         $dispatcher->listen(TicketApprovalRejectedEvent::class, ChangeTicketApprovalListener::class);
+
+        // Anwendungsbeschaffung & Software-Onboarding (F-048)
+        $dispatcher->listen(ProcurementGateAssignedEvent::class, QueueProcurementNotificationMailListener::class);
+        $dispatcher->listen(ProcurementClarificationRequestedEvent::class, QueueProcurementNotificationMailListener::class);
+        $dispatcher->listen(ProcurementClarificationAnsweredEvent::class, QueueProcurementNotificationMailListener::class);
+        $dispatcher->listen(ProcurementCompletedEvent::class, QueueProcurementNotificationMailListener::class);
+        $dispatcher->listen(ProcurementRejectedEvent::class, QueueProcurementNotificationMailListener::class);
 
         return $dispatcher;
     }

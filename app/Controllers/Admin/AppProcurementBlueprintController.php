@@ -188,6 +188,15 @@ final readonly class AppProcurementBlueprintController
             $stagesDef        = json_decode($stagesJson, true);
             $pdfConfig        = json_decode($pdfJson, true);
 
+            $rawNotif = $request->input('notification_recipients');
+            $notifRecipients = [];
+            if (is_array($rawNotif)) {
+                $notifRecipients = array_values(array_filter(array_map('trim', $rawNotif), fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
+            } elseif (is_string($rawNotif)) {
+                $parts = explode(',', $rawNotif);
+                $notifRecipients = array_values(array_filter(array_map('trim', $parts), fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
+            }
+
             $dto = new SaveProcurementBlueprintDto(
                 id:                     $id,
                 name:                   $name,
@@ -199,8 +208,10 @@ final readonly class AppProcurementBlueprintController
                 pdfConfig:              is_array($pdfConfig) ? $pdfConfig : [],
                 defaultServiceCenterId: $scIdRaw > 0 ? $scIdRaw : null,
                 isActive:               $isActive,
+                completionRecipients:   $notifRecipients,
                 defaultCiType:          $defaultCiType,
                 governanceFormSchema:   is_array($governanceSchema) ? array_values($governanceSchema) : [],
+                notificationRecipients: $notifRecipients,
             );
 
             $actorId = (int) Session::get('user_id', 0);

@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Container;
 use App\Core\Database;
+use App\Core\EventDispatcher;
 use App\Core\SystemClock;
 use App\DTOs\Procurement\AddProcurementCommentDto;
 use App\DTOs\Procurement\AnswerClarificationDto;
@@ -23,6 +25,11 @@ use App\DTOs\RecordAuditLogDto;
 use App\Enums\ProcurementDocumentCategory;
 use App\Enums\ProcurementGateStatus;
 use App\Enums\ProcurementStatus;
+use App\Events\ProcurementClarificationAnsweredEvent;
+use App\Events\ProcurementClarificationRequestedEvent;
+use App\Events\ProcurementCompletedEvent;
+use App\Events\ProcurementGateAssignedEvent;
+use App\Events\ProcurementRejectedEvent;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\AppProcurementAttachment;
@@ -50,6 +57,7 @@ class AppProcurementService
     private AppProcurementTestService $testService;
     private ClockInterface $clock;
     private string $storageBaseDir;
+    private ?EventDispatcher $eventDispatcher;
 
     public function __construct(
         ?PDO $pdo = null,
@@ -62,6 +70,7 @@ class AppProcurementService
         ?ClockInterface $clock = null,
         ?string $storageBaseDir = null,
         ?AppProcurementTestService $testService = null,
+        ?EventDispatcher $eventDispatcher = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -88,6 +97,17 @@ class AppProcurementService
             $this->clock
         );
         $this->storageBaseDir        = $storageBaseDir ?? dirname(__DIR__, 2) . '/storage/attachments/procurement';
+        $this->eventDispatcher       = $eventDispatcher;
+        if ($this->eventDispatcher === null) {
+            try {
+                $container = Container::getInstance();
+                if ($container->has(EventDispatcher::class)) {
+                    $this->eventDispatcher = $container->get(EventDispatcher::class);
+                }
+            } catch (Throwable) {
+                // Bei isolierten Tests tolerieren
+            }
+        }
     }
 
     public function getTestService(): AppProcurementTestService
@@ -139,6 +159,23 @@ class AppProcurementService
         }
 
         $this->reconcileDagAndRequestStatus($procurementId, $nowStr);
+
+        if ($this->eventDispatcher !== null) {
+            $freshReq = $this->procurementRepository->findById($procurementId);
+            if ($freshReq !== null) {
+                $allGates = $this->gateRepository->findByProcurementId($procurementId);
+                foreach ($allGates as $g) {
+                    if ($g->status === ProcurementGateStatus::PENDING) {
+                        $this->eventDispatcher->dispatch(new ProcurementGateAssignedEvent(
+                            procurement: $freshReq,
+                            gate:        $g,
+                            occurredAt:  $this->clock->now(),
+                            actorUserId: $actorUserId,
+                        ));
+                    }
+                }
+            }
+        }
 
         $this->auditLogRepository->record(new RecordAuditLogDto(
             actorUserId: $actorUserId,
@@ -745,6 +782,23 @@ class AppProcurementService
             // Falls Vorgänger-Gates durch Bedingung übersprungen wurden, Folge-Gates im DAG direkt freischalten
             $this->reconcileDagAndRequestStatus($procurementId, $nowStr);
 
+            if ($dto->submitImmediately && $this->eventDispatcher !== null) {
+                $freshReq = $this->procurementRepository->findById($procurementId);
+                if ($freshReq !== null) {
+                    $allGates = $this->gateRepository->findByProcurementId($procurementId);
+                    foreach ($allGates as $g) {
+                        if ($g->status === ProcurementGateStatus::PENDING) {
+                            $this->eventDispatcher->dispatch(new ProcurementGateAssignedEvent(
+                                procurement: $freshReq,
+                                gate:        $g,
+                                occurredAt:  $this->clock->now(),
+                                actorUserId: $dto->requesterUserId,
+                            ));
+                        }
+                    }
+                }
+            }
+
             $this->auditLogRepository->record(new RecordAuditLogDto(
                 actorUserId: $dto->requesterUserId,
                 entityType:  'app_procurement_request',
@@ -1211,6 +1265,20 @@ class AppProcurementService
                 $this->pdo->commit();
             }
 
+            if ($this->eventDispatcher !== null) {
+                $clar = $this->getClarificationById($clarId);
+                $freshGate = $this->gateRepository->findById($gate->id);
+                if ($clar !== null && $freshGate !== null) {
+                    $this->eventDispatcher->dispatch(new ProcurementClarificationRequestedEvent(
+                        procurement:   $req,
+                        gate:          $freshGate,
+                        clarification: $clar,
+                        occurredAt:    $this->clock->now(),
+                        actorUserId:   $dto->actorUserId,
+                    ));
+                }
+            }
+
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
@@ -1305,6 +1373,20 @@ class AppProcurementService
                 $this->pdo->commit();
             }
 
+            if ($this->eventDispatcher !== null) {
+                $answeredClar = $this->getClarificationById($clar->id);
+                $freshGate = $gate !== null ? $this->gateRepository->findById($gate->id) : null;
+                if ($answeredClar !== null && $freshGate !== null) {
+                    $this->eventDispatcher->dispatch(new ProcurementClarificationAnsweredEvent(
+                        procurement:   $req,
+                        gate:          $freshGate,
+                        clarification: $answeredClar,
+                        occurredAt:    $this->clock->now(),
+                        actorUserId:   $dto->actorUserId,
+                    ));
+                }
+            }
+
             return $this->getRequestById($req->id);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
@@ -1381,6 +1463,18 @@ class AppProcurementService
 
             if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
+            }
+
+            if ($this->eventDispatcher !== null) {
+                $freshGate = $this->gateRepository->findById($gate->id);
+                if ($freshGate !== null) {
+                    $this->eventDispatcher->dispatch(new ProcurementGateAssignedEvent(
+                        procurement: $req,
+                        gate:        $freshGate,
+                        occurredAt:  $this->clock->now(),
+                        actorUserId: $dto->actorUserId,
+                    ));
+                }
             }
 
             return $this->getRequestById($req->id);
@@ -1473,6 +1567,18 @@ class AppProcurementService
 
             if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
+            }
+
+            if ($this->eventDispatcher !== null && $gate->isActionable()) {
+                $freshGate = $this->gateRepository->findById($gate->id);
+                if ($freshGate !== null) {
+                    $this->eventDispatcher->dispatch(new ProcurementGateAssignedEvent(
+                        procurement: $req,
+                        gate:        $freshGate,
+                        occurredAt:  $this->clock->now(),
+                        actorUserId: $dto->actorUserId,
+                    ));
+                }
             }
 
             return $this->getRequestById($req->id);
@@ -2161,6 +2267,8 @@ class AppProcurementService
             return;
         }
 
+        $newlyActivatedGateIds = [];
+
         // Mehrere Durchläufe, falls kaskadierende Gates freigeschaltet werden
         for ($pass = 0; $pass < 5; $pass++) {
             $gates = $this->gateRepository->findByProcurementId($procurementId);
@@ -2183,6 +2291,7 @@ class AppProcurementService
                 }
                 if ($allDepsSatisfied) {
                     $this->gateRepository->updateStatus($g->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
+                    $newlyActivatedGateIds[] = $g->id;
                     $changed = true;
                 }
             }
@@ -2245,5 +2354,47 @@ class AppProcurementService
             completedAt:            $completedAt,
             updatedAt:              $nowStr
         );
+
+        if ($this->eventDispatcher !== null) {
+            $freshReq = $this->procurementRepository->findById($procurementId);
+            if ($freshReq !== null) {
+                // 1. Neu aktivierte Prüf-Gates benachrichtigen
+                if ($newlyActivatedGateIds !== []) {
+                    $allGates = $this->gateRepository->findByProcurementId($procurementId);
+                    foreach ($allGates as $g) {
+                        if (in_array($g->id, $newlyActivatedGateIds, true)) {
+                            $this->eventDispatcher->dispatch(new ProcurementGateAssignedEvent(
+                                procurement: $freshReq,
+                                gate:        $g,
+                                occurredAt:  $this->clock->now(),
+                            ));
+                        }
+                    }
+                }
+
+                // 2. Verfahren vollständig genehmigt
+                if ($currentReq !== null
+                    && !in_array($currentReq->status, [ProcurementStatus::APPROVED, ProcurementStatus::APPROVED_WITH_CONDITIONS], true)
+                    && in_array($newStatus, [ProcurementStatus::APPROVED, ProcurementStatus::APPROVED_WITH_CONDITIONS], true)
+                ) {
+                    $this->eventDispatcher->dispatch(new ProcurementCompletedEvent(
+                        procurement: $freshReq,
+                        occurredAt:  $this->clock->now(),
+                    ));
+                }
+
+                // 3. Verfahren abgelehnt
+                if ($currentReq !== null
+                    && $currentReq->status !== ProcurementStatus::REJECTED
+                    && $newStatus === ProcurementStatus::REJECTED
+                ) {
+                    $this->eventDispatcher->dispatch(new ProcurementRejectedEvent(
+                        procurement: $freshReq,
+                        reason:      $compiledText,
+                        occurredAt:  $this->clock->now(),
+                    ));
+                }
+            }
+        }
     }
 }

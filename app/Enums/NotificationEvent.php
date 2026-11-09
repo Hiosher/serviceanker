@@ -34,6 +34,13 @@ enum NotificationEvent: string
     // Verträge & Lizenzen
     case CONTRACT_CANCELLATION_WARNING = 'contract.cancellation_warning';
 
+    // Anwendungsbeschaffung & Software-Onboarding (F-048)
+    case PROCUREMENT_GATE_ASSIGNED            = 'procurement.gate_assigned';
+    case PROCUREMENT_CLARIFICATION_REQUESTED  = 'procurement.clarification_requested';
+    case PROCUREMENT_CLARIFICATION_ANSWERED   = 'procurement.clarification_answered';
+    case PROCUREMENT_COMPLETED                = 'procurement.completed';
+    case PROCUREMENT_REJECTED                 = 'procurement.rejected';
+
     // Pflicht-Systembenachrichtigungen (nicht deaktivierbar)
     case AUTH_PASSWORD_RESET    = 'auth.password_reset';
 
@@ -53,6 +60,11 @@ enum NotificationEvent: string
             self::CHANGE_DECIDED         => 'Change genehmigt oder abgelehnt',
             self::MAJOR_INCIDENT_BROADCAST => 'Großstörungs-Alarm & Krisen-Updates',
             self::CONTRACT_CANCELLATION_WARNING => 'Vertragskündigungs-Fristenwarnung',
+            self::PROCUREMENT_GATE_ASSIGNED => 'Prüf-Gate Zuweisung & Aufforderung',
+            self::PROCUREMENT_CLARIFICATION_REQUESTED => 'Rückfrage zu Beschaffungsantrag',
+            self::PROCUREMENT_CLARIFICATION_ANSWERED => 'Rückfrage beantwortet',
+            self::PROCUREMENT_COMPLETED => 'Beschaffungsantrag vollständig genehmigt',
+            self::PROCUREMENT_REJECTED => 'Beschaffungsantrag abgelehnt',
             self::AUTH_PASSWORD_RESET    => 'Kennwort-Zurücksetzung & Sicherheitslinks',
         };
     }
@@ -79,6 +91,12 @@ enum NotificationEvent: string
 
             self::CONTRACT_CANCELLATION_WARNING => 'contract',
 
+            self::PROCUREMENT_GATE_ASSIGNED,
+            self::PROCUREMENT_CLARIFICATION_REQUESTED,
+            self::PROCUREMENT_CLARIFICATION_ANSWERED,
+            self::PROCUREMENT_COMPLETED,
+            self::PROCUREMENT_REJECTED   => 'procurement',
+
             self::AUTH_PASSWORD_RESET    => 'security',
         };
     }
@@ -92,6 +110,7 @@ enum NotificationEvent: string
             'change'         => 'Change Management (CAB)',
             'major_incident' => 'Major Incident Management (MIM)',
             'contract'       => 'Verträge & Lizenzfristen',
+            'procurement'    => 'Anwendungsbeschaffung & Onboarding',
             'security'       => 'Sicherheit & Authentifizierung',
             default          => 'Allgemein',
         };
@@ -113,6 +132,11 @@ enum NotificationEvent: string
             self::CHANGE_DECIDED         => 'Informiert Change-Owner und Teams über das Ergebnis der CAB-Entscheidung.',
             self::MAJOR_INCIDENT_BROADCAST => 'Eilt-Alarmierung bei Ausrufung einer Großstörung (P1) und Live-Statusberichte.',
             self::CONTRACT_CANCELLATION_WARNING => 'Erinnert Vertragsverantwortliche rechtzeitig vor Ablauf von Kündigungsfristen.',
+            self::PROCUREMENT_GATE_ASSIGNED => 'Informiert Prüfer (Architektur, ISB, DSB, Betriebsrat, Einkauf), sobald ein Prüf-Gate aktiv wird.',
+            self::PROCUREMENT_CLARIFICATION_REQUESTED => 'Benachrichtigt den Antragsteller, wenn ein Prüfer eine Rückfrage zu den Angaben oder Dokumenten stellt.',
+            self::PROCUREMENT_CLARIFICATION_ANSWERED => 'Informiert den zuständigen Prüfer, sobald der Antragsteller die offene Rückfrage beantwortet hat.',
+            self::PROCUREMENT_COMPLETED => 'Benachrichtigt Antragsteller, Prüfer und hinterlegte Verteiler über die Freigabe und Auflagen.',
+            self::PROCUREMENT_REJECTED => 'Informiert den Antragsteller über die Ablehnung des Beschaffungsverfahrens inklusive Begründung.',
             self::AUTH_PASSWORD_RESET    => 'Transaktionale Sicherheitsnachricht bei Kennwort-Rücksetzungen (nicht abwählbar).',
         };
     }

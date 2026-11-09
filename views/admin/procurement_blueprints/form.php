@@ -332,6 +332,13 @@ $formAction = $isEdit && $blueprint !== null
                         <option value="0" <?= ($blueprint !== null && !$blueprint->isActive) ? 'selected' : '' ?>>Inaktiv (Entwurf / Archiviert)</option>
                     </select>
                 </div>
+                <div class="form-group">
+                    <label for="bp_notification_recipients">Zusätzliche Abschluss-Verteiler (optional)</label>
+                    <input type="text" id="bp_notification_recipients" name="notification_recipients" class="form-control"
+                           value="<?= e(implode(', ', $blueprint?->notificationRecipients ?? [])) ?>"
+                           placeholder="einkauf@firma.de, controlling@firma.de">
+                    <small class="text-muted">E-Mail-Verteiler (Komma-getrennt), die bei finaler Freigabe automatisch informiert werden.</small>
+                </div>
             </div>
 
             <div class="form-group mb-0">
