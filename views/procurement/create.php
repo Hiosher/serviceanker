@@ -191,7 +191,10 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                             $serviceCenters ?? [],
                             fn($sc) => $bpAllowedScIds === [] || in_array((int)$sc->id, $bpAllowedScIds, true)
                         ));
-                        $preselectedScId = (int) ($request->input('service_center_id', 0) ?: ($activeBlueprint?->defaultServiceCenterId ?? 1));
+                        if ($filteredServiceCenters === [] && !empty($serviceCenters)) {
+                            $filteredServiceCenters = $serviceCenters;
+                        }
+                        $preselectedScId = (int) ($activeBlueprint?->defaultServiceCenterId ?? ($filteredServiceCenters[0]->id ?? 1));
                         $isSingleSc = count($filteredServiceCenters) === 1;
                         ?>
                         <?php if ($isSingleSc): ?>

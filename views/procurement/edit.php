@@ -226,7 +226,10 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
                             $serviceCenters ?? [],
                             fn($sc) => $bpAllowedScIds === [] || in_array((int)$sc->id, $bpAllowedScIds, true)
                         ));
-                        $preselectedScId = (int) ($procurement->serviceCenterId ?? $activeBlueprint?->defaultServiceCenterId ?? 1);
+                        if ($filteredServiceCenters === [] && !empty($serviceCenters)) {
+                            $filteredServiceCenters = $serviceCenters;
+                        }
+                        $preselectedScId = (int) ($procurement->serviceCenterId ?? $activeBlueprint?->defaultServiceCenterId ?? ($filteredServiceCenters[0]->id ?? 1));
                         $isSingleSc = count($filteredServiceCenters) === 1;
                         ?>
                         <?php if ($isSingleSc): ?>
