@@ -9,6 +9,7 @@ use App\Core\SystemClock;
 use App\DTOs\AuditLogFilterDto;
 use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
 use App\DTOs\RecordAuditLogDto;
+use App\Enums\ProcurementTestStatus;
 use App\Models\AppProcurementAttachment;
 use App\Models\AppProcurementGateInstance;
 use App\Models\AppProcurementRequest;
@@ -165,11 +166,12 @@ class AppProcurementPdfService
      * @param list<\App\Models\AppProcurementClarification> $clarifications
      * @param array<string, array<int|string, string>> $assigneeLookups
      * @param list<AppProcurementTestCase> $testCases
+     * @param list<AuditLog> $auditLogs
      */
     public function generateDossierPdf(
         AppProcurementRequest $request,
-        array $gates,
-        array $attachments,
+        array $gates = [],
+        array $attachments = [],
         array $votes = [],
         array $clarifications = [],
         array $assigneeLookups = [],
@@ -178,6 +180,88 @@ class AppProcurementPdfService
     ): string {
         $this->pages = [];
         $this->assigneeLookups = $assigneeLookups;
+        $this->resolveAssigneeLookups();
+
+        // Automatische Datenbank-Fallbacks für vollständige Detailtiefe (auch bei partiellem Aufruf)
+        if ($gates === [] && $this->pdo !== null) {
+            try {
+                $gateRepo = new \App\Repositories\AppProcurementGateRepository($this->pdo);
+                $gates = $gateRepo->findByProcurementId($request->id);
+            } catch (Throwable) {
+                $gates = [];
+            }
+        }
+
+        if ($attachments === [] && $this->pdo !== null) {
+            try {
+                $procRepo = new \App\Repositories\AppProcurementRepository($this->pdo);
+                $attachments = $procRepo->findAttachmentsByProcurementId($request->id);
+            } catch (Throwable) {
+                $attachments = [];
+            }
+        }
+
+        if ($votes === [] && $this->pdo !== null) {
+            try {
+                $gateRepo = new \App\Repositories\AppProcurementGateRepository($this->pdo);
+                $votes = $gateRepo->findVotesByProcurementId($request->id);
+            } catch (Throwable) {
+                $votes = [];
+            }
+        }
+
+        if ($clarifications === [] && $this->pdo !== null) {
+            try {
+                $gateRepo = new \App\Repositories\AppProcurementGateRepository($this->pdo);
+                $clarifications = $gateRepo->findClarificationsByProcurementId($request->id);
+            } catch (Throwable) {
+                $clarifications = [];
+            }
+        }
+
+        if ($testCases === [] && $this->pdo !== null) {
+            try {
+                $tcRepo = new \App\Repositories\AppProcurementTestCaseRepository($this->pdo);
+                $testCases = $tcRepo->findByProcurementId($request->id);
+            } catch (Throwable) {
+                $testCases = [];
+            }
+        }
+
+        // Vordefinierte Standard-Testfälle aus dem Blueprint-Snapshot extrahieren (falls noch keine Testfälle in DB angelegt wurden)
+        $plannedTestCases = [];
+        if ($testCases === []) {
+            $stagesDef = $request->blueprintSnapshot['stages_definition'] ?? ($request->blueprintSnapshot['stages'] ?? []);
+            if (is_array($stagesDef)) {
+                foreach ($stagesDef as $sDef) {
+                    $gList = $sDef['gates'] ?? [];
+                    if (is_array($gList)) {
+                        foreach ($gList as $gDef) {
+                            $gTitle = (string) ($gDef['gate_title'] ?? ($gDef['title'] ?? 'QS-Gate'));
+                            $dTestCases = $gDef['default_test_cases'] ?? [];
+                            if (is_array($dTestCases)) {
+                                foreach ($dTestCases as $dtc) {
+                                    $tcTitle = trim((string) ($dtc['title'] ?? ''));
+                                    if ($tcTitle !== '') {
+                                        $plannedTestCases[] = [
+                                            'title'      => $tcTitle,
+                                            'expected'   => trim((string) ($dtc['expected'] ?? '')),
+                                            'gate_title' => $gTitle,
+                                        ];
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $testCasesByGate = [];
+        foreach ($testCases as $tc) {
+            $testCasesByGate[$tc->gateInstanceId][] = $tc;
+        }
+
         $this->startNewPage($request);
 
         $settings = $this->getPdfSettings();
@@ -208,6 +292,12 @@ class AppProcurementPdfService
         $this->drawKeyValueRow('Anwendung / Lösung:', $request->applicationName, 'Hersteller / Anbieter:', $request->vendorName);
         $this->drawKeyValueRow('Ziel-Version / Edition:', $request->targetVersion ?? 'Standard / Aktuell', 'Betriebsmodell:', $request->deploymentModel->label());
         $this->drawKeyValueRow('Prozess-Blueprint:', $request->blueprintName ?? 'Standard', 'Service-Center:', $request->serviceCenterName ?? 'Zentrale IT');
+
+        $vorhabensArt = $request->replacesRequestNumber !== null
+            ? 'Ersatzbeschaffung (' . $request->replacesRequestNumber . ')'
+            : 'Neubeschaffung / Erst-Einführung';
+        $this->drawKeyValueRow('Vorhabens-Art:', $vorhabensArt, 'Ziel-CI-Typ (CMDB):', ucfirst($request->targetCiType));
+
         $boDisplay = $request->businessOwnerName ?? '–';
         if ($request->businessOwnerType === 'position' && !empty($request->businessOwnerValue)) {
             $posId = (int) $request->businessOwnerValue;
@@ -242,6 +332,10 @@ class AppProcurementPdfService
         $this->drawKeyValueRow('Fachl. Administration:', $faDisplay, 'Techn. Administration:', $toDisplay);
         $this->drawKeyValueRow('Kostenstelle:', $request->costCenter ?? '–', 'Bereitstellungsmodell:', $request->deploymentModel->label());
 
+        $submittedStr = $request->submittedAt !== null ? $request->submittedAt->format('d.m.Y H:i') . ' UTC' : 'Noch im Entwurf';
+        $completedStr = $request->completedAt !== null ? $request->completedAt->format('d.m.Y H:i') . ' UTC' : ($request->status->allowsTransition() ? 'Freigegeben / Ausstehend' : 'In Bearbeitung');
+        $this->drawKeyValueRow('Eingereicht am:', $submittedStr, 'Freigegeben / Abgeschlossen:', $completedStr);
+
         $oneTimeStr = $request->estimatedOneTimeCost !== null ? number_format($request->estimatedOneTimeCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;
         $annualStr  = $request->estimatedAnnualCost !== null ? number_format($request->estimatedAnnualCost, 2, ',', '.') . ' ' . $request->currency : '0,00 ' . $request->currency;
         $tcoStr     = number_format($request->getTotalFirstYearCost(), 2, ',', '.') . ' ' . $request->currency;
@@ -249,6 +343,12 @@ class AppProcurementPdfService
 
         $this->drawKeyValueRow('Einmalkosten (Setup):', $oneTimeStr, 'Laufende Jahreskosten:', $annualStr);
         $this->drawKeyValueRow('Gesamtkosten 1. Jahr (TCO):', $tcoStr, 'Geplanter Nutzerkreis:', $usersStr);
+
+        $threeYearTcoStr = number_format($request->calculateThreeYearTco(), 2, ',', '.') . ' ' . $request->currency;
+        $slaInfo = $request->totalSlaPauseMinutes > 0
+            ? sprintf('%d Min. pausiert (Netto-SLA aktiv)', $request->totalSlaPauseMinutes)
+            : ($request->isSlaPaused() ? 'Aktuell pausiert' : 'Laufend (Keine Unterbrechung)');
+        $this->drawKeyValueRow('3-Jahres TCO (F-046):', $threeYearTcoStr, 'Netto-SLA Klärungsstatus:', $slaInfo);
         $this->addVerticalSpace(10);
 
         // 2. Bedarfsbegründung & Eingangsformular des Antragstellers
@@ -316,14 +416,27 @@ class AppProcurementPdfService
                 $this->drawSubHeading($gate->stageTitle);
             }
 
-            $this->drawGateBlock($gate, $request);
+            $this->drawGateBlock($gate, $request, $testCasesByGate);
         }
         $this->addVerticalSpace(10);
 
         // 4. Konsolidierte Betriebsauflagen
         $this->drawSectionHeading('4. Zusammenfassung verbindlicher Betriebsauflagen');
-        if ($request->compiledConditionsText !== null && trim($request->compiledConditionsText) !== '') {
-            $this->drawHighlightedBox('Verbindliche Auflagen für Einführung & Regelbetrieb:', $request->compiledConditionsText, $request);
+        $conditionsText = $request->compiledConditionsText;
+        if ($conditionsText === null || trim($conditionsText) === '') {
+            $gateConditions = [];
+            foreach ($gates as $g) {
+                if ($g->conditionsText !== null && trim($g->conditionsText) !== '') {
+                    $gateConditions[] = sprintf('• Auflagen aus Gate „%s“: %s', $g->gateTitle, trim($g->conditionsText));
+                }
+            }
+            if ($gateConditions !== []) {
+                $conditionsText = implode("\n\n", $gateConditions);
+            }
+        }
+
+        if ($conditionsText !== null && trim($conditionsText) !== '') {
+            $this->drawHighlightedBox('Verbindliche Auflagen für Einführung & Regelbetrieb:', $conditionsText, $request);
         } else {
             $this->drawParagraph('Es wurden keine einschränkenden Betriebsauflagen durch die Prüfinstanzen festgelegt.', false);
         }
@@ -374,39 +487,99 @@ class AppProcurementPdfService
         $this->ensureSpace(50, $request);
         $this->drawSectionHeading('6. Test- & Qualitätssicherungs-Protokoll (Technisch & Fachlich)');
         if ($testCases !== []) {
-            $this->drawParagraph('Dokumentierte Testfälle und Qualitätssicherungs-Ergebnisse vor Freigabe:', true, $request);
-            $this->addVerticalSpace(4);
-
             $gateTitles = [];
             foreach ($gates as $g) {
                 $gateTitles[$g->id] = $g->gateTitle;
             }
 
+            $tcTotal    = count($testCases);
+            $tcPassed   = 0;
+            $tcWithCond = 0;
+            $tcFailed   = 0;
+            $tcPending  = 0;
             foreach ($testCases as $tc) {
-                $this->ensureSpace(35, $request);
+                match ($tc->testStatus) {
+                    ProcurementTestStatus::PASSED                 => $tcPassed++,
+                    ProcurementTestStatus::PASSED_WITH_CONDITIONS => $tcWithCond++,
+                    ProcurementTestStatus::FAILED                 => $tcFailed++,
+                    ProcurementTestStatus::PENDING                => $tcPending++,
+                };
+            }
+
+            $summaryStats = sprintf(
+                'Gesamt: %d Testfälle | Bestanden: %d | Mit Auflagen: %d | Fehlgeschlagen: %d | Ausstehend: %d',
+                $tcTotal,
+                $tcPassed,
+                $tcWithCond,
+                $tcFailed,
+                $tcPending
+            );
+            $this->drawParagraph($summaryStats, true, $request);
+
+            $qaStatus = ($tcFailed === 0 && $tcTotal > 0 && $tcPending === 0)
+                ? 'Freigabefähig: Alle Testfälle erfolgreich abgeschlossen.'
+                : ($tcFailed > 0
+                    ? sprintf('Freigabeschnittstelle gesperrt: %d Testfall/Testfälle fehlgeschlagen.', $tcFailed)
+                    : ($tcPending > 0 ? sprintf('In Durchführung: Noch %d Testfall/Testfälle ausstehend.', $tcPending) : 'Keine Tests definiert.'));
+            $this->drawParagraph('Qualitätsstatus: ' . $qaStatus, false, $request);
+            $this->addVerticalSpace(6);
+
+            $this->drawParagraph('Detaillierte Testmatrix und Prüfbefunde:', true, $request);
+            $this->addVerticalSpace(4);
+
+            foreach ($testCases as $tc) {
+                $this->ensureSpace(40, $request);
                 $gTitle = $gateTitles[$tc->gateInstanceId] ?? ('Gate #' . $tc->gateInstanceId);
-                $execInfo = $tc->executedByName !== null ? (' durch ' . $tc->executedByName) : '';
+                $execInfo = $tc->executedByName !== null ? (' durch ' . $tc->executedByName) : ($tc->executedByUserId ? ' durch User #' . $tc->executedByUserId : '');
                 $execDate = $tc->executedAt !== null ? (' am ' . $tc->executedAt->format('d.m.Y H:i') . ' UTC') : '';
-                $header = sprintf('• [%s] %s (%s)%s', $tc->testStatus->label(), $tc->testCaseTitle, $gTitle, $execInfo . $execDate);
+                $statusTag = '[' . $tc->testStatus->label() . ']';
+
+                $header = sprintf('• %s %s (%s)%s', $statusTag, $tc->testCaseTitle, $gTitle, $execInfo . $execDate);
                 $this->drawParagraph($header, true, $request);
-                if ($tc->expectedBehavior !== null && $tc->expectedBehavior !== '') {
-                    $this->drawParagraph('   Erwartet: ' . $tc->expectedBehavior, false, $request);
+
+                if ($tc->createdByName !== null && $tc->createdByName !== $tc->executedByName) {
+                    $crDate = $tc->createdAt->format('d.m.Y H:i') . ' UTC';
+                    $this->drawParagraph(sprintf('   Erfasst von: %s am %s', $tc->createdByName, $crDate), false, $request);
                 }
-                if ($tc->actualResult !== null && $tc->actualResult !== '') {
-                    $this->drawParagraph('   Ergebnis: ' . $tc->actualResult, false, $request);
+
+                if ($tc->expectedBehavior !== null && trim($tc->expectedBehavior) !== '') {
+                    $this->drawParagraph('   Soll-Verhalten (Erwartung): ' . trim($tc->expectedBehavior), false, $request);
                 }
+
+                if ($tc->actualResult !== null && trim($tc->actualResult) !== '') {
+                    $this->drawParagraph('   Ist-Ergebnis (Befund): ' . trim($tc->actualResult), false, $request);
+                } elseif ($tc->testStatus === ProcurementTestStatus::PENDING) {
+                    $this->drawParagraph('   Ist-Ergebnis: Testausführung im zugewiesenen Prüf-Gate ausstehend.', false, $request);
+                }
+
                 if (!empty($tc->screenshots)) {
                     $scList = [];
                     foreach ($tc->screenshots as $sc) {
-                        $scList[] = sprintf('%s (SHA-256: %s...)', $sc->originalFilename, substr($sc->sha256Hash, 0, 16));
+                        $scList[] = sprintf('%s (%s KB, SHA-256: %s...)', $sc->originalFilename, number_format($sc->fileSizeBytes / 1024, 1, ',', '.'), substr($sc->sha256Hash, 0, 16));
                     }
-                    $this->drawParagraph('   Screenshots: ' . implode(', ', $scList), false, $request);
+                    $this->drawParagraph('   Bildnachweise: ' . implode('; ', $scList), false, $request);
                 }
                 $this->addVerticalSpace(4);
             }
             $this->addVerticalSpace(8);
+        } elseif ($plannedTestCases !== []) {
+            $this->drawParagraph(sprintf('Vordefinierte Qualitätssicherungs-Testmatrix gemäß Prozess-Blueprint (%d Testfälle vorbefüllt):', count($plannedTestCases)), true, $request);
+            $this->drawParagraph('Status: Durchführung und formale Abnahme im zuständigen Prüf-Gate ausstehend.', false, $request);
+            $this->addVerticalSpace(6);
+
+            foreach ($plannedTestCases as $ptc) {
+                $this->ensureSpace(30, $request);
+                $header = sprintf('• [Vorbefüllt / Ausstehend] %s (%s)', $ptc['title'], $ptc['gate_title']);
+                $this->drawParagraph($header, true, $request);
+                if ($ptc['expected'] !== '') {
+                    $this->drawParagraph('   Soll-Verhalten (Erwartung): ' . $ptc['expected'], false, $request);
+                }
+                $this->drawParagraph('   Ist-Ergebnis: Durchführung im Rahmen der Phasenprüfung ausstehend.', false, $request);
+                $this->addVerticalSpace(4);
+            }
+            $this->addVerticalSpace(8);
         } else {
-            $this->drawParagraph('Keine gesonderten Qualitätssicherungstests protokolliert.', false, $request);
+            $this->drawParagraph('Für diese Beschaffung wurden weder im Blueprint noch im Freigabelauf gesonderte Qualitätssicherungstests protokolliert.', false, $request);
             $this->addVerticalSpace(8);
         }
 
@@ -455,11 +628,13 @@ class AppProcurementPdfService
         } else {
             $this->drawParagraph('Verzeichnis geprüfter Herstellerdokumente (Produktblätter, TOMs, AVV, Zertifikate, Angebote):', true, $request);
             foreach ($attachments as $att) {
+                $aiNote = $att->extractionStatus === 'completed' ? ' [KI-Volltext extrahiert]' : '';
                 $attLine = sprintf(
-                    '• [%s] %s (%s KB) – SHA-256: %s',
+                    '• [%s] %s (%s KB)%s – SHA-256: %s',
                     $att->documentCategory->label(),
                     $att->originalFilename,
                     number_format($att->fileSizeBytes / 1024, 1, ',', '.'),
+                    $aiNote,
                     substr($att->sha256Hash, 0, 32) . '...'
                 );
                 $this->drawParagraph($attLine, false, $request);
@@ -579,7 +754,10 @@ class AppProcurementPdfService
         $this->cursorY -= 3.0;
     }
 
-    private function drawGateBlock(AppProcurementGateInstance $gate, AppProcurementRequest $request): void
+    /**
+     * @param array<int, list<AppProcurementTestCase>> $testCasesByGate
+     */
+    private function drawGateBlock(AppProcurementGateInstance $gate, AppProcurementRequest $request, array $testCasesByGate = []): void
     {
         $this->ensureSpace(65.0, $request);
 
@@ -589,6 +767,48 @@ class AppProcurementPdfService
         $assigneeLabel = 'Zuständig: ' . $this->formatAssigneeLabel($gate);
         $this->drawTextAt(355, $this->cursorY - 11, $this->truncate($assigneeLabel, 40), 8, true, '0.14 0.22 0.34');
         $this->cursorY -= 20.0;
+
+        // Prüfer und Entscheidungszeitpunkt (falls bereits entschieden)
+        if ($gate->decidedAt !== null || $gate->decidedByName !== null || $gate->decidedByUserId !== null) {
+            $decider = $gate->decidedByName ?? ($gate->decidedByUserId ? 'User #' . $gate->decidedByUserId : '–');
+            if ($gate->onBehalfOfName !== null) {
+                $decider .= ' (i. V. für ' . $gate->onBehalfOfName . ')';
+            }
+            $decDate = $gate->decidedAt !== null ? $gate->decidedAt->format('d.m.Y H:i') . ' UTC' : 'Datum offen';
+            $decLine = sprintf('• Prüfentscheidung: [%s] dokumentiert von %s am %s', $gate->status->label(), $decider, $decDate);
+            $this->ensureSpace(13.0, $request);
+            $this->drawTextAt(54, $this->cursorY - 9, $decLine, 8.4, true, '0.06 0.16 0.30');
+            $this->cursorY -= 11.5;
+        }
+
+        // Test- & Qualitätssicherungs-Kurzstatus für dieses Gate
+        if (isset($testCasesByGate[$gate->id]) && $testCasesByGate[$gate->id] !== []) {
+            $gateTcs = $testCasesByGate[$gate->id];
+            $tcTotal = count($gateTcs);
+            $tcPassed = 0;
+            $tcWithCond = 0;
+            $tcFailed = 0;
+            $tcPending = 0;
+            foreach ($gateTcs as $gtc) {
+                match ($gtc->testStatus) {
+                    ProcurementTestStatus::PASSED => $tcPassed++,
+                    ProcurementTestStatus::PASSED_WITH_CONDITIONS => $tcWithCond++,
+                    ProcurementTestStatus::FAILED => $tcFailed++,
+                    ProcurementTestStatus::PENDING => $tcPending++,
+                };
+            }
+            $tcSummary = sprintf(
+                '• Qualitätssicherung (F-047): %d Testfälle (%d bestanden, %d mit Auflagen, %d fehlgeschlagen, %d ausstehend) – Vollständiges Protokoll siehe Kapitel 6.',
+                $tcTotal,
+                $tcPassed,
+                $tcWithCond,
+                $tcFailed,
+                $tcPending
+            );
+            $this->ensureSpace(13.0, $request);
+            $this->drawTextAt(54, $this->cursorY - 9, $tcSummary, 8.4, true, '0.08 0.22 0.40');
+            $this->cursorY -= 11.5;
+        }
 
         // Schema-Labels & Options-Map aufbauen (unterstützt assoziative Maps und Listen aus {value, label})
         $fieldLabels = [];
@@ -648,6 +868,61 @@ class AppProcurementPdfService
         $this->cursorY -= 6.0;
     }
 
+    private function resolveAssigneeLookups(): void
+    {
+        if ($this->pdo === null) {
+            return;
+        }
+
+        try {
+            if (empty($this->assigneeLookups['service_centers'])) {
+                $stmt = $this->pdo->query("SELECT `id`, `name` FROM `service_centers`");
+                if ($stmt !== false) {
+                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                        $this->assigneeLookups['service_centers'][(int) $row['id']] = (string) $row['name'];
+                    }
+                }
+            }
+            if (empty($this->assigneeLookups['positions'])) {
+                $stmt = $this->pdo->query("SELECT `id`, `name`, `code`, `department` FROM `irm_positions`");
+                if ($stmt !== false) {
+                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                        $code = trim((string) ($row['code'] ?? ''));
+                        $dept = trim((string) ($row['department'] ?? ''));
+                        $suffix = '';
+                        if ($code !== '') {
+                            $suffix = ' (' . $code . ($dept !== '' ? ' – ' . $dept : '') . ')';
+                        } elseif ($dept !== '') {
+                            $suffix = ' (' . $dept . ')';
+                        }
+                        $this->assigneeLookups['positions'][(int) $row['id']] = ((string) $row['name']) . $suffix;
+                    }
+                }
+            }
+            if (empty($this->assigneeLookups['roles'])) {
+                $stmt = $this->pdo->query("SELECT `slug`, `name` FROM `roles`");
+                if ($stmt !== false) {
+                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                        $this->assigneeLookups['roles'][(string) $row['slug']] = (string) $row['name'];
+                    }
+                }
+            }
+            if (empty($this->assigneeLookups['users'])) {
+                $stmt = $this->pdo->query("SELECT `id`, `first_name`, `last_name` FROM `users`");
+                if ($stmt !== false) {
+                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                        $fn = trim((string) ($row['first_name'] ?? ''));
+                        $ln = trim((string) ($row['last_name'] ?? ''));
+                        $name = trim($fn . ' ' . $ln);
+                        $this->assigneeLookups['users'][(int) $row['id']] = $name !== '' ? $name : ('User #' . $row['id']);
+                    }
+                }
+            }
+        } catch (Throwable) {
+            // Silently ignore DB errors on lookups fallback
+        }
+    }
+
     private function drawHighlightedBox(string $title, string $body, AppProcurementRequest $request): void
     {
         $lines = $this->wrapText($body, 86);
@@ -680,6 +955,8 @@ class AppProcurementPdfService
                 'revisor'       => 'Prüfer',
                 'asset_manager' => 'Inventarverwaltung',
                 'admin'         => 'Administrator',
+                'isb'           => 'Informationssicherheitsbeauftragter (ISB)',
+                'dsb'           => 'Datenschutzbeauftragter (DSB)',
                 default         => ucfirst($val),
             };
             return 'Rolle: ' . $roleName;

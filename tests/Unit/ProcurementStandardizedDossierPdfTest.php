@@ -53,6 +53,12 @@ class ProcurementStandardizedDossierPdfTest
         $this->setUp();
         $this->testGenerateDossierPdfIncludesAuditLogChronology();
 
+        $this->setUp();
+        $this->testGenerateDossierPdfWithTestCasesAndDetailedProtocols();
+
+        $this->setUp();
+        $this->testGenerateDossierPdfWithPlannedTestCasesFallbackFromBlueprint();
+
         echo "[OK] ProcurementStandardizedDossierPdfTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
 
@@ -370,6 +376,254 @@ class ProcurementStandardizedDossierPdfTest
         $this->assertStringContains('Statuswechsel: in_review -> completed', $pdfBytes);
         $this->assertStringContains('Max Requester', $pdfBytes);
         $this->assertStringContains('System Admin', $pdfBytes);
+    }
+
+    private function testGenerateDossierPdfWithTestCasesAndDetailedProtocols(): void
+    {
+        $request = new AppProcurementRequest(
+            id:                     25,
+            requestNumber:          'ANF-2026-00025',
+            blueprintId:            1,
+            title:                  'Qualitätssicherungstest CollabSuite',
+            applicationName:        'CollabSuite Pro',
+            vendorName:             'CollabCorp',
+            targetVersion:          '3.5.0',
+            deploymentModel:        ApplicationDeploymentModel::SAAS,
+            status:                 ProcurementStatus::IN_REVIEW,
+            currentStageKey:        'stage_3_testing',
+            requesterUserId:        1,
+            businessOwnerUserId:    2,
+            technicalOwnerUserId:   3,
+            serviceCenterId:        1,
+            costCenter:             'IT-SEC-100',
+            estimatedUsersCount:    50,
+            estimatedOneTimeCost:   1200.00,
+            estimatedAnnualCost:    6000.00,
+            currency:               'EUR',
+            intakeData:             ['cloud_hosting' => 'yes'],
+            blueprintSnapshot:      [],
+            finalDecisionSummary:   null,
+            compiledConditionsText: null,
+            linkedCmdbCiId:         null,
+            linkedContractId:       null,
+            linkedLicenseId:        null,
+            linkedChangeTicketId:   null,
+            finalPdfStoragePath:    null,
+            finalPdfSha256:         null,
+            submittedAt:            new DateTimeImmutable('2026-11-02 08:30:00', new DateTimeZone('UTC')),
+            completedAt:            null,
+            createdAt:              new DateTimeImmutable('2026-11-01 10:00:00', new DateTimeZone('UTC')),
+            updatedAt:              new DateTimeImmutable('2026-11-02 09:00:00', new DateTimeZone('UTC')),
+        );
+
+        $testGate = new AppProcurementGateInstance(
+            id:                    5,
+            procurementId:         25,
+            stageKey:              'stage_3_testing',
+            stageTitle:            'Phase 3: Test & QS',
+            stageOrder:            3,
+            gateKey:               'test_technical',
+            gateTitle:             'Technischer Test & Bereitstellung',
+            gateOrder:             1,
+            dependsOnGateKeys:     [],
+            assigneeType:          'role',
+            assigneeValue:         'agent',
+            status:                ProcurementGateStatus::APPROVED,
+            slaTargetMinutes:      2880,
+            slaDueAt:              null,
+            isAdhoc:               false,
+            reopenedCount:         0,
+            formSchema:            [],
+            formData:              ['summary' => 'Technischer Testlauf vollständig durchgeführt.'],
+            conditionsText:        null,
+            decisionComment:       'Freigabe nach erfolgreichem Testlauf.',
+            aiAssisted:            false,
+            aiSourceAttachmentIds: [],
+            decidedByUserId:       3,
+            decidedByName:         'Max Testleiter',
+            onBehalfOfUserId:      null,
+            activatedAt:           new DateTimeImmutable('2026-11-02 08:35:00', new DateTimeZone('UTC')),
+            decidedAt:             new DateTimeImmutable('2026-11-02 11:30:00', new DateTimeZone('UTC')),
+            createdAt:             new DateTimeImmutable('2026-11-01 10:00:00', new DateTimeZone('UTC')),
+            updatedAt:             new DateTimeImmutable('2026-11-02 11:30:00', new DateTimeZone('UTC')),
+            requiredApprovalsCount: 1,
+            approvalsReceivedCount: 1,
+        );
+
+        $screenshot = new AppProcurementAttachment(
+            id:               99,
+            procurementId:    25,
+            gateInstanceId:   5,
+            uploadedByUserId: 3,
+            documentCategory: ProcurementDocumentCategory::GENERAL,
+            originalFilename: 'sso_login_success.png',
+            storagePath:      '/storage/attachments/sso.png',
+            mimeType:         'image/png',
+            fileSizeBytes:    204800,
+            sha256Hash:       'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+            extractedText:    null,
+            extractionStatus: 'none',
+            createdAt:        new DateTimeImmutable('2026-11-02 10:00:00', new DateTimeZone('UTC')),
+        );
+
+        $tc1 = new AppProcurementTestCase(
+            id:               101,
+            procurementId:    25,
+            gateInstanceId:   5,
+            sortOrder:        1,
+            testCaseTitle:    'SSO- & MFA-Authentifizierung',
+            expectedBehavior: 'Erfolgreicher Login via Unternehmens-SSO (OIDC/SAML)',
+            testStatus:       \App\Enums\ProcurementTestStatus::PASSED,
+            actualResult:     'SAML-Response fehlerfrei validiert, Claims korrekt zugewiesen.',
+            executedByUserId: 3,
+            executedAt:       new DateTimeImmutable('2026-11-02 10:15:00', new DateTimeZone('UTC')),
+            createdByUserId:  1,
+            createdAt:        new DateTimeImmutable('2026-11-01 10:00:00', new DateTimeZone('UTC')),
+            updatedAt:        new DateTimeImmutable('2026-11-02 10:15:00', new DateTimeZone('UTC')),
+            executedByName:   'Max Testleiter',
+            createdByName:    'Antragsteller Alex',
+            screenshots:      [$screenshot]
+        );
+
+        $tc2 = new AppProcurementTestCase(
+            id:               102,
+            procurementId:    25,
+            gateInstanceId:   5,
+            sortOrder:        2,
+            testCaseTitle:    'Last- und Performance-Prüfung',
+            expectedBehavior: 'Antwortzeit unter 200ms bei 50 parallelen Requests',
+            testStatus:       \App\Enums\ProcurementTestStatus::FAILED,
+            actualResult:     'Ladezeit lag im Schnitt bei 850ms (Schwellwert überschritten).',
+            executedByUserId: 3,
+            executedAt:       new DateTimeImmutable('2026-11-02 10:45:00', new DateTimeZone('UTC')),
+            createdByUserId:  1,
+            createdAt:        new DateTimeImmutable('2026-11-01 10:00:00', new DateTimeZone('UTC')),
+            updatedAt:        new DateTimeImmutable('2026-11-02 10:45:00', new DateTimeZone('UTC')),
+            executedByName:   'Max Testleiter',
+            createdByName:    'Antragsteller Alex',
+            screenshots:      []
+        );
+
+        $pdfBytes = $this->pdfService->generateDossierPdf(
+            request:         $request,
+            gates:           [$testGate],
+            attachments:     [],
+            votes:           [],
+            clarifications:  [],
+            assigneeLookups: [],
+            testCases:       [$tc1, $tc2],
+            auditLogs:       []
+        );
+
+        // Prüfung Kapitel 3: Gate-Block muss Prüfentscheidung und Test-Zusammenfassung enthalten
+        $this->assertStringContains('3. Ergebnisse', $pdfBytes);
+        $this->assertStringContains('Max Testleiter', $pdfBytes);
+        $this->assertStringContains('02.11.2026 11:30 UTC', $pdfBytes);
+        $this->assertStringContains('F-047', $pdfBytes);
+        $this->assertStringContains('2 Testf', $pdfBytes);
+        $this->assertStringContains('1 bestanden', $pdfBytes);
+        $this->assertStringContains('1 fehlgeschlagen', $pdfBytes);
+
+        // Prüfung Kapitel 6: Test- & Qualitätssicherungs-Protokoll
+        $this->assertStringContains('6. Test- &', $pdfBytes);
+        $this->assertStringContains('Gesamt: 2 Testf', $pdfBytes);
+        $this->assertStringContains('Bestanden: 1', $pdfBytes);
+        $this->assertStringContains('Fehlgeschlagen: 1', $pdfBytes);
+        $this->assertStringContains('Freigabeschnittstelle gesperrt: 1 Testfall', $pdfBytes);
+
+        // Details der einzelnen Testfälle
+        $this->assertStringContains('SSO- & MFA-Authentifizierung', $pdfBytes);
+        $this->assertStringContains('Max Testleiter', $pdfBytes);
+        $this->assertStringContains('02.11.2026 10:15 UTC', $pdfBytes);
+        $this->assertStringContains('Soll-Verhalten', $pdfBytes);
+        $this->assertStringContains('SAML-Response fehlerfrei validiert', $pdfBytes);
+        $this->assertStringContains('sso_login_success.png', $pdfBytes);
+
+        $this->assertStringContains('Last- und Performance-Pr', $pdfBytes);
+        $this->assertStringContains('Antwortzeit unter 200ms', $pdfBytes);
+        $this->assertStringContains('850ms', $pdfBytes);
+    }
+
+    private function testGenerateDossierPdfWithPlannedTestCasesFallbackFromBlueprint(): void
+    {
+        $blueprintSnapshot = [
+            'stages_definition' => [
+                [
+                    'stage_key'   => 'stage_3_test',
+                    'stage_title' => 'Phase 3: Integration & Test',
+                    'gates'       => [
+                        [
+                            'gate_key'           => 'test_functional',
+                            'gate_title'         => 'Fachlicher Integrationstest',
+                            'default_test_cases' => [
+                                [
+                                    'title'    => 'End-to-End Datenexport nach CSV/Excel',
+                                    'expected' => 'Alle gefilterten Datensätze werden ohne Zeichenverlust exportiert',
+                                ],
+                                [
+                                    'title'    => 'Mandanten-Datentrennung',
+                                    'expected' => 'Benutzer aus Mandant A können keine Daten aus Mandant B einsehen',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $request = new AppProcurementRequest(
+            id:                     30,
+            requestNumber:          'ANF-2026-00030',
+            blueprintId:            2,
+            title:                  'Testfall-Blueprint-Fallback CollabSuite',
+            applicationName:        'CollabSuite Enterprise',
+            vendorName:             'CollabCorp',
+            targetVersion:          '4.0.0',
+            deploymentModel:        ApplicationDeploymentModel::SAAS,
+            status:                 ProcurementStatus::IN_REVIEW,
+            currentStageKey:        'stage_1_triage',
+            requesterUserId:        1,
+            businessOwnerUserId:    null,
+            technicalOwnerUserId:   null,
+            serviceCenterId:        1,
+            costCenter:             null,
+            estimatedUsersCount:    null,
+            estimatedOneTimeCost:   null,
+            estimatedAnnualCost:    null,
+            currency:               'EUR',
+            intakeData:             [],
+            blueprintSnapshot:      $blueprintSnapshot,
+            finalDecisionSummary:   null,
+            compiledConditionsText: null,
+            linkedCmdbCiId:         null,
+            linkedContractId:       null,
+            linkedLicenseId:        null,
+            linkedChangeTicketId:   null,
+            finalPdfStoragePath:    null,
+            finalPdfSha256:         null,
+            submittedAt:            new DateTimeImmutable('2026-11-03 14:00:00', new DateTimeZone('UTC')),
+            completedAt:            null,
+            createdAt:              new DateTimeImmutable('2026-11-03 14:00:00', new DateTimeZone('UTC')),
+            updatedAt:              new DateTimeImmutable('2026-11-03 14:00:00', new DateTimeZone('UTC')),
+        );
+
+        $pdfBytes = $this->pdfService->generateDossierPdf(
+            request:         $request,
+            gates:           [],
+            attachments:     [],
+            votes:           [],
+            clarifications:  [],
+            assigneeLookups: [],
+            testCases:       [],
+            auditLogs:       []
+        );
+
+        $this->assertStringContains('6. Test- &', $pdfBytes);
+        $this->assertStringContains('2 Testf', $pdfBytes);
+        $this->assertStringContains('ausstehend', $pdfBytes);
+        $this->assertStringContains('End-to-End Datenexport nach CSV/Excel', $pdfBytes);
+        $this->assertStringContains('Mandanten-Datentrennung', $pdfBytes);
+        $this->assertStringContains('Mandant A', $pdfBytes);
     }
 
     private function assertSame(mixed $expected, mixed $actual): void

@@ -98,6 +98,7 @@ In bestehenden Blueprints bleibt das Feld `pdf_config_json` in der Datenbank erh
 - [x] Strikte Typisierung (`declare(strict_types=1);`) in allen betroffenen PHP-Dateien.
 - [x] Blueprint-Designer speichert erfolgreich ohne PDF-Checkboxen.
 - [x] Systemeinstellungen `/admin/settings?tab=procurement` persistieren Titel, Untertitel und Fußzeilentext revisionssicher im Audit-Log.
+- [x] Maximale Detailtiefe im PDF-Dossier: Automatische Datenbank- und Blueprint-Fallbacks garantieren, dass Testfälle (inkl. Soll-Verhalten, Ist-Ergebnis, Bildnachweisen und QS-Statistiken), Prüfentscheidungen, Auflagen und Klärungsschleifen auch bei unvollständigen Aufrufparametern lückenlos im Dokument gerendert werden.
 - [x] Das generierte PDF-Dossier enthält stets alle 10 Kapitel inklusive Statuswechsel-Chronologie.
 - [x] Es wird kein manueller Signaturblock mehr gerendert.
 - [x] `php bin/verify_docs.php` läuft erfolgreich ohne Fehler durch.
