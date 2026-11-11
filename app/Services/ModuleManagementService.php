@@ -340,6 +340,12 @@ class ModuleManagementService
                 'required_module' => null,
             ],
             [
+                'key'             => 'navigation_tiles',
+                'label'           => 'Navigation & Schnellzugriff',
+                'description'     => 'Kacheln je Navigationsbereich mit allen für den Benutzer verfügbaren Menüpunkten der Sidebar (F-054).',
+                'required_module' => null,
+            ],
+            [
                 'key'             => 'ticket_stats',
                 'label'           => 'Ticket-Statistiken (Störungen & Anfragen)',
                 'description'     => 'KPI-Zähler für offene Vorfälle, Service Requests und Fristpausen.',

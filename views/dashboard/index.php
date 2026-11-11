@@ -87,6 +87,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
                 <p>Neue Systemrollen, Zugriffsrechte oder Berechtigungen im IRM-Katalog anfragen.</p>
             </a>
 
+            <?php if (is_module_enabled(\App\Enums\SystemModule::SELF_SERVICE_ORDERS)): ?>
             <a href="/orders" class="action-tile">
                 <span class="action-tile-icon">
                     <?= svg_icon('file-text') ?>
@@ -94,9 +95,14 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
                 <h3>Meine Aufträge</h3>
                 <p>Status aller eigenen Anträge, Berechtigungsanfragen und Prüfprozesse einsehen.</p>
             </a>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </section>
+<?php endif; ?>
+
+<?php if (is_dashboard_widget_visible('navigation_tiles')): ?>
+    <?php require __DIR__ . '/partials/navigation_tiles.php'; ?>
 <?php endif; ?>
 
 <div class="grid-stats">

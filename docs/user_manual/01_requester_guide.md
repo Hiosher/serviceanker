@@ -99,6 +99,9 @@ Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert
 * **Neuer Antrag:** Über den Button *„Neuer Antrag / Berechtigung anfordern“* gelangst du direkt in den Berechtigungskatalog (`/irm/request`).
 * **Verlauf & Audit-Transparenz:** Nachvollziehbarkeit, wer deinen Antrag genehmigt oder freigegeben hat.
 
+> [!NOTE]
+> Das Modul „Self-Service-Aufträge“ kann durch Administratoren über die Systemeinstellungen deaktiviert werden (`self_service_orders`, F-054). Bei deaktiviertem Modul wird der Menüpunkt „Aufträge“ in der Sidebar ausgeblendet und direkte Zugriffe auf `/orders` werden gesperrt. Auf der Startseite dient in diesem Fall das Widget **„Navigation & Schnellzugriff“** zur Orientierung über alle noch aktiven Funktionsbereiche.
+
 ---
 
 ## 3. Störung melden (Incident) mit Smart-Search Ticket Deflection

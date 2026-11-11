@@ -661,6 +661,7 @@ Die Konfiguration des Systems erfolgt über standardisierte Umgebungsvariablen b
 | **MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM; übersteuert Admin-DB). |
 | **MODULE_SCIM_ENABLED** | bool | `false` | Fester Feature-Toggle für SCIM 2.0 Identity Provisioning REST-API (RFC 7643 / RFC 7644; übersteuert Admin-DB). |
 | **MODULE_APP_PROCUREMENT_ENABLED** | bool | `true` | Fester Feature-Toggle für Anwendungsbeschaffung & Software-Onboarding (`SystemModule::APP_PROCUREMENT`, F-046; übersteuert Admin-DB). |
+| **MODULE_SELF_SERVICE_ORDERS_ENABLED** | bool | `true` | Fester Feature-Toggle für die Self-Service-Auftragsansicht (`SystemModule::SELF_SERVICE_ORDERS`, F-054; übersteuert Admin-DB). |
 
 ---
 
@@ -725,6 +726,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `MacroExecutionService` | Verwaltung und atomare Transaktionsausführung mehrstufiger 1-Klick-Aktions-Makros auf Tickets inkl. `TicketStateMachine`-Prüfung und aggregiertem Audit-Logging (`macro_executed`, F-032) | `TicketMacroRepository`, `CannedResponseService`, `TicketRepository`, `UserRepository`, `TicketStateMachine`, `PriorityMatrixService`, `SlaCalculatorService`, `AuditLoggerService` |
 | `MajorIncidentService` | ITIL v4 Major Incident Management (Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcasts, War-Room-Koordination, PIR-Generierung) | `MajorIncidentRepository`, `MajorIncidentTimelineRepository`, `TicketRepository`, `StatusPageService`, `WebhookQueueService`, `AuditLogRepository` |
 | `ModuleManagementService` | Modulare Architektur, Feature-Toggles & 4-Augen-Freigabe | `ModuleRepository`, `system_settings` |
+| `NavigationService` | Single Source of Truth für Hauptnavigation & Startseiten-Widget „Navigation & Schnellzugriff“ (F-054): RBAC- & Modulfilterung in typisierte DTOs | `ModuleManagementService`, `MajorIncidentRepository` |
 | `MaintenanceModeService` | Aktivierung des Wartungsmodus & Drain-Guard für Worker | `storage/maintenance.flag` |
 | `MonitoringIngestService` | Ingestion externer Monitoring-Alarme via Webhook | `MonitoringTokenRepository` |
 | `MsGraphClientService` | Microsoft 365 Graph API Client via OAuth2 Client Credentials | `MsGraphClientInterface` |

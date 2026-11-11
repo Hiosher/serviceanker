@@ -19,6 +19,7 @@ enum SystemModule: string
     case CONTRACT_AND_LICENSE_MANAGEMENT = 'contract_and_license_management';
     case APP_PROCUREMENT   = 'app_procurement';
     case SCIM = 'scim';
+    case SELF_SERVICE_ORDERS = 'self_service_orders';
 
     public function label(): string
     {
@@ -37,6 +38,7 @@ enum SystemModule: string
             self::CONTRACT_AND_LICENSE_MANAGEMENT => 'IT-Vertragsmanagement & Lizenz-Compliance (SAM)',
             self::APP_PROCUREMENT    => 'Anwendungsbeschaffung & Software-Onboarding',
             self::SCIM               => 'SCIM 2.0 Identity Provisioning',
+            self::SELF_SERVICE_ORDERS => 'Self-Service-Aufträge & Anträge',
         };
     }
 
@@ -57,6 +59,7 @@ enum SystemModule: string
             self::CONTRACT_AND_LICENSE_MANAGEMENT => 'Wartungs-, Leasing- und SaaS-Verträge mit automatischem Fristen-Monitor (90/60/30 Tage), Software-Lizenz-Cockpit und DIN-66399-Ausmusterungsnachweisen.',
             self::APP_PROCUREMENT    => 'Mehrphasiges Software-Onboarding mit flexiblem GUI-Blueprint-Designer, parallelen Fach-Gates (ISB, Datenschutz, Architektur, Einkauf), KI-Dokumentenauswertung (TOMs/AVV), 1-Klick-Transition und PDF-Freigabedossier.',
             self::SCIM               => 'Standardisierte REST-API (RFC 7643 / 7644) zur automatisierten Benutzer- und Gruppenbereitstellung aus Cloud-IdPs (Entra ID, Okta).',
+            self::SELF_SERVICE_ORDERS => 'Schlanke Auftragsansicht (/orders) für Endanwender bei inaktivem Ticketing: eigene Anträge und Berechtigungen, Genehmigungen und Bereitstellungs-Queue. Deaktivierbar, wenn Aufträge nicht genutzt werden.',
         };
     }
 
@@ -77,6 +80,7 @@ enum SystemModule: string
             self::CONTRACT_AND_LICENSE_MANAGEMENT => 'briefcase',
             self::APP_PROCUREMENT    => 'layers',
             self::SCIM               => 'users',
+            self::SELF_SERVICE_ORDERS => 'file-text',
         };
     }
 

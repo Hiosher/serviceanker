@@ -88,8 +88,8 @@ $router->post('/api/quick-links/{id}/update', [\App\Controllers\UserQuickLinkCon
 $router->post('/api/quick-links/{id}/delete', [\App\Controllers\UserQuickLinkController::class, 'destroy'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
 $router->post('/api/quick-links/reorder', [\App\Controllers\UserQuickLinkController::class, 'reorder'], [AuthMiddleware::class, 'can:user.quick_links.manage']);
 
-// Universelle Auftrags- & Antragsverwaltung (F-019)
-$router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class]);
+// Universelle Auftrags- & Antragsverwaltung (F-019), abschaltbar über Modul „self_service_orders“ (F-054)
+$router->get('/orders', [OrderController::class, 'index'], [AuthMiddleware::class, 'module:self_service_orders']);
 
 // Ticketing-Kern & Kollaboration (Meilenstein 2 & 3)
 $router->get('/tickets', [TicketController::class, 'index'], [AuthMiddleware::class, 'module:ticketing']);

@@ -968,6 +968,13 @@ php bin/generate_db_grants.php --driver=mysql --db=serviceanker --output=/tmp/sa
 
 ---
 
+## 15. Modulverwaltung & Startseiten-Widgets (F-019, F-054)
+
+Unter **Administration → Systemeinstellungen → Module** (`/admin/settings?tab=modules`) können Administratoren alle Kernmodule von ServiceAnker über das technische Vier-Augen-Prinzip aktivieren oder deaktivieren:
+- **Modul „Self-Service-Aufträge & Anträge“ (`self_service_orders`):** Ermöglicht das vollständige Deaktivieren der schlanken Auftragsansicht (`/orders`) und der zugehörigen Sidebar-Gruppe. Wird das Modul deaktiviert, verbleiben bei abgeschaltetem Ticketing keine ungenutzten Menüpunkte in der Navigation und Zugriffe auf `/orders` werden mit HTTP 403 („Funktion nicht aktiviert“) abgewiesen.
+- **Startseiten-Widget „Navigation & Schnellzugriff“ (`navigation_tiles`):** Unter **Administration → Systemeinstellungen → Widgets** (`/admin/settings?tab=widgets`) konfigurierbar. Zeigt dem Anwender alle ihm gemäß RBAC und aktiver Module zur Verfügung stehenden Menübereiche als übersichtliche Kacheln direkt auf der Startseite an.
+
+
 ## 16. Webhooks & Externe Monitoring-Alarme
 
 ### 16.1 Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)

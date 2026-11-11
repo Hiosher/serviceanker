@@ -249,6 +249,10 @@ serviceanker/                       # Repository-Root
 │   │   │   └── ReviewModuleStateChangeDto.php
 │   │   ├── MonitoringAlertDto.php
 │   │   ├── MsGraphTokenResponseDto.php
+│   │   ├── Navigation/
+│   │   │   ├── NavigationContextDto.php
+│   │   │   ├── NavigationGroupDto.php
+│   │   │   └── NavigationItemDto.php
 │   │   ├── NotificationPreferenceItemDto.php
 │   │   ├── OidcCallbackDto.php
 │   │   ├── OidcDiscoveryDto.php
@@ -745,6 +749,7 @@ serviceanker/                       # Repository-Root
 │       ├── ModuleManagementService.php
 │       ├── MonitoringIngestService.php
 │       ├── MsGraphClientService.php
+│       ├── NavigationService.php
 │       ├── NotificationPreferenceService.php
 │       ├── OidcAuthService.php
 │       ├── PasswordResetService.php
@@ -1134,6 +1139,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 051-deep-link-redirect-after-login.md
 │   │   ├── 052-procurement-standardized-dossier-pdf.md
 │   │   ├── 053-procurement-slas-and-process-reporting.md
+│   │   ├── 054-self-service-orders-module-and-navigation-widget.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1237,6 +1243,7 @@ serviceanker/                       # Repository-Root
 │       ├── Milestone5Test.php
 │       ├── ModularAiCoreAndTaskConfigurationTest.php
 │       ├── ModuleManagementDualControlTest.php
+│       ├── NavigationServiceAndOrdersModuleTest.php
 │       ├── NotificationPreferencesTest.php
 │       ├── OidcAndMfaIntegrationTest.php
 │       ├── OptionalTemplateSlaDeactivationTest.php
@@ -1360,7 +1367,9 @@ serviceanker/                       # Repository-Root
     │   ├── index.php
     │   └── show.php
     ├── dashboard/
-    │   └── index.php
+    │   ├── index.php
+    │   └── partials/
+    │       └── navigation_tiles.php
     ├── data/
     │   ├── export_index.php
     │   ├── history.php

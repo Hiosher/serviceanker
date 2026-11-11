@@ -95,7 +95,7 @@ final class ModuleManagementDualControlTest
     private function testSystemModuleEnumProperties(): void
     {
         $modules = SystemModule::cases();
-        $this->assert(count($modules) === 14, 'Exakt 14 SystemModule definiert.');
+        $this->assert(count($modules) === 15, 'Exakt 15 SystemModule definiert (inkl. self_service_orders, F-054).');
 
         $expectedKeys = [
             'ticketing',
@@ -112,6 +112,7 @@ final class ModuleManagementDualControlTest
             'contract_and_license_management',
             'scim',
             'app_procurement',
+            'self_service_orders',
         ];
 
         foreach ($modules as $module) {
@@ -539,6 +540,7 @@ final class ModuleManagementDualControlTest
 
         // 2. Ticketing inaktiv -> sidebar enthält data-nav-id="orders", aber KEIN data-nav-id="ticketing"
         $_ENV['MODULE_TICKETING_ENABLED'] = 'false';
+        $_ENV['MODULE_SELF_SERVICE_ORDERS_ENABLED'] = 'true';
         ModuleManagementService::clearCache();
 
         ob_start();
@@ -548,7 +550,18 @@ final class ModuleManagementDualControlTest
         $this->assert(str_contains($sidebarWithOrders, 'data-nav-id="orders"'), 'Sidebar enthält Aufträge-Gruppe wenn Ticketing inaktiv');
         $this->assert(!str_contains($sidebarWithOrders, 'data-nav-id="ticketing"'), 'Sidebar enthält KEIN Ticketing wenn inaktiv');
 
-        unset($_ENV['MODULE_TICKETING_ENABLED']);
+        // 3. Ticketing inaktiv UND Orders inaktiv -> weder ticketing noch orders
+        $_ENV['MODULE_SELF_SERVICE_ORDERS_ENABLED'] = 'false';
+        ModuleManagementService::clearCache();
+
+        ob_start();
+        require dirname(__DIR__, 2) . '/views/partials/sidebar.php';
+        $sidebarWithoutBoth = (string) ob_get_clean();
+
+        $this->assert(!str_contains($sidebarWithoutBoth, 'data-nav-id="orders"'), 'Sidebar enthält KEINE Aufträge-Gruppe wenn self_service_orders inaktiv');
+        $this->assert(!str_contains($sidebarWithoutBoth, 'data-nav-id="ticketing"'), 'Sidebar enthält KEIN Ticketing wenn inaktiv');
+
+        unset($_ENV['MODULE_TICKETING_ENABLED'], $_ENV['MODULE_SELF_SERVICE_ORDERS_ENABLED']);
         ModuleManagementService::clearCache();
     }
 
@@ -580,7 +593,7 @@ final class ModuleManagementDualControlTest
         $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
 
         $widgets = $service->getDashboardWidgets();
-        $this->assert(count($widgets) === 5, 'Exakt 5 Standard-Dashboard-Widgets definiert.');
+        $this->assert(count($widgets) === 6, 'Exakt 6 Standard-Dashboard-Widgets definiert (inkl. navigation_tiles, F-054).');
 
         // Prüfen, ob ticket_stats sichtbar ist wenn ticketing aktiv
         $this->assert($service->isDashboardWidgetVisible('ticket_stats'), 'Ticket-Stats-Widget sichtbar wenn Ticketing aktiv');
