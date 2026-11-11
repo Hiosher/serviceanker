@@ -813,7 +813,7 @@ Das SACM-Modul erweitert das Asset-Inventar um eine umfassende Steuerung und Ver
 
 ### 10.5 Anwendungsbeschaffung & Software-Onboarding (`AppProcurementController`, `/app-procurement`)
 
-Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PROCUREMENT`, `F-046`) unterstützt die strukturierte Neueinführung von Anwendungen, Cloud-/SaaS-Diensten und KI-Systemen (`APP#YYYY-MM-DD-XXXX`):
+Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PROCUREMENT`, `F-046`) (in der Seitenleiste unter **Beschaffung** erreichbar) unterstützt die strukturierte Neueinführung von Anwendungen, Cloud-/SaaS-Diensten und KI-Systemen (`APP#YYYY-MM-DD-XXXX`):
 
 * **Bedarfsantrag, Blueprint-Auswahl & Entwurfs-Wiederaufnahme (`/app-procurement/create`, `/app-procurement/{id}/edit`):**
   * **Blueprint-Auswahl & kompaktes Banner:** Existieren mehrere Beschaffungs-Blueprints, führt ein vorgeschalteter Auswahlbildschirm mit visuellen Karten zur fundierten Entscheidung. Im Assistenten fasst ein gestrafftes Banner Icon, Blueprint-Name und Status-Pill kompakt in einer Zeile zusammen.

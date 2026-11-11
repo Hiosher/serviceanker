@@ -35,6 +35,8 @@
             >
         </div>
 
+        <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
+
         <div class="form-group">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
                 <label for="password" style="margin-bottom: 0;">Passwort</label>
@@ -50,8 +52,6 @@
                 autocomplete="current-password"
             >
         </div>
-
-        <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
     </form>
 
     <div class="auth-demo-hint">

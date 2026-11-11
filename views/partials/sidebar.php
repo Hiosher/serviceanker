@@ -90,7 +90,7 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
             <details class="nav-group" data-nav-id="orders" <?= str_starts_with($currentPath, '/orders') ? 'open' : '' ?>>
                 <summary class="nav-section">
                     <span class="nav-section-title">
-                        <span class="nav-section-icon"><?= svg_icon('layers') ?></span>
+                        <span class="nav-section-icon"><?= svg_icon('ticket') ?></span>
                         <span>Aufträge</span>
                     </span>
                     <span class="nav-section-arrow" aria-hidden="true"></span>
@@ -231,7 +231,7 @@ if ($isMajorIncidentsEnabled && $userId > 0) {
                 <summary class="nav-section">
                     <span class="nav-section-title">
                         <span class="nav-section-icon"><?= svg_icon('layers') ?></span>
-                        <span>Anwendungsbeschaffung</span>
+                        <span>Beschaffung</span>
                     </span>
                     <span class="nav-section-arrow" aria-hidden="true"></span>
                 </summary>

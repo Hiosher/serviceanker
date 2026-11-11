@@ -139,7 +139,7 @@ final readonly class AppProcurementController
         );
 
         View::render('procurement/index', [
-            'pageTitle'        => 'Anwendungsbeschaffung & Software-Onboarding – ServiceAnker',
+            'pageTitle'        => 'Beschaffung – ServiceAnker',
             'requests'         => $requests,
             'selectedStatus'   => $statusRaw,
             'searchQuery'      => $search,
