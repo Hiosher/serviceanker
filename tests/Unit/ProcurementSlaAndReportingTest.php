@@ -617,7 +617,7 @@ class MockProcurementSlaPdo extends PDO
                 }
                 return false;
             }
-            public function fetchAll(...$args): array {
+            public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed $class = null, mixed $constructorArgs = null, mixed ...$args): array {
                 if (str_contains($this->q, "SELECT id FROM app_procurement_requests")) {
                     return [10];
                 }
@@ -648,8 +648,8 @@ class MockProcurementSlaPdo extends PDO
             }
         };
     }
-    public function query(...$args): PDOStatement|false {
-        return $this->prepare($args[0] ?? '');
+    public function query(string $query, ?int $fetchMode = null, mixed $classname = null, mixed $constructorArgs = null, mixed ...$fetchModeArgs): PDOStatement|false {
+        return $this->prepare($query);
     }
     public function exec(string $statement): int|false { return 1; }
 }
