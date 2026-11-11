@@ -15,12 +15,6 @@ $exportQuery = http_build_query([
 ]);
 ?>
 <div class="mb-4 flex-between">
-    <div>
-        <h1 class="h2 mb-1">SLA- &amp; Prozessmanagement-Reporting</h1>
-        <p class="text-muted mb-0">
-            Kennzahlen, Durchlaufzeiten und Engpass-Analysen für Anwendungsbeschaffungen und Freigabe-Gates.
-        </p>
-    </div>
     <div class="d-flex gap-2">
         <a href="/app-procurement" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> Zurück zu Vorgängen
@@ -32,47 +26,45 @@ $exportQuery = http_build_query([
 </div>
 
 <!-- Filter-Bar -->
-<div class="card p-3 mb-4">
-    <form method="GET" action="/app-procurement/reporting" class="row g-2 align-items-end">
-        <div class="col-md-2">
-            <label class="form-label small text-muted mb-1">Von Datum</label>
-            <input type="date" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
-        </div>
-        <div class="col-md-2">
-            <label class="form-label small text-muted mb-1">Bis Datum</label>
-            <input type="date" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>">
-        </div>
-        <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">Prozess-Blueprint</label>
-            <select name="blueprint_id" class="form-select form-select-sm">
-                <option value="">Alle Blueprints</option>
-                <?php foreach ($blueprints as $bp): ?>
-                    <option value="<?= e((string) $bp->id) ?>" <?= $filter->blueprintId === $bp->id ? 'selected' : '' ?>>
-                        <?= e($bp->name) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label small text-muted mb-1">Federführendes Service-Center</label>
-            <select name="service_center_id" class="form-select form-select-sm">
-                <option value="">Alle Service-Center</option>
-                <?php foreach ($serviceCenters as $sc): ?>
-                    <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
-                        <?= e($sc->name) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-primary btn-sm w-100">
-                <?= svg_icon('filter') ?> Filtern
-            </button>
-            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm">
-                <?= svg_icon('rotate-ccw') ?>
-            </a>
-        </div>
-    </form>
+<div class="card mb-4" style="padding: 0.85rem 1.25rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+        <form method="GET" action="/app-procurement/reporting" style="display: flex; align-items: center; gap: 0.5rem; margin: 0; flex-wrap: nowrap; flex-shrink: 0;">
+
+                <label class="form-label small text-muted mb-1">Von</label>
+                <input type="date" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
+
+                <label class="form-label small text-muted mb-1">Bis</label>
+                <input type="date" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>">
+
+                <label class="form-label small text-muted mb-1">Blueprint</label>
+                <select name="blueprint_id" class="form-select form-select-sm">
+                    <option value="">Alle Blueprints</option>
+                    <?php foreach ($blueprints as $bp): ?>
+                        <option value="<?= e((string) $bp->id) ?>" <?= $filter->blueprintId === $bp->id ? 'selected' : '' ?>>
+                            <?= e($bp->name) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <label class="form-label small text-muted mb-1">Service-Center</label>
+                <select name="service_center_id" class="form-select form-select-sm">
+                    <option value="">Alle Service-Center</option>
+                    <?php foreach ($serviceCenters as $sc): ?>
+                        <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
+                            <?= e($sc->name) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
+                <button type="submit" class="btn btn-primary btn-sm w-100">
+                    <?= svg_icon('filter') ?> Filtern
+                </button>
+                <a href="/app-procurement/reporting" class="btn btn-outline btn-sm">
+                    <?= svg_icon('rotate-ccw') ?>
+                </a>
+
+        </form>
+    </div>
 </div>
 
 <!-- KPI-Übersichtskarten -->
@@ -107,11 +99,6 @@ $exportQuery = http_build_query([
         <div class="stat-label">&Oslash; Wartezeit auf Antragsteller</div>
         <div class="stat-value text-info"><?= e(number_format($summary->avgApplicantWaitWorkdays, 1, ',', '.')) ?> <span class="text-sm text-muted">Tage</span></div>
         <div class="text-muted small mt-1">Rückfragen &amp; Zuarbeiten (SLA ruhte)</div>
-    </div>
-    <div class="card stat-card">
-        <div class="stat-label">3-Jahres-TCO (Portfolio)</div>
-        <div class="stat-value text-primary"><?= e(number_format($summary->totalThreeYearTco, 2, ',', '.')) ?> <span class="text-sm text-muted">&euro;</span></div>
-        <div class="text-muted small mt-1">Laufende Kosten p. a.: <?= e(number_format($summary->totalAnnualCost, 2, ',', '.')) ?> &euro;</div>
     </div>
 </div>
 
@@ -163,7 +150,6 @@ $exportQuery = http_build_query([
                 <thead>
                     <tr>
                         <th>Prüf-Gate</th>
-                        <th>Zuständig</th>
                         <th class="text-center">Prüfungen</th>
                         <th class="text-center">Überfällig</th>
                         <th class="text-end">&Oslash; Bearbeitung</th>
@@ -176,7 +162,6 @@ $exportQuery = http_build_query([
                         <?php foreach ($summary->gateBottlenecks as $gb): ?>
                             <tr>
                                 <td class="font-semibold"><?= e($gb['gate_title']) ?></td>
-                                <td><span class="badge badge-neutral"><?= e($gb['assignee_value']) ?></span></td>
                                 <td class="text-center"><?= e((string) $gb['total_evaluations']) ?></td>
                                 <td class="text-center <?= $gb['overdue_count'] > 0 ? 'text-danger font-semibold' : 'text-muted' ?>">
                                     <?= e((string) $gb['overdue_count']) ?>
@@ -185,75 +170,6 @@ $exportQuery = http_build_query([
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end"><?= e(number_format($gb['avg_net_days'], 1, ',', '.')) ?> Tage</td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- Finanz- & Budget-Übersicht (3J-TCO) -->
-<div class="grid-2 gap-4 mb-4">
-    <!-- TCO nach Betriebsmodell -->
-    <div class="card p-0">
-        <div class="card-header p-3 border-bottom">
-            <h3 class="h4 mb-0"><?= svg_icon('pie-chart') ?> 3J-TCO nach Betriebsmodell</h3>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Betriebsmodell</th>
-                        <th class="text-end">3J-TCO (&euro;)</th>
-                        <th class="text-end">Anteil</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($summary->tcoByDeploymentModel)): ?>
-                        <tr><td colspan="3" class="text-center text-muted p-3">Keine Kostendaten vorhanden</td></tr>
-                    <?php else: ?>
-                        <?php foreach ($summary->tcoByDeploymentModel as $modelName => $amount): ?>
-                            <tr>
-                                <td class="font-semibold"><?= e($modelName) ?></td>
-                                <td class="text-end font-semibold"><?= number_format($amount, 2, ',', '.') ?> &euro;</td>
-                                <td class="text-end text-muted">
-                                    <?= $summary->totalThreeYearTco > 0 ? round(($amount / $summary->totalThreeYearTco) * 100, 1) : 0 ?>%
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- TCO nach Service-Center -->
-    <div class="card p-0">
-        <div class="card-header p-3 border-bottom">
-            <h3 class="h4 mb-0"><?= svg_icon('map-pin') ?> 3J-TCO nach Service-Center</h3>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Service-Center</th>
-                        <th class="text-end">3J-TCO (&euro;)</th>
-                        <th class="text-end">Anteil</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($summary->tcoByServiceCenter)): ?>
-                        <tr><td colspan="3" class="text-center text-muted p-3">Keine Kostendaten vorhanden</td></tr>
-                    <?php else: ?>
-                        <?php foreach ($summary->tcoByServiceCenter as $scName => $amount): ?>
-                            <tr>
-                                <td class="font-semibold"><?= e($scName) ?></td>
-                                <td class="text-end font-semibold"><?= number_format($amount, 2, ',', '.') ?> &euro;</td>
-                                <td class="text-end text-muted">
-                                    <?= $summary->totalThreeYearTco > 0 ? round(($amount / $summary->totalThreeYearTco) * 100, 1) : 0 ?>%
-                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

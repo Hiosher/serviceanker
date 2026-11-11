@@ -58,7 +58,7 @@ final readonly class ProcurementReportingController
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
 
         View::render('procurement/reporting', [
-            'pageTitle'      => 'SLA- & Prozessmanagement-Reporting – ServiceAnker',
+            'pageTitle'      => 'Beschaffungs-Reporting – ServiceAnker',
             'summary'        => $summary,
             'filter'         => $filter,
             'blueprints'     => $blueprints,
