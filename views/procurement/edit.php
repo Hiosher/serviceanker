@@ -458,12 +458,14 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
                         $fOpts  = is_array($field['options'] ?? null) ? $field['options'] : [];
                         $depField = (string) ($field['depends_on']['field'] ?? '');
                         $depValue = (string) ($field['depends_on']['value'] ?? '');
+                        $depOp    = (string) ($field['depends_on']['operator'] ?? 'equals');
                         $currentVal = $procurement->intakeData[$fKey] ?? '';
                         ?>
                         <div class="form-group intake-dynamic-group"
                              data-field-key="<?= e($fKey) ?>"
                              data-dep-field="<?= e($depField) ?>"
-                             data-dep-value="<?= e($depValue) ?>">
+                             data-dep-value="<?= e($depValue) ?>"
+                             data-dep-operator="<?= e($depOp) ?>">
                             <label for="intake_<?= e($fKey) ?>">
                                 <?= e($fLabel) ?> <?= $fReq ? '*' : '' ?>
                             </label>
@@ -633,7 +635,8 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
     function updateConditionalFields() {
         document.querySelectorAll('.intake-dynamic-group').forEach(function (grp) {
             var depField = grp.getAttribute('data-dep-field');
-            var depVal   = grp.getAttribute('data-dep-value');
+            var depVal   = grp.getAttribute('data-dep-value') || '';
+            var depOp    = grp.getAttribute('data-dep-operator') || 'equals';
             if (!depField) return;
 
             var parentInput = document.getElementById('intake_' + depField) || document.getElementById(depField);
@@ -643,11 +646,36 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
             if (parentInput.type === 'checkbox') {
                 curVal = parentInput.checked ? '1' : '0';
             }
+            var actual = curVal !== undefined && curVal !== null ? String(curVal) : '';
+            var visible = true;
+            if (depOp === 'equals' || depOp === 'eq') {
+                visible = (actual.toLowerCase() === depVal.toLowerCase());
+            } else if (depOp === 'not_equals' || depOp === 'neq') {
+                visible = (actual.toLowerCase() !== depVal.toLowerCase());
+            } else if (depOp === 'is_not_empty' || depOp === 'not_empty') {
+                visible = (actual.trim() !== '');
+            } else if (depOp === 'is_empty' || depOp === 'empty') {
+                visible = (actual.trim() === '');
+            } else if (depOp === 'in') {
+                var listIn = depVal.indexOf('|') > -1 ? depVal.split('|') : depVal.split(',');
+                visible = listIn.map(function (s) { return s.trim().toLowerCase(); }).indexOf(actual.toLowerCase()) > -1;
+            } else if (depOp === 'not_in') {
+                var listNotIn = depVal.indexOf('|') > -1 ? depVal.split('|') : depVal.split(',');
+                visible = listNotIn.map(function (s) { return s.trim().toLowerCase(); }).indexOf(actual.toLowerCase()) === -1;
+            } else if (depOp === 'greater_than' || depOp === 'gt') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) > parseFloat(depVal);
+            } else if (depOp === 'greater_than_or_equal' || depOp === 'gte') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) >= parseFloat(depVal);
+            } else if (depOp === 'less_than' || depOp === 'lt') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) < parseFloat(depVal);
+            } else if (depOp === 'less_than_or_equal' || depOp === 'lte') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) <= parseFloat(depVal);
+            }
 
-            if (String(curVal).toLowerCase() === String(depVal).toLowerCase()) {
-                grp.style.display = '';
-            } else {
-                grp.style.display = 'none';
+            grp.style.display = visible ? '' : 'none';
+            var inputEl = grp.querySelector('input, select, textarea');
+            if (inputEl && !visible) {
+                inputEl.removeAttribute('required');
             }
         });
     }

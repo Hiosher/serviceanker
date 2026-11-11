@@ -504,25 +504,25 @@ $formAction = $isEdit && $blueprint !== null
     </div>
 </form>
 
-<!-- Modal: Hilfe zu Gate-Bedingungen -->
+<!-- Modal: Hilfe zu Gate- & Intake-Bedingungen -->
 <div id="modal-condition-help" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;z-index:9999;">
-    <div style="background:#fff;border-radius:8px;max-width:700px;width:95%;max-height:90vh;overflow-y:auto;padding:1.5rem;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+    <div style="background:#fff;border-radius:8px;max-width:720px;width:95%;max-height:90vh;overflow-y:auto;padding:1.5rem;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
         <div class="flex-between mb-3">
-            <h3 class="h5 mb-0 font-weight-bold">ℹ️ Bedingungs-Syntax &amp; Operatoren für Prüf-Gates</h3>
+            <h3 class="h5 mb-0 font-weight-bold">ℹ️ Anleitung: Bedingte Aktivierung &amp; Operatoren</h3>
             <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-condition-help').style.display='none'">&times;</button>
         </div>
         <p class="small text-muted mb-3">
-            Mit einer Bedingung wird ein Prüf-Gate nur dann zur Pflichtprüfung aktiviert, wenn die Antragsdaten die Bedingung erfüllen. Trifft die Bedingung nicht zu, wird das Gate automatisch als <em>„Nicht erforderlich / Übersprungen“</em> markiert.
+            Mit einer Bedingung wird ein Prüf-Gate nur dann zur Pflichtprüfung aktiviert (bzw. eine Intake-Frage eingeblendet), wenn die Antragsdaten die konfigurierte Regel erfüllen.
+            Trifft die Bedingung nicht zu, wird das Gate beim Start des Verfahrens automatisch übersprungen (<em>„Nicht erforderlich / Übersprungen“</em>).
         </p>
 
-        <h4 class="h6 font-weight-bold mb-1">Syntax</h4>
-        <p class="small mb-2">
-            <code>feld:operator:wert</code>
+        <h4 class="h6 font-weight-bold mb-1">Visueller Bedingungs-Builder</h4>
+        <p class="small text-muted mb-3">
+            Der Blueprint-Designer bietet für jede Bedingung eine geführte 3-teilige Maske:
+            <strong>1. Feld-Auswahl</strong> (Antrags-Stammdaten, Governance-Felder oder Intake-Fragen),
+            <strong>2. Operator</strong> und
+            <strong>3. Vergleichswert</strong> (bei Feldern mit festen Auswahloptionen automatisch als Dropdown).
         </p>
-        <ul class="small text-muted mb-3">
-            <li><strong>Intake-Fragebogen:</strong> Verwenden Sie das Präfix <code>intake.</code> gefolgt vom Feld-Key (z. B. <code>intake.processes_personal_data:equals:yes</code>).</li>
-            <li><strong>Antrags-Stammdaten:</strong> Ohne Präfix für Standardfelder (z. B. <code>deployment_model:equals:saas</code>, <code>target_ci_type:equals:cloud_service</code>, <code>estimated_users_count:gte:100</code>).</li>
-        </ul>
 
         <h4 class="h6 font-weight-bold mb-1">Verfügbare Operatoren</h4>
         <div class="table-responsive mb-3">
@@ -536,54 +536,54 @@ $formAction = $isEdit && $blueprint !== null
                 </thead>
                 <tbody>
                     <tr>
-                        <td><code>equals</code> (oder <code>eq</code>)</td>
-                        <td>Wert ist exakt gleich</td>
-                        <td><code>intake.personal_data:equals:yes</code></td>
+                        <td><code>ist gleich (=)</code></td>
+                        <td>Wert entspricht exakt dem Vergleichswert</td>
+                        <td><code>Verarbeitet personenbezogene Daten? = Ja</code></td>
                     </tr>
                     <tr>
-                        <td><code>not_equals</code> (oder <code>neq</code>)</td>
-                        <td>Wert ist ungleich</td>
-                        <td><code>deployment_model:neq:on_premise</code></td>
+                        <td><code>ist ungleich (≠)</code></td>
+                        <td>Wert weicht vom Vergleichswert ab</td>
+                        <td><code>Betriebsmodell ≠ On-Premise</code></td>
                     </tr>
                     <tr>
-                        <td><code>in</code></td>
-                        <td>Wert ist in Pipe-Liste enthalten</td>
-                        <td><code>intake.protection:in:high|very_high</code></td>
+                        <td><code>ist einer von (Liste)</code></td>
+                        <td>Wert ist in Pipe-Liste enthalten (z. B. <code>saas|hybrid</code>)</td>
+                        <td><code>Betriebsmodell ∈ saas|hybrid</code></td>
                     </tr>
                     <tr>
-                        <td><code>not_in</code></td>
-                        <td>Wert ist nicht in der Liste</td>
-                        <td><code>intake.hosting:not_in:de|eu</code></td>
+                        <td><code>ist keiner von (Liste)</code></td>
+                        <td>Wert ist nicht in der Liste enthalten</td>
+                        <td><code>Hosting-Region ∉ de|eu</code></td>
                     </tr>
                     <tr>
-                        <td><code>greater_than</code> (oder <code>gt</code>)</td>
-                        <td>Numerisch größer als</td>
-                        <td><code>estimated_tco:gt:50000</code></td>
+                        <td><code>größer als (&gt;)</code></td>
+                        <td>Numerisch größer als der Schwellenwert</td>
+                        <td><code>Jahreskosten &gt; 50000</code></td>
                     </tr>
                     <tr>
-                        <td><code>greater_than_or_equal</code> (oder <code>gte</code>)</td>
-                        <td>Numerisch größer oder gleich</td>
-                        <td><code>estimated_users_count:gte:50</code></td>
+                        <td><code>größer oder gleich (≥)</code></td>
+                        <td>Numerisch größer oder gleich dem Schwellenwert</td>
+                        <td><code>Benutzeranzahl ≥ 50</code></td>
                     </tr>
                     <tr>
-                        <td><code>less_than</code> (oder <code>lt</code>)</td>
-                        <td>Numerisch kleiner als</td>
-                        <td><code>estimated_tco:lt:10000</code></td>
+                        <td><code>kleiner als (&lt;)</code></td>
+                        <td>Numerisch kleiner als der Schwellenwert</td>
+                        <td><code>Einmalkosten &lt; 10000</code></td>
                     </tr>
                     <tr>
-                        <td><code>less_than_or_equal</code> (oder <code>lte</code>)</td>
-                        <td>Numerisch kleiner oder gleich</td>
-                        <td><code>estimated_users_count:lte:10</code></td>
+                        <td><code>kleiner oder gleich (≤)</code></td>
+                        <td>Numerisch kleiner oder gleich dem Schwellenwert</td>
+                        <td><code>Benutzeranzahl ≤ 10</code></td>
                     </tr>
                     <tr>
-                        <td><code>is_not_empty</code> (oder <code>not_empty</code>)</td>
-                        <td>Feld ausgefüllt (nicht leer)</td>
-                        <td><code>intake.custom_vendor:not_empty:1</code></td>
+                        <td><code>ist ausgefüllt</code></td>
+                        <td>Feld wurde befüllt / ist nicht leer (kein Wert erforderlich)</td>
+                        <td><code>Fachlicher Nutzen ist ausgefüllt</code></td>
                     </tr>
                     <tr>
-                        <td><code>is_empty</code> (oder <code>empty</code>)</td>
-                        <td>Feld ist leer / nicht befüllt</td>
-                        <td><code>intake.legacy_system:empty:1</code></td>
+                        <td><code>ist leer</code></td>
+                        <td>Feld ist nicht befüllt / leer (kein Wert erforderlich)</td>
+                        <td><code>Altsystem ist leer</code></td>
                     </tr>
                 </tbody>
             </table>
@@ -670,6 +670,487 @@ $formAction = $isEdit && $blueprint !== null
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    var STANDARD_PROCUREMENT_FIELDS = [
+        {
+            key: 'deployment_model',
+            label: 'Betriebsmodell (deployment_model)',
+            type: 'select',
+            options: [
+                { value: 'saas', label: 'SaaS (Cloud)' },
+                { value: 'on_premise', label: 'On-Premise (Eigenbetrieb)' },
+                { value: 'hybrid', label: 'Hybrid' },
+                { value: 'cloud_hosting', label: 'Cloud Hosting (IaaS/PaaS)' }
+            ]
+        },
+        {
+            key: 'target_ci_type',
+            label: 'Ziel-CI-Typ (target_ci_type)',
+            type: 'select',
+            options: [
+                { value: 'cloud_service', label: 'Cloud Service' },
+                { value: 'software', label: 'Software / Anwendung' },
+                { value: 'hardware', label: 'Hardware' },
+                { value: 'service', label: 'IT-Service' }
+            ]
+        },
+        {
+            key: 'estimated_users_count',
+            label: 'Geschätzte Benutzeranzahl (estimated_users_count)',
+            type: 'number'
+        },
+        {
+            key: 'estimated_annual_cost',
+            label: 'Geschätzte Jahreskosten (estimated_annual_cost)',
+            type: 'number'
+        },
+        {
+            key: 'estimated_one_time_cost',
+            label: 'Geschätzte Einmalkosten (estimated_one_time_cost)',
+            type: 'number'
+        }
+    ];
+
+    var CONDITION_OPERATORS = [
+        { value: 'equals', label: 'ist gleich (=)', sym: '=' },
+        { value: 'not_equals', label: 'ist ungleich (≠)', sym: '≠' },
+        { value: 'in', label: 'ist einer von (Liste mit |)', sym: '∈' },
+        { value: 'not_in', label: 'ist keiner von (Liste mit |)', sym: '∉' },
+        { value: 'greater_than', label: 'größer als (>)', sym: '>' },
+        { value: 'greater_than_or_equal', label: 'größer oder gleich (≥)', sym: '≥' },
+        { value: 'less_than', label: 'kleiner als (<)', sym: '<' },
+        { value: 'less_than_or_equal', label: 'kleiner oder gleich (≤)', sym: '≤' },
+        { value: 'is_not_empty', label: 'ist ausgefüllt (nicht leer)', sym: 'ausgefüllt', noValue: true },
+        { value: 'is_empty', label: 'ist leer (nicht befüllt)', sym: 'leer', noValue: true }
+    ];
+
+    function normalizeCondition(rawCond) {
+        if (!rawCond) return null;
+        if (typeof rawCond === 'string') {
+            var raw = rawCond.trim();
+            if (raw.indexOf(':') > -1) {
+                var parts = raw.split(':');
+                if (parts.length >= 3) {
+                    var v = parts.slice(2).join(':').trim();
+                    var op = parts[1].trim();
+                    return {
+                        field: parts[0].trim(),
+                        operator: op,
+                        value: (op === 'in' || op === 'not_in') && v.indexOf('|') > -1 ? v.split('|') : v
+                    };
+                }
+            } else if (raw.indexOf('=') > 0) {
+                var partsEq = raw.split('=');
+                return {
+                    field: partsEq[0].trim(),
+                    operator: 'equals',
+                    value: partsEq.slice(1).join('=').trim()
+                };
+            }
+            return null;
+        }
+        if (typeof rawCond === 'object') {
+            var f = String(rawCond.field !== undefined && rawCond.field !== null ? rawCond.field : '').trim();
+            var op = String(rawCond.operator || 'equals').trim();
+            var val = rawCond.value !== undefined && rawCond.value !== null ? rawCond.value : '';
+            return {
+                field: f,
+                operator: op,
+                value: val
+            };
+        }
+        return null;
+    }
+
+    function getConditionFieldCatalog(contextType, currentFieldKey) {
+        var groups = [
+            { group: 'Antrags-Stammdaten', fields: [] },
+            { group: 'Governance-Felder (Schritt 2)', fields: [] },
+            { group: 'Intake-Fragen (Schritt 3)', fields: [] }
+        ];
+
+        STANDARD_PROCUREMENT_FIELDS.forEach(function (sf) {
+            groups[0].fields.push({
+                key: sf.key,
+                label: sf.label,
+                type: sf.type,
+                options: sf.options || []
+            });
+        });
+
+        govSchema.forEach(function (gf) {
+            if (!gf.key) return;
+            groups[1].fields.push({
+                key: gf.key,
+                label: (gf.label || gf.key) + ' (' + gf.key + ')',
+                type: gf.type,
+                options: Array.isArray(gf.options) ? gf.options : []
+            });
+        });
+
+        intakeSchema.forEach(function (inf) {
+            if (!inf.key) return;
+            if (contextType === 'intake' && inf.key === currentFieldKey) return;
+            var fullKey = contextType === 'gate' ? ('intake.' + inf.key) : inf.key;
+            groups[2].fields.push({
+                key: fullKey,
+                rawKey: inf.key,
+                label: (inf.label || inf.key) + ' (' + inf.key + ')',
+                type: inf.type,
+                options: Array.isArray(inf.options) ? inf.options : []
+            });
+        });
+
+        return groups;
+    }
+
+    function findConditionFieldDef(fieldKey, contextType, currentFieldKey) {
+        if (!fieldKey) return null;
+        var catalog = getConditionFieldCatalog(contextType, currentFieldKey);
+        for (var g = 0; g < catalog.length; g++) {
+            var fList = catalog[g].fields;
+            for (var i = 0; i < fList.length; i++) {
+                if (fList[i].key === fieldKey) {
+                    return fList[i];
+                }
+                if (contextType === 'gate') {
+                    if (fList[i].key === 'intake.' + fieldKey || (fList[i].rawKey && fList[i].rawKey === fieldKey)) {
+                        return fList[i];
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    function renderFieldSelectOptions(catalog, selectedKey) {
+        var html = '<option value="">-- Prüffeld wählen --</option>';
+        var foundSelected = false;
+
+        catalog.forEach(function (grp) {
+            if (!grp.fields.length) return;
+            html += '<optgroup label="' + esc(grp.group) + '">';
+            grp.fields.forEach(function (f) {
+                var isSel = (f.key === selectedKey || (f.rawKey && f.rawKey === selectedKey));
+                if (isSel) foundSelected = true;
+                html += '<option value="' + esc(f.key) + '" ' + (isSel ? 'selected' : '') + '>' + esc(f.label) + '</option>';
+            });
+            html += '</optgroup>';
+        });
+
+        var isCustom = selectedKey && !foundSelected;
+        html += '<optgroup label="Benutzerdefiniert">';
+        html += '<option value="__custom__" ' + (isCustom ? 'selected' : '') + '>✎ Anderer / Manueller Feld-Key...</option>';
+        html += '</optgroup>';
+
+        return { html: html, isCustom: isCustom };
+    }
+
+    function renderOperatorSelectOptions(selectedOp) {
+        var html = '';
+        CONDITION_OPERATORS.forEach(function (op) {
+            var isSel = (op.value === selectedOp ||
+                (selectedOp === 'eq' && op.value === 'equals') ||
+                (selectedOp === 'neq' && op.value === 'not_equals') ||
+                (selectedOp === 'gt' && op.value === 'greater_than') ||
+                (selectedOp === 'gte' && op.value === 'greater_than_or_equal') ||
+                (selectedOp === 'lt' && op.value === 'less_than') ||
+                (selectedOp === 'lte' && op.value === 'less_than_or_equal') ||
+                (selectedOp === 'not_empty' && op.value === 'is_not_empty') ||
+                (selectedOp === 'empty' && op.value === 'is_empty'));
+            html += '<option value="' + esc(op.value) + '" ' + (isSel ? 'selected' : '') + '>' + esc(op.label) + '</option>';
+        });
+        return html;
+    }
+
+    function renderValueInputHtml(contextType, idx1, idx2, fieldDef, opKey, currentVal) {
+        var dataAttr = contextType === 'gate'
+            ? ('data-sidx="' + idx1 + '" data-gidx="' + idx2 + '"')
+            : ('data-idx="' + idx1 + '"');
+        var isNoValue = (opKey === 'is_not_empty' || opKey === 'is_empty' || opKey === 'not_empty' || opKey === 'empty');
+        if (isNoValue) {
+            return '';
+        }
+
+        var hasOptions = fieldDef && Array.isArray(fieldDef.options) && fieldDef.options.length > 0;
+        var isListOp = (opKey === 'in' || opKey === 'not_in');
+
+        if (hasOptions && !isListOp) {
+            var optsHtml = '<select class="form-control form-control-sm ' + contextType + '-cond-val-select" ' + dataAttr + '>' +
+                '<option value="">-- Wert auswählen --</option>';
+            fieldDef.options.forEach(function (opt) {
+                var isSel = (String(opt.value) === String(currentVal));
+                optsHtml += '<option value="' + esc(opt.value) + '" ' + (isSel ? 'selected' : '') + '>' + esc(opt.label || opt.value) + '</option>';
+            });
+            optsHtml += '</select>';
+            return optsHtml;
+        }
+
+        var placeholder = isListOp ? 'z. B. saas|hybrid' : 'z. B. yes, saas, 100';
+        return '<input type="text" class="form-control form-control-sm ' + contextType + '-cond-val-text" ' + dataAttr + ' placeholder="' + esc(placeholder) + '" value="' + esc(currentVal) + '">';
+    }
+
+    function getConditionSentence(fieldKey, opKey, val, contextType, currentFieldKey) {
+        if (!fieldKey) {
+            return contextType === 'gate' ? 'Gate ist immer aktiv (Pflichtprüfung)' : 'Frage ist immer sichtbar';
+        }
+
+        var fDef = findConditionFieldDef(fieldKey, contextType, currentFieldKey);
+        var fLabel = fDef ? fDef.label : fieldKey;
+
+        var opObj = null;
+        for (var i = 0; i < CONDITION_OPERATORS.length; i++) {
+            if (CONDITION_OPERATORS[i].value === opKey ||
+               (opKey === 'eq' && CONDITION_OPERATORS[i].value === 'equals') ||
+               (opKey === 'neq' && CONDITION_OPERATORS[i].value === 'not_equals') ||
+               (opKey === 'gt' && CONDITION_OPERATORS[i].value === 'greater_than') ||
+               (opKey === 'gte' && CONDITION_OPERATORS[i].value === 'greater_than_or_equal') ||
+               (opKey === 'lt' && CONDITION_OPERATORS[i].value === 'less_than') ||
+               (opKey === 'lte' && CONDITION_OPERATORS[i].value === 'less_than_or_equal') ||
+               (opKey === 'not_empty' && CONDITION_OPERATORS[i].value === 'is_not_empty') ||
+               (opKey === 'empty' && CONDITION_OPERATORS[i].value === 'is_empty')) {
+                opObj = CONDITION_OPERATORS[i];
+                break;
+            }
+        }
+        var opSym = opObj ? opObj.sym : opKey;
+
+        if (opKey === 'is_not_empty' || opKey === 'not_empty') {
+            return (contextType === 'gate' ? 'Gate aktiv, wenn: ' : 'Sichtbar, wenn: ') + '„' + fLabel + '“ ausgefüllt ist';
+        }
+        if (opKey === 'is_empty' || opKey === 'empty') {
+            return (contextType === 'gate' ? 'Gate aktiv, wenn: ' : 'Sichtbar, wenn: ') + '„' + fLabel + '“ leer ist';
+        }
+
+        var valDisplay = val;
+        if (fDef && Array.isArray(fDef.options) && fDef.options.length) {
+            var matched = fDef.options.filter(function (o) { return String(o.value) === String(val); });
+            if (matched.length > 0) {
+                valDisplay = matched[0].label + ' (' + matched[0].value + ')';
+            }
+        }
+
+        var prefix = contextType === 'gate' ? 'Gate aktiv, wenn: ' : 'Sichtbar, wenn: ';
+        return prefix + '„' + fLabel + '“ ' + opSym + ' „' + (valDisplay !== '' ? valDisplay : '(Wert)') + '“';
+    }
+
+    function renderGateConditionBox(sIdx, gIdx, condition) {
+        var cond = normalizeCondition(condition);
+        var isEnabled = (cond !== null);
+        var selectedField = cond ? cond.field : '';
+        var selectedOp = cond ? cond.operator : 'equals';
+        var selectedVal = cond ? (Array.isArray(cond.value) ? cond.value.join('|') : (cond.value !== undefined && cond.value !== null ? String(cond.value) : '')) : '';
+
+        var catalog = getConditionFieldCatalog('gate');
+        var fieldSelInfo = renderFieldSelectOptions(catalog, selectedField);
+        var fieldDef = findConditionFieldDef(selectedField, 'gate');
+
+        var isNoValue = (selectedOp === 'is_not_empty' || selectedOp === 'is_empty' || selectedOp === 'not_empty' || selectedOp === 'empty');
+        var previewSentence = getConditionSentence(selectedField, selectedOp, selectedVal, 'gate');
+
+        return '<div class="gate-cond-box mt-2 p-2" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;">' +
+            '<div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;">' +
+                '<div class="d-flex align-items-center gap-2">' +
+                    '<label class="small mb-0 font-weight-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;color:var(--text-color,#1e293b);">' +
+                        '<input type="checkbox" class="gate-cond-enabled" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" ' + (isEnabled ? 'checked' : '') + '> ' +
+                        '⚡ Gate nur unter bestimmter Bedingung fordern' +
+                    '</label>' +
+                    '<button type="button" class="btn btn-outline btn-sm btn-cond-help" style="padding:0 0.35rem;font-size:0.7rem;line-height:1.2;" title="Operator-Hilfe">ℹ️ Hilfe</button>' +
+                '</div>' +
+                '<div class="gate-cond-preview-badge">' +
+                    (isEnabled
+                        ? '<span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.75rem;padding:0.2rem 0.45rem;" title="' + esc(previewSentence) + '">⚡ ' + esc(previewSentence) + '</span>'
+                        : '<span class="badge" style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:0.75rem;padding:0.2rem 0.45rem;">🟢 Immer aktiv (Pflichtprüfung)</span>'
+                    ) +
+                '</div>' +
+            '</div>' +
+            '<div class="gate-cond-builder mt-2 pt-2" style="border-top:1px dashed #e2e8f0;' + (isEnabled ? 'display:block;' : 'display:none;') + '">' +
+                '<div style="display:grid;grid-template-columns:1.8fr 1.3fr 1.5fr;gap:0.6rem;align-items:end;">' +
+                    '<div>' +
+                        '<label class="small text-muted font-weight-bold mb-1">1. Prüffeld auswählen</label>' +
+                        '<select class="form-control form-control-sm gate-cond-field" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">' +
+                            fieldSelInfo.html +
+                        '</select>' +
+                        '<input type="text" class="form-control form-control-sm gate-cond-custom-field mt-1" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z. B. intake.processes_personal_data" value="' + esc(selectedField) + '" style="' + (fieldSelInfo.isCustom ? 'display:block;' : 'display:none;') + '">' +
+                    '</div>' +
+                    '<div>' +
+                        '<label class="small text-muted font-weight-bold mb-1">2. Operator</label>' +
+                        '<select class="form-control form-control-sm gate-cond-op" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">' +
+                            renderOperatorSelectOptions(selectedOp) +
+                        '</select>' +
+                    '</div>' +
+                    '<div>' +
+                        '<label class="small text-muted font-weight-bold mb-1 gate-cond-val-label" style="' + (isNoValue ? 'display:none;' : 'display:block;') + '">3. Vergleichswert</label>' +
+                        '<div class="gate-cond-val-container" style="' + (isNoValue ? 'display:none;' : 'display:block;') + '">' +
+                            renderValueInputHtml('gate', sIdx, gIdx, fieldDef, selectedOp, selectedVal) +
+                        '</div>' +
+                        (isNoValue ? '<div class="small text-muted pt-1"><em>Kein Vergleichswert erforderlich</em></div>' : '') +
+                    '</div>' +
+                '</div>' +
+                '<div class="small text-muted mt-2 d-flex align-items-center gap-2">' +
+                    '<strong>Klartext-Regel:</strong> ' +
+                    '<span class="gate-cond-summary-text">' + esc(previewSentence) + '</span>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    }
+
+    function renderIntakeConditionBox(idx, dependsOn) {
+        var cond = normalizeCondition(dependsOn);
+        var isEnabled = (cond !== null);
+        var currentFieldKey = intakeSchema[idx] ? intakeSchema[idx].key : '';
+        var selectedField = cond ? cond.field : '';
+        var selectedOp = cond ? cond.operator : 'equals';
+        var selectedVal = cond ? (Array.isArray(cond.value) ? cond.value.join('|') : (cond.value !== undefined && cond.value !== null ? String(cond.value) : '')) : '';
+
+        var catalog = getConditionFieldCatalog('intake', currentFieldKey);
+        var fieldSelInfo = renderFieldSelectOptions(catalog, selectedField);
+        var fieldDef = findConditionFieldDef(selectedField, 'intake', currentFieldKey);
+
+        var isNoValue = (selectedOp === 'is_not_empty' || selectedOp === 'is_empty' || selectedOp === 'not_empty' || selectedOp === 'empty');
+        var previewSentence = getConditionSentence(selectedField, selectedOp, selectedVal, 'intake', currentFieldKey);
+
+        return '<div class="intake-cond-box mt-2 p-2" data-idx="' + idx + '" style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;">' +
+            '<div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;">' +
+                '<label class="small mb-0 font-weight-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;color:var(--text-color,#1e293b);">' +
+                    '<input type="checkbox" class="intake-cond-enabled" data-idx="' + idx + '" ' + (isEnabled ? 'checked' : '') + '> ' +
+                    '👁️ Frage nur bedingt anzeigen (abhängig von anderem Feld)' +
+                '</label>' +
+                '<div class="intake-cond-preview-badge">' +
+                    (isEnabled
+                        ? '<span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.75rem;padding:0.2rem 0.45rem;" title="' + esc(previewSentence) + '">⚡ ' + esc(previewSentence) + '</span>'
+                        : '<span class="badge" style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:0.75rem;padding:0.2rem 0.45rem;">🟢 Immer sichtbar</span>'
+                    ) +
+                '</div>' +
+            '</div>' +
+            '<div class="intake-cond-builder mt-2 pt-2" style="border-top:1px dashed #e2e8f0;' + (isEnabled ? 'display:block;' : 'display:none;') + '">' +
+                '<div style="display:grid;grid-template-columns:1.8fr 1.3fr 1.5fr;gap:0.6rem;align-items:end;">' +
+                    '<div>' +
+                        '<label class="small text-muted font-weight-bold mb-1">1. Übergeordnetes Feld</label>' +
+                        '<select class="form-control form-control-sm intake-cond-field" data-idx="' + idx + '">' +
+                            fieldSelInfo.html +
+                        '</select>' +
+                        '<input type="text" class="form-control form-control-sm intake-cond-custom-field mt-1" data-idx="' + idx + '" placeholder="z. B. deployment_model" value="' + esc(selectedField) + '" style="' + (fieldSelInfo.isCustom ? 'display:block;' : 'display:none;') + '">' +
+                    '</div>' +
+                    '<div>' +
+                        '<label class="small text-muted font-weight-bold mb-1">2. Operator</label>' +
+                        '<select class="form-control form-control-sm intake-cond-op" data-idx="' + idx + '">' +
+                            renderOperatorSelectOptions(selectedOp) +
+                        '</select>' +
+                    '</div>' +
+                    '<div>' +
+                        '<label class="small text-muted font-weight-bold mb-1 intake-cond-val-label" style="' + (isNoValue ? 'display:none;' : 'display:block;') + '">3. Erwarteter Wert</label>' +
+                        '<div class="intake-cond-val-container" style="' + (isNoValue ? 'display:none;' : 'display:block;') + '">' +
+                            renderValueInputHtml('intake', idx, null, fieldDef, selectedOp, selectedVal) +
+                        '</div>' +
+                        (isNoValue ? '<div class="small text-muted pt-1"><em>Kein Vergleichswert erforderlich</em></div>' : '') +
+                    '</div>' +
+                '</div>' +
+                '<div class="small text-muted mt-2 d-flex align-items-center gap-2">' +
+                    '<strong>Klartext-Regel:</strong> ' +
+                    '<span class="intake-cond-summary-text">' + esc(previewSentence) + '</span>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    }
+
+    function updateConditionLivePreview(boxEl, contextType, currentFieldKey) {
+        if (!boxEl) return;
+        var chk = boxEl.querySelector('.' + contextType + '-cond-enabled');
+        var isEnabled = chk && chk.checked;
+        var builder = boxEl.querySelector('.' + contextType + '-cond-builder');
+        var badge = boxEl.querySelector('.' + contextType + '-cond-preview-badge');
+        var summary = boxEl.querySelector('.' + contextType + '-cond-summary-text');
+        var fSel = boxEl.querySelector('.' + contextType + '-cond-field');
+        var fCust = boxEl.querySelector('.' + contextType + '-cond-custom-field');
+        var opSel = boxEl.querySelector('.' + contextType + '-cond-op');
+        var valSel = boxEl.querySelector('.' + contextType + '-cond-val-select');
+        var valInp = boxEl.querySelector('.' + contextType + '-cond-val-text');
+
+        if (!isEnabled) {
+            if (builder) builder.style.display = 'none';
+            if (badge) {
+                badge.innerHTML = '<span class="badge" style="background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:0.75rem;padding:0.2rem 0.45rem;">' +
+                    (contextType === 'gate' ? '🟢 Immer aktiv (Pflichtprüfung)' : '🟢 Immer sichtbar') +
+                    '</span>';
+            }
+            if (summary) summary.textContent = (contextType === 'gate' ? 'Gate ist immer aktiv (Pflichtprüfung)' : 'Frage ist immer sichtbar');
+            return;
+        }
+
+        if (builder) builder.style.display = 'block';
+
+        var fVal = (fSel && fSel.value === '__custom__') ? (fCust ? fCust.value.trim() : '') : (fSel ? fSel.value.trim() : '');
+        var opVal = opSel ? opSel.value : 'equals';
+        var isNoVal = (opVal === 'is_not_empty' || opVal === 'is_empty' || opVal === 'not_empty' || opVal === 'empty');
+
+        var valVal = '';
+        if (isNoVal) {
+            valVal = '1';
+        } else if (valSel && valSel.style.display !== 'none') {
+            valVal = valSel.value;
+        } else if (valInp) {
+            valVal = valInp.value;
+        }
+
+        var sentence = getConditionSentence(fVal, opVal, valVal, contextType, currentFieldKey);
+        if (badge) {
+            badge.innerHTML = '<span class="badge" style="background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe;font-size:0.75rem;padding:0.2rem 0.45rem;" title="' + esc(sentence) + '">' +
+                '⚡ ' + esc(sentence) +
+                '</span>';
+        }
+        if (summary) {
+            summary.textContent = sentence;
+        }
+    }
+
+    function updateConditionValueContainer(boxEl, contextType, currentFieldKey) {
+        if (!boxEl) return;
+        var fSel = boxEl.querySelector('.' + contextType + '-cond-field');
+        var fCustom = boxEl.querySelector('.' + contextType + '-cond-custom-field');
+        var opSel = boxEl.querySelector('.' + contextType + '-cond-op');
+        var valCont = boxEl.querySelector('.' + contextType + '-cond-val-container');
+        var valLabel = boxEl.querySelector('.' + contextType + '-cond-val-label');
+        if (!fSel || !opSel || !valCont) return;
+
+        var isCustom = (fSel.value === '__custom__');
+        if (fCustom) {
+            fCustom.style.display = isCustom ? 'block' : 'none';
+        }
+
+        var fieldKey = isCustom ? (fCustom ? fCustom.value.trim() : '') : fSel.value.trim();
+        var opKey = opSel.value;
+        var isNoValue = (opKey === 'is_not_empty' || opKey === 'is_empty' || opKey === 'not_empty' || opKey === 'empty');
+
+        if (valLabel) valLabel.style.display = isNoValue ? 'none' : 'block';
+        valCont.style.display = isNoValue ? 'none' : 'block';
+
+        var valHelp = boxEl.querySelector('.cond-no-val-help');
+        if (isNoValue) {
+            if (!valHelp) {
+                valHelp = document.createElement('div');
+                valHelp.className = 'small text-muted pt-1 cond-no-val-help';
+                valHelp.innerHTML = '<em>Kein Vergleichswert erforderlich</em>';
+                valCont.parentNode.appendChild(valHelp);
+            }
+            valHelp.style.display = 'block';
+        } else if (valHelp) {
+            valHelp.style.display = 'none';
+        }
+
+        if (!isNoValue) {
+            var fieldDef = findConditionFieldDef(fieldKey, contextType, currentFieldKey);
+            var sIdx = boxEl.getAttribute('data-sidx');
+            var gIdx = boxEl.getAttribute('data-gidx');
+            var idx = boxEl.getAttribute('data-idx');
+            var curValEl = boxEl.querySelector('.' + contextType + '-cond-val-select') || boxEl.querySelector('.' + contextType + '-cond-val-text');
+            var curVal = curValEl ? curValEl.value : '';
+
+            valCont.innerHTML = renderValueInputHtml(contextType, contextType === 'gate' ? sIdx : idx, gIdx, fieldDef, opKey, curVal);
+        }
+
+        updateConditionLivePreview(boxEl, contextType, currentFieldKey);
     }
 
     function updateStandardGovDropdown() {
@@ -1145,14 +1626,15 @@ $formAction = $isEdit && $blueprint !== null
                 '</div>';
             }
 
-            html += '<div style="display:grid;grid-template-columns:1.5fr 1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
-                '<div><label class="small text-muted">Hilfetext</label>' +
-                '<input type="text" class="form-control form-control-sm intake-help" data-idx="' + idx + '" value="' + esc(f.help_text || '') + '"></div>' +
-                '<div><label class="small text-muted">Bedingt sichtbar (Feld=Wert)</label>' +
-                '<input type="text" class="form-control form-control-sm intake-dep" data-idx="' + idx + '" placeholder="z.B. deployment_model=saas" value="' + esc(depField ? (depField + '=' + depVal) : '') + '"></div>' +
-                '<div style="padding-top:1.1rem;"><label class="small"><input type="checkbox" class="intake-req" data-idx="' + idx + '" ' + (f.required ? 'checked' : '') + '> Pflicht</label></div>' +
-            '</div>' +
-        '</div>';
+            html += '<div style="display:grid;grid-template-columns:1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
+                '<div><label class="small text-muted mb-0">Hilfetext / Erläuterung für den Antragsteller</label>' +
+                '<input type="text" class="form-control form-control-sm intake-help" data-idx="' + idx + '" value="' + esc(f.help_text || '') + '" placeholder="Optionaler Hinweistext..."></div>' +
+                '<div style="padding-top:1.1rem;"><label class="small mb-0 font-weight-bold" style="cursor:pointer;"><input type="checkbox" class="intake-req" data-idx="' + idx + '" ' + (f.required ? 'checked' : '') + '> Pflichtfeld</label></div>' +
+            '</div>';
+
+            html += renderIntakeConditionBox(idx, f.depends_on);
+
+            html += '</div>';
         });
         intakeContainer.innerHTML = html;
     }
@@ -1184,10 +1666,6 @@ $formAction = $isEdit && $blueprint !== null
             } else {
                 gates.forEach(function (g, gIdx) {
                     var prefCatsStr = Array.isArray(g.preferred_document_categories) ? g.preferred_document_categories.join(', ') : '';
-                    var condStr = '';
-                    if (g.condition && g.condition.field) {
-                        condStr = g.condition.field + ':' + (g.condition.operator || 'eq') + ':' + (Array.isArray(g.condition.value) ? g.condition.value.join('|') : g.condition.value);
-                    }
                     var gFields = Array.isArray(g.form_schema) ? g.form_schema : [];
                     var gDeps = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : [];
                     var depsChipsHtml = '';
@@ -1239,21 +1717,15 @@ $formAction = $isEdit && $blueprint !== null
                                 '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gate" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" style="padding:0.15rem 0.4rem;">Gate ×</button>' +
                             '</div>' +
                         '</div>' +
-                        '<div style="display:grid;grid-template-columns:0.8fr 1.1fr 1.6fr 1.5fr;gap:0.6rem;margin-top:0.5rem;align-items:end;">' +
+                        '<div style="display:grid;grid-template-columns:0.8fr 1fr 1.8fr;gap:0.6rem;margin-top:0.5rem;align-items:end;">' +
                             '<div><label class="small text-muted font-weight-bold">Quorum (Stimmen)</label>' +
                             '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" value="' + (g.required_approvals_count || 1) + '"></div>' +
                             '<div><label class="small text-muted">SLA-Ziel (Minuten)</label>' +
                             '<input type="number" min="0" step="30" class="form-control form-control-sm gate-sla" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="z.B. 1440" value="' + (g.sla_target_minutes || '') + '"></div>' +
-                            '<div>' +
-                                '<div class="d-flex justify-content-between align-items-center mb-1">' +
-                                    '<label class="small text-muted mb-0 font-weight-bold">Bedingung (<code>feld:op:wert</code>)</label>' +
-                                    '<button type="button" class="btn btn-outline btn-sm btn-cond-help" style="padding:0 0.35rem;font-size:0.7rem;line-height:1.2;" title="Operator-Hilfe">ℹ️ Hilfe</button>' +
-                                '</div>' +
-                                '<input type="text" class="form-control form-control-sm gate-cond" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="intake.personal_data:equals:yes" value="' + esc(condStr) + '">' +
-                            '</div>' +
-                            '<div><label class="small text-muted">KI-Dokumentfokus</label>' +
+                            '<div><label class="small text-muted">KI-Dokumentfokus (Bevorzugte Dokumente)</label>' +
                             '<input type="text" class="form-control form-control-sm gate-docs" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" placeholder="toms_security, avv_gdpr" value="' + esc(prefCatsStr) + '"></div>' +
                         '</div>' +
+                        renderGateConditionBox(sIdx, gIdx, g.condition) +
                         '<div class="gate-dag-bar mt-2 p-2" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '" style="background:#fff;border:1px solid var(--border-color,#cbd5e1);border-radius:4px;">' +
                             '<div class="flex-between mb-1" style="flex-wrap:wrap;gap:0.4rem;">' +
                                 '<div class="d-flex align-items-center gap-2">' +
@@ -1454,13 +1926,34 @@ $formAction = $isEdit && $blueprint !== null
             if (!intakeSchema[idx]) return;
             intakeSchema[idx].help_text = el.value.trim();
         });
-        document.querySelectorAll('.intake-dep').forEach(function (el) {
-            var idx = parseInt(el.getAttribute('data-idx'), 10);
+        document.querySelectorAll('.intake-cond-enabled').forEach(function (chk) {
+            var idx = parseInt(chk.getAttribute('data-idx'), 10);
             if (!intakeSchema[idx]) return;
-            var v = el.value.trim();
-            if (v.indexOf('=') > 0) {
-                var parts = v.split('=');
-                intakeSchema[idx].depends_on = { field: parts[0].trim(), value: parts.slice(1).join('=').trim() };
+            if (chk.checked) {
+                var box = chk.closest('.intake-cond-box');
+                if (!box) return;
+                var fSel = box.querySelector('.intake-cond-field');
+                var fCustom = box.querySelector('.intake-cond-custom-field');
+                var opSel = box.querySelector('.intake-cond-op');
+                var valSel = box.querySelector('.intake-cond-val-select');
+                var valInp = box.querySelector('.intake-cond-val-text');
+
+                var fieldVal = (fSel && fSel.value === '__custom__') ? (fCustom ? fCustom.value.trim() : '') : (fSel ? fSel.value.trim() : '');
+                var opVal = opSel ? opSel.value : 'equals';
+                var valVal = '';
+                if (opVal === 'is_not_empty' || opVal === 'is_empty' || opVal === 'not_empty' || opVal === 'empty') {
+                    valVal = '1';
+                } else if (valSel && valSel.style.display !== 'none') {
+                    valVal = valSel.value;
+                } else if (valInp) {
+                    valVal = valInp.value.trim();
+                }
+
+                intakeSchema[idx].depends_on = {
+                    field: fieldVal,
+                    operator: opVal,
+                    value: valVal
+                };
             } else {
                 delete intakeSchema[idx].depends_on;
             }
@@ -1524,22 +2017,37 @@ $formAction = $isEdit && $blueprint !== null
                 }
             });
         });
-        document.querySelectorAll('.gate-cond').forEach(function (el) {
-            var s = parseInt(el.getAttribute('data-sidx'), 10);
-            var g = parseInt(el.getAttribute('data-gidx'), 10);
-            if (stagesDef[s] && stagesDef[s].gates[g]) {
-                var raw = el.value.trim();
-                var parts = raw.split(':');
-                if (parts.length >= 3) {
-                    var valRaw = parts.slice(2).join(':').trim();
-                    stagesDef[s].gates[g].condition = {
-                        field: parts[0].trim(),
-                        operator: parts[1].trim(),
-                        value: valRaw.indexOf('|') > -1 ? valRaw.split('|') : valRaw
-                    };
-                } else {
-                    stagesDef[s].gates[g].condition = null;
+        document.querySelectorAll('.gate-cond-enabled').forEach(function (chk) {
+            var s = parseInt(chk.getAttribute('data-sidx'), 10);
+            var g = parseInt(chk.getAttribute('data-gidx'), 10);
+            if (!stagesDef[s] || !stagesDef[s].gates[g]) return;
+            if (chk.checked) {
+                var box = chk.closest('.gate-cond-box');
+                if (!box) return;
+                var fSel = box.querySelector('.gate-cond-field');
+                var fCustom = box.querySelector('.gate-cond-custom-field');
+                var opSel = box.querySelector('.gate-cond-op');
+                var valSel = box.querySelector('.gate-cond-val-select');
+                var valInp = box.querySelector('.gate-cond-val-text');
+
+                var fieldVal = (fSel && fSel.value === '__custom__') ? (fCustom ? fCustom.value.trim() : '') : (fSel ? fSel.value.trim() : '');
+                var opVal = opSel ? opSel.value : 'equals';
+                var valVal = '';
+                if (opVal === 'is_not_empty' || opVal === 'is_empty' || opVal === 'not_empty' || opVal === 'empty') {
+                    valVal = '1';
+                } else if (valSel && valSel.style.display !== 'none') {
+                    valVal = valSel.value;
+                } else if (valInp) {
+                    valVal = valInp.value.trim();
                 }
+
+                stagesDef[s].gates[g].condition = {
+                    field: fieldVal,
+                    operator: opVal,
+                    value: (opVal === 'in' || opVal === 'not_in') && valVal.indexOf('|') > -1 ? valVal.split('|') : valVal
+                };
+            } else {
+                stagesDef[s].gates[g].condition = null;
             }
         });
         document.querySelectorAll('.gate-docs').forEach(function (el) {
@@ -1629,9 +2137,24 @@ $formAction = $isEdit && $blueprint !== null
             completion_recipients: recList
         };
 
+        var cleanStages = JSON.parse(JSON.stringify(stagesDef));
+        cleanStages.forEach(function (st) {
+            (st.gates || []).forEach(function (g) {
+                if (g.condition && (!g.condition.field || String(g.condition.field).trim() === '')) {
+                    g.condition = null;
+                }
+            });
+        });
+        var cleanIntake = JSON.parse(JSON.stringify(intakeSchema));
+        cleanIntake.forEach(function (f) {
+            if (f.depends_on && (!f.depends_on.field || String(f.depends_on.field).trim() === '')) {
+                delete f.depends_on;
+            }
+        });
+
         document.getElementById('governance_form_schema_json').value = JSON.stringify(govSchema);
-        document.getElementById('intake_form_schema_json').value = JSON.stringify(intakeSchema);
-        document.getElementById('stages_definition_json').value = JSON.stringify(stagesDef);
+        document.getElementById('intake_form_schema_json').value = JSON.stringify(cleanIntake);
+        document.getElementById('stages_definition_json').value = JSON.stringify(cleanStages);
         document.getElementById('pdf_config_json').value = JSON.stringify(pdfConfig);
     }
 
@@ -2130,12 +2653,66 @@ $formAction = $isEdit && $blueprint !== null
         if (ev.target.classList.contains('gate-atype')) {
             syncFromDom();
             renderStages();
+        } else if (ev.target.classList.contains('gate-cond-enabled')) {
+            var boxG = ev.target.closest('.gate-cond-box');
+            if (boxG) {
+                var builderG = boxG.querySelector('.gate-cond-builder');
+                if (builderG) builderG.style.display = ev.target.checked ? 'block' : 'none';
+                updateConditionLivePreview(boxG, 'gate');
+            }
+            syncFromDom();
+        } else if (ev.target.classList.contains('gate-cond-field') || ev.target.classList.contains('gate-cond-op')) {
+            var boxG2 = ev.target.closest('.gate-cond-box');
+            if (boxG2) {
+                updateConditionValueContainer(boxG2, 'gate');
+            }
+            syncFromDom();
+        } else if (ev.target.classList.contains('gate-cond-val-select')) {
+            var boxG3 = ev.target.closest('.gate-cond-box');
+            if (boxG3) updateConditionLivePreview(boxG3, 'gate');
+            syncFromDom();
         } else if (ev.target.classList.contains('gov-type') || ev.target.classList.contains('gov-opts-source') || ev.target.classList.contains('gov-active')) {
             syncFromDom();
             renderGovernanceFields();
         } else if (ev.target.classList.contains('intake-type') || ev.target.classList.contains('intake-opts-source')) {
             syncFromDom();
             renderIntakeFields();
+        } else if (ev.target.classList.contains('intake-cond-enabled')) {
+            var boxI = ev.target.closest('.intake-cond-box');
+            if (boxI) {
+                var builderI = boxI.querySelector('.intake-cond-builder');
+                if (builderI) builderI.style.display = ev.target.checked ? 'block' : 'none';
+                var curIdx = parseInt(boxI.getAttribute('data-idx'), 10);
+                updateConditionLivePreview(boxI, 'intake', intakeSchema[curIdx] ? intakeSchema[curIdx].key : '');
+            }
+            syncFromDom();
+        } else if (ev.target.classList.contains('intake-cond-field') || ev.target.classList.contains('intake-cond-op')) {
+            var boxI2 = ev.target.closest('.intake-cond-box');
+            if (boxI2) {
+                var curIdx2 = parseInt(boxI2.getAttribute('data-idx'), 10);
+                updateConditionValueContainer(boxI2, 'intake', intakeSchema[curIdx2] ? intakeSchema[curIdx2].key : '');
+            }
+            syncFromDom();
+        } else if (ev.target.classList.contains('intake-cond-val-select')) {
+            var boxI3 = ev.target.closest('.intake-cond-box');
+            if (boxI3) {
+                var curIdx3 = parseInt(boxI3.getAttribute('data-idx'), 10);
+                updateConditionLivePreview(boxI3, 'intake', intakeSchema[curIdx3] ? intakeSchema[curIdx3].key : '');
+            }
+            syncFromDom();
+        }
+    });
+
+    document.addEventListener('input', function (ev) {
+        if (ev.target.classList.contains('gate-cond-val-text') || ev.target.classList.contains('gate-cond-custom-field')) {
+            var boxG = ev.target.closest('.gate-cond-box');
+            if (boxG) updateConditionLivePreview(boxG, 'gate');
+        } else if (ev.target.classList.contains('intake-cond-val-text') || ev.target.classList.contains('intake-cond-custom-field')) {
+            var boxI = ev.target.closest('.intake-cond-box');
+            if (boxI) {
+                var curIdx = parseInt(boxI.getAttribute('data-idx'), 10);
+                updateConditionLivePreview(boxI, 'intake', intakeSchema[curIdx] ? intakeSchema[curIdx].key : '');
+            }
         }
     });
 
@@ -2153,10 +2730,25 @@ $formAction = $isEdit && $blueprint !== null
     var modeBadge = document.getElementById('active-mode-badge');
 
     function getFullBlueprintJsonObject() {
+        syncFromDom();
+        var cleanStages = JSON.parse(JSON.stringify(stagesDef));
+        cleanStages.forEach(function (st) {
+            (st.gates || []).forEach(function (g) {
+                if (g.condition && (!g.condition.field || String(g.condition.field).trim() === '')) {
+                    g.condition = null;
+                }
+            });
+        });
+        var cleanIntake = JSON.parse(JSON.stringify(intakeSchema));
+        cleanIntake.forEach(function (f) {
+            if (f.depends_on && (!f.depends_on.field || String(f.depends_on.field).trim() === '')) {
+                delete f.depends_on;
+            }
+        });
         return {
-            stages: stagesDef,
+            stages: cleanStages,
             governance_form_schema: govSchema,
-            intake_form_schema: intakeSchema,
+            intake_form_schema: cleanIntake,
             pdf_config: pdfConfig
         };
     }
@@ -2205,9 +2797,24 @@ $formAction = $isEdit && $blueprint !== null
             }
         }
 
+        var cleanStages = JSON.parse(JSON.stringify(stagesDef));
+        cleanStages.forEach(function (st) {
+            (st.gates || []).forEach(function (g) {
+                if (g.condition && (!g.condition.field || String(g.condition.field).trim() === '')) {
+                    g.condition = null;
+                }
+            });
+        });
+        var cleanIntake = JSON.parse(JSON.stringify(intakeSchema));
+        cleanIntake.forEach(function (f) {
+            if (f.depends_on && (!f.depends_on.field || String(f.depends_on.field).trim() === '')) {
+                delete f.depends_on;
+            }
+        });
+
         document.getElementById('governance_form_schema_json').value = JSON.stringify(govSchema);
-        document.getElementById('intake_form_schema_json').value = JSON.stringify(intakeSchema);
-        document.getElementById('stages_definition_json').value = JSON.stringify(stagesDef);
+        document.getElementById('intake_form_schema_json').value = JSON.stringify(cleanIntake);
+        document.getElementById('stages_definition_json').value = JSON.stringify(cleanStages);
         document.getElementById('pdf_config_json').value = JSON.stringify(pdfConfig);
 
         return true;

@@ -414,11 +414,13 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                         $fOpts  = is_array($field['options'] ?? null) ? $field['options'] : [];
                         $depField = (string) ($field['depends_on']['field'] ?? '');
                         $depValue = (string) ($field['depends_on']['value'] ?? '');
+                        $depOp    = (string) ($field['depends_on']['operator'] ?? 'equals');
                         ?>
                         <div class="form-group intake-dynamic-group"
                              data-field-key="<?= e($fKey) ?>"
                              data-dep-field="<?= e($depField) ?>"
-                             data-dep-value="<?= e($depValue) ?>">
+                             data-dep-value="<?= e($depValue) ?>"
+                             data-dep-operator="<?= e($depOp) ?>">
                             <label for="intake_<?= e($fKey) ?>">
                                 <?= e($fLabel) ?> <?= $fReq ? '*' : '' ?>
                             </label>
@@ -586,11 +588,36 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
     function updateConditionalFields() {
         document.querySelectorAll('.intake-dynamic-group').forEach(function (grp) {
             var depField = grp.getAttribute('data-dep-field');
-            var depVal   = grp.getAttribute('data-dep-value');
+            var depVal   = grp.getAttribute('data-dep-value') || '';
+            var depOp    = grp.getAttribute('data-dep-operator') || 'equals';
             if (!depField) return;
             var sourceEl = document.getElementById(depField) || document.getElementById('intake_' + depField);
             if (!sourceEl) return;
-            var visible = (sourceEl.value === depVal);
+            var actual = sourceEl.value !== undefined && sourceEl.value !== null ? String(sourceEl.value) : '';
+            var visible = true;
+            if (depOp === 'equals' || depOp === 'eq') {
+                visible = (actual === depVal);
+            } else if (depOp === 'not_equals' || depOp === 'neq') {
+                visible = (actual !== depVal);
+            } else if (depOp === 'is_not_empty' || depOp === 'not_empty') {
+                visible = (actual.trim() !== '');
+            } else if (depOp === 'is_empty' || depOp === 'empty') {
+                visible = (actual.trim() === '');
+            } else if (depOp === 'in') {
+                var listIn = depVal.indexOf('|') > -1 ? depVal.split('|') : depVal.split(',');
+                visible = listIn.map(function (s) { return s.trim(); }).indexOf(actual) > -1;
+            } else if (depOp === 'not_in') {
+                var listNotIn = depVal.indexOf('|') > -1 ? depVal.split('|') : depVal.split(',');
+                visible = listNotIn.map(function (s) { return s.trim(); }).indexOf(actual) === -1;
+            } else if (depOp === 'greater_than' || depOp === 'gt') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) > parseFloat(depVal);
+            } else if (depOp === 'greater_than_or_equal' || depOp === 'gte') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) >= parseFloat(depVal);
+            } else if (depOp === 'less_than' || depOp === 'lt') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) < parseFloat(depVal);
+            } else if (depOp === 'less_than_or_equal' || depOp === 'lte') {
+                visible = !isNaN(parseFloat(actual)) && !isNaN(parseFloat(depVal)) && parseFloat(actual) <= parseFloat(depVal);
+            }
             grp.style.display = visible ? '' : 'none';
             var inputEl = grp.querySelector('input, select, textarea');
             if (inputEl && !visible) {
