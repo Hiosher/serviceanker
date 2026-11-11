@@ -165,6 +165,42 @@ final readonly class AppProcurementReportingService
         $stmtOverdue->execute($params);
         $recentOverdueRequests = $stmtOverdue->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
+        // 4. Finanz- & Budget-Übersicht (3J-TCO und Jahresvolumen)
+        $stmtTco = $this->pdo->prepare(
+            "SELECT 
+                r.deployment_model,
+                sc.name AS service_center_name,
+                r.estimated_one_time_cost,
+                r.estimated_annual_cost
+             FROM app_procurement_requests r
+             LEFT JOIN service_centers sc ON sc.id = r.service_center_id
+             WHERE {$whereClause}"
+        );
+        $stmtTco->execute($params);
+
+        $totalThreeYearTco = 0.0;
+        $totalAnnualCost = 0.0;
+        $tcoByDeploymentModel = [];
+        $tcoByServiceCenter = [];
+
+        while ($tRow = $stmtTco->fetch(PDO::FETCH_ASSOC)) {
+            $oneTime = (float) ($tRow['estimated_one_time_cost'] ?? 0.0);
+            $annual  = (float) ($tRow['estimated_annual_cost'] ?? 0.0);
+            $tco     = $oneTime + ($annual * 3.0);
+
+            $totalThreeYearTco += $tco;
+            $totalAnnualCost += $annual;
+
+            $depModelRaw = (string) ($tRow['deployment_model'] ?? 'on_premise');
+            $depModelEnum = \App\Enums\ApplicationDeploymentModel::tryFrom($depModelRaw);
+            $depModelLabel = $depModelEnum !== null ? $depModelEnum->label() : $depModelRaw;
+
+            $tcoByDeploymentModel[$depModelLabel] = ($tcoByDeploymentModel[$depModelLabel] ?? 0.0) + $tco;
+
+            $scName = (string) ($tRow['service_center_name'] ?: 'Zentral');
+            $tcoByServiceCenter[$scName] = ($tcoByServiceCenter[$scName] ?? 0.0) + $tco;
+        }
+
         return new ProcurementKpiSummaryDto(
             totalRequests: $totalRequests,
             activeRequests: $activeRequests,
@@ -176,6 +212,10 @@ final readonly class AppProcurementReportingService
             blueprintMetrics: $blueprintMetrics,
             gateBottlenecks: $gateBottlenecks,
             recentOverdueRequests: $recentOverdueRequests,
+            totalThreeYearTco: $totalThreeYearTco,
+            totalAnnualCost: $totalAnnualCost,
+            tcoByDeploymentModel: $tcoByDeploymentModel,
+            tcoByServiceCenter: $tcoByServiceCenter,
         );
     }
 
@@ -197,12 +237,16 @@ final readonly class AppProcurementReportingService
             'Titel',
             'Anwendung',
             'Hersteller',
+            'Bereitstellungsmodell',
             'Blueprint',
             'Service-Center',
             'Status',
             'SLA-Ziel (Werktage)',
             'Fristdatum (SLA Due)',
             'Liegezeit Antragsteller (Tage)',
+            'Einmalkosten (EUR)',
+            'Laufende Kosten p.a. (EUR)',
+            '3-Jahres-TCO (EUR)',
             'Eingereicht am',
             'Abgeschlossen am',
         ], ';');
@@ -234,6 +278,9 @@ final readonly class AppProcurementReportingService
                 r.title,
                 r.application_name,
                 r.vendor_name,
+                r.deployment_model,
+                r.estimated_one_time_cost,
+                r.estimated_annual_cost,
                 b.name AS blueprint_name,
                 sc.name AS service_center_name,
                 r.status,
@@ -252,17 +299,28 @@ final readonly class AppProcurementReportingService
 
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $waitDays = round(((int) ($row['total_applicant_wait_minutes'] ?? 0)) / (8 * 60), 1);
+            $oneTime = (float) ($row['estimated_one_time_cost'] ?? 0.0);
+            $annual  = (float) ($row['estimated_annual_cost'] ?? 0.0);
+            $tco     = $oneTime + ($annual * 3.0);
+            $depModelRaw = (string) ($row['deployment_model'] ?? 'on_premise');
+            $depModelEnum = \App\Enums\ApplicationDeploymentModel::tryFrom($depModelRaw);
+            $depModelLabel = $depModelEnum !== null ? $depModelEnum->label() : $depModelRaw;
+
             fputcsv($output, [
                 $row['request_number'],
                 $row['title'],
                 $row['application_name'],
                 $row['vendor_name'],
+                $depModelLabel,
                 $row['blueprint_name'] ?? '–',
                 $row['service_center_name'] ?? '–',
                 $row['status'],
                 $row['sla_target_days'] ?? '–',
                 $row['sla_due_at'] ?? '–',
                 (string) $waitDays,
+                number_format($oneTime, 2, ',', '.'),
+                number_format($annual, 2, ',', '.'),
+                number_format($tco, 2, ',', '.'),
                 $row['submitted_at'] ?? '–',
                 $row['completed_at'] ?? '–',
             ], ';');

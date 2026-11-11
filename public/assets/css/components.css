@@ -524,9 +524,17 @@ textarea.input {
     color: #334155;
 }
 
-.badge-permission {
+.badge-permission,
+.badge-primary,
+.badge-info {
     background: var(--primary-light);
     color: var(--primary);
+}
+
+.badge-neutral,
+.badge-secondary {
+    background: #e2e8f0;
+    color: #475569;
 }
 
 .badge-revisor {
@@ -545,7 +553,8 @@ textarea.input {
     color: var(--warning);
 }
 
-.badge-danger {
+.badge-danger,
+.badge-error {
     background: var(--danger-light);
     color: var(--danger);
 }

@@ -882,9 +882,10 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * **Mehrstufige Eskalation:** Über einen 15-minütigen Hintergrunddienst (`cli/cron_procurement_sla_check.php`) werden mehrstufige Vorwarn- und Eskalationsbenachrichtigungen versendet (80% Vorwarnung, 100% SLA-Überschreitung, +2 Arbeitstage kritische Eskalation).
 * **Prozessmanagement- & SLA-Reporting Dashboard (`ProcurementReportingController`, `/app-procurement/reporting`):**
   * Über die Schaltfläche **„📊 Prozess- & SLA-Reporting“** (erfordert die Berechtigung `procurement.reporting`) gelangen Teamleads, Revisoren und Prozessmanager zum interaktiven Auswertungs-Dashboard.
-  * **Kennzahlen-Karten:** Gesamtanzahl Vorgänge, Durchschnittliche Gesamtlaufzeit, Durchschnittliche Liegezeit beim Antragsteller, SLA-Einhaltungsquote (%) und Gesamtzahl der SLA-Verletzungen.
+  * **Kennzahlen-Karten:** Gesamtanzahl Vorgänge, Durchschnittliche Gesamtlaufzeit, Durchschnittliche Liegezeit beim Antragsteller, SLA-Einhaltungsquote (%), Gesamtzahl der SLA-Verletzungen sowie 3-Jahres-TCO-Gesamtvolumen und laufende Jahreskosten.
   * **Engpass-Analyse nach Gates:** Visualisierung der Netto-Bearbeitungszeiten und Überschreitungen je Prüf-Gate zur Identifikation organisatorischer Verzögerungen.
-  * **CSV-Export (`/app-procurement/reporting/export.csv`):** Vollständiger Datenexport aller Kennzahlen und SLA-Spalten für weiterführende BI- und Tabellenanalysen.
+  * **Finanz- & Budget-Übersicht:** 3J-TCO aufgeschlüsselt nach Betriebsmodellen (SaaS, On-Premise etc.) und Service-Centern inkl. prozentualem Portfolio-Anteil.
+  * **CSV-Export (`/app-procurement/reporting/export`):** Vollständiger Datenexport aller Kennzahlen, SLA-Spalten, Bereitstellungsmodelle und Finanzmetriken (Einmalkosten, Jahreskosten, 3-Jahres-TCO) für weiterführende BI- und Tabellenanalysen.
 
 ---
 

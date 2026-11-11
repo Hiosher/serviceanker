@@ -28,30 +28,11 @@ foreach ($requests as $r) {
     }
 }
 ?>
-<div class="mb-4 flex-between">
-    <div>
-        <h1 class="h2 mb-1">Anwendungsbeschaffung &amp; Software-Onboarding</h1>
-        <p class="text-muted mb-0">
-            Mehrstufiges Prüf-, Compliance- und Einführungsverfahren für neue Anwendungen &amp; Cloud-/SaaS-Lösungen inkl. KI-Dokumentenanalyse (TOMs/AVV) und Revisions-PDF.
-        </p>
-    </div>
-    <div class="d-flex gap-2">
-        <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm">
-                <?= svg_icon('activity') ?> SLA- &amp; Prozess-Reporting
-            </a>
-        <?php endif; ?>
-        <?php if ($canManageBlueprints): ?>
-            <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm">
-                <?= svg_icon('sliders') ?> Prozess-Blueprints konfigurieren
-            </a>
-        <?php endif; ?>
-        <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-            <a href="/app-procurement/create" class="btn btn-primary btn-sm">
-                <?= svg_icon('plus') ?> Neue Anwendung beantragen
-            </a>
-        <?php endif; ?>
-    </div>
+<div class="mb-4">
+    <h1 class="h2 mb-1">Anwendungsbeschaffung &amp; Software-Onboarding</h1>
+    <p class="text-muted mb-0">
+        Mehrstufiges Prüf-, Compliance- und Einführungsverfahren für neue Anwendungen &amp; Cloud-/SaaS-Lösungen inkl. KI-Dokumentenanalyse (TOMs/AVV) und Revisions-PDF.
+    </p>
 </div>
 
 <!-- KPI-Übersicht -->
@@ -74,52 +55,77 @@ foreach ($requests as $r) {
     </div>
 </div>
 
-<!-- Schnellauswahl Tabs -->
-<div class="d-flex gap-2 mb-3 flex-wrap align-items-center">
-    <a href="/app-procurement?tab=all" class="btn btn-sm <?= ($activeTab === 'all' || $activeTab === '') ? 'btn-primary' : 'btn-outline' ?>">
-        Alle Verfahren
-    </a>
-    <a href="/app-procurement?tab=pending" class="btn btn-sm <?= $activeTab === 'pending' ? 'btn-primary' : 'btn-outline' ?>">
-        ⚡ Meine offenen Prüfungen
-        <?php if (!empty($pendingCount)): ?>
-            <span class="badge badge-warning ml-1" style="font-size:0.75rem;"><?= e((string) $pendingCount) ?></span>
-        <?php endif; ?>
-    </a>
-    <a href="/app-procurement?tab=mine" class="btn btn-sm <?= $activeTab === 'mine' ? 'btn-primary' : 'btn-outline' ?>">
-        Nur meine Anträge
-    </a>
-</div>
-
-<!-- Filter & Suche -->
-<div class="card mb-4">
-    <div class="card-body">
-        <form method="get" action="/app-procurement" class="d-flex gap-3 align-items-end flex-wrap">
+<!-- Filter, Schnellansichten & Aktionen -->
+<div class="card mb-4" style="padding: 0.85rem 1.25rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+        <!-- Bereich 1 (Links): Filter & Suche -->
+        <form method="get" action="/app-procurement" style="display: flex; align-items: center; gap: 0.5rem; margin: 0; flex-wrap: nowrap; flex-shrink: 0;">
             <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
 
-            <div class="form-group mb-0">
-                <label for="f_status" class="form-label-sm">Verfahrensstatus</label>
-                <select id="f_status" name="status" class="form-control form-control-sm" onchange="this.form.submit()">
-                    <option value="">– Alle Status –</option>
-                    <?php foreach ($statuses as $st): ?>
-                        <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
-                            <?= e($st->label()) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+            <select id="f_status" name="status" class="form-control form-control-sm" onchange="this.form.submit()" style="height: 34px; width: 160px; flex-shrink: 0; margin: 0;">
+                <option value="">– Alle Status –</option>
+                <?php foreach ($statuses as $st): ?>
+                    <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
+                        <?= e($st->label()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
 
-            <div class="form-group mb-0 flex-grow-1">
-                <label for="f_q" class="form-label-sm">Suche (Vorgangs-Nr., Anwendung, Hersteller)</label>
-                <input type="text" id="f_q" name="q" class="form-control form-control-sm"
-                       placeholder="z. B. APP-2026, Miro, Atlassian, SAP..."
-                       value="<?= e($searchQuery) ?>">
-            </div>
+            <input type="text" id="f_q" name="q" class="form-control form-control-sm"
+                   placeholder="z. B. APP-2026, Office, ..."
+                   value="<?= e($searchQuery) ?>"
+                   style="height: 34px; width: 200px; flex-shrink: 0; margin: 0;">
 
-            <button type="submit" class="btn btn-secondary btn-sm">Filtern</button>
+            <button type="submit" class="btn btn-secondary btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap; flex-shrink: 0;">
+                Filtern
+            </button>
             <?php if ($selectedStatus !== '' || $searchQuery !== '' || $activeTab !== 'all'): ?>
-                <a href="/app-procurement?tab=all" class="btn btn-outline btn-sm">Zurücksetzen</a>
+                <a href="/app-procurement?tab=<?= e($activeTab) ?>" class="btn btn-outline btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.75rem; margin: 0; white-space: nowrap; flex-shrink: 0;" title="Filter zurücksetzen">Zurücksetzen</a>
             <?php endif; ?>
         </form>
+
+        <!-- Bereich 2 (Mittig): Schnellansichten / Tabs -->
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; justify-content: center;">
+            <a href="/app-procurement?tab=all<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+               class="btn btn-sm <?= ($activeTab === 'all' || $activeTab === '') ? 'btn-primary' : 'btn-outline' ?>"
+               style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;">
+                Alle Verfahren
+            </a>
+
+            <a href="/app-procurement?tab=pending<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+               class="btn btn-sm <?= $activeTab === 'pending' ? 'btn-primary' : 'btn-outline' ?>"
+               style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;">
+                ⚡ Meine offenen Prüfungen
+                <?php if (!empty($pendingCount)): ?>
+                    <span class="badge badge-warning" style="font-size: 0.75rem; margin-left: 0.35rem; padding: 0.15rem 0.45rem; line-height: 1;"><?= e((string) $pendingCount) ?></span>
+                <?php endif; ?>
+            </a>
+
+            <a href="/app-procurement?tab=mine<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+               class="btn btn-sm <?= $activeTab === 'mine' ? 'btn-primary' : 'btn-outline' ?>"
+               style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;">
+                Nur meine Anträge
+            </a>
+        </div>
+
+        <!-- Bereich 3 (Rechts): Reporting, Konfiguration & Neuer Antrag -->
+        <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; flex-wrap: nowrap; flex-shrink: 0;">
+            <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+                <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;" title="SLA- &amp; Prozess-Reporting">
+                    <?= svg_icon('pie-chart', ['style' => 'width:15px;height:15px;vertical-align:-2px;margin-right:4px;']) ?> SLA- &amp; Prozess-Reporting
+                </a>
+            <?php endif; ?>
+            <?php if ($canManageBlueprints): ?>
+                <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" style="height: 34px; width: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; margin: 0;" title="Prozess-Blueprints verwalten">
+                    <?= svg_icon('sliders', ['style' => 'width:15px;height:15px;']) ?>
+                </a>
+            <?php endif; ?>
+            <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+                <a href="/app-procurement/create" class="btn btn-primary btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.95rem; margin: 0; white-space: nowrap;">
+                    <?= svg_icon('plus', ['style' => 'width:15px;height:15px;vertical-align:-2px;margin-right:4px;']) ?> Neue Anwendung beantragen
+                </a>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
 
@@ -131,7 +137,7 @@ foreach ($requests as $r) {
                 <tr>
                     <th>Vorgangs-Nr.</th>
                     <th>Anwendung &amp; Hersteller</th>
-                    <th>Betriebsmodell</th>
+                    <th>SLA-Einhaltung</th>
                     <th>Antragsteller</th>
                     <th>Schätzkosten (3J-TCO)</th>
                     <th>Status</th>
@@ -166,7 +172,39 @@ foreach ($requests as $r) {
                                 </div>
                             </td>
                             <td>
-                                <span class="badge badge-secondary"><?= e($req->deploymentModel->label()) ?></span>
+                                <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
+                                    <span class="badge badge-light text-muted">Keine Frist</span>
+                                    <div class="text-muted small">Entwurf</div>
+                                <?php elseif ($req->isSlaPaused() || $req->status === \App\Enums\ProcurementStatus::CLARIFICATION_NEEDED): ?>
+                                    <span class="badge badge-warning">Pausiert</span>
+                                    <div class="text-muted small">Rückfrage offen</div>
+                                <?php elseif ($req->status === \App\Enums\ProcurementStatus::COMPLETED): ?>
+                                    <?php
+                                    $isBreached = $req->getSlaStatus() === \App\Enums\ProcurementSlaStatus::BREACHED;
+                                    $netDays = (int) ceil($req->calculateNetBusinessMinutes() / 1440);
+                                    $pct = $req->getSlaConsumedPercentage();
+                                    ?>
+                                    <span class="badge <?= $isBreached ? 'badge-danger' : 'badge-success' ?>">
+                                        <?= $isBreached ? 'Frist überschritten' : 'Eingehalten' ?>
+                                    </span>
+                                    <div class="text-muted small"><?= $pct ?>% verbraucht (<?= $netDays ?> d)</div>
+                                <?php elseif ($req->status === \App\Enums\ProcurementStatus::REJECTED || $req->status === \App\Enums\ProcurementStatus::CANCELLED): ?>
+                                    <span class="badge badge-secondary">Beendet</span>
+                                <?php else: ?>
+                                    <?php
+                                    $slaStat = $req->getSlaStatus();
+                                    $netDays = (int) ceil($req->calculateNetBusinessMinutes() / 1440);
+                                    $targetDays = (int) ceil($req->getSlaTargetMinutes() / 1440);
+                                    ?>
+                                    <span class="badge <?= e($slaStat->badgeClass()) ?>">
+                                        <?= e($slaStat->label()) ?>
+                                    </span>
+                                    <?php if ($slaStat === \App\Enums\ProcurementSlaStatus::BREACHED): ?>
+                                        <div class="text-muted small text-danger font-weight-bold">+<?= max(1, $netDays - $targetDays) ?> d Verzug</div>
+                                    <?php else: ?>
+                                        <div class="text-muted small">Tag <?= max(1, $netDays) ?> / <?= $targetDays ?></div>
+                                    <?php endif; ?>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?= e($req->requesterName ?? ('User #' . $req->requesterUserId)) ?>

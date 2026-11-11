@@ -217,6 +217,12 @@ final class ProcurementSlaAndReportingTest
         $gateDsb = $this->gateRepo->findByKey($req->id, 'gate_dsb');
         $this->assert($gateDsb !== null, 'gate_dsb nicht gefunden');
         $this->assert($gateDsb->targetDurationDays > 0, 'Gate-SLA nicht initialisiert');
+
+        // Test der Model-Hilfsmethoden für SLA & Durchlaufzeit
+        $this->assert($req->getSlaTargetMinutes() === 20 * 1440, 'getSlaTargetMinutes fehlerhaft');
+        $this->assert($req->calculateNetBusinessMinutes() >= 0, 'calculateNetBusinessMinutes fehlerhaft');
+        $this->assert($req->getSlaConsumedPercentage() >= 0, 'getSlaConsumedPercentage fehlerhaft');
+        $this->assert($req->getSlaStatus() === ProcurementSlaStatus::ON_TRACK, 'getSlaStatus fehlerhaft');
     }
 
     private function testClarificationStopwatchPauseAndResume(): void
@@ -524,9 +530,11 @@ final class ProcurementSlaAndReportingTest
 
         $this->assert($summary->totalRequests > 0, 'Reporting: totalRequests muss > 0 sein');
         $this->assert($summary->overallComplianceRate >= 0.0, 'Reporting: overallComplianceRate muss >= 0 sein');
+        $this->assert($summary->totalThreeYearTco >= 0.0, 'Reporting: totalThreeYearTco muss >= 0 sein');
 
         $csv = $reportingService->generateCsvExport($filter);
         $this->assert(str_contains($csv, 'Antragsnummer;Titel;Anwendung'), 'CSV Header fehlerhaft');
+        $this->assert(str_contains($csv, '3-Jahres-TCO'), 'CSV Header muss 3-Jahres-TCO enthalten');
     }
 
     private function assert(bool $condition, string $message): void
@@ -556,8 +564,11 @@ class MockProcurementSlaPdo extends PDO
     public function prepare(string $query, array $options = []): PDOStatement {
         $repo = $this->gateRepo;
         return new class($query, $repo) extends PDOStatement {
+            private bool $fetchedTco = false;
+
             public function __construct(private string $q, private ?InMemoryTestGateRepo $gateRepo) {}
             public function execute(?array $params = null): bool {
+                $this->fetchedTco = false;
                 if ($this->gateRepo !== null && $params !== null && str_contains($this->q, 'INSERT INTO app_procurement_gate_instances')) {
                     $this->gateRepo->addFromParams($params);
                 }
@@ -572,6 +583,25 @@ class MockProcurementSlaPdo extends PDO
                         'breached_count' => 0,
                         'avg_wait_min' => 120.0,
                         'avg_target_days' => 15.0,
+                    ];
+                }
+                if (str_contains($this->q, 'r.deployment_model') && !$this->fetchedTco) {
+                    $this->fetchedTco = true;
+                    return [
+                        'request_number' => 'APP-2026-0001',
+                        'title' => 'Test App',
+                        'application_name' => 'Slack',
+                        'vendor_name' => 'Salesforce',
+                        'deployment_model' => 'cloud_saas',
+                        'service_center_name' => 'IT Services',
+                        'status' => 'submitted',
+                        'sla_target_days' => 14,
+                        'sla_due_at' => '2026-11-20 12:00:00',
+                        'total_applicant_wait_minutes' => 0,
+                        'submitted_at' => '2026-11-01 10:00:00',
+                        'completed_at' => null,
+                        'estimated_one_time_cost' => 1000.0,
+                        'estimated_annual_cost' => 2000.0,
                     ];
                 }
                 return false;

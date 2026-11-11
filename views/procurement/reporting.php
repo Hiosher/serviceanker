@@ -108,6 +108,11 @@ $exportQuery = http_build_query([
         <div class="stat-value text-info"><?= e(number_format($summary->avgApplicantWaitWorkdays, 1, ',', '.')) ?> <span class="text-sm text-muted">Tage</span></div>
         <div class="text-muted small mt-1">Rückfragen &amp; Zuarbeiten (SLA ruhte)</div>
     </div>
+    <div class="card stat-card">
+        <div class="stat-label">3-Jahres-TCO (Portfolio)</div>
+        <div class="stat-value text-primary"><?= e(number_format($summary->totalThreeYearTco, 2, ',', '.')) ?> <span class="text-sm text-muted">&euro;</span></div>
+        <div class="text-muted small mt-1">Laufende Kosten p. a.: <?= e(number_format($summary->totalAnnualCost, 2, ',', '.')) ?> &euro;</div>
+    </div>
 </div>
 
 <div class="grid-2 gap-4 mb-4">
@@ -180,6 +185,75 @@ $exportQuery = http_build_query([
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end"><?= e(number_format($gb['avg_net_days'], 1, ',', '.')) ?> Tage</td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Finanz- & Budget-Übersicht (3J-TCO) -->
+<div class="grid-2 gap-4 mb-4">
+    <!-- TCO nach Betriebsmodell -->
+    <div class="card p-0">
+        <div class="card-header p-3 border-bottom">
+            <h3 class="h4 mb-0"><?= svg_icon('pie-chart') ?> 3J-TCO nach Betriebsmodell</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Betriebsmodell</th>
+                        <th class="text-end">3J-TCO (&euro;)</th>
+                        <th class="text-end">Anteil</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($summary->tcoByDeploymentModel)): ?>
+                        <tr><td colspan="3" class="text-center text-muted p-3">Keine Kostendaten vorhanden</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($summary->tcoByDeploymentModel as $modelName => $amount): ?>
+                            <tr>
+                                <td class="font-semibold"><?= e($modelName) ?></td>
+                                <td class="text-end font-semibold"><?= number_format($amount, 2, ',', '.') ?> &euro;</td>
+                                <td class="text-end text-muted">
+                                    <?= $summary->totalThreeYearTco > 0 ? round(($amount / $summary->totalThreeYearTco) * 100, 1) : 0 ?>%
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TCO nach Service-Center -->
+    <div class="card p-0">
+        <div class="card-header p-3 border-bottom">
+            <h3 class="h4 mb-0"><?= svg_icon('map-pin') ?> 3J-TCO nach Service-Center</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Service-Center</th>
+                        <th class="text-end">3J-TCO (&euro;)</th>
+                        <th class="text-end">Anteil</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($summary->tcoByServiceCenter)): ?>
+                        <tr><td colspan="3" class="text-center text-muted p-3">Keine Kostendaten vorhanden</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($summary->tcoByServiceCenter as $scName => $amount): ?>
+                            <tr>
+                                <td class="font-semibold"><?= e($scName) ?></td>
+                                <td class="text-end font-semibold"><?= number_format($amount, 2, ',', '.') ?> &euro;</td>
+                                <td class="text-end text-muted">
+                                    <?= $summary->totalThreeYearTco > 0 ? round(($amount / $summary->totalThreeYearTco) * 100, 1) : 0 ?>%
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
