@@ -40,6 +40,27 @@ use RuntimeException;
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 Autoloader::register(dirname(__DIR__, 2));
 
+final class TestClock implements ClockInterface
+{
+    private DateTimeImmutable $now;
+
+    public function __construct(DateTimeZone $utc)
+    {
+        // Mo, 02.03.2026 09:00:00 UTC (Werktag innerhalb Arbeitszeit)
+        $this->now = new DateTimeImmutable('2026-03-02 09:00:00', $utc);
+    }
+
+    public function now(): DateTimeImmutable
+    {
+        return $this->now;
+    }
+
+    public function advance(string $modifier): void
+    {
+        $this->now = $this->now->modify($modifier);
+    }
+}
+
 final class ProcurementSlaAndReportingTest
 {
     private MockProcurementSlaPdo $pdo;
@@ -48,7 +69,7 @@ final class ProcurementSlaAndReportingTest
     private InMemoryTestProcurementRepo $procRepo;
     private InMemoryTestBlueprintRepo $bpRepo;
     private InMemoryCoreSlaRepo $coreSlaRepo;
-    private ClockInterface $clock;
+    private TestClock $clock;
     private DateTimeZone $utc;
     private int $assertions = 0;
 
@@ -82,22 +103,7 @@ final class ProcurementSlaAndReportingTest
 
     private function setUp(): void
     {
-        $this->clock = new class($this->utc) implements ClockInterface {
-            private DateTimeImmutable $now;
-            public function __construct(DateTimeZone $utc)
-            {
-                // Mo, 02.03.2026 09:00:00 UTC (Werktag innerhalb Arbeitszeit)
-                $this->now = new DateTimeImmutable('2026-03-02 09:00:00', $utc);
-            }
-            public function now(): DateTimeImmutable
-            {
-                return $this->now;
-            }
-            public function advance(string $modifier): void
-            {
-                $this->now = $this->now->modify($modifier);
-            }
-        };
+        $this->clock = new TestClock($this->utc);
 
         $this->pdo = new MockProcurementSlaPdo();
         $this->bpRepo = new InMemoryTestBlueprintRepo($this->pdo);
@@ -611,7 +617,7 @@ class MockProcurementSlaPdo extends PDO
                 }
                 return false;
             }
-            public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array {
+            public function fetchAll(...$args): array {
                 if (str_contains($this->q, "SELECT id FROM app_procurement_requests")) {
                     return [10];
                 }
@@ -642,8 +648,8 @@ class MockProcurementSlaPdo extends PDO
             }
         };
     }
-    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false {
-        return $this->prepare($query);
+    public function query(...$args): PDOStatement|false {
+        return $this->prepare($args[0] ?? '');
     }
     public function exec(string $statement): int|false { return 1; }
 }
@@ -698,7 +704,7 @@ class InMemoryTestProcurementRepo extends AppProcurementRepository
     public function __construct(PDO $pdo) { parent::__construct($pdo); }
     public function findById(int $id): ?AppProcurementRequest { return $this->requests[$id] ?? null; }
     public function countForDatePrefix(string $datePrefix): int { return count($this->requests); }
-    public function findAll(?\App\Enums\ProcurementStatus $status = null, ?string $search = null, ?int $requesterUserId = null, ?array $pendingForUser = null): array { return array_values($this->requests); }
+    public function findAll(?ProcurementStatus $status = null, ?string $search = null, ?int $requesterUserId = null, ?array $pendingForUser = null): array { return array_values($this->requests); }
     public function insert(array $data): int {
         $this->seq++;
         $utc = new DateTimeZone('UTC');
