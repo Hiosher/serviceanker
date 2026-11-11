@@ -57,7 +57,11 @@ final readonly class AppProcurementReportingService
                 COUNT(*) AS total_count,
                 SUM(CASE WHEN r.status IN ('submitted', 'in_review', 'in_triage') THEN 1 ELSE 0 END) AS active_count,
                 SUM(CASE WHEN r.status IN ('approved', 'completed', 'transitioned') THEN 1 ELSE 0 END) AS completed_count,
-                SUM(CASE WHEN r.sla_due_at IS NOT NULL AND r.sla_due_at < UTC_TIMESTAMP() AND r.status NOT IN ('approved', 'completed', 'rejected', 'transitioned') THEN 1 ELSE 0 END) AS breached_count,
+                SUM(CASE 
+                    WHEN (r.status IN ('approved', 'completed', 'transitioned') AND r.sla_due_at IS NOT NULL AND r.completed_at IS NOT NULL AND r.completed_at > r.sla_due_at) THEN 1
+                    WHEN (r.status NOT IN ('approved', 'completed', 'rejected', 'transitioned', 'cancelled') AND r.sla_due_at IS NOT NULL AND r.sla_due_at < UTC_TIMESTAMP()) THEN 1
+                    ELSE 0 
+                END) AS breached_count,
                 AVG(CASE WHEN r.total_applicant_wait_minutes > 0 THEN r.total_applicant_wait_minutes ELSE NULL END) AS avg_wait_min
              FROM app_procurement_requests r
              WHERE {$whereClause}"
@@ -81,7 +85,11 @@ final readonly class AppProcurementReportingService
                 b.id AS blueprint_id,
                 b.name AS blueprint_name,
                 COUNT(r.id) AS total,
-                SUM(CASE WHEN r.sla_due_at IS NOT NULL AND r.sla_due_at < UTC_TIMESTAMP() AND r.status NOT IN ('approved', 'completed', 'rejected') THEN 1 ELSE 0 END) AS breached,
+                SUM(CASE 
+                    WHEN (r.status IN ('approved', 'completed', 'transitioned') AND r.sla_due_at IS NOT NULL AND r.completed_at IS NOT NULL AND r.completed_at > r.sla_due_at) THEN 1
+                    WHEN (r.status NOT IN ('approved', 'completed', 'rejected', 'transitioned', 'cancelled') AND r.sla_due_at IS NOT NULL AND r.sla_due_at < UTC_TIMESTAMP()) THEN 1
+                    ELSE 0 
+                END) AS breached,
                 AVG(r.sla_target_days) AS avg_target_days
              FROM app_procurement_blueprints b
              INNER JOIN app_procurement_requests r ON r.blueprint_id = b.id
@@ -168,6 +176,16 @@ final readonly class AppProcurementReportingService
         // 4. Finanz- & Budget-Übersicht (3J-TCO und Jahresvolumen)
         $stmtTco = $this->pdo->prepare(
             "SELECT 
+                r.id,
+                r.blueprint_id,
+                r.status,
+                r.sla_target_days,
+                r.sla_due_at,
+                r.total_sla_pause_minutes,
+                r.total_applicant_wait_minutes,
+                r.submitted_at,
+                r.completed_at,
+                r.created_at,
                 r.deployment_model,
                 sc.name AS service_center_name,
                 r.estimated_one_time_cost,
@@ -182,6 +200,9 @@ final readonly class AppProcurementReportingService
         $totalAnnualCost = 0.0;
         $tcoByDeploymentModel = [];
         $tcoByServiceCenter = [];
+        $calculatedBreachedCount = 0;
+        $calculatedBpBreached = [];
+        $nowUtc = new DateTimeImmutable('now', $this->utc);
 
         while ($tRow = $stmtTco->fetch(PDO::FETCH_ASSOC)) {
             $oneTime = (float) ($tRow['estimated_one_time_cost'] ?? 0.0);
@@ -199,7 +220,63 @@ final readonly class AppProcurementReportingService
 
             $scName = (string) ($tRow['service_center_name'] ?: 'Zentral');
             $tcoByServiceCenter[$scName] = ($tcoByServiceCenter[$scName] ?? 0.0) + $tco;
+
+            // Fristüberschreitung harmonisiert prüfen (sowohl bei fixem sla_due_at als auch bei Netto-Laufzeit)
+            $stVal = (string) ($tRow['status'] ?? 'draft');
+            $stEnum = \App\Enums\ProcurementStatus::tryFrom($stVal);
+            $slaDueAt = !empty($tRow['sla_due_at']) ? new DateTimeImmutable((string) $tRow['sla_due_at'], $this->utc) : null;
+            $completedAt = !empty($tRow['completed_at']) ? new DateTimeImmutable((string) $tRow['completed_at'], $this->utc) : null;
+            $submittedAt = !empty($tRow['submitted_at']) ? new DateTimeImmutable((string) $tRow['submitted_at'], $this->utc) : null;
+            $createdAt = !empty($tRow['created_at']) ? new DateTimeImmutable((string) $tRow['created_at'], $this->utc) : $nowUtc;
+
+            $isBreached = false;
+            if ($stEnum === \App\Enums\ProcurementStatus::COMPLETED || $stEnum === \App\Enums\ProcurementStatus::APPROVED || $stEnum === \App\Enums\ProcurementStatus::APPROVED_WITH_CONDITIONS) {
+                if ($slaDueAt !== null && $completedAt !== null) {
+                    $isBreached = $completedAt > $slaDueAt;
+                } else {
+                    $start = $submittedAt ?? $createdAt;
+                    $end = $completedAt ?? $nowUtc;
+                    $grossMinutes = max(0, (int) round(($end->getTimestamp() - $start->getTimestamp()) / 60));
+                    $pauseMinutes = (int) ($tRow['total_sla_pause_minutes'] ?? 0) + (int) ($tRow['total_applicant_wait_minutes'] ?? 0);
+                    $netMinutes = max(0, $grossMinutes - $pauseMinutes);
+                    $targetMinutes = !empty($tRow['sla_target_days']) ? (int) $tRow['sla_target_days'] * 1440 : 14 * 1440;
+                    $isBreached = $netMinutes > $targetMinutes;
+                }
+            } elseif ($stEnum !== \App\Enums\ProcurementStatus::DRAFT && $stEnum !== \App\Enums\ProcurementStatus::CANCELLED && $stEnum !== \App\Enums\ProcurementStatus::REJECTED) {
+                if ($slaDueAt !== null) {
+                    $isBreached = $nowUtc > $slaDueAt;
+                } else {
+                    $start = $submittedAt ?? $createdAt;
+                    $grossMinutes = max(0, (int) round(($nowUtc->getTimestamp() - $start->getTimestamp()) / 60));
+                    $pauseMinutes = (int) ($tRow['total_sla_pause_minutes'] ?? 0) + (int) ($tRow['total_applicant_wait_minutes'] ?? 0);
+                    $netMinutes = max(0, $grossMinutes - $pauseMinutes);
+                    $targetMinutes = !empty($tRow['sla_target_days']) ? (int) $tRow['sla_target_days'] * 1440 : 14 * 1440;
+                    $isBreached = $netMinutes > $targetMinutes;
+                }
+            }
+
+            if ($isBreached) {
+                $calculatedBreachedCount++;
+                $bpId = (int) ($tRow['blueprint_id'] ?? 0);
+                $calculatedBpBreached[$bpId] = ($calculatedBpBreached[$bpId] ?? 0) + 1;
+            }
         }
+
+        if ($calculatedBreachedCount > $breachedRequests) {
+            $breachedRequests = $calculatedBreachedCount;
+            $compliantCount = max(0, $totalRequests - $breachedRequests);
+            $overallComplianceRate = $totalRequests > 0 ? round(($compliantCount / $totalRequests) * 100.0, 1) : 100.0;
+        }
+
+        foreach ($blueprintMetrics as &$bm) {
+            $bpId = $bm['blueprint_id'];
+            if (isset($calculatedBpBreached[$bpId]) && $calculatedBpBreached[$bpId] > $bm['breached']) {
+                $bm['breached'] = $calculatedBpBreached[$bpId];
+                $bm['compliant'] = max(0, $bm['total'] - $bm['breached']);
+                $bm['compliance_rate'] = $bm['total'] > 0 ? round(($bm['compliant'] / $bm['total']) * 100.0, 1) : 100.0;
+            }
+        }
+        unset($bm);
 
         return new ProcurementKpiSummaryDto(
             totalRequests: $totalRequests,
@@ -241,6 +318,7 @@ final readonly class AppProcurementReportingService
             'Blueprint',
             'Service-Center',
             'Status',
+            'SLA-Status',
             'SLA-Ziel (Werktage)',
             'Fristdatum (SLA Due)',
             'Liegezeit Antragsteller (Tage)',
@@ -306,6 +384,19 @@ final readonly class AppProcurementReportingService
             $depModelEnum = \App\Enums\ApplicationDeploymentModel::tryFrom($depModelRaw);
             $depModelLabel = $depModelEnum !== null ? $depModelEnum->label() : $depModelRaw;
 
+            $stVal = (string) ($row['status'] ?? 'draft');
+            $stEnum = \App\Enums\ProcurementStatus::tryFrom($stVal);
+            $slaDueAt = !empty($row['sla_due_at']) ? new DateTimeImmutable((string) $row['sla_due_at'], $this->utc) : null;
+            $completedAt = !empty($row['completed_at']) ? new DateTimeImmutable((string) $row['completed_at'], $this->utc) : null;
+            $nowUtc = new DateTimeImmutable('now', $this->utc);
+            $isBreached = false;
+            if ($stEnum === \App\Enums\ProcurementStatus::COMPLETED || $stEnum === \App\Enums\ProcurementStatus::APPROVED) {
+                $isBreached = ($slaDueAt !== null && $completedAt !== null && $completedAt > $slaDueAt);
+            } elseif ($stEnum !== \App\Enums\ProcurementStatus::DRAFT && $stEnum !== \App\Enums\ProcurementStatus::CANCELLED && $stEnum !== \App\Enums\ProcurementStatus::REJECTED) {
+                $isBreached = ($slaDueAt !== null && $nowUtc > $slaDueAt);
+            }
+            $slaStatusText = $isBreached ? 'Frist überschritten' : ($stEnum === \App\Enums\ProcurementStatus::COMPLETED ? 'Eingehalten' : ($stEnum === \App\Enums\ProcurementStatus::DRAFT ? 'Entwurf' : 'Im Zeitplan'));
+
             fputcsv($output, [
                 $row['request_number'],
                 $row['title'],
@@ -314,7 +405,8 @@ final readonly class AppProcurementReportingService
                 $depModelLabel,
                 $row['blueprint_name'] ?? '–',
                 $row['service_center_name'] ?? '–',
-                $row['status'],
+                $stEnum !== null ? $stEnum->label() : $stVal,
+                $slaStatusText,
                 $row['sla_target_days'] ?? '–',
                 $row['sla_due_at'] ?? '–',
                 (string) $waitDays,

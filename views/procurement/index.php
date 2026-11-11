@@ -28,12 +28,6 @@ foreach ($requests as $r) {
     }
 }
 ?>
-<div class="mb-4">
-    <h1 class="h2 mb-1">Anwendungsbeschaffung &amp; Software-Onboarding</h1>
-    <p class="text-muted mb-0">
-        Mehrstufiges Prüf-, Compliance- und Einführungsverfahren für neue Anwendungen &amp; Cloud-/SaaS-Lösungen inkl. KI-Dokumentenanalyse (TOMs/AVV) und Revisions-PDF.
-    </p>
-</div>
 
 <!-- KPI-Übersicht -->
 <div class="grid-stats mb-lg">

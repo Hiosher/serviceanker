@@ -529,7 +529,8 @@ final class ProcurementSlaAndReportingTest
         $summary = $reportingService->getSummary($filter);
 
         $this->assert($summary->totalRequests > 0, 'Reporting: totalRequests muss > 0 sein');
-        $this->assert($summary->overallComplianceRate >= 0.0, 'Reporting: overallComplianceRate muss >= 0 sein');
+        $this->assert($summary->breachedRequests === 1, 'Reporting: Abgeschlossener fristbrüchiger Vorgang muss in breachedRequests gezählt werden');
+        $this->assert($summary->overallComplianceRate === 0.0, 'Reporting: overallComplianceRate muss bei Fristbruch 0% betragen');
         $this->assert($summary->totalThreeYearTco >= 0.0, 'Reporting: totalThreeYearTco muss >= 0 sein');
 
         $csv = $reportingService->generateCsvExport($filter);
@@ -588,18 +589,22 @@ class MockProcurementSlaPdo extends PDO
                 if (str_contains($this->q, 'r.deployment_model') && !$this->fetchedTco) {
                     $this->fetchedTco = true;
                     return [
+                        'id' => 1,
+                        'blueprint_id' => 1,
                         'request_number' => 'APP-2026-0001',
                         'title' => 'Test App',
                         'application_name' => 'Slack',
                         'vendor_name' => 'Salesforce',
                         'deployment_model' => 'cloud_saas',
                         'service_center_name' => 'IT Services',
-                        'status' => 'submitted',
+                        'status' => 'completed',
                         'sla_target_days' => 14,
-                        'sla_due_at' => '2026-11-20 12:00:00',
+                        'sla_due_at' => '2026-11-10 12:00:00',
                         'total_applicant_wait_minutes' => 0,
-                        'submitted_at' => '2026-11-01 10:00:00',
-                        'completed_at' => null,
+                        'total_sla_pause_minutes' => 0,
+                        'submitted_at' => '2026-10-01 10:00:00',
+                        'completed_at' => '2026-11-12 12:00:00',
+                        'created_at' => '2026-10-01 10:00:00',
                         'estimated_one_time_cost' => 1000.0,
                         'estimated_annual_cost' => 2000.0,
                     ];
