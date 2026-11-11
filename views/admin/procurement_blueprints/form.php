@@ -621,7 +621,7 @@ $formAction = $isEdit && $blueprint !== null
 
 <!-- Modal: Vorausgesetzte Gates (DAG) Auswahldialog -->
 <div id="modal-gate-deps" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;z-index:9999;">
-    <div style="background:#fff;border-radius:8px;max-width:780px;width:95%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+    <div style="background:#fff;border-radius:8px;max-width:1400px;width:95vw;height:90vh;display:flex;flex-direction:column;box-shadow:0 10px 25px rgba(0,0,0,0.2);">
         <div class="flex-between p-3" style="border-bottom:1px solid var(--border-color,#cbd5e1);">
             <div>
                 <h3 class="h5 mb-1 font-weight-bold">🔗 Vorausgesetzte Gates festlegen (DAG)</h3>
@@ -646,7 +646,7 @@ $formAction = $isEdit && $blueprint !== null
                 </button>
             </div>
         </div>
-        <div id="modal-deps-list" class="p-3" style="overflow-y:auto;flex-grow:1;max-height:55vh;"></div>
+        <div id="modal-deps-list" class="p-3" style="overflow-y:auto;flex:1 1 auto;min-height:0;"></div>
         <div class="flex-between p-3" style="border-top:1px solid var(--border-color,#cbd5e1);background:#f8fafc;">
             <div class="small" id="modal-deps-summary"></div>
             <div class="d-flex gap-2">
@@ -1383,7 +1383,7 @@ $formAction = $isEdit && $blueprint !== null
                             '<button type="button" class="btn btn-outline btn-sm btn-deps-stage-none" data-stage="' + s + '" style="font-size:0.7rem;padding:0.1rem 0.4rem;">Keine</button>' +
                         '</div>' +
                     '</div>' +
-                    '<div class="d-flex flex-column gap-1">';
+                    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:0.35rem;">';
 
                 stageGates.forEach(function (item) {
                     var g = item.gate;
