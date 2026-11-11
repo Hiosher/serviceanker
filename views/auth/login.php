@@ -20,7 +20,6 @@
 
     <form method="post" action="/login" class="form-stack">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-
         <div class="form-group">
             <label for="identifier">Benutzername oder E-Mail</label>
             <input
@@ -34,14 +33,8 @@
                 autocomplete="username"
             >
         </div>
-
-        <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
-
         <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-                <label for="password" style="margin-bottom: 0;">Passwort</label>
-                <a href="/password-reset" style="font-size: 0.82rem; color: var(--color-primary, #0284c7); text-decoration: none;">Passwort vergessen?</a>
-            </div>
+            <label for="password" style="margin-bottom: 0;">Passwort</label>
             <input
                 type="password"
                 id="password"
@@ -52,6 +45,8 @@
                 autocomplete="current-password"
             >
         </div>
+        <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
+        <a href="/password-reset" style="font-size: 0.82rem; color: var(--color-primary, #0284c7); text-decoration: none;">Passwort vergessen?</a>
     </form>
 
     <div class="auth-demo-hint">
