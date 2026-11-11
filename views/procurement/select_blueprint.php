@@ -8,13 +8,6 @@
 </div>
 
 <div class="card mb-4">
-    <div class="card-header">
-        <h1 class="h3 mb-1">Prozess-Blueprint für die Anwendungsbeschaffung wählen</h1>
-        <p class="text-muted mb-0">
-            Jede Art von Software hat spezifische Anforderungen an Compliance, IT-Sicherheit, Datenschutz und Betriebsverantwortung. 
-            Wählen Sie den passenden Prozess-Blueprint für Ihr Vorhaben, um mit dem standardisierten 4-Schritte-Assistenten zu starten.
-        </p>
-    </div>
     <div class="card-body">
         <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));gap:1.25rem;">
             <?php foreach ($blueprints as $bp): ?>
@@ -36,9 +29,6 @@
                             </div>
                             <div style="flex:1;">
                                 <h2 class="h5" style="margin:0 0 0.25rem 0;font-weight:600;line-height:1.3;"><?= e($bp->name) ?></h2>
-                                <span class="badge badge-secondary" style="font-size:0.75rem;">
-                                    <?= $totalStages ?> Phasen &bull; <?= $totalGates ?> Gates
-                                </span>
                             </div>
                         </div>
 

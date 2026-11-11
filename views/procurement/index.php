@@ -29,26 +29,6 @@ foreach ($requests as $r) {
 }
 ?>
 
-<!-- KPI-Übersicht -->
-<div class="grid-stats mb-lg">
-    <div class="card stat-card">
-        <div class="stat-label">Verfahren in Fachprüfung</div>
-        <div class="stat-value"><?= e((string) $countInReview) ?></div>
-    </div>
-    <div class="card stat-card">
-        <div class="stat-label">Freigegeben (Vor Go-Live)</div>
-        <div class="stat-value"><?= e((string) $countApproved) ?></div>
-    </div>
-    <div class="card stat-card">
-        <div class="stat-label">In Betrieb überführt (CMDB/SAM)</div>
-        <div class="stat-value"><?= e((string) $countTransitioned) ?></div>
-    </div>
-    <div class="card stat-card">
-        <div class="stat-label">Geschätztes Jahresvolumen (p. a.)</div>
-        <div class="stat-value"><?= e(number_format($totalAnnualBudget, 2, ',', '.')) ?> &euro;</div>
-    </div>
-</div>
-
 <!-- Filter, Schnellansichten & Aktionen -->
 <div class="card mb-4" style="padding: 0.85rem 1.25rem;">
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
@@ -130,10 +110,9 @@ foreach ($requests as $r) {
             <thead>
                 <tr>
                     <th>Vorgangs-Nr.</th>
-                    <th>Anwendung &amp; Hersteller</th>
-                    <th>SLA-Einhaltung</th>
+                    <th>Anwendung</th>
                     <th>Antragsteller</th>
-                    <th>Schätzkosten (3J-TCO)</th>
+                    <th>SLA-Einhaltung</th>
                     <th>Status</th>
                     <th class="text-right">Dossier &amp; PDF</th>
                 </tr>
@@ -152,7 +131,6 @@ foreach ($requests as $r) {
                                 <a href="/app-procurement/<?= e((string) $req->id) ?>" class="font-weight-bold">
                                     <code><?= e($req->requestNumber) ?></code>
                                 </a>
-                                <div class="text-muted small"><?= e($req->createdAt->format('Y-m-d')) ?></div>
                             </td>
                             <td>
                                 <a href="/app-procurement/<?= e((string) $req->id) ?>" class="font-weight-bold">
@@ -161,9 +139,12 @@ foreach ($requests as $r) {
                                         <span class="text-muted small">(<?= e($req->targetVersion) ?>)</span>
                                     <?php endif; ?>
                                 </a>
-                                <div class="text-muted small">
-                                    Hersteller: <strong><?= e($req->vendorName) ?></strong> &middot; <?= e($req->title) ?>
-                                </div>
+                            </td>
+                                                        <td>
+                                <?= e($req->requesterName ?? ('User #' . $req->requesterUserId)) ?>
+                                <?php if ($req->serviceCenterName): ?>
+                                    <div class="text-muted small"><?= e($req->serviceCenterName) ?></div>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
@@ -198,18 +179,6 @@ foreach ($requests as $r) {
                                     <?php else: ?>
                                         <div class="text-muted small">Tag <?= max(1, $netDays) ?> / <?= $targetDays ?></div>
                                     <?php endif; ?>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <?= e($req->requesterName ?? ('User #' . $req->requesterUserId)) ?>
-                                <?php if ($req->serviceCenterName): ?>
-                                    <div class="text-muted small"><?= e($req->serviceCenterName) ?></div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <strong><?= e(number_format($req->calculateThreeYearTco(), 2, ',', '.')) ?> <?= e($req->currency) ?></strong>
-                                <?php if ($req->estimatedUsersCount !== null): ?>
-                                    <div class="text-muted small">ca. <?= e((string) $req->estimatedUsersCount) ?> Nutzer</div>
                                 <?php endif; ?>
                             </td>
                             <td>

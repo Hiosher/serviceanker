@@ -99,7 +99,7 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ==============================================================================";
         $out[] = "-- ServiceAnker: RDBMS Least-Privilege & Audit-Hardening Grants (MySQL / MariaDB)";
         $out[] = "-- Datenbank: `{$cleanDb}` | Host: '{$cleanHost}'";
-        $out[] = "-- Entspricht F-030 (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
+        $out[] = "-- (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "-- 1. Migration-User (volles Schema- und DDL/DML-Recht für bin/migrate.php)";
@@ -155,7 +155,7 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ==============================================================================";
         $out[] = "-- ServiceAnker: RDBMS Least-Privilege & Audit-Hardening Grants (PostgreSQL)";
         $out[] = "-- Datenbank: {$cleanDb} | Schema: {$cleanSchema}";
-        $out[] = "-- Entspricht F-030 (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
+        $out[] = "-- (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "-- 1. Migration-User (Schema-Owner / Migrationen via bin/migrate.php)";
@@ -239,7 +239,7 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ==============================================================================";
         $out[] = "-- ServiceAnker: RDBMS Least-Privilege & Audit-Hardening Grants (Microsoft SQL Server)";
         $out[] = "-- Datenbank: [{$cleanDb}] | Schema: [{$cleanSchema}]";
-        $out[] = "-- Entspricht F-030 (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
+        $out[] = "-- (Principle of Least Privilege & RDBMS Audit-Trail Härtung)";
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "USE [{$cleanDb}];";
@@ -517,7 +517,7 @@ final class DatabaseGrantGeneratorService
         $lines[] = "";
 
         if ($tier === 'b' || $tier === 'c') {
-            $lines[] = "# Optionale Migrations- & DDL-Zugangsdaten (F-030 Least-Privilege)";
+            $lines[] = "# Optionale Migrations- & DDL-Zugangsdaten (Least-Privilege)";
             $lines[] = "DB_MIGRATION_USERNAME=" . ($migratorUser ?: 'serviceanker_migrator');
             $lines[] = "DB_MIGRATION_PASSWORD=" . ($migratorPassword ?: 'secret_migrator_password');
             $lines[] = "";
@@ -687,7 +687,7 @@ final class DatabaseGrantGeneratorService
                 title:   'RDBMS-seitiger Manipulationsschutz (Append-Only)',
                 status:  'warning',
                 message: 'Der Runtime-User besitzt noch UPDATE-Rechte auf audit_logs.',
-                details: 'Im gehärteten Betrieb (F-030 Stufe B/C) muss dem Applikations-User jegliches UPDATE und DELETE auf audit_logs entzogen werden.'
+                details: 'Im gehärteten Betrieb muss dem Applikations-User jegliches UPDATE und DELETE auf audit_logs entzogen werden.'
             );
         } catch (Throwable $e) {
             // Fehler geworfen: Genau das soll im gehärteten RDBMS-Betrieb passieren!

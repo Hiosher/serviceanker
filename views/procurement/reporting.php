@@ -37,7 +37,7 @@ $exportQuery = http_build_query([
                 <input type="date" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>">
 
                 <label class="form-label small text-muted mb-1">Blueprint</label>
-                <select name="blueprint_id" class="form-select form-select-sm">
+                <select name="blueprint_id" class="form-control">
                     <option value="">Alle Blueprints</option>
                     <?php foreach ($blueprints as $bp): ?>
                         <option value="<?= e((string) $bp->id) ?>" <?= $filter->blueprintId === $bp->id ? 'selected' : '' ?>>
@@ -47,7 +47,7 @@ $exportQuery = http_build_query([
                 </select>
 
                 <label class="form-label small text-muted mb-1">Service-Center</label>
-                <select name="service_center_id" class="form-select form-select-sm">
+                <select name="service_center_id" class="form-control">
                     <option value="">Alle Service-Center</option>
                     <?php foreach ($serviceCenters as $sc): ?>
                         <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
@@ -99,6 +99,59 @@ $exportQuery = http_build_query([
         <div class="stat-label">&Oslash; Wartezeit auf Antragsteller</div>
         <div class="stat-value text-info"><?= e(number_format($summary->avgApplicantWaitWorkdays, 1, ',', '.')) ?> <span class="text-sm text-muted">Tage</span></div>
         <div class="text-muted small mt-1">Rückfragen &amp; Zuarbeiten (SLA ruhte)</div>
+    </div>
+</div>
+
+<!-- Aktuell überfällige Beschaffungsanträge -->
+<div class="card p-0">
+    <div class="card-header p-3 border-bottom flex-between">
+        <h3 class="h4 mb-0 text-danger"><?= svg_icon('alert-triangle') ?> Aktuell überfällige Vorgänge</h3>
+        <span class="badge badge-error"><?= e((string) count($summary->recentOverdueRequests)) ?> Vorgänge</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Antrag</th>
+                    <th>Anwendung</th>
+                    <th>Blueprint</th>
+                    <th>Service-Center</th>
+                    <th>Fristablauf</th>
+                    <th>Wartezeit Antragsteller</th>
+                    <th>Aktion</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($summary->recentOverdueRequests)): ?>
+                    <tr><td colspan="7" class="text-center text-muted p-4">Aktuell sind keine offenen Beschaffungsvorgänge im SLA-Verzug.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($summary->recentOverdueRequests as $or): ?>
+                        <tr>
+                            <td>
+                                <a href="/app-procurement/<?= e((string) $or['id']) ?>" class="font-semibold">
+                                    <?= e($or['request_number']) ?>
+                                </a>
+                                <div class="text-muted small"><?= e($or['title']) ?></div>
+                            </td>
+                            <td><?= e($or['application_name']) ?></td>
+                            <td><span class="badge badge-outline"><?= e($or['blueprint_name'] ?? '–') ?></span></td>
+                            <td><?= e($or['service_center_name'] ?? '–') ?></td>
+                            <td class="text-danger font-semibold">
+                                <?= !empty($or['sla_due_at']) ? e((new \DateTimeImmutable($or['sla_due_at']))->format('d.m.Y H:i')) : '–' ?>
+                            </td>
+                            <td>
+                                <?= e((string) round(((int) ($or['total_applicant_wait_minutes'] ?? 0)) / (8 * 60), 1)) ?> Tage
+                            </td>
+                            <td>
+                                <a href="/app-procurement/<?= e((string) $or['id']) ?>" class="btn btn-outline btn-xs">
+                                    Öffnen <?= svg_icon('chevron-right') ?>
+                                </a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -179,55 +232,4 @@ $exportQuery = http_build_query([
     </div>
 </div>
 
-<!-- Aktuell überfällige Beschaffungsanträge -->
-<div class="card p-0">
-    <div class="card-header p-3 border-bottom flex-between">
-        <h3 class="h4 mb-0 text-danger"><?= svg_icon('alert-triangle') ?> Aktuell überfällige Vorgänge (SLA Breached)</h3>
-        <span class="badge badge-error"><?= e((string) count($summary->recentOverdueRequests)) ?> Vorgänge</span>
-    </div>
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead>
-                <tr>
-                    <th>Antrag</th>
-                    <th>Anwendung</th>
-                    <th>Blueprint</th>
-                    <th>Service-Center</th>
-                    <th>Fristablauf (SLA Due)</th>
-                    <th>Wartezeit Antragsteller</th>
-                    <th>Aktion</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($summary->recentOverdueRequests)): ?>
-                    <tr><td colspan="7" class="text-center text-muted p-4">Aktuell sind keine offenen Beschaffungsvorgänge im SLA-Verzug.</td></tr>
-                <?php else: ?>
-                    <?php foreach ($summary->recentOverdueRequests as $or): ?>
-                        <tr>
-                            <td>
-                                <a href="/app-procurement/<?= e((string) $or['id']) ?>" class="font-semibold">
-                                    <?= e($or['request_number']) ?>
-                                </a>
-                                <div class="text-muted small"><?= e($or['title']) ?></div>
-                            </td>
-                            <td><?= e($or['application_name']) ?></td>
-                            <td><span class="badge badge-outline"><?= e($or['blueprint_name'] ?? '–') ?></span></td>
-                            <td><?= e($or['service_center_name'] ?? '–') ?></td>
-                            <td class="text-danger font-semibold">
-                                <?= !empty($or['sla_due_at']) ? e((new \DateTimeImmutable($or['sla_due_at']))->format('d.m.Y H:i')) : '–' ?>
-                            </td>
-                            <td>
-                                <?= e((string) round(((int) ($or['total_applicant_wait_minutes'] ?? 0)) / (8 * 60), 1)) ?> Tage
-                            </td>
-                            <td>
-                                <a href="/app-procurement/<?= e((string) $or['id']) ?>" class="btn btn-outline btn-xs">
-                                    Öffnen <?= svg_icon('chevron-right') ?>
-                                </a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
+

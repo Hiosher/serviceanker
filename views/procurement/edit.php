@@ -18,7 +18,7 @@ $selectedFaKey = $procurement->functionalAdminType . ':' . $procurement->functio
 $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technicalOwnerValue;
 ?>
 <div class="mb-3 flex-between">
-    <a href="/app-procurement/<?= $procurement->id ?>" class="btn btn-outline btn-sm">&larr; Zurück zum Vorgang (<?= e($procurement->requestNumber) ?>)</a>
+    <a href="/app-procurement" class="btn btn-outline btn-sm">&larr; Zurück zur Übersicht</a>
 </div>
 
 <?php if ($procurement->replacesProcurementId !== null): ?>
@@ -47,17 +47,6 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
 <?php endif; ?>
 
 <div class="card mb-4">
-    <div class="card-header flex-between">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge badge-warning" style="font-size:0.8rem;">Entwurf</span>
-                <h1 class="h3 mb-0">Entwurf bearbeiten &amp; vervollständigen: <?= e($procurement->requestNumber) ?></h1>
-            </div>
-            <p class="text-muted mb-0">
-                Sie können alle Stammdaten, Verantwortlichkeiten sowie den gesamten Intake-Fragebogen anpassen und ergänzen, bevor Sie das Verfahren verbindlich starten.
-            </p>
-        </div>
-    </div>
     <div class="card-body">
         <!-- Ausgewählter Blueprint Banner -->
         <div class="mb-4 p-3" style="background:#f0f9ff;border:1px solid #bae6fd;border-left:5px solid #0284c7;border-radius:6px;">
@@ -67,9 +56,6 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
                         <?= svg_icon($activeBlueprint->icon !== '' ? $activeBlueprint->icon : 'layers', ['style' => 'width:20px;height:20px;']) ?>
                     </div>
                     <h2 class="h5" style="margin:0;font-weight:600;color:#0369a1;line-height:1.2;"><?= e($activeBlueprint->name) ?></h2>
-                </div>
-                <div>
-                    <span class="badge badge-info" style="font-size:0.75rem;white-space:nowrap;">Prozess-Blueprint</span>
                 </div>
             </div>
             <?php if (!empty($activeBlueprint->description)): ?>
@@ -110,12 +96,12 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
             </div>
             <div id="ai-intake-collapse-body" style="display:none;padding:1.25rem;background:#fff;border-top:1px solid #bfdbfe;">
                 <p class="small mb-3" style="color:#1e40af;">
-                    Laden Sie ein Produktdatenblatt, Angebot oder Leistungsbeschreibung hoch, um fehlende Angaben und Fragebogen-Antworten automatisch ergänzen zu lassen.
+                    Lade ein Produktdatenblatt, Angebot oder Leistungsbeschreibung hoch.
                 </p>
                 <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
                     <input type="file" id="ai_intake_doc_input" class="form-control form-control-sm" style="max-width:340px;" accept=".pdf,.txt,.md,.docx,.html,.json,.csv">
                     <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
-                        ✨ Unterlage analysieren &amp; Formular ergänzen
+                        Unterlage analysieren &amp; Formular ergänzen
                     </button>
                     <span id="ai_intake_status" class="small text-muted"></span>
                 </div>
@@ -131,17 +117,17 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
 
             <!-- SCHRITT 1: Stammdaten -->
             <div class="wizard-pane" id="wizard-pane-1">
-                <h3 class="h5 mb-3">1. Anwendungs- &amp; Hersteller-Stammdaten</h3>
+                <h3 class="h5 mb-3">1. Stammdaten</h3>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="application_name">Name der Anwendung / Lösung <span class="text-danger">*</span></label>
+                        <label for="application_name">Name der Anwendung / Lösung *<span class="text-danger">*</span></label>
                         <input type="text" id="application_name" name="application_name" class="form-control" required
                                value="<?= e($procurement->applicationName) ?>"
                                placeholder="z. B. Miro Enterprise, Personio HR, GitLab Ultimate">
                         <small class="text-muted" id="quote_application_name"></small>
                     </div>
                     <div class="form-group">
-                        <label for="vendor_name">Hersteller / Anbieter <span class="text-danger">*</span></label>
+                        <label for="vendor_name">Hersteller *<span class="text-danger">*</span></label>
                         <input type="text" id="vendor_name" name="vendor_name" class="form-control" required
                                value="<?= e($procurement->vendorName) ?>"
                                placeholder="z. B. RealtimeBoard Inc., Personio GmbH, GitLab Inc.">
@@ -151,13 +137,13 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="title">Individuelle Vorhabensbezeichnung (optional)</label>
+                        <label for="title">Kurztitel der Beschaffung</label>
                         <input type="text" id="title" name="title" class="form-control"
                                value="<?= e($procurement->title) ?>"
                                placeholder="z. B. Einführung Miro für UX- und Produktteams">
                     </div>
                     <div class="form-group">
-                        <label for="deployment_model">Bereitstellungs- / Betriebsmodell <span class="text-danger">*</span></label>
+                        <label for="deployment_model">Geplantes Betriebsmodell *<span class="text-danger">*</span></label>
                         <select id="deployment_model" name="deployment_model" class="form-control" required>
                             <?php foreach ($deploymentModels as $dm): ?>
                                 <option value="<?= e($dm->value) ?>" <?= ($procurement->deploymentModel === $dm) ? 'selected' : '' ?>>
@@ -197,7 +183,7 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
 
             <!-- SCHRITT 2: Rollen, Mengengerüst & Budget -->
             <div class="wizard-pane" id="wizard-pane-2" style="display:none;">
-                <h3 class="h5 mb-3">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (TCO)</h3>
+                <h3 class="h5 mb-3">2. Verantwortlichkeiten &amp; Budget</h3>
 
                 <?php
                 $govSchema = $activeBlueprint !== null
@@ -446,7 +432,7 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
 
             <!-- SCHRITT 3: Fachlicher Fragebogen -->
             <div class="wizard-pane" id="wizard-pane-3" style="display:none;">
-                <h3 class="h5 mb-3">3. Fachlicher &amp; regulatorischer Erstfragebogen (<?= e($activeBlueprint->name) ?>)</h3>
+                <h3 class="h5 mb-3">3. Fachlicher Fragebogen (<?= e($activeBlueprint->name) ?>)</h3>
                 <?php if ($activeBlueprint->intakeFormSchema !== []): ?>
                     <?php foreach ($activeBlueprint->intakeFormSchema as $field): ?>
                         <?php
@@ -543,14 +529,14 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
 
                 <div class="card mb-4" style="background:#f8fafc;border:1px solid #e2e8f0;">
                     <div class="card-body">
-                        <h4 class="h6 font-weight-bold mb-2">Prüfung Ihrer aktualisierten Antragsangaben:</h4>
+                        <h4 class="h6 font-weight-bold mb-2">Prüfung Antragsangaben:</h4>
                         <div class="grid-two-col small" id="wizard-summary-content">
                             <!-- Wird dynamisch befüllt -->
                         </div>
                     </div>
                 </div>
 
-                <h4 class="h6 font-weight-bold mb-2">Weitere Herstellerunterlage anhängen (optional):</h4>
+                <h4 class="h6 font-weight-bold mb-2">Dateien anhängen (optional):</h4>
                 <div class="grid-two-col">
                     <div class="form-group">
                         <label for="initial_document_category">Dokumentkategorie</label>
@@ -583,7 +569,7 @@ $selectedToKey = $procurement->technicalOwnerType . ':' . $procurement->technica
                         Weiter &rarr;
                     </button>
                     <button type="submit" name="action" value="submit" class="btn btn-success btn-sm" id="btn-wizard-submit" style="display:none;">
-                        🚀 Verbindlich einreichen &amp; Triage starten
+                        🚀 Verbindlich einreichen
                     </button>
                 </div>
             </div>

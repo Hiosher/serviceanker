@@ -1712,7 +1712,7 @@ $maint = $maintenanceStatus ?? [
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <fieldset class="schema-fieldset mb-lg">
-                <legend>Organisationsweiter PDF-Dossier-Standard (F-052)</legend>
+                <legend>Organisationsweiter PDF-Dossier-Standard</legend>
 
                 <div class="alert alert-info mb-4" style="font-size:0.875rem;">
                     <strong>Zentralisierte Governance:</strong> Das Prüf-, Compliance- &amp; Freigabedossier zur Anwendungsbeschaffung wird in ServiceAnker standardmäßig mit maximalem Detaillierungsgrad erzeugt (inklusive aller Phasen, DAG-Gates, Checklisten-Antworten, Betriebsauflagen, QS-Testmatrizen, Klärungsschleifen, verknüpften Folge-Artefakten, Anlagenverzeichnis mit SHA-256 Hashes und lückenlosem Statuswechsel-Audit-Trail). Hier legen Sie die organisationsweit gültigen redaktionellen Metadaten fest.

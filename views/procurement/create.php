@@ -14,18 +14,10 @@
 $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 ?>
 <div class="mb-3 flex-between">
-    <a href="/app-procurement" class="btn btn-outline btn-sm">&larr; Zurück zur Verfahrensübersicht</a>
+    <a href="/app-procurement" class="btn btn-outline btn-sm">&larr; Zurück zur Übersicht</a>
 </div>
 
 <div class="card mb-4">
-    <div class="card-header flex-between">
-        <div>
-            <h1 class="h3 mb-1">Neue Anwendungsbeschaffung &amp; Software-Onboarding starten</h1>
-            <p class="text-muted mb-0">
-                Erfassen Sie eine neue Software- oder SaaS-Lösung. Nach der initialen Service-Center-Triage und Rollen-Zustimmung werden automatisch die zuständigen Fachbereiche (Architektur, ISB, DSB, Betriebsrat, Einkauf) gemäß Prozess-Blueprint eingebunden.
-            </p>
-        </div>
-    </div>
     <div class="card-body">
         <!-- Ausgewählter Blueprint Banner -->
         <?php if ($activeBlueprint !== null): ?>
@@ -36,9 +28,6 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                             <?= svg_icon($activeBlueprint->icon !== '' ? $activeBlueprint->icon : 'layers', ['style' => 'width:20px;height:20px;']) ?>
                         </div>
                         <h2 class="h5" style="margin:0;font-weight:600;color:#0369a1;line-height:1.2;"><?= e($activeBlueprint->name) ?></h2>
-                    </div>
-                    <div>
-                        <span class="badge badge-info" style="font-size:0.75rem;white-space:nowrap;">Ausgewählter Prozess-Blueprint</span>
                     </div>
                 </div>
                 <?php if (!empty($activeBlueprint->description)): ?>
@@ -80,12 +69,12 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
             </div>
             <div id="ai-intake-collapse-body" style="display:none;padding:1.25rem;background:#fff;border-top:1px solid #bfdbfe;">
                 <p class="small mb-3" style="color:#1e40af;">
-                    Laden Sie ein Produktdatenblatt, ein kaufmännisches Angebot oder eine Leistungsbeschreibung (PDF, TXT, DOCX, HTML) hoch. Die lokale KI extrahiert Anwendungsname, Hersteller, Betriebsmodell, Kosten und beantwortet vorab die Fachfragen inkl. Quellenzitat.
+                    Lade ein Produktdatenblatt, ein kaufmännisches Angebot oder eine Leistungsbeschreibung (PDF, TXT, DOCX, HTML) hoch.
                 </p>
                 <div style="display:flex;gap:0.75rem;align-items:center;flex-wrap:wrap;">
                     <input type="file" id="ai_intake_doc_input" class="form-control form-control-sm" style="max-width:340px;" accept=".pdf,.txt,.md,.docx,.html,.json,.csv">
                     <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
-                        ✨ Unterlage analysieren &amp; Formular vorbefüllen
+                        Unterlage analysieren &amp; Formular ergänzen
                     </button>
                     <span id="ai_intake_status" class="small text-muted"></span>
                 </div>
@@ -101,16 +90,16 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 
             <!-- SCHRITT 1: Stammdaten -->
             <div class="wizard-pane" id="wizard-pane-1">
-                <h3 class="h5 mb-3">1. Anwendungs- &amp; Hersteller-Stammdaten</h3>
+                <h3 class="h5 mb-3">1. Stammdaten</h3>
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="application_name">Name der neuen Anwendung / Lösung *</label>
+                        <label for="application_name">Name der Anwendung / Lösung *</label>
                         <input type="text" id="application_name" name="application_name" class="form-control" required
                                placeholder="z. B. Miro Enterprise, Personio HR, GitLab Ultimate">
                         <small class="text-muted" id="quote_application_name"></small>
                     </div>
                     <div class="form-group">
-                        <label for="vendor_name">Hersteller / SaaS-Provider *</label>
+                        <label for="vendor_name">Hersteller *</label>
                         <input type="text" id="vendor_name" name="vendor_name" class="form-control" required
                                placeholder="z. B. RealtimeBoard Inc., Atlassian Pty Ltd">
                         <small class="text-muted" id="quote_vendor_name"></small>
@@ -119,7 +108,7 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 
                 <div class="grid-two-col">
                     <div class="form-group">
-                        <label for="title">Kurztitel des Beschaffungsvorhabens *</label>
+                        <label for="title">Kurztitel der Beschaffung *</label>
                         <input type="text" id="title" name="title" class="form-control" required
                                placeholder="z. B. Einführung digitales Whiteboard für Produktentwicklung">
                         <small class="text-muted" id="quote_title"></small>
@@ -155,14 +144,13 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <small class="text-muted">Gerätetyp für das neue Configuration Item (<code>CI#</code>) bei der 1-Klick Go-Live Transition.</small>
                     </div>
                 </div>
             </div>
 
             <!-- SCHRITT 2: Rollen, Mengengerüst & Budget -->
             <div class="wizard-pane" id="wizard-pane-2" style="display:none;">
-                <h3 class="h5 mb-3">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (TCO)</h3>
+                <h3 class="h5 mb-3">2. Verantwortlichkeiten &amp; Budget</h3>
 
                 <?php
                 $govSchema = $activeBlueprint !== null
@@ -208,7 +196,7 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                                     <input type="text" class="form-control" value="<?= e($singleSc->name) ?><?= $singleSc->codePrefix !== '' ? ' (' . e($singleSc->codePrefix) . ')' : '' ?>" readonly style="background:var(--bg-subtle,#f8fafc);font-weight:600;">
                                     <input type="hidden" id="service_center_id" name="service_center_id" value="<?= e((string)$singleSc->id) ?>">
                                 </div>
-                                <small class="text-muted d-block mt-1">🔒 Durch Prozess-Blueprint fest vorgegebenes Service-Center.</small>
+                                <small class="text-muted d-block mt-1">Durch Prozess-Blueprint fest vorgegebenes Service-Center.</small>
                             </div>
                         <?php else: ?>
                             <div class="form-group mb-3">
@@ -402,7 +390,7 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 
             <!-- SCHRITT 3: Fachlicher Fragebogen -->
             <div class="wizard-pane" id="wizard-pane-3" style="display:none;">
-                <h3 class="h5 mb-3">3. Fachlicher &amp; regulatorischer Erstfragebogen (<?= e($activeBlueprint?->name ?? 'Standard') ?>)</h3>
+                <h3 class="h5 mb-3">3. Fachlicher Fragebogen (<?= e($activeBlueprint?->name ?? 'Standard') ?>)</h3>
                 <?php if ($activeBlueprint !== null && $activeBlueprint->intakeFormSchema !== []): ?>
                     <?php foreach ($activeBlueprint->intakeFormSchema as $field): ?>
                         <?php
@@ -496,14 +484,14 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 
                 <div class="card mb-4" style="background:#f8fafc;border:1px solid #e2e8f0;">
                     <div class="card-body">
-                        <h4 class="h6 font-weight-bold mb-2">Prüfung Ihrer Antragsangaben:</h4>
+                        <h4 class="h6 font-weight-bold mb-2">Prüfung Antragsangaben:</h4>
                         <div class="grid-two-col small" id="wizard-summary-content">
                             <!-- Wird dynamisch befüllt -->
                         </div>
                     </div>
                 </div>
 
-                <h4 class="h6 font-weight-bold mb-2">Herstellerunterlage anhängen (optional):</h4>
+                <h4 class="h6 font-weight-bold mb-2">Dateien anhängen (optional):</h4>
                 <div class="grid-two-col">
                     <div class="form-group">
                         <label for="initial_document_category">Dokumentkategorie</label>

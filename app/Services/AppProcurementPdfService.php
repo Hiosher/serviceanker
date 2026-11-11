@@ -348,7 +348,7 @@ class AppProcurementPdfService
         $slaInfo = $request->totalSlaPauseMinutes > 0
             ? sprintf('%d Min. pausiert (Netto-SLA aktiv)', $request->totalSlaPauseMinutes)
             : ($request->isSlaPaused() ? 'Aktuell pausiert' : 'Laufend (Keine Unterbrechung)');
-        $this->drawKeyValueRow('3-Jahres TCO (F-046):', $threeYearTcoStr, 'Netto-SLA Klärungsstatus:', $slaInfo);
+        $this->drawKeyValueRow('3-Jahres TCO:', $threeYearTcoStr, 'Netto-SLA Klärungsstatus:', $slaInfo);
         $this->addVerticalSpace(10);
 
         // 2. Bedarfsbegründung & Eingangsformular des Antragstellers
@@ -612,13 +612,13 @@ class AppProcurementPdfService
         $this->drawKeyValueRow(
             'CMDB Configuration Item:',
             $request->linkedCmdbCiId !== null ? 'CI-ID #' . $request->linkedCmdbCiId : 'Noch nicht überführt',
-            'SAM-Vertrag (F-035):',
+            'SAM-Vertrag:',
             $request->linkedContractId !== null ? 'Vertrag-ID #' . $request->linkedContractId : 'Noch nicht angelegt'
         );
         $this->drawKeyValueRow(
-            'SAM-Lizenzpool (F-035):',
+            'SAM-Lizenzpool:',
             $request->linkedLicenseId !== null ? 'Lizenzpool-ID #' . $request->linkedLicenseId : 'Noch nicht angelegt',
-            'Rollout-Change (F-018):',
+            'Rollout-Change:',
             $request->linkedChangeTicketId !== null ? 'Ticket-ID #' . $request->linkedChangeTicketId : 'Noch nicht angelegt'
         );
         $this->addVerticalSpace(6);
@@ -798,7 +798,7 @@ class AppProcurementPdfService
                 };
             }
             $tcSummary = sprintf(
-                '• Qualitätssicherung (F-047): %d Testfälle (%d bestanden, %d mit Auflagen, %d fehlgeschlagen, %d ausstehend) – Vollständiges Protokoll siehe Kapitel 6.',
+                '• Qualitätssicherung: %d Testfälle (%d bestanden, %d mit Auflagen, %d fehlgeschlagen, %d ausstehend) – Vollständiges Protokoll siehe Kapitel 6.',
                 $tcTotal,
                 $tcPassed,
                 $tcWithCond,

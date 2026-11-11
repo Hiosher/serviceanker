@@ -133,7 +133,7 @@ foreach ($votes ?? [] as $v) {
         <?php endif; ?>
         <?php if ($canExportPdf): ?>
             <a href="/app-procurement/<?= e((string) $procurement->id) ?>/pdf" class="btn btn-primary btn-sm">
-                <?= svg_icon('file-text') ?> Vollständiges Beschaffungs- &amp; Revisions-PDF erzeugen
+                <?= svg_icon('file-text') ?> Vollständiges Beschaffungs-PDF erzeugen
             </a>
         <?php endif; ?>
     </div>
@@ -190,7 +190,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
             <div>
                 <h3 class="h5 mb-1" style="color:#991b1b;">🛑 Dieser Beschaffungsantrag wurde abgelehnt</h3>
                 <p class="small mb-0" style="color:#b91c1c;">
-                    Das Verfahren wurde in einem Prüf-Gate abgelehnt und ist beendet. Sie können aus diesem Vorgang einen neuen Entwurf starten, der alle Intake-Daten, Fragebogen-Antworten und allgemeinen Anhänge übernimmt.
+                    Das Verfahren wurde in einem Prüf-Gate abgelehnt und ist beendet. Du kannst aus diesem Vorgang einen neuen Entwurf starten, der alle Daten, Fragebogen-Antworten und allgemeinen Anhänge übernimmt.
                 </p>
             </div>
             <?php if (!empty($canRestart)): ?>
@@ -257,20 +257,20 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     <div class="card mb-4" style="border:2px solid #3b82f6;background:#eff6ff;">
         <div class="card-body flex-between" style="gap:1rem;flex-wrap:wrap;">
             <div>
-                <h3 class="h5 mb-1" style="color:#1e3a8a;">📝 Dieser Antrag befindet sich noch im Entwurfsstatus</h3>
+                <h3 class="h5 mb-1" style="color:#1e3a8a;">📝 Dieser Antrag befindet sich noch im Entwurf</h3>
                 <p class="small mb-0" style="color:#1e40af;">
-                    Die Fachbereichs-Gates wurden noch nicht aktiviert. Sie können den Entwurf vervollständigen, alle Intake-Antworten bearbeiten und das Verfahren starten.
+                    Die Beschaffung wurde noch nicht gestartet. Du kannst den Entwurf vervollständigen, alle Antworten bearbeiten und das Verfahren starten.
                 </p>
             </div>
             <div class="d-flex gap-2">
                 <a href="/app-procurement/<?= e((string) $procurement->id) ?>/edit" class="btn btn-primary btn-sm">
-                    ✏️ Entwurf bearbeiten &amp; vervollständigen
+                    ✏️ Entwurf bearbeiten
                 </a>
                 <?php if ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin' || !empty($canManage)): ?>
                     <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/submit" style="margin:0;">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <button type="submit" class="btn btn-success btn-sm">
-                            🚀 Verbindlich zur Triage einreichen
+                            🚀 Verbindlich einreichen
                         </button>
                     </form>
                 <?php endif; ?>
@@ -283,7 +283,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     <div class="alert alert-warning mb-3 d-flex align-items-center gap-2">
         <span style="font-size:1.25rem;">⏸️</span>
         <div>
-            <strong>Netto-SLA aktuell pausiert:</strong> Es liegt eine offene Rückfrage an den Antragsteller vor. Die SLA-Bearbeitungszeit ist angehalten, bis die Rückfrage beantwortet wird.
+            <strong>SLA aktuell pausiert:</strong> Es liegt eine offene Rückfrage an den Antragsteller vor. Die SLA-Bearbeitungszeit ist angehalten, bis die Rückfrage beantwortet wird.
         </div>
     </div>
 <?php endif; ?>
@@ -297,9 +297,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 <span class="badge <?= e($procurement->status->badgeClass()) ?>">
                     <?= e($procurement->status->label()) ?>
                 </span>
-                <span class="badge badge-secondary">
-                    <?= e($procurement->deploymentModel->label()) ?>
-                </span>
             </div>
             <h1 class="h3 mb-0">
                 <?= e($procurement->applicationName) ?>
@@ -308,15 +305,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 <?php endif; ?>
                 &ndash; <span class="font-weight-normal"><?= e($procurement->vendorName) ?></span>
             </h1>
-            <div class="text-muted small mt-1"><?= e($procurement->title) ?></div>
-        </div>
-        <div class="text-right">
-            <div class="small text-muted">Geschätzter 3-Jahres-TCO</div>
-            <div class="h4 mb-0"><?= e(number_format($procurement->calculateThreeYearTco(), 2, ',', '.')) ?> <?= e($procurement->currency) ?></div>
-            <div class="small text-muted">
-                Einmalig: <?= e($procurement->estimatedOneTimeCost !== null ? number_format($procurement->estimatedOneTimeCost, 2, ',', '.') . ' €' : '0,00 €') ?>
-                &middot; Laufend: <?= e($procurement->estimatedAnnualCost !== null ? number_format($procurement->estimatedAnnualCost, 2, ',', '.') . ' € p.a.' : '0,00 € p.a.') ?>
-            </div>
         </div>
     </div>
     <div class="card-body">
@@ -367,13 +355,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                     ?>
                 </strong>
             </div>
-            <div>
-                <div class="small text-muted">Nutzeranzahl &amp; Kostenstelle</div>
-                <strong>
-                    <?= e($procurement->estimatedUsersCount !== null ? $procurement->estimatedUsersCount . ' Nutzer' : 'k. A.') ?>
-                    <?= $procurement->costCenter ? ' (' . e($procurement->costCenter) . ')' : '' ?>
-                </strong>
-            </div>
         </div>
 
         <?php if ($procurement->hasLinkedTransitionArtifacts()): ?>
@@ -410,7 +391,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 <?php if ($conditionsList !== []): ?>
     <div class="card mb-4" style="border:2px solid #f59e0b;background:#fffbeb;">
         <div class="card-header" style="background:#fef3c7;">
-            <h3 class="h5 mb-0" style="color:#92400e;">⚠️ Verbindliche Betriebsauflagen aus den Fachbereichs-Gates (ISB / DSB / BR / Architektur)</h3>
+            <h3 class="h5 mb-0" style="color:#92400e;">⚠️ Auflagen aus dem Fachbereich</h3>
         </div>
         <div class="card-body">
             <ul class="mb-0">
@@ -429,7 +410,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 <div class="card mb-4" style="margin-bottom:1.5rem;">
     <div class="card-header flex-between">
         <div>
-            <h2 class="h4 mb-0">Zentraler Hersteller-Dokumentenpool (TOMs, AVV, Zertifikate, Angebote)</h2>
+            <h2 class="h4 mb-0">Dateianlagen (TOMs, AVV, Zertifikate, Angebote)</h2>
         </div>
     </div>
     <div class="card-body">
@@ -473,7 +454,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 </table>
             </div>
         <?php else: ?>
-            <p class="text-muted mb-3">Noch keine Herstellerunterlagen (TOMs, AVV, Produktblätter) hinterlegt.</p>
+            <p class="text-muted mb-3">Noch keine Dateien</p>
         <?php endif; ?>
 
         <!-- Upload-Formular -->
@@ -481,7 +462,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
               style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap;background:var(--bg-subtle,#f8fafc);padding:0.85rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div class="form-group mb-0" style="min-width:260px;">
-                <label class="small font-weight-bold" for="up_doc_cat">Dokumentkategorie (z. B. TOMs für ISB, AVV für DSB)</label>
+                <label class="small font-weight-bold" for="up_doc_cat">Dokumentkategorie</label>
                 <select id="up_doc_cat" name="document_category" class="form-control form-control-sm">
                     <?php foreach ($documentCategories as $cat): ?>
                         <option value="<?= e($cat->value) ?>"><?= e($cat->label()) ?></option>
@@ -489,7 +470,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 </select>
             </div>
             <div class="form-group mb-0 flex-grow-1">
-                <label class="small font-weight-bold" for="up_doc_file">Herstellerunterlage auswählen (PDF, TXT, MD, DOCX, HTML)</label>
+                <label class="small font-weight-bold" for="up_doc_file">Dokument auswählen (PDF, TXT, MD, DOCX, HTML)</label>
                 <input type="file" id="up_doc_file" name="document" class="form-control form-control-sm" required>
             </div>
             <button type="submit" class="btn btn-secondary btn-sm">
@@ -504,10 +485,8 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     <div class="card mb-4" style="border:2px solid var(--primary,#2563eb);background:#eff6ff;box-shadow:0 4px 12px rgba(37,99,235,0.08);">
         <div class="card-header flex-between" style="background:#dbeafe;border-bottom:1px solid #bfdbfe;">
             <div>
-                <h2 class="h5 mb-0 font-weight-bold" style="color:#1e40af;">⚡ Mein Prüf-Fokus: <?= count($myActiveGates) === 1 ? 'Ausstehende Fachprüfung' : (count($myActiveGates) . ' Ausstehende Fachprüfungen') ?></h2>
-                <small class="text-muted">Die nachfolgenden Prüf-Gates sind Ihnen oder Ihrer Rolle zugewiesen und warten auf Ihre Bewertung.</small>
+                <h2 class="h5 mb-0 font-weight-bold" style="color:#1e40af;"><?= count($myActiveGates) === 1 ? ' Aufgabe' : (count($myActiveGates) . ' Aufgaben') ?></h2>
             </div>
-            <span class="badge badge-warning">Aktion erforderlich</span>
         </div>
         <div class="card-body">
             <?php foreach ($myActiveGates as $mGate): ?>
@@ -516,10 +495,8 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         <div>
                             <h3 class="h6 mb-1 font-weight-bold" style="color:#1e3a8a;">
                                 <?= e($mGate->gateTitle) ?>
-                                <span class="badge badge-info ml-1"><?= e($mGate->stageTitle) ?></span>
                             </h3>
                             <div class="small text-muted">
-                                Status: <span class="badge <?= e($mGate->status->badgeClass()) ?>"><?= e($mGate->status->label()) ?></span>
                                 <?php if ($mGate->slaTargetMinutes): ?>
                                     &middot; SLA-Ziel: <?= e((string) $mGate->slaTargetMinutes) ?> Min.
                                 <?php endif; ?>
@@ -541,7 +518,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 <?php endif; ?>
 
 <!-- Phasen (Stages) & Fachbereichs-Prüf-Gates -->
-<h2 class="h4 mb-3" style="margin-bottom:1rem;">Prozess-Phasen &amp; Fachbereichs-Prüf-Gates</h2>
 <?php foreach ($gatesByStage as $stageKey => $stageGates): ?>
     <?php
     $parts = explode('|', $stageKey, 2);
@@ -570,19 +546,19 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     if ($isStageCompleted) {
         $stageBorderLeft = 'border-left: 4px solid var(--success, #10b981) !important;';
         $stageBadgeClass = 'badge-success';
-        $stageBadgeText  = '✓ Abgeschlossen (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+        $stageBadgeText  = '✓ Abgeschlossen (' . $satisfiedGatesCount . '/' . $totalStageGates . ')';
     } elseif ($stageHasRejected) {
         $stageBorderLeft = 'border-left: 4px solid var(--danger, #ef4444) !important;';
         $stageBadgeClass = 'badge-danger';
-        $stageBadgeText  = '✕ Abgelehnt (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+        $stageBadgeText  = '✕ Abgelehnt (' . $satisfiedGatesCount . '/' . $totalStageGates . ')';
     } elseif ($stageHasActive) {
         $stageBorderLeft = 'border-left: 4px solid var(--primary, #2563eb) !important;';
         $stageBadgeClass = 'badge-info';
-        $stageBadgeText  = '▶ In Bearbeitung (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+        $stageBadgeText  = '▶ In Bearbeitung (' . $satisfiedGatesCount . '/' . $totalStageGates . ')';
     } else {
         $stageBorderLeft = 'border-left: 4px solid var(--border-color, #cbd5e1) !important;';
         $stageBadgeClass = 'badge-secondary';
-        $stageBadgeText  = '⏳ Wartend (' . $satisfiedGatesCount . '/' . $totalStageGates . ' Gates)';
+        $stageBadgeText  = '⏳ Wartend (' . $satisfiedGatesCount . '/' . $totalStageGates . ')';
     }
     ?>
     <details class="card mb-4" <?= $isStageOpen ? 'open' : '' ?> style="border:1px solid var(--border-color,#cbd5e1);<?= $stageBorderLeft ?>margin-bottom:1.5rem;">
@@ -665,15 +641,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                         🔄 Zuweisen / Delegieren
                                     </button>
                                 <?php endif; ?>
-                                <?php if ($gate->dependsOnGateKeys !== []): ?>
-                                    <?php
-                                    $depLabels = [];
-                                    foreach ($gate->dependsOnGateKeys as $depKey) {
-                                        $depLabels[] = $gateTitlesByKey[$depKey] ?? $depKey;
-                                    }
-                                    ?>
-                                    &middot; Voraussetzung: <span class="badge badge-light" style="font-weight:normal;border:1px solid var(--border-color,#cbd5e1);"><?= e(implode(', ', $depLabels)) ?></span>
-                                <?php endif; ?>
                             </div>
 
                             <?php if ($gateMetrics !== null && $gateMetrics->targetMinutes !== null && !$gate->status->isTerminal()): ?>
@@ -706,7 +673,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                         class="btn btn-secondary btn-sm btn-ai-gate-prefill"
                                         data-proc-id="<?= e((string) $procurement->id) ?>"
                                         data-gate-id="<?= e((string) $gate->id) ?>">
-                                    ✨ Gate-Checkliste per KI vorbefüllen
+                                    ✨ Checkliste per KI vorbefüllen
                                 </button>
                             <?php endif; ?>
                         </div>
@@ -816,7 +783,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <div class="grid-two-col mt-3">
                                 <div class="form-group mb-2">
                                     <label class="small font-weight-bold" for="gcond_<?= e((string) $gate->id) ?>">
-                                        Verbindliche Betriebsauflagen des Fachbereichs (erscheint hervorgehoben im Abschluss-PDF)
+                                        Auflagen des Fachbereichs
                                     </label>
                                     <textarea id="gcond_<?= e((string) $gate->id) ?>"
                                               name="conditions_text"
@@ -843,15 +810,14 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                 $isTestBlocked = $testSummary !== null && !$testSummary->isReadyForApproval;
                                 ?>
                                 <div class="d-flex align-items-center gap-2">
-                                    <label class="small font-weight-bold mb-0" for="gdec_<?= e((string) $gate->id) ?>">Votum / Entscheidung:</label>
+                                    <label class="small font-weight-bold mb-0" for="gdec_<?= e((string) $gate->id) ?>">Entscheidung:</label>
                                     <select id="gdec_<?= e((string) $gate->id) ?>"
                                             name="decision_status"
                                             class="form-control form-control-sm"
                                             style="max-width:260px;"
                                             onchange="var btn = this.closest('form').querySelector('button[type=submit]'); if (this.value === 'rejected' || this.value === 'clarification_required') { btn.disabled = false; btn.title = ''; } else if (<?= $isTestBlocked ? 'true' : 'false' ?>) { btn.disabled = true; btn.title = 'Freigabesperre aktiv: Offene Fehler vorhanden'; }">
                                         <option value="approved">Freigegeben (Ohne Auflagen)</option>
-                                        <option value="approved_with_conditions">Freigegeben mit Betriebsauflagen</option>
-                                        <option value="clarification_required">Rückfrage an Antragsteller</option>
+                                        <option value="approved_with_conditions">Freigegeben mit Auflagen</option>
                                         <option value="rejected">Abgelehnt (Veto)</option>
                                     </select>
                                 </div>
@@ -916,7 +882,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         <?php if (!empty($canClarify)): ?>
                             <details class="mt-2" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:4px;padding:0.4rem 0.6rem;">
                                 <summary class="small font-weight-bold" style="color:#0369a1;cursor:pointer;">
-                                    ❓ Strukturierte Rückfrage an Antragsteller stellen (Netto-SLA pausieren)
+                                    ❓ Rückfrage an Antragsteller
                                 </summary>
                                 <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/clarify" class="mt-2">
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -924,7 +890,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                         <label class="small font-weight-bold">Frage an den Antragsteller *</label>
                                         <textarea name="question" class="form-control form-control-sm" rows="2" placeholder="Was genau muss nachgereicht oder präzisiert werden?" required></textarea>
                                     </div>
-                                    <button type="submit" class="btn btn-info btn-sm">Rückfrage absenden &amp; SLA anhalten</button>
+                                    <button type="submit" class="btn btn-info btn-sm">Rückfrage absenden</button>
                                 </form>
                             </details>
                         <?php endif; ?>
@@ -932,7 +898,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         <!-- Schreibgeschützte Anzeige: Formularwerte, Auflagen, Entscheidungshistorie -->
                         <?php if ($gate->status === \App\Enums\ProcurementGateStatus::LOCKED): ?>
                             <div class="small text-muted mt-2">
-                                <em>⏳ Wird nach Freigabe der vorgeschalteten Gates aktiviert.</em>
+                                <em>⏳ Wird nach Freigabe der vorgeschalteten Aufgaben aktiviert.</em>
                             </div>
                         <?php endif; ?>
                         <?php if ($gate->formData !== []): ?>
@@ -995,7 +961,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                         <?php if ($gate->isDecided() && !empty($canReopen) && !$procurement->status->isTerminal()): ?>
                             <details class="mt-2" style="background:#fff1f2;border:1px solid #fecdd3;border-radius:4px;padding:0.4rem 0.6rem;">
                                 <summary class="small font-weight-bold" style="color:#9f1239;cursor:pointer;">
-                                    ↺ Gate wiedereröffnen (Reopening)
+                                    ↺ Aufgabe wiedereröffnen
                                 </summary>
                                 <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/reopen" class="mt-2">
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -1003,7 +969,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                         <label class="small font-weight-bold">Begründung der Wiedereröffnung *</label>
                                         <input type="text" name="reason" class="form-control form-control-sm" placeholder="z. B. Sicherheitsanforderungen haben sich geändert..." required>
                                     </div>
-                                    <button type="submit" class="btn btn-danger btn-sm">Gate verbindlich wiedereröffnen</button>
+                                    <button type="submit" class="btn btn-danger btn-sm">Aufgabe verbindlich wiedereröffnen</button>
                                 </form>
                             </details>
                         <?php endif; ?>
@@ -1022,7 +988,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         </div>
         <div class="card-body">
             <p class="small mb-3" style="color:#065f46;">
-                Alle erforderlichen Fachbereichs-Gates wurden positiv abgeschlossen. Überführen Sie die neue Anwendung jetzt per 1-Klick atomar in den regulären IT-Betrieb. Das System erzeugt dabei auch automatisch das archivierte Abschluss-PDF-Dossier.
+                Alle erforderlichen Fachbereichs-Aufgaben wurden positiv abgeschlossen. Überführe die neue Anwendung jetzt per 1-Klick atomar in den regulären IT-Betrieb. Das System erzeugt dabei auch automatisch das archivierte Abschluss-PDF-Dossier.
             </p>
             <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/transition">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -1092,7 +1058,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 <?php if (($clarifications ?? []) !== []): ?>
     <div class="card mb-4" style="border:1px solid #38bdf8;">
         <div class="card-header" style="background:#f0f9ff;">
-            <h3 class="h5 mb-0" style="color:#0369a1;">💬 Dokumentierte Rückfragen &amp; Netto-SLA-Klärungsschleifen</h3>
+            <h3 class="h5 mb-0" style="color:#0369a1;">💬 Dokumentierte Rückfragen</h3>
         </div>
         <div class="card-body">
             <?php foreach ($clarifications as $clar): ?>
@@ -1142,13 +1108,13 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         <summary class="card-header flex-between" style="cursor:pointer;list-style:none;user-select:none;">
             <h3 class="h5 mb-0 d-flex align-items-center gap-2">
                 <span class="text-muted" style="font-size:0.85rem;">▼</span>
-                Angaben aus dem Erstantrag (Intake-Fragebogen)
+                Stammdaten und Fachfragen
             </h3>
             <span class="badge badge-secondary font-weight-normal"><?= count($procurement->intakeData) ?> Felder</span>
         </summary>
         <div class="card-body">
             <?php if ($procurement->intakeData === []): ?>
-                <p class="text-muted mb-0">Keine zusätzlichen Intake-Felder erfasst.</p>
+                <p class="text-muted mb-0">Keine zusätzlichen Felder erfasst.</p>
             <?php else: ?>
                 <?php foreach ($procurement->intakeData as $k => $v): ?>
                     <div class="mb-2 pb-2" style="border-bottom:1px solid var(--border-color,#f1f5f9);">

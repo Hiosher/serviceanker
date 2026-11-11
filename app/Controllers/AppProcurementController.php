@@ -187,7 +187,7 @@ final readonly class AppProcurementController
         $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($activeBlueprint?->defaultServiceCenterId);
 
         View::render('procurement/create', [
-            'pageTitle'          => 'Neue Anwendungsbeschaffung starten – ServiceAnker',
+            'pageTitle'          => 'Neue Beschaffung starten – ServiceAnker',
             'blueprints'         => $blueprints,
             'activeBlueprint'    => $activeBlueprint,
             'deploymentModels'   => ApplicationDeploymentModel::cases(),

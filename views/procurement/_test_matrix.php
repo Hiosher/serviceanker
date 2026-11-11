@@ -24,10 +24,10 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h5 class="h6 mb-1 font-weight-bold" style="color:#0f172a;">
-                🧪 Test- & Qualitätssicherungs-Dokumentation
+                🧪 Test-Dokumentation
             </h5>
             <div class="small text-muted">
-                Strukturierte Erfassung der getesteten Funktionen und Nachweise für dieses Gate
+                Erfassung der getesteten Funktionen und Nachweise
             </div>
         </div>
         <div class="d-flex align-items-center gap-1">
@@ -147,7 +147,7 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
                                          style="border:1px dashed #cbd5e1;border-radius:4px;background:#f8fafc;cursor:pointer;font-size:0.75rem;"
                                          onclick="triggerScreenshotUpload(<?= (int) $procurement->id ?>, <?= (int) $tc->id ?>)"
                                          title="Klicken zum Auswählen oder Bild per Ctrl+V einfügen">
-                                        ➕ Screenshot anfügen (oder <kbd>Ctrl+V</kbd>)
+                                        ➕ Screenshot anfügen (oder <kbd>Strg+V</kbd>)
                                     </div>
                                     <input type="file"
                                            id="file-input-<?= (int) $tc->id ?>"
