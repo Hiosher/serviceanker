@@ -617,6 +617,13 @@ $router->get('/api/scim/v2/Groups/{id}', [ScimApiController::class, 'getGroup'])
 $router->get('/app-procurement', [\App\Controllers\AppProcurementController::class, 'index'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->get('/app-procurement/create', [\App\Controllers\AppProcurementController::class, 'create'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
 $router->post('/app-procurement', [\App\Controllers\AppProcurementController::class, 'store'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
+
+// F-053: Procurement-SLA- & Prozessmanagement-Reporting (muss VOR /app-procurement/{id} stehen)
+$router->get('/app-procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/app-procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+
 $router->get('/app-procurement/{id}', [\App\Controllers\AppProcurementController::class, 'show'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->get('/app-procurement/{id}/edit', [\App\Controllers\AppProcurementController::class, 'edit'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
 $router->post('/app-procurement/{id}/edit', [\App\Controllers\AppProcurementController::class, 'update'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
@@ -639,12 +646,6 @@ $router->post('/app-procurement/{id}/attachments', [\App\Controllers\AppProcurem
 $router->get('/app-procurement/{id}/attachments/{attachmentId}/download', [\App\Controllers\AppProcurementController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:app_procurement']);
 $router->post('/app-procurement/{id}/transition', [\App\Controllers\AppProcurementController::class, 'executeTransition'], [AuthMiddleware::class, 'can:procurement.transition,procurement.manage', 'module:app_procurement']);
 $router->get('/app-procurement/{id}/pdf', [\App\Controllers\AppProcurementController::class, 'exportPdf'], [AuthMiddleware::class, 'module:app_procurement']);
-
-// F-053: Procurement-SLA- & Prozessmanagement-Reporting
-$router->get('/app-procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
-$router->get('/app-procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
-$router->get('/procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
-$router->get('/procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
 
 // F-046: Prozess-Blueprint-Designer (Admin WebGUI)
 $router->get('/admin/app-procurement/blueprints', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'index'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
