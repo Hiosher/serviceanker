@@ -189,6 +189,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
 | **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Lizenzmanager, Revisor |
 | **Anwendungsbeschaffung & Software-Onboarding** | `/app-procurement/*` | `AppProcurementController` | Requester, Agent, Teamlead, Approver (ISB/DSB/Architektur/Einkauf), Revisor, Admin |
+| **Beschaffungs- & Prozess-Reporting** | `/app-procurement/reporting` | `ProcurementReportingController` | Teamlead, Revisor, Admin, Prozessmanager |
 | **Wissensdatenbank** | `/kb/*` | `KnowledgeBaseController` | Alle Benutzer |
 | **Dokumentations-Center & Handbücher** | `/documentation/*` | `DocumentationController` | Alle Benutzer (rollenbasierter Katalog) |
 | **CSAT-Zufriedenheitsbewertung** | `/feedback/*` | `FeedbackController` | Requester |
@@ -874,6 +875,16 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * Nach erfolgreicher Freigabe aller Gates können aus der Beschaffungsakte heraus per Knopfdruck das neue **CMDB Configuration Item (`CI#`)** mit dem vorausgewählten, bei Bedarf noch anpassbaren **CMDB-Gerätetyp**, der **SAM-Vertrag (`CTR#`)**, der **Software-Lizenzpool** sowie ein **Rollout-Change (`CHG#`)** angelegt und dauerhaft verknüpft werden.
 * **Revisionssicheres PDF-Freigabedossier (`GET /app-procurement/{id}/pdf`):**
   * Erzeugt jederzeit ein mehrseitiges, druckfertiges **Anwendungs- & Freigabedossier** mit Management Summary, allen Fach-Gate-Checklisten, Quorum- und Einzelstimmprotokoll, konsolidiertem **Auflagen-Register**, Klärungsschleifen-Historie, Go-Live-Referenzen sowie einem kryptografischen **SHA-256-Integritätssiegel**.
+* **Procurement-SLAs, Stakeholder-Zeittracking & Stoppuhr-Pausen (F-053):**
+  * **Hierarchische SLA-Ziele:** Jeder Beschaffungs-Blueprint definiert eine Gesamtzielzeit (in Kalendertagen oder Arbeitstagen gemäß hinterlegtem SLA-Profil) sowie für einzelne Fachprüfungen dedizierte Gate-Ziellaufzeiten.
+  * **Stopwatch-Pausensteuerung:** Liegt eine Aufgabe beim Antragsteller (z. B. Beantwortung von Rückfragen `clarification_requested` oder ein explizit dem Antragsteller zugewiesenes Gate `applicant_task`), wird die SLA-Fristmessung automatisch angehalten. Die Pausenzeiten fließen in den Zähler kumulierter Liegezeiten beim Antragsteller (`total_applicant_wait_minutes`) ein und belasten weder das Gate- noch das Gesamtprozess-SLA.
+  * **Transparenz ohne Schuldzuweisung:** Für jeden Prüfer wird am Gate visualisiert, wie viel Netto-Arbeitszeit verstrichen ist und wie viel Zeit bis zur Zielfrist verbleibt. Bei Fristüberschreitung informiert ein neutraler Infokasten transparent über die eigene Überschreitung sowie über die kumulierte Überziehungszeit aller anderen Stakeholder – ohne Nennung anderer Fachabteilungen.
+  * **Mehrstufige Eskalation:** Über einen 15-minütigen Hintergrunddienst (`cli/cron_procurement_sla_check.php`) werden mehrstufige Vorwarn- und Eskalationsbenachrichtigungen versendet (80% Vorwarnung, 100% SLA-Überschreitung, +2 Arbeitstage kritische Eskalation).
+* **Prozessmanagement- & SLA-Reporting Dashboard (`ProcurementReportingController`, `/app-procurement/reporting`):**
+  * Über die Schaltfläche **„📊 Prozess- & SLA-Reporting“** (erfordert die Berechtigung `procurement.reporting`) gelangen Teamleads, Revisoren und Prozessmanager zum interaktiven Auswertungs-Dashboard.
+  * **Kennzahlen-Karten:** Gesamtanzahl Vorgänge, Durchschnittliche Gesamtlaufzeit, Durchschnittliche Liegezeit beim Antragsteller, SLA-Einhaltungsquote (%) und Gesamtzahl der SLA-Verletzungen.
+  * **Engpass-Analyse nach Gates:** Visualisierung der Netto-Bearbeitungszeiten und Überschreitungen je Prüf-Gate zur Identifikation organisatorischer Verzögerungen.
+  * **CSV-Export (`/app-procurement/reporting/export.csv`):** Vollständiger Datenexport aller Kennzahlen und SLA-Spalten für weiterführende BI- und Tabellenanalysen.
 
 ---
 

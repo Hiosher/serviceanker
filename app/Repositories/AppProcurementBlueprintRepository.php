@@ -87,11 +87,12 @@ class AppProcurementBlueprintRepository
         $this->ensureGovernanceSchemaColumn();
         $this->ensureNotificationRecipientsColumn();
         $this->ensureAllowedServiceCentersColumn();
+        $this->ensureSlaColumns();
         $stmt = $this->pdo->prepare(
             'INSERT INTO app_procurement_blueprints
-                (name, slug, description, icon, intake_form_schema_json, governance_form_schema_json, notification_recipients_json, stages_definition_json, pdf_config_json, default_service_center_id, allowed_service_center_ids_json, default_ci_type, is_active, created_by_user_id, created_at, updated_at)
+                (name, slug, description, icon, intake_form_schema_json, governance_form_schema_json, notification_recipients_json, stages_definition_json, pdf_config_json, default_service_center_id, allowed_service_center_ids_json, default_ci_type, target_completion_days, sla_profile_id, escalation_config, is_active, created_by_user_id, created_at, updated_at)
              VALUES
-                (:name, :slug, :description, :icon, :intake_schema, :gov_schema, :notif_recipients, :stages_def, :pdf_config, :sc_id, :allowed_sc_ids, :default_ci_type, :is_active, :created_by, :created_at, :updated_at)'
+                (:name, :slug, :description, :icon, :intake_schema, :gov_schema, :notif_recipients, :stages_def, :pdf_config, :sc_id, :allowed_sc_ids, :default_ci_type, :target_days, :sla_profile_id, :esc_config, :is_active, :created_by, :created_at, :updated_at)'
         );
 
         $recipients = $dto->notificationRecipients !== [] ? $dto->notificationRecipients : $dto->completionRecipients;
@@ -109,6 +110,9 @@ class AppProcurementBlueprintRepository
             ':sc_id'            => $dto->defaultServiceCenterId,
             ':allowed_sc_ids'   => json_encode(array_values(array_unique(array_filter(array_map('intval', $dto->allowedServiceCenterIds), fn(int $id) => $id > 0))), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':default_ci_type'  => $dto->defaultCiType !== '' ? $dto->defaultCiType : 'software',
+            ':target_days'      => $dto->targetCompletionDays,
+            ':sla_profile_id'   => $dto->slaProfileId,
+            ':esc_config'       => $dto->escalationConfig !== [] ? json_encode($dto->escalationConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : null,
             ':is_active'        => $dto->isActive ? 1 : 0,
             ':created_by'       => $createdByUserId,
             ':created_at'       => $nowStr,
@@ -124,6 +128,7 @@ class AppProcurementBlueprintRepository
         $this->ensureGovernanceSchemaColumn();
         $this->ensureNotificationRecipientsColumn();
         $this->ensureAllowedServiceCentersColumn();
+        $this->ensureSlaColumns();
         $stmt = $this->pdo->prepare(
             'UPDATE app_procurement_blueprints
              SET name = :name,
@@ -138,6 +143,9 @@ class AppProcurementBlueprintRepository
                  default_service_center_id = :sc_id,
                  allowed_service_center_ids_json = :allowed_sc_ids,
                  default_ci_type = :default_ci_type,
+                 target_completion_days = :target_days,
+                 sla_profile_id = :sla_profile_id,
+                 escalation_config = :esc_config,
                  is_active = :is_active,
                  updated_at = :updated_at
              WHERE id = :id'
@@ -159,6 +167,9 @@ class AppProcurementBlueprintRepository
             ':sc_id'            => $dto->defaultServiceCenterId,
             ':allowed_sc_ids'   => json_encode(array_values(array_unique(array_filter(array_map('intval', $dto->allowedServiceCenterIds), fn(int $id) => $id > 0))), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ':default_ci_type'  => $dto->defaultCiType !== '' ? $dto->defaultCiType : 'software',
+            ':target_days'      => $dto->targetCompletionDays,
+            ':sla_profile_id'   => $dto->slaProfileId,
+            ':esc_config'       => $dto->escalationConfig !== [] ? json_encode($dto->escalationConfig, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : null,
             ':is_active'        => $dto->isActive ? 1 : 0,
             ':updated_at'       => $nowStr,
         ]);
@@ -168,6 +179,48 @@ class AppProcurementBlueprintRepository
     private static bool $govColumnEnsured = false;
     private static bool $notifRecipientsColumnEnsured = false;
     private static bool $allowedServiceCentersColumnEnsured = false;
+    private static bool $slaColumnsEnsured = false;
+
+    public function ensureSlaColumns(): void
+    {
+        if (self::$slaColumnsEnsured) {
+            return;
+        }
+
+        if ($this->pdo->inTransaction()) {
+            return;
+        }
+
+        try {
+            $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        } catch (\Throwable) {
+            $driver = 'mysql';
+        }
+
+        try {
+            if ($driver === 'pgsql') {
+                $this->pdo->exec('ALTER TABLE "app_procurement_blueprints" ADD COLUMN IF NOT EXISTS "target_completion_days" INT NULL');
+                $this->pdo->exec('ALTER TABLE "app_procurement_blueprints" ADD COLUMN IF NOT EXISTS "sla_profile_id" INT NULL');
+                $this->pdo->exec('ALTER TABLE "app_procurement_blueprints" ADD COLUMN IF NOT EXISTS "escalation_config" TEXT NULL');
+            } elseif ($driver === 'sqlsrv') {
+                $this->pdo->exec("IF COL_LENGTH('app_procurement_blueprints', 'target_completion_days') IS NULL ALTER TABLE app_procurement_blueprints ADD target_completion_days INT NULL");
+                $this->pdo->exec("IF COL_LENGTH('app_procurement_blueprints', 'sla_profile_id') IS NULL ALTER TABLE app_procurement_blueprints ADD sla_profile_id INT NULL");
+                $this->pdo->exec("IF COL_LENGTH('app_procurement_blueprints', 'escalation_config') IS NULL ALTER TABLE app_procurement_blueprints ADD escalation_config NVARCHAR(MAX) NULL");
+            } elseif ($driver === 'sqlite') {
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `target_completion_days` INT NULL");
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `sla_profile_id` INT NULL");
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `escalation_config` TEXT NULL");
+            } else {
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `target_completion_days` INT UNSIGNED NULL");
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `sla_profile_id` INT UNSIGNED NULL");
+                $this->pdo->exec("ALTER TABLE `app_procurement_blueprints` ADD COLUMN `escalation_config` LONGTEXT NULL");
+            }
+        } catch (\Throwable) {
+            // Bereits vorhanden
+        }
+
+        self::$slaColumnsEnsured = true;
+    }
 
     public function ensureAllowedServiceCentersColumn(): void
     {
@@ -330,6 +383,13 @@ class AppProcurementBlueprintRepository
             }
         }
 
+        $escRaw = $row['escalation_config'] ?? null;
+        $escConfig = [];
+        if ($escRaw !== null && $escRaw !== '') {
+            $escDecoded = json_decode((string) $escRaw, true);
+            $escConfig = is_array($escDecoded) ? $escDecoded : [];
+        }
+
         return new AppProcurementBlueprint(
             id:                     (int) $row['id'],
             name:                   (string) $row['name'],
@@ -349,6 +409,9 @@ class AppProcurementBlueprintRepository
             governanceFormSchema:   $govSchema,
             notificationRecipients: $notifRecipients,
             allowedServiceCenterIds: $allowedScIds,
+            targetCompletionDays:   isset($row['target_completion_days']) && $row['target_completion_days'] !== null ? (int) $row['target_completion_days'] : null,
+            slaProfileId:           isset($row['sla_profile_id']) && $row['sla_profile_id'] !== null ? (int) $row['sla_profile_id'] : null,
+            escalationConfig:       $escConfig,
         );
     }
 }

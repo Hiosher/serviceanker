@@ -640,6 +640,12 @@ $router->get('/app-procurement/{id}/attachments/{attachmentId}/download', [\App\
 $router->post('/app-procurement/{id}/transition', [\App\Controllers\AppProcurementController::class, 'executeTransition'], [AuthMiddleware::class, 'can:procurement.transition,procurement.manage', 'module:app_procurement']);
 $router->get('/app-procurement/{id}/pdf', [\App\Controllers\AppProcurementController::class, 'exportPdf'], [AuthMiddleware::class, 'module:app_procurement']);
 
+// F-053: Procurement-SLA- & Prozessmanagement-Reporting
+$router->get('/app-procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/app-procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+
 // F-046: Prozess-Blueprint-Designer (Admin WebGUI)
 $router->get('/admin/app-procurement/blueprints', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'index'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);
 $router->get('/admin/app-procurement/blueprints/create', [\App\Controllers\Admin\AppProcurementBlueprintController::class, 'create'], [AuthMiddleware::class, 'can:procurement.blueprint.manage,system.settings', 'module:app_procurement']);

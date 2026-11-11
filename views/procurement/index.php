@@ -36,6 +36,11 @@ foreach ($requests as $r) {
         </p>
     </div>
     <div class="d-flex gap-2">
+        <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm">
+                <?= svg_icon('activity') ?> SLA- &amp; Prozess-Reporting
+            </a>
+        <?php endif; ?>
         <?php if ($canManageBlueprints): ?>
             <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm">
                 <?= svg_icon('sliders') ?> Prozess-Blueprints konfigurieren

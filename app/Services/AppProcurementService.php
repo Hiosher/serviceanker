@@ -41,8 +41,11 @@ use App\Models\AppProcurementRequest;
 use App\Repositories\AppProcurementBlueprintRepository;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
+use App\Repositories\AppProcurementSlaRepository;
 use App\Repositories\AppProcurementTestCaseRepository;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\SlaRepository;
+use App\Repositories\UserRepository;
 use PDO;
 use Throwable;
 
@@ -59,6 +62,7 @@ class AppProcurementService
     private ClockInterface $clock;
     private string $storageBaseDir;
     private ?EventDispatcher $eventDispatcher;
+    private AppProcurementSlaService $slaService;
 
     public function __construct(
         ?PDO $pdo = null,
@@ -72,6 +76,7 @@ class AppProcurementService
         ?string $storageBaseDir = null,
         ?AppProcurementTestService $testService = null,
         ?EventDispatcher $eventDispatcher = null,
+        ?AppProcurementSlaService $slaService = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -97,6 +102,18 @@ class AppProcurementService
             $this->auditLogRepository,
             $this->clock
         );
+        $this->slaService            = $slaService ?? new AppProcurementSlaService(
+            clock: $this->clock,
+            pdo: $this->pdo,
+            slaCalculator: new SlaCalculatorService(clock: $this->clock, pdo: $this->pdo),
+            procurementRepository: $this->procurementRepository,
+            gateRepository: $this->gateRepository,
+            blueprintRepository: $this->blueprintRepository,
+            slaRepository: new AppProcurementSlaRepository($this->pdo),
+            coreSlaRepository: new SlaRepository($this->pdo),
+            userRepository: new UserRepository($this->pdo),
+            auditLogRepository: $this->auditLogRepository,
+        );
         $this->storageBaseDir        = $storageBaseDir ?? dirname(__DIR__, 2) . '/storage/attachments/procurement';
         $this->eventDispatcher       = $eventDispatcher;
         if ($this->eventDispatcher === null) {
@@ -114,6 +131,11 @@ class AppProcurementService
     public function getTestService(): AppProcurementTestService
     {
         return $this->testService;
+    }
+
+    public function getSlaService(): AppProcurementSlaService
+    {
+        return $this->slaService;
     }
 
     /**
@@ -160,6 +182,18 @@ class AppProcurementService
         }
 
         $this->reconcileDagAndRequestStatus($procurementId, $nowStr);
+
+        try {
+            $this->slaService->initializeRequestSla($procurementId, $actorUserId);
+            $freshGates = $this->gateRepository->findByProcurementId($procurementId);
+            foreach ($freshGates as $fg) {
+                if ($fg->status === ProcurementGateStatus::PENDING) {
+                    $this->slaService->initializeGateSla($fg->id);
+                }
+            }
+        } catch (\Throwable) {
+            // SLA-Berechnung tolerieren
+        }
 
         if ($this->eventDispatcher !== null) {
             $freshReq = $this->procurementRepository->findById($procurementId);
@@ -798,6 +832,20 @@ class AppProcurementService
             // Falls Vorgänger-Gates durch Bedingung übersprungen wurden, Folge-Gates im DAG direkt freischalten
             $this->reconcileDagAndRequestStatus($procurementId, $nowStr);
 
+            if ($dto->submitImmediately) {
+                try {
+                    $this->slaService->initializeRequestSla($procurementId, $dto->requesterUserId);
+                    $freshGates = $this->gateRepository->findByProcurementId($procurementId);
+                    foreach ($freshGates as $fg) {
+                        if ($fg->status === ProcurementGateStatus::PENDING) {
+                            $this->slaService->initializeGateSla($fg->id);
+                        }
+                    }
+                } catch (\Throwable) {
+                    // SLA-Berechnung tolerieren
+                }
+            }
+
             if ($dto->submitImmediately && $this->eventDispatcher !== null) {
                 $freshReq = $this->procurementRepository->findById($procurementId);
                 if ($freshReq !== null) {
@@ -1250,6 +1298,12 @@ class AppProcurementService
             // Netto-SLA pausieren
             $this->procurementRepository->pauseSla($req->id, $nowStr, $nowStr);
 
+            try {
+                $this->slaService->onClarificationRequested($req->id, $gate->id, $clarId);
+            } catch (\Throwable) {
+                // SLA-Pausierung isolieren
+            }
+
             $this->procurementRepository->insertComment(
                 procurementId:  $req->id,
                 gateInstanceId: $gate->id,
@@ -1352,6 +1406,12 @@ class AppProcurementService
 
             // SLA-Pause beenden & addieren
             $this->procurementRepository->resumeSla($req->id, $pausedMinutes, $nowStr);
+
+            try {
+                $this->slaService->onClarificationAnswered($clar->id);
+            } catch (\Throwable) {
+                // SLA-Pausierung beenden isolieren
+            }
 
             // Gate reaktivieren: wenn bereits Stimmen vorliegen -> IN_PROGRESS, sonst PENDING
             if ($gate !== null && $gate->status === ProcurementGateStatus::CLARIFICATION_REQUESTED) {
@@ -2370,6 +2430,16 @@ class AppProcurementService
             completedAt:            $completedAt,
             updatedAt:              $nowStr
         );
+
+        if ($newlyActivatedGateIds !== []) {
+            foreach ($newlyActivatedGateIds as $actGateId) {
+                try {
+                    $this->slaService->initializeGateSla($actGateId);
+                } catch (\Throwable) {
+                    // SLA-Initialisierung tolerieren
+                }
+            }
+        }
 
         if ($this->eventDispatcher !== null) {
             $freshReq = $this->procurementRepository->findById($procurementId);

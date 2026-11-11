@@ -365,6 +365,30 @@ $formAction = $isEdit && $blueprint !== null
                 </div>
             </div>
 
+            <div class="grid-two-col">
+                <div class="form-group">
+                    <label for="bp_target_completion_days">SLA-Gesamtlaufzeit (Werktage)</label>
+                    <input type="number" id="bp_target_completion_days" name="target_completion_days" class="form-control" min="1" max="365"
+                           value="<?= e((string) ($blueprint?->targetCompletionDays ?? '')) ?>"
+                           placeholder="z. B. 20">
+                    <small class="text-muted">Gesamtziel für den Beschaffungsantrag in Werktagen.</small>
+                </div>
+                <div class="form-group">
+                    <label for="bp_sla_profile">SLA-Arbeitszeit- &amp; Feiertagskalender</label>
+                    <select id="bp_sla_profile" name="sla_profile_id" class="form-control">
+                        <option value="">Standard (Mo–Fr 08:00–17:00 Uhr, Bundesfeiertage)</option>
+                        <?php if (isset($slaProfiles) && is_array($slaProfiles)): ?>
+                            <?php foreach ($slaProfiles as $sp): ?>
+                                <option value="<?= e((string) $sp->id) ?>" <?= ($blueprint?->slaProfileId === $sp->id) ? 'selected' : '' ?>>
+                                    <?= e($sp->name) ?> (<?= e($sp->timezone) ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </select>
+                    <small class="text-muted">Grundlage zur Netto-Berechnung von Werktagen und Gate-SLAs.</small>
+                </div>
+            </div>
+
             <div class="form-group mb-0">
                 <label for="bp_desc">Beschreibung für Antragsteller</label>
                 <textarea id="bp_desc" name="description" class="form-control" rows="2"
@@ -2069,7 +2093,18 @@ $formAction = $isEdit && $blueprint !== null
             var g = parseInt(el.getAttribute('data-gidx'), 10);
             if (stagesDef[s] && stagesDef[s].gates[g]) {
                 var v = parseInt(el.value, 10);
-                stagesDef[s].gates[g].sla_target_minutes = (v > 0) ? v : null;
+                if (v > 0) {
+                    if (v <= 60) {
+                        stagesDef[s].gates[g].target_duration_days = v;
+                        stagesDef[s].gates[g].sla_target_minutes = v * 480;
+                    } else {
+                        stagesDef[s].gates[g].sla_target_minutes = v;
+                        stagesDef[s].gates[g].target_duration_days = Math.ceil(v / 480);
+                    }
+                } else {
+                    stagesDef[s].gates[g].sla_target_minutes = null;
+                    stagesDef[s].gates[g].target_duration_days = null;
+                }
             }
         });
 

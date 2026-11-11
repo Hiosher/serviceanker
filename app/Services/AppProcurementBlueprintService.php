@@ -107,6 +107,9 @@ class AppProcurementBlueprintService
             governanceFormSchema:   $dto->governanceFormSchema,
             notificationRecipients: $dto->notificationRecipients,
             allowedServiceCenterIds: $allowedScIds,
+            targetCompletionDays:   $dto->targetCompletionDays,
+            slaProfileId:           $dto->slaProfileId,
+            escalationConfig:       $dto->escalationConfig,
         );
 
         $this->validateStagesAndDag($dto->stagesDefinition);
@@ -223,6 +226,9 @@ class AppProcurementBlueprintService
             governanceFormSchema:   $source->governanceFormSchema,
             notificationRecipients: $source->notificationRecipients,
             allowedServiceCenterIds: $source->allowedServiceCenterIds,
+            targetCompletionDays:   $source->targetCompletionDays,
+            slaProfileId:           $source->slaProfileId,
+            escalationConfig:       $source->escalationConfig,
         );
 
         $this->blueprintRepository->ensureCiTypeColumn();

@@ -644,7 +644,14 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                 <?php if ($gate->isReopened()): ?>
                                     <span class="badge badge-danger ml-1">↺ Wiedereröffnet (<?= $gate->reopenedCount ?>x)</span>
                                 <?php endif; ?>
-                                <?php if ($gate->slaTargetMinutes): ?>
+                                <?php 
+                                $gateMetrics = $gateSlaMetrics[$gate->id] ?? null;
+                                if ($gateMetrics !== null && $gateMetrics->targetMinutes !== null): 
+                                ?>
+                                    <span class="badge <?= e($gateMetrics->status->badgeClass()) ?> ml-1" title="SLA: <?= $gateMetrics->formattedElapsed() ?> verbraucht">
+                                        ⏱️ <?= e($gateMetrics->status->label()) ?> (<?= $gateMetrics->formattedElapsed() ?>)
+                                    </span>
+                                <?php elseif ($gate->slaTargetMinutes): ?>
                                     <span class="badge badge-light ml-1" title="SLA-Zielzeit">⏱️ SLA: <?= $gate->slaTargetMinutes ?> Min</span>
                                 <?php endif; ?>
                                 <?php if ($gate->aiAssisted): ?>
@@ -668,6 +675,30 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                     &middot; Voraussetzung: <span class="badge badge-light" style="font-weight:normal;border:1px solid var(--border-color,#cbd5e1);"><?= e(implode(', ', $depLabels)) ?></span>
                                 <?php endif; ?>
                             </div>
+
+                            <?php if ($gateMetrics !== null && $gateMetrics->targetMinutes !== null && !$gate->status->isTerminal()): ?>
+                                <div class="p-2 mt-2 rounded border small <?= $gateMetrics->isPaused ? 'border-info bg-info-subtle' : ($gateMetrics->ownOverdueMinutes > 0 ? 'border-danger bg-danger-subtle' : ($gateMetrics->consumedPercentage >= 80 ? 'border-warning bg-warning-subtle' : 'border-secondary bg-light')) ?>" style="border-width:1px;">
+                                    <div class="flex-between">
+                                        <div>
+                                            <strong>⏱️ SLA-Bearbeitungszeit:</strong>
+                                            <?= $gateMetrics->formattedElapsed() ?> verbraucht von <?= (int) round($gateMetrics->targetMinutes / (8 * 60)) ?> Werktagen (<?= $gateMetrics->consumedPercentage ?>%)
+                                            <?php if ($gateMetrics->isPaused): ?>
+                                                &bull; <span class="font-semibold text-info">SLA ruht: <?= e($gateMetrics->pauseReason ?? 'Warten auf Zuarbeit') ?></span>
+                                            <?php elseif ($gateMetrics->ownOverdueMinutes > 0): ?>
+                                                &bull; <span class="font-semibold text-danger">Eigene Überziehung: +<?= $gateMetrics->ownOverdueDays() ?> Tage</span>
+                                            <?php else: ?>
+                                                &bull; <?= $gateMetrics->formattedRemaining() ?>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php if ($gateMetrics->aggregatedOtherOverdueMinutes > 0): ?>
+                                            <div class="text-end text-muted small">
+                                                Kumulierter Verzug anderer Beteiligter: <strong>+<?= $gateMetrics->aggregatedOtherOverdueDays() ?> Tage</strong>
+                                                (Gesamtabweichung: <strong class="text-danger">+<?= $gateMetrics->totalOverdueDays() ?> Tage</strong>)
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                         </div>
                         <div class="d-flex gap-2">
                             <?php if ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>

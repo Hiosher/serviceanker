@@ -135,7 +135,7 @@ In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matr
 | **19** | `scim` | SCIM 2.0 Identity Provisioning | **2** | `scim` | Standardisierte REST-Endpunkte für IdP-Benutzer- und Gruppenbereitstellung (RFC 7643 / RFC 7644). |
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, rollenbasierte MFA-Erzwingung und persönliche TOTP-Zweitfaktor-Verwaltung. |
 | **21** | `contract_and_license_management` | IT-Vertrags- & Lizenzmanagement (SAM) | **9** | `contract_and_license_management` | Wartungsverträge, Fristen-Monitoring, Software-Lizenzpools, Zuweisungen und Entsorgungsnachweise. |
-| **22** | `app_procurement` | Anwendungsbeschaffung & Software-Onboarding | **7** | `app_procurement` | Bedarfsanträge für neue Software/SaaS, WebGUI-Blueprints, Fachbereichs-Gates (ISB, DSB, Architektur), Go-Live-Transition und PDF-Dossier. |
+| **22** | `app_procurement` | Anwendungsbeschaffung & Software-Onboarding | **12** | `app_procurement` | Bedarfsanträge für neue Software/SaaS, WebGUI-Blueprints, Fachbereichs-Gates (ISB, DSB, Architektur), Go-Live-Transition und PDF-Dossier. |
 | **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **124** | | |
 
 ---
@@ -473,6 +473,7 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 | **`procurement.clarification.request`** | Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen | Erlaubt Prüfern (`POST /app-procurement/{id}/gates/{gateId}/clarify`), strukturierte Rückfragen an den Antragsteller zu stellen, wodurch das Gate in den Status `clarification_requested` wechselt und das Netto-SLA der Beschaffungsakte bis zur Beantwortung automatisch pausiert wird. | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.transition`** | 1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) ausführen | Berechtigt nach vollständiger Freigabe eines Beschaffungsantrags dazu, über `POST /app-procurement/{id}/transition` atomar das neue CMDB-Configuration-Item (`CI#`), den SAM-Vertrag (`CTR#`), den Software-Lizenzpool sowie den Rollout-Change (`CHG#`) zu erzeugen. | `teamlead`, `asset_manager`, `admin` |
 | **`procurement.pdf.export`** | Vollständiges PDF-Prüf- und Freigabe-Dossier einer Anwendungsbeschaffung generieren und herunterladen | Erlaubt über `GET /app-procurement/{id}/pdf` das Generieren und Herunterladen des mehrseitigen, revisionssicheren PDF-Freigabedossiers inklusive Management Summary, allen Fach-Gate-Checklisten, Auflagenregister und SHA-256-Integritätssiegel. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`procurement.reporting`** | Beschaffungs- & Prozess-Reporting einsehen, SLA-Kennzahlen analysieren und Exporte durchführen | Erlaubt den Zugriff auf das Beschaffungs- und Prozess-Reporting (`GET /app-procurement/reporting` bzw. `/procurement/reporting`), die Analyse aggregierter Kennzahlen, Durchlaufzeiten und Engpässe sowie den CSV-Export (`GET /app-procurement/reporting/export.csv`, F-053). | `teamlead`, `admin` |
 
 ---
 
@@ -588,6 +589,7 @@ Die folgende Matrix zeigt für alle **111 aktiven Berechtigungen** die ausgelief
 | 86 | `procurement.pdf.export` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 87 | `procurement.transition` | `app_procurement` | – | – | ✅ | – | – | ✅ | ✅ |
 | 88 | `procurement.view.all` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 89 | `procurement.reporting` | `app_procurement` | – | – | ✅ | – | 📖 | – | ✅ |
 | 86 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 80 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
 | 81 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |

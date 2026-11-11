@@ -1,0 +1,277 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\DTOs\Procurement\ProcurementKpiSummaryDto;
+use App\DTOs\Procurement\ProcurementReportingFilterDto;
+use App\Repositories\AppProcurementBlueprintRepository;
+use App\Repositories\AppProcurementGateRepository;
+use App\Repositories\AppProcurementRepository;
+use App\Repositories\ServiceCenterRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+
+final readonly class AppProcurementReportingService
+{
+    private DateTimeZone $utc;
+
+    public function __construct(
+        private PDO $pdo,
+        private AppProcurementRepository $procurementRepository,
+        private AppProcurementGateRepository $gateRepository,
+        private AppProcurementBlueprintRepository $blueprintRepository,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
+    ) {
+        $this->utc = new DateTimeZone('UTC');
+    }
+
+    public function getSummary(ProcurementReportingFilterDto $filter): ProcurementKpiSummaryDto
+    {
+        $params = [];
+        $where = ["r.status != 'draft'"];
+
+        if ($filter->dateFrom !== null) {
+            $where[] = 'r.created_at >= :date_from';
+            $params[':date_from'] = $filter->dateFrom->format('Y-m-d 00:00:00');
+        }
+        if ($filter->dateTo !== null) {
+            $where[] = 'r.created_at <= :date_to';
+            $params[':date_to'] = $filter->dateTo->format('Y-m-d 23:59:59');
+        }
+        if ($filter->serviceCenterId !== null && $filter->serviceCenterId > 0) {
+            $where[] = 'r.service_center_id = :sc_id';
+            $params[':sc_id'] = $filter->serviceCenterId;
+        }
+        if ($filter->blueprintId !== null && $filter->blueprintId > 0) {
+            $where[] = 'r.blueprint_id = :bp_id';
+            $params[':bp_id'] = $filter->blueprintId;
+        }
+
+        $whereClause = implode(' AND ', $where);
+
+        // 1. Gesamtzahlen
+        $stmt = $this->pdo->prepare(
+            "SELECT 
+                COUNT(*) AS total_count,
+                SUM(CASE WHEN r.status IN ('submitted', 'in_review', 'in_triage') THEN 1 ELSE 0 END) AS active_count,
+                SUM(CASE WHEN r.status IN ('approved', 'completed', 'transitioned') THEN 1 ELSE 0 END) AS completed_count,
+                SUM(CASE WHEN r.sla_due_at IS NOT NULL AND r.sla_due_at < UTC_TIMESTAMP() AND r.status NOT IN ('approved', 'completed', 'rejected', 'transitioned') THEN 1 ELSE 0 END) AS breached_count,
+                AVG(CASE WHEN r.total_applicant_wait_minutes > 0 THEN r.total_applicant_wait_minutes ELSE NULL END) AS avg_wait_min
+             FROM app_procurement_requests r
+             WHERE {$whereClause}"
+        );
+        $stmt->execute($params);
+        $summaryRow = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        $totalRequests = (int) ($summaryRow['total_count'] ?? 0);
+        $activeRequests = (int) ($summaryRow['active_count'] ?? 0);
+        $completedRequests = (int) ($summaryRow['completed_count'] ?? 0);
+        $breachedRequests = (int) ($summaryRow['breached_count'] ?? 0);
+        $avgWaitMinutes = (float) ($summaryRow['avg_wait_min'] ?? 0.0);
+        $avgApplicantWaitWorkdays = round($avgWaitMinutes / (8 * 60), 1);
+
+        $compliantCount = max(0, $totalRequests - $breachedRequests);
+        $overallComplianceRate = $totalRequests > 0 ? round(($compliantCount / $totalRequests) * 100.0, 1) : 100.0;
+
+        // 2. Blueprint-spezifische Metriken
+        $stmtBp = $this->pdo->prepare(
+            "SELECT 
+                b.id AS blueprint_id,
+                b.name AS blueprint_name,
+                COUNT(r.id) AS total,
+                SUM(CASE WHEN r.sla_due_at IS NOT NULL AND r.sla_due_at < UTC_TIMESTAMP() AND r.status NOT IN ('approved', 'completed', 'rejected') THEN 1 ELSE 0 END) AS breached,
+                AVG(r.sla_target_days) AS avg_target_days
+             FROM app_procurement_blueprints b
+             INNER JOIN app_procurement_requests r ON r.blueprint_id = b.id
+             WHERE {$whereClause}
+             GROUP BY b.id, b.name
+             ORDER BY total DESC"
+        );
+        $stmtBp->execute($params);
+        $blueprintMetrics = [];
+        while ($row = $stmtBp->fetch(PDO::FETCH_ASSOC)) {
+            $bpTotal = (int) $row['total'];
+            $bpBreached = (int) $row['breached'];
+            $bpCompliant = max(0, $bpTotal - $bpBreached);
+            $bpRate = $bpTotal > 0 ? round(($bpCompliant / $bpTotal) * 100.0, 1) : 100.0;
+            $blueprintMetrics[] = [
+                'blueprint_id'      => (int) $row['blueprint_id'],
+                'blueprint_name'    => (string) $row['blueprint_name'],
+                'total'             => $bpTotal,
+                'compliant'         => $bpCompliant,
+                'breached'          => $bpBreached,
+                'compliance_rate'   => $bpRate,
+                'avg_duration_days' => round((float) ($row['avg_target_days'] ?? 0), 1),
+            ];
+        }
+
+        // 3. Bottleneck-Analyse je Gate
+        $stmtGates = $this->pdo->prepare(
+            "SELECT 
+                g.gate_key,
+                g.gate_title,
+                g.assignee_value,
+                COUNT(g.id) AS total_evaluations,
+                SUM(CASE WHEN (g.sla_due_at IS NOT NULL AND g.sla_due_at < UTC_TIMESTAMP() AND g.status IN ('pending', 'in_progress', 'clarification_requested')) OR (g.target_duration_days IS NOT NULL AND g.net_processing_minutes > (g.target_duration_days * 8 * 60)) THEN 1 ELSE 0 END) AS overdue_count,
+                AVG(g.net_processing_minutes) AS avg_net_min
+             FROM app_procurement_gate_instances g
+             INNER JOIN app_procurement_requests r ON r.id = g.procurement_id
+             WHERE {$whereClause}
+             GROUP BY g.gate_key, g.gate_title, g.assignee_value
+             ORDER BY overdue_count DESC, total_evaluations DESC"
+        );
+        $stmtGates->execute($params);
+        $gateBottlenecks = [];
+        while ($row = $stmtGates->fetch(PDO::FETCH_ASSOC)) {
+            $gTotal = (int) $row['total_evaluations'];
+            $gOverdue = (int) $row['overdue_count'];
+            $gRate = $gTotal > 0 ? round(($gOverdue / $gTotal) * 100.0, 1) : 0.0;
+            $avgDays = round(((float) ($row['avg_net_min'] ?? 0.0)) / (8 * 60), 1);
+            $gateBottlenecks[] = [
+                'gate_key'           => (string) $row['gate_key'],
+                'gate_title'         => (string) $row['gate_title'],
+                'assignee_value'     => (string) $row['assignee_value'],
+                'total_evaluations'  => $gTotal,
+                'overdue_count'      => $gOverdue,
+                'overdue_rate'       => $gRate,
+                'avg_net_days'       => $avgDays,
+            ];
+        }
+
+        // 4. Aktuell überfällige Vorgänge
+        $stmtOverdue = $this->pdo->prepare(
+            "SELECT 
+                r.id,
+                r.request_number,
+                r.title,
+                r.application_name,
+                r.status,
+                r.sla_due_at,
+                r.total_applicant_wait_minutes,
+                b.name AS blueprint_name,
+                sc.name AS service_center_name
+             FROM app_procurement_requests r
+             LEFT JOIN app_procurement_blueprints b ON b.id = r.blueprint_id
+             LEFT JOIN service_centers sc ON sc.id = r.service_center_id
+             WHERE {$whereClause} 
+               AND r.status IN ('submitted', 'in_review', 'in_triage')
+               AND r.sla_due_at IS NOT NULL 
+               AND r.sla_due_at < UTC_TIMESTAMP()
+             ORDER BY r.sla_due_at ASC
+             LIMIT 15"
+        );
+        $stmtOverdue->execute($params);
+        $recentOverdueRequests = $stmtOverdue->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        return new ProcurementKpiSummaryDto(
+            totalRequests: $totalRequests,
+            activeRequests: $activeRequests,
+            completedRequests: $completedRequests,
+            breachedRequests: $breachedRequests,
+            overallComplianceRate: $overallComplianceRate,
+            avgCompletionWorkdays: round((float) ($summaryRow['avg_target_days'] ?? 15.0), 1),
+            avgApplicantWaitWorkdays: $avgApplicantWaitWorkdays,
+            blueprintMetrics: $blueprintMetrics,
+            gateBottlenecks: $gateBottlenecks,
+            recentOverdueRequests: $recentOverdueRequests,
+        );
+    }
+
+    public function generateCsvExport(ProcurementReportingFilterDto $filter): string
+    {
+        $summary = $this->getSummary($filter);
+
+        $output = fopen('php://temp', 'r+');
+        if ($output === false) {
+            return '';
+        }
+
+        // UTF-8 BOM für Excel
+        fputs($output, "\xEF\xBB\xBF");
+
+        // Header
+        fputcsv($output, [
+            'Antragsnummer',
+            'Titel',
+            'Anwendung',
+            'Hersteller',
+            'Blueprint',
+            'Service-Center',
+            'Status',
+            'SLA-Ziel (Werktage)',
+            'Fristdatum (SLA Due)',
+            'Liegezeit Antragsteller (Tage)',
+            'Eingereicht am',
+            'Abgeschlossen am',
+        ], ';');
+
+        $params = [];
+        $where = ["r.status != 'draft'"];
+        if ($filter->dateFrom !== null) {
+            $where[] = 'r.created_at >= :date_from';
+            $params[':date_from'] = $filter->dateFrom->format('Y-m-d 00:00:00');
+        }
+        if ($filter->dateTo !== null) {
+            $where[] = 'r.created_at <= :date_to';
+            $params[':date_to'] = $filter->dateTo->format('Y-m-d 23:59:59');
+        }
+        if ($filter->serviceCenterId !== null && $filter->serviceCenterId > 0) {
+            $where[] = 'r.service_center_id = :sc_id';
+            $params[':sc_id'] = $filter->serviceCenterId;
+        }
+        if ($filter->blueprintId !== null && $filter->blueprintId > 0) {
+            $where[] = 'r.blueprint_id = :bp_id';
+            $params[':bp_id'] = $filter->blueprintId;
+        }
+
+        $whereClause = implode(' AND ', $where);
+
+        $stmt = $this->pdo->prepare(
+            "SELECT 
+                r.request_number,
+                r.title,
+                r.application_name,
+                r.vendor_name,
+                b.name AS blueprint_name,
+                sc.name AS service_center_name,
+                r.status,
+                r.sla_target_days,
+                r.sla_due_at,
+                r.total_applicant_wait_minutes,
+                r.submitted_at,
+                r.completed_at
+             FROM app_procurement_requests r
+             LEFT JOIN app_procurement_blueprints b ON b.id = r.blueprint_id
+             LEFT JOIN service_centers sc ON sc.id = r.service_center_id
+             WHERE {$whereClause}
+             ORDER BY r.id DESC"
+        );
+        $stmt->execute($params);
+
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $waitDays = round(((int) ($row['total_applicant_wait_minutes'] ?? 0)) / (8 * 60), 1);
+            fputcsv($output, [
+                $row['request_number'],
+                $row['title'],
+                $row['application_name'],
+                $row['vendor_name'],
+                $row['blueprint_name'] ?? '–',
+                $row['service_center_name'] ?? '–',
+                $row['status'],
+                $row['sla_target_days'] ?? '–',
+                $row['sla_due_at'] ?? '–',
+                (string) $waitDays,
+                $row['submitted_at'] ?? '–',
+                $row['completed_at'] ?? '–',
+            ], ';');
+        }
+
+        rewind($output);
+        $csv = stream_get_contents($output);
+        fclose($output);
+
+        return $csv !== false ? $csv : '';
+    }
+}

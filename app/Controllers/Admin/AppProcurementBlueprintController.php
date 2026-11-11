@@ -27,6 +27,7 @@ final readonly class AppProcurementBlueprintController
     private RoleRepository $roleRepository;
     private UserRepository $userRepository;
     private IrmRepository $irmRepository;
+    private \App\Repositories\SlaRepository $slaRepository;
 
     public function __construct(
         ?AppProcurementBlueprintService $blueprintService = null,
@@ -34,6 +35,7 @@ final readonly class AppProcurementBlueprintController
         ?RoleRepository $roleRepository = null,
         ?UserRepository $userRepository = null,
         ?IrmRepository $irmRepository = null,
+        ?\App\Repositories\SlaRepository $slaRepository = null,
     ) {
         $pdo = null;
         try {
@@ -47,6 +49,7 @@ final readonly class AppProcurementBlueprintController
         $this->roleRepository          = $roleRepository ?? new RoleRepository($pdo);
         $this->userRepository          = $userRepository ?? new UserRepository($pdo);
         $this->irmRepository           = $irmRepository ?? new IrmRepository($pdo);
+        $this->slaRepository           = $slaRepository ?? new \App\Repositories\SlaRepository($pdo);
     }
 
     public function index(Request $request): void
@@ -105,6 +108,7 @@ final readonly class AppProcurementBlueprintController
             'positions'          => $positions,
             'documentCategories' => ProcurementDocumentCategory::cases(),
             'ciTypes'            => \App\Enums\CiType::cases(),
+            'slaProfiles'        => $this->slaRepository->findAllProfiles(),
         ]);
     }
 
@@ -149,6 +153,7 @@ final readonly class AppProcurementBlueprintController
                 'positions'          => $positions,
                 'documentCategories' => ProcurementDocumentCategory::cases(),
                 'ciTypes'            => \App\Enums\CiType::cases(),
+                'slaProfiles'        => $this->slaRepository->findAllProfiles(),
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
@@ -204,6 +209,11 @@ final readonly class AppProcurementBlueprintController
                 $notifRecipients = array_values(array_filter(array_map('trim', $parts), fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
             }
 
+            $targetDaysRaw = $request->input('target_completion_days');
+            $targetCompletionDays = is_numeric($targetDaysRaw) && (int) $targetDaysRaw > 0 ? (int) $targetDaysRaw : null;
+            $slaProfileIdRaw = (int) $request->input('sla_profile_id', 0);
+            $slaProfileId = $slaProfileIdRaw > 0 ? $slaProfileIdRaw : null;
+
             $dto = new SaveProcurementBlueprintDto(
                 id:                     $id,
                 name:                   $name,
@@ -220,6 +230,8 @@ final readonly class AppProcurementBlueprintController
                 governanceFormSchema:   is_array($governanceSchema) ? array_values($governanceSchema) : [],
                 notificationRecipients: $notifRecipients,
                 allowedServiceCenterIds: $allowedScIds,
+                targetCompletionDays:   $targetCompletionDays,
+                slaProfileId:           $slaProfileId,
             );
 
             $actorId = (int) Session::get('user_id', 0);

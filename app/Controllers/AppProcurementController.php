@@ -718,6 +718,11 @@ final readonly class AppProcurementController
                 || Session::hasPermission('procurement.manage')
             );
 
+            $gateSlaMetrics = [];
+            foreach ($gates as $g) {
+                $gateSlaMetrics[$g->id] = $this->procurementService->getSlaService()->getMetricsForGate($g, $proc);
+            }
+
             View::render('procurement/show', [
                 'pageTitle'          => $proc->requestNumber . ' – ' . $proc->applicationName . ' – ServiceAnker',
                 'procurement'        => $proc,
@@ -726,6 +731,7 @@ final readonly class AppProcurementController
                 'successors'         => $successors,
                 'canRestart'         => $canRestart,
                 'gates'              => $gates,
+                'gateSlaMetrics'     => $gateSlaMetrics,
                 'myActiveGates'      => $myActiveGates,
                 'comments'           => $comments,
                 'attachments'        => $attachments,

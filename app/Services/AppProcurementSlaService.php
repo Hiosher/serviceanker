@@ -1,0 +1,608 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\DTOs\EnqueueMailDto;
+use App\DTOs\Procurement\ProcurementSlaMetricsDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\ProcurementGateStatus;
+use App\Enums\ProcurementSlaStatus;
+use App\Enums\ProcurementStatus;
+use App\Models\AppProcurementBlueprint;
+use App\Models\AppProcurementGateInstance;
+use App\Models\AppProcurementRequest;
+use App\Models\AppProcurementSlaPause;
+use App\Models\SlaProfile;
+use App\Repositories\AppProcurementBlueprintRepository;
+use App\Repositories\AppProcurementGateRepository;
+use App\Repositories\AppProcurementRepository;
+use App\Repositories\AppProcurementSlaRepository;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\SlaRepository;
+use App\Repositories\UserRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+use Throwable;
+
+final readonly class AppProcurementSlaService
+{
+    private DateTimeZone $utc;
+
+    public function __construct(
+        private ClockInterface $clock,
+        private PDO $pdo,
+        private SlaCalculatorService $slaCalculator,
+        private AppProcurementRepository $procurementRepository,
+        private AppProcurementGateRepository $gateRepository,
+        private AppProcurementBlueprintRepository $blueprintRepository,
+        private AppProcurementSlaRepository $slaRepository,
+        private ?SlaRepository $coreSlaRepository = null,
+        private ?UserRepository $userRepository = null,
+        private ?AuditLogRepository $auditLogRepository = null,
+    ) {
+        $this->utc = new DateTimeZone('UTC');
+    }
+
+    /**
+     * Berechnet und setzt die initiale Gesamtlaufzeit-Frist (sla_due_at) für einen Beschaffungsantrag.
+     */
+    public function initializeRequestSla(int $requestId, ?int $actorUserId = null): void
+    {
+        $request = $this->procurementRepository->findById($requestId);
+        if ($request === null) {
+            return;
+        }
+
+        $blueprint = $this->blueprintRepository->findById($request->blueprintId);
+        if ($blueprint === null) {
+            return;
+        }
+
+        $targetDays = $blueprint->targetCompletionDays ?? $request->slaTargetDays;
+        if ($targetDays === null || $targetDays <= 0) {
+            return;
+        }
+
+        $profile = $this->resolveProfileForBlueprint($blueprint, $request);
+        $holidays = $this->coreSlaRepository?->findHolidaysByCalendar($profile->calendarCode) ?? [];
+
+        $startUtc = $request->submittedAt ?? $this->clock->now();
+        $targetSeconds = $targetDays * 8 * 3600; // 8 Stunden pro Werktag
+        $dueAt = $this->slaCalculator->addNetBusinessSeconds($startUtc, $targetSeconds, $profile, $holidays);
+
+        $stmt = $this->pdo->prepare(
+            'UPDATE app_procurement_requests
+             SET sla_target_days = :target_days,
+                 sla_profile_id = :profile_id,
+                 sla_due_at = :due_at,
+                 updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':id'         => $requestId,
+            ':target_days'=> $targetDays,
+            ':profile_id' => $profile->id,
+            ':due_at'     => $dueAt->format('Y-m-d H:i:s'),
+            ':updated_at' => $this->clock->now()->format('Y-m-d H:i:s'),
+        ]);
+
+        if ($this->auditLogRepository !== null && $actorUserId !== null) {
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                action: 'procurement.sla.initialized',
+                entityType: 'app_procurement_request',
+                entityId: $requestId,
+                oldValues: [],
+                newValues: ['sla_target_days' => $targetDays, 'sla_due_at' => $dueAt->format('Y-m-d H:i:s')],
+            ));
+        }
+    }
+
+    /**
+     * Initialisiert oder aktualisiert das SLA eines Prüf-Gates (z. B. bei Aktivierung).
+     */
+    public function initializeGateSla(int $gateInstanceId): void
+    {
+        $gate = $this->gateRepository->findById($gateInstanceId);
+        if ($gate === null) {
+            return;
+        }
+
+        $request = $this->procurementRepository->findById($gate->procurementId);
+        if ($request === null) {
+            return;
+        }
+
+        $blueprint = $this->blueprintRepository->findById($request->blueprintId);
+        $targetDays = $gate->targetDurationDays;
+
+        if ($targetDays === null && $blueprint !== null) {
+            foreach ($blueprint->stagesDefinition as $stage) {
+                foreach ($stage['gates'] ?? [] as $gDef) {
+                    if (($gDef['gate_key'] ?? '') === $gate->gateKey) {
+                        if (isset($gDef['target_duration_days']) && (int) $gDef['target_duration_days'] > 0) {
+                            $targetDays = (int) $gDef['target_duration_days'];
+                        } elseif (isset($gDef['sla_target_minutes']) && (int) $gDef['sla_target_minutes'] > 0) {
+                            $targetDays = (int) ceil((int) $gDef['sla_target_minutes'] / (8 * 60));
+                        }
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        if ($targetDays === null || $targetDays <= 0) {
+            return;
+        }
+
+        $targetMinutes = $targetDays * 8 * 60;
+        $profile = $this->resolveProfileForBlueprint($blueprint, $request);
+        $holidays = $this->coreSlaRepository?->findHolidaysByCalendar($profile->calendarCode) ?? [];
+
+        $startUtc = $gate->activatedAt ?? $this->clock->now();
+        $targetSeconds = $targetDays * 8 * 3600;
+        $dueAt = $this->slaCalculator->addNetBusinessSeconds($startUtc, $targetSeconds, $profile, $holidays);
+
+        $stmt = $this->pdo->prepare(
+            'UPDATE app_procurement_gate_instances
+             SET target_duration_days = :target_days,
+                 sla_target_minutes = :target_min,
+                 sla_due_at = :due_at,
+                 updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':id'         => $gateInstanceId,
+            ':target_days'=> $targetDays,
+            ':target_min' => $targetMinutes,
+            ':due_at'     => $dueAt->format('Y-m-d H:i:s'),
+            ':updated_at' => $this->clock->now()->format('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /**
+     * Stoppt die SLA-Uhr für ein bestimmtes Gate, wenn eine Rückfrage gestellt wird.
+     */
+    public function onClarificationRequested(int $procurementId, int $gateInstanceId, int $clarificationId): void
+    {
+        $this->slaRepository->insertPause(
+            procurementId: $procurementId,
+            gateInstanceId: $gateInstanceId,
+            pauseReason: 'clarification',
+            clarificationId: $clarificationId,
+            startedAt: $this->clock->now(),
+        );
+    }
+
+    /**
+     * Setzt die SLA-Uhr nach Beantwortung einer Rückfrage fort und bucht die Wartezeit auf den Antragsteller.
+     */
+    public function onClarificationAnswered(int $clarificationId): void
+    {
+        $pause = $this->slaRepository->findOpenClarificationPause($clarificationId);
+        if ($pause === null) {
+            return;
+        }
+
+        $gate = $pause->gateInstanceId !== null ? $this->gateRepository->findById($pause->gateInstanceId) : null;
+        $request = $this->procurementRepository->findById($pause->procurementId);
+        if ($request === null) {
+            return;
+        }
+
+        $blueprint = $this->blueprintRepository->findById($request->blueprintId);
+        $profile = $this->resolveProfileForBlueprint($blueprint, $request);
+        $holidays = $this->coreSlaRepository?->findHolidaysByCalendar($profile->calendarCode) ?? [];
+
+        $nowUtc = $this->clock->now();
+        $netSeconds = $this->slaCalculator->calculateNetBusinessSecondsBetween(
+            fromUtc: $pause->startedAt,
+            toUtc: $nowUtc,
+            profile: $profile,
+            holidays: $holidays,
+        );
+        $netMinutes = (int) max(0, round($netSeconds / 60));
+
+        // Pause schließen
+        $this->slaRepository->closePause($pause->id, $nowUtc, $netMinutes);
+
+        // Antragsteller-Wartezeit kumulieren
+        $newApplicantWait = $request->totalApplicantWaitMinutes + $netMinutes;
+        $this->slaRepository->updateRequestSlaData($request->id, null, $newApplicantWait);
+
+        // Falls das Gate noch aktiv ist, Frist nach hinten schieben
+        if ($gate !== null && $gate->slaDueAt !== null && in_array($gate->status, [ProcurementGateStatus::PENDING, ProcurementGateStatus::IN_PROGRESS, ProcurementGateStatus::CLARIFICATION_REQUESTED], true)) {
+            $newDueAt = $this->slaCalculator->addNetBusinessSeconds($gate->slaDueAt, $netSeconds, $profile, $holidays);
+            $newPauseMin = $gate->slaPauseMinutes + $netMinutes;
+            $this->slaRepository->updateGateSlaData($gate->id, $gate->netProcessingMinutes, $newPauseMin, $newDueAt);
+        }
+    }
+
+    /**
+     * Startet eine SLA-Pause für ein Gate, das dem Antragsteller zugewiesen ist.
+     */
+    public function onApplicantGateActivated(int $procurementId, int $gateInstanceId): void
+    {
+        $this->slaRepository->insertPause(
+            procurementId: $procurementId,
+            gateInstanceId: $gateInstanceId,
+            pauseReason: 'applicant_task',
+            clarificationId: null,
+            startedAt: $this->clock->now(),
+        );
+    }
+
+    /**
+     * Beendet eine SLA-Pause für ein Gate des Antragstellers.
+     */
+    public function onApplicantGateCompleted(int $procurementId, int $gateInstanceId): void
+    {
+        $pause = $this->slaRepository->findOpenPauseByGateId($gateInstanceId);
+        if ($pause === null) {
+            return;
+        }
+
+        $request = $this->procurementRepository->findById($procurementId);
+        if ($request === null) {
+            return;
+        }
+
+        $blueprint = $this->blueprintRepository->findById($request->blueprintId);
+        $profile = $this->resolveProfileForBlueprint($blueprint, $request);
+        $holidays = $this->coreSlaRepository?->findHolidaysByCalendar($profile->calendarCode) ?? [];
+
+        $nowUtc = $this->clock->now();
+        $netSeconds = $this->slaCalculator->calculateNetBusinessSecondsBetween(
+            fromUtc: $pause->startedAt,
+            toUtc: $nowUtc,
+            profile: $profile,
+            holidays: $holidays,
+        );
+        $netMinutes = (int) max(0, round($netSeconds / 60));
+
+        $this->slaRepository->closePause($pause->id, $nowUtc, $netMinutes);
+        $newApplicantWait = $request->totalApplicantWaitMinutes + $netMinutes;
+        $this->slaRepository->updateRequestSlaData($request->id, null, $newApplicantWait);
+    }
+
+    /**
+     * Berechnet die detaillierten SLA-Metriken für ein Gate inkl. aggregierter Fremdüberziehung.
+     */
+    public function getMetricsForGate(
+        AppProcurementGateInstance $gate,
+        ?AppProcurementRequest $req = null,
+        ?AppProcurementBlueprint $bp = null
+    ): ProcurementSlaMetricsDto {
+        $req ??= $this->procurementRepository->findById($gate->procurementId);
+        $bp ??= $req !== null ? $this->blueprintRepository->findById($req->blueprintId) : null;
+        $profile = $this->resolveProfileForBlueprint($bp, $req);
+        $holidays = $this->coreSlaRepository?->findHolidaysByCalendar($profile->calendarCode) ?? [];
+
+        $nowUtc = $this->clock->now();
+        $targetDays = $gate->targetDurationDays;
+        $targetMinutes = $targetDays !== null ? $targetDays * 8 * 60 : $gate->slaTargetMinutes;
+
+        // Prüfen, ob eine offene Pause für dieses Gate vorliegt
+        $openPause = $this->slaRepository->findOpenPauseByGateId($gate->id);
+        $isPaused = $openPause !== null;
+        $pauseReason = $openPause?->pauseReason;
+
+        // Netto-Bearbeitungszeit ermitteln
+        $startUtc = $gate->activatedAt ?? $gate->createdAt;
+        $endUtc = $gate->decidedAt ?? $nowUtc;
+
+        $grossNetSeconds = 0;
+        if ($gate->activatedAt !== null || $gate->isDecided()) {
+            $grossNetSeconds = $this->slaCalculator->calculateNetBusinessSecondsBetween(
+                fromUtc: $startUtc,
+                toUtc: $endUtc,
+                profile: $profile,
+                holidays: $holidays,
+            );
+        }
+
+        $pausedSeconds = $gate->slaPauseMinutes * 60;
+        if ($openPause !== null) {
+            $currentPauseSec = $this->slaCalculator->calculateNetBusinessSecondsBetween(
+                fromUtc: $openPause->startedAt,
+                toUtc: $nowUtc,
+                profile: $profile,
+                holidays: $holidays,
+            );
+            $pausedSeconds += $currentPauseSec;
+        }
+
+        $netElapsedMinutes = (int) max(0, round(($grossNetSeconds - $pausedSeconds) / 60));
+        $remainingMinutes = null;
+        $ownOverdueMinutes = 0;
+        $consumedPercentage = 0.0;
+
+        if ($targetMinutes !== null && $targetMinutes > 0) {
+            $remainingMinutes = $targetMinutes - $netElapsedMinutes;
+            $ownOverdueMinutes = max(0, $netElapsedMinutes - $targetMinutes);
+            $consumedPercentage = round(($netElapsedMinutes / $targetMinutes) * 100.0, 1);
+        }
+
+        // Status bestimmen
+        if ($gate->isDecided()) {
+            $status = ProcurementSlaStatus::COMPLETED;
+        } elseif ($isPaused) {
+            $status = ProcurementSlaStatus::PAUSED;
+        } elseif ($ownOverdueMinutes > 0) {
+            $status = ProcurementSlaStatus::BREACHED;
+        } elseif ($consumedPercentage >= 80.0) {
+            $status = ProcurementSlaStatus::WARNING;
+        } else {
+            $status = ProcurementSlaStatus::ON_TRACK;
+        }
+
+        // Aggregierte Fremdüberziehung anderer Gates desselben Antrags berechnen
+        $aggregatedOtherOverdueMinutes = 0;
+        if ($req !== null) {
+            $allGates = $this->gateRepository->findByProcurementId($req->id);
+            foreach ($allGates as $otherGate) {
+                if ($otherGate->id === $gate->id) {
+                    continue;
+                }
+                $otherTargetDays = $otherGate->targetDurationDays;
+                $otherTargetMin = $otherTargetDays !== null ? $otherTargetDays * 8 * 60 : $otherGate->slaTargetMinutes;
+                if ($otherTargetMin === null || $otherTargetMin <= 0) {
+                    continue;
+                }
+
+                $otherStart = $otherGate->activatedAt ?? $otherGate->createdAt;
+                $otherEnd = $otherGate->decidedAt ?? $nowUtc;
+                if ($otherGate->activatedAt === null && !$otherGate->isDecided()) {
+                    continue;
+                }
+
+                $otherSec = $this->slaCalculator->calculateNetBusinessSecondsBetween(
+                    fromUtc: $otherStart,
+                    toUtc: $otherEnd,
+                    profile: $profile,
+                    holidays: $holidays,
+                );
+                $otherNetMin = (int) max(0, round(($otherSec - ($otherGate->slaPauseMinutes * 60)) / 60));
+                if ($otherNetMin > $otherTargetMin) {
+                    $aggregatedOtherOverdueMinutes += ($otherNetMin - $otherTargetMin);
+                }
+            }
+        }
+
+        return new ProcurementSlaMetricsDto(
+            status: $status,
+            targetMinutes: $targetMinutes,
+            targetDays: $targetDays,
+            netElapsedMinutes: $netElapsedMinutes,
+            remainingMinutes: $remainingMinutes,
+            consumedPercentage: $consumedPercentage,
+            ownOverdueMinutes: $ownOverdueMinutes,
+            aggregatedOtherOverdueMinutes: $aggregatedOtherOverdueMinutes,
+            totalApplicantWaitMinutes: $req?->totalApplicantWaitMinutes ?? 0,
+            isPaused: $isPaused,
+            pauseReason: $pauseReason,
+            dueAt: $gate->slaDueAt,
+            escalationLevel: $gate->escalationLevel,
+        );
+    }
+
+    /**
+     * Zyklische Überprüfung aller offenen Beschaffungsanträge und Gates auf Eskalationsstufen.
+     *
+     * @return array{checked: int, warningsSent: int, breachesRecorded: int}
+     */
+    public function checkAndEscalateProcurementSlas(): array
+    {
+        $checked = 0;
+        $warningsSent = 0;
+        $breachesRecorded = 0;
+        $nowUtc = $this->clock->now();
+
+        // Alle aktiven Beschaffungen ermitteln
+        $stmt = $this->pdo->query(
+            "SELECT id FROM app_procurement_requests
+             WHERE status IN ('in_review', 'submitted', 'in_triage')
+             ORDER BY id ASC"
+        );
+        $requestIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+        foreach ($requestIds as $reqId) {
+            $request = $this->procurementRepository->findById((int) $reqId);
+            if ($request === null) {
+                continue;
+            }
+
+            $blueprint = $this->blueprintRepository->findById($request->blueprintId);
+            $gates = $this->gateRepository->findByProcurementId($request->id);
+
+            foreach ($gates as $gate) {
+                if (!$gate->isActionable()) {
+                    continue;
+                }
+
+                $checked++;
+                $metrics = $this->getMetricsForGate($gate, $request, $blueprint);
+
+                // Ermittlung der fälligen Eskalationsstufe
+                $targetEscLevel = 0;
+                if ($metrics->ownOverdueMinutes >= (2 * 8 * 60)) {
+                    $targetEscLevel = 3; // Stufe 3: Nachlauf (+2 Tage überzogen)
+                } elseif ($metrics->ownOverdueMinutes > 0) {
+                    $targetEscLevel = 2; // Stufe 2: Fristbruch (100% überschritten)
+                } elseif ($metrics->consumedPercentage >= 80.0) {
+                    $targetEscLevel = 1; // Stufe 1: Vorwarnstufe (80%)
+                }
+
+                if ($targetEscLevel > $gate->escalationLevel) {
+                    $this->triggerGateEscalation($request, $gate, $blueprint, $metrics, $targetEscLevel, $nowUtc);
+                    if ($targetEscLevel === 1) {
+                        $warningsSent++;
+                    } else {
+                        $breachesRecorded++;
+                    }
+                }
+            }
+        }
+
+        return [
+            'checked'          => $checked,
+            'warningsSent'     => $warningsSent,
+            'breachesRecorded' => $breachesRecorded,
+        ];
+    }
+
+    private function triggerGateEscalation(
+        AppProcurementRequest $request,
+        AppProcurementGateInstance $gate,
+        ?AppProcurementBlueprint $blueprint,
+        ProcurementSlaMetricsDto $metrics,
+        int $newLevel,
+        DateTimeImmutable $nowUtc
+    ): void {
+        $this->slaRepository->updateGateSlaData(
+            gateId: $gate->id,
+            netMinutes: $metrics->netElapsedMinutes,
+            pauseMinutes: $gate->slaPauseMinutes,
+            slaDueAt: null,
+            escalationLevel: $newLevel,
+            lastEscalatedAt: $nowUtc,
+        );
+
+        $recipients = $this->resolveGateEscalationRecipients($request, $gate, $blueprint, $newLevel);
+        if ($recipients === [] || $this->coreSlaRepository === null) {
+            return;
+        }
+
+        $levelTitle = match ($newLevel) {
+            1 => '⚠️ SLA-VORWARNUNG (80% erreicht)',
+            2 => '🚨 SLA-FRISTÜBERSCHREITUNG (100%)',
+            3 => '🔥 KRITISCHER SLA-VERZUG (+2 Tage Überziehung)',
+            default => 'SLA-Hinweis',
+        };
+
+        $subject = sprintf('[%s] %s – Gate: %s', $request->requestNumber, $levelTitle, $gate->gateTitle);
+        $body = implode("\n", [
+            "Guten Tag,",
+            "",
+            "für den Beschaffungsvorgang '{$request->title}' ({$request->requestNumber}) wurde die folgende Eskalationsstufe erreicht:",
+            "",
+            "Stufe:             {$levelTitle}",
+            "Prüfschritt:       {$gate->gateTitle} (Phase: {$gate->stageTitle})",
+            "Anwendung:         {$request->applicationName} ({$request->vendorName})",
+            "Verbrauchte Zeit:  {$metrics->formattedElapsed()} ({$metrics->consumedPercentage}%)",
+            "Verbleibend:       {$metrics->formattedRemaining()}",
+            "Fristablauf:       " . ($metrics->dueAt?->format('d.m.Y H:i') ?? '–'),
+            "",
+            "Bitte prüfen Sie den Vorgang zeitnah im ServiceAnker-Portal:",
+            "/procurement/{$request->id}",
+            "",
+            "-- ",
+            "ServiceAnker Beschaffungs- & SLA-Überwachung",
+        ]);
+
+        foreach ($recipients as $recipientEmail) {
+            $this->coreSlaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId: null,
+                recipientEmail: $recipientEmail,
+                recipientName: $recipientEmail,
+                subject: $subject,
+                bodyText: $body,
+                eventName: 'procurement.sla.escalation',
+                messageIdHeader: sprintf('<proc-sla-%d-%d-%d@serviceanker.local>', $request->id, $gate->id, $newLevel),
+            ), $nowUtc);
+        }
+
+        if ($this->auditLogRepository !== null) {
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: null,
+                action: 'procurement.sla.escalated',
+                entityType: 'app_procurement_gate_instance',
+                entityId: $gate->id,
+                oldValues: ['escalation_level' => $gate->escalationLevel],
+                newValues: [
+                    'escalation_level' => $newLevel,
+                    'consumed_percentage' => $metrics->consumedPercentage,
+                    'recipients' => $recipients,
+                ],
+            ));
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveGateEscalationRecipients(
+        AppProcurementRequest $request,
+        AppProcurementGateInstance $gate,
+        ?AppProcurementBlueprint $blueprint,
+        int $level
+    ): array {
+        $recipients = [];
+
+        // 1. Zugewiesene Gate-Prüfer
+        if ($gate->assigneeType === 'user' && is_numeric($gate->assigneeValue)) {
+            $u = $this->userRepository?->findById((int) $gate->assigneeValue);
+            if ($u !== null && $u->isActive && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
+                $recipients[] = $u->email;
+            }
+        } elseif ($gate->assigneeType === 'role' && $this->userRepository !== null) {
+            $users = $this->userRepository->findAllActive();
+            foreach ($users as $u) {
+                if ($u->role->value === $gate->assigneeValue && filter_var($u->email, FILTER_VALIDATE_EMAIL)) {
+                    $recipients[] = $u->email;
+                }
+            }
+        }
+
+        // 2. Ab Stufe 2: Service-Center & Blueprint-Empfänger
+        if ($level >= 2 && $blueprint !== null) {
+            foreach ($blueprint->notificationRecipients as $notif) {
+                if (filter_var($notif, FILTER_VALIDATE_EMAIL)) {
+                    $recipients[] = $notif;
+                }
+            }
+        }
+
+        if ($recipients === []) {
+            $recipients[] = 'it-procurement@serviceanker.local';
+        }
+
+        return array_values(array_unique($recipients));
+    }
+
+    private function resolveProfileForBlueprint(
+        ?AppProcurementBlueprint $blueprint,
+        ?AppProcurementRequest $request
+    ): SlaProfile {
+        $profileId = $request?->slaProfileId ?? $blueprint?->slaProfileId;
+        if ($profileId !== null && $this->coreSlaRepository !== null) {
+            $profile = $this->coreSlaRepository->findProfileById($profileId);
+            if ($profile !== null) {
+                return $profile;
+            }
+        }
+
+        // Standard-Fallback-Profil falls keine DB-Zuordnung existiert
+        return new SlaProfile(
+            id: 1,
+            slug: 'standard_business',
+            name: 'Standard-Bürozeiten (Mo–Fr 08:00–17:00)',
+            priority: \App\Enums\Priority::P3_MEDIUM,
+            responseTimeMinutes: 240,
+            resolutionTimeMinutes: 2400,
+            warningThresholdPercent: 80,
+            timezone: 'Europe/Berlin',
+            calendarCode: 'DE-BUND',
+            is24x7: false,
+            businessDays: [1, 2, 3, 4, 5],
+            workStartTime: '08:00:00',
+            workEndTime: '17:00:00',
+            isActive: true,
+            createdAt: new DateTimeImmutable('2026-01-01 00:00:00', $this->utc),
+            updatedAt: new DateTimeImmutable('2026-01-01 00:00:00', $this->utc),
+        );
+    }
+}

@@ -104,6 +104,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── OrderController.php
 │   │   ├── PasswordResetController.php
 │   │   ├── ProblemController.php
+│   │   ├── ProcurementReportingController.php
 │   │   ├── ProfileController.php
 │   │   ├── ProfileDeputyController.php
 │   │   ├── ProfileMfaController.php
@@ -269,6 +270,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ExecuteProcurementTransitionDto.php
 │   │   │   ├── InsertAdhocGateDto.php
 │   │   │   ├── ProcurementAiPrefillResultDto.php
+│   │   │   ├── ProcurementKpiSummaryDto.php
+│   │   │   ├── ProcurementReportingFilterDto.php
+│   │   │   ├── ProcurementSlaMetricsDto.php
 │   │   │   ├── ProcurementTestSummaryDto.php
 │   │   │   ├── ReassignProcurementGateDto.php
 │   │   │   ├── ReopenGateDto.php
@@ -429,6 +433,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProblemStatus.php
 │   │   ├── ProcurementDocumentCategory.php
 │   │   ├── ProcurementGateStatus.php
+│   │   ├── ProcurementPauseReason.php
+│   │   ├── ProcurementSlaStatus.php
 │   │   ├── ProcurementStatus.php
 │   │   ├── ProcurementTestStatus.php
 │   │   ├── ReportType.php
@@ -501,6 +507,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AppProcurementGateInstance.php
 │   │   ├── AppProcurementGateVote.php
 │   │   ├── AppProcurementRequest.php
+│   │   ├── AppProcurementSlaPause.php
 │   │   ├── AppProcurementTestCase.php
 │   │   ├── AssetDisposal.php
 │   │   ├── AuditLog.php
@@ -599,6 +606,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AppProcurementBlueprintRepository.php
 │   │   ├── AppProcurementGateRepository.php
 │   │   ├── AppProcurementRepository.php
+│   │   ├── AppProcurementSlaRepository.php
 │   │   ├── AppProcurementTestCaseRepository.php
 │   │   ├── AssetDisposalRepository.php
 │   │   ├── AuditLogRepository.php
@@ -666,7 +674,9 @@ serviceanker/                       # Repository-Root
 │       ├── AppProcurementAiAssistantService.php
 │       ├── AppProcurementBlueprintService.php
 │       ├── AppProcurementPdfService.php
+│       ├── AppProcurementReportingService.php
 │       ├── AppProcurementService.php
+│       ├── AppProcurementSlaService.php
 │       ├── AppProcurementTestService.php
 │       ├── ApprovalWorkflowService.php
 │       ├── AssetDisposalService.php
@@ -782,6 +792,7 @@ serviceanker/                       # Repository-Root
 │   ├── cron_irm_provision.php
 │   ├── cron_mail_ingest.php
 │   ├── cron_mail_queue.php
+│   ├── cron_procurement_sla_check.php
 │   ├── cron_sacm_policy_audit.php
 │   ├── cron_sla_check.php
 │   ├── cron_webhook_queue.php
@@ -858,6 +869,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   ├── 062_add_replaces_procurement_id.sql
 │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
+│   │   ├── 064_add_procurement_slas_and_reporting.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -920,7 +932,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 060_create_app_procurement_test_cases.sql
 │   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   │   ├── 062_add_replaces_procurement_id.sql
-│   │   │   └── 063_add_procurement_blueprint_allowed_service_centers.sql
+│   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
+│   │   │   └── 064_add_procurement_slas_and_reporting.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -983,7 +996,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 060_create_app_procurement_test_cases.sql
 │   │   │   ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │   │   ├── 062_add_replaces_procurement_id.sql
-│   │   │   └── 063_add_procurement_blueprint_allowed_service_centers.sql
+│   │   │   ├── 063_add_procurement_blueprint_allowed_service_centers.sql
+│   │   │   └── 064_add_procurement_slas_and_reporting.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1046,7 +1060,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 060_create_app_procurement_test_cases.sql
 │   │       ├── 061_add_procurement_notifications_and_blueprint_recipients.sql
 │   │       ├── 062_add_replaces_procurement_id.sql
-│   │       └── 063_add_procurement_blueprint_allowed_service_centers.sql
+│   │       ├── 063_add_procurement_blueprint_allowed_service_centers.sql
+│   │       └── 064_add_procurement_slas_and_reporting.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1118,6 +1133,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 050-blueprint-service-center-restriction.md
 │   │   ├── 051-deep-link-redirect-after-login.md
 │   │   ├── 052-procurement-standardized-dossier-pdf.md
+│   │   ├── 053-procurement-slas-and-process-reporting.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1227,6 +1243,7 @@ serviceanker/                       # Repository-Root
 │       ├── PasswordResetTest.php
 │       ├── PriorityMatrixTest.php
 │       ├── ProblemManagementTest.php
+│       ├── ProcurementSlaAndReportingTest.php
 │       ├── ProcurementStandardizedDossierPdfTest.php
 │       ├── ProcurementWorkflowNotificationsTest.php
 │       ├── ProfilePasswordChangeTest.php
@@ -1404,6 +1421,7 @@ serviceanker/                       # Repository-Root
     │   ├── create.php
     │   ├── edit.php
     │   ├── index.php
+    │   ├── reporting.php
     │   ├── select_blueprint.php
     │   ├── show.php
     │   └── _test_matrix.php

@@ -13,6 +13,7 @@ final readonly class SaveProcurementBlueprintDto
      * @param list<array<string, mixed>> $governanceFormSchema
      * @param list<string> $notificationRecipients
      * @param list<int> $allowedServiceCenterIds
+     * @param list<array<string, mixed>> $escalationConfig
      */
     public function __construct(
         public ?int $id,
@@ -30,5 +31,8 @@ final readonly class SaveProcurementBlueprintDto
         public array $governanceFormSchema = [],
         public array $notificationRecipients = [],
         public array $allowedServiceCenterIds = [],
+        public ?int $targetCompletionDays = null,
+        public ?int $slaProfileId = null,
+        public array $escalationConfig = [],
     ) {}
 }
