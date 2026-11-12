@@ -46,7 +46,7 @@ enum ProcurementStatus: string
             self::PURCHASING               => 'badge-info',
             self::ROLLOUT                  => 'badge-info',
             self::COMPLETED                => 'badge-success',
-            self::REJECTED                 => 'badge-error',
+            self::REJECTED                 => 'badge-danger',
             self::CANCELLED                => 'badge-neutral',
         };
     }

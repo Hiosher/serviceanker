@@ -97,18 +97,19 @@ final readonly class AppProcurementBlueprintController
         }
 
         View::render('admin/procurement_blueprints/form', [
-            'pageTitle'          => $sourceBlueprint !== null
+            'pageTitle'               => $sourceBlueprint !== null
                 ? 'Blueprint klonen: ' . $sourceBlueprint->name . ' – ServiceAnker'
                 : 'Neuen Beschaffungs-Blueprint erstellen – ServiceAnker',
-            'isEdit'             => false,
-            'blueprint'          => $sourceBlueprint,
-            'serviceCenters'     => $serviceCenters,
-            'roles'              => $roles,
-            'users'              => $users,
-            'positions'          => $positions,
-            'documentCategories' => ProcurementDocumentCategory::cases(),
-            'ciTypes'            => \App\Enums\CiType::cases(),
-            'slaProfiles'        => $this->slaRepository->findAllProfiles(),
+            'isEdit'                  => false,
+            'blueprint'               => $sourceBlueprint,
+            'defaultGovernanceSchema' => AppProcurementBlueprintService::getDefaultGovernanceFormSchema(),
+            'serviceCenters'          => $serviceCenters,
+            'roles'                   => $roles,
+            'users'                   => $users,
+            'positions'               => $positions,
+            'documentCategories'      => ProcurementDocumentCategory::cases(),
+            'ciTypes'                 => \App\Enums\CiType::cases(),
+            'slaProfiles'             => $this->slaRepository->findAllProfiles(),
         ]);
     }
 
@@ -123,7 +124,7 @@ final readonly class AppProcurementBlueprintController
                 $request->userAgent()
             );
 
-            Session::flash('success', "Blueprint wurde als „{$cloned->name}“ ({$cloned->slug}) geklont. Sie können den neuen Prozess nun anpassen.");
+            Session::flash('success', "Blueprint wurde als „{$cloned->name}“ ({$cloned->slug}) geklont. Du kannst den neuen Prozess nun anpassen.");
             Response::redirect('/admin/app-procurement/blueprints/' . $cloned->id . '/edit');
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
@@ -144,16 +145,17 @@ final readonly class AppProcurementBlueprintController
             $positions      = $this->irmRepository->findAllPositions(true);
 
             View::render('admin/procurement_blueprints/form', [
-                'pageTitle'          => 'Blueprint bearbeiten: ' . $blueprint->name . ' – ServiceAnker',
-                'isEdit'             => true,
-                'blueprint'          => $blueprint,
-                'serviceCenters'     => $serviceCenters,
-                'roles'              => $roles,
-                'users'              => $users,
-                'positions'          => $positions,
-                'documentCategories' => ProcurementDocumentCategory::cases(),
-                'ciTypes'            => \App\Enums\CiType::cases(),
-                'slaProfiles'        => $this->slaRepository->findAllProfiles(),
+                'pageTitle'               => 'Blueprint bearbeiten: ' . $blueprint->name . ' – ServiceAnker',
+                'isEdit'                  => true,
+                'blueprint'               => $blueprint,
+                'defaultGovernanceSchema' => AppProcurementBlueprintService::getDefaultGovernanceFormSchema(),
+                'serviceCenters'          => $serviceCenters,
+                'roles'                   => $roles,
+                'users'                   => $users,
+                'positions'               => $positions,
+                'documentCategories'      => ProcurementDocumentCategory::cases(),
+                'ciTypes'                 => \App\Enums\CiType::cases(),
+                'slaProfiles'             => $this->slaRepository->findAllProfiles(),
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());

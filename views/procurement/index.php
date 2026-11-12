@@ -9,96 +9,77 @@
  * @var bool $canViewAll
  * @var bool $canManageBlueprints
  */
-
-$countInReview = 0;
-$countApproved = 0;
-$countTransitioned = 0;
-$totalAnnualBudget = 0.0;
-
-foreach ($requests as $r) {
-    if ($r->status === \App\Enums\ProcurementStatus::IN_REVIEW || $r->status === \App\Enums\ProcurementStatus::SUBMITTED) {
-        $countInReview++;
-    } elseif ($r->status === \App\Enums\ProcurementStatus::APPROVED || $r->status === \App\Enums\ProcurementStatus::APPROVED_WITH_CONDITIONS) {
-        $countApproved++;
-    } elseif ($r->status === \App\Enums\ProcurementStatus::COMPLETED) {
-        $countTransitioned++;
-    }
-    if ($r->estimatedAnnualCost !== null) {
-        $totalAnnualBudget += $r->estimatedAnnualCost;
-    }
-}
 ?>
 
 <!-- Filter, Schnellansichten & Aktionen -->
-<div class="card mb-4" style="padding: 0.85rem 1.25rem;">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-        <!-- Bereich 1 (Links): Filter & Suche -->
-        <form method="get" action="/app-procurement" style="display: flex; align-items: center; gap: 0.5rem; margin: 0; flex-wrap: nowrap; flex-shrink: 0;">
-            <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="proc-toolbar" style="margin-bottom: 0;">
+            <!-- Bereich 1 (Links): Filter & Suche -->
+            <form method="get" action="/app-procurement" class="proc-toolbar-actions">
+                <input type="hidden" name="tab" value="<?= e($activeTab) ?>">
 
-            <select id="f_status" name="status" class="form-control form-control-sm" onchange="this.form.submit()" style="height: 34px; width: 160px; flex-shrink: 0; margin: 0;">
-                <option value="">– Alle Status –</option>
-                <?php foreach ($statuses as $st): ?>
-                    <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
-                        <?= e($st->label()) ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
+                <select id="f_status" name="status" class="form-control form-control-sm" data-auto-submit="true" aria-label="Status filtern">
+                    <option value="">– Alle Status –</option>
+                    <?php foreach ($statuses as $st): ?>
+                        <option value="<?= e($st->value) ?>" <?= $selectedStatus === $st->value ? 'selected' : '' ?>>
+                            <?= e($st->label()) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
 
-            <input type="text" id="f_q" name="q" class="form-control form-control-sm"
-                   placeholder="z. B. APP-2026, Office, ..."
-                   value="<?= e($searchQuery) ?>"
-                   style="height: 34px; width: 200px; flex-shrink: 0; margin: 0;">
+                <input type="text" id="f_q" name="q" class="form-control form-control-sm"
+                       placeholder="z. B. APP-2026, Office ..."
+                       aria-label="Beschaffungsverfahren durchsuchen"
+                       value="<?= e($searchQuery) ?>">
 
-            <button type="submit" class="btn btn-secondary btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap; flex-shrink: 0;">
-                Filtern
-            </button>
-            <?php if ($selectedStatus !== '' || $searchQuery !== '' || $activeTab !== 'all'): ?>
-                <a href="/app-procurement?tab=<?= e($activeTab) ?>" class="btn btn-outline btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.75rem; margin: 0; white-space: nowrap; flex-shrink: 0;" title="Filter zurücksetzen">Zurücksetzen</a>
-            <?php endif; ?>
-        </form>
-
-        <!-- Bereich 2 (Mittig): Schnellansichten / Tabs -->
-        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: nowrap; justify-content: center;">
-            <a href="/app-procurement?tab=all<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
-               class="btn btn-sm <?= ($activeTab === 'all' || $activeTab === '') ? 'btn-primary' : 'btn-outline' ?>"
-               style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;">
-                Alle Verfahren
-            </a>
-
-            <a href="/app-procurement?tab=pending<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
-               class="btn btn-sm <?= $activeTab === 'pending' ? 'btn-primary' : 'btn-outline' ?>"
-               style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;">
-                ⚡ Meine offenen Prüfungen
-                <?php if (!empty($pendingCount)): ?>
-                    <span class="badge badge-warning" style="font-size: 0.75rem; margin-left: 0.35rem; padding: 0.15rem 0.45rem; line-height: 1;"><?= e((string) $pendingCount) ?></span>
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    <?= svg_icon('filter') ?> Filtern
+                </button>
+                <?php if ($selectedStatus !== '' || $searchQuery !== '' || ($activeTab !== 'all' && $activeTab !== '')): ?>
+                    <a href="/app-procurement" class="btn btn-outline btn-sm" title="Filter zurücksetzen">Zurücksetzen</a>
                 <?php endif; ?>
-            </a>
+            </form>
 
-            <a href="/app-procurement?tab=mine<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
-               class="btn btn-sm <?= $activeTab === 'mine' ? 'btn-primary' : 'btn-outline' ?>"
-               style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;">
-                Nur meine Anträge
-            </a>
-        </div>
+            <!-- Bereich 2 (Mittig): Schnellansichten / Tabs -->
+            <nav class="proc-tabs" aria-label="Schnellansichten">
+                <a href="/app-procurement?tab=all<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+                   class="proc-tab-link <?= ($activeTab === 'all' || $activeTab === '') ? 'is-active' : '' ?>">
+                    Alle Verfahren
+                </a>
 
-        <!-- Bereich 3 (Rechts): Reporting, Konfiguration & Neuer Antrag -->
-        <div style="display: flex; align-items: center; gap: 0.5rem; justify-content: flex-end; flex-wrap: nowrap; flex-shrink: 0;">
-            <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-                <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.85rem; margin: 0; white-space: nowrap;" title="SLA- &amp; Prozess-Reporting">
-                    <?= svg_icon('pie-chart', ['style' => 'width:15px;height:15px;vertical-align:-2px;margin-right:4px;']) ?> SLA- &amp; Prozess-Reporting
+                <a href="/app-procurement?tab=pending<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+                   class="proc-tab-link <?= $activeTab === 'pending' ? 'is-active' : '' ?>">
+                    <?= svg_icon('zap') ?> Meine offenen Prüfungen
+                    <?php if (!empty($pendingCount)): ?>
+                        <span class="badge badge-warning"><?= e((string) $pendingCount) ?></span>
+                    <?php endif; ?>
                 </a>
-            <?php endif; ?>
-            <?php if ($canManageBlueprints): ?>
-                <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" style="height: 34px; width: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; margin: 0;" title="Prozess-Blueprints verwalten">
-                    <?= svg_icon('sliders', ['style' => 'width:15px;height:15px;']) ?>
+
+                <a href="/app-procurement?tab=mine<?= $selectedStatus !== '' ? '&status=' . urlencode($selectedStatus) : '' ?><?= $searchQuery !== '' ? '&q=' . urlencode($searchQuery) : '' ?>"
+                   class="proc-tab-link <?= $activeTab === 'mine' ? 'is-active' : '' ?>">
+                    Nur meine Anträge
                 </a>
-            <?php endif; ?>
-            <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
-                <a href="/app-procurement/create" class="btn btn-primary btn-sm" style="height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0.95rem; margin: 0; white-space: nowrap;">
-                    <?= svg_icon('plus', ['style' => 'width:15px;height:15px;vertical-align:-2px;margin-right:4px;']) ?> Neue Anwendung beantragen
-                </a>
-            <?php endif; ?>
+            </nav>
+
+            <!-- Bereich 3 (Rechts): Auswertung, Vorlagen & Neuer Antrag -->
+            <div class="proc-toolbar-actions">
+                <?php if (\App\Core\Session::hasPermission('procurement.reporting') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+                    <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="Frist- &amp; Prozessauswertung">
+                        <?= svg_icon('pie-chart') ?> Auswertung
+                    </a>
+                <?php endif; ?>
+                <?php if ($canManageBlueprints): ?>
+                    <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm" title="Prozessvorlagen verwalten" aria-label="Prozessvorlagen verwalten">
+                        <?= svg_icon('sliders') ?>
+                    </a>
+                <?php endif; ?>
+                <?php if (\App\Core\Session::hasPermission('procurement.create') || \App\Core\Session::get('role_slug') === 'admin'): ?>
+                    <a href="/app-procurement/create" class="btn btn-primary btn-sm">
+                        <?= svg_icon('plus') ?> Neue Anwendung beantragen
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -112,72 +93,79 @@ foreach ($requests as $r) {
                     <th>Vorgangs-Nr.</th>
                     <th>Anwendung</th>
                     <th>Antragsteller</th>
-                    <th>SLA-Einhaltung</th>
+                    <th>Bearbeitungsfrist</th>
                     <th>Status</th>
-                    <th class="text-right">Dossier &amp; PDF</th>
+                    <th class="text-right">Aktionen</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if ($requests === []): ?>
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
-                            Keine Beschaffungsverfahren gefunden. Starten Sie ein neues Onboarding-Verfahren über „Neue Anwendung beantragen“.
+                        <td colspan="6" class="text-center text-muted">
+                            Keine Beschaffungsverfahren gefunden. Starte ein neues Verfahren über „Neue Anwendung beantragen“.
                         </td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($requests as $req): ?>
                         <tr>
                             <td>
-                                <a href="/app-procurement/<?= e((string) $req->id) ?>" class="font-weight-bold">
+                                <a href="/app-procurement/<?= e((string) $req->id) ?>">
                                     <code><?= e($req->requestNumber) ?></code>
                                 </a>
                             </td>
                             <td>
-                                <a href="/app-procurement/<?= e((string) $req->id) ?>" class="font-weight-bold">
-                                    <?= e($req->applicationName) ?>
+                                <a href="/app-procurement/<?= e((string) $req->id) ?>" class="ticket-title-link">
+                                    <strong><?= e($req->applicationName) ?></strong>
                                     <?php if ($req->targetVersion): ?>
                                         <span class="text-muted small">(<?= e($req->targetVersion) ?>)</span>
                                     <?php endif; ?>
                                 </a>
                             </td>
-                                                        <td>
-                                <?= e($req->requesterName ?? ('User #' . $req->requesterUserId)) ?>
+                            <td>
+                                <?= e($req->requesterName ?? ('Benutzer #' . $req->requesterUserId)) ?>
                                 <?php if ($req->serviceCenterName): ?>
                                     <div class="text-muted small"><?= e($req->serviceCenterName) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
-                                    <span class="badge badge-light text-muted">Keine Frist</span>
+                                    <span class="badge badge-neutral">Keine Frist</span>
                                     <div class="text-muted small">Entwurf</div>
                                 <?php elseif ($req->isSlaPaused() || $req->status === \App\Enums\ProcurementStatus::CLARIFICATION_NEEDED): ?>
-                                    <span class="badge badge-warning">Pausiert</span>
+                                    <span class="badge badge-warning">Frist pausiert</span>
                                     <div class="text-muted small">Rückfrage offen</div>
                                 <?php elseif ($req->status === \App\Enums\ProcurementStatus::COMPLETED): ?>
                                     <?php
                                     $isBreached = $req->getSlaStatus() === \App\Enums\ProcurementSlaStatus::BREACHED;
                                     $netDays = (int) ceil($req->calculateNetBusinessMinutes() / 1440);
-                                    $pct = $req->getSlaConsumedPercentage();
+                                    $pct = (int) round($req->getSlaConsumedPercentage());
                                     ?>
                                     <span class="badge <?= $isBreached ? 'badge-danger' : 'badge-success' ?>">
-                                        <?= $isBreached ? 'Frist überschritten' : 'Eingehalten' ?>
+                                        <?= $isBreached ? 'Frist überschritten' : 'Frist eingehalten' ?>
                                     </span>
-                                    <div class="text-muted small"><?= $pct ?>% verbraucht (<?= $netDays ?> d)</div>
+                                    <div class="text-muted small"><?= e((string) $pct) ?> % ausgeschöpft (<?= e((string) $netDays) ?> Tage)</div>
                                 <?php elseif ($req->status === \App\Enums\ProcurementStatus::REJECTED || $req->status === \App\Enums\ProcurementStatus::CANCELLED): ?>
-                                    <span class="badge badge-secondary">Beendet</span>
+                                    <span class="badge badge-neutral">Beendet</span>
                                 <?php else: ?>
                                     <?php
                                     $slaStat = $req->getSlaStatus();
                                     $netDays = (int) ceil($req->calculateNetBusinessMinutes() / 1440);
                                     $targetDays = (int) ceil($req->getSlaTargetMinutes() / 1440);
+                                    $pct = min(100, max(0, (int) round($req->getSlaConsumedPercentage())));
+                                    $barMod = $slaStat === \App\Enums\ProcurementSlaStatus::BREACHED
+                                        ? 'proc-progress-fill-danger'
+                                        : ($slaStat === \App\Enums\ProcurementSlaStatus::WARNING ? 'proc-progress-fill-warning' : 'proc-progress-fill-success');
                                     ?>
                                     <span class="badge <?= e($slaStat->badgeClass()) ?>">
                                         <?= e($slaStat->label()) ?>
                                     </span>
+                                    <div class="proc-progress-track mt-1" aria-hidden="true">
+                                        <div class="proc-progress-fill <?= e($barMod) ?>" style="width: <?= e((string) $pct) ?>%;"></div>
+                                    </div>
                                     <?php if ($slaStat === \App\Enums\ProcurementSlaStatus::BREACHED): ?>
-                                        <div class="text-muted small text-danger font-weight-bold">+<?= max(1, $netDays - $targetDays) ?> d Verzug</div>
+                                        <div class="small text-danger">+<?= e((string) max(1, $netDays - $targetDays)) ?> Tage Verzug</div>
                                     <?php else: ?>
-                                        <div class="text-muted small">Tag <?= max(1, $netDays) ?> / <?= $targetDays ?></div>
+                                        <div class="text-muted small">Tag <?= e((string) max(1, $netDays)) ?> von <?= e((string) $targetDays) ?></div>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>
@@ -186,16 +174,16 @@ foreach ($requests as $r) {
                                     <?= e($req->status->label()) ?>
                                 </span>
                             </td>
-                            <td class="text-right" style="white-space:nowrap;">
+                            <td class="text-right" style="white-space: nowrap;">
                                 <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
-                                    <a href="/app-procurement/<?= e((string) $req->id) ?>/edit" class="btn btn-primary btn-sm" title="Entwurf bearbeiten & einreichen">
-                                        ✏️ Bearbeiten
+                                    <a href="/app-procurement/<?= e((string) $req->id) ?>/edit" class="btn btn-outline btn-sm" title="Entwurf weiterbearbeiten">
+                                        <?= svg_icon('edit') ?> Bearbeiten
                                     </a>
                                 <?php endif; ?>
                                 <a href="/app-procurement/<?= e((string) $req->id) ?>" class="btn btn-outline btn-sm">
-                                    Dossier öffnen
+                                    Öffnen
                                 </a>
-                                <a href="/app-procurement/<?= e((string) $req->id) ?>/pdf" class="btn btn-outline btn-sm" title="Vollständiges Beschaffungs-PDF herunterladen">
+                                <a href="/app-procurement/<?= e((string) $req->id) ?>/pdf" class="btn btn-outline btn-sm" title="Beschaffungs-PDF herunterladen">
                                     <?= svg_icon('file-text') ?> PDF
                                 </a>
                             </td>

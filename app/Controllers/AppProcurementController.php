@@ -186,10 +186,15 @@ final readonly class AppProcurementController
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
         $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($activeBlueprint?->defaultServiceCenterId);
 
+        $governanceSchema = ($activeBlueprint !== null && $activeBlueprint->governanceFormSchema !== [])
+            ? $activeBlueprint->governanceFormSchema
+            : AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+
         View::render('procurement/create', [
             'pageTitle'          => 'Neue Beschaffung starten – ServiceAnker',
             'blueprints'         => $blueprints,
             'activeBlueprint'    => $activeBlueprint,
+            'governanceSchema'   => $governanceSchema,
             'deploymentModels'   => ApplicationDeploymentModel::cases(),
             'ciTypes'            => \App\Enums\CiType::cases(),
             'documentCategories' => ProcurementDocumentCategory::cases(),
@@ -261,16 +266,16 @@ final readonly class AppProcurementController
 
             if ($submitImmediately) {
                 if ($isBoRequired && $rawBo === '') {
-                    throw new ValidationException('Bitte wählen Sie einen Verantwortlichen für die Anwendungsverantwortung (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle eine Person, Stelle oder Rolle für die Anwendungsverantwortung aus.', ['business_owner' => 'Pflichtfeld']);
                 }
                 if ($isFaRequired && $rawFa === '') {
-                    throw new ValidationException('Bitte wählen Sie eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
                 }
                 if ($isToRequired && $rawTo === '') {
-                    throw new ValidationException('Bitte wählen Sie eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
                 }
                 if ($scId <= 0) {
-                    throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
                 }
                 if (!$blueprint->isServiceCenterAllowed($scId)) {
                     throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
@@ -287,12 +292,12 @@ final readonly class AppProcurementController
                                 'estimated_annual_cost'   => $annualStr !== '' ? $annualStr : null,
                             };
                             if ($stdVal === null || trim((string) $stdVal) === '') {
-                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
+                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
                             }
                         } else {
                             $cVal = $request->input('intake_' . $gKey, null);
                             if ($cVal === null || trim((string) $cVal) === '') {
-                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
                             }
                         }
                     }
@@ -424,12 +429,17 @@ final readonly class AppProcurementController
                 } catch (\Throwable) {}
             }
 
+            $governanceSchema = $blueprint->governanceFormSchema !== []
+                ? $blueprint->governanceFormSchema
+                : AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+
             View::render('procurement/edit', [
                 'pageTitle'          => 'Entwurf bearbeiten: ' . $proc->requestNumber . ' – ServiceAnker',
                 'procurement'        => $proc,
                 'predecessorProc'    => $predecessorProc,
                 'rejectionDetails'   => $rejectionDetails,
                 'activeBlueprint'    => $blueprint,
+                'governanceSchema'   => $governanceSchema,
                 'blueprints'         => $blueprints,
                 'deploymentModels'   => ApplicationDeploymentModel::cases(),
                 'ciTypes'            => \App\Enums\CiType::cases(),
@@ -505,16 +515,16 @@ final readonly class AppProcurementController
 
             if ($submitImmediately) {
                 if ($isBoRequired && $rawBo === '') {
-                    throw new ValidationException('Bitte wählen Sie einen Verantwortlichen für die Anwendungsverantwortung (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle eine Person, Stelle oder Rolle für die Anwendungsverantwortung aus.', ['business_owner' => 'Pflichtfeld']);
                 }
                 if ($isFaRequired && $rawFa === '') {
-                    throw new ValidationException('Bitte wählen Sie eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
                 }
                 if ($isToRequired && $rawTo === '') {
-                    throw new ValidationException('Bitte wählen Sie eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
                 }
                 if ($scId <= 0) {
-                    throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                    throw new ValidationException('Bitte wähle das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
                 }
                 if (!$blueprint->isServiceCenterAllowed($scId)) {
                     throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
@@ -531,12 +541,12 @@ final readonly class AppProcurementController
                                 'estimated_annual_cost'   => $annualStr !== '' ? $annualStr : null,
                             };
                             if ($stdVal === null || trim((string) $stdVal) === '') {
-                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
+                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', [$gKey => 'Pflichtfeld']);
                             }
                         } else {
                             $cVal = $request->input('intake_' . $gKey, null);
                             if ($cVal === null || trim((string) $cVal) === '') {
-                                throw new ValidationException('Bitte füllen Sie das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
+                                throw new ValidationException('Bitte fülle das Pflichtfeld „' . ($gf['label'] ?? $gKey) . '“ aus.', ['intake_' . $gKey => 'Pflichtfeld']);
                             }
                         }
                     }
@@ -703,6 +713,16 @@ final readonly class AppProcurementController
                 $testCasesByGate[$tc->gateInstanceId][] = $tc;
             }
 
+            $testGateMap = [];
+            $testSummariesByGate = [];
+            foreach ($gates as $g) {
+                $isTest = $this->testService->isTestGate($g->gateKey, $g->id);
+                $testGateMap[$g->id] = $isTest;
+                if ($isTest) {
+                    $testSummariesByGate[$g->id] = $this->testService->getTestSummary($g->id);
+                }
+            }
+
             $predecessorProc = null;
             $rejectionDetails = null;
             if ($proc->replacesProcurementId !== null) {
@@ -738,8 +758,11 @@ final readonly class AppProcurementController
                 'votes'              => $votes,
                 'clarifications'     => $clarifications,
                 'testCasesByGate'    => $testCasesByGate,
+                'testGateMap'        => $testGateMap,
+                'testSummariesByGate'=> $testSummariesByGate,
                 'testService'        => $this->testService,
                 'documentCategories' => ProcurementDocumentCategory::cases(),
+                'ciTypes'            => \App\Enums\CiType::cases(),
                 'serviceCenters'     => $serviceCenters,
                 'positions'          => $positions,
                 'roles'              => $roles,
@@ -781,7 +804,7 @@ final readonly class AppProcurementController
                 || Session::hasPermission('procurement.manage');
 
             if (!$canSubmit) {
-                throw new ValidationException('Sie sind nicht berechtigt, diesen Entwurf einzureichen.');
+                throw new ValidationException('Du bist nicht berechtigt, diesen Entwurf einzureichen.');
             }
 
             $submitted = $this->procurementService->submitDraft(
@@ -816,7 +839,7 @@ final readonly class AppProcurementController
             );
 
             if (!$canRestart) {
-                throw new ValidationException('Sie sind nicht berechtigt, aus diesem Vorgang einen neuen Entwurf zu erstellen.');
+                throw new ValidationException('Du bist nicht berechtigt, aus diesem Vorgang einen neuen Entwurf zu erstellen.');
             }
 
             $dto = new RestartProcurementFromRejectedDto(
@@ -830,7 +853,7 @@ final readonly class AppProcurementController
                 $request->userAgent()
             );
 
-            Session::flash('success', "Neuer Entwurf {$created->requestNumber} auf Basis des abgelehnten Vorgangs {$proc->requestNumber} wurde angelegt. Bitte prüfen und passen Sie Ihre Angaben an.");
+            Session::flash('success', "Neuer Entwurf {$created->requestNumber} auf Basis des abgelehnten Vorgangs {$proc->requestNumber} wurde angelegt. Bitte prüfe und passe deine Angaben an.");
             Response::redirect('/app-procurement/' . $created->id . '/edit');
             return;
         } catch (ValidationException | NotFoundException $e) {
@@ -863,7 +886,7 @@ final readonly class AppProcurementController
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc = $this->procurementService->getRequestById($procId);
             if (!$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug)) {
-                throw new ValidationException('Sie sind nicht berechtigt, dieses Prüf-Gate zu entscheiden.');
+                throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate zu entscheiden.');
             }
 
             $formData = [];
@@ -938,7 +961,7 @@ final readonly class AppProcurementController
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc     = $this->procurementService->getRequestById($procId);
             if (!$this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug)) {
-                throw new ValidationException('Sie sind nicht berechtigt, für dieses Prüf-Gate abzustimmen.');
+                throw new ValidationException('Du bist nicht berechtigt, für dieses Prüf-Gate abzustimmen.');
             }
 
             $voteRaw  = (string) $request->input('vote', 'approved');
@@ -966,7 +989,7 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->submitGateVote($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Ihre Stimme zum Prüf-Gate wurde erfolgreich verbucht.');
+            Session::flash('success', 'Deine Stimme zum Prüf-Gate wurde erfolgreich verbucht.');
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
@@ -991,7 +1014,7 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->requestClarification($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Rückfrage wurde gestellt und an den Antragsteller übermittelt (Netto-SLA pausiert).');
+            Session::flash('success', 'Rückfrage wurde gestellt und an den Antragsteller übermittelt (Bearbeitungsfrist pausiert).');
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
@@ -1014,7 +1037,7 @@ final readonly class AppProcurementController
             );
 
             $this->procurementService->answerClarification($dto, $request->ip(), $request->userAgent());
-            Session::flash('success', 'Antwort auf die Rückfrage wurde gespeichert (Netto-SLA wieder aktiv).');
+            Session::flash('success', 'Antwort auf die Rückfrage wurde gespeichert (Bearbeitungsfrist wieder aktiv).');
         } catch (ValidationException | NotFoundException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
@@ -1077,7 +1100,7 @@ final readonly class AppProcurementController
             $isAssigned = $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug);
 
             if (!$canAssignAny && !$isAssigned) {
-                throw new ValidationException('Sie sind nicht berechtigt, dieses Prüf-Gate zuzuweisen oder zu delegieren.');
+                throw new ValidationException('Du bist nicht berechtigt, dieses Prüf-Gate zuzuweisen oder zu delegieren.');
             }
 
             $assigneeType  = trim((string) $request->input('assignee_type', ''));
@@ -1181,7 +1204,7 @@ final readonly class AppProcurementController
             $procId = (int) $id;
             $file   = $request->file('document');
             if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || empty($file['tmp_name'])) {
-                throw new ValidationException('Bitte wählen Sie eine gültige Datei zum Hochladen aus.');
+                throw new ValidationException('Bitte wähle eine gültige Datei zum Hochladen aus.');
             }
 
             $catStr = (string) $request->input('document_category', 'general');

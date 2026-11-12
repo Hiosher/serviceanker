@@ -37,7 +37,7 @@ enum ProcurementGateStatus: string
             self::CLARIFICATION_REQUESTED  => 'badge-warning',
             self::APPROVED                 => 'badge-success',
             self::APPROVED_WITH_CONDITIONS => 'badge-warning',
-            self::REJECTED                 => 'badge-error',
+            self::REJECTED                 => 'badge-danger',
             self::SKIPPED_BY_CONDITION     => 'badge-neutral',
         };
     }

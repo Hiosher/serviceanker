@@ -3,21 +3,13 @@
  * @var list<\App\Models\AppProcurementBlueprint> $blueprints
  */
 ?>
-<div class="mb-4 flex-between">
-    <div>
-        <h1 class="h2 mb-1">Prozess-Blueprints (Anwendungsbeschaffung)</h1>
-        <p class="text-muted mb-0">
-            Konfigurieren Sie mehrstufige Onboarding- und Prüfprozesse (Stages, parallele/sequenzielle Fach-Gates, dynamische Checklisten, KI-Dokumentenzuordnungen und PDF-Dossier-Einstellungen) flexibel über die Oberfläche.
-        </p>
-    </div>
-    <div class="d-flex gap-2">
-        <a href="/app-procurement" class="btn btn-outline btn-sm">
-            <?= svg_icon('layers') ?> Zu den Beschaffungsverfahren
-        </a>
-        <a href="/admin/app-procurement/blueprints/create" class="btn btn-primary btn-sm">
-            <?= svg_icon('plus') ?> Neuer Prozess-Blueprint
-        </a>
-    </div>
+<div class="proc-toolbar">
+    <a href="/app-procurement" class="btn btn-outline btn-sm">
+        <?= svg_icon('arrow-left') ?> Zu den Beschaffungsverfahren
+    </a>
+    <a href="/admin/app-procurement/blueprints/create" class="btn btn-primary btn-sm">
+        <?= svg_icon('plus') ?> Neue Prozessvorlage
+    </a>
 </div>
 
 <div class="card">
@@ -25,11 +17,11 @@
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Blueprint &amp; Beschreibung</th>
-                    <th>Slug</th>
-                    <th>Intake-Felder</th>
-                    <th>Phasen (Stages)</th>
-                    <th>Prüf-Gates</th>
+                    <th>Prozessvorlage</th>
+                    <th>Kennung</th>
+                    <th class="text-right">Fachfragen</th>
+                    <th class="text-right">Phasen</th>
+                    <th class="text-right">Prüfschritte</th>
                     <th>Status</th>
                     <th class="text-right">Aktionen</th>
                 </tr>
@@ -37,8 +29,8 @@
             <tbody>
                 <?php if ($blueprints === []): ?>
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
-                            Noch keine Prozess-Blueprints vorhanden. Erstellen Sie einen neuen Blueprint für Ihre Anwendungsbeschaffung.
+                        <td colspan="7" class="text-center text-muted">
+                            Noch keine Prozessvorlagen vorhanden. Erstelle eine neue Vorlage über „Neue Prozessvorlage“.
                         </td>
                     </tr>
                 <?php else: ?>
@@ -57,46 +49,44 @@
                         ?>
                         <tr>
                             <td>
-                                <div class="font-weight-bold">
+                                <div style="display: flex; align-items: center; gap: 0.45rem;">
                                     <?= svg_icon($bp->icon ?: 'layers') ?>
-                                    <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit">
-                                        <?= e($bp->name) ?>
+                                    <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit" class="ticket-title-link">
+                                        <strong><?= e($bp->name) ?></strong>
                                     </a>
                                 </div>
                                 <?php if ($bp->description): ?>
                                     <div class="text-muted small mt-1"><?= e($bp->description) ?></div>
                                 <?php endif; ?>
                                 <?php if ($gateNames !== []): ?>
-                                    <div class="mt-1" style="display:flex;gap:0.25rem;flex-wrap:wrap;">
+                                    <div class="proc-toolbar-actions mt-1">
                                         <?php foreach ($gateNames as $gName): ?>
-                                            <span class="badge badge-secondary" style="font-size:0.72rem;"><?= e($gName) ?></span>
+                                            <span class="badge badge-neutral"><?= e($gName) ?></span>
                                         <?php endforeach; ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
                             <td><code><?= e($bp->slug) ?></code></td>
-                            <td><?= e((string) count($bp->intakeFormSchema)) ?> Felder</td>
-                            <td><?= e((string) $stageCount) ?> Phasen</td>
-                            <td><?= e((string) $gateCount) ?> Prüf-Gates</td>
+                            <td class="text-right"><?= e((string) count($bp->intakeFormSchema)) ?></td>
+                            <td class="text-right"><?= e((string) $stageCount) ?></td>
+                            <td class="text-right"><?= e((string) $gateCount) ?></td>
                             <td>
                                 <?php if ($bp->isActive): ?>
                                     <span class="badge badge-success">Aktiv</span>
                                 <?php else: ?>
-                                    <span class="badge badge-secondary">Inaktiv</span>
+                                    <span class="badge badge-neutral">Inaktiv</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-right">
-                                <div class="d-flex gap-1" style="justify-content:flex-end;">
-                                    <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/clone" style="display:inline;margin:0;">
-                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-outline btn-sm" title="Diesen Blueprint inklusive aller Phasen, Gates und Checklisten in einen neuen Blueprint klonen">
-                                            <?= svg_icon('copy') ?> Klonen
-                                        </button>
-                                    </form>
-                                    <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit" class="btn btn-outline btn-sm">
-                                        <?= svg_icon('edit') ?> Prozess-Designer öffnen
-                                    </a>
-                                </div>
+                            <td class="text-right" style="white-space: nowrap;">
+                                <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/clone" style="display: inline; margin: 0;">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <button type="submit" class="btn btn-outline btn-sm" title="Diese Prozessvorlage inklusive aller Phasen und Prüfschritte klonen">
+                                        <?= svg_icon('copy') ?> Klonen
+                                    </button>
+                                </form>
+                                <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit" class="btn btn-outline btn-sm">
+                                    <?= svg_icon('edit') ?> Bearbeiten
+                                </a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -105,4 +95,3 @@
         </table>
     </div>
 </div>
-

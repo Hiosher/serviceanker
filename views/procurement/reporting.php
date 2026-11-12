@@ -7,84 +7,78 @@
  */
 
 $exportQuery = http_build_query([
-    'date_from'          => $filter->dateFrom?->format('Y-m-d') ?? '',
-    'date_to'            => $filter->dateTo?->format('Y-m-d') ?? '',
-    'service_center_id'  => $filter->serviceCenterId ?? '',
-    'blueprint_id'       => $filter->blueprintId ?? '',
-    'status'             => $filter->status ?? '',
+    'date_from'         => $filter->dateFrom?->format('Y-m-d') ?? '',
+    'date_to'           => $filter->dateTo?->format('Y-m-d') ?? '',
+    'service_center_id' => $filter->serviceCenterId ?? '',
+    'blueprint_id'      => $filter->blueprintId ?? '',
+    'status'            => $filter->status ?? '',
 ]);
 ?>
-<div class="mb-4 flex-between">
-    <div class="d-flex gap-2">
-        <a href="/app-procurement" class="btn btn-outline btn-sm">
-            <?= svg_icon('arrow-left') ?> Zurück zu Vorgängen
-        </a>
-        <a href="/app-procurement/reporting/export?<?= e($exportQuery) ?>" class="btn btn-primary btn-sm">
-            <?= svg_icon('download') ?> CSV-Export herunterladen
-        </a>
-    </div>
+<div class="proc-toolbar">
+    <a href="/app-procurement" class="btn btn-outline btn-sm">
+        <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
+    </a>
+    <a href="/app-procurement/reporting/export?<?= e($exportQuery) ?>" class="btn btn-outline btn-sm">
+        <?= svg_icon('download') ?> CSV-Export herunterladen
+    </a>
 </div>
 
-<!-- Filter-Bar -->
-<div class="card mb-4" style="padding: 0.85rem 1.25rem;">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-        <form method="GET" action="/app-procurement/reporting" style="display: flex; align-items: center; gap: 0.5rem; margin: 0; flex-wrap: nowrap; flex-shrink: 0;">
+<!-- Filterleiste -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" action="/app-procurement/reporting" class="proc-toolbar-actions">
+            <label for="rep_date_from" class="small text-muted" style="margin: 0;">Von</label>
+            <input type="date" id="rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>" style="width: auto;">
 
-                <label class="form-label small text-muted mb-1">Von</label>
-                <input type="date" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
+            <label for="rep_date_to" class="small text-muted" style="margin: 0;">Bis</label>
+            <input type="date" id="rep_date_to" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>" style="width: auto;">
 
-                <label class="form-label small text-muted mb-1">Bis</label>
-                <input type="date" name="date_to" class="form-control form-control-sm" value="<?= e($filter->dateTo?->format('Y-m-d') ?? '') ?>">
+            <select name="blueprint_id" class="form-control form-control-sm" aria-label="Prozessvorlage filtern" style="width: auto;">
+                <option value="">– Alle Prozessvorlagen –</option>
+                <?php foreach ($blueprints as $bp): ?>
+                    <option value="<?= e((string) $bp->id) ?>" <?= $filter->blueprintId === $bp->id ? 'selected' : '' ?>>
+                        <?= e($bp->name) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
 
-                <label class="form-label small text-muted mb-1">Blueprint</label>
-                <select name="blueprint_id" class="form-control">
-                    <option value="">Alle Blueprints</option>
-                    <?php foreach ($blueprints as $bp): ?>
-                        <option value="<?= e((string) $bp->id) ?>" <?= $filter->blueprintId === $bp->id ? 'selected' : '' ?>>
-                            <?= e($bp->name) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+            <select name="service_center_id" class="form-control form-control-sm" aria-label="Service-Center filtern" style="width: auto;">
+                <option value="">– Alle Service-Center –</option>
+                <?php foreach ($serviceCenters as $sc): ?>
+                    <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
+                        <?= e($sc->name) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
 
-                <label class="form-label small text-muted mb-1">Service-Center</label>
-                <select name="service_center_id" class="form-control">
-                    <option value="">Alle Service-Center</option>
-                    <?php foreach ($serviceCenters as $sc): ?>
-                        <option value="<?= e((string) $sc->id) ?>" <?= $filter->serviceCenterId === $sc->id ? 'selected' : '' ?>>
-                            <?= e($sc->name) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-
-                <button type="submit" class="btn btn-primary btn-sm w-100">
-                    <?= svg_icon('filter') ?> Filtern
-                </button>
-                <a href="/app-procurement/reporting" class="btn btn-outline btn-sm">
-                    <?= svg_icon('rotate-ccw') ?>
-                </a>
-
+            <button type="submit" class="btn btn-primary btn-sm">
+                <?= svg_icon('filter') ?> Filtern
+            </button>
+            <a href="/app-procurement/reporting" class="btn btn-outline btn-sm" title="Filter zurücksetzen">
+                <?= svg_icon('rotate-ccw') ?> Zurücksetzen
+            </a>
         </form>
     </div>
 </div>
 
-<!-- KPI-Übersichtskarten -->
+<!-- Kennzahlen-Karten -->
 <div class="grid-stats mb-4">
     <div class="card stat-card">
         <div class="stat-label">Beschaffungsvorgänge gesamt</div>
         <div class="stat-value"><?= e((string) $summary->totalRequests) ?></div>
         <div class="text-muted small mt-1">
-            <span class="text-success font-semibold"><?= e((string) $summary->activeRequests) ?></span> aktiv &bull;
-            <span class="text-neutral font-semibold"><?= e((string) $summary->completedRequests) ?></span> abgeschlossen
+            <span class="text-success"><?= e((string) $summary->activeRequests) ?></span> aktiv ·
+            <span><?= e((string) $summary->completedRequests) ?></span> abgeschlossen
         </div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">SLA-Einhaltungsquote</div>
+        <div class="stat-label">Frist-Einhaltungsquote</div>
         <div class="stat-value <?= $summary->overallComplianceRate >= 85 ? 'text-success' : ($summary->overallComplianceRate >= 70 ? 'text-warning' : 'text-danger') ?>">
-            <?= e(number_format($summary->overallComplianceRate, 1, ',', '.')) ?>%
+            <?= e(number_format($summary->overallComplianceRate, 1, ',', '.')) ?> %
         </div>
         <div class="text-muted small mt-1">
             <?php if ($summary->breachedRequests > 0): ?>
-                <span class="text-danger font-semibold"><?= e((string) $summary->breachedRequests) ?></span> Vorgänge überzogen
+                <span class="text-danger"><?= e((string) $summary->breachedRequests) ?></span> Vorgänge überzogen
             <?php else: ?>
                 <span class="text-success">Alle Vorgänge im Zeitplan</span>
             <?php endif; ?>
@@ -92,58 +86,63 @@ $exportQuery = http_build_query([
     </div>
     <div class="card stat-card">
         <div class="stat-label">&Oslash; Netto-Bearbeitungszeit</div>
-        <div class="stat-value"><?= e(number_format($summary->avgCompletionWorkdays, 1, ',', '.')) ?> <span class="text-sm text-muted">Tage</span></div>
-        <div class="text-muted small mt-1">Reine Werktage innerhalb der Geschäftszeiten</div>
+        <div class="stat-value"><?= e(number_format($summary->avgCompletionWorkdays, 1, ',', '.')) ?> <span class="small text-muted">Tage</span></div>
+        <div class="text-muted small mt-1">Werktage innerhalb der Geschäftszeiten</div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">&Oslash; Wartezeit auf Antragsteller</div>
-        <div class="stat-value text-info"><?= e(number_format($summary->avgApplicantWaitWorkdays, 1, ',', '.')) ?> <span class="text-sm text-muted">Tage</span></div>
-        <div class="text-muted small mt-1">Rückfragen &amp; Zuarbeiten (SLA ruhte)</div>
+        <div class="stat-label">&Oslash; Wartezeit auf Zuarbeit</div>
+        <div class="stat-value text-primary"><?= e(number_format($summary->avgApplicantWaitWorkdays, 1, ',', '.')) ?> <span class="small text-muted">Tage</span></div>
+        <div class="text-muted small mt-1">Rückfragen &amp; Zuarbeiten (Frist pausiert)</div>
     </div>
 </div>
 
 <!-- Aktuell überfällige Beschaffungsanträge -->
-<div class="card p-0">
-    <div class="card-header p-3 border-bottom flex-between">
-        <h3 class="h4 mb-0 text-danger"><?= svg_icon('alert-triangle') ?> Aktuell überfällige Vorgänge</h3>
-        <span class="badge badge-error"><?= e((string) count($summary->recentOverdueRequests)) ?> Vorgänge</span>
+<div class="card mb-4">
+    <div class="card-header">
+        <h2 class="h5 mb-0 text-danger" style="display: flex; align-items: center; gap: 0.4rem;">
+            <?= svg_icon('alert-triangle') ?>
+            <span>Aktuell überfällige Vorgänge</span>
+        </h2>
+        <span class="badge badge-danger"><?= e((string) count($summary->recentOverdueRequests)) ?> Vorgänge</span>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover mb-0">
             <thead>
                 <tr>
-                    <th>Antrag</th>
+                    <th>Vorgang</th>
                     <th>Anwendung</th>
-                    <th>Blueprint</th>
+                    <th>Prozessvorlage</th>
                     <th>Service-Center</th>
                     <th>Fristablauf</th>
-                    <th>Wartezeit Antragsteller</th>
-                    <th>Aktion</th>
+                    <th class="text-right">Wartezeit Zuarbeit</th>
+                    <th class="text-right">Aktion</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($summary->recentOverdueRequests)): ?>
-                    <tr><td colspan="7" class="text-center text-muted p-4">Aktuell sind keine offenen Beschaffungsvorgänge im SLA-Verzug.</td></tr>
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">Aktuell befinden sich keine offenen Beschaffungsvorgänge im Fristverzug.</td>
+                    </tr>
                 <?php else: ?>
                     <?php foreach ($summary->recentOverdueRequests as $or): ?>
                         <tr>
                             <td>
-                                <a href="/app-procurement/<?= e((string) $or['id']) ?>" class="font-semibold">
-                                    <?= e($or['request_number']) ?>
+                                <a href="/app-procurement/<?= e((string) $or['id']) ?>">
+                                    <code><?= e((string) $or['request_number']) ?></code>
                                 </a>
-                                <div class="text-muted small"><?= e($or['title']) ?></div>
+                                <div class="text-muted small"><?= e((string) $or['title']) ?></div>
                             </td>
-                            <td><?= e($or['application_name']) ?></td>
-                            <td><span class="badge badge-outline"><?= e($or['blueprint_name'] ?? '–') ?></span></td>
-                            <td><?= e($or['service_center_name'] ?? '–') ?></td>
-                            <td class="text-danger font-semibold">
-                                <?= !empty($or['sla_due_at']) ? e((new \DateTimeImmutable($or['sla_due_at']))->format('d.m.Y H:i')) : '–' ?>
+                            <td><strong><?= e((string) $or['application_name']) ?></strong></td>
+                            <td><span class="badge badge-neutral"><?= e((string) ($or['blueprint_name'] ?? '–')) ?></span></td>
+                            <td><?= e((string) ($or['service_center_name'] ?? '–')) ?></td>
+                            <td class="text-danger text-mono">
+                                <?= !empty($or['sla_due_at']) ? e((new \DateTimeImmutable((string) $or['sla_due_at']))->format('d.m.Y H:i')) : '–' ?>
                             </td>
-                            <td>
-                                <?= e((string) round(((int) ($or['total_applicant_wait_minutes'] ?? 0)) / (8 * 60), 1)) ?> Tage
+                            <td class="text-right">
+                                <?= e(number_format(round(((int) ($or['total_applicant_wait_minutes'] ?? 0)) / (8 * 60), 1), 1, ',', '.')) ?> Tage
                             </td>
-                            <td>
-                                <a href="/app-procurement/<?= e((string) $or['id']) ?>" class="btn btn-outline btn-xs">
+                            <td class="text-right">
+                                <a href="/app-procurement/<?= e((string) $or['id']) ?>" class="btn btn-outline btn-sm">
                                     Öffnen <?= svg_icon('chevron-right') ?>
                                 </a>
                             </td>
@@ -155,35 +154,40 @@ $exportQuery = http_build_query([
     </div>
 </div>
 
-<div class="grid-2 gap-4 mb-4">
-    <!-- Blueprint Performance Tabelle -->
-    <div class="card p-0">
-        <div class="card-header p-3 border-bottom">
-            <h3 class="h4 mb-0"><?= svg_icon('layers') ?> SLA-Compliance nach Blueprint</h3>
+<div class="grid-two-col mb-4">
+    <!-- Frist-Einhaltung nach Prozessvorlage -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+                <?= svg_icon('layers') ?>
+                <span>Frist-Einhaltung nach Prozessvorlage</span>
+            </h2>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th>Blueprint</th>
-                        <th class="text-center">Gesamt</th>
-                        <th class="text-center">Eingehalten</th>
-                        <th class="text-center">Fristbruch</th>
-                        <th class="text-end">Quote</th>
+                        <th>Prozessvorlage</th>
+                        <th class="text-right">Gesamt</th>
+                        <th class="text-right">Eingehalten</th>
+                        <th class="text-right">Überschritten</th>
+                        <th class="text-right">Quote</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($summary->blueprintMetrics)): ?>
-                        <tr><td colspan="5" class="text-center text-muted p-4">Keine Daten für den gewählten Filterzeitraum.</td></tr>
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">Keine Daten für den gewählten Filterzeitraum.</td>
+                        </tr>
                     <?php else: ?>
                         <?php foreach ($summary->blueprintMetrics as $bm): ?>
                             <tr>
-                                <td class="font-semibold"><?= e($bm['blueprint_name']) ?></td>
-                                <td class="text-center"><?= e((string) $bm['total']) ?></td>
-                                <td class="text-center text-success"><?= e((string) $bm['compliant']) ?></td>
-                                <td class="text-center <?= $bm['breached'] > 0 ? 'text-danger font-semibold' : 'text-muted' ?>"><?= e((string) $bm['breached']) ?></td>
-                                <td class="text-end font-semibold <?= $bm['compliance_rate'] >= 85 ? 'text-success' : ($bm['compliance_rate'] >= 70 ? 'text-warning' : 'text-danger') ?>">
-                                    <?= e(number_format($bm['compliance_rate'], 1, ',', '.')) ?>%
+                                <td><strong><?= e((string) $bm['blueprint_name']) ?></strong></td>
+                                <td class="text-right"><?= e((string) $bm['total']) ?></td>
+                                <td class="text-right text-success"><?= e((string) $bm['compliant']) ?></td>
+                                <td class="text-right <?= $bm['breached'] > 0 ? 'text-danger' : 'text-muted' ?>"><?= e((string) $bm['breached']) ?></td>
+                                <td class="text-right <?= $bm['compliance_rate'] >= 85 ? 'text-success' : ($bm['compliance_rate'] >= 70 ? 'text-warning' : 'text-danger') ?>">
+                                    <strong><?= e(number_format((float) $bm['compliance_rate'], 1, ',', '.')) ?> %</strong>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -193,36 +197,41 @@ $exportQuery = http_build_query([
         </div>
     </div>
 
-    <!-- Bottleneck Heatmap Tabelle -->
-    <div class="card p-0">
-        <div class="card-header p-3 border-bottom">
-            <h3 class="h4 mb-0"><?= svg_icon('activity') ?> Prüfschritt-Engpässe (Bottlenecks)</h3>
+    <!-- Engpässe nach Prüfschritt -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+                <?= svg_icon('activity') ?>
+                <span>Engpässe nach Prüfschritt</span>
+            </h2>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th>Prüf-Gate</th>
-                        <th class="text-center">Prüfungen</th>
-                        <th class="text-center">Überfällig</th>
-                        <th class="text-end">&Oslash; Bearbeitung</th>
+                        <th>Prüfschritt</th>
+                        <th class="text-right">Prüfungen</th>
+                        <th class="text-right">Überfällig</th>
+                        <th class="text-right">&Oslash; Bearbeitung</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($summary->gateBottlenecks)): ?>
-                        <tr><td colspan="5" class="text-center text-muted p-4">Keine Gate-Daten vorhanden.</td></tr>
+                        <tr>
+                            <td colspan="4" class="text-center text-muted">Keine Prüfschritt-Daten vorhanden.</td>
+                        </tr>
                     <?php else: ?>
                         <?php foreach ($summary->gateBottlenecks as $gb): ?>
                             <tr>
-                                <td class="font-semibold"><?= e($gb['gate_title']) ?></td>
-                                <td class="text-center"><?= e((string) $gb['total_evaluations']) ?></td>
-                                <td class="text-center <?= $gb['overdue_count'] > 0 ? 'text-danger font-semibold' : 'text-muted' ?>">
+                                <td><strong><?= e((string) $gb['gate_title']) ?></strong></td>
+                                <td class="text-right"><?= e((string) $gb['total_evaluations']) ?></td>
+                                <td class="text-right <?= $gb['overdue_count'] > 0 ? 'text-danger' : 'text-muted' ?>">
                                     <?= e((string) $gb['overdue_count']) ?>
                                     <?php if ($gb['overdue_rate'] > 0): ?>
-                                        <span class="text-xs text-muted">(<?= e(number_format($gb['overdue_rate'], 0)) ?>%)</span>
+                                        <span class="small text-muted">(<?= e(number_format((float) $gb['overdue_rate'], 0)) ?> %)</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-end"><?= e(number_format($gb['avg_net_days'], 1, ',', '.')) ?> Tage</td>
+                                <td class="text-right"><?= e(number_format((float) $gb['avg_net_days'], 1, ',', '.')) ?> Tage</td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -231,5 +240,3 @@ $exportQuery = http_build_query([
         </div>
     </div>
 </div>
-
-

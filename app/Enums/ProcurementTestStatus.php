@@ -26,7 +26,7 @@ enum ProcurementTestStatus: string
             self::PENDING                => 'badge-neutral',
             self::PASSED                 => 'badge-success',
             self::PASSED_WITH_CONDITIONS => 'badge-warning',
-            self::FAILED                 => 'badge-error',
+            self::FAILED                 => 'badge-danger',
         };
     }
 

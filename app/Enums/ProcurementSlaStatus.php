@@ -16,8 +16,8 @@ enum ProcurementSlaStatus: string
         return match ($this) {
             self::ON_TRACK  => 'Im Zeitplan',
             self::WARNING   => 'Vorwarnstufe erreicht',
-            self::BREACHED  => 'SLA überschritten',
-            self::PAUSED    => 'SLA ruht (Warten auf Zuarbeit)',
+            self::BREACHED  => 'Frist überschritten',
+            self::PAUSED    => 'Frist pausiert (Warten auf Zuarbeit)',
             self::COMPLETED => 'Abgeschlossen',
         };
     }
@@ -27,7 +27,7 @@ enum ProcurementSlaStatus: string
         return match ($this) {
             self::ON_TRACK  => 'badge-success',
             self::WARNING   => 'badge-warning',
-            self::BREACHED  => 'badge-error',
+            self::BREACHED  => 'badge-danger',
             self::PAUSED    => 'badge-info',
             self::COMPLETED => 'badge-neutral',
         };

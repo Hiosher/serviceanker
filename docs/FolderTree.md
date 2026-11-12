@@ -1174,6 +1174,8 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── forms.js
 │   │       │   ├── ldap.js
 │   │       │   ├── modal.js
+│   │       │   ├── procurement.js
+│   │       │   ├── procurement_blueprint_designer.js
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js

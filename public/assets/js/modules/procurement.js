@@ -1,0 +1,804 @@
+/**
+ * ServiceAnker – Interaktionsmodul für die Anwendungsbeschaffung
+ *
+ * Steuert Filterleisten, den mehrstufigen Antragsassistenten (Neu & Entwurf),
+ * die KI-Vorbefüllung, Dossier-Dialoge (Ad-hoc-Aufgabe & Delegation) sowie die
+ * QS-Testmatrix inklusive Zwischenablage-Screenshots.
+ */
+
+import { prompt, toast } from './modal.js';
+
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.content) return meta.content;
+    const input = document.querySelector('input[name="_csrf_token"]');
+    return input ? input.value : '';
+}
+
+function initAutoSubmitFilters() {
+    document.querySelectorAll('select[data-auto-submit="true"]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+            if (sel.form) {
+                sel.form.submit();
+            }
+        });
+    });
+}
+
+function openDialogModal(modalEl) {
+    if (!modalEl) return;
+    modalEl._previousFocus = document.activeElement;
+    modalEl.style.display = 'flex';
+    document.body.classList.add('sa-modal-open');
+    const firstInput = modalEl.querySelector('input:not([type="hidden"]):not([readonly]), select, textarea, button');
+    if (firstInput && typeof firstInput.focus === 'function') {
+        firstInput.focus();
+    }
+}
+
+function closeDialogModal(modalEl) {
+    if (!modalEl) return;
+    modalEl.style.display = 'none';
+    const anyOpen = Array.from(document.querySelectorAll('.sa-modal-backdrop')).some(
+        (el) => el.style.display !== 'none' && getComputedStyle(el).display !== 'none'
+    );
+    if (!anyOpen) {
+        document.body.classList.remove('sa-modal-open');
+    }
+    if (modalEl._previousFocus && typeof modalEl._previousFocus.focus === 'function') {
+        modalEl._previousFocus.focus();
+    }
+}
+
+function initWizardForm() {
+    const form = document.querySelector('form[data-procurement-wizard]');
+    if (!form) return;
+
+    const appNameInput = document.getElementById('application_name');
+    const dupBox = document.getElementById('duplicate-warning-box');
+    let dupTimer = null;
+
+    if (appNameInput && dupBox) {
+        appNameInput.addEventListener('input', () => {
+            clearTimeout(dupTimer);
+            const q = appNameInput.value.trim();
+            if (q.length < 3) {
+                dupBox.style.display = 'none';
+                return;
+            }
+            dupTimer = setTimeout(() => {
+                fetch('/api/app-procurement/duplicate-check?q=' + encodeURIComponent(q))
+                    .then((r) => r.json())
+                    .then((resp) => {
+                        const data = resp && resp.data ? resp.data : resp;
+                        const cmdbMatches = data && Array.isArray(data.cmdb_matches) ? data.cmdb_matches : [];
+                        const procMatches = data && Array.isArray(data.procurement_matches) ? data.procurement_matches : [];
+                        if (!cmdbMatches.length && !procMatches.length) {
+                            dupBox.style.display = 'none';
+                            return;
+                        }
+                        const msgs = [];
+                        cmdbMatches.forEach((m) => {
+                            const code = escapeHtml(m.ci_number || m.code || '');
+                            const name = escapeHtml(m.name || '');
+                            const status = escapeHtml(m.status || '');
+                            msgs.push('Inventar-Bestand: <strong>' + (code ? code + ' – ' : '') + name + '</strong> (' + status + ')');
+                        });
+                        procMatches.forEach((p) => {
+                            const reqNo = escapeHtml(p.request_number || '');
+                            const app = escapeHtml(p.application_name || '');
+                            const status = escapeHtml(p.status || '');
+                            msgs.push('Laufende/Frühere Beschaffung: <strong>' + reqNo + ' – ' + app + '</strong> (' + status + ')');
+                        });
+                        dupBox.innerHTML =
+                            '<strong>Hinweis zur Portfolio-Redundanzprüfung:</strong> Es wurden ähnliche Anwendungen gefunden:<br>' +
+                            msgs.join('<br>');
+                        dupBox.style.display = 'block';
+                    })
+                    .catch(() => {});
+            }, 350);
+        });
+    }
+
+    function updateConditionalFields() {
+        form.querySelectorAll('.intake-dynamic-group').forEach((grp) => {
+            const depField = grp.getAttribute('data-dep-field');
+            const depVal = grp.getAttribute('data-dep-value') || '';
+            const depOp = grp.getAttribute('data-dep-operator') || 'equals';
+            if (!depField) return;
+
+            const sourceEl = document.getElementById(depField) || document.getElementById('intake_' + depField);
+            if (!sourceEl) return;
+
+            const actual = sourceEl.value !== undefined && sourceEl.value !== null ? String(sourceEl.value) : '';
+            let visible = true;
+
+            if (depOp === 'equals' || depOp === 'eq') {
+                visible = actual === depVal;
+            } else if (depOp === 'not_equals' || depOp === 'neq') {
+                visible = actual !== depVal;
+            } else if (depOp === 'is_not_empty' || depOp === 'not_empty') {
+                visible = actual.trim() !== '';
+            } else if (depOp === 'is_empty' || depOp === 'empty') {
+                visible = actual.trim() === '';
+            } else if (depOp === 'in') {
+                const listIn = (depVal.includes('|') ? depVal.split('|') : depVal.split(',')).map((s) => s.trim());
+                visible = listIn.includes(actual);
+            } else if (depOp === 'not_in') {
+                const listNotIn = (depVal.includes('|') ? depVal.split('|') : depVal.split(',')).map((s) => s.trim());
+                visible = !listNotIn.includes(actual);
+            } else if (depOp === 'greater_than' || depOp === 'gt') {
+                visible = !Number.isNaN(parseFloat(actual)) && !Number.isNaN(parseFloat(depVal)) && parseFloat(actual) > parseFloat(depVal);
+            } else if (depOp === 'greater_than_or_equal' || depOp === 'gte') {
+                visible = !Number.isNaN(parseFloat(actual)) && !Number.isNaN(parseFloat(depVal)) && parseFloat(actual) >= parseFloat(depVal);
+            } else if (depOp === 'less_than' || depOp === 'lt') {
+                visible = !Number.isNaN(parseFloat(actual)) && !Number.isNaN(parseFloat(depVal)) && parseFloat(actual) < parseFloat(depVal);
+            } else if (depOp === 'less_than_or_equal' || depOp === 'lte') {
+                visible = !Number.isNaN(parseFloat(actual)) && !Number.isNaN(parseFloat(depVal)) && parseFloat(actual) <= parseFloat(depVal);
+            }
+
+            grp.style.display = visible ? '' : 'none';
+            const inputEl = grp.querySelector('input, select, textarea');
+            if (inputEl) {
+                if (inputEl.dataset.wasRequired === undefined && inputEl.hasAttribute('required')) {
+                    inputEl.dataset.wasRequired = '1';
+                }
+                if (!visible) {
+                    inputEl.removeAttribute('required');
+                } else if (inputEl.dataset.wasRequired === '1') {
+                    inputEl.setAttribute('required', 'required');
+                }
+            }
+        });
+    }
+
+    form.addEventListener('change', updateConditionalFields);
+    updateConditionalFields();
+
+    // KI-Vorbefüllung für Erstantrag / Entwurf
+    const btnAi = document.getElementById('btn_ai_prefill_intake');
+    const fileAi = document.getElementById('ai_intake_doc_input');
+    const statusAi = document.getElementById('ai_intake_status');
+
+    if (btnAi && fileAi && statusAi) {
+        btnAi.addEventListener('click', () => {
+            if (!fileAi.files || !fileAi.files[0]) {
+                statusAi.textContent = 'Bitte wähle zuerst eine Herstellerunterlage (PDF, TXT, DOCX) aus.';
+                return;
+            }
+            statusAi.textContent = 'Herstellerunterlage wird analysiert und Felder werden extrahiert...';
+            btnAi.disabled = true;
+
+            const bpInput = document.getElementById('blueprint_id');
+            const fd = new FormData();
+            fd.append('_csrf_token', getCsrfToken());
+            fd.append('blueprint_id', bpInput ? bpInput.value : '0');
+            fd.append('vendor_document', fileAi.files[0]);
+
+            fetch('/api/app-procurement/ai/prefill-intake', {
+                method: 'POST',
+                body: fd,
+            })
+                .then((r) => r.json())
+                .then((res) => {
+                    btnAi.disabled = false;
+                    if (!res.success) {
+                        statusAi.textContent = 'Fehler: ' + (res.error || 'Analyse nicht möglich.');
+                        return;
+                    }
+                    const payload = res.data || {};
+                    const fields = payload.suggested_fields || {};
+                    const quotes = payload.field_sources || {};
+                    let filledCount = 0;
+
+                    Object.keys(fields).forEach((k) => {
+                        const val = fields[k];
+                        if (val === null || val === '') return;
+                        const target = document.getElementById(k) || document.getElementById('intake_' + k);
+                        if (target) {
+                            target.value = val;
+                            target.style.borderColor = 'var(--primary)';
+                            filledCount++;
+                        }
+                        const qEl = document.getElementById('quote_' + k);
+                        if (qEl && quotes[k]) {
+                            qEl.textContent = 'KI-Entwurf – Quelle: ' + quotes[k];
+                        }
+                    });
+
+                    updateConditionalFields();
+                    statusAi.textContent =
+                        filledCount +
+                        ' Felder aus Unterlage vorbefüllt (' +
+                        (payload.model_used || 'KI') +
+                        '). Bitte prüfe alle Angaben vor dem Absenden.';
+                })
+                .catch(() => {
+                    btnAi.disabled = false;
+                    statusAi.textContent = 'Verbindungsfehler bei der Dokumentenanalyse.';
+                });
+        });
+    }
+
+    // Wizard Stepper
+    let currentStep = 1;
+    const totalSteps = 4;
+    const btnPrev = document.getElementById('btn-wizard-prev');
+    const btnNext = document.getElementById('btn-wizard-next');
+    const btnSubmit = document.getElementById('btn-wizard-submit');
+    const btnDraft = document.getElementById('btn-save-draft');
+    const aiBox = document.getElementById('step-1-ai-box');
+
+    function getSelectText(id) {
+        const el = document.getElementById(id);
+        if (!el) return '–';
+        if (el.tagName === 'SELECT' && el.selectedIndex >= 0) {
+            return el.options[el.selectedIndex].text.trim() || '–';
+        }
+        if (el.tagName === 'INPUT') {
+            const prev = el.previousElementSibling;
+            return (prev && prev.tagName === 'INPUT' ? prev.value : el.value) || '–';
+        }
+        return '–';
+    }
+
+    function getInputValue(id, fallback = '–') {
+        const el = document.getElementById(id);
+        return el && el.value.trim() !== '' ? el.value.trim() : fallback;
+    }
+
+    function renderSummary() {
+        const summaryBox = document.getElementById('wizard-summary-content');
+        if (!summaryBox) return;
+
+        const rows = [
+            ['Anwendung', getInputValue('application_name')],
+            ['Hersteller', getInputValue('vendor_name')],
+            ['Vorhaben', getInputValue('title')],
+            ['Betriebsmodell', getSelectText('deployment_model')],
+            ['Inventar-Gerätetyp', getSelectText('target_ci_type')],
+            ['Federführendes Service-Center', getSelectText('service_center_id')],
+            ['Anwendungsverantwortung', getSelectText('business_owner')],
+            ['Fachliche Administration', getSelectText('functional_admin')],
+            ['Technische Administration', getSelectText('technical_owner')],
+            ['Benutzer / Kostenstelle', getInputValue('estimated_users_count', 'k. A.') + ' Benutzer · ' + getInputValue('cost_center', 'k. A.')],
+            ['Geschätzte Kosten', getInputValue('estimated_one_time_cost', '0,00') + ' EUR einmalig · ' + getInputValue('estimated_annual_cost', '0,00') + ' EUR p. a.'],
+        ];
+
+        let dlHtml = '<dl class="proc-summary-dl">';
+        rows.forEach(([label, val]) => {
+            dlHtml += '<dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(val) + '</dd>';
+        });
+
+        form.querySelectorAll('.intake-dynamic-group').forEach((grp) => {
+            if (grp.offsetParent === null) return;
+            const lbl = grp.querySelector('label');
+            const input = grp.querySelector('input, select, textarea');
+            if (lbl && input && input.value.trim() !== '') {
+                const lText = lbl.textContent.replace(/\*/g, '').trim();
+                const vText =
+                    input.tagName === 'SELECT' && input.selectedIndex >= 0
+                        ? input.options[input.selectedIndex].text.trim()
+                        : input.value.trim();
+                dlHtml += '<dt>' + escapeHtml(lText) + '</dt><dd>' + escapeHtml(vText) + '</dd>';
+            }
+        });
+        dlHtml += '</dl>';
+        summaryBox.innerHTML = dlHtml;
+    }
+
+    function validateCurrentPane(step) {
+        const pane = document.getElementById('wizard-pane-' + step);
+        if (!pane) return true;
+        const inputs = pane.querySelectorAll('input, select, textarea');
+        for (let i = 0; i < inputs.length; i++) {
+            const el = inputs[i];
+            if (el.offsetParent === null) continue;
+            if (!el.checkValidity()) {
+                el.reportValidity();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function setStep(step) {
+        currentStep = step;
+        for (let i = 1; i <= totalSteps; i++) {
+            const p = document.getElementById('wizard-pane-' + i);
+            if (p) p.style.display = i === currentStep ? '' : 'none';
+        }
+        if (aiBox) {
+            aiBox.style.display = currentStep === 1 ? '' : 'none';
+        }
+        document.querySelectorAll('.proc-wizard-step-btn').forEach((btn) => {
+            const s = parseInt(btn.getAttribute('data-step'), 10);
+            btn.classList.toggle('is-active', s === currentStep);
+            btn.setAttribute('aria-current', s === currentStep ? 'step' : 'false');
+        });
+        if (btnPrev) btnPrev.style.display = currentStep > 1 ? '' : 'none';
+        if (btnNext) btnNext.style.display = currentStep < totalSteps ? '' : 'none';
+        if (btnSubmit) btnSubmit.style.display = currentStep === totalSteps ? '' : 'none';
+
+        if (currentStep === totalSteps) {
+            renderSummary();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    if (btnNext) {
+        btnNext.addEventListener('click', () => {
+            if (validateCurrentPane(currentStep)) {
+                setStep(currentStep + 1);
+            }
+        });
+    }
+
+    if (btnPrev) {
+        btnPrev.addEventListener('click', () => {
+            setStep(currentStep - 1);
+        });
+    }
+
+    document.querySelectorAll('.proc-wizard-step-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetStep = parseInt(btn.getAttribute('data-step'), 10);
+            if (targetStep < currentStep) {
+                setStep(targetStep);
+            } else if (targetStep > currentStep && validateCurrentPane(currentStep)) {
+                setStep(targetStep);
+            }
+        });
+    });
+
+    if (btnDraft) {
+        btnDraft.addEventListener('click', () => {
+            form.querySelectorAll('[required]').forEach((reqEl) => {
+                reqEl.removeAttribute('required');
+            });
+        });
+    }
+
+    setStep(1);
+}
+
+function initDossierInteractions() {
+    // KI-Gate-Vorbefüllung
+    document.querySelectorAll('.btn-ai-gate-prefill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const procId = btn.getAttribute('data-proc-id');
+            const gateId = btn.getAttribute('data-gate-id');
+            const statusBox = document.getElementById('ai-gate-status-' + gateId);
+            if (statusBox) {
+                statusBox.style.display = 'block';
+                statusBox.textContent = 'KI analysiert hochgeladene Herstellerunterlagen für dieses Prüf-Gate...';
+            }
+            btn.disabled = true;
+
+            const fd = new FormData();
+            fd.append('_csrf_token', getCsrfToken());
+
+            fetch('/api/app-procurement/' + procId + '/gates/' + gateId + '/ai-prefill', {
+                method: 'POST',
+                body: fd,
+            })
+                .then((r) => r.json())
+                .then((res) => {
+                    btn.disabled = false;
+                    if (!res.success) {
+                        if (statusBox) {
+                            statusBox.textContent = 'Hinweis: ' + (res.error || 'KI-Analyse fehlgeschlagen.');
+                        }
+                        return;
+                    }
+                    const payload = res.data || {};
+                    const fields = payload.suggested_fields || {};
+                    const quotes = payload.field_sources || {};
+                    let count = 0;
+
+                    Object.keys(fields).forEach((fKey) => {
+                        const el = document.getElementById('gf_' + gateId + '_' + fKey);
+                        if (el && fields[fKey] !== null && fields[fKey] !== '') {
+                            el.value = fields[fKey];
+                            el.style.borderColor = 'var(--primary)';
+                            count++;
+                        }
+                        const qEl = document.getElementById('gquote_' + gateId + '_' + fKey);
+                        if (qEl && quotes[fKey]) {
+                            qEl.textContent = 'KI-Befund aus Herstellerunterlage: ' + quotes[fKey];
+                        }
+                    });
+
+                    if (payload.suggested_conditions) {
+                        const condEl = document.getElementById('gcond_' + gateId);
+                        if (condEl && !condEl.value.trim()) {
+                            condEl.value = payload.suggested_conditions;
+                            condEl.style.borderColor = 'var(--warning)';
+                        }
+                    }
+
+                    const aiAssistedEl = document.getElementById('ai_assisted_' + gateId);
+                    if (aiAssistedEl) aiAssistedEl.value = '1';
+
+                    const aiSourcesEl = document.getElementById('ai_sources_' + gateId);
+                    if (aiSourcesEl && Array.isArray(payload.used_attachment_ids)) {
+                        aiSourcesEl.value = payload.used_attachment_ids.join(',');
+                    }
+
+                    if (statusBox) {
+                        statusBox.textContent =
+                            count +
+                            ' Prüffelder und Auflagen-Entwurf per KI vorbefüllt (' +
+                            (payload.summary || 'Analyse abgeschlossen') +
+                            '). Bitte fachlich prüfen und freigeben.';
+                    }
+                })
+                .catch(() => {
+                    btn.disabled = false;
+                    if (statusBox) statusBox.textContent = 'Fehler bei der KI-Gate-Vorbefüllung.';
+                });
+        });
+    });
+
+    // Freigabesperre bei offenen Testfehlern
+    document.querySelectorAll('select[data-test-blocked-select]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+            const form = sel.closest('form');
+            const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+            if (!submitBtn) return;
+            const isBlocked = sel.getAttribute('data-test-blocked') === '1';
+            if (sel.value === 'rejected' || sel.value === 'clarification_required') {
+                submitBtn.disabled = false;
+                submitBtn.title = '';
+            } else if (isBlocked) {
+                submitBtn.disabled = true;
+                submitBtn.title = 'Freigabesperre aktiv: Offene Testfehler vorhanden';
+            }
+        });
+    });
+
+    // Ad-hoc Gate Zuständigkeitsauswahl
+    const adhocTypeSel = document.getElementById('adhoc_assignee_type');
+    const adhocHiddenVal = document.getElementById('adhoc_assignee_value');
+    if (adhocTypeSel && adhocHiddenVal) {
+        const requesterId = adhocTypeSel.getAttribute('data-requester-id') || '';
+        const syncAdhocVal = () => {
+            const t = adhocTypeSel.value;
+            ['role', 'service_center', 'position', 'user', 'requester'].forEach((typeKey) => {
+                const el = document.getElementById('adhoc_val_' + typeKey);
+                if (el) {
+                    if (typeKey === t) {
+                        el.style.display = 'block';
+                        adhocHiddenVal.value = t === 'requester' ? requesterId : el.value;
+                    } else {
+                        el.style.display = 'none';
+                    }
+                }
+            });
+        };
+        adhocTypeSel.addEventListener('change', syncAdhocVal);
+        document.querySelectorAll('.adhoc-val-picker').forEach((el) => {
+            el.addEventListener('change', () => {
+                adhocHiddenVal.value = el.value;
+            });
+        });
+        syncAdhocVal();
+    }
+
+    // Reassign / Delegation Zuständigkeitsauswahl
+    const reassignTypeSel = document.getElementById('reassign_assignee_type');
+    const reassignHiddenVal = document.getElementById('reassign_assignee_value');
+    const syncReassignVal = (preferredVal) => {
+        if (!reassignTypeSel || !reassignHiddenVal) return;
+        const requesterId = reassignTypeSel.getAttribute('data-requester-id') || '';
+        const t = reassignTypeSel.value;
+        ['role', 'service_center', 'position', 'user', 'requester'].forEach((typeKey) => {
+            const el = document.getElementById('reassign_val_' + typeKey);
+            if (el) {
+                if (typeKey === t) {
+                    el.style.display = 'block';
+                    if (preferredVal !== undefined && preferredVal !== null && preferredVal !== '') {
+                        el.value = preferredVal;
+                    }
+                    reassignHiddenVal.value = t === 'requester' ? requesterId : el.value;
+                } else {
+                    el.style.display = 'none';
+                }
+            }
+        });
+    };
+
+    if (reassignTypeSel && reassignHiddenVal) {
+        reassignTypeSel.addEventListener('change', () => syncReassignVal());
+        document.querySelectorAll('.reassign-val-picker').forEach((el) => {
+            el.addEventListener('change', () => {
+                reassignHiddenVal.value = el.value;
+            });
+        });
+    }
+
+    // Deklarative Modal-Steuerung (Ad-hoc & Reassign)
+    document.querySelectorAll('[data-modal-open]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-modal-open');
+            const modalEl = targetId ? document.getElementById(targetId) : null;
+            openDialogModal(modalEl);
+        });
+    });
+
+    document.querySelectorAll('[data-open-reassign]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const procId = btn.getAttribute('data-proc-id');
+            const gateId = btn.getAttribute('data-gate-id');
+            const gateTitle = btn.getAttribute('data-gate-title') || '';
+            const currentType = btn.getAttribute('data-assignee-type') || 'role';
+            const currentVal = btn.getAttribute('data-assignee-value') || '';
+
+            const form = document.getElementById('reassign-gate-form');
+            if (form && procId && gateId) {
+                form.action = '/app-procurement/' + procId + '/gates/' + gateId + '/reassign';
+            }
+            const titleEl = document.getElementById('reassign-modal-title');
+            if (titleEl) {
+                titleEl.textContent = 'Zuständigkeit übertragen: ' + gateTitle;
+            }
+            if (reassignTypeSel) {
+                reassignTypeSel.value = currentType;
+            }
+            syncReassignVal(currentVal);
+            openDialogModal(document.getElementById('modal-reassign-gate'));
+        });
+    });
+
+    document.querySelectorAll('[data-modal-close]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const modalEl = btn.closest('.sa-modal-backdrop');
+            closeDialogModal(modalEl);
+        });
+    });
+
+    document.querySelectorAll('#modal-adhoc-gate, #modal-reassign-gate').forEach((backdrop) => {
+        backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) {
+                closeDialogModal(backdrop);
+            }
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('#modal-adhoc-gate, #modal-reassign-gate').forEach((backdrop) => {
+                if (backdrop.style.display !== 'none' && getComputedStyle(backdrop).display !== 'none') {
+                    closeDialogModal(backdrop);
+                }
+            });
+        }
+    });
+}
+
+function initTestMatrix() {
+    const matrices = document.querySelectorAll('[data-test-matrix]');
+    if (!matrices.length) return;
+
+    function uploadScreenshotBase64(procId, caseId, dataUri, filename) {
+        const row = document.getElementById('test-case-row-' + caseId);
+        if (!row) return;
+
+        const formData = new FormData();
+        formData.append('data_uri', dataUri);
+        formData.append('filename', filename || 'screenshot_' + Date.now() + '.png');
+        formData.append('_csrf_token', getCsrfToken());
+
+        fetch('/app-procurement/' + procId + '/test-cases/' + caseId + '/screenshots', {
+            method: 'POST',
+            body: formData,
+            headers: { Accept: 'application/json' },
+        })
+            .then((res) => res.json())
+            .then((json) => {
+                if (json.success && json.attachment) {
+                    const pool = document.querySelector('.screenshot-pool-' + caseId);
+                    if (pool) {
+                        const chip = document.createElement('a');
+                        chip.href = json.attachment.download_url;
+                        chip.target = '_blank';
+                        chip.rel = 'noopener';
+                        chip.className = 'proc-shot-chip';
+                        const labelSpan = document.createElement('span');
+                        labelSpan.textContent = json.attachment.original_filename || 'screenshot.png';
+                        chip.appendChild(labelSpan);
+                        pool.appendChild(chip);
+                    }
+                    toast.success('Nachweis wurde erfolgreich angehängt.');
+                } else {
+                    toast.error('Upload fehlgeschlagen: ' + (json.error || 'Unbekannter Fehler'));
+                }
+            })
+            .catch((err) => {
+                toast.error('Netzwerkfehler beim Upload: ' + err.message);
+            });
+    }
+
+    // Status-Auswahl
+    document.querySelectorAll('select[data-test-status-select]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+            const procId = sel.getAttribute('data-proc-id');
+            const gateId = sel.getAttribute('data-gate-id');
+            const caseId = sel.getAttribute('data-case-id');
+            const row = document.getElementById('test-case-row-' + caseId);
+            const titleEl = row ? row.querySelector('[data-case-title]') : null;
+
+            const formData = new FormData();
+            formData.append('test_case_id', caseId);
+            formData.append('test_status', sel.value);
+            if (titleEl) {
+                formData.append('test_case_title', titleEl.textContent.trim());
+            }
+            formData.append('_csrf_token', getCsrfToken());
+
+            fetch('/app-procurement/' + procId + '/gates/' + gateId + '/test-cases', {
+                method: 'POST',
+                body: formData,
+                headers: { Accept: 'application/json' },
+            })
+                .then((res) => res.json())
+                .then((json) => {
+                    if (json.success) {
+                        window.location.reload();
+                    } else {
+                        toast.error('Fehler beim Aktualisieren: ' + (json.error || 'Unbekannter Fehler'));
+                    }
+                })
+                .catch((err) => {
+                    toast.error('Netzwerkfehler: ' + err.message);
+                });
+        });
+    });
+
+    // Festgestelltes Ergebnis bearbeiten (ServiceAnker Modal-Prompt statt window.prompt)
+    document.querySelectorAll('[data-edit-actual-result]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const procId = btn.getAttribute('data-proc-id');
+            const gateId = btn.getAttribute('data-gate-id');
+            const caseId = btn.getAttribute('data-case-id');
+            const textEl = document.getElementById('actual-text-' + caseId);
+            const currentVal = btn.getAttribute('data-current-val') || '';
+
+            const newVal = await prompt('Festgestelltes Ergebnis oder Prüfhinweis erfassen:', currentVal, {
+                title: 'Testergebnis bearbeiten',
+                confirmText: 'Speichern',
+                placeholder: 'Beobachtetes Verhalten dokumentieren...',
+            });
+            if (newVal === null) return;
+
+            const row = document.getElementById('test-case-row-' + caseId);
+            const titleEl = row ? row.querySelector('[data-case-title]') : null;
+
+            const formData = new FormData();
+            formData.append('test_case_id', caseId);
+            formData.append('actual_result', newVal);
+            if (titleEl) {
+                formData.append('test_case_title', titleEl.textContent.trim());
+            }
+            formData.append('_csrf_token', getCsrfToken());
+
+            fetch('/app-procurement/' + procId + '/gates/' + gateId + '/test-cases', {
+                method: 'POST',
+                body: formData,
+                headers: { Accept: 'application/json' },
+            })
+                .then((res) => res.json())
+                .then((json) => {
+                    if (json.success) {
+                        btn.setAttribute('data-current-val', newVal);
+                        if (textEl) textEl.textContent = newVal.trim() !== '' ? newVal : '–';
+                        toast.success('Testergebnis gespeichert.');
+                    } else {
+                        toast.error('Fehler beim Speichern: ' + (json.error || 'Unbekannter Fehler'));
+                    }
+                })
+                .catch((err) => {
+                    toast.error('Netzwerkfehler: ' + err.message);
+                });
+        });
+    });
+
+    // Screenshot-Auswahl & Dropzone
+    document.querySelectorAll('[data-screenshot-trigger]').forEach((zone) => {
+        const caseId = zone.getAttribute('data-case-id');
+        const procId = zone.getAttribute('data-proc-id');
+        const input = document.getElementById('file-input-' + caseId);
+
+        zone.addEventListener('click', () => {
+            if (input) input.click();
+        });
+        zone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (input) input.click();
+            }
+        });
+        zone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            zone.classList.add('is-dragover');
+        });
+        zone.addEventListener('dragleave', () => {
+            zone.classList.remove('is-dragover');
+        });
+        zone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zone.classList.remove('is-dragover');
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                const file = e.dataTransfer.files[0];
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    uploadScreenshotBase64(procId, caseId, evt.target.result, file.name);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    });
+
+    document.querySelectorAll('input[data-screenshot-input]').forEach((input) => {
+        input.addEventListener('change', () => {
+            if (!input.files || !input.files.length) return;
+            const procId = input.getAttribute('data-proc-id');
+            const caseId = input.getAttribute('data-case-id');
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                uploadScreenshotBase64(procId, caseId, evt.target.result, file.name);
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+
+    // Zwischenablage-Paste (Strg+V) für fokussierte Testfall-Zeile
+    window.addEventListener('paste', (e) => {
+        let activeCaseRow = document.activeElement ? document.activeElement.closest('.test-case-row') : null;
+        if (!activeCaseRow) {
+            const rows = document.querySelectorAll('.test-case-row');
+            if (rows.length === 1) {
+                activeCaseRow = rows[0];
+            }
+        }
+        if (!activeCaseRow) return;
+
+        const caseId = activeCaseRow.getAttribute('data-case-id');
+        const procId = activeCaseRow.getAttribute('data-proc-id');
+        if (!caseId || !procId) return;
+
+        const clipboard = e.clipboardData || (e.originalEvent && e.originalEvent.clipboardData);
+        if (!clipboard || !clipboard.items) return;
+
+        for (let i = 0; i < clipboard.items.length; i++) {
+            if (clipboard.items[i].type.indexOf('image') === 0) {
+                const blob = clipboard.items[i].getAsFile();
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    uploadScreenshotBase64(procId, caseId, evt.target.result);
+                };
+                reader.readAsDataURL(blob);
+                e.preventDefault();
+                break;
+            }
+        }
+    });
+}
+
+export function initProcurement() {
+    initAutoSubmitFilters();
+    initWizardForm();
+    initDossierInteractions();
+    initTestMatrix();
+}

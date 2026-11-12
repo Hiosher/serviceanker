@@ -12,6 +12,8 @@ import { initUserMenu } from './modules/user_menu.js';
 import { initMarkdownDocs } from './modules/docs.js';
 import { initTopbar } from './modules/topbar.js';
 import { confirm, alert, prompt, toast, initModalInterception } from './modules/modal.js';
+import { initProcurement } from './modules/procurement.js';
+import { initProcurementBlueprintDesigner } from './modules/procurement_blueprint_designer.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -37,4 +39,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initSearchableSelect();
     initMarkdownDocs();
     initModalInterception();
+    initProcurement();
+    initProcurementBlueprintDesigner();
 });

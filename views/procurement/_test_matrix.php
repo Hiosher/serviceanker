@@ -7,93 +7,97 @@ declare(strict_types=1);
  * @var \App\Models\AppProcurementRequest $procurement
  * @var \App\Models\AppProcurementGateInstance $gate
  * @var list<\App\Models\AppProcurementTestCase> $testCases
- * @var \App\Services\AppProcurementTestService $testService
+ * @var array<int, \App\DTOs\Procurement\ProcurementTestSummaryDto> $testSummariesByGate
  * @var bool $canDecideThisGate
  * @var bool $canReassignThisGate
- * @var array<int, string> $userMap
- * @var array<string, string> $roleMap
- * @var array<int, string> $serviceCenterMap
- * @var array<int, string> $positionMap
  */
 
-$summary = $testService->getTestSummary($gate->id);
+$summary = $testSummariesByGate[$gate->id] ?? new \App\DTOs\Procurement\ProcurementTestSummaryDto(
+    totalCount: 0,
+    passedCount: 0,
+    passedWithConditionsCount: 0,
+    failedCount: 0,
+    pendingCount: 0,
+    isReadyForApproval: false,
+    blockingReasons: ['Mindestens ein Testfall muss dokumentiert sein.'],
+);
 $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal();
 ?>
 
-<div class="test-matrix-container mt-3 mb-3 p-3" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;" id="test-matrix-<?= (int) $gate->id ?>">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+<div class="proc-test-matrix" data-test-matrix="1" id="test-matrix-<?= e((string) $gate->id) ?>">
+    <div class="proc-toolbar" style="margin-bottom: 0.85rem;">
         <div>
-            <h5 class="h6 mb-1 font-weight-bold" style="color:#0f172a;">
-                🧪 Test-Dokumentation
+            <h5 class="h6 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+                <?= svg_icon('check-square') ?>
+                <span>Test-Dokumentation &amp; Nachweise</span>
             </h5>
-            <div class="small text-muted">
-                Erfassung der getesteten Funktionen und Nachweise
-            </div>
         </div>
-        <div class="d-flex align-items-center gap-1">
-            <span class="badge badge-neutral" title="Gesamtzahl">Gesamt: <?= $summary->totalCount ?></span>
-            <span class="badge badge-success" title="Bestanden">✅ <?= $summary->passedCount ?></span>
+        <div class="proc-toolbar-actions">
+            <span class="badge badge-neutral">Gesamt: <?= e((string) $summary->totalCount) ?></span>
+            <span class="badge badge-success">Bestanden: <?= e((string) $summary->passedCount) ?></span>
             <?php if ($summary->passedWithConditionsCount > 0): ?>
-                <span class="badge badge-warning" title="Mit Mängeln">⚠️ <?= $summary->passedWithConditionsCount ?></span>
+                <span class="badge badge-warning">Mit Mängeln: <?= e((string) $summary->passedWithConditionsCount) ?></span>
             <?php endif; ?>
             <?php if ($summary->failedCount > 0): ?>
-                <span class="badge badge-error" title="Fehlgeschlagen">❌ <?= $summary->failedCount ?></span>
+                <span class="badge badge-danger">Fehlgeschlagen: <?= e((string) $summary->failedCount) ?></span>
             <?php endif; ?>
             <?php if ($summary->pendingCount > 0): ?>
-                <span class="badge badge-neutral" title="Offen">⏳ <?= $summary->pendingCount ?></span>
+                <span class="badge badge-neutral">Offen: <?= e((string) $summary->pendingCount) ?></span>
             <?php endif; ?>
         </div>
     </div>
 
     <?php if ($summary->failedCount > 0): ?>
-        <div class="alert alert-danger p-2 mb-3 small d-flex align-items-center gap-2" style="background:#fef2f2;border:1px solid #f87171;color:#991b1b;border-radius:4px;">
-            <span>🚫</span>
+        <div class="alert alert-error mb-3 small" style="display: flex; align-items: flex-start; gap: 0.5rem;">
+            <?= svg_icon('alert-circle') ?>
             <div>
-                <strong>Freigabesperre aktiv:</strong> Mindestens ein Testfall ist im Status „Fehlgeschlagen“. Dieses Gate kann nicht freigegeben werden, bis die Fehler behoben sind oder ein begründetes Ablehnungsvotum erteilt wird.
+                <strong>Freigabesperre aktiv:</strong> Mindestens ein Testfall hat den Status „Fehlgeschlagen“. Dieser Prüfschritt kann erst freigegeben werden, wenn die Fehler behoben sind oder eine begründete Ablehnung erfolgt.
             </div>
         </div>
     <?php elseif ($summary->totalCount === 0): ?>
-        <div class="alert alert-warning p-2 mb-3 small d-flex align-items-center gap-2" style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:4px;">
-            <span>ℹ️</span>
+        <div class="alert alert-warning mb-3 small" style="display: flex; align-items: flex-start; gap: 0.5rem;">
+            <?= svg_icon('info') ?>
             <div>
-                <strong>Testfälle erforderlich:</strong> Bitte dokumentieren Sie mindestens eine getestete Funktion in der Tabelle, bevor Sie die Freigabe erteilen.
+                <strong>Testfälle erforderlich:</strong> Bitte dokumentiere mindestens eine getestete Funktion in der Tabelle, bevor du die Freigabe erteilst.
             </div>
         </div>
     <?php endif; ?>
 
-    <!-- Testfall-Tabelle -->
-    <div class="table-responsive mb-3" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:4px;">
-        <table class="table table-sm table-hover mb-0" style="font-size:0.875rem;">
-            <thead class="thead-light" style="background:#f1f5f9;">
+    <div class="table-responsive mb-3">
+        <table class="table mb-0">
+            <thead>
                 <tr>
-                    <th style="width:40px;">#</th>
-                    <th style="width:24%;">Funktionsbezeichnung / Testfall</th>
-                    <th style="width:22%;">Erwartetes Verhalten</th>
-                    <th style="width:14%;">Status</th>
-                    <th style="width:22%;">Festgestelltes Ergebnis</th>
-                    <th style="width:18%;">Screenshots / Nachweise</th>
+                    <th class="text-right" style="width: 48px;">#</th>
+                    <th>Funktionsbezeichnung / Testfall</th>
+                    <th>Erwartetes Verhalten</th>
+                    <th style="width: 170px;">Status</th>
+                    <th>Festgestelltes Ergebnis</th>
+                    <th>Nachweise</th>
                     <?php if ($isEditable): ?>
-                        <th style="width:60px;" class="text-right">Aktion</th>
+                        <th class="text-right" style="width: 64px;">Aktion</th>
                     <?php endif; ?>
                 </tr>
             </thead>
-            <tbody id="test-cases-body-<?= (int) $gate->id ?>">
+            <tbody id="test-cases-body-<?= e((string) $gate->id) ?>">
                 <?php if ($testCases === []): ?>
-                    <tr id="no-test-cases-row-<?= (int) $gate->id ?>">
-                        <td colspan="<?= $isEditable ? 7 : 6 ?>" class="text-center text-muted py-3">
-                            <em>Noch keine Testfälle dokumentiert.</em>
+                    <tr id="no-test-cases-row-<?= e((string) $gate->id) ?>">
+                        <td colspan="<?= $isEditable ? '7' : '6' ?>" class="text-center text-muted">
+                            Noch keine Testfälle dokumentiert.
                         </td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($testCases as $tc): ?>
-                        <tr id="test-case-row-<?= (int) $tc->id ?>" class="test-case-row" data-case-id="<?= (int) $tc->id ?>" tabindex="0">
-                            <td class="text-muted font-weight-bold"><?= (int) $tc->sortOrder ?></td>
+                        <tr id="test-case-row-<?= e((string) $tc->id) ?>"
+                            class="test-case-row"
+                            data-case-id="<?= e((string) $tc->id) ?>"
+                            data-proc-id="<?= e((string) $procurement->id) ?>"
+                            tabindex="0">
+                            <td class="text-right text-muted"><?= e((string) $tc->sortOrder) ?></td>
                             <td>
-                                <strong><?= e($tc->testCaseTitle) ?></strong>
+                                <strong data-case-title><?= e($tc->testCaseTitle) ?></strong>
                                 <?php if ($tc->executedByName): ?>
-                                    <div class="small text-muted" style="font-size:0.75rem;">
-                                        👤 <?= e($tc->executedByName) ?>
-                                        <?= $tc->executedAt ? ' (' . e($tc->executedAt->format('d.m.Y H:i')) . ')' : '' ?>
+                                    <div class="small text-muted">
+                                        <?= e($tc->executedByName) ?><?= $tc->executedAt ? ' · <span class="text-mono">' . e($tc->executedAt->format('d.m.Y H:i')) . '</span>' : '' ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
@@ -102,13 +106,16 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
                             </td>
                             <td>
                                 <?php if ($isEditable): ?>
-                                    <select class="form-control form-control-xs font-weight-bold"
-                                            style="height:28px;padding:2px 6px;font-size:0.75rem;"
-                                            onchange="updateTestCaseStatus(<?= (int) $procurement->id ?>, <?= (int) $gate->id ?>, <?= (int) $tc->id ?>, this.value)">
-                                        <option value="pending" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::PENDING ? 'selected' : '' ?>>⏳ Offen</option>
-                                        <option value="passed" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::PASSED ? 'selected' : '' ?>>✅ Bestanden</option>
-                                        <option value="passed_with_conditions" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::PASSED_WITH_CONDITIONS ? 'selected' : '' ?>>⚠️ Mit Mängeln</option>
-                                        <option value="failed" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::FAILED ? 'selected' : '' ?>>❌ Fehlgeschlagen</option>
+                                    <select class="form-control form-control-sm"
+                                            aria-label="Teststatus ändern"
+                                            data-test-status-select="1"
+                                            data-proc-id="<?= e((string) $procurement->id) ?>"
+                                            data-gate-id="<?= e((string) $gate->id) ?>"
+                                            data-case-id="<?= e((string) $tc->id) ?>">
+                                        <option value="pending" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::PENDING ? 'selected' : '' ?>>Offen</option>
+                                        <option value="passed" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::PASSED ? 'selected' : '' ?>>Bestanden</option>
+                                        <option value="passed_with_conditions" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::PASSED_WITH_CONDITIONS ? 'selected' : '' ?>>Mit Mängeln</option>
+                                        <option value="failed" <?= $tc->testStatus === \App\Enums\ProcurementTestStatus::FAILED ? 'selected' : '' ?>>Fehlgeschlagen</option>
                                     </select>
                                 <?php else: ?>
                                     <span class="badge <?= e($tc->testStatus->badgeClass()) ?>">
@@ -118,12 +125,18 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
                             </td>
                             <td class="small">
                                 <?php if ($isEditable): ?>
-                                    <div class="d-flex align-items-center gap-1">
-                                        <span id="actual-text-<?= (int) $tc->id ?>"><?= e($tc->actualResult ?? '–') ?></span>
-                                        <button type="button" class="btn btn-link btn-xs p-0 text-muted ml-1"
-                                                title="Bemerkung bearbeiten"
-                                                onclick="editActualResult(<?= (int) $procurement->id ?>, <?= (int) $gate->id ?>, <?= (int) $tc->id ?>, '<?= e(addslashes($tc->actualResult ?? '')) ?>')">
-                                            ✏️
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
+                                        <span id="actual-text-<?= e((string) $tc->id) ?>"><?= e($tc->actualResult ?? '–') ?></span>
+                                        <button type="button"
+                                                class="btn btn-outline btn-sm"
+                                                title="Festgestelltes Ergebnis bearbeiten"
+                                                aria-label="Festgestelltes Ergebnis bearbeiten"
+                                                data-edit-actual-result="1"
+                                                data-proc-id="<?= e((string) $procurement->id) ?>"
+                                                data-gate-id="<?= e((string) $gate->id) ?>"
+                                                data-case-id="<?= e((string) $tc->id) ?>"
+                                                data-current-val="<?= e($tc->actualResult ?? '') ?>">
+                                            <?= svg_icon('edit') ?>
                                         </button>
                                     </div>
                                 <?php else: ?>
@@ -131,40 +144,49 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <div class="screenshot-pool-<?= (int) $tc->id ?> d-flex flex-wrap gap-1 align-items-center mb-1">
+                                <div class="screenshot-pool-<?= e((string) $tc->id) ?>" style="display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.35rem;">
                                     <?php foreach ($tc->screenshots as $sc): ?>
-                                        <a href="/app-procurement/<?= (int) $procurement->id ?>/attachments/<?= (int) $sc->id ?>/download?inline=1"
+                                        <a href="/app-procurement/<?= e((string) $procurement->id) ?>/attachments/<?= e((string) $sc->id) ?>/download?inline=1"
                                            target="_blank"
-                                           class="badge badge-light p-1 d-inline-flex align-items-center gap-1"
-                                           style="border:1px solid #cbd5e1;text-decoration:none;"
-                                           title="<?= e($sc->originalFilename) ?> (SHA-256: <?= substr($sc->sha256Hash, 0, 16) ?>...)">
-                                            📷 <span class="small" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= e($sc->originalFilename) ?></span>
+                                           rel="noopener"
+                                           class="proc-shot-chip"
+                                           title="<?= e($sc->originalFilename) ?> (SHA-256: <?= e(substr($sc->sha256Hash, 0, 16)) ?>...)">
+                                            <?= svg_icon('image') ?>
+                                            <span style="max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"><?= e($sc->originalFilename) ?></span>
                                         </a>
                                     <?php endforeach; ?>
                                 </div>
                                 <?php if ($isEditable): ?>
-                                    <div class="screenshot-dropzone-<?= (int) $tc->id ?> small text-muted p-1"
-                                         style="border:1px dashed #cbd5e1;border-radius:4px;background:#f8fafc;cursor:pointer;font-size:0.75rem;"
-                                         onclick="triggerScreenshotUpload(<?= (int) $procurement->id ?>, <?= (int) $tc->id ?>)"
-                                         title="Klicken zum Auswählen oder Bild per Ctrl+V einfügen">
-                                        ➕ Screenshot anfügen (oder <kbd>Strg+V</kbd>)
+                                    <div class="proc-dropzone"
+                                         tabindex="0"
+                                         role="button"
+                                         data-screenshot-trigger="1"
+                                         data-proc-id="<?= e((string) $procurement->id) ?>"
+                                         data-case-id="<?= e((string) $tc->id) ?>"
+                                         title="Klicken zum Auswählen oder Bild per Strg+V einfügen">
+                                        <?= svg_icon('camera') ?> Nachweis anfügen (<kbd>Strg+V</kbd>)
                                     </div>
                                     <input type="file"
-                                           id="file-input-<?= (int) $tc->id ?>"
-                                           style="display:none;"
-                                           accept="image/*,application/pdf"
-                                           onchange="handleScreenshotFileInput(<?= (int) $procurement->id ?>, <?= (int) $tc->id ?>, this)">
+                                           id="file-input-<?= e((string) $tc->id) ?>"
+                                           data-screenshot-input="1"
+                                           data-proc-id="<?= e((string) $procurement->id) ?>"
+                                           data-case-id="<?= e((string) $tc->id) ?>"
+                                           style="display: none;"
+                                           accept="image/*,application/pdf">
                                 <?php endif; ?>
                             </td>
                             <?php if ($isEditable): ?>
                                 <td class="text-right">
                                     <form method="post"
-                                          action="/app-procurement/<?= (int) $procurement->id ?>/test-cases/<?= (int) $tc->id ?>/delete"
-                                          onsubmit="return confirm('Möchten Sie diesen Testfall wirklich löschen?');"
-                                          style="display:inline;">
+                                          action="/app-procurement/<?= e((string) $procurement->id) ?>/test-cases/<?= e((string) $tc->id) ?>/delete"
+                                          data-confirm="Möchtest du diesen Testfall wirklich löschen?"
+                                          data-confirm-title="Testfall löschen"
+                                          data-confirm-type="danger"
+                                          data-confirm-btn="Löschen"
+                                          style="display: inline;">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-link btn-xs text-danger p-0" title="Testfall löschen">
-                                            🗑️
+                                        <button type="submit" class="btn btn-outline btn-sm text-danger" title="Testfall löschen" aria-label="Testfall löschen">
+                                            <?= svg_icon('trash') ?>
                                         </button>
                                     </form>
                                 </td>
@@ -176,194 +198,47 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
         </table>
     </div>
 
-    <!-- Neuer Testfall hinzufügen (Inline) -->
     <?php if ($isEditable): ?>
-        <details class="mb-2" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:4px;padding:0.5rem;">
-            <summary class="small font-weight-bold" style="cursor:pointer;color:#2563eb;">
-                ➕ Weiteren Testfall manuell hinzufügen
+        <details class="proc-accordion">
+            <summary>
+                <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                    <?= svg_icon('plus') ?>
+                    <span>Weiteren Testfall hinzufügen</span>
+                </span>
             </summary>
-            <form method="post" action="/app-procurement/<?= (int) $procurement->id ?>/gates/<?= (int) $gate->id ?>/test-cases" class="mt-2">
-                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                <div class="row">
-                    <div class="col-md-5 form-group mb-2">
-                        <label class="small font-weight-bold">Funktionsbezeichnung / Testfall *</label>
-                        <input type="text" name="test_case_title" class="form-control form-control-sm" required placeholder="z. B. Excel-Export großer Datenmengen">
+            <div class="proc-accordion-body">
+                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/test-cases">
+                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="tc_title_<?= e((string) $gate->id) ?>">Funktionsbezeichnung / Testfall *</label>
+                            <input type="text" id="tc_title_<?= e((string) $gate->id) ?>" name="test_case_title" class="form-control form-control-sm" required placeholder="z. B. Export großer Datenmengen">
+                        </div>
+                        <div class="form-group">
+                            <label for="tc_expected_<?= e((string) $gate->id) ?>">Erwartetes Verhalten</label>
+                            <input type="text" id="tc_expected_<?= e((string) $gate->id) ?>" name="expected_behavior" class="form-control form-control-sm" placeholder="z. B. Datei wird fehlerfrei erzeugt">
+                        </div>
+                        <div class="form-group">
+                            <label for="tc_status_<?= e((string) $gate->id) ?>">Erstes Ergebnis</label>
+                            <select id="tc_status_<?= e((string) $gate->id) ?>" name="test_status" class="form-control form-control-sm">
+                                <option value="pending">Offen</option>
+                                <option value="passed">Bestanden</option>
+                                <option value="passed_with_conditions">Mit Mängeln</option>
+                                <option value="failed">Fehlgeschlagen</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="col-md-4 form-group mb-2">
-                        <label class="small font-weight-bold">Erwartetes Verhalten</label>
-                        <input type="text" name="expected_behavior" class="form-control form-control-sm" placeholder="z. B. Exportdatei wird innerhalb von 5s generiert">
+                    <div class="form-group">
+                        <label for="tc_actual_<?= e((string) $gate->id) ?>">Festgestelltes Verhalten (optional)</label>
+                        <textarea id="tc_actual_<?= e((string) $gate->id) ?>" name="actual_result" class="form-control form-control-sm" rows="2" placeholder="Beobachtungen im Testlauf..."></textarea>
                     </div>
-                    <div class="col-md-3 form-group mb-2">
-                        <label class="small font-weight-bold">Erstes Ergebnis</label>
-                        <select name="test_status" class="form-control form-control-sm">
-                            <option value="pending">Offen (Nicht ausgeführt)</option>
-                            <option value="passed">Bestanden</option>
-                            <option value="passed_with_conditions">Bestanden mit Mängeln</option>
-                            <option value="failed">Fehlgeschlagen</option>
-                        </select>
+                    <div class="text-right">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <?= svg_icon('plus') ?> Testfall anlegen
+                        </button>
                     </div>
-                </div>
-                <div class="form-group mb-2">
-                    <label class="small text-muted">Bemerkung / Festgestelltes Verhalten (optional):</label>
-                    <textarea name="actual_result" class="form-control form-control-sm" rows="1" placeholder="Details zum Testverlauf..."></textarea>
-                </div>
-                <div class="text-right">
-                    <button type="submit" class="btn btn-primary btn-sm">
-                        Testfall anlegen
-                    </button>
-                </div>
-            </form>
+                </form>
+            </div>
         </details>
     <?php endif; ?>
 </div>
-
-<script>
-if (typeof window.testMatrixHandlersInitialized === 'undefined') {
-    window.testMatrixHandlersInitialized = true;
-
-    // Clipboard Paste Handler für Screenshots
-    window.addEventListener('paste', function(e) {
-        var activeCaseRow = document.activeElement ? document.activeElement.closest('.test-case-row') : null;
-        if (!activeCaseRow) {
-            // Falls keine Zeile aktiv fokussiert ist, die erste sichtbare Zeile prüfen
-            var rows = document.querySelectorAll('.test-case-row');
-            if (rows.length === 1) {
-                activeCaseRow = rows[0];
-            }
-        }
-        if (!activeCaseRow) return;
-
-        var caseId = activeCaseRow.getAttribute('data-case-id');
-        var items = (e.clipboardData || e.originalEvent.clipboardData).items;
-        for (var i = 0; i < items.length; i++) {
-            if (items[i].type.indexOf('image') === 0) {
-                var blob = items[i].getAsFile();
-                var reader = new FileReader();
-                reader.onload = function(evt) {
-                    uploadScreenshotBase64(caseId, evt.target.result);
-                };
-                reader.readAsDataURL(blob);
-                e.preventDefault();
-                break;
-            }
-        }
-    });
-
-    window.triggerScreenshotUpload = function(procId, caseId) {
-        var input = document.getElementById('file-input-' + caseId);
-        if (input) input.click();
-    };
-
-    window.handleScreenshotFileInput = function(procId, caseId, input) {
-        if (!input.files || input.files.length === 0) return;
-        var file = input.files[0];
-        var reader = new FileReader();
-        reader.onload = function(evt) {
-            uploadScreenshotBase64(caseId, evt.target.result, file.name);
-        };
-        reader.readAsDataURL(file);
-    };
-
-    window.uploadScreenshotBase64 = function(caseId, dataUri, filename) {
-        var row = document.getElementById('test-case-row-' + caseId);
-        if (!row) return;
-
-        var procId = <?= (int) $procurement->id ?>;
-        var formData = new FormData();
-        formData.append('data_uri', dataUri);
-        formData.append('filename', filename || ('screenshot_' + Date.now() + '.png'));
-
-        var csrfMeta = document.querySelector('input[name="_csrf_token"]');
-        if (csrfMeta) formData.append('_csrf_token', csrfMeta.value);
-
-        fetch('/app-procurement/' + procId + '/test-cases/' + caseId + '/screenshots', {
-            method: 'POST',
-            body: formData,
-            headers: { 'Accept': 'application/json' }
-        })
-        .then(function(res) { return res.json(); })
-        .then(function(json) {
-            if (json.success && json.attachment) {
-                var pool = document.querySelector('.screenshot-pool-' + caseId);
-                if (pool) {
-                    var badge = document.createElement('a');
-                    badge.href = json.attachment.download_url;
-                    badge.target = '_blank';
-                    badge.className = 'badge badge-light p-1 d-inline-flex align-items-center gap-1';
-                    badge.style.border = '1px solid #cbd5e1';
-                    badge.style.textDecoration = 'none';
-                    badge.innerHTML = '📷 <span class="small" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (json.attachment.original_filename || 'screenshot.png') + '</span>';
-                    pool.appendChild(badge);
-                }
-            } else {
-                alert('Upload fehlgeschlagen: ' + (json.error || 'Unbekannter Fehler'));
-            }
-        })
-        .catch(function(err) {
-            alert('Netzwerkfehler beim Upload: ' + err.message);
-        });
-    };
-
-    window.updateTestCaseStatus = function(procId, gateId, caseId, newStatus) {
-        var formData = new FormData();
-        formData.append('test_case_id', caseId);
-        formData.append('test_status', newStatus);
-
-        var row = document.getElementById('test-case-row-' + caseId);
-        var titleEl = row ? row.querySelector('strong') : null;
-        if (titleEl) formData.append('test_case_title', titleEl.innerText.trim());
-
-        var csrfMeta = document.querySelector('input[name="_csrf_token"]');
-        if (csrfMeta) formData.append('_csrf_token', csrfMeta.value);
-
-        fetch('/app-procurement/' + procId + '/gates/' + gateId + '/test-cases', {
-            method: 'POST',
-            body: formData,
-            headers: { 'Accept': 'application/json' }
-        })
-        .then(function(res) { return res.json(); })
-        .then(function(json) {
-            if (json.success) {
-                // Seite aktualisieren um Freigabesperre-Badges und Summary zu refreshen
-                window.location.reload();
-            } else {
-                alert('Fehler beim Aktualisieren: ' + (json.error || 'Fehler'));
-            }
-        })
-        .catch(function(err) {
-            alert('Netzwerkfehler: ' + err.message);
-        });
-    };
-
-    window.editActualResult = function(procId, gateId, caseId, currentVal) {
-        var newVal = prompt('Festgestelltes Ergebnis / Bemerkung:', currentVal);
-        if (newVal === null) return;
-
-        var formData = new FormData();
-        formData.append('test_case_id', caseId);
-        formData.append('actual_result', newVal);
-
-        var row = document.getElementById('test-case-row-' + caseId);
-        var titleEl = row ? row.querySelector('strong') : null;
-        if (titleEl) formData.append('test_case_title', titleEl.innerText.trim());
-
-        var csrfMeta = document.querySelector('input[name="_csrf_token"]');
-        if (csrfMeta) formData.append('_csrf_token', csrfMeta.value);
-
-        fetch('/app-procurement/' + procId + '/gates/' + gateId + '/test-cases', {
-            method: 'POST',
-            body: formData,
-            headers: { 'Accept': 'application/json' }
-        })
-        .then(function(res) { return res.json(); })
-        .then(function(json) {
-            if (json.success) {
-                var textEl = document.getElementById('actual-text-' + caseId);
-                if (textEl) textEl.innerText = newVal || '–';
-            } else {
-                alert('Fehler beim Speichern: ' + (json.error || 'Fehler'));
-            }
-        });
-    };
-}
-</script>
