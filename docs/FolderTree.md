@@ -1140,6 +1140,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 052-procurement-standardized-dossier-pdf.md
 │   │   ├── 053-procurement-slas-and-process-reporting.md
 │   │   ├── 054-self-service-orders-module-and-navigation-widget.md
+│   │   ├── 055-procurement-progressive-dossier-layout.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien

@@ -17,7 +17,9 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 ## 2. Geplante funktionale Erweiterungen (Backlog & Roadmap)
 
-*Aktuell befinden sich alle spezifizierten Features im Status „Abgeschlossen“ (siehe Abschnitt 5).*
+| ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **F-055** | **Anwendungsbeschaffung: Progressives Dossier-Layout, Intake-Konsolidierung & LIFO-Phasen-Verlagerung**<br>Zusammenführung aller Antrags- und Intake-Angaben direkt im Dossier-Kopfbereich (Entfall redundanter Footer-Box), permanentes Prüfer-Cockpit („Mein Prüf-Fokus“) als prioritärer Action-Banner ganz oben, automatische Verlagerung abgeschlossener Phasen in die Dossier-Kopfkarte als schreibgeschützter Prüfbericht mit Informationsfokus, LIFO-Restriktion für Gate-Wiedereröffnungen (nur die zuletzt geschlossene Phase kann geöffnet werden mit automatischem Rückwandern) sowie Bündelung der Verfahrenskommunikation mit Netto-SLA-Klärungsschleifen. | Service Request Management, Architecture Management, Information Security Management, Continual Improvement | [`055-procurement-progressive-dossier-layout.md`](features/055-procurement-progressive-dossier-layout.md) | 📝 Konzeption / Geplant |
 
 ---
 
