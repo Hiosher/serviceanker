@@ -48,7 +48,7 @@ $selectedCategory = $selectedCategory ?? '';
                     </button>
                 </div>
                 <div class="catalog-meta">
-                    <span class="badge" id="catalog-count-badge"><?= count($catalogItems) ?> Leistungen</span>
+                    <span class="badge badge-neutral" id="catalog-count-badge"><?= count($catalogItems) ?> Leistungen</span>
                 </div>
             </div>
 
@@ -100,7 +100,7 @@ $selectedCategory = $selectedCategory ?? '';
                              data-keywords="<?= e($lowerKw) ?>"
                              style="<?= $matchesServer ? '' : 'display:none;' ?>">
                         <div class="catalog-card-header">
-                            <span class="badge"><?= e($item->category) ?></span>
+                            <span class="badge badge-neutral"><?= e($item->category) ?></span>
                             <?php if ($item->requiresApproval): ?>
                                 <span class="badge badge-warning" title="Erfordert Genehmigung"><?= svg_icon('shield', ['class' => 'icon']) ?> Genehmigung</span>
                             <?php endif; ?>
@@ -149,7 +149,7 @@ $selectedCategory = $selectedCategory ?? '';
                 <div>
                     <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                         <strong><?= e($activeItem->name) ?></strong>
-                        <span class="badge"><?= e($activeItem->category) ?></span>
+                        <span class="badge badge-neutral"><?= e($activeItem->category) ?></span>
                         <?php if ($activeItem->requiresApproval): ?>
                             <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> Genehmigung erforderlich</span>
                         <?php endif; ?>
@@ -347,219 +347,3 @@ $selectedCategory = $selectedCategory ?? '';
     </div>
 <?php endif; ?>
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // 1. Katalog-Filter & Suche (Übersichtsseite)
-    const searchInput = document.getElementById('catalog-search-input');
-    const searchClear = document.getElementById('catalog-search-clear');
-    const categoryBtns = document.querySelectorAll('.catalog-category-btn');
-    const catalogCards = document.querySelectorAll('[data-catalog-item]');
-    const emptyState = document.getElementById('catalog-empty-state');
-    const countBadge = document.getElementById('catalog-count-badge');
-    const resetBtn = document.getElementById('catalog-reset-filters');
-
-    if (searchInput) {
-        let activeCategory = 'all';
-
-        function filterCatalog() {
-            const query = (searchInput.value || '').toLowerCase().trim();
-            let visibleCount = 0;
-
-            catalogCards.forEach(card => {
-                const name = card.dataset.name || '';
-                const desc = card.dataset.description || '';
-                const cat = card.dataset.category || '';
-                const kw = card.dataset.keywords || '';
-
-                const matchesQuery = !query || name.includes(query) || desc.includes(query) || cat.toLowerCase().includes(query) || kw.includes(query);
-                const matchesCat = activeCategory === 'all' || cat === activeCategory;
-
-                if (matchesQuery && matchesCat) {
-                    card.style.display = '';
-                    visibleCount++;
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-
-            if (countBadge) {
-                countBadge.textContent = `${visibleCount} Leistung${visibleCount === 1 ? '' : 'en'}`;
-            }
-            if (emptyState) {
-                emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
-            }
-            if (searchClear) {
-                searchClear.style.display = query ? 'inline-flex' : 'none';
-            }
-        }
-
-        searchInput.addEventListener('input', filterCatalog);
-        if (searchClear) {
-            searchClear.addEventListener('click', () => {
-                searchInput.value = '';
-                filterCatalog();
-                searchInput.focus();
-            });
-        }
-
-        categoryBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                categoryBtns.forEach(b => b.classList.remove('btn-primary', 'active'));
-                categoryBtns.forEach(b => b.classList.add('btn-outline'));
-                btn.classList.add('btn-primary', 'active');
-                btn.classList.remove('btn-outline');
-                activeCategory = btn.dataset.category;
-                filterCatalog();
-            });
-        });
-
-        if (resetBtn) {
-            resetBtn.addEventListener('click', () => {
-                searchInput.value = '';
-                activeCategory = 'all';
-                categoryBtns.forEach(b => {
-                    if (b.dataset.category === 'all') {
-                        b.classList.add('btn-primary', 'active');
-                        b.classList.remove('btn-outline');
-                    } else {
-                        b.classList.remove('btn-primary', 'active');
-                        b.classList.add('btn-outline');
-                    }
-                });
-                filterCatalog();
-            });
-        }
-    }
-
-    // 2. Dynamische Bedingungslogik & CMDB-Integration (Formularseite)
-    const dynamicGroups = document.querySelectorAll('.custom-field-group[data-depends-field]');
-    const cmdbCiSelects = document.querySelectorAll('.cmdb-ci-select');
-
-    function evaluateDependencies() {
-        dynamicGroups.forEach(group => {
-            const parentName = group.dataset.dependsField;
-            const operator = group.dataset.dependsOperator || 'equals';
-            const expectedRaw = group.dataset.dependsValue || '';
-
-            const parentGroup = document.querySelector(`.custom-field-group[data-field-name="${parentName}"]`);
-            const parentInput = parentGroup ? parentGroup.querySelector('[data-cf-input]') : null;
-
-            let parentVal = '';
-            if (parentInput) {
-                if (parentInput.type === 'checkbox') {
-                    parentVal = parentInput.checked ? '1' : '0';
-                } else {
-                    parentVal = parentInput.value;
-                }
-            }
-
-            let isSatisfied = false;
-            switch (operator) {
-                case 'equals':
-                    isSatisfied = (String(parentVal).trim() === String(expectedRaw).trim());
-                    break;
-                case 'not_equals':
-                    isSatisfied = (String(parentVal).trim() !== String(expectedRaw).trim());
-                    break;
-                case 'is_not_empty':
-                    isSatisfied = (parentVal !== null && String(parentVal).trim() !== '');
-                    break;
-                case 'in':
-                    let expectedArr = [];
-                    try {
-                        expectedArr = JSON.parse(expectedRaw);
-                    } catch (e) {
-                        expectedArr = expectedRaw.split(',').map(s => s.trim());
-                    }
-                    if (!Array.isArray(expectedArr)) expectedArr = [expectedArr];
-                    isSatisfied = expectedArr.map(String).includes(String(parentVal).trim());
-                    break;
-                default:
-                    isSatisfied = true;
-            }
-
-            const childInput = group.querySelector('[data-cf-input]');
-            const isOriginallyRequired = group.dataset.required === '1';
-
-            if (isSatisfied) {
-                group.style.display = '';
-                if (childInput) {
-                    childInput.disabled = false;
-                    if (isOriginallyRequired) {
-                        childInput.required = true;
-                    }
-                }
-            } else {
-                group.style.display = 'none';
-                if (childInput) {
-                    childInput.disabled = true; // Verhindert Übermittlung von Phantomwerten
-                    childInput.required = false; // Verhindert HTML5-Validierungsfehler
-                }
-            }
-        });
-    }
-
-    // Initialisiere CMDB-Dropdowns
-    cmdbCiSelects.forEach(select => {
-        const ciType = select.dataset.ciType || '';
-        const url = '/api/cmdb/options' + (ciType ? '?type=' + encodeURIComponent(ciType) : '');
-
-        fetch(url, { headers: { 'Accept': 'application/json' } })
-            .then(res => res.json())
-            .then(response => {
-                const items = response.data || [];
-                select.innerHTML = '<option value="">– Bitte wählen –</option>';
-                items.forEach(ci => {
-                    const opt = document.createElement('option');
-                    opt.value = ci.id;
-                    opt.textContent = `${ci.name} (${ci.ci_number})`;
-                    select.appendChild(opt);
-                });
-            })
-            .catch(() => {
-                select.innerHTML = '<option value="">Fehler beim Laden der CMDB-Objekte</option>';
-            });
-
-        select.addEventListener('change', function() {
-            const fieldName = select.dataset.fieldName;
-            const ciId = select.value;
-            const targetInputs = document.querySelectorAll(`.cmdb-attribute-input[data-source-field="${fieldName}"]`);
-
-            if (!ciId) {
-                targetInputs.forEach(input => {
-                    input.value = '';
-                    input.dispatchEvent(new Event('change', { bubbles: true }));
-                });
-                return;
-            }
-
-            fetch(`/api/cmdb/${ciId}/attributes`, { headers: { 'Accept': 'application/json' } })
-                .then(res => res.json())
-                .then(res => {
-                    const data = res.data || {};
-                    targetInputs.forEach(input => {
-                        const attrKey = input.dataset.ciAttribute;
-                        let val = data[attrKey];
-                        if (val === undefined && data.attributes && typeof data.attributes === 'object') {
-                            val = data.attributes[attrKey];
-                        }
-                        input.value = (val !== undefined && val !== null) ? val : '';
-                        input.dispatchEvent(new Event('change', { bubbles: true }));
-                    });
-                })
-                .catch(() => {
-                    targetInputs.forEach(input => { input.value = ''; });
-                });
-        });
-    });
-
-    // Event-Listener für alle dynamischen Felder zur Re-Evaluation
-    document.querySelectorAll('[data-cf-input]').forEach(input => {
-        input.addEventListener('change', evaluateDependencies);
-        input.addEventListener('input', evaluateDependencies);
-    });
-
-    // Initiale Auswertung
-    evaluateDependencies();
-});
-</script>

@@ -4802,6 +4802,618 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     flex-wrap: wrap;
 }
 
+/* ==========================================================================
+   Paket 3: Ticketing, Änderungen (Change), Probleme & Großstörungen (MIM)
+   ========================================================================== */
+
+/* --- KPI-Kacheln mit Akzentkante (Changes, Problems, Major Incidents) --- */
+.kpi-card-link {
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.kpi-card-link:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+
+.kpi-accent-primary {
+    border-left: 4px solid var(--primary);
+}
+
+.kpi-accent-warning {
+    border-left: 4px solid var(--warning);
+}
+
+.kpi-accent-danger {
+    border-left: 4px solid var(--danger);
+}
+
+.kpi-accent-success {
+    border-left: 4px solid var(--success);
+}
+
+.kpi-stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-top: 0.25rem;
+    line-height: 1.2;
+}
+
+/* --- Change-Kalender & Change-Formulare --- */
+.change-filter-bar {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    background: var(--bg-input);
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+}
+
+.change-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(120px, 1fr));
+    gap: 1px;
+    background: var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.change-calendar-weekday {
+    background: var(--bg-input);
+    padding: 0.5rem;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.change-calendar-pad {
+    background: var(--bg-input);
+    min-height: 105px;
+    padding: 0.4rem;
+}
+
+.change-calendar-day {
+    background: var(--bg-surface);
+    min-height: 105px;
+    padding: 0.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.change-calendar-day.is-today {
+    box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.change-calendar-day-num {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.change-calendar-day.is-today .change-calendar-day-num {
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.change-calendar-item {
+    display: block;
+    text-decoration: none;
+    padding: 0.25rem 0.4rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    background: var(--bg-body);
+    border-left: 3px solid var(--primary);
+    color: var(--text-main);
+}
+
+.change-calendar-item:hover {
+    background: var(--primary-light);
+}
+
+.change-calendar-item.has-conflict {
+    background: var(--danger-light);
+    border-left-color: var(--danger);
+}
+
+.change-calendar-conflict-label {
+    color: var(--danger);
+    font-size: 0.68rem;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+.change-fast-track-box {
+    background: var(--danger-light);
+    border: 1px solid var(--danger);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.change-fast-track-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--danger);
+}
+
+.change-conflict-banner {
+    background: var(--warning-light);
+    border: 1px solid var(--warning);
+    border-left: 4px solid var(--warning);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.change-conflict-title {
+    font-weight: 600;
+    color: var(--warning);
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.change-conflict-list {
+    margin: 0.4rem 0 0 1.25rem;
+    padding: 0;
+    font-size: 0.85rem;
+    color: var(--text-main);
+}
+
+.change-plan-box {
+    background: var(--bg-surface);
+    padding: 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.change-subtle-box {
+    background: var(--bg-input);
+    padding: 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.change-pir-box {
+    background: var(--success-light);
+    border: 1px solid var(--success);
+    padding: 0.85rem 1rem;
+    border-radius: 6px;
+}
+
+.change-cab-box {
+    border-left: 4px solid var(--warning);
+    background: var(--bg-input);
+    padding: 1rem;
+    border-radius: 0 6px 6px 0;
+    border-top: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.change-phase-form {
+    background: var(--bg-input);
+    padding: 0.85rem 1rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+/* --- Problem Management --- */
+.problem-two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (max-width: 992px) {
+    .problem-two-col {
+        grid-template-columns: 1fr;
+    }
+}
+
+.problem-five-why-box {
+    background: var(--bg-input);
+    padding: 0.75rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    margin-bottom: 1rem;
+}
+
+.problem-workaround-card {
+    border-left: 4px solid var(--primary);
+}
+
+.problem-resolution-card {
+    border-left: 4px solid var(--success);
+}
+
+/* --- Major Incident Management: War-Room & PIR --- */
+.war-room-hero {
+    background: linear-gradient(135deg, var(--bg-sidebar-elevated) 0%, var(--bg-sidebar) 100%);
+    color: var(--bg-surface);
+    border: none;
+    padding: 1.25rem 1.5rem;
+}
+
+.war-room-hero-title {
+    color: var(--bg-surface);
+    font-size: 1.35rem;
+    margin: 0 0 0.4rem 0;
+    font-weight: 700;
+}
+
+.war-room-hero-impact {
+    font-size: 0.88rem;
+    color: var(--text-sidebar-muted);
+    max-width: 800px;
+}
+
+.war-room-ticket-link {
+    color: var(--primary-light);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.war-room-ticket-link:hover {
+    text-decoration: underline;
+}
+
+.war-room-meta {
+    font-size: 0.8rem;
+    color: var(--border-input);
+}
+
+.war-room-outline-btn {
+    color: var(--bg-surface);
+    border-color: var(--border-sidebar);
+}
+
+.war-room-outline-btn:hover {
+    background: var(--bg-sidebar-elevated);
+    color: var(--bg-surface);
+}
+
+.war-room-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 992px) {
+    .war-room-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.war-room-timeline-item {
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    background: var(--bg-surface);
+}
+
+.war-room-timeline-item.is-pinned {
+    border-left-color: var(--warning);
+    background: var(--warning-light);
+}
+
+.war-room-broadcast-card {
+    border-top: 3px solid var(--primary);
+}
+
+.pir-document-card {
+    padding: 2rem;
+    max-width: 960px;
+    margin: 0 auto;
+    background: var(--bg-surface);
+    border-radius: var(--radius);
+}
+
+.pir-header {
+    border-bottom: 2px solid var(--text-main);
+    padding-bottom: 1rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.pir-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+}
+
+.pir-section-title {
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.pir-impact-box {
+    white-space: pre-wrap;
+    line-height: 1.6;
+    font-size: 0.95rem;
+    background: var(--bg-input);
+    padding: 0.85rem 1rem;
+    border-radius: 6px;
+    border-left: 4px solid var(--danger);
+}
+
+.pir-summary-box {
+    white-space: pre-wrap;
+    line-height: 1.6;
+    font-size: 0.95rem;
+    background: var(--success-light);
+    padding: 1rem;
+    border-radius: 6px;
+    border-left: 4px solid var(--success);
+}
+
+.pir-pinned-row {
+    background: var(--warning-light);
+}
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
+
+    .pir-document-card {
+        box-shadow: none !important;
+        border: 1px solid var(--border-input) !important;
+        max-width: 100% !important;
+        padding: 1rem !important;
+    }
+}
+
+/* --- Ticketing: Listen, Formulare, KI-Assistenten & Detailansicht --- */
+.unread-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.ticket-row-unread {
+    font-weight: 600;
+}
+
+.ticket-clickable-row {
+    cursor: pointer;
+}
+
+.linked-ci-banner {
+    background: var(--primary-light);
+    border: 1px solid var(--primary);
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+}
+
+.template-picker-box {
+    background: var(--bg-input);
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.screenshot-preview-box {
+    display: none;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    margin-top: 0.5rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-input);
+    border-radius: 6px;
+}
+
+.screenshot-preview-img {
+    max-height: 50px;
+    max-width: 80px;
+    border-radius: 4px;
+    border: 1px solid var(--border-color);
+    object-fit: cover;
+}
+
+.screenshot-remove-btn {
+    color: var(--danger);
+    border-color: var(--danger);
+    font-size: 0.75rem;
+    padding: 2px 8px;
+}
+
+.major-incident-banner {
+    background: var(--danger-light);
+    border: 2px solid var(--danger);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.major-incident-banner-title {
+    color: var(--danger);
+    font-size: 1.05rem;
+}
+
+.major-incident-banner-meta {
+    font-size: 0.85rem;
+    color: var(--text-main);
+    margin-top: 0.2rem;
+}
+
+.major-incident-bridge-link {
+    font-weight: 600;
+    color: var(--danger);
+    text-decoration: underline;
+}
+
+.declare-major-form {
+    display: none;
+    margin-top: 0.6rem;
+    background: var(--bg-body);
+    padding: 0.6rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--danger);
+}
+
+.ai-summary-card {
+    border-left: 4px solid var(--primary);
+    background: var(--bg-surface);
+    padding: 0.85rem 1rem;
+}
+
+.ai-summary-text {
+    font-size: 0.84rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    background: var(--bg-input);
+    padding: 0.65rem 0.85rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.ai-reply-banner {
+    display: none;
+    background: var(--success-light);
+    border: 1px solid var(--success);
+    color: var(--success);
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    margin-bottom: 0.5rem;
+}
+
+.ai-triage-box {
+    display: none;
+    margin-top: 0.5rem;
+    background: var(--bg-input);
+    padding: 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    font-size: 0.8rem;
+}
+
+.workflow-step-card {
+    padding: 0.85rem 1rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+}
+
+.badge-deputy {
+    background: var(--revisor-light);
+    color: var(--revisor);
+    font-size: 0.75rem;
+    margin-left: 0.35rem;
+}
+
+.comment-internal-accent {
+    border-left: 4px solid var(--primary);
+}
+
+.email-recipient-box {
+    padding: 0.75rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    margin-bottom: 0.75rem;
+}
+
+.email-quote-box {
+    padding: 0.5rem;
+    background: var(--bg-input);
+    border-radius: 4px;
+    white-space: pre-wrap;
+    margin-top: 0.25rem;
+}
+
+.broadcast-linked-box {
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    padding: 0.75rem;
+    border-radius: var(--radius);
+}
+
+.kb-draft-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+}
+
+.kb-draft-dialog {
+    max-width: 700px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--bg-surface);
+    padding: 0;
+}
+
+.slash-popup {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    margin-bottom: 4px;
+    max-height: 220px;
+    overflow-y: auto;
+    z-index: 1000;
+    padding: 0.25rem;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border-input);
+    background: var(--bg-surface);
+}
+
+.slash-popup-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    padding: 0.4rem 0.6rem;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.82rem;
+    border-radius: 4px;
+    color: var(--text-main);
+}
+
+.slash-popup-item:hover {
+    background: var(--bg-body);
+}
+
+
 
 
 

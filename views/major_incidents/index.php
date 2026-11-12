@@ -11,45 +11,42 @@
 ?>
 <div class="content-header flex-between mb-lg">
     <div>
-        <h1 style="display:flex;align-items:center;gap:0.5rem;font-size:1.5rem;margin:0 0 0.25rem 0;">
-            <span style="color:var(--danger);"><?= svg_icon('zap') ?></span>
-            Major Incident Management (MIM)
-        </h1>
-        <p class="text-muted" style="margin:0;font-size:0.9rem;">
-            Krisen-Workflow für Großstörungen (P1), Incident-Swarming, Stakeholder-Broadcasts und Live-War-Room.
-        </p>
+        <h2 style="display:flex;align-items:center;gap:0.5rem;font-size:1.35rem;margin:0;">
+            <span class="text-danger"><?= svg_icon('zap') ?></span>
+            Großstörungen (Major Incident Management)
+        </h2>
     </div>
 </div>
 
 <!-- KPI Tiles -->
 <div class="grid-stats mb-lg" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;">
-    <div class="card" style="padding:1rem;border-left:4px solid var(--danger);">
+    <div class="card kpi-accent-danger" style="padding:1rem;">
         <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Aktive Krisen</div>
-        <div style="font-size:1.8rem;font-weight:700;color:var(--danger);margin-top:0.25rem;">
+        <div class="kpi-stat-value text-danger">
             <?= e($statusCounts['active'] ?? 0) ?>
         </div>
         <div class="text-muted" style="font-size:0.75rem;">Operativer War-Room aktiv</div>
     </div>
 
-    <div class="card" style="padding:1rem;border-left:4px solid var(--warning);">
+    <div class="card kpi-accent-warning" style="padding:1rem;">
         <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">In Überwachung</div>
-        <div style="font-size:1.8rem;font-weight:700;color:var(--warning);margin-top:0.25rem;">
+        <div class="kpi-stat-value text-warning">
             <?= e($statusCounts['monitoring'] ?? 0) ?>
         </div>
-        <div class="text-muted" style="font-size:0.75rem;">Fix appliziert, Testphase</div>
+        <div class="text-muted" style="font-size:0.75rem;">Korrektur aktiv, Testphase</div>
     </div>
 
-    <div class="card" style="padding:1rem;border-left:4px solid var(--info);">
-        <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Eingedämmt / Workaround</div>
-        <div style="font-size:1.8rem;font-weight:700;color:var(--info);margin-top:0.25rem;">
+    <div class="card kpi-accent-primary" style="padding:1rem;">
+        <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Eingedämmt / Übergangslösung</div>
+        <div class="kpi-stat-value text-primary">
             <?= e($statusCounts['mitigated'] ?? 0) ?>
         </div>
         <div class="text-muted" style="font-size:0.75rem;">Auswirkung gemindert</div>
     </div>
 
-    <div class="card" style="padding:1rem;border-left:4px solid var(--success);">
+    <div class="card kpi-accent-success" style="padding:1rem;">
         <div class="text-muted" style="font-size:0.8rem;text-transform:uppercase;font-weight:600;">Ø Wiederherstellung (MTTR)</div>
-        <div style="font-size:1.8rem;font-weight:700;color:var(--success);margin-top:0.25rem;">
+        <div class="kpi-stat-value text-success">
             <?= $avgMttr !== null ? e($avgMttr) . ' <span style="font-size:1rem;font-weight:400;">Min.</span>' : '–' ?>
         </div>
         <div class="text-muted" style="font-size:0.75rem;">Historischer Schnitt</div>

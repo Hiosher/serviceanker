@@ -83,7 +83,7 @@ $drillPendingUrl = '/tickets?' . http_build_query(array_merge($baseCenterParams,
                 </span>
             <?php endif; ?>
         </div>
-        <div class="card-summary-right" onclick="event.stopPropagation();">
+        <div class="card-summary-right" data-stop-propagation="true">
             <?php if ($hasActiveFilters): ?>
                 <a href="/tickets?reset=1" class="btn btn-outline btn-sm" style="font-size:0.8rem;margin-right:0.5rem;" title="Alle Filter zurücksetzen">Filter zurücksetzen</a>
             <?php endif; ?>
@@ -336,17 +336,16 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                             $urgencyClass = 'urgency-paused';
                         }
                         ?>
-                        <tr class="ticket-table-row <?= $urgencyClass ?> <?= $ticket->hasUnreadUpdate ? 'ticket-row-unread' : '' ?>"
+                        <tr class="ticket-table-row ticket-clickable-row <?= $urgencyClass ?> <?= $ticket->hasUnreadUpdate ? 'ticket-row-unread' : '' ?>"
                             data-href="/tickets/<?= e($ticket->id) ?>"
                             tabindex="0"
                             role="link"
-                            aria-label="Ticket <?= e($ticket->ticketNumber) ?>: <?= e($ticket->title) ?>"
-                            style="<?= $ticket->hasUnreadUpdate ? 'background-color:rgba(2,132,199,0.03);' : '' ?>">
+                            aria-label="Ticket <?= e($ticket->ticketNumber) ?>: <?= e($ticket->title) ?>">
                             <td class="text-mono">
                                 <div style="display:flex;flex-direction:column;gap:3px;">
                                     <div style="display:flex;align-items:center;gap:6px;">
                                         <?php if ($ticket->hasUnreadUpdate): ?>
-                                            <span class="unread-dot" title="Ungelesene neue Aktivität" style="width:8px;height:8px;border-radius:50%;background:#0284c7;display:inline-block;flex-shrink:0;"></span>
+                                            <span class="unread-dot" title="Ungelesene neue Aktivität"></span>
                                         <?php endif; ?>
                                         <a href="/tickets/<?= e($ticket->id) ?>" class="ticket-link">
                                             <strong><?= e($ticket->ticketNumber) ?></strong>
@@ -441,122 +440,3 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
     </div>
 </section>
 
-<!-- Interaktive Skripte: Schnellsuche-Shortcut, Such-Historie & Zeilen-Klick-Navigation -->
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. Tastatur-Shortcut '/' oder 'Ctrl+K' / 'Cmd+K' für Schnellsuche
-    window.addEventListener('keydown', (e) => {
-        if ((e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
-            e.preventDefault();
-            const searchInput = document.getElementById('table-quick-search-input');
-            if (searchInput) {
-                searchInput.focus();
-                searchInput.select();
-            }
-        }
-    });
-
-    // 2. Zuletzt gewählte Inline-Schnellsuche im Browser merken (LocalStorage & Datalist)
-    const RECENT_KEY = 'serviceanker_recent_ticket_searches';
-    const LAST_SEARCH_KEY = 'serviceanker_last_ticket_search';
-    const searchInput = document.getElementById('table-quick-search-input');
-    const datalist = document.getElementById('recent-ticket-searches');
-
-    function loadRecentSearches() {
-        try {
-            return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-        } catch {
-            return [];
-        }
-    }
-
-    function saveSearchTerm(term) {
-        if (!term || !term.trim()) {
-            localStorage.removeItem(LAST_SEARCH_KEY);
-            return;
-        }
-        term = term.trim();
-        localStorage.setItem(LAST_SEARCH_KEY, term);
-        let list = loadRecentSearches().filter(s => s.toLowerCase() !== term.toLowerCase());
-        list.unshift(term);
-        if (list.length > 6) list = list.slice(0, 6);
-        try {
-            localStorage.setItem(RECENT_KEY, JSON.stringify(list));
-        } catch {}
-    }
-
-    function renderDatalist() {
-        if (!datalist) return;
-        datalist.innerHTML = '';
-        const list = loadRecentSearches();
-        list.forEach(term => {
-            const opt = document.createElement('option');
-            opt.value = term;
-            datalist.appendChild(opt);
-        });
-    }
-
-    renderDatalist();
-
-    if (searchInput) {
-        if (searchInput.value && searchInput.value.trim()) {
-            saveSearchTerm(searchInput.value.trim());
-            renderDatalist();
-        }
-
-        searchInput.form?.addEventListener('submit', () => {
-            saveSearchTerm(searchInput.value);
-        });
-    }
-
-    // Wenn der Nutzer auf "Suche leeren" (x) oder "Zurücksetzen" klickt, LocalStorage bereinigen
-    const LAST_ACTIVITY_KEY = 'serviceanker_last_ticket_activity';
-    document.querySelectorAll('.inline-search-clear, a[href*="reset=1"]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            localStorage.removeItem(LAST_SEARCH_KEY);
-            if (btn.matches('a[href*="reset=1"]')) {
-                localStorage.removeItem(LAST_ACTIVITY_KEY);
-            }
-        });
-    });
-
-    // Klick auf Ansichts-Buttons merkt Auswahl im Browser
-    document.querySelectorAll('.activity-quick-filters a[href*="activity="]').forEach(link => {
-        link.addEventListener('click', () => {
-            const url = new URL(link.href, window.location.origin);
-            const act = url.searchParams.get('activity') || '';
-            if (act) {
-                localStorage.setItem(LAST_ACTIVITY_KEY, act);
-            } else {
-                localStorage.removeItem(LAST_ACTIVITY_KEY);
-            }
-        });
-    });
-
-    // 3. Ganze Zeile klickbar (ausgenommen Text-Markierung oder Klick auf Buttons/Links)
-    const table = document.querySelector('.ticket-table-main');
-    if (table) {
-        table.addEventListener('click', (e) => {
-            if (e.target.closest('a, button, input, select, textarea, label')) {
-                return;
-            }
-            const row = e.target.closest('tr[data-href]');
-            if (row && row.dataset.href) {
-                const selection = window.getSelection();
-                if (selection && selection.toString().trim().length > 0) {
-                    return;
-                }
-                window.location.href = row.dataset.href;
-            }
-        });
-        table.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                const row = e.target.closest('tr[data-href]');
-                if (row && row.dataset.href && e.target === row) {
-                    window.location.href = row.dataset.href;
-                }
-            }
-        });
-    }
-});
-</script>

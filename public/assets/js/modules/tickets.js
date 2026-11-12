@@ -1,0 +1,1325 @@
+/**
+ * ServiceAnker – Interaktionsmodul für Ticketing & Change-Erfassung
+ *
+ * Bündelt clientseitige Interaktionen für:
+ * - Ticket-Übersicht (Schnellsuche-Shortcut, Such-Historie, klickbare Zeilen)
+ * - Störungsmeldung (Vorlagenauswahl, Prioritäts-Mapping, Kategorie-Filterung, Screenshot-Paste)
+ * - Service-Anfrage (Bedingungslogik für Zusatzfelder, CMDB-Attribut-Synchronisation)
+ * - Änderungsantrag / RFC (Notfall-Fast-Track, Vorlagen, Live-Konfliktprüfung, Wartungsfenster)
+ * - Ticket-Detailansicht (Kommentar/E-Mail-Tabs, Zitat-/Weiterleitungs-Editor, Textbausteine & Slash-Commands, KI-Assistenten)
+ */
+
+import { initTicketAiAssistant } from '../ticket-ai-assistant.js';
+
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function parseJsonAttribute(el, attrName, fallback) {
+    if (!el) return fallback;
+    const raw = el.getAttribute(attrName);
+    if (!raw) return fallback;
+    try {
+        return JSON.parse(raw);
+    } catch {
+        return fallback;
+    }
+}
+
+export function enableScreenshotPaste(textareaId, fileInputId, previewContainerId) {
+    const textarea = document.getElementById(textareaId);
+    const fileInput = document.getElementById(fileInputId);
+    const previewContainer = document.getElementById(previewContainerId);
+    if (!textarea || !fileInput) return;
+
+    function renderPreview(file) {
+        if (!previewContainer) return;
+        if (!file || !file.type.startsWith('image/')) {
+            previewContainer.style.display = 'none';
+            previewContainer.innerHTML = '';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.addEventListener('load', (e) => {
+            const sizeKb = Math.round(file.size / 1024);
+            previewContainer.className = 'screenshot-preview-box';
+            previewContainer.style.display = 'flex';
+            previewContainer.innerHTML = `
+                <img src="${escapeHtml(e.target.result)}" alt="Vorschau" class="screenshot-preview-img">
+                <div style="flex:1;min-width:0;font-size:0.82rem;">
+                    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(file.name)}</div>
+                    <div class="text-muted" style="font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline screenshot-remove-btn" title="Screenshot entfernen">
+                    &times; Entfernen
+                </button>
+            `;
+
+            const removeBtn = previewContainer.querySelector('button');
+            if (removeBtn) {
+                removeBtn.addEventListener('click', () => {
+                    fileInput.value = '';
+                    previewContainer.style.display = 'none';
+                    previewContainer.innerHTML = '';
+                });
+            }
+        });
+        reader.readAsDataURL(file);
+    }
+
+    textarea.addEventListener('paste', (e) => {
+        const clipboardData = e.clipboardData || window.clipboardData;
+        if (!clipboardData || !clipboardData.items) return;
+
+        for (let i = 0; i < clipboardData.items.length; i++) {
+            const item = clipboardData.items[i];
+            if (item.type.indexOf('image') !== -1) {
+                const blob = item.getAsFile();
+                if (!blob) continue;
+
+                const now = new Date();
+                const pad = (n) => String(n).padStart(2, '0');
+                const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+                const ext = blob.type.split('/')[1] || 'png';
+                const filename = `screenshot_${stamp}.${ext}`;
+
+                const file = new File([blob], filename, { type: blob.type || 'image/png' });
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    fileInput.files = dt.files;
+                } catch {
+                    // DataTransfer nicht unterstützt
+                }
+
+                renderPreview(file);
+                break;
+            }
+        }
+    });
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files[0]) {
+            renderPreview(fileInput.files[0]);
+        } else {
+            renderPreview(null);
+        }
+    });
+}
+
+function initTicketList() {
+    const searchInput = document.getElementById('table-quick-search-input');
+    const table = document.querySelector('.ticket-table-main');
+    if (!searchInput && !table) return;
+
+    window.addEventListener('keydown', (e) => {
+        if (
+            (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) &&
+            document.activeElement &&
+            !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)
+        ) {
+            e.preventDefault();
+            if (searchInput) {
+                searchInput.focus();
+                searchInput.select();
+            }
+        }
+    });
+
+    const RECENT_KEY = 'serviceanker_recent_ticket_searches';
+    const LAST_SEARCH_KEY = 'serviceanker_last_ticket_search';
+    const LAST_ACTIVITY_KEY = 'serviceanker_last_ticket_activity';
+    const datalist = document.getElementById('recent-ticket-searches');
+
+    function loadRecentSearches() {
+        try {
+            return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+        } catch {
+            return [];
+        }
+    }
+
+    function saveSearchTerm(term) {
+        if (!term || !term.trim()) {
+            localStorage.removeItem(LAST_SEARCH_KEY);
+            return;
+        }
+        const cleaned = term.trim();
+        localStorage.setItem(LAST_SEARCH_KEY, cleaned);
+        let list = loadRecentSearches().filter((s) => s.toLowerCase() !== cleaned.toLowerCase());
+        list.unshift(cleaned);
+        if (list.length > 6) list = list.slice(0, 6);
+        try {
+            localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+        } catch {
+            // LocalStorage nicht verfügbar
+        }
+    }
+
+    function renderDatalist() {
+        if (!datalist) return;
+        datalist.innerHTML = '';
+        loadRecentSearches().forEach((term) => {
+            const opt = document.createElement('option');
+            opt.value = term;
+            datalist.appendChild(opt);
+        });
+    }
+
+    renderDatalist();
+
+    if (searchInput) {
+        if (searchInput.value && searchInput.value.trim()) {
+            saveSearchTerm(searchInput.value.trim());
+            renderDatalist();
+        }
+        if (searchInput.form) {
+            searchInput.form.addEventListener('submit', () => {
+                saveSearchTerm(searchInput.value);
+            });
+        }
+    }
+
+    document.querySelectorAll('.inline-search-clear, a[href*="reset=1"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            localStorage.removeItem(LAST_SEARCH_KEY);
+            if (btn.matches('a[href*="reset=1"]')) {
+                localStorage.removeItem(LAST_ACTIVITY_KEY);
+            }
+        });
+    });
+
+    document.querySelectorAll('.activity-quick-filters a[href*="activity="]').forEach((link) => {
+        link.addEventListener('click', () => {
+            const url = new URL(link.href, window.location.origin);
+            const act = url.searchParams.get('activity') || '';
+            if (act) {
+                localStorage.setItem(LAST_ACTIVITY_KEY, act);
+            } else {
+                localStorage.removeItem(LAST_ACTIVITY_KEY);
+            }
+        });
+    });
+
+    if (table) {
+        table.addEventListener('click', (e) => {
+            if (e.target.closest('a, button, input, select, textarea, label')) {
+                return;
+            }
+            const row = e.target.closest('tr[data-href]');
+            if (row && row.dataset.href) {
+                const selection = window.getSelection();
+                if (selection && selection.toString().trim().length > 0) {
+                    return;
+                }
+                window.location.href = row.dataset.href;
+            }
+        });
+
+        table.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const row = e.target.closest('tr[data-href]');
+                if (row && row.dataset.href && e.target === row) {
+                    window.location.href = row.dataset.href;
+                }
+            }
+        });
+    }
+}
+
+function initCreateIncident() {
+    const form = document.querySelector('form[action="/tickets/incident"]');
+    if (!form) return;
+
+    const incidentTemplates = parseJsonAttribute(form, 'data-incident-templates', []);
+
+    function onUserPriorityChange(val) {
+        const impactEl = document.getElementById('impact');
+        const urgencyEl = document.getElementById('urgency');
+        if (!impactEl || !urgencyEl) return;
+        switch (val) {
+            case 'critical':
+                impactEl.value = 'critical';
+                urgencyEl.value = 'critical';
+                break;
+            case 'high':
+                impactEl.value = 'medium';
+                urgencyEl.value = 'high';
+                break;
+            case 'medium':
+                impactEl.value = 'medium';
+                urgencyEl.value = 'medium';
+                break;
+            case 'low':
+            default:
+                impactEl.value = 'low';
+                urgencyEl.value = 'low';
+                break;
+        }
+    }
+
+    function applyTemplateData(data) {
+        if (data.default_title_prefix) {
+            const titleEl = document.getElementById('title');
+            if (titleEl) {
+                titleEl.value = data.default_title_prefix;
+                titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+        if (data.category) {
+            const catSelect = document.getElementById('category');
+            if (catSelect) {
+                let found = false;
+                for (let i = 0; i < catSelect.options.length; i++) {
+                    if (catSelect.options[i].value === data.category) {
+                        catSelect.selectedIndex = i;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    const opt = new Option(data.category, data.category, true, true);
+                    catSelect.add(opt);
+                }
+            }
+        }
+        if (data.default_impact) {
+            const impSelect = document.getElementById('impact');
+            if (impSelect) impSelect.value = data.default_impact;
+        }
+        if (data.default_urgency) {
+            const urgSelect = document.getElementById('urgency');
+            if (urgSelect) urgSelect.value = data.default_urgency;
+        }
+        const userPrioSelect = document.getElementById('user_priority');
+        if (userPrioSelect && data.default_urgency) {
+            if (data.default_urgency === 'critical' || data.default_impact === 'critical') userPrioSelect.value = 'critical';
+            else if (data.default_urgency === 'high' || data.default_impact === 'high') userPrioSelect.value = 'high';
+            else if (data.default_urgency === 'medium' || data.default_impact === 'medium') userPrioSelect.value = 'medium';
+            else userPrioSelect.value = 'low';
+        }
+        if (data.default_description_template) {
+            const descEl = document.getElementById('description');
+            if (descEl) descEl.value = data.default_description_template;
+        }
+        if (data.default_service_center_id) {
+            const scSelect = document.getElementById('service_center_id');
+            if (scSelect) {
+                scSelect.value = String(data.default_service_center_id);
+                filterIncidentCategories();
+            }
+        }
+    }
+
+    function filterIncidentCategories() {
+        const scSelect = document.getElementById('service_center_id');
+        const catSelect = document.getElementById('category');
+        if (!catSelect || !scSelect) return;
+
+        const selectedScId = scSelect.value;
+        const currentVal = catSelect.value;
+        let hasCurrentVisible = false;
+
+        for (let i = 0; i < catSelect.options.length; i++) {
+            const opt = catSelect.options[i];
+            if (!opt.value) continue;
+            const isGlobal = opt.getAttribute('data-global') === '1';
+            const centersStr = opt.getAttribute('data-centers');
+            if (centersStr === null) continue;
+
+            const centers = centersStr ? centersStr.split(',') : [];
+            const visible = !selectedScId || isGlobal || centers.includes(selectedScId);
+
+            opt.hidden = !visible;
+            opt.disabled = !visible;
+
+            if (visible && opt.value === currentVal) {
+                hasCurrentVisible = true;
+            }
+        }
+
+        if (!hasCurrentVisible) {
+            for (let i = 0; i < catSelect.options.length; i++) {
+                if (!catSelect.options[i].hidden && !catSelect.options[i].disabled) {
+                    catSelect.value = catSelect.options[i].value;
+                    break;
+                }
+            }
+        }
+    }
+
+    const templateSelect = document.getElementById('template_selector');
+    if (templateSelect) {
+        templateSelect.addEventListener('change', () => {
+            const templateId = templateSelect.value;
+            if (!templateId) return;
+            const local = incidentTemplates.find((t) => String(t.id) === String(templateId));
+            if (local) {
+                applyTemplateData(local);
+            } else {
+                fetch('/api/templates/' + encodeURIComponent(templateId))
+                    .then((res) => res.json())
+                    .then((res) => {
+                        if (res && res.success && res.data) {
+                            applyTemplateData(res.data);
+                        }
+                    })
+                    .catch((err) => console.error('Fehler beim Laden der Vorlage:', err));
+            }
+        });
+    }
+
+    const userPrio = document.getElementById('user_priority');
+    if (userPrio) {
+        userPrio.addEventListener('change', () => onUserPriorityChange(userPrio.value));
+    }
+
+    const scSelect = document.getElementById('service_center_id');
+    if (scSelect) {
+        scSelect.addEventListener('change', filterIncidentCategories);
+    }
+
+    filterIncidentCategories();
+    enableScreenshotPaste('description', 'attachment', 'description-screenshot-preview');
+}
+
+function initCreateRequest() {
+    const form = document.querySelector('form[action="/tickets/request"]');
+    if (!form) return;
+
+    const dynamicGroups = document.querySelectorAll('.custom-field-group[data-depends-field]');
+    const cmdbCiSelects = document.querySelectorAll('.cmdb-ci-select');
+
+    function evaluateDependencies() {
+        dynamicGroups.forEach((group) => {
+            const parentName = group.dataset.dependsField;
+            const operator = group.dataset.dependsOperator || 'equals';
+            const expectedRaw = group.dataset.dependsValue || '';
+
+            const parentGroup = document.querySelector(`.custom-field-group[data-field-name="${parentName}"]`);
+            const parentInput = parentGroup ? parentGroup.querySelector('[data-cf-input]') : null;
+
+            let parentVal = '';
+            if (parentInput) {
+                parentVal = parentInput.type === 'checkbox' ? (parentInput.checked ? '1' : '0') : parentInput.value;
+            }
+
+            let isSatisfied = false;
+            switch (operator) {
+                case 'equals':
+                    isSatisfied = String(parentVal).trim() === String(expectedRaw).trim();
+                    break;
+                case 'not_equals':
+                    isSatisfied = String(parentVal).trim() !== String(expectedRaw).trim();
+                    break;
+                case 'is_not_empty':
+                    isSatisfied = parentVal !== null && String(parentVal).trim() !== '';
+                    break;
+                case 'in': {
+                    let expectedArr = [];
+                    try {
+                        expectedArr = JSON.parse(expectedRaw);
+                    } catch {
+                        expectedArr = expectedRaw.split(',').map((s) => s.trim());
+                    }
+                    if (!Array.isArray(expectedArr)) expectedArr = [expectedArr];
+                    isSatisfied = expectedArr.map(String).includes(String(parentVal).trim());
+                    break;
+                }
+                default:
+                    isSatisfied = true;
+            }
+
+            const childInput = group.querySelector('[data-cf-input]');
+            const isOriginallyRequired = group.dataset.required === '1';
+
+            if (isSatisfied) {
+                group.style.display = '';
+                if (childInput) {
+                    childInput.disabled = false;
+                    if (isOriginallyRequired) {
+                        childInput.required = true;
+                    }
+                }
+            } else {
+                group.style.display = 'none';
+                if (childInput) {
+                    childInput.disabled = true;
+                    childInput.required = false;
+                }
+            }
+        });
+    }
+
+    cmdbCiSelects.forEach((select) => {
+        const ciType = select.dataset.ciType || '';
+        const url = '/api/cmdb/options' + (ciType ? '?type=' + encodeURIComponent(ciType) : '');
+
+        fetch(url, { headers: { Accept: 'application/json' } })
+            .then((res) => res.json())
+            .then((response) => {
+                const items = response.data || [];
+                select.innerHTML = '<option value="">– Bitte wählen –</option>';
+                items.forEach((ci) => {
+                    const opt = document.createElement('option');
+                    opt.value = ci.id;
+                    opt.textContent = `${ci.name} (${ci.ci_number})`;
+                    select.appendChild(opt);
+                });
+            })
+            .catch(() => {
+                select.innerHTML = '<option value="">Fehler beim Laden der Geräte / Systeme (CMDB)</option>';
+            });
+
+        select.addEventListener('change', () => {
+            const fieldName = select.dataset.fieldName;
+            const ciId = select.value;
+            const targetInputs = document.querySelectorAll(`.cmdb-attribute-input[data-source-field="${fieldName}"]`);
+
+            if (!ciId) {
+                targetInputs.forEach((input) => {
+                    input.value = '';
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                return;
+            }
+
+            fetch(`/api/cmdb/${encodeURIComponent(ciId)}/attributes`, { headers: { Accept: 'application/json' } })
+                .then((res) => res.json())
+                .then((res) => {
+                    const data = res.data || {};
+                    targetInputs.forEach((input) => {
+                        const attrKey = input.dataset.ciAttribute;
+                        let val = data[attrKey];
+                        if (val === undefined && data.attributes && typeof data.attributes === 'object') {
+                            val = data.attributes[attrKey];
+                        }
+                        input.value = val !== undefined && val !== null ? val : '';
+                        input.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                })
+                .catch(() => {
+                    targetInputs.forEach((input) => {
+                        input.value = '';
+                    });
+                });
+        });
+    });
+
+    document.querySelectorAll('[data-cf-input]').forEach((input) => {
+        input.addEventListener('change', evaluateDependencies);
+        input.addEventListener('input', evaluateDependencies);
+    });
+
+    evaluateDependencies();
+}
+
+function initCreateChange() {
+    const form = document.getElementById('create-change-form');
+    if (!form) return;
+
+    const categoryEl = document.getElementById('change_category');
+    const fastTrackBox = document.getElementById('emergency-fast-track-box');
+    const fastTrackCheck = document.getElementById('is_emergency_fast_track');
+    const justGroup = document.getElementById('emergency-justification-group');
+    const justInput = document.getElementById('emergency_justification');
+    const targetCmdbRadio = document.getElementById('target_cmdb');
+    const targetDepRadio = document.getElementById('target_deployment');
+    const downtimeCheck = document.getElementById('requires_downtime');
+    const downtimeGroup = document.getElementById('downtime-minutes-group');
+
+    function onFastTrackToggled() {
+        if (!fastTrackCheck || !justGroup) return;
+        const checked = fastTrackCheck.checked;
+        justGroup.style.display = checked ? 'block' : 'none';
+        if (justInput) {
+            justInput.required = checked;
+        }
+    }
+
+    function onChangeCategoryChanged() {
+        if (!categoryEl || !fastTrackBox) return;
+        if (categoryEl.value === 'emergency_patch') {
+            fastTrackBox.style.display = 'block';
+        } else {
+            fastTrackBox.style.display = 'none';
+            if (fastTrackCheck) {
+                fastTrackCheck.checked = false;
+                onFastTrackToggled();
+            }
+        }
+    }
+
+    async function triggerConflictCheck() {
+        const startEl = document.getElementById('planned_start_at');
+        const endEl = document.getElementById('planned_end_at');
+        const banner = document.getElementById('conflict-warning-banner');
+        const list = document.getElementById('conflict-warning-list');
+        if (!startEl || !endEl || !banner || !list) return;
+
+        const startVal = startEl.value;
+        const endVal = endEl.value;
+        if (!startVal || !endVal) {
+            banner.style.display = 'none';
+            return;
+        }
+
+        const isCmdb = targetCmdbRadio ? targetCmdbRadio.checked : true;
+        const params = new URLSearchParams({ start: startVal, end: endVal });
+
+        if (isCmdb) {
+            const ciSelect = document.getElementById('affected_ci_ids');
+            const selected = ciSelect ? Array.from(ciSelect.selectedOptions).map((o) => o.value).filter(Boolean) : [];
+            if (selected.length === 0) {
+                banner.style.display = 'none';
+                return;
+            }
+            params.set('ci_ids', selected.join(','));
+        } else {
+            const depSelect = document.getElementById('deployment_type_id');
+            const depId = depSelect ? depSelect.value : '';
+            if (!depId) {
+                banner.style.display = 'none';
+                return;
+            }
+            params.set('deployment_type_id', depId);
+        }
+
+        try {
+            const res = await fetch('/api/changes/conflicts?' + params.toString(), {
+                headers: { Accept: 'application/json' },
+            });
+            const json = await res.json();
+            if (json && json.success && json.data && Array.isArray(json.data.conflicts) && json.data.conflicts.length > 0) {
+                list.innerHTML = '';
+                json.data.conflicts.forEach((c) => {
+                    const li = document.createElement('li');
+                    li.textContent = `${c.ticket_number} (${c.title}): ${c.planned_start_at} bis ${c.planned_end_at} – ${c.conflict_reason}`;
+                    list.appendChild(li);
+                });
+                banner.style.display = 'block';
+            } else {
+                banner.style.display = 'none';
+            }
+        } catch {
+            banner.style.display = 'none';
+        }
+    }
+
+    function onTargetTypeChanged() {
+        const isCmdb = targetCmdbRadio ? targetCmdbRadio.checked : true;
+        const secCmdb = document.getElementById('target-section-cmdb');
+        const secDep = document.getElementById('target-section-deployment');
+        if (secCmdb) secCmdb.style.display = isCmdb ? 'block' : 'none';
+        if (secDep) secDep.style.display = isCmdb ? 'none' : 'block';
+        triggerConflictCheck();
+    }
+
+    async function onChangeTemplateSelected(templateId) {
+        const customSec = document.getElementById('change-custom-fields-section');
+        const customContainer = document.getElementById('change-custom-fields-container');
+        if (!customSec || !customContainer) return;
+        customContainer.innerHTML = '';
+
+        if (!templateId) {
+            customSec.style.display = 'none';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/templates/' + encodeURIComponent(templateId), {
+                headers: { Accept: 'application/json' },
+            });
+            const json = await res.json();
+            if (!json || !json.success || !json.data) return;
+
+            const tpl = json.data;
+            const titleEl = document.getElementById('title');
+            if (tpl.default_title_prefix && titleEl && !titleEl.value) {
+                titleEl.value = tpl.default_title_prefix;
+            }
+            const catEl = document.getElementById('category');
+            if (tpl.category && catEl) {
+                catEl.value = tpl.category;
+            }
+            const descEl = document.getElementById('description');
+            if (tpl.default_description_template && descEl && !descEl.value) {
+                descEl.value = tpl.default_description_template;
+            }
+            if (tpl.default_change_category && categoryEl) {
+                categoryEl.value = tpl.default_change_category;
+                onChangeCategoryChanged();
+            }
+            const riskEl = document.getElementById('risk_level');
+            if (tpl.default_risk_level && riskEl) {
+                riskEl.value = tpl.default_risk_level;
+            }
+            const impEl = document.getElementById('impact');
+            if (tpl.default_impact && impEl) {
+                impEl.value = tpl.default_impact;
+            }
+            const urgEl = document.getElementById('urgency');
+            if (tpl.default_urgency && urgEl) {
+                urgEl.value = tpl.default_urgency;
+            }
+            if (tpl.default_target_type) {
+                if (tpl.default_target_type === 'deployment_type' && targetDepRadio) {
+                    targetDepRadio.checked = true;
+                } else if (targetCmdbRadio) {
+                    targetCmdbRadio.checked = true;
+                }
+                onTargetTypeChanged();
+            }
+            const depSelect = document.getElementById('deployment_type_id');
+            if (tpl.default_deployment_type_id && depSelect) {
+                depSelect.value = String(tpl.default_deployment_type_id);
+            }
+            const rbEl = document.getElementById('rollback_plan');
+            if (tpl.default_rollback_template && rbEl) {
+                rbEl.value = tpl.default_rollback_template;
+            }
+            const tpEl = document.getElementById('test_plan');
+            if (tpl.default_test_plan_template && tpEl) {
+                tpEl.value = tpl.default_test_plan_template;
+            }
+
+            if (Array.isArray(tpl.form_schema) && tpl.form_schema.length > 0) {
+                customSec.style.display = 'block';
+                tpl.form_schema.forEach((field) => {
+                    const key = field.name || field.key;
+                    const div = document.createElement('div');
+                    div.className = 'form-group';
+                    const label = document.createElement('label');
+                    label.textContent = field.label + (field.required ? ' *' : '');
+                    div.appendChild(label);
+
+                    if (field.type === 'select' && Array.isArray(field.options)) {
+                        const sel = document.createElement('select');
+                        sel.name = `custom_fields[${key}]`;
+                        sel.className = 'form-control';
+                        sel.required = Boolean(field.required);
+                        const emptyOpt = document.createElement('option');
+                        emptyOpt.value = '';
+                        emptyOpt.textContent = '– Bitte wählen –';
+                        sel.appendChild(emptyOpt);
+                        field.options.forEach((opt) => {
+                            const o = document.createElement('option');
+                            o.value = opt;
+                            o.textContent = opt;
+                            sel.appendChild(o);
+                        });
+                        div.appendChild(sel);
+                    } else if (field.type === 'checkbox') {
+                        const chkWrap = document.createElement('label');
+                        chkWrap.style.cssText = 'display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;';
+                        const chk = document.createElement('input');
+                        chk.type = 'checkbox';
+                        chk.name = `custom_fields[${key}]`;
+                        chk.value = '1';
+                        chk.required = Boolean(field.required);
+                        chkWrap.appendChild(chk);
+                        const span = document.createElement('span');
+                        span.textContent = field.label;
+                        chkWrap.appendChild(span);
+                        div.innerHTML = '';
+                        div.appendChild(chkWrap);
+                    } else if (field.type === 'textarea') {
+                        const ta = document.createElement('textarea');
+                        ta.name = `custom_fields[${key}]`;
+                        ta.rows = 2;
+                        ta.className = 'form-control';
+                        ta.required = Boolean(field.required);
+                        div.appendChild(ta);
+                    } else {
+                        const inp = document.createElement('input');
+                        inp.type = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text';
+                        inp.name = `custom_fields[${key}]`;
+                        inp.className = 'form-control';
+                        inp.required = Boolean(field.required);
+                        if (field.placeholder) inp.placeholder = field.placeholder;
+                        div.appendChild(inp);
+                    }
+                    customContainer.appendChild(div);
+                });
+            } else {
+                customSec.style.display = 'none';
+            }
+        } catch (err) {
+            console.error('Fehler beim Laden der Change-Vorlage:', err);
+        }
+    }
+
+    const templateSelect = document.getElementById('catalog_item_id');
+    if (templateSelect) {
+        templateSelect.addEventListener('change', () => onChangeTemplateSelected(templateSelect.value));
+    }
+    if (categoryEl) {
+        categoryEl.addEventListener('change', onChangeCategoryChanged);
+    }
+    if (fastTrackCheck) {
+        fastTrackCheck.addEventListener('change', onFastTrackToggled);
+    }
+    if (targetCmdbRadio) {
+        targetCmdbRadio.addEventListener('change', onTargetTypeChanged);
+    }
+    if (targetDepRadio) {
+        targetDepRadio.addEventListener('change', onTargetTypeChanged);
+    }
+    ['affected_ci_ids', 'deployment_type_id', 'planned_start_at', 'planned_end_at'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('change', triggerConflictCheck);
+        }
+    });
+    if (downtimeCheck && downtimeGroup) {
+        downtimeCheck.addEventListener('change', () => {
+            downtimeGroup.style.display = downtimeCheck.checked ? 'block' : 'none';
+        });
+    }
+}
+
+export function attachSlashCommandAutocomplete(textareaId, cannedResponsesData) {
+    const textarea = document.getElementById(textareaId);
+    if (!textarea || !textarea.parentElement || !Array.isArray(cannedResponsesData) || cannedResponsesData.length === 0) {
+        return;
+    }
+
+    const popup = document.createElement('div');
+    popup.className = 'card slash-popup';
+    textarea.parentElement.appendChild(popup);
+
+    textarea.addEventListener('input', () => {
+        const cursorPos = textarea.selectionStart || 0;
+        const textBeforeCursor = textarea.value.substring(0, cursorPos);
+        const match = textBeforeCursor.match(/(?:^|\s)\/([a-zA-Z0-9_-]*)$/);
+
+        if (!match) {
+            popup.style.display = 'none';
+            return;
+        }
+
+        const query = (match[1] || '').toLowerCase();
+        const matches = cannedResponsesData
+            .filter(
+                (cr) =>
+                    String(cr.shortcut || '').toLowerCase().indexOf(query) !== -1 ||
+                    String(cr.title || '').toLowerCase().indexOf(query) !== -1
+            )
+            .slice(0, 8);
+
+        if (matches.length === 0) {
+            popup.style.display = 'none';
+            return;
+        }
+
+        popup.innerHTML = '';
+        matches.forEach((cr) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'slash-popup-item';
+
+            const leftSpan = document.createElement('span');
+            const normalizedShortcut = String(cr.shortcut || '').replace(/^\/+/, '');
+            leftSpan.innerHTML =
+                (normalizedShortcut ? '<strong>/' + escapeHtml(normalizedShortcut) + '</strong> &ndash; ' : '') +
+                escapeHtml(cr.title || '');
+            const rightSpan = document.createElement('span');
+            rightSpan.className = 'badge badge-neutral';
+            rightSpan.style.fontSize = '0.7rem';
+            rightSpan.textContent = String(cr.category || 'Allgemein');
+
+            row.appendChild(leftSpan);
+            row.appendChild(rightSpan);
+
+            row.addEventListener('mousedown', (ev) => {
+                ev.preventDefault();
+                const slashIndex = textBeforeCursor.lastIndexOf('/' + match[1]);
+                const beforeSlash = textarea.value.substring(0, slashIndex);
+                const afterCursor = textarea.value.substring(cursorPos);
+                const replacement = String(cr.interpolated_content || cr.content || '');
+                textarea.value = beforeSlash + replacement + afterCursor;
+                popup.style.display = 'none';
+                textarea.focus();
+                const newPos = (beforeSlash + replacement).length;
+                textarea.setSelectionRange(newPos, newPos);
+            });
+
+            popup.appendChild(row);
+        });
+
+        popup.style.display = 'block';
+    });
+
+    textarea.addEventListener('blur', () => {
+        setTimeout(() => {
+            popup.style.display = 'none';
+        }, 150);
+    });
+}
+
+function initTicketDetail() {
+    initTicketAiAssistant();
+
+    enableScreenshotPaste('comment-body', 'comment-attachment', 'comment-screenshot-preview');
+    enableScreenshotPaste('email-body', 'email-attachment', 'email-screenshot-preview');
+
+    // Broadcast-Verknüpfung dynamische Form-Action
+    document.querySelectorAll('form[data-broadcast-link-form]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            const sel = form.elements.namedItem('broadcast_select');
+            if (sel && sel.value) {
+                form.action = '/admin/services/broadcast/' + encodeURIComponent(sel.value) + '/link-ticket';
+            }
+        });
+    });
+
+    // Textbausteine & Slash-Command Autocomplete
+    const cannedHolder = document.querySelector('[data-canned-responses]');
+    if (cannedHolder) {
+        const cannedResponsesData = parseJsonAttribute(cannedHolder, 'data-canned-responses', []);
+
+        function insertCannedResponseIntoField(selectEl, targetTextareaId) {
+            const selectedId = parseInt(selectEl.value || '0', 10);
+            selectEl.value = '';
+            if (!selectedId) return;
+
+            const item = cannedResponsesData.find((cr) => parseInt(cr.id, 10) === selectedId);
+            if (!item) return;
+
+            const textarea = document.getElementById(targetTextareaId);
+            if (!textarea) return;
+
+            const textToInsert = String(item.interpolated_content || item.content || '');
+            const start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : textarea.value.length;
+            const end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : textarea.value.length;
+            const before = textarea.value.substring(0, start);
+            const after = textarea.value.substring(end);
+            const prefix = before.length > 0 && !before.endsWith('\n') && !before.endsWith(' ') ? '\n\n' : '';
+            textarea.value = before + prefix + textToInsert + after;
+            textarea.focus();
+            const cursor = (before + prefix + textToInsert).length;
+            textarea.setSelectionRange(cursor, cursor);
+        }
+
+        document.querySelectorAll('select[data-canned-target]').forEach((selectEl) => {
+            selectEl.addEventListener('change', () => {
+                const targetId = selectEl.getAttribute('data-canned-target') || '';
+                if (targetId) {
+                    insertCannedResponseIntoField(selectEl, targetId);
+                }
+            });
+        });
+
+        attachSlashCommandAutocomplete('comment-body', cannedResponsesData);
+        attachSlashCommandAutocomplete('email-body', cannedResponsesData);
+    }
+
+    // Kommentar- & E-Mail-Editor Steuerung
+    const emailDataRoot = document.getElementById('ticket-email-data-root');
+    if (!emailDataRoot) return;
+
+    const emailsMap = parseJsonAttribute(emailDataRoot, 'data-ticket-emails', {});
+    const commentsMap = parseJsonAttribute(emailDataRoot, 'data-ticket-comments', {});
+    const initialTicket = parseJsonAttribute(emailDataRoot, 'data-ticket-initial', {});
+
+    function showTicketActionTab(tab) {
+        const btnComment = document.getElementById('tab-btn-comment');
+        const btnEmail = document.getElementById('tab-btn-email');
+        const formComment = document.getElementById('form-ticket-comment');
+        const formEmail = document.getElementById('form-ticket-email');
+        if (!btnComment || !btnEmail || !formComment || !formEmail) return;
+
+        if (tab === 'email') {
+            btnEmail.classList.remove('btn-outline');
+            btnEmail.classList.add('btn-primary');
+            btnComment.classList.remove('btn-primary');
+            btnComment.classList.add('btn-outline');
+            formComment.style.display = 'none';
+            formEmail.style.display = 'block';
+        } else {
+            btnComment.classList.remove('btn-outline');
+            btnComment.classList.add('btn-primary');
+            btnEmail.classList.remove('btn-primary');
+            btnEmail.classList.add('btn-outline');
+            formEmail.style.display = 'none';
+            formComment.style.display = 'block';
+        }
+    }
+
+    function toggleRecipientType(type) {
+        const reqDisplay = document.getElementById('email-requester-display');
+        const extFields = document.getElementById('email-third-party-fields');
+        const reqEmail = document.getElementById('recipient-email-requester');
+        const reqName = document.getElementById('recipient-name-requester');
+        const extEmail = document.getElementById('recipient-email-ext');
+        const extName = document.getElementById('recipient-name-ext');
+        const statusSelect = document.getElementById('email-transition-status');
+
+        if (type === 'third_party') {
+            if (reqDisplay) reqDisplay.style.display = 'none';
+            if (extFields) extFields.style.display = 'grid';
+            if (reqEmail) reqEmail.removeAttribute('name');
+            if (reqName) reqName.removeAttribute('name');
+            if (extEmail) {
+                extEmail.setAttribute('name', 'recipient_email');
+                extEmail.required = true;
+            }
+            if (extName) extName.setAttribute('name', 'recipient_name');
+            if (statusSelect) {
+                statusSelect.value = statusSelect.querySelector('option[value="pending_vendor"]') ? 'pending_vendor' : '';
+            }
+        } else {
+            if (reqDisplay) reqDisplay.style.display = 'block';
+            if (extFields) extFields.style.display = 'none';
+            if (extEmail) {
+                extEmail.removeAttribute('name');
+                extEmail.required = false;
+            }
+            if (extName) extName.removeAttribute('name');
+            if (reqEmail) reqEmail.setAttribute('name', 'recipient_email');
+            if (reqName) reqName.setAttribute('name', 'recipient_name');
+            if (statusSelect) {
+                statusSelect.value = statusSelect.querySelector('option[value="pending_customer"]') ? 'pending_customer' : '';
+            }
+        }
+    }
+
+    function showEmailContextBanner(message) {
+        const banner = document.getElementById('email-context-banner');
+        const text = document.getElementById('email-context-text');
+        if (banner && text) {
+            text.textContent = message;
+            banner.style.display = 'flex';
+        }
+    }
+
+    function prepareEmailReply(emailId) {
+        const email = emailsMap[emailId];
+        if (!email) return;
+
+        showTicketActionTab('email');
+        document.getElementById('email-reply-to-id').value = email.id;
+        document.getElementById('email-action-type').value = 'reply';
+
+        if (email.isRequester) {
+            const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+            if (reqRadio) {
+                reqRadio.checked = true;
+                toggleRecipientType('requester');
+            }
+        } else {
+            const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+            if (extRadio) {
+                extRadio.checked = true;
+                toggleRecipientType('third_party');
+            }
+            const extEmail = document.getElementById('recipient-email-ext');
+            const extName = document.getElementById('recipient-name-ext');
+            if (extEmail) extEmail.value = email.senderEmail;
+            if (extName) extName.value = email.senderName || '';
+        }
+
+        const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
+        let cleanSubj = String(email.subject || '').replace(ticketTag, '').trim();
+        cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+        document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+
+        const senderDisplay = email.senderName ? email.senderName + ' <' + email.senderEmail + '>' : email.senderEmail;
+        const quoted = String(email.bodyText || '')
+            .split('\n')
+            .map((l) => '> ' + l)
+            .join('\n');
+        const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + email.date + ' ---\n' + quoted;
+        const bodyEl = document.getElementById('email-body');
+        bodyEl.value = quoteText;
+
+        showEmailContextBanner('Antwort auf E-Mail von ' + senderDisplay + ' (' + email.date + ')');
+
+        const submitBtn = document.getElementById('btn-submit-email');
+        if (submitBtn) submitBtn.textContent = 'Antwort senden';
+
+        const formEmail = document.getElementById('form-ticket-email');
+        formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        bodyEl.focus();
+        bodyEl.setSelectionRange(0, 0);
+    }
+
+    function prepareEmailForward(emailId) {
+        const email = emailsMap[emailId];
+        if (!email) return;
+
+        showTicketActionTab('email');
+        document.getElementById('email-reply-to-id').value = email.id;
+        document.getElementById('email-action-type').value = 'forward';
+
+        const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+        if (extRadio) {
+            extRadio.checked = true;
+            toggleRecipientType('third_party');
+        }
+        const extEmail = document.getElementById('recipient-email-ext');
+        const extName = document.getElementById('recipient-name-ext');
+        if (extEmail) extEmail.value = '';
+        if (extName) extName.value = '';
+
+        const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
+        let cleanSubj = String(email.subject || '').replace(ticketTag, '').trim();
+        cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+        document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+
+        const senderDisplay = email.senderName ? email.senderName + ' <' + email.senderEmail + '>' : email.senderEmail;
+        const fwdHeader =
+            '\n\n---------- Weitergeleitete Nachricht ----------\n' +
+            'Von: ' + senderDisplay + '\n' +
+            'Datum: ' + email.date + '\n' +
+            'Betreff: ' + email.subject + '\n' +
+            'An: ' + (email.recipientEmail || 'Support') + '\n\n' +
+            email.bodyText;
+        const bodyEl = document.getElementById('email-body');
+        bodyEl.value = fwdHeader;
+
+        showEmailContextBanner('Weiterleitung der E-Mail von ' + senderDisplay + ' (' + email.date + ')');
+
+        const submitBtn = document.getElementById('btn-submit-email');
+        if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+
+        const formEmail = document.getElementById('form-ticket-email');
+        formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (extEmail) extEmail.focus();
+    }
+
+    function prepareCommentReply(commentId) {
+        const c = commentsMap[commentId];
+        if (!c) return;
+
+        showTicketActionTab('email');
+        document.getElementById('email-reply-to-id').value = '';
+        document.getElementById('email-action-type').value = 'reply';
+
+        const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+        if (reqRadio) {
+            reqRadio.checked = true;
+            toggleRecipientType('requester');
+        }
+
+        const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
+        let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
+        cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+        document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+
+        const quoted = String(c.body || '')
+            .split('\n')
+            .map((l) => '> ' + l)
+            .join('\n');
+        const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + c.authorName + ' am ' + c.date + ' ---\n' + quoted;
+        const bodyEl = document.getElementById('email-body');
+        bodyEl.value = quoteText;
+
+        showEmailContextBanner('Antwort auf Nachricht von ' + c.authorName + ' (' + c.date + ')');
+
+        const submitBtn = document.getElementById('btn-submit-email');
+        if (submitBtn) submitBtn.textContent = 'Antwort senden';
+
+        const formEmail = document.getElementById('form-ticket-email');
+        formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        bodyEl.focus();
+        bodyEl.setSelectionRange(0, 0);
+    }
+
+    function prepareCommentForward(commentId) {
+        const c = commentsMap[commentId];
+        if (!c) return;
+
+        showTicketActionTab('email');
+        document.getElementById('email-reply-to-id').value = '';
+        document.getElementById('email-action-type').value = 'forward';
+
+        const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+        if (extRadio) {
+            extRadio.checked = true;
+            toggleRecipientType('third_party');
+        }
+        const extEmail = document.getElementById('recipient-email-ext');
+        const extName = document.getElementById('recipient-name-ext');
+        if (extEmail) extEmail.value = '';
+        if (extName) extName.value = '';
+
+        const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
+        let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
+        cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+        document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+
+        const fwdHeader =
+            '\n\n---------- Weitergeleitete Nachricht ----------\n' +
+            'Von: ' + c.authorName + '\n' +
+            'Datum: ' + c.date + '\n\n' +
+            c.body;
+        const bodyEl = document.getElementById('email-body');
+        bodyEl.value = fwdHeader;
+
+        showEmailContextBanner('Weiterleitung der Nachricht von ' + c.authorName + ' (' + c.date + ')');
+
+        const submitBtn = document.getElementById('btn-submit-email');
+        if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+
+        const formEmail = document.getElementById('form-ticket-email');
+        formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (extEmail) extEmail.focus();
+    }
+
+    function prepareTicketInitialReply() {
+        showTicketActionTab('email');
+        document.getElementById('email-reply-to-id').value = '';
+        document.getElementById('email-action-type').value = 'reply';
+
+        const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+        if (reqRadio) {
+            reqRadio.checked = true;
+            toggleRecipientType('requester');
+        }
+
+        const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
+        let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
+        cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+        document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
+
+        const senderDisplay = initialTicket.requesterName + ' <' + initialTicket.requesterEmail + '>';
+        const quoted = String(initialTicket.description || '')
+            .split('\n')
+            .map((l) => '> ' + l)
+            .join('\n');
+        const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + initialTicket.date + ' ---\n' + quoted;
+        const bodyEl = document.getElementById('email-body');
+        bodyEl.value = quoteText;
+
+        showEmailContextBanner('Antwort auf Ticket-Erstanfrage von ' + senderDisplay);
+
+        const submitBtn = document.getElementById('btn-submit-email');
+        if (submitBtn) submitBtn.textContent = 'Antwort senden';
+
+        const formEmail = document.getElementById('form-ticket-email');
+        formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        bodyEl.focus();
+        bodyEl.setSelectionRange(0, 0);
+    }
+
+    function prepareTicketInitialForward() {
+        showTicketActionTab('email');
+        document.getElementById('email-reply-to-id').value = '';
+        document.getElementById('email-action-type').value = 'forward';
+
+        const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
+        if (extRadio) {
+            extRadio.checked = true;
+            toggleRecipientType('third_party');
+        }
+        const extEmail = document.getElementById('recipient-email-ext');
+        const extName = document.getElementById('recipient-name-ext');
+        if (extEmail) extEmail.value = '';
+        if (extName) extName.value = '';
+
+        const ticketTag = '[' + (initialTicket.ticketNumber || '') + ']';
+        let cleanSubj = String(initialTicket.title || '').replace(ticketTag, '').trim();
+        cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
+        document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
+
+        const senderDisplay = initialTicket.requesterName + ' <' + initialTicket.requesterEmail + '>';
+        const fwdHeader =
+            '\n\n---------- Weitergeleitete Nachricht ----------\n' +
+            'Von: ' + senderDisplay + '\n' +
+            'Datum: ' + initialTicket.date + '\n' +
+            'Betreff: ' + initialTicket.title + '\n\n' +
+            initialTicket.description;
+        const bodyEl = document.getElementById('email-body');
+        bodyEl.value = fwdHeader;
+
+        showEmailContextBanner('Weiterleitung der Ticket-Erstanfrage von ' + senderDisplay);
+
+        const submitBtn = document.getElementById('btn-submit-email');
+        if (submitBtn) submitBtn.textContent = 'Weiterleiten';
+
+        const formEmail = document.getElementById('form-ticket-email');
+        formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (extEmail) extEmail.focus();
+    }
+
+    function resetEmailForm() {
+        document.getElementById('email-reply-to-id').value = '';
+        document.getElementById('email-action-type').value = '';
+        const banner = document.getElementById('email-context-banner');
+        if (banner) banner.style.display = 'none';
+
+        const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
+        if (reqRadio) {
+            reqRadio.checked = true;
+            toggleRecipientType('requester');
+        }
+
+        document.getElementById('email-subject').value = '[' + (initialTicket.ticketNumber || '') + '] ' + (initialTicket.title || '');
+        document.getElementById('email-body').value = '';
+
+        const submitBtn = document.getElementById('btn-submit-email');
+        if (submitBtn) submitBtn.textContent = 'E-Mail senden';
+    }
+
+    const tabComment = document.getElementById('tab-btn-comment');
+    const tabEmail = document.getElementById('tab-btn-email');
+    if (tabComment) tabComment.addEventListener('click', () => showTicketActionTab('comment'));
+    if (tabEmail) tabEmail.addEventListener('click', () => showTicketActionTab('email'));
+
+    document.querySelectorAll('input[name="recipient_type"]').forEach((radio) => {
+        radio.addEventListener('change', () => toggleRecipientType(radio.value));
+    });
+
+    const resetBtn = document.getElementById('btn-reset-email-form');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', resetEmailForm);
+    }
+
+    document.addEventListener('click', (event) => {
+        const actionBtn = event.target.closest('[data-ticket-email-action]');
+        if (!actionBtn) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const action = actionBtn.getAttribute('data-ticket-email-action');
+        const id = actionBtn.getAttribute('data-target-id') || '';
+
+        switch (action) {
+            case 'email-reply':
+                prepareEmailReply(id);
+                break;
+            case 'email-forward':
+                prepareEmailForward(id);
+                break;
+            case 'comment-reply':
+                prepareCommentReply(id);
+                break;
+            case 'comment-forward':
+                prepareCommentForward(id);
+                break;
+            case 'initial-reply':
+                prepareTicketInitialReply();
+                break;
+            case 'initial-forward':
+                prepareTicketInitialForward();
+                break;
+        }
+    });
+}
+
+export function initTickets() {
+    initTicketList();
+    initCreateIncident();
+    initCreateRequest();
+    initCreateChange();
+    initTicketDetail();
+}

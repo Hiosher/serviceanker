@@ -47,7 +47,7 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div style="display:flex;align-items:center;gap:0.75rem;">
-            <h2>Change-Kalender: <?= e($monthLabel) ?></h2>
+            <h2>Änderungskalender (Change-Kalender): <?= e($monthLabel) ?></h2>
         </div>
         <div class="actions" style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
             <a href="/changes/calendar?month=<?= e($prevMonth) ?>" class="btn btn-outline btn-sm">
@@ -68,7 +68,7 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
     <form method="get" action="/changes/calendar" style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:1rem;">
         <input type="hidden" name="month" value="<?= e($currentMonth) ?>">
         <div class="form-group mb-0" style="min-width:170px;">
-            <label for="cal_cat" style="font-size:0.85rem;font-weight:600;">Change-Art</label>
+            <label for="cal_cat" style="font-size:0.85rem;font-weight:600;">Änderungsart (Change-Art)</label>
             <select id="cal_cat" name="category" class="form-control form-control-sm">
                 <option value="">– Alle Arten –</option>
                 <?php foreach (ChangeCategory::cases() as $cc): ?>
@@ -95,15 +95,15 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
     </form>
 
     <!-- Monatsraster -->
-    <div style="display:grid;grid-template-columns:repeat(7, minmax(120px, 1fr));gap:1px;background:var(--border-color,#e2e8f0);border:1px solid var(--border-color,#e2e8f0);border-radius:6px;overflow:hidden;">
+    <div class="change-calendar-grid">
         <?php foreach (['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as $weekdayName): ?>
-            <div style="background:var(--bg-subtle,#f8fafc);padding:0.5rem;font-weight:600;font-size:0.8rem;text-align:center;">
+            <div class="change-calendar-weekday">
                 <?= e($weekdayName) ?>
             </div>
         <?php endforeach; ?>
 
         <?php for ($pad = 1; $pad < $firstWeekday; $pad++): ?>
-            <div style="background:#f8fafc;min-height:105px;padding:0.4rem;"></div>
+            <div class="change-calendar-pad"></div>
         <?php endfor; ?>
 
         <?php for ($day = 1; $day <= $daysInMonth; $day++): ?>
@@ -112,9 +112,9 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
             $dayEntries = $entriesByDay[$dateKey] ?? [];
             $isToday = $dateKey === (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d');
             ?>
-            <div style="background:#fff;min-height:105px;padding:0.45rem;display:flex;flex-direction:column;gap:0.3rem;<?= $isToday ? 'box-shadow:inset 0 0 0 2px var(--primary,#2563eb);' : '' ?>">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-size:0.8rem;font-weight:<?= $isToday ? '700' : '600' ?>;color:<?= $isToday ? 'var(--primary,#2563eb)' : 'var(--text-muted)' ?>;">
+            <div class="change-calendar-day<?= $isToday ? ' is-today' : '' ?>">
+                <div class="flex-between">
+                    <span class="change-calendar-day-num">
                         <?= $day ?>.
                     </span>
                     <?php if (count($dayEntries) > 0): ?>
@@ -129,16 +129,16 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
                     $hasConflict = $item['conflicts_with'] !== [];
                     ?>
                     <a href="/tickets/<?= e($t->id) ?>"
-                       style="display:block;text-decoration:none;padding:0.25rem 0.4rem;border-radius:4px;font-size:0.75rem;background:<?= $hasConflict ? '#fef2f2' : '#f1f5f9' ?>;border-left:3px solid <?= $hasConflict ? '#dc2626' : '#2563eb' ?>;color:var(--text-main);">
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                       class="change-calendar-item<?= $hasConflict ? ' has-conflict' : '' ?>">
+                        <div class="flex-between" style="gap:4px;">
                             <strong class="text-mono" style="font-size:0.7rem;"><?= e($t->ticketNumber) ?></strong>
-                            <span style="font-size:0.68rem;color:var(--text-muted);"><?= e($d->plannedStartAt->format('H:i')) ?></span>
+                            <span class="text-muted" style="font-size:0.68rem;"><?= e($d->plannedStartAt->format('H:i')) ?></span>
                         </div>
                         <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                             <?= e($t->title) ?>
                         </div>
                         <?php if ($hasConflict): ?>
-                            <div style="color:#b91c1c;font-size:0.68rem;font-weight:600;margin-top:2px;">
+                            <div class="change-calendar-conflict-label">
                                 <?= svg_icon('warning') ?> Konflikt: <?= e(implode(', ', $item['conflicts_with'])) ?>
                             </div>
                         <?php endif; ?>
@@ -159,8 +159,8 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
             <thead>
                 <tr>
                     <th>Zeitfenster (UTC)</th>
-                    <th>Change</th>
-                    <th>Change-Art</th>
+                    <th>Änderung (Change)</th>
+                    <th>Änderungsart</th>
                     <th>Ziel</th>
                     <th>Phase</th>
                     <th>Kollisionen</th>
@@ -198,7 +198,7 @@ $monthLabel = ($monthNames[(int) $firstOfMonth->format('n')] ?? $firstOfMonth->f
                                 <?php if ($d->targetsDeploymentType()): ?>
                                     <?= e($d->deploymentTypeName ?? 'Ausbringungstyp') ?>
                                 <?php else: ?>
-                                    <?= e($item['asset_names'] !== [] ? implode(', ', $item['asset_names']) : 'CMDB-Assets') ?>
+                                    <?= e($item['asset_names'] !== [] ? implode(', ', $item['asset_names']) : 'Geräte / Systeme (CMDB)') ?>
                                 <?php endif; ?>
                             </td>
                             <td>

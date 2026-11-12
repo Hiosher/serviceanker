@@ -3,12 +3,9 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 ?>
 <div class="content-header flex-between mb-md">
     <div>
-        <h1 class="page-title" style="display:flex;align-items:center;gap:0.5rem;">
-            <?= svg_icon('alert-octagon') ?> Problem Management &amp; Ursachenanalyse (RCA)
-        </h1>
-        <p class="text-muted" style="margin:0;font-size:0.88rem;">
-            Strukturierte Fehleranalyse (5-Why, RCA), Workaround-Broadcasting und Kopplung an Incidents, Changes und KEDB.
-        </p>
+        <h2 class="page-title" style="display:flex;align-items:center;gap:0.5rem;margin:0;">
+            <?= svg_icon('alert-octagon') ?> Problemverwaltung &amp; Ursachenanalyse (RCA)
+        </h2>
     </div>
     <?php if (\App\Core\Session::hasPermission('problem.create') && $roleSlug !== 'revisor'): ?>
         <div>
@@ -21,24 +18,24 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 
 <!-- KPI Status-Karten -->
 <div class="kpi-grid mb-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:1rem;">
-    <a href="/problems?status=open" class="card card-kpi" style="text-decoration:none;color:inherit;border-left:4px solid var(--primary);padding:1rem;">
+    <a href="/problems?status=open" class="card card-kpi kpi-card-link kpi-accent-primary" style="padding:1rem;">
         <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Offene Probleme</div>
-        <div style="font-size:1.8rem;font-weight:700;margin-top:0.25rem;"><?= e($statusCounts['open_total']) ?></div>
+        <div class="kpi-stat-value"><?= e($statusCounts['open_total']) ?></div>
         <div class="text-muted" style="font-size:0.75rem;">In Analyse &amp; Behebung</div>
     </a>
-    <a href="/problems?status=workaround_found" class="card card-kpi" style="text-decoration:none;color:inherit;border-left:4px solid var(--warning);padding:1rem;">
-        <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Workaround gefunden</div>
-        <div style="font-size:1.8rem;font-weight:700;color:var(--warning);margin-top:0.25rem;"><?= e($statusCounts['workaround_found']) ?></div>
+    <a href="/problems?status=workaround_found" class="card card-kpi kpi-card-link kpi-accent-warning" style="padding:1rem;">
+        <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Übergangslösung (Workaround)</div>
+        <div class="kpi-stat-value text-warning"><?= e($statusCounts['workaround_found']) ?></div>
         <div class="text-muted" style="font-size:0.75rem;">Umgehungslösung aktiv</div>
     </a>
-    <a href="/problems?status=known_error" class="card card-kpi" style="text-decoration:none;color:inherit;border-left:4px solid #0284c7;padding:1rem;">
+    <a href="/problems?status=known_error" class="card card-kpi kpi-card-link kpi-accent-primary" style="padding:1rem;">
         <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Bekannte Fehler (KEDB)</div>
-        <div style="font-size:1.8rem;font-weight:700;color:#0284c7;margin-top:0.25rem;"><?= e($statusCounts['known_error']) ?></div>
+        <div class="kpi-stat-value text-primary"><?= e($statusCounts['known_error']) ?></div>
         <div class="text-muted" style="font-size:0.75rem;">In Wissensdatenbank erfasst</div>
     </a>
-    <a href="/problems?status=resolved" class="card card-kpi" style="text-decoration:none;color:inherit;border-left:4px solid var(--success);padding:1rem;">
+    <a href="/problems?status=resolved" class="card card-kpi kpi-card-link kpi-accent-success" style="padding:1rem;">
         <div class="text-muted" style="font-size:0.8rem;font-weight:600;">Gelöst / Geschlossen</div>
-        <div style="font-size:1.8rem;font-weight:700;color:var(--success);margin-top:0.25rem;"><?= e($statusCounts['resolved'] + $statusCounts['closed']) ?></div>
+        <div class="kpi-stat-value text-success"><?= e($statusCounts['resolved'] + $statusCounts['closed']) ?></div>
         <div class="text-muted" style="font-size:0.75rem;">Dauerhaft behoben</div>
     </a>
 </div>
@@ -123,8 +120,8 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                             <th>Service-Center</th>
                             <th style="width:110px;">Priorität</th>
                             <th style="width:140px;">Status</th>
-                            <th style="width:80px;text-align:center;">Incidents</th>
-                            <th style="width:80px;text-align:center;">Assets</th>
+                            <th style="width:90px;text-align:center;">Störungen</th>
+                            <th style="width:90px;text-align:center;">Geräte (CIs)</th>
                             <th>Zugewiesen</th>
                             <th style="width:130px;">Erstellt</th>
                             <th style="width:80px;text-align:right;">Aktion</th>
@@ -174,7 +171,7 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
                                 </td>
                                 <td style="text-align:center;">
                                     <?php if ($p->linkedAssetsCount > 0): ?>
-                                        <span class="badge badge-secondary" title="<?= e($p->linkedAssetsCount) ?> verknüpfte CIs"><?= e($p->linkedAssetsCount) ?></span>
+                                        <span class="badge badge-neutral" title="<?= e($p->linkedAssetsCount) ?> verknüpfte Geräte (CIs)"><?= e($p->linkedAssetsCount) ?></span>
                                     <?php else: ?>
                                         <span class="text-muted">0</span>
                                     <?php endif; ?>

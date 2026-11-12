@@ -175,7 +175,9 @@ final class MajorIncidentManagementTest
         $this->assert(str_contains($html, 'Swarm-Krisenteam'), 'War-Room-View enthält Swarm-Team-Bereich');
         $this->assert(str_contains($html, 'Max Muster (Bearbeiter)'), 'Bearbeiterliste nutzt User::fullName()');
         $this->assert(str_contains($html, 'Krise ausgerufen'), 'Timeline-Eintrag wird gerendert');
-        $this->assert(str_contains($html, '</script>'), 'War-Room-View wird bis zum Ende gerendert');
+        $this->assert(str_contains($html, 'id="war-room-root"') && str_contains($html, 'Zuweisen'), 'War-Room-View wird bis zum Ende gerendert');
+        $mimJs = (string) file_get_contents(dirname(__DIR__, 2) . '/public/assets/js/modules/major_incidents.js');
+        $this->assert(str_contains($mimJs, 'fetchTimelineUpdates'), 'War-Room-Polling ist im ES6-Modul major_incidents.js hinterlegt');
     }
 
     private function assert(bool $condition, string $message): void

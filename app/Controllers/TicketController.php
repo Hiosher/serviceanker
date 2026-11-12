@@ -563,7 +563,6 @@ final readonly class TicketController
             'assignableStaff'      => $assignableStaff,
             'approvals'            => $approvals,
             'decidableApprovalIds' => $decidableApprovalIds,
-            'approvalService'      => $this->approvalService,
             'workflowSteps'       => $workflowSteps,
             'isWorkflowBlocked'   => $isWorkflowBlocked,
             'childTickets'        => $childTickets,

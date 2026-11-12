@@ -49,14 +49,14 @@ $canManageChange = (
         <h2>Änderungen (<?= count($changes) ?>)</h2>
         <div class="actions" style="display:flex;gap:0.5rem;flex-wrap:wrap;">
             <a href="/changes/calendar" class="btn btn-outline btn-sm">
-                <?= svg_icon('calendar') ?> Change-Kalender
+                <?= svg_icon('calendar') ?> Änderungskalender (Change-Kalender)
             </a>
             <?php if ($canManageChange): ?>
                 <a href="/admin/change-deployment-types" class="btn btn-outline btn-sm">
                     <?= svg_icon('layers') ?> Ausbringungstypen
                 </a>
                 <a href="/admin/templates?type=change" class="btn btn-outline btn-sm">
-                    <?= svg_icon('settings') ?> Change-Vorlagen
+                    <?= svg_icon('settings') ?> Änderungsvorlagen
                 </a>
             <?php endif; ?>
             <?php if ($canCreateChange): ?>
@@ -68,9 +68,9 @@ $canManageChange = (
     </div>
 
     <!-- Filterleiste -->
-    <form method="get" action="/changes" class="filter-bar mb-lg" style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap;background:var(--bg-subtle,#f8fafc);padding:1rem;border-radius:var(--radius-md,6px);border:1px solid var(--border-color,#e2e8f0);">
+    <form method="get" action="/changes" class="filter-bar change-filter-bar mb-lg">
         <div class="form-group mb-0" style="min-width:160px;">
-            <label for="f_category" style="font-size:0.85rem;font-weight:600;">Change-Art</label>
+            <label for="f_category" style="font-size:0.85rem;font-weight:600;">Änderungsart (Change-Art)</label>
             <select id="f_category" name="category" class="form-control form-control-sm">
                 <option value="">– Alle Arten –</option>
                 <?php foreach (ChangeCategory::cases() as $cc): ?>
@@ -137,8 +137,8 @@ $canManageChange = (
                 <tr>
                     <th>Nummer</th>
                     <th>Titel &amp; Vorlage</th>
-                    <th>Change-Art</th>
-                    <th>Ziel (Assets / Ausbringungstyp)</th>
+                    <th>Änderungsart</th>
+                    <th>Ziel (Geräte / Systeme oder Ausbringungstyp)</th>
                     <th>Geplantes Zeitfenster (UTC)</th>
                     <th>Risiko</th>
                     <th>Phase</th>
@@ -199,7 +199,7 @@ $canManageChange = (
                                             <?php endif; ?>
                                         </div>
                                     <?php else: ?>
-                                        <span class="text-muted" style="font-size:0.85rem;">CMDB-Assets</span>
+                                        <span class="text-muted" style="font-size:0.85rem;">Geräte / Systeme (CMDB)</span>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>

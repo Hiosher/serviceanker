@@ -48,12 +48,16 @@ if (!empty($approvals)) {
         $approvalsById[$appr->id] = $appr;
     }
 }
-$initialInboundEmail = $initialInboundEmail ?? null;
-$threadEmails        = $threadEmails ?? [];
-$emailsByCommentId   = $emailsByCommentId ?? [];
-$cannedResponses     = $cannedResponses ?? [];
-$availableMacros     = $availableMacros ?? [];
+$initialInboundEmail  = $initialInboundEmail ?? null;
+$threadEmails         = $threadEmails ?? [];
+$emailsByCommentId    = $emailsByCommentId ?? [];
+$cannedResponses      = $cannedResponses ?? [];
+$availableMacros      = $availableMacros ?? [];
+$decidableApprovalIds = $decidableApprovalIds ?? [];
 $isCannedMacrosModuleEnabled = is_module_enabled(\App\Enums\SystemModule::CANNED_RESPONSES_MACROS);
+$cannedResponsesJson = ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses))
+    ? json_encode($cannedResponses, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)
+    : null;
 
 $schemaFieldLabels = [];
 if ($catalogItem !== null) {
@@ -67,7 +71,8 @@ if ($catalogItem !== null) {
 <!-- Live-Indikator für Agent Collision Detection & Optimistic Locking (Meilenstein 2) -->
 <div id="ticket-collaboration-root"
      data-ticket-id="<?= e($ticket->id) ?>"
-     data-ticket-version="<?= e($ticket->version) ?>">
+     data-ticket-version="<?= e($ticket->version) ?>"
+     <?= $cannedResponsesJson !== null ? 'data-canned-responses="' . e($cannedResponsesJson) . '"' : '' ?>>
 
     <div id="collision-banner" class="alert alert-warning mb-lg" style="display:none;" role="status" aria-live="polite">
         <strong>Hinweis:</strong>
@@ -81,16 +86,16 @@ if ($catalogItem !== null) {
     </div>
 
     <?php if (($majorIncident ?? null) !== null): ?>
-        <div class="alert alert-danger mb-lg" style="background:#fee2e2;border:2px solid #ef4444;border-radius:var(--radius);padding:1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+        <div class="alert alert-danger major-incident-banner mb-lg">
             <div style="display:flex;align-items:center;gap:0.75rem;">
-                <span style="font-size:1.75rem;line-height:1;"><?= svg_icon('zap', ['style' => 'width:28px;height:28px;color:#dc2626;']) ?></span>
+                <span class="text-danger" style="font-size:1.75rem;line-height:1;"><?= svg_icon('zap', ['style' => 'width:28px;height:28px;']) ?></span>
                 <div>
-                    <strong style="color:#b91c1c;font-size:1.05rem;">DIESER VORGANG IST ALS MAJOR INCIDENT DEKLARIERT!</strong>
-                    <div style="font-size:0.85rem;color:#7f1d1d;margin-top:0.2rem;">
+                    <strong class="major-incident-banner-title">DIESER VORGANG IST ALS GROSSSTÖRUNG (MAJOR INCIDENT) DEKLARIERT!</strong>
+                    <div class="major-incident-banner-meta">
                         Status: <strong><?= e($majorIncident->currentStatus->label()) ?></strong> |
                         Krisenleitung: <strong><?= e($majorIncident->commanderName ?? 'User #' . $majorIncident->commanderUserId) ?></strong>
                         <?php if (!empty($majorIncident->bridgeUrl)): ?>
-                            | <a href="<?= e($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" style="font-weight:600;color:#991b1b;text-decoration:underline;">Zur Konferenz-Bridge &rarr;</a>
+                            | <a href="<?= e($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="major-incident-bridge-link">Zur Konferenz-Bridge &rarr;</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -110,11 +115,11 @@ if ($catalogItem !== null) {
                 <div class="card-header flex-between">
                     <div>
                         <div class="badge-list" style="margin-bottom:0.4rem;">
-                            <span class="badge text-mono"><?= e($ticket->ticketNumber) ?></span>
+                            <span class="badge badge-neutral text-mono"><?= e($ticket->ticketNumber) ?></span>
                             <span class="badge <?= e($ticket->type->badgeClass()) ?>"><?= e($ticket->type->label()) ?></span>
                             <span class="badge <?= e($ticket->priority->badgeClass()) ?>"><?= e($ticket->priority->label()) ?></span>
                             <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
-                            <span class="badge" title="Version">v<?= e($ticket->version) ?></span>
+                            <span class="badge badge-neutral" title="Version">v<?= e($ticket->version) ?></span>
                         </div>
                         <h2 style="font-size:1.25rem;"><?= e($ticket->title) ?></h2>
                     </div>
@@ -146,12 +151,14 @@ if ($catalogItem !== null) {
                             </span>
                             <div style="display:flex;gap:0.35rem;">
                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                        onclick="<?= ($initialInboundEmail instanceof TicketEmail) ? 'prepareEmailReply(' . (int) $initialInboundEmail->id . ')' : 'prepareTicketInitialReply()' ?>"
+                                        data-ticket-email-action="<?= ($initialInboundEmail instanceof TicketEmail) ? 'email-reply' : 'initial-reply' ?>"
+                                        data-target-id="<?= ($initialInboundEmail instanceof TicketEmail) ? (int) $initialInboundEmail->id : '' ?>"
                                         title="Auf eingegangene E-Mail antworten">
                                     <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                        onclick="<?= ($initialInboundEmail instanceof TicketEmail) ? 'prepareEmailForward(' . (int) $initialInboundEmail->id . ')' : 'prepareTicketInitialForward()' ?>"
+                                        data-ticket-email-action="<?= ($initialInboundEmail instanceof TicketEmail) ? 'email-forward' : 'initial-forward' ?>"
+                                        data-target-id="<?= ($initialInboundEmail instanceof TicketEmail) ? (int) $initialInboundEmail->id : '' ?>"
                                         title="Eingegangene E-Mail weiterleiten">
                                     <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
                                 </button>
@@ -162,7 +169,7 @@ if ($catalogItem !== null) {
 
                 <!-- KI-Ticket-Zusammenfassung -->
                 <?php if ($currentRole->isStaff()): ?>
-                    <div class="card mt-md mb-md" id="ai-summary-card" style="border-left: 4px solid var(--primary, #0284c7); background: var(--bg-surface, #fff);">
+                    <div class="card ai-summary-card mt-md mb-md p-0" id="ai-summary-card">
                         <div class="flex-between" style="padding: 0.6rem 0.85rem; align-items: center;">
                             <div style="display: flex; align-items: center; gap: 0.45rem;">
                                 <span class="text-primary"><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:15px;height:15px;']) ?></span>
@@ -177,15 +184,18 @@ if ($catalogItem !== null) {
                                 </span>
                             </div>
                             <div style="display: flex; gap: 0.35rem; align-items: center;">
-                                <button type="button" class="btn btn-sm btn-outline" id="btn-ai-summarize" onclick="runAiSummarize(<?= (int) $ticket->id ?>, <?= $ticket->aiSummary !== null ? 'true' : 'false' ?>)" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-ai-summarize"
+                                        data-ticket-id="<?= (int) $ticket->id ?>"
+                                        data-force-refresh="<?= $ticket->aiSummary !== null ? '1' : '0' ?>"
+                                        style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
                                     <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:11px;height:11px;']) ?>
                                     <span id="btn-ai-summarize-text"><?= $ticket->aiSummary !== null ? 'Aktualisieren' : 'Zusammenfassen' ?></span>
                                 </button>
                             </div>
                         </div>
                         <div id="ai-summary-content" style="padding: 0 0.85rem 0.6rem; <?= $ticket->aiSummary !== null ? '' : 'display:none;' ?>">
-                            <div id="ai-summary-text" style="font-size: 0.84rem; line-height: 1.5; white-space: pre-wrap; background: var(--bg-subtle, #f8fafc); padding: 0.6rem 0.75rem; border-radius: 4px; border: 1px solid var(--border-color, #e2e8f0);"><?= e($ticket->aiSummary ?? '') ?></div>
-                            <small class="text-muted" id="ai-summary-time" style="font-size: 0.72rem; margin-top: 0.2rem; display: block;">
+                            <div id="ai-summary-text" class="ai-summary-text"><?= e($ticket->aiSummary ?? '') ?></div>
+                            <small class="text-muted d-block" id="ai-summary-time" style="font-size: 0.72rem; margin-top: 0.2rem;">
                                 <?php if ($ticket->aiSummaryGeneratedAt !== null): ?>
                                     Stand: <?= e(\App\Core\View::formatLocal($ticket->aiSummaryGeneratedAt, 'd.m.Y H:i')) ?> Uhr
                                 <?php endif; ?>
@@ -229,12 +239,12 @@ if ($catalogItem !== null) {
                         || $currentRole->isStaff()
                     ) && !$currentRole->isReadOnly();
                     ?>
-                    <div class="mt-lg" style="border-top:1px solid var(--border-color,#e2e8f0);padding-top:1rem;">
+                    <div class="mt-lg" style="border-top:1px solid var(--border-color);padding-top:1rem;">
                         <div class="flex-between mb-sm" style="flex-wrap:wrap;gap:0.5rem;">
                             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                                 <span class="badge <?= e($changeDetail->changeCategory->badgeClass()) ?>">
                                     <?= svg_icon($changeDetail->changeCategory->icon()) ?>
-                                    Change-Art: <?= e($changeDetail->changeCategory->label()) ?>
+                                    Änderungsart: <?= e($changeDetail->changeCategory->label()) ?>
                                 </span>
                                 <span class="badge <?= e($changeDetail->riskLevel->badgeClass()) ?>">
                                     Risiko: <?= e($changeDetail->riskLevel->label()) ?>
@@ -249,7 +259,7 @@ if ($catalogItem !== null) {
                                 <?php endif; ?>
                             </div>
                             <a href="/changes/calendar" class="btn btn-outline btn-sm">
-                                <?= svg_icon('calendar') ?> Im Change-Kalender öffnen
+                                <?= svg_icon('calendar') ?> Im Änderungskalender öffnen
                             </a>
                         </div>
 
@@ -261,7 +271,7 @@ if ($catalogItem !== null) {
                         <?php endif; ?>
 
                         <div class="grid-two-col mb-md" style="gap:0.75rem;">
-                            <div style="background:var(--bg-subtle,#f8fafc);padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);font-size:0.85rem;">
+                            <div class="change-subtle-box" style="font-size:0.85rem;">
                                 <div class="text-muted" style="font-size:0.75rem;font-weight:600;text-transform:uppercase;">Zielzuordnung</div>
                                 <div style="margin-top:0.25rem;font-weight:600;">
                                     <?php if ($changeDetail->targetsDeploymentType()): ?>
@@ -269,12 +279,12 @@ if ($catalogItem !== null) {
                                         Ausbringungstyp: <?= e($changeDetail->deploymentTypeName ?? 'Standard') ?>
                                     <?php else: ?>
                                         <?= svg_icon('server') ?>
-                                        CMDB-Assets (<?= isset($linkedAssets) ? count($linkedAssets) : 0 ?> verknüpft)
+                                        Geräte / Systeme (<?= isset($linkedAssets) ? count($linkedAssets) : 0 ?> verknüpft)
                                     <?php endif; ?>
                                 </div>
                             </div>
 
-                            <div style="background:var(--bg-subtle,#f8fafc);padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);font-size:0.85rem;">
+                            <div class="change-subtle-box" style="font-size:0.85rem;">
                                 <div class="text-muted" style="font-size:0.75rem;font-weight:600;text-transform:uppercase;">Durchführungsfenster (UTC)</div>
                                 <div style="margin-top:0.25rem;">
                                     <strong><?= e($changeDetail->plannedStartAt->format('d.m.Y H:i')) ?></strong>
@@ -296,11 +306,11 @@ if ($catalogItem !== null) {
                         </div>
 
                         <div class="grid-two-col" style="gap:0.75rem;">
-                            <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                            <div class="change-plan-box">
                                 <strong style="font-size:0.85rem;">Durchführungsplan:</strong>
                                 <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->implementationPlan)) ?></div>
                             </div>
-                            <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                            <div class="change-plan-box">
                                 <strong style="font-size:0.85rem;">Rückfallplan (Rollback):</strong>
                                 <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->rollbackPlan)) ?></div>
                             </div>
@@ -309,13 +319,13 @@ if ($catalogItem !== null) {
                         <?php if ($changeDetail->testPlan || $changeDetail->communicationPlan): ?>
                             <div class="grid-two-col mt-sm" style="gap:0.75rem;">
                                 <?php if ($changeDetail->testPlan): ?>
-                                    <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                                    <div class="change-plan-box">
                                         <strong style="font-size:0.85rem;">Test- &amp; Validierungsplan:</strong>
                                         <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->testPlan)) ?></div>
                                     </div>
                                 <?php endif; ?>
                                 <?php if ($changeDetail->communicationPlan): ?>
-                                    <div style="background:#fff;padding:0.75rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                                    <div class="change-plan-box">
                                         <strong style="font-size:0.85rem;">Kommunikationsplan:</strong>
                                         <div style="font-size:0.85rem;margin-top:0.25rem;"><?= nl2br(e($changeDetail->communicationPlan)) ?></div>
                                     </div>
@@ -324,9 +334,9 @@ if ($catalogItem !== null) {
                         <?php endif; ?>
 
                         <?php if ($changeDetail->outcome !== null || $changeDetail->pirSummary !== null): ?>
-                            <div class="mt-md" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:0.85rem 1rem;border-radius:6px;">
+                            <div class="change-pir-box mt-md">
                                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-                                    <strong>Post-Implementation Review (PIR):</strong>
+                                    <strong>Nachprüfung (Post-Implementation Review / PIR):</strong>
                                     <?php if ($changeDetail->outcome !== null): ?>
                                         <span class="badge <?= e($changeDetail->outcome->badgeClass()) ?>">
                                             <?= e($changeDetail->outcome->label()) ?>
@@ -370,8 +380,6 @@ if ($catalogItem !== null) {
                         if ($activeApprovalModel !== null && $activeApprovalModel->status === \App\Enums\ApprovalStatus::PENDING) {
                             if (!empty($decidableApprovalIds[$activeApprovalModel->id])) {
                                 $canDecideActiveApproval = true;
-                            } elseif (isset($approvalService) && $approvalService->canUserDecideApproval($activeApprovalModel, $currentUserId, $currentUserRoleSlug)) {
-                                $canDecideActiveApproval = true;
                             } elseif ($currentRole->isAdmin()) {
                                 $canDecideActiveApproval = true;
                             } elseif ($activeApprovalModel->approverId !== null && $activeApprovalModel->approverId === $currentUserId) {
@@ -385,7 +393,7 @@ if ($catalogItem !== null) {
                             }
                         }
 
-                        $activeApproverLabel = 'Change Advisory Board (CAB)';
+                        $activeApproverLabel = 'Änderungsgremium (CAB)';
                         if ($activeApprovalModel !== null) {
                             if (!empty($activeApprovalModel->positionName)) {
                                 $activeApproverLabel = 'Stelle: ' . $activeApprovalModel->positionName . ' (IRM)';
@@ -402,11 +410,11 @@ if ($catalogItem !== null) {
                         ?>
 
                         <?php if ($activeApprovalModel !== null): ?>
-                            <div class="mt-md" style="border-left:4px solid var(--color-warning, #f59e0b);background:var(--bg-subtle, #f8fafc);border-radius:6px;padding:1rem;border-top:1px solid var(--border-color,#e2e8f0);border-right:1px solid var(--border-color,#e2e8f0);border-bottom:1px solid var(--border-color,#e2e8f0);">
+                            <div class="change-cab-box mt-md">
                                 <div class="flex-between mb-sm" style="flex-wrap:wrap;gap:0.5rem;align-items:center;">
                                     <div style="display:flex;align-items:center;gap:0.5rem;">
                                         <?= svg_icon('shield-check', ['class' => 'icon text-warning', 'style' => 'width:20px;height:20px;']) ?>
-                                        <strong style="font-size:0.95rem;">CAB-Freigabeprüfung (Change Advisory Board)</strong>
+                                        <strong style="font-size:0.95rem;">Freigabeprüfung durch Änderungsgremium (CAB)</strong>
                                         <span class="badge badge-warning">
                                             Stufe <?= e($activeApprovalModel->stepNumber) ?>: <?= e($activeApprovalStep->name ?? 'CAB-Freigabe') ?>
                                         </span>
@@ -418,40 +426,40 @@ if ($catalogItem !== null) {
 
                                 <?php if ($canDecideActiveApproval): ?>
                                     <p style="font-size:0.85rem;color:var(--text-muted);margin:0 0 0.75rem;">
-                                        Als berechtigtes Mitglied des CAB bzw. der Teamleitung kannst du diesen Change prüfen und freigeben oder mit Begründung ablehnen:
+                                        Als berechtigtes Mitglied des Änderungsgremiums (CAB) bzw. der Teamleitung kannst du diese Änderung prüfen und freigeben oder mit Begründung ablehnen:
                                     </p>
                                     <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <input type="hidden" name="approval_id" value="<?= e($activeApprovalModel->id) ?>">
                                         <div class="form-group mb-sm">
                                             <label for="cab_approval_comment" style="font-size:0.8rem;font-weight:600;">Entscheidungskommentar / CAB-Protokollnotiz (optional bei Freigabe, empfohlen bei Ablehnung):</label>
-                                            <textarea id="cab_approval_comment" name="comment" rows="2" class="form-control form-control-sm" placeholder="z. B. Risiken und Rollback-Plan im CAB geprüft und freigegeben..."></textarea>
+                                            <textarea id="cab_approval_comment" name="comment" rows="2" class="form-control form-control-sm" placeholder="z. B. Risiken und Rückfallplan im CAB geprüft und freigegeben..."></textarea>
                                         </div>
                                         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
                                             <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary">
-                                                <?= svg_icon('check', ['class' => 'icon']) ?> Change genehmigen (CAB-Freigabe erteilen)
+                                                <?= svg_icon('check', ['class' => 'icon']) ?> Änderung genehmigen (CAB-Freigabe)
                                             </button>
                                             <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">
-                                                <?= svg_icon('x', ['class' => 'icon']) ?> Change ablehnen
+                                                <?= svg_icon('x', ['class' => 'icon']) ?> Änderung ablehnen
                                             </button>
                                         </div>
                                     </form>
                                 <?php else: ?>
                                     <div class="alert alert-warning" style="margin:0;font-size:0.85rem;display:flex;align-items:center;gap:0.5rem;">
                                         <?= svg_icon('clock', ['class' => 'icon text-warning']) ?>
-                                        <span>Dieser Change befindet sich in der regulären Freigabeprüfung. Die Genehmigung obliegt dem Change Advisory Board (CAB) bzw. der Teamleitung.</span>
+                                        <span>Diese Änderung befindet sich in der regulären Freigabeprüfung. Die Genehmigung obliegt dem Änderungsgremium (CAB) bzw. der Teamleitung.</span>
                                     </div>
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>
 
                         <?php if ($canImplementChange && !in_array($changeDetail->changePhase, [\App\Enums\ChangePhase::COMPLETED, \App\Enums\ChangePhase::REJECTED, \App\Enums\ChangePhase::CANCELLED], true)): ?>
-                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/change-phase" class="mt-md" style="background:var(--bg-subtle,#f8fafc);padding:0.85rem 1rem;border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                            <form method="post" action="/tickets/<?= e($ticket->id) ?>/change-phase" class="change-phase-form mt-md">
                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                 <input type="hidden" name="expected_version" value="<?= e($ticket->version) ?>">
 
                                 <div style="font-weight:600;font-size:0.9rem;margin-bottom:0.5rem;">
-                                    Change-Phase fortschalten / Post-Implementation Review (PIR)
+                                    Änderungsphase fortschalten / Nachprüfung (PIR)
                                 </div>
 
                                 <div class="grid-two-col">
@@ -466,7 +474,7 @@ if ($catalogItem !== null) {
                                                 <option value="implementing">Durchführung starten (Implementing)</option>
                                                 <option value="cancelled">Vor Durchführung abbrechen</option>
                                             <?php elseif ($changeDetail->changePhase === \App\Enums\ChangePhase::IMPLEMENTING): ?>
-                                                <option value="pir_review">Durchführung beendet -> Nachprüfung (PIR)</option>
+                                                <option value="pir_review">Durchführung beendet &rarr; Nachprüfung (PIR)</option>
                                                 <option value="completed">Direkt abschließen (Completed)</option>
                                                 <option value="cancelled">Abbrechen</option>
                                             <?php elseif ($changeDetail->changePhase === \App\Enums\ChangePhase::PIR_REVIEW): ?>
@@ -565,7 +573,7 @@ if ($catalogItem !== null) {
                                 $canViewDetails = $isStaffViewer || $ws->isVisibleToRequester;
                                 $stepType = $ws->stepType;
                                 ?>
-                                <div class="card" style="padding:0.85rem 1rem;background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-color);border-radius:6px;">
+                                <div class="card workflow-step-card">
                                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
                                         <div style="flex:1;min-width:240px;">
                                             <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.35rem;">
@@ -601,7 +609,7 @@ if ($catalogItem !== null) {
                                                     <?php
                                                     $appr = $ws->linkedEntityId !== null ? ($approvalsById[$ws->linkedEntityId] ?? null) : null;
                                                     ?>
-                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                    <div class="text-muted" style="font-size:0.85rem;">
                                                         <?php if ($appr !== null): ?>
                                                             <?php
                                                             $approverLabel = 'Dataowner';
@@ -619,7 +627,7 @@ if ($catalogItem !== null) {
                                                             ?>
                                                             Genehmiger: <strong><?= e($approverLabel) ?></strong>
                                                             <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
-                                                                <span class="badge" style="background:#e0e7ff;color:#3730a3;font-size:0.75rem;margin-left:0.35rem;">
+                                                                <span class="badge badge-deputy">
                                                                     in Stellvertretung entschieden durch <?= e($appr->decidedByName) ?>
                                                                 </span>
                                                             <?php endif; ?>
@@ -637,7 +645,7 @@ if ($catalogItem !== null) {
                                                     <?php
                                                     $cTicket = $ws->linkedEntityId !== null ? ($childTickets[$ws->linkedEntityId] ?? null) : null;
                                                     ?>
-                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                    <div class="text-muted" style="font-size:0.85rem;">
                                                         <?php if ($cTicket !== null): ?>
                                                             Verknüpftes Ticket:
                                                             <a href="/tickets/<?= e($cTicket->id) ?>" class="text-mono" style="font-weight:600;">
@@ -654,7 +662,7 @@ if ($catalogItem !== null) {
                                                     <?php
                                                     $subt = $ws->linkedEntityId !== null ? ($subtasksById[$ws->linkedEntityId] ?? null) : null;
                                                     ?>
-                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                    <div class="text-muted" style="font-size:0.85rem;">
                                                         <?php if ($subt !== null): ?>
                                                             Zuständiges Team: <strong><?= e($subt->assignedGroup) ?></strong>
                                                             <?php if ($subt->isCompleted): ?>
@@ -663,7 +671,7 @@ if ($catalogItem !== null) {
                                                         <?php endif; ?>
                                                     </div>
                                                 <?php elseif ($stepType === \App\Enums\WorkflowStepType::WEBHOOK): ?>
-                                                    <div style="font-size:0.85rem;color:var(--text-muted, #64748b);">
+                                                    <div class="text-muted" style="font-size:0.85rem;">
                                                         Aktion: <code><?= e($ws->config['webhook_event'] ?? 'system_action') ?></code>
                                                         <?php if ($ws->errorMessage !== null && $ws->errorMessage !== ''): ?>
                                                             <div class="text-danger" style="margin-top:0.25rem;">
@@ -674,7 +682,7 @@ if ($catalogItem !== null) {
                                                 <?php endif; ?>
 
                                                 <?php if ($isStaffViewer && !empty($ws->dependsOn)): ?>
-                                                    <div style="font-size:0.75rem;color:var(--text-muted, #94a3b8);margin-top:0.25rem;">
+                                                    <div class="text-muted" style="font-size:0.75rem;margin-top:0.25rem;">
                                                         Voraussetzung: Wartet auf <code><?= e(implode(', ', $ws->dependsOn)) ?></code>
                                                     </div>
                                                 <?php endif; ?>
@@ -700,8 +708,6 @@ if ($catalogItem !== null) {
                                         $canDecide = false;
                                         if ($linkedAppr !== null && $linkedAppr->status === \App\Enums\ApprovalStatus::PENDING) {
                                             if (!empty($decidableApprovalIds[$linkedAppr->id])) {
-                                                $canDecide = true;
-                                            } elseif (isset($approvalService) && $approvalService->canUserDecideApproval($linkedAppr, $currentUserId, $currentUserRoleSlug)) {
                                                 $canDecide = true;
                                             } elseif ($currentRole->isAdmin()) {
                                                 $canDecide = true;
@@ -741,7 +747,7 @@ if ($catalogItem !== null) {
                         <?php elseif (!empty($approvals)): ?>
                             <!-- Fallback für klassische Tickets ohne Workflow-Engine -->
                             <?php foreach ($approvals as $appr): ?>
-                                <div class="card" style="padding:0.75rem 1rem;background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-color);border-radius:6px;">
+                                <div class="card workflow-step-card">
                                     <div style="display:flex;justify-content:space-between;align-items:center;">
                                         <div>
                                             <strong>Schritt #<?= e($appr->stepNumber) ?>: Genehmigung</strong>
@@ -762,7 +768,7 @@ if ($catalogItem !== null) {
                                                 ?>
                                                 Genehmiger: <?= e($fallbackLabel) ?>
                                                 <?php if (!empty($appr->decidedByName) && $appr->decidedByUserId !== $appr->approverId): ?>
-                                                    <span class="badge" style="background:#e0e7ff;color:#3730a3;font-size:0.75rem;margin-left:0.35rem;">
+                                                    <span class="badge badge-deputy">
                                                         in Stellvertretung entschieden durch <?= e($appr->decidedByName) ?>
                                                     </span>
                                                 <?php endif; ?>
@@ -775,7 +781,7 @@ if ($catalogItem !== null) {
                                             <span class="badge <?= e($appr->status->badgeClass()) ?>"><?= e($appr->status->label()) ?></span>
                                         </div>
                                     </div>
-                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && (!empty($decidableApprovalIds[$appr->id]) || (isset($approvalService) && $approvalService->canUserDecideApproval($appr, $currentUserId, $currentUserRoleSlug)) || $currentRole->isAdmin() || $currentRole->isStaff() || ($ticket->isChange() && in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) || ($appr->approverId && $appr->approverId === $currentUserId) || ($appr->deputyUserId && $appr->deputyUserId === $currentUserId) || ($appr->roleSlug && $appr->roleSlug === $currentUserRoleSlug))): ?>
+                                    <?php if ($appr->status === \App\Enums\ApprovalStatus::PENDING && (!empty($decidableApprovalIds[$appr->id]) || $currentRole->isAdmin() || $currentRole->isStaff() || ($ticket->isChange() && in_array($currentUserRoleSlug, ['approver', 'teamlead'], true)) || ($appr->approverId && $appr->approverId === $currentUserId) || ($appr->deputyUserId && $appr->deputyUserId === $currentUserId) || ($appr->roleSlug && $appr->roleSlug === $currentUserRoleSlug))): ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/approvals/decide" style="margin-top:0.75rem;display:flex;gap:0.5rem;align-items:flex-end;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <input type="hidden" name="approval_id" value="<?= e($appr->id) ?>">
@@ -801,7 +807,7 @@ if ($catalogItem !== null) {
                     </div>
                     <?php if (count($comments) > 1): ?>
                         <div class="stream-actions" style="display:flex;gap:0.4rem;align-items:center;">
-                            <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-all-comments" onclick="toggleAllTicketComments()" style="padding:3px 9px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.35rem;" title="Alle Verlaufseinträge auf- oder einklappen">
+                            <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-all-comments" style="padding:3px 9px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.35rem;" title="Alle Verlaufseinträge auf- oder einklappen">
                                 <span id="toggle-all-comments-icon"><?= svg_icon('chevron-down', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?></span>
                                 <span id="toggle-all-comments-text">Alle aufklappen</span>
                             </button>
@@ -854,12 +860,12 @@ if ($catalogItem !== null) {
                                 $commentSnippet .= '…';
                             }
                             ?>
-                            <details id="comment-<?= (int) $comment->id ?>" class="comment-card comment-collapsible <?= $comment->isInternal ? 'comment-internal' : ($comment->isEmail ? 'comment-email' : 'comment-public') ?>" style="<?= $comment->isEmail ? 'border-left: 3px solid var(--color-primary, #2563eb);' : '' ?>" <?= $isLastComment ? 'open' : '' ?>>
+                            <details id="comment-<?= (int) $comment->id ?>" class="comment-card comment-collapsible <?= $comment->isInternal ? 'comment-internal' : ($comment->isEmail ? 'comment-email comment-internal-accent' : 'comment-public') ?>" <?= $isLastComment ? 'open' : '' ?>>
                                 <summary class="comment-header flex-between cursor-pointer">
                                     <div class="comment-summary-left">
                                         <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
                                         <strong><?= e($authorDisplayName) ?></strong>
-                                        <span class="badge"><?= e($authorRoleBadge) ?></span>
+                                        <span class="badge badge-neutral"><?= e($authorRoleBadge) ?></span>
                                         <?php if ($comment->isEmail): ?>
                                             <?php if ($commentEmail !== null && $commentEmail->direction->isOutbound()): ?>
                                                 <span class="badge badge-primary">Ausgehend: <?= e($commentEmail->recipientEmail) ?></span>
@@ -885,24 +891,28 @@ if ($catalogItem !== null) {
                                             <?php if ($commentEmail !== null): ?>
                                                 <?php if ($commentEmail->direction->isInbound()): ?>
                                                     <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                            onclick="event.stopPropagation(); prepareEmailReply(<?= (int) $commentEmail->id ?>)"
+                                                            data-ticket-email-action="email-reply"
+                                                            data-target-id="<?= (int) $commentEmail->id ?>"
                                                             title="Auf diese E-Mail antworten">
                                                         <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
                                                     </button>
                                                 <?php endif; ?>
                                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                        onclick="event.stopPropagation(); prepareEmailForward(<?= (int) $commentEmail->id ?>)"
+                                                        data-ticket-email-action="email-forward"
+                                                        data-target-id="<?= (int) $commentEmail->id ?>"
                                                         title="Diese E-Mail weiterleiten">
                                                     <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
                                                 </button>
                                             <?php elseif ($comment->isEmail): ?>
                                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                        onclick="event.stopPropagation(); prepareCommentReply(<?= (int) $comment->id ?>)"
+                                                        data-ticket-email-action="comment-reply"
+                                                        data-target-id="<?= (int) $comment->id ?>"
                                                         title="Auf diese E-Mail antworten">
                                                     <?= svg_icon('reply', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Antworten
                                                 </button>
                                                 <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:0.78rem;display:inline-flex;align-items:center;gap:0.3rem;"
-                                                        onclick="event.stopPropagation(); prepareCommentForward(<?= (int) $comment->id ?>)"
+                                                        data-ticket-email-action="comment-forward"
+                                                        data-target-id="<?= (int) $comment->id ?>"
                                                         title="Diese E-Mail weiterleiten">
                                                     <?= svg_icon('forward', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Weiterleiten
                                                 </button>
@@ -913,9 +923,9 @@ if ($catalogItem !== null) {
                                 <div class="comment-collapsible-content">
                                     <div class="comment-body"><?= nl2br(e($comment->body)) ?></div>
                                     <?php if ($commentEmail !== null): ?>
-                                        <details style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted, #64748b);">
+                                        <details class="text-muted" style="margin-top:0.5rem;font-size:0.8rem;">
                                             <summary style="cursor:pointer;user-select:none;">E-Mail-Details</summary>
-                                            <div style="padding:0.4rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;margin-top:0.25rem;">
+                                            <div class="email-quote-box">
                                                 <div><strong>Message-ID:</strong> <code><?= e($commentEmail->messageId) ?></code></div>
                                                 <?php if ($commentEmail->inReplyTo !== null): ?>
                                                     <div><strong>In-Reply-To:</strong> <code><?= e($commentEmail->inReplyTo) ?></code></div>
@@ -938,8 +948,8 @@ if ($catalogItem !== null) {
 
                     <?php if ($currentRole->isStaff()): ?>
                         <div class="tabs-nav mb-md" style="display:flex;gap:0.5rem;border-bottom:1px solid var(--border-color);padding-bottom:0.5rem;">
-                            <button type="button" class="btn btn-sm btn-primary" id="tab-btn-comment" onclick="showTicketActionTab('comment')">Kommentar / Notiz</button>
-                            <button type="button" class="btn btn-sm btn-outline" id="tab-btn-email" onclick="showTicketActionTab('email')">E-Mail</button>
+                            <button type="button" class="btn btn-sm btn-primary" id="tab-btn-comment">Kommentar / Notiz</button>
+                            <button type="button" class="btn btn-sm btn-outline" id="tab-btn-email">E-Mail</button>
                         </div>
                     <?php endif; ?>
 
@@ -952,7 +962,7 @@ if ($catalogItem !== null) {
                                 <?php if ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
                                     <div style="display:flex;align-items:center;gap:0.4rem;">
                                         <span class="text-muted" style="font-size:0.75rem;">Tipp: <code>/kürzel</code> tippen oder</span>
-                                        <select class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:180px;" onchange="insertCannedResponseIntoField(this, 'comment-body')">
+                                        <select class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:180px;" data-canned-target="comment-body">
                                             <option value="">+ Textbaustein einfügen...</option>
                                             <?php foreach ($cannedResponses as $cr): ?>
                                                 <?php $scHint = !empty($cr['shortcut']) ? ' (' . (str_starts_with((string) $cr['shortcut'], '/') ? $cr['shortcut'] : '/' . $cr['shortcut']) . ')' : ''; ?>
@@ -966,8 +976,8 @@ if ($catalogItem !== null) {
                             </div>
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
                                       placeholder="Deine Nachricht...<?= ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? ' (Tipp: / tippen für Textbausteine)' : '' ?>"></textarea>
-                            <div id="comment-screenshot-preview" style="display:none;"></div>
-                            <small class="form-text text-muted" style="color:var(--text-muted);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                            <div id="comment-screenshot-preview" class="screenshot-preview-box" style="display:none;"></div>
+                            <small class="text-muted d-block" style="font-size:0.8rem;margin-top:0.25rem;">
                                 <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
                             </small>
                         </div>
@@ -1008,7 +1018,7 @@ if ($catalogItem !== null) {
                                 <div style="display:flex;align-items:center;gap:0.5rem;">
                                     <span id="email-context-text" style="font-weight:600;font-size:0.88rem;"></span>
                                 </div>
-                                <button type="button" class="btn btn-sm btn-outline" onclick="resetEmailForm()" style="padding:2px 8px;font-size:0.75rem;">
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-reset-email-form" style="padding:2px 8px;font-size:0.75rem;">
                                     Zurücksetzen
                                 </button>
                             </div>
@@ -1018,20 +1028,20 @@ if ($catalogItem !== null) {
                                 <div>
                                     <strong>Absender:</strong>
                                     <?= e($senderContext['name'] ?? 'Support') ?> &lt;<?= e($senderContext['email'] ?? 'support@serviceanker.local') ?>&gt;
-                                    <span class="badge" style="margin-left:0.5rem;"><?= e($senderContext['serviceCenterName'] ?? 'Allgemein') ?></span>
+                                    <span class="badge badge-neutral" style="margin-left:0.5rem;"><?= e($senderContext['serviceCenterName'] ?? 'Allgemein') ?></span>
                                 </div>
                             </div>
 
                             <!-- Empfängerauswahl -->
-                            <div class="card" style="padding:0.75rem;background:var(--bg-secondary, #f8fafc);border:1px solid var(--border-color);margin-bottom:1rem;">
+                            <div class="card email-recipient-box">
                                 <label style="font-weight:600;margin-bottom:0.5rem;display:block;">Empfänger *</label>
                                 <div style="display:flex;gap:1.5rem;margin-bottom:0.5rem;">
                                     <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
-                                        <input type="radio" name="recipient_type" value="requester" checked onchange="toggleRecipientType(this.value)">
+                                        <input type="radio" name="recipient_type" value="requester" checked>
                                         <span>Melder (<?= e($ticket->requesterEmail ?? '') ?>)</span>
                                     </label>
                                     <label style="cursor:pointer;display:inline-flex;align-items:center;gap:0.35rem;">
-                                        <input type="radio" name="recipient_type" value="third_party" onchange="toggleRecipientType(this.value)">
+                                        <input type="radio" name="recipient_type" value="third_party">
                                         <span>Externer Empfänger</span>
                                     </label>
                                 </div>
@@ -1071,7 +1081,7 @@ if ($catalogItem !== null) {
                                     <label for="email-body" style="margin:0;">Nachricht *</label>
                                     <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
                                         <?php if ($isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
-                                            <select class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:180px;" onchange="insertCannedResponseIntoField(this, 'email-body')">
+                                            <select class="form-control form-control-sm" data-searchable="true" style="width:auto;min-width:180px;" data-canned-target="email-body">
                                                 <option value="">+ Textbaustein einfügen...</option>
                                                 <?php foreach ($cannedResponses as $cr): ?>
                                                     <?php $scHintEmail = !empty($cr['shortcut']) ? ' (' . (str_starts_with((string) $cr['shortcut'], '/') ? $cr['shortcut'] : '/' . $cr['shortcut']) . ')' : ''; ?>
@@ -1086,23 +1096,23 @@ if ($catalogItem !== null) {
                                             <option value="inquiry">Rückfrage nach Details</option>
                                             <option value="status_update">Zwischenstand / In Bearbeitung</option>
                                         </select>
-                                        <button type="button" class="btn btn-sm btn-outline" id="btn-ai-suggest-reply" onclick="runAiReplySuggestion(<?= (int) $ticket->id ?>)" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                        <button type="button" class="btn btn-sm btn-outline" id="btn-ai-suggest-reply" data-ticket-id="<?= (int) $ticket->id ?>" style="padding: 2px 8px; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.3rem;">
                                             <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?>
                                             <span>Antwort vorschlagen</span>
                                         </button>
                                     </div>
                                 </div>
-                                <div id="ai-reply-banner" style="display: none; background: var(--bg-subtle, #f0fdf4); border: 1px solid var(--success-border, #bbf7d0); color: var(--success-text, #166534); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.78rem; margin-bottom: 0.4rem;">
+                                <div id="ai-reply-banner" class="ai-reply-banner" style="display:none;">
                                     <div class="flex-between" style="align-items: center;">
                                         <span><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> <strong>KI-Vorschlag eingesetzt.</strong> Bitte vor dem Absenden prüfen und ggf. anpassen.</span>
-                                        <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('ai-reply-banner').style.display='none'" style="padding: 1px 5px; font-size: 0.7rem;">&times;</button>
+                                        <button type="button" class="btn btn-sm btn-outline" data-hide-target="ai-reply-banner" style="padding: 1px 5px; font-size: 0.7rem;">&times;</button>
                                     </div>
                                 </div>
                                 <input type="hidden" name="ai_assisted" id="email-ai-assisted" value="0">
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
                                           placeholder="Deine Nachricht..." required></textarea>
-                                <div id="email-screenshot-preview" style="display:none;"></div>
-                                <small class="form-text text-muted" style="color:var(--text-muted);font-size:0.8rem;margin-top:0.25rem;display:block;">
+                                <div id="email-screenshot-preview" class="screenshot-preview-box" style="display:none;"></div>
+                                <small class="text-muted d-block" style="font-size:0.8rem;margin-top:0.25rem;">
                                     <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> Tipp: Screenshots aus der Zwischenablage können per <kbd>Strg</kbd>+<kbd>V</kbd> direkt in das Textfeld eingefügt werden.
                                 </small>
                             </div>
@@ -1111,7 +1121,7 @@ if ($catalogItem !== null) {
                             <?php if (!empty($senderContext['signatureText'])): ?>
                                 <details style="margin-bottom:1rem;font-size:0.85rem;color:var(--text-muted);">
                                     <summary style="cursor:pointer;">Signatur anzeigen</summary>
-                                    <div style="padding:0.5rem;background:var(--bg-secondary, #f8fafc);border-radius:4px;white-space:pre-wrap;margin-top:0.25rem;border:1px solid var(--border-color);"><?= e($senderContext['signatureText']) ?></div>
+                                    <div class="email-quote-box" style="white-space:pre-wrap;"><?= e($senderContext['signatureText']) ?></div>
                                 </details>
                             <?php endif; ?>
 
@@ -1193,317 +1203,10 @@ if ($catalogItem !== null) {
                         ];
                         ?>
 
-                        <script>
-                        window.TICKET_EMAILS_DATA = <?= json_encode($emailsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-                        window.TICKET_COMMENTS_DATA = <?= json_encode($commentsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-                        window.TICKET_INITIAL_DATA = <?= json_encode($initialTicketData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
-
-                        function showTicketActionTab(tab) {
-                            const btnComment = document.getElementById('tab-btn-comment');
-                            const btnEmail = document.getElementById('tab-btn-email');
-                            const formComment = document.getElementById('form-ticket-comment');
-                            const formEmail = document.getElementById('form-ticket-email');
-
-                            if (tab === 'email') {
-                                btnEmail.classList.remove('btn-outline');
-                                btnEmail.classList.add('btn-primary');
-                                btnComment.classList.remove('btn-primary');
-                                btnComment.classList.add('btn-outline');
-                                formComment.style.display = 'none';
-                                formEmail.style.display = 'block';
-                            } else {
-                                btnComment.classList.remove('btn-outline');
-                                btnComment.classList.add('btn-primary');
-                                btnEmail.classList.remove('btn-primary');
-                                btnEmail.classList.add('btn-outline');
-                                formEmail.style.display = 'none';
-                                formComment.style.display = 'block';
-                            }
-                        }
-
-                        function toggleRecipientType(type) {
-                            const reqDisplay = document.getElementById('email-requester-display');
-                            const extFields = document.getElementById('email-third-party-fields');
-                            const reqEmail = document.getElementById('recipient-email-requester');
-                            const reqName = document.getElementById('recipient-name-requester');
-                            const extEmail = document.getElementById('recipient-email-ext');
-                            const extName = document.getElementById('recipient-name-ext');
-                            const statusSelect = document.getElementById('email-transition-status');
-
-                            if (type === 'third_party') {
-                                reqDisplay.style.display = 'none';
-                                extFields.style.display = 'grid';
-                                reqEmail.removeAttribute('name');
-                                reqName.removeAttribute('name');
-                                extEmail.setAttribute('name', 'recipient_email');
-                                extName.setAttribute('name', 'recipient_name');
-                                extEmail.required = true;
-                                if (statusSelect) {
-                                    statusSelect.value = statusSelect.querySelector('option[value="pending_vendor"]') ? 'pending_vendor' : '';
-                                }
-                            } else {
-                                reqDisplay.style.display = 'block';
-                                extFields.style.display = 'none';
-                                extEmail.removeAttribute('name');
-                                extName.removeAttribute('name');
-                                extEmail.required = false;
-                                reqEmail.setAttribute('name', 'recipient_email');
-                                reqName.setAttribute('name', 'recipient_name');
-                                if (statusSelect) {
-                                    statusSelect.value = statusSelect.querySelector('option[value="pending_customer"]') ? 'pending_customer' : '';
-                                }
-                            }
-                        }
-
-                        function showEmailContextBanner(type, message) {
-                            const banner = document.getElementById('email-context-banner');
-                            const text = document.getElementById('email-context-text');
-                            if (banner && text) {
-                                text.textContent = message;
-                                banner.style.display = 'flex';
-                            }
-                        }
-
-                        function prepareEmailReply(emailId) {
-                            const email = window.TICKET_EMAILS_DATA[emailId];
-                            if (!email) return;
-
-                            showTicketActionTab('email');
-
-                            document.getElementById('email-reply-to-id').value = email.id;
-                            document.getElementById('email-action-type').value = 'reply';
-
-                            if (email.isRequester) {
-                                const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
-                                if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
-                            } else {
-                                const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
-                                if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
-                                const extEmail = document.getElementById('recipient-email-ext');
-                                const extName = document.getElementById('recipient-name-ext');
-                                if (extEmail) extEmail.value = email.senderEmail;
-                                if (extName) extName.value = email.senderName || '';
-                            }
-
-                            const ticketTag = '[' + window.TICKET_INITIAL_DATA.ticketNumber + ']';
-                            let cleanSubj = email.subject.replace(ticketTag, '').trim();
-                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-                            document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
-
-                            const senderDisplay = email.senderName ? (email.senderName + ' <' + email.senderEmail + '>') : email.senderEmail;
-                            const quoted = email.bodyText.split('\n').map(l => '> ' + l).join('\n');
-                            const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + email.date + ' ---\n' + quoted;
-                            const bodyEl = document.getElementById('email-body');
-                            bodyEl.value = quoteText;
-
-                            showEmailContextBanner('reply', 'Antwort auf E-Mail von ' + senderDisplay + ' (' + email.date + ')');
-
-                            const submitBtn = document.getElementById('btn-submit-email');
-                            if (submitBtn) submitBtn.textContent = 'Antwort senden';
-
-                            const formEmail = document.getElementById('form-ticket-email');
-                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            bodyEl.focus();
-                            bodyEl.setSelectionRange(0, 0);
-                        }
-
-                        function prepareEmailForward(emailId) {
-                            const email = window.TICKET_EMAILS_DATA[emailId];
-                            if (!email) return;
-
-                            showTicketActionTab('email');
-
-                            document.getElementById('email-reply-to-id').value = email.id;
-                            document.getElementById('email-action-type').value = 'forward';
-
-                            const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
-                            if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
-                            const extEmail = document.getElementById('recipient-email-ext');
-                            const extName = document.getElementById('recipient-name-ext');
-                            if (extEmail) { extEmail.value = ''; }
-                            if (extName) extName.value = '';
-
-                            const ticketTag = '[' + window.TICKET_INITIAL_DATA.ticketNumber + ']';
-                            let cleanSubj = email.subject.replace(ticketTag, '').trim();
-                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-                            document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
-
-                            const senderDisplay = email.senderName ? (email.senderName + ' <' + email.senderEmail + '>') : email.senderEmail;
-                            const fwdHeader = '\n\n---------- Weitergeleitete Nachricht ----------\n' +
-                                'Von: ' + senderDisplay + '\n' +
-                                'Datum: ' + email.date + '\n' +
-                                'Betreff: ' + email.subject + '\n' +
-                                'An: ' + (email.recipientEmail || 'Support') + '\n\n' +
-                                email.bodyText;
-                            const bodyEl = document.getElementById('email-body');
-                            bodyEl.value = fwdHeader;
-
-                            showEmailContextBanner('forward', 'Weiterleitung der E-Mail von ' + senderDisplay + ' (' + email.date + ')');
-
-                            const submitBtn = document.getElementById('btn-submit-email');
-                            if (submitBtn) submitBtn.textContent = 'Weiterleiten';
-
-                            const formEmail = document.getElementById('form-ticket-email');
-                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            if (extEmail) extEmail.focus();
-                        }
-
-                        function prepareCommentReply(commentId) {
-                            const c = window.TICKET_COMMENTS_DATA[commentId];
-                            if (!c) return;
-
-                            showTicketActionTab('email');
-                            document.getElementById('email-reply-to-id').value = '';
-                            document.getElementById('email-action-type').value = 'reply';
-
-                            const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
-                            if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
-
-                            const t = window.TICKET_INITIAL_DATA;
-                            const ticketTag = '[' + t.ticketNumber + ']';
-                            let cleanSubj = t.title.replace(ticketTag, '').trim();
-                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-                            document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
-
-                            const quoted = c.body.split('\n').map(l => '> ' + l).join('\n');
-                            const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + c.authorName + ' am ' + c.date + ' ---\n' + quoted;
-                            const bodyEl = document.getElementById('email-body');
-                            bodyEl.value = quoteText;
-
-                            showEmailContextBanner('reply', 'Antwort auf Nachricht von ' + c.authorName + ' (' + c.date + ')');
-
-                            const submitBtn = document.getElementById('btn-submit-email');
-                            if (submitBtn) submitBtn.textContent = 'Antwort senden';
-
-                            const formEmail = document.getElementById('form-ticket-email');
-                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            bodyEl.focus();
-                            bodyEl.setSelectionRange(0, 0);
-                        }
-
-                        function prepareCommentForward(commentId) {
-                            const c = window.TICKET_COMMENTS_DATA[commentId];
-                            if (!c) return;
-
-                            showTicketActionTab('email');
-                            document.getElementById('email-reply-to-id').value = '';
-                            document.getElementById('email-action-type').value = 'forward';
-
-                            const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
-                            if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
-                            const extEmail = document.getElementById('recipient-email-ext');
-                            const extName = document.getElementById('recipient-name-ext');
-                            if (extEmail) { extEmail.value = ''; }
-                            if (extName) extName.value = '';
-
-                            const t = window.TICKET_INITIAL_DATA;
-                            const ticketTag = '[' + t.ticketNumber + ']';
-                            let cleanSubj = t.title.replace(ticketTag, '').trim();
-                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-                            document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
-
-                            const fwdHeader = '\n\n---------- Weitergeleitete Nachricht ----------\n' +
-                                'Von: ' + c.authorName + '\n' +
-                                'Datum: ' + c.date + '\n\n' +
-                                c.body;
-                            const bodyEl = document.getElementById('email-body');
-                            bodyEl.value = fwdHeader;
-
-                            showEmailContextBanner('forward', 'Weiterleitung der Nachricht von ' + c.authorName + ' (' + c.date + ')');
-
-                            const submitBtn = document.getElementById('btn-submit-email');
-                            if (submitBtn) submitBtn.textContent = 'Weiterleiten';
-
-                            const formEmail = document.getElementById('form-ticket-email');
-                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            if (extEmail) extEmail.focus();
-                        }
-
-                        function prepareTicketInitialReply() {
-                            const t = window.TICKET_INITIAL_DATA;
-                            showTicketActionTab('email');
-                            document.getElementById('email-reply-to-id').value = '';
-                            document.getElementById('email-action-type').value = 'reply';
-
-                            const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
-                            if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
-
-                            const ticketTag = '[' + t.ticketNumber + ']';
-                            let cleanSubj = t.title.replace(ticketTag, '').trim();
-                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-                            document.getElementById('email-subject').value = ticketTag + ' Re: ' + cleanSubj;
-
-                            const senderDisplay = t.requesterName + ' <' + t.requesterEmail + '>';
-                            const quoted = t.description.split('\n').map(l => '> ' + l).join('\n');
-                            const quoteText = '\n\n--- Ursprüngliche Nachricht von ' + senderDisplay + ' am ' + t.date + ' ---\n' + quoted;
-                            const bodyEl = document.getElementById('email-body');
-                            bodyEl.value = quoteText;
-
-                            showEmailContextBanner('reply', 'Antwort auf Ticket-Erstanfrage von ' + senderDisplay);
-
-                            const submitBtn = document.getElementById('btn-submit-email');
-                            if (submitBtn) submitBtn.textContent = 'Antwort senden';
-
-                            const formEmail = document.getElementById('form-ticket-email');
-                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            bodyEl.focus();
-                            bodyEl.setSelectionRange(0, 0);
-                        }
-
-                        function prepareTicketInitialForward() {
-                            const t = window.TICKET_INITIAL_DATA;
-                            showTicketActionTab('email');
-                            document.getElementById('email-reply-to-id').value = '';
-                            document.getElementById('email-action-type').value = 'forward';
-
-                            const extRadio = document.querySelector('input[name="recipient_type"][value="third_party"]');
-                            if (extRadio) { extRadio.checked = true; toggleRecipientType('third_party'); }
-                            const extEmail = document.getElementById('recipient-email-ext');
-                            const extName = document.getElementById('recipient-name-ext');
-                            if (extEmail) { extEmail.value = ''; }
-                            if (extName) extName.value = '';
-
-                            const ticketTag = '[' + t.ticketNumber + ']';
-                            let cleanSubj = t.title.replace(ticketTag, '').trim();
-                            cleanSubj = cleanSubj.replace(/^((Re|AW|WG|Fwd):\s*)+/i, '').trim();
-                            document.getElementById('email-subject').value = ticketTag + ' WG: ' + cleanSubj;
-
-                            const senderDisplay = t.requesterName + ' <' + t.requesterEmail + '>';
-                            const fwdHeader = '\n\n---------- Weitergeleitete Nachricht ----------\n' +
-                                'Von: ' + senderDisplay + '\n' +
-                                'Datum: ' + t.date + '\n' +
-                                'Betreff: ' + t.title + '\n\n' +
-                                t.description;
-                            const bodyEl = document.getElementById('email-body');
-                            bodyEl.value = fwdHeader;
-
-                            showEmailContextBanner('forward', 'Weiterleitung der Ticket-Erstanfrage von ' + senderDisplay);
-
-                            const submitBtn = document.getElementById('btn-submit-email');
-                            if (submitBtn) submitBtn.textContent = 'Weiterleiten';
-
-                            const formEmail = document.getElementById('form-ticket-email');
-                            formEmail.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            if (extEmail) extEmail.focus();
-                        }
-
-                        function resetEmailForm() {
-                            document.getElementById('email-reply-to-id').value = '';
-                            document.getElementById('email-action-type').value = '';
-                            const banner = document.getElementById('email-context-banner');
-                            if (banner) banner.style.display = 'none';
-
-                            const reqRadio = document.querySelector('input[name="recipient_type"][value="requester"]');
-                            if (reqRadio) { reqRadio.checked = true; toggleRecipientType('requester'); }
-
-                            const t = window.TICKET_INITIAL_DATA;
-                            document.getElementById('email-subject').value = '[' + t.ticketNumber + '] ' + t.title;
-                            document.getElementById('email-body').value = '';
-
-                            const submitBtn = document.getElementById('btn-submit-email');
-                            if (submitBtn) submitBtn.textContent = 'E-Mail senden';
-                        }
-                        </script>
+                        <div id="ticket-email-data-root" class="d-none"
+                             data-ticket-emails="<?= e((string) json_encode($emailsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)) ?>"
+                             data-ticket-comments="<?= e((string) json_encode($commentsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)) ?>"
+                             data-ticket-initial="<?= e((string) json_encode($initialTicketData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)) ?>"></div>
                     <?php endif; ?>
                 <?php endif; ?>
             </section>
@@ -1604,7 +1307,7 @@ if ($catalogItem !== null) {
                             <strong>Teilaufgaben</strong>
                         </div>
                         <div class="card-summary-right">
-                            <span class="badge"><?= e(count($subtasks)) ?></span>
+                            <span class="badge badge-neutral"><?= e(count($subtasks)) ?></span>
                         </div>
                     </summary>
                     <div class="card-collapsible-content">
@@ -1657,7 +1360,7 @@ if ($catalogItem !== null) {
 
                         <dt>Service-Center</dt>
                         <dd>
-                            <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;">
+                            <span class="badge badge-info">
                                 <?= e($ticket->serviceCenterName ?? 'IT') ?>
                             </span>
                         </dd>
@@ -1737,16 +1440,16 @@ if ($catalogItem !== null) {
                                 <span style="font-weight:600;display:inline-flex;align-items:center;gap:0.3rem;">
                                     <?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:13px;height:13px;']) ?> KI-Triage
                                 </span>
-                                <button type="button" class="btn btn-sm btn-outline" id="btn-ai-triage" onclick="runAiTriage(<?= (int) $ticket->id ?>)" style="padding:2px 7px;font-size:0.75rem;">
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-ai-triage" data-ticket-id="<?= (int) $ticket->id ?>" style="padding:2px 7px;font-size:0.75rem;">
                                     Vorschlag anfordern
                                 </button>
                             </div>
-                            <div id="ai-triage-result" style="display:none;margin-top:0.5rem;background:var(--bg-subtle, #f8fafc);padding:0.6rem;border-radius:4px;border:1px solid var(--border-color, #e2e8f0);">
+                            <div id="ai-triage-result" class="ai-triage-box" style="display:none;">
                                 <div id="ai-triage-badge-line" style="margin-bottom:0.35rem;"></div>
                                 <div id="ai-triage-reasoning" class="text-muted" style="font-size:0.76rem;margin-bottom:0.5rem;line-height:1.4;"></div>
                                 <div style="display:flex;gap:0.35rem;">
-                                    <button type="button" class="btn btn-sm btn-primary" id="btn-apply-ai-triage" onclick="applyAiTriage(<?= (int) $ticket->id ?>, <?= (int) $ticket->version ?>)" style="padding:2px 8px;font-size:0.75rem;">Übernehmen</button>
-                                    <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('ai-triage-result').style.display='none'" style="padding:2px 8px;font-size:0.75rem;">Verwerfen</button>
+                                    <button type="button" class="btn btn-sm btn-primary" id="btn-apply-ai-triage" data-ticket-id="<?= (int) $ticket->id ?>" data-ticket-version="<?= (int) $ticket->version ?>" style="padding:2px 8px;font-size:0.75rem;">Übernehmen</button>
+                                    <button type="button" class="btn btn-sm btn-outline" data-hide-target="ai-triage-result" style="padding:2px 8px;font-size:0.75rem;">Verwerfen</button>
                                 </div>
                             </div>
                         </div>
@@ -1776,7 +1479,7 @@ if ($catalogItem !== null) {
                     <?php if ($linkedBroadcasts !== []): ?>
                         <div class="form-stack mb-md">
                             <?php foreach ($linkedBroadcasts as $lbc): ?>
-                                <div style="background:var(--bg-subtle, #f8fafc);border:1px solid var(--border-color, #e2e8f0);padding:0.75rem;border-radius:6px;">
+                                <div class="broadcast-linked-box">
                                     <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.25rem;">
                                         <span class="badge <?= e($lbc->severity->badgeClass()) ?>"><?= e($lbc->severity->label()) ?></span>
                                         <span class="badge <?= e($lbc->status->badgeClass()) ?>"><?= e($lbc->status->label()) ?></span>
@@ -1797,7 +1500,7 @@ if ($catalogItem !== null) {
 
                     <?php if ($currentRole->isStaff() && $activeBroadcasts !== []): ?>
                         <form method="post" action="/admin/services/broadcast/placeholder/link-ticket" class="form-stack"
-                              onsubmit="this.action = '/admin/services/broadcast/' + this.broadcast_select.value + '/link-ticket'; return true;">
+                              data-broadcast-link-form="true">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                             <input type="hidden" name="ticket_id" value="<?= e($ticket->id) ?>">
                             <input type="hidden" name="redirect_to" value="/tickets/<?= e($ticket->id) ?>">
@@ -1845,7 +1548,7 @@ if ($catalogItem !== null) {
                             </div>
                             <?php if (!empty($linkedProblem->workaround)): ?>
                                 <div style="background:var(--bg-body);padding:0.5rem;border-radius:var(--radius);font-size:0.8rem;margin-bottom:0.6rem;border-left:3px solid var(--warning);">
-                                    <strong>Workaround:</strong>
+                                    <strong>Übergangslösung (Workaround):</strong>
                                     <div style="white-space:pre-wrap;margin-top:0.25rem;"><?= e($linkedProblem->workaround) ?></div>
                                 </div>
                             <?php endif; ?>
@@ -1866,13 +1569,13 @@ if ($catalogItem !== null) {
                                 <div style="display:flex;flex-direction:column;gap:0.4rem;">
                                     <?php if (\App\Core\Session::hasPermission('problem.create')): ?>
                                         <a href="/problems/create?incident_id=<?= e($ticket->id) ?>" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                            <?= svg_icon('plus') ?> Problem aus Incident erstellen
+                                            <?= svg_icon('plus') ?> Problem aus Störung erstellen
                                         </a>
                                     <?php endif; ?>
                                     <?php if (\App\Core\Session::hasPermission('problem.link_incident')): ?>
                                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/link-problem" style="display:flex;gap:0.3rem;margin-top:0.2rem;">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <input type="text" name="problem_number" placeholder="PRB#... oder ID" class="form-control form-control-sm" style="font-size:0.75rem;padding:0.2rem 0.4rem;" required>
+                                            <input type="text" name="problem_number" placeholder="PRB-... oder ID" class="form-control form-control-sm" style="font-size:0.75rem;padding:0.2rem 0.4rem;" required>
                                             <button type="submit" class="btn btn-secondary btn-xs" title="Verknüpfen">
                                                 <?= svg_icon('check') ?>
                                             </button>
@@ -1886,12 +1589,12 @@ if ($catalogItem !== null) {
             <?php endif; ?>
 
             <?php if (is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS)): ?>
-                <!-- Major Incident Management -->
+                <!-- Großstörungs-Management (Major Incident) -->
                 <details class="card card-collapsible" <?= ($majorIncident ?? null) !== null ? 'open' : '' ?>>
                     <summary class="card-header cursor-pointer flex-between">
                         <div class="card-summary-left">
                             <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
-                            <strong>Major Incident (MIM)</strong>
+                            <strong>Großstörung (Major Incident)</strong>
                         </div>
                         <div class="card-summary-right">
                             <?php if (($majorIncident ?? null) !== null): ?>
@@ -1914,24 +1617,24 @@ if ($catalogItem !== null) {
                             </div>
                             <div style="display:flex;gap:0.4rem;flex-direction:column;">
                                 <a href="/major-incidents/<?= e($majorIncident->id) ?>/war-room" class="btn btn-danger btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                    <?= svg_icon('zap') ?> Zum Live-War-Room
+                                    <?= svg_icon('zap') ?> Zum Krisenraum (War-Room)
                                 </a>
                                 <a href="/major-incidents/<?= e($majorIncident->id) ?>/pir" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                    <?= svg_icon('file-text') ?> Post-Incident Review (PIR)
+                                    <?= svg_icon('file-text') ?> Nachbetrachtung (PIR)
                                 </a>
                             </div>
                         <?php else: ?>
                             <p class="text-muted" style="font-size:0.82rem;margin:0 0 0.6rem 0;">
-                                Dieser Vorgang ist nicht als Major Incident deklariert.
+                                Dieser Vorgang ist nicht als Großstörung (Major Incident) deklariert.
                             </p>
                             <?php if ($currentRole->isStaff() && \App\Core\Session::hasPermission('major_incident.declare')): ?>
-                                <button type="button" class="btn btn-danger btn-xs btn-block" onclick="document.getElementById('declare-major-form').style.display = document.getElementById('declare-major-form').style.display === 'none' ? 'block' : 'none';" style="display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                    <?= svg_icon('zap') ?> Als Major Incident ausrufen
+                                <button type="button" class="btn btn-danger btn-xs btn-block" data-toggle-target="declare-major-form" style="display:flex;align-items:center;justify-content:center;gap:0.3rem;">
+                                    <?= svg_icon('zap') ?> Als Großstörung (Major Incident) ausrufen
                                 </button>
-                                <form id="declare-major-form" method="post" action="/tickets/<?= e($ticket->id) ?>/declare-major" style="display:none;margin-top:0.6rem;background:var(--bg-body);padding:0.6rem;border-radius:var(--radius);border:1px solid var(--danger);">
+                                <form id="declare-major-form" method="post" action="/tickets/<?= e($ticket->id) ?>/declare-major" class="declare-major-form" style="display:none;">
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                     <div class="form-group mb-sm">
-                                        <label style="font-size:0.75rem;font-weight:600;">Fachliche Auswirkung (Business Impact) *</label>
+                                        <label style="font-size:0.75rem;font-weight:600;">Geschäftsauswirkung (Business Impact) *</label>
                                         <textarea name="business_impact" rows="2" class="form-control form-control-sm" style="font-size:0.78rem;" placeholder="z. B. ERP-Ausfall, 500 Mitarbeiter arbeitsunfähig" required></textarea>
                                     </div>
                                     <div class="form-group mb-sm">
@@ -1954,7 +1657,7 @@ if ($catalogItem !== null) {
                                             <input type="checkbox" name="broadcast_webhook" value="1" checked> Krisen-Webhook senden
                                         </label>
                                     </div>
-                                    <button type="submit" class="btn btn-danger btn-xs btn-block" data-confirm="Soll dieser Incident wirklich zur P1-Großstörung hochgestuft und der War-Room eröffnet werden?" data-confirm-title="Krisen-Workflow starten" data-confirm-btn="War-Room eröffnen">
+                                    <button type="submit" class="btn btn-danger btn-xs btn-block" data-confirm="Soll diese Störung wirklich zur P1-Großstörung hochgestuft und der Krisenraum eröffnet werden?" data-confirm-title="Krisen-Workflow starten" data-confirm-btn="Krisenraum eröffnen">
                                         Krisen-Workflow starten
                                     </button>
                                 </form>
@@ -1972,7 +1675,7 @@ if ($catalogItem !== null) {
                         <strong>Dateianhänge</strong>
                     </div>
                     <div class="card-summary-right">
-                        <span class="badge"><?= e(count($attachments)) ?></span>
+                        <span class="badge badge-neutral"><?= e(count($attachments)) ?></span>
                     </div>
                 </summary>
 
@@ -2032,7 +1735,7 @@ if ($catalogItem !== null) {
                                       placeholder="Beschreibung der Lösung..."><?= e($ticket->resolutionSummary ?? '') ?></textarea>
                             <?php if ($currentRole->isStaff() && !empty($ticket->resolutionSummary)): ?>
                                 <div style="margin-top:0.35rem;">
-                                    <button type="button" class="btn btn-sm btn-outline" id="btn-ai-kb-draft" onclick="runAiKbDraft(<?= (int) $ticket->id ?>)" style="padding:2px 8px;font-size:0.75rem;display:inline-flex;align-items:center;gap:0.3rem;">
+                                    <button type="button" class="btn btn-sm btn-outline" id="btn-ai-kb-draft" data-ticket-id="<?= (int) $ticket->id ?>" style="padding:2px 8px;font-size:0.75rem;display:inline-flex;align-items:center;gap:0.3rem;">
                                         <?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:12px;height:12px;']) ?> Wissensartikel entwerfen
                                     </button>
                                 </div>
@@ -2216,14 +1919,14 @@ if ($catalogItem !== null) {
 </div>
 
 <!-- Modal für Wissensartikel-Entwurf (KB) -->
-<div id="dialog-ai-kb-draft" class="dialog-backdrop" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;">
-    <div class="card" style="max-width:700px;width:90%;max-height:90vh;overflow-y:auto;background:var(--bg-surface,#fff);box-shadow:0 10px 25px rgba(0,0,0,0.2);">
-        <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color,#e2e8f0);padding:0.85rem 1.25rem;">
+<div id="dialog-ai-kb-draft" class="dialog-backdrop kb-draft-modal" style="display:none;">
+    <div class="card kb-draft-dialog">
+        <div class="card-header flex-between" style="border-bottom:1px solid var(--border-color);padding:0.85rem 1.25rem;">
             <div style="display:flex;align-items:center;gap:0.4rem;">
                 <span class="text-primary"><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:16px;height:16px;']) ?></span>
                 <strong style="font-size:1rem;">Wissensdatenbank-Artikelentwurf (KI)</strong>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" onclick="closeAiKbModal()">&times;</button>
+            <button type="button" class="btn btn-outline btn-sm" data-close-ai-kb-modal="true">&times;</button>
         </div>
         <form method="post" action="/kb" style="padding:1.25rem;">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -2245,205 +1948,13 @@ if ($catalogItem !== null) {
 
             <div class="form-group mb-md">
                 <label for="kb-draft-content" style="font-weight:600;font-size:0.85rem;">Inhalt (Markdown) *</label>
-                <textarea id="kb-draft-content" name="content" rows="10" class="form-control font-mono" style="font-family:monospace;font-size:0.85rem;" required></textarea>
+                <textarea id="kb-draft-content" name="content" rows="10" class="form-control text-mono" style="font-size:0.85rem;" required></textarea>
             </div>
 
             <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
-                <button type="button" class="btn btn-outline btn-sm" onclick="closeAiKbModal()">Abbrechen</button>
+                <button type="button" class="btn btn-outline btn-sm" data-close-ai-kb-modal="true">Abbrechen</button>
                 <button type="submit" class="btn btn-primary btn-sm">Als Entwurf in Wissensdatenbank speichern</button>
             </div>
         </form>
     </div>
 </div>
-
-<script src="/assets/js/ticket-ai-assistant.js"></script>
-<?php if ($currentRole->isStaff() && $isCannedMacrosModuleEnabled && !empty($cannedResponses)): ?>
-<script>
-(function () {
-    const cannedResponsesData = <?= json_encode($cannedResponses, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-
-    window.insertCannedResponseIntoField = function (selectEl, targetTextareaId) {
-        const selectedId = parseInt(selectEl.value || '0', 10);
-        selectEl.value = '';
-        if (!selectedId) return;
-
-        const item = cannedResponsesData.find(function (cr) { return parseInt(cr.id, 10) === selectedId; });
-        if (!item) return;
-
-        const textarea = document.getElementById(targetTextareaId);
-        if (!textarea) return;
-
-        const textToInsert = String(item.interpolated_content || item.content || '');
-        const start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : textarea.value.length;
-        const end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : textarea.value.length;
-        const before = textarea.value.substring(0, start);
-        const after = textarea.value.substring(end);
-        const prefix = (before.length > 0 && !before.endsWith('\n') && !before.endsWith(' ')) ? '\n\n' : '';
-        textarea.value = before + prefix + textToInsert + after;
-        textarea.focus();
-        const cursor = (before + prefix + textToInsert).length;
-        textarea.setSelectionRange(cursor, cursor);
-    };
-
-    function attachSlashCommandAutocomplete(textareaId) {
-        const textarea = document.getElementById(textareaId);
-        if (!textarea || !textarea.parentElement) return;
-
-        const popup = document.createElement('div');
-        popup.className = 'card';
-        popup.style.cssText = 'display:none;position:absolute;left:0;right:0;bottom:100%;margin-bottom:4px;max-height:220px;overflow-y:auto;z-index:1000;padding:0.25rem;box-shadow:0 8px 20px rgba(0,0,0,0.15);border:1px solid var(--border-color,#cbd5e1);background:var(--bg-surface,#fff);';
-        textarea.parentElement.appendChild(popup);
-
-        textarea.addEventListener('input', function () {
-            const cursorPos = textarea.selectionStart || 0;
-            const textBeforeCursor = textarea.value.substring(0, cursorPos);
-            const match = textBeforeCursor.match(/(?:^|\s)\/([a-zA-Z0-9_-]*)$/);
-
-            if (!match) {
-                popup.style.display = 'none';
-                return;
-            }
-
-            const query = (match[1] || '').toLowerCase();
-            const matches = cannedResponsesData.filter(function (cr) {
-                return String(cr.shortcut || '').toLowerCase().indexOf(query) !== -1 ||
-                       String(cr.title || '').toLowerCase().indexOf(query) !== -1;
-            }).slice(0, 8);
-
-            if (matches.length === 0) {
-                popup.style.display = 'none';
-                return;
-            }
-
-            popup.innerHTML = '';
-            matches.forEach(function (cr) {
-                const row = document.createElement('button');
-                row.type = 'button';
-                row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;padding:0.4rem 0.6rem;border:none;background:transparent;cursor:pointer;font-size:0.82rem;border-radius:4px;';
-                row.onmouseenter = function () { row.style.background = 'var(--bg-subtle,#f1f5f9)'; };
-                row.onmouseleave = function () { row.style.background = 'transparent'; };
-
-                const leftSpan = document.createElement('span');
-                const normalizedShortcut = String(cr.shortcut || '').replace(/^\/+/, '');
-                leftSpan.innerHTML = (normalizedShortcut ? '<strong>/' + normalizedShortcut.replace(/</g, '&lt;') + '</strong> &ndash; ' : '') + String(cr.title || '').replace(/</g, '&lt;');
-                const rightSpan = document.createElement('span');
-                rightSpan.className = 'badge badge-neutral';
-                rightSpan.style.fontSize = '0.7rem';
-                rightSpan.textContent = String(cr.category || 'Allgemein');
-
-                row.appendChild(leftSpan);
-                row.appendChild(rightSpan);
-
-                row.addEventListener('mousedown', function (ev) {
-                    ev.preventDefault();
-                    const slashIndex = textBeforeCursor.lastIndexOf('/' + match[1]);
-                    const beforeSlash = textarea.value.substring(0, slashIndex);
-                    const afterCursor = textarea.value.substring(cursorPos);
-                    const replacement = String(cr.interpolated_content || cr.content || '');
-                    textarea.value = beforeSlash + replacement + afterCursor;
-                    popup.style.display = 'none';
-                    textarea.focus();
-                    const newPos = (beforeSlash + replacement).length;
-                    textarea.setSelectionRange(newPos, newPos);
-                });
-
-                popup.appendChild(row);
-            });
-
-            popup.style.display = 'block';
-        });
-
-        textarea.addEventListener('blur', function () {
-            setTimeout(function () { popup.style.display = 'none'; }, 150);
-        });
-    }
-
-    attachSlashCommandAutocomplete('comment-body');
-    attachSlashCommandAutocomplete('email-body');
-})();
-</script>
-<?php endif; ?>
-
-<script>
-(function() {
-    function enableScreenshotPaste(textareaId, fileInputId, previewContainerId) {
-        const textarea = document.getElementById(textareaId);
-        const fileInput = document.getElementById(fileInputId);
-        const previewContainer = document.getElementById(previewContainerId);
-        if (!textarea || !fileInput) return;
-
-        function renderPreview(file) {
-            if (!previewContainer) return;
-            if (!file || !file.type.startsWith('image/')) {
-                previewContainer.style.display = 'none';
-                previewContainer.innerHTML = '';
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const sizeKb = Math.round(file.size / 1024);
-                previewContainer.style.display = 'flex';
-                previewContainer.style.cssText = 'display:flex;align-items:center;gap:0.75rem;padding:0.5rem 0.75rem;margin-top:0.5rem;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-color,#cbd5e1);border-radius:6px;';
-                previewContainer.innerHTML = `
-                    <img src="${e.target.result}" alt="Vorschau" style="max-height:50px;max-width:80px;border-radius:4px;border:1px solid var(--border-color);object-fit:cover;">
-                    <div style="flex:1;min-width:0;font-size:0.82rem;">
-                        <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${file.name}</div>
-                        <div style="color:var(--text-muted);font-size:0.75rem;">${sizeKb} KB (aus Zwischenablage eingefügt)</div>
-                    </div>
-                    <button type="button" class="btn btn-sm btn-outline" style="color:var(--danger);border-color:var(--danger);font-size:0.75rem;padding:2px 8px;" title="Screenshot entfernen">
-                        &times; Entfernen
-                    </button>
-                `;
-
-                previewContainer.querySelector('button').addEventListener('click', function() {
-                    fileInput.value = '';
-                    previewContainer.style.display = 'none';
-                    previewContainer.innerHTML = '';
-                });
-            };
-            reader.readAsDataURL(file);
-        }
-
-        textarea.addEventListener('paste', function(e) {
-            const clipboardData = e.clipboardData || window.clipboardData;
-            if (!clipboardData || !clipboardData.items) return;
-
-            for (let i = 0; i < clipboardData.items.length; i++) {
-                const item = clipboardData.items[i];
-                if (item.type.indexOf('image') !== -1) {
-                    const blob = item.getAsFile();
-                    if (!blob) continue;
-
-                    const now = new Date();
-                    const pad = (n) => String(n).padStart(2, '0');
-                    const stamp = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
-                    const ext = blob.type.split('/')[1] || 'png';
-                    const filename = `screenshot_${stamp}.${ext}`;
-
-                    const file = new File([blob], filename, { type: blob.type || 'image/png' });
-                    try {
-                        const dt = new DataTransfer();
-                        dt.items.add(file);
-                        fileInput.files = dt.files;
-                    } catch (err) {}
-
-                    renderPreview(file);
-                    break;
-                }
-            }
-        });
-
-        fileInput.addEventListener('change', function() {
-            if (fileInput.files && fileInput.files[0]) {
-                renderPreview(fileInput.files[0]);
-            } else {
-                renderPreview(null);
-            }
-        });
-    }
-
-    enableScreenshotPaste('comment-body', 'comment-attachment', 'comment-screenshot-preview');
-    enableScreenshotPaste('email-body', 'email-attachment', 'email-screenshot-preview');
-})();
-</script>

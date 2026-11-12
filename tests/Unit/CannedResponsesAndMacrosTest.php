@@ -223,7 +223,9 @@ final class CannedResponsesAndMacrosTest
         $this->assertTrue(str_contains($html, '+ Textbaustein einfügen...'), 'Textbaustein-Auswahl wird in show.php gerendert');
         $this->assertTrue(str_contains($html, 'Rückfrage Logdateien (/asklogs)'), 'Textbaustein mit Shortcut wird ohne Doppel-Slash gerendert');
         $this->assertTrue(str_contains($html, 'Übernahme &amp; In Bearbeitung (1 Schritte)'), '1-Klick-Makro wird in Sticky Action Bar gerendert');
-        $this->assertTrue(str_contains($html, 'attachSlashCommandAutocomplete'), 'Slash-Command Autocomplete JS wird gerendert');
+        $this->assertTrue(str_contains($html, 'data-canned-responses='), 'Textbaustein-Daten werden per data-Attribut bereitgestellt');
+        $ticketsJs = (string) file_get_contents($this->rootDir . '/public/assets/js/modules/tickets.js');
+        $this->assertTrue(str_contains($ticketsJs, 'attachSlashCommandAutocomplete'), 'Slash-Command Autocomplete ist im ES6-Modul tickets.js hinterlegt');
     }
 
     private function testEnumsAndMigrations(): void

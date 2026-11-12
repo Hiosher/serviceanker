@@ -42,6 +42,12 @@ export function initCommentCollapsibles() {
         updateToggleAllButton();
     };
 
+    if (btnToggleAll) {
+        btnToggleAll.addEventListener('click', () => {
+            window.toggleAllTicketComments();
+        });
+    }
+
     comments.forEach(c => {
         c.addEventListener('toggle', () => {
             updateToggleAllButton();

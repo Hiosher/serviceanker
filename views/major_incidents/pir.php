@@ -21,56 +21,34 @@ $responders = $report['responders'];
 $canClose = \App\Core\Session::hasPermission('major_incident.close')
     || (string) \App\Core\Session::get('role_slug', '') === 'admin';
 ?>
-<style>
-@media print {
-    .app-sidebar, .sidebar-brand, .btn, .no-print, header, nav, #sidebar-toggle-btn {
-        display: none !important;
-    }
-    body, .main-content, .content-container {
-        margin: 0 !important;
-        padding: 0 !important;
-        background: #fff !important;
-        color: #000 !important;
-    }
-    .card {
-        border: 1px solid #ccc !important;
-        box-shadow: none !important;
-        break-inside: avoid;
-    }
-}
-</style>
-
 <div class="content-header flex-between mb-lg no-print">
     <div>
         <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.3rem;">
             <a href="/major-incidents/<?= e($mi->id) ?>/war-room" class="btn btn-outline btn-xs">&larr; Zum War-Room</a>
             <span class="badge <?= e($mi->currentStatus->badgeClass()) ?>"><?= e($mi->currentStatus->label()) ?></span>
         </div>
-        <h1 style="margin:0;font-size:1.5rem;">Post-Incident Review (PIR)</h1>
-        <p class="text-muted" style="margin:0;font-size:0.9rem;">
-            Revisionssicherer Abschlussbericht zur Großstörung <?= e($mi->ticketNumber ?? 'ID #' . $mi->id) ?>
-        </p>
+        <h2 style="margin:0;font-size:1.35rem;">Nachbetrachtung (Post-Incident Review / PIR)</h2>
     </div>
     <div style="display:flex;gap:0.5rem;">
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.print();">
+        <button type="button" class="btn btn-primary btn-sm" data-print-page="true">
             <?= svg_icon('file-text') ?> Bericht drucken / PDF-Export
         </button>
     </div>
 </div>
 
 <!-- PIR Document Container -->
-<div class="card" style="padding:2rem;max-width:960px;margin:0 auto;background:#fff;border-radius:var(--radius);box-shadow:0 4px 12px rgba(0,0,0,0.05);">
+<div class="card pir-document-card">
     <!-- Dokumentenkopf -->
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--border-color);padding-bottom:1.5rem;margin-bottom:1.5rem;">
+    <div class="pir-header">
         <div>
             <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:700;">
-                ServiceAnker ITSM &bull; Incident Management
+                ServiceAnker ITSM &bull; Störungsmanagement (Incident Management)
             </div>
-            <h2 style="font-size:1.6rem;margin:0.3rem 0;color:var(--text-color);">
-                Post-Incident Review (PIR)
-            </h2>
+            <h3 style="font-size:1.5rem;margin:0.3rem 0;color:var(--text-main);">
+                Nachbetrachtung (Post-Incident Review / PIR)
+            </h3>
             <div style="font-size:1.05rem;font-weight:600;color:var(--primary);">
-                <?= e($mi->ticketNumber ?? 'Major Incident #' . $mi->id) ?>: <?= e($mi->ticketTitle ?? '') ?>
+                <?= e($mi->ticketNumber ?? 'Großstörung #' . $mi->id) ?>: <?= e($mi->ticketTitle ?? '') ?>
             </div>
         </div>
         <div style="text-align:right;">
@@ -119,23 +97,23 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
 
     <!-- Fachliche Auswirkung & Betroffene Systeme -->
     <div style="margin-bottom:2rem;">
-        <h3 style="font-size:1.15rem;border-bottom:1px solid var(--border-color);padding-bottom:0.4rem;margin-bottom:0.75rem;">
+        <h3 class="pir-section-title">
             1. Fachliche Auswirkung &amp; Geschäftsprozesse (Business Impact)
         </h3>
-        <div style="white-space:pre-wrap;line-height:1.6;font-size:0.95rem;background:#f8fafc;padding:0.85rem 1rem;border-radius:var(--radius);border-left:3px solid var(--primary);">
+        <div class="pir-impact-box">
             <?= e($mi->businessImpact) ?>
         </div>
     </div>
 
     <!-- Krisenteam (Swarm Responders) -->
     <div style="margin-bottom:2rem;">
-        <h3 style="font-size:1.15rem;border-bottom:1px solid var(--border-color);padding-bottom:0.4rem;margin-bottom:0.75rem;">
+        <h3 class="pir-section-title">
             2. Beteiligtes Swarm-Team
         </h3>
         <table class="table table-hover" style="font-size:0.88rem;">
             <thead>
                 <tr>
-                    <th>Rolle im Incident</th>
+                    <th>Rolle in der Großstörung</th>
                     <th>Name / Benutzer</th>
                     <th>E-Mail</th>
                     <th>Beigetreten am</th>
@@ -160,11 +138,11 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
 
     <!-- Zusammenfassung & Root Cause -->
     <div style="margin-bottom:2rem;">
-        <h3 style="font-size:1.15rem;border-bottom:1px solid var(--border-color);padding-bottom:0.4rem;margin-bottom:0.75rem;">
-            3. Post-Incident Review Zusammenfassung &amp; Maßnahmen
+        <h3 class="pir-section-title">
+            3. Nachbetrachtung (PIR-Zusammenfassung &amp; Maßnahmen)
         </h3>
         <?php if (!empty($mi->pirSummary)): ?>
-            <div style="white-space:pre-wrap;line-height:1.6;font-size:0.95rem;background:#f0fdf4;padding:1rem;border-radius:var(--radius);border-left:3px solid var(--success);">
+            <div class="pir-summary-box">
                 <?= e($mi->pirSummary) ?>
             </div>
         <?php else: ?>
@@ -196,7 +174,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
 
     <!-- Chronologischer Krisen-Zeitstrahl -->
     <div style="margin-bottom:1rem;">
-        <h3 style="font-size:1.15rem;border-bottom:1px solid var(--border-color);padding-bottom:0.4rem;margin-bottom:0.75rem;">
+        <h3 class="pir-section-title">
             4. Chronologischer Ablauf &amp; Entscheidungs-Protokoll
         </h3>
         <table class="table table-hover" style="font-size:0.85rem;">
@@ -210,7 +188,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
             </thead>
             <tbody>
                 <?php foreach ($timeline as $entry): ?>
-                    <tr style="<?= $entry->isPinned ? 'background:#fffbeb;' : '' ?>">
+                    <tr class="<?= $entry->isPinned ? 'pir-pinned-row' : '' ?>">
                         <td class="text-mono" style="font-size:0.8rem;">
                             <?= e(\App\Core\View::formatLocal($entry->createdAt, 'd.m. H:i:s')) ?>
                         </td>

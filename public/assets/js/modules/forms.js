@@ -111,6 +111,54 @@ export function initDeclarativeUiActions() {
         if (reloadBtn) {
             event.preventDefault();
             window.location.reload();
+            return;
+        }
+
+        const toggleBtn = event.target.closest('[data-toggle-target]');
+        if (toggleBtn) {
+            event.preventDefault();
+            const targetId = toggleBtn.getAttribute('data-toggle-target');
+            const targetEl = targetId ? document.getElementById(targetId) : null;
+            if (targetEl) {
+                const openDisplay = toggleBtn.getAttribute('data-toggle-display') || 'block';
+                const isHidden = targetEl.style.display === 'none' || getComputedStyle(targetEl).display === 'none';
+                targetEl.style.display = isHidden ? openDisplay : 'none';
+            }
+            return;
+        }
+
+        const hideBtn = event.target.closest('[data-hide-target]');
+        if (hideBtn) {
+            event.preventDefault();
+            const targetId = hideBtn.getAttribute('data-hide-target');
+            const targetEl = targetId ? document.getElementById(targetId) : null;
+            if (targetEl) {
+                targetEl.style.display = 'none';
+            }
+            return;
+        }
+
+        const scrollBtn = event.target.closest('[data-scroll-to]');
+        if (scrollBtn) {
+            event.preventDefault();
+            const targetId = scrollBtn.getAttribute('data-scroll-to');
+            const targetEl = targetId ? document.getElementById(targetId) : null;
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth' });
+            }
+            return;
+        }
+
+        const stopPropEl = event.target.closest('[data-stop-propagation]');
+        if (stopPropEl) {
+            event.stopPropagation();
+        }
+    });
+
+    document.addEventListener('change', (event) => {
+        const autoSubmitEl = event.target.closest('[data-submit-on-change]');
+        if (autoSubmitEl && autoSubmitEl.form) {
+            autoSubmitEl.form.submit();
         }
     });
 

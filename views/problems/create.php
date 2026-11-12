@@ -1,14 +1,14 @@
 <div class="content-header mb-md">
     <div style="display:flex;align-items:center;gap:0.75rem;">
         <a href="/problems" class="btn btn-outline btn-sm">&larr; Zurück</a>
-        <h1 class="page-title" style="margin:0;display:flex;align-items:center;gap:0.5rem;">
+        <h2 class="page-title" style="margin:0;display:flex;align-items:center;gap:0.5rem;">
             <?= svg_icon('alert-octagon') ?> Neues Problem-Ticket erfassen
-        </h1>
+        </h2>
     </div>
 </div>
 
 <?php if ($prefilledIncident !== null): ?>
-    <div class="alert alert-info mb-3 d-flex align-items-center gap-2">
+    <div class="alert alert-info mb-md" style="display:flex;align-items:center;gap:0.6rem;">
         <?= svg_icon('info') ?>
         <div>
             <strong>Aus Störung ableiten:</strong>
@@ -95,7 +95,7 @@
 
             <?php if (!empty($assets)): ?>
                 <div class="form-group">
-                    <label for="ci_item_ids" style="font-weight:600;">Betroffene CMDB-Assets (CIs)</label>
+                    <label for="ci_item_ids" style="font-weight:600;">Betroffene Geräte / Systeme (CMDB-CIs)</label>
                     <select id="ci_item_ids" name="ci_item_ids[]" class="form-control" multiple data-searchable="true">
                         <?php foreach ($assets as $asset): ?>
                             <option value="<?= e($asset->id) ?>">
@@ -103,7 +103,7 @@
                             </option>
                         <?php endforeach; ?>
                     </select>
-                    <small class="text-muted">Halte Strg (Windows/Linux) oder Cmd (Mac) gedrückt, um mehrere Assets auszuwählen.</small>
+                    <small class="text-muted">Halte Strg (Windows/Linux) oder Cmd (Mac) gedrückt, um mehrere Geräte / Systeme auszuwählen.</small>
                 </div>
             <?php endif; ?>
 

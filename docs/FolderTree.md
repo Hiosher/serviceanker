@@ -1173,6 +1173,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── docs.js
 │   │       │   ├── forms.js
 │   │       │   ├── ldap.js
+│   │       │   ├── major_incidents.js
 │   │       │   ├── modal.js
 │   │       │   ├── portal_profile.js
 │   │       │   ├── procurement.js
@@ -1180,6 +1181,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
+│   │       │   ├── tickets.js
 │   │       │   ├── ticket_actions.js
 │   │       │   ├── topbar.js
 │   │       │   └── user_menu.js

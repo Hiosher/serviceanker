@@ -219,7 +219,7 @@ async function runAiTriage(ticketId) {
                 html += `<span class="badge badge-warning mr-xs">${escapeHtml(data.priorityLabel)}</span> `;
             }
             if (data.suggestedCategory) {
-                html += `<span class="badge badge-secondary">${escapeHtml(data.suggestedCategory)}</span>`;
+                html += `<span class="badge badge-neutral">${escapeHtml(data.suggestedCategory)}</span>`;
             }
             badgeLine.innerHTML = html;
         }
@@ -363,3 +363,63 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 }
+
+export function initTicketAiAssistant() {
+    const summarizeBtn = document.getElementById('btn-ai-summarize');
+    if (summarizeBtn) {
+        summarizeBtn.addEventListener('click', () => {
+            const ticketId = parseInt(summarizeBtn.dataset.ticketId || '0', 10);
+            const forceRefresh = summarizeBtn.dataset.forceRefresh === '1';
+            if (ticketId > 0) {
+                runAiSummarize(ticketId, forceRefresh);
+                summarizeBtn.dataset.forceRefresh = '1';
+            }
+        });
+    }
+
+    const replyBtn = document.getElementById('btn-ai-suggest-reply');
+    if (replyBtn) {
+        replyBtn.addEventListener('click', () => {
+            const ticketId = parseInt(replyBtn.dataset.ticketId || '0', 10);
+            if (ticketId > 0) {
+                runAiReplySuggestion(ticketId);
+            }
+        });
+    }
+
+    const triageBtn = document.getElementById('btn-ai-triage');
+    if (triageBtn) {
+        triageBtn.addEventListener('click', () => {
+            const ticketId = parseInt(triageBtn.dataset.ticketId || '0', 10);
+            if (ticketId > 0) {
+                runAiTriage(ticketId);
+            }
+        });
+    }
+
+    const applyTriageBtn = document.getElementById('btn-apply-ai-triage');
+    if (applyTriageBtn) {
+        applyTriageBtn.addEventListener('click', () => {
+            const ticketId = parseInt(applyTriageBtn.dataset.ticketId || '0', 10);
+            const version = parseInt(applyTriageBtn.dataset.ticketVersion || '1', 10);
+            if (ticketId > 0) {
+                applyAiTriage(ticketId, version);
+            }
+        });
+    }
+
+    const kbDraftBtn = document.getElementById('btn-ai-kb-draft');
+    if (kbDraftBtn) {
+        kbDraftBtn.addEventListener('click', () => {
+            const ticketId = parseInt(kbDraftBtn.dataset.ticketId || '0', 10);
+            if (ticketId > 0) {
+                runAiKbDraft(ticketId);
+            }
+        });
+    }
+
+    document.querySelectorAll('[data-close-ai-kb-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => closeAiKbModal());
+    });
+}
+

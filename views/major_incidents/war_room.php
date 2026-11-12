@@ -19,29 +19,33 @@ $canContribute = \App\Core\Session::hasPermission('major_incident.contribute')
 $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
     || $isCommander;
 ?>
-<div class="war-room-container" id="war-room-root" data-mi-id="<?= e($incident->id) ?>">
+<div class="war-room-container" id="war-room-root"
+     data-mi-id="<?= e($incident->id) ?>"
+     data-current-sort="<?= e($currentSort ?? 'pinned_first') ?>"
+     data-entry-count="<?= (int) count($timeline) ?>"
+     data-is-commander="<?= $isCommander ? '1' : '0' ?>">
     <!-- Krisen-Header -->
-    <div class="card mb-lg" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;border:none;padding:1.25rem 1.5rem;box-shadow:0 10px 25px -5px rgba(0,0,0,0.3);">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;">
+    <div class="card war-room-hero mb-lg">
+        <div class="flex-between" style="align-items:flex-start;flex-wrap:wrap;gap:1rem;">
             <div>
                 <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.5rem;flex-wrap:wrap;">
-                    <span class="badge" style="background:#dc2626;color:#fff;font-weight:700;letter-spacing:0.05em;padding:4px 8px;">
-                        <?= svg_icon('zap', ['style' => 'width:14px;height:14px;vertical-align:-2px;']) ?> MAJOR INCIDENT #<?= e($incident->id) ?>
+                    <span class="badge badge-danger" style="font-weight:700;letter-spacing:0.05em;padding:4px 8px;">
+                        <?= svg_icon('zap', ['style' => 'width:14px;height:14px;vertical-align:-2px;']) ?> GROSSSTÖRUNG (MAJOR INCIDENT) #<?= e($incident->id) ?>
                     </span>
-                    <a href="/tickets/<?= e($incident->ticketId) ?>" style="color:#93c5fd;font-family:monospace;font-weight:600;text-decoration:none;">
+                    <a href="/tickets/<?= e($incident->ticketId) ?>" class="war-room-ticket-link">
                         Basis: <?= e($incident->ticketNumber ?? 'Ticket #' . $incident->ticketId) ?> &rarr;
                     </a>
                     <span class="badge <?= e($incident->currentStatus->badgeClass()) ?>" style="font-size:0.8rem;">
                         <?= e($incident->currentStatus->label()) ?>
                     </span>
-                    <span style="font-size:0.8rem;color:#cbd5e1;">
+                    <span class="war-room-meta">
                         Laufzeit: <strong><?= e($incident->getDurationMinutes()) ?> Min.</strong>
                     </span>
                 </div>
-                <h1 style="color:#fff;font-size:1.45rem;margin:0 0 0.4rem 0;font-weight:700;">
+                <h2 class="war-room-hero-title">
                     <?= e($incident->ticketTitle ?? 'Unbenannte Großstörung') ?>
-                </h1>
-                <div style="font-size:0.88rem;color:#94a3b8;max-width:800px;">
+                </h2>
+                <div class="war-room-hero-impact">
                     <strong>Auswirkung:</strong> <?= e($incident->businessImpact) ?>
                 </div>
             </div>
@@ -49,14 +53,14 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
             <!-- Header Quick Actions -->
             <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
                 <?php if (!empty($incident->bridgeUrl)): ?>
-                    <a href="<?= e($incident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background:#2563eb;border-color:#1d4ed8;font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;box-shadow:0 4px 6px -1px rgba(37,99,235,0.4);">
+                    <a href="<?= e($incident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="font-weight:600;display:inline-flex;align-items:center;gap:0.4rem;">
                         <?= svg_icon('megaphone') ?> Konferenz-Bridge öffnen
                     </a>
                 <?php endif; ?>
-                <a href="/major-incidents/<?= e($incident->id) ?>/pir" class="btn btn-outline btn-sm" style="color:#fff;border-color:#475569;display:inline-flex;align-items:center;gap:0.3rem;">
-                    <?= svg_icon('file-text') ?> Post-Incident Review
+                <a href="/major-incidents/<?= e($incident->id) ?>/pir" class="btn btn-outline btn-sm war-room-outline-btn" style="display:inline-flex;align-items:center;gap:0.3rem;">
+                    <?= svg_icon('file-text') ?> Nachbetrachtung (PIR)
                 </a>
-                <a href="/major-incidents" class="btn btn-outline btn-sm" style="color:#cbd5e1;border-color:#475569;">
+                <a href="/major-incidents" class="btn btn-outline btn-sm war-room-outline-btn">
                     &larr; Alle Krisen
                 </a>
             </div>
@@ -73,12 +77,12 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                     <strong>Stakeholder-Broadcast getaktet:</strong>
                     Nächstes Update fällig um <?= e(\App\Core\View::formatLocal($incident->nextBroadcastDueAt, 'H:i')) ?> Uhr.
                     <?php if ($isOverdue): ?>
-                        <span style="color:var(--danger);font-weight:700;margin-left:0.3rem;">(Dringend überfällig!)</span>
+                        <span class="text-danger fw-bold" style="margin-left:0.3rem;">(Dringend überfällig!)</span>
                     <?php endif; ?>
                 </div>
             </div>
             <?php if ($canBroadcast): ?>
-                <button type="button" class="btn btn-sm btn-danger" onclick="document.getElementById('broadcast-box').scrollIntoView({behavior:'smooth'});document.getElementById('broadcast-message').focus();">
+                <button type="button" class="btn btn-sm btn-danger" data-scroll-to="broadcast-box">
                     Jetzt Broadcast senden &rarr;
                 </button>
             <?php endif; ?>
@@ -132,14 +136,14 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                     <div style="display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap;">
                         <label for="timeline-sort-select" style="font-size:0.75rem;margin:0;color:var(--text-muted);display:flex;align-items:center;gap:0.25rem;">
                             Sortierung:
-                            <select id="timeline-sort-select" class="form-control" style="padding:2px 8px;font-size:0.75rem;height:auto;display:inline-block;width:auto;" onchange="changeTimelineSort(this.value)">
+                            <select id="timeline-sort-select" class="form-control" style="padding:2px 8px;font-size:0.75rem;height:auto;display:inline-block;width:auto;">
                                 <option value="pinned_first" <?= ($currentSort ?? 'pinned_first') === 'pinned_first' ? 'selected' : '' ?>>Gepinnte zuerst</option>
                                 <option value="desc" <?= ($currentSort ?? '') === 'desc' ? 'selected' : '' ?>>Neueste zuerst</option>
                                 <option value="asc" <?= ($currentSort ?? '') === 'asc' ? 'selected' : '' ?>>Älteste zuerst</option>
                             </select>
                         </label>
-                        <span class="text-muted" style="font-size:0.75rem;" id="auto-refresh-indicator">Auto-Refresh: aktiv (10s)</span>
-                        <button type="button" class="btn btn-outline btn-xs" onclick="fetchTimelineUpdates(true);" title="Manuell aktualisieren">
+                        <span class="text-muted" style="font-size:0.75rem;" id="auto-refresh-indicator">Auto-Aktualisierung: aktiv (10s)</span>
+                        <button type="button" class="btn btn-outline btn-xs" id="btn-war-room-refresh" title="Manuell aktualisieren">
                             <?= svg_icon('refresh-cw') ?>
                         </button>
                     </div>
@@ -153,7 +157,7 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
                             </div>
                         <?php else: ?>
                             <?php foreach ($timeline as $entry): ?>
-                                <div class="timeline-item-card" data-entry-id="<?= e($entry->id) ?>" style="border-left:4px solid <?= $entry->isPinned ? 'var(--danger)' : 'var(--border-color)' ?>;background:<?= $entry->isPinned ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-body)' ?>;padding:0.75rem 1rem;border-radius:var(--radius);border-top:1px solid var(--border-color);border-right:1px solid var(--border-color);border-bottom:1px solid var(--border-color);">
+                                <div class="timeline-item-card war-room-timeline-item<?= $entry->isPinned ? ' is-pinned' : '' ?>" data-entry-id="<?= e($entry->id) ?>">
                                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;font-size:0.78rem;">
                                         <div style="display:flex;align-items:center;gap:0.4rem;">
                                             <span class="badge <?= e($entry->eventType->badgeClass()) ?>" style="font-size:0.72rem;padding:2px 6px;">
@@ -332,105 +336,3 @@ $canBroadcast = \App\Core\Session::hasPermission('major_incident.broadcast')
     </div>
 </div>
 
-<script>
-/**
- * War-Room Polling für Echtzeit-Synchronisation
- */
-let currentSort = '<?= e($currentSort ?? 'pinned_first') ?>';
-let lastEntryCount = <?= (int) count($timeline) ?>;
-const isCommander = <?= $isCommander ? 'true' : 'false' ?>;
-const csrfToken = '<?= e(\App\Core\Session::getCsrfToken()) ?>';
-const miId = '<?= e($incident->id) ?>';
-
-function changeTimelineSort(newSort) {
-    currentSort = newSort;
-    fetchTimelineUpdates(true);
-}
-
-function fetchTimelineUpdates(isManual = false) {
-    if (!miId) return;
-
-    fetch('/api/major-incidents/' + miId + '/timeline?sort=' + encodeURIComponent(currentSort))
-        .then(response => response.json())
-        .then(res => {
-            if (res.success && Array.isArray(res.data)) {
-                if (res.count !== lastEntryCount || isManual) {
-                    renderTimeline(res.data);
-                    lastEntryCount = res.count;
-                    const badge = document.getElementById('timeline-count');
-                    if (badge) badge.innerText = res.count + ' Einträge';
-                }
-            }
-        })
-        .catch(err => {
-            console.warn('War-Room Sync Error:', err);
-        });
-}
-
-function renderTimeline(entries) {
-    const container = document.getElementById('timeline-container');
-    if (!container) return;
-
-    if (entries.length === 0) {
-        container.innerHTML = '<div class="text-muted" style="text-align:center;padding:2rem;" id="timeline-empty-hint">Noch keine Ereignisse dokumentiert.</div>';
-        return;
-    }
-
-    let html = '';
-    entries.forEach(entry => {
-        const borderCol = entry.is_pinned ? 'var(--danger)' : 'var(--border-color)';
-        const bgCol = entry.is_pinned ? 'rgba(239, 68, 68, 0.04)' : 'var(--bg-body)';
-
-        let pinButtonHtml = '';
-        if (isCommander) {
-            const nextPinned = entry.is_pinned ? '0' : '1';
-            const pinLabel = entry.is_pinned ? 'Entpinnen' : 'Pin';
-            const pinTitle = entry.is_pinned ? 'Pin lösen' : 'Eintrag anpinnen';
-            pinButtonHtml = `
-                <form method="post" action="/major-incidents/${miId}/timeline/${entry.id}/pin" style="display:inline;">
-                    <input type="hidden" name="_csrf_token" value="${csrfToken}">
-                    <input type="hidden" name="is_pinned" value="${nextPinned}">
-                    <button type="submit" class="btn btn-xs btn-outline" style="padding:1px 5px;font-size:0.7rem;" title="${pinTitle}">
-                        ${pinLabel}
-                    </button>
-                </form>
-            `;
-        }
-
-        html += `
-            <div class="timeline-item-card" data-entry-id="${entry.id}" style="border-left:4px solid ${borderCol};background:${bgCol};padding:0.75rem 1rem;border-radius:var(--radius);border-top:1px solid var(--border-color);border-right:1px solid var(--border-color);border-bottom:1px solid var(--border-color);">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;font-size:0.78rem;">
-                    <div style="display:flex;align-items:center;gap:0.4rem;">
-                        <span class="badge ${entry.badge_class}" style="font-size:0.72rem;padding:2px 6px;">
-                            ${entry.type_label}
-                        </span>
-                        <strong>${escapeHtml(entry.user_name)}</strong>
-                        ${entry.is_pinned ? '<span class="badge badge-danger" style="font-size:0.68rem;">Gepinnt</span>' : ''}
-                    </div>
-                    <div style="display:flex;align-items:center;gap:0.5rem;">
-                        <span class="text-muted">${entry.time_human} Uhr</span>
-                        ${pinButtonHtml}
-                    </div>
-                </div>
-                <div style="font-size:0.88rem;white-space:pre-wrap;line-height:1.45;">${escapeHtml(entry.message)}</div>
-            </div>
-        `;
-    });
-    container.innerHTML = html;
-}
-
-function escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
-
-// Polling-Intervall: alle 10 Sekunden
-setInterval(() => {
-    fetchTimelineUpdates(false);
-}, 10000);
-</script>

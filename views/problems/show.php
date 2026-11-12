@@ -16,11 +16,11 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                 <span class="text-mono" style="font-weight:700;font-size:1.15rem;"><?= e($problem->problemNumber) ?></span>
                 <span class="badge <?= e($problem->status->badgeClass()) ?>"><?= e($problem->status->label()) ?></span>
                 <span class="badge <?= e($problem->priority->badgeClass()) ?>"><?= e($problem->priority->label()) ?></span>
-                <span class="badge badge-secondary"><?= e($problem->serviceCenterName ?? 'Service-Center') ?></span>
+                <span class="badge badge-neutral"><?= e($problem->serviceCenterName ?? 'Service-Center') ?></span>
             </div>
-            <h1 class="page-title" style="margin:0;font-size:1.25rem;">
+            <h2 class="page-title" style="margin:0;font-size:1.25rem;">
                 <?= e($problem->title) ?>
-            </h1>
+            </h2>
         </div>
 
         <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
@@ -29,7 +29,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                     <!-- Schneller Statuswechsel -->
                     <form method="post" action="/problems/<?= e($problem->id) ?>/status" style="display:inline;">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                        <select name="status" class="form-control form-control-sm" onchange="this.form.submit()" style="font-size:0.8rem;padding:0.25rem 0.5rem;">
+                        <select name="status" class="form-control form-control-sm" data-submit-on-change="true" style="font-size:0.8rem;padding:0.25rem 0.5rem;">
                             <option value="">– Status ändern –</option>
                             <?php foreach ($statuses as $st): ?>
                                 <?php if ($st !== $problem->status): ?>
@@ -65,15 +65,15 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
             <strong><?= e($problem->createdByUserName ?? '–') ?></strong> (<?= e(\App\Core\View::formatLocal($problem->createdAt, 'd.m.Y H:i')) ?>)
         </div>
         <div>
-            <span class="text-muted">Verknüpfte Incidents:</span><br>
+            <span class="text-muted">Verknüpfte Störungen (Incidents):</span><br>
             <a href="/problems/<?= e($problem->id) ?>?tab=incidents" style="text-decoration:none;">
                 <span class="badge badge-info"><?= count($linkedIncidents) ?> Störung(en)</span>
             </a>
         </div>
         <div>
-            <span class="text-muted">Verknüpfte Assets:</span><br>
+            <span class="text-muted">Verknüpfte Geräte (CIs):</span><br>
             <a href="/problems/<?= e($problem->id) ?>?tab=assets" style="text-decoration:none;">
-                <span class="badge badge-secondary"><?= count($linkedAssets) ?> CI(s)</span>
+                <span class="badge badge-neutral"><?= count($linkedAssets) ?> CI(s)</span>
             </a>
         </div>
         <?php if ($problem->kedbNumber !== null || $problem->kedbArticleId !== null): ?>
@@ -84,7 +84,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
         <?php endif; ?>
         <?php if ($problem->changeTicketNumber !== null || $problem->changeTicketId !== null): ?>
             <div>
-                <span class="text-muted">Change Request (RFC):</span><br>
+                <span class="text-muted">Änderungsantrag (RFC):</span><br>
                 <a href="/tickets/<?= e($problem->changeTicketId) ?>" class="text-mono" style="font-weight:600;">
                     <?= e($problem->changeTicketNumber ?? ('CHG #' . $problem->changeTicketId)) ?>
                 </a>
@@ -446,7 +446,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
             <div class="card-body">
                 <form method="post" action="/problems/<?= e($problem->id) ?>/link-incident" style="display:flex;gap:0.5rem;align-items:center;">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                    <input type="text" name="ticket_number" class="form-control form-control-sm" placeholder="Ticketnummer z.B. INC#2026-10-29-0001 oder ID..." required style="flex:1;">
+                    <input type="text" name="ticket_number" class="form-control form-control-sm" placeholder="Ticketnummer z.B. INC-2026-0001 oder ID..." required style="flex:1;">
                     <button type="submit" class="btn btn-primary btn-sm" style="display:inline-flex;align-items:center;gap:0.3rem;">
                         <?= svg_icon('plus') ?> Verknüpfen
                     </button>

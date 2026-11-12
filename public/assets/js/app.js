@@ -48,6 +48,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('ticket-comment-stream') || document.getElementById('ticket-action-bar-wrap')) {
         import('./modules/ticket_actions.js').then((m) => m.initTicketActions());
     }
+    if (
+        document.querySelector(
+            '.ticket-table-main, form[action="/tickets/incident"], form[action="/tickets/request"], #create-change-form, #ticket-collaboration-root'
+        )
+    ) {
+        import('./modules/tickets.js').then((m) => m.initTickets());
+    }
+    if (document.getElementById('war-room-root')) {
+        import('./modules/major_incidents.js').then((m) => m.initMajorIncidents());
+    }
     if (document.getElementById('ldap-config-form')) {
         import('./modules/ldap.js').then((m) => m.initLdapAdmin());
     }
