@@ -1168,6 +1168,7 @@ serviceanker/                       # Repository-Root
 │   │       ├── modules/
 │   │       │   ├── api.js
 │   │       │   ├── catalog.js
+│   │       │   ├── cmdb_assets.js
 │   │       │   ├── collision.js
 │   │       │   ├── deflection.js
 │   │       │   ├── docs.js

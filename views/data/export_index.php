@@ -6,10 +6,8 @@
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <div>
-            <h2>Daten-Export</h2>
-        </div>
-        <div class="actions">
+        <h2>Daten-Export</h2>
+        <div class="action-group">
             <a href="/data/templates/export" class="btn btn-outline btn-sm">Export-Vorlagen verwalten</a>
         </div>
     </div>
@@ -17,39 +15,33 @@
     <div class="card-body">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
 
-        <div>
-            <p style="color:var(--text-muted);margin-bottom:1.5rem;">
-                Wähle eine definierte Export-Vorlage aus, um aktuelle Datensätze strukturiert als CSV oder JSON herunterzuladen.
+        <?php if (empty($templates)): ?>
+            <p class="text-muted mb-0">
+                Es sind noch keine Export-Vorlagen eingerichtet. Erstelle zuerst unter <a href="/data/templates/export">Export-Vorlagen</a> eine Definition.
             </p>
+        <?php else: ?>
+            <form method="post" action="/data/export/download" class="form-stack">
+                <?= \App\Core\Csrf::fields() ?>
 
-            <?php if (empty($templates)): ?>
-                <div class="alert alert-info">
-                    Es sind noch keine Export-Vorlagen eingerichtet. Bitte erstelle zuerst unter <a href="/data/templates/export">Export-Vorlagen</a> eine Definition.
+                <div class="form-group">
+                    <label for="template_id">Export-Vorlage auswählen *</label>
+                    <select id="template_id" name="template_id" class="form-control" required>
+                        <option value="">– Bitte Vorlage wählen –</option>
+                        <?php foreach ($templates as $tpl): ?>
+                            <option value="<?= (int) $tpl->id ?>">
+                                [<?= e($tpl->domain->label()) ?>] <?= e($tpl->name) ?> (Format: <?= e(strtoupper($tpl->format->value)) ?>, <?= (int) count($tpl->fieldMappings) ?> Spalten)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
-            <?php else: ?>
-                <form method="post" action="/data/export/download" class="form">
-                    <?= \App\Core\Csrf::fields() ?>
 
-                    <div class="form-group mb-lg">
-                        <label for="template_id" style="font-weight:600;">Export-Vorlage auswählen *</label>
-                        <select id="template_id" name="template_id" class="form-control" required>
-                            <option value="">– Bitte Vorlage wählen –</option>
-                            <?php foreach ($templates as $tpl): ?>
-                                <option value="<?= $tpl->id ?>">
-                                    [<?= e($tpl->domain->label()) ?>] <?= e($tpl->name) ?> (Format: <?= e(strtoupper($tpl->format->value)) ?>, <?= count($tpl->fieldMappings) ?> Spalten)
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-
-                    <div class="form-actions mt-lg">
-                        <button type="submit" class="btn btn-primary">
-                            <?= svg_icon('download', ['style' => 'width:16px;height:16px;margin-right:0.35rem;']) ?>
-                            Export jetzt generieren &amp; herunterladen
-                        </button>
-                    </div>
-                </form>
-            <?php endif; ?>
-        </div>
+                <div class="form-actions-end">
+                    <button type="submit" class="btn btn-primary">
+                        <?= svg_icon('download') ?>
+                        Export generieren &amp; herunterladen
+                    </button>
+                </div>
+            </form>
+        <?php endif; ?>
     </div>
 </div>

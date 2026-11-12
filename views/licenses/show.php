@@ -12,15 +12,19 @@
  * @var list<\App\Models\User> $users
  * @var list<\App\Models\ConfigurationItem> $cis
  */
+$pct = (int) min(100, $license->getUtilizationPercentage());
+$fillClass = $license->isOverbooked()
+    ? 'utilization-fill-danger'
+    : ($license->getUtilizationPercentage() >= 90 ? 'utilization-fill-warning' : '');
 ?>
-<div class="mb-3 flex-between">
-    <a href="/licenses" class="btn btn-outline btn-sm">&larr; Zurück zur SAM-Übersicht</a>
-    <div class="d-flex gap-2">
+<div class="mb-lg flex-between">
+    <a href="/licenses" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Lizenzverwaltung (SAM)</a>
+    <div class="action-group">
         <?php if (\App\Core\Session::hasPermission('license.manage')): ?>
-            <a href="/licenses/<?= e($license->id) ?>/edit" class="btn btn-primary btn-sm">
+            <a href="/licenses/<?= (int) $license->id ?>/edit" class="btn btn-primary btn-sm">
                 <?= svg_icon('edit') ?> Bearbeiten
             </a>
-            <form method="post" action="/licenses/<?= e($license->id) ?>/delete" data-confirm="Möchtest du diesen Lizenzpool wirklich löschen? Alle Zuweisungen werden aufgehoben." data-confirm-title="Lizenzpool löschen" style="display:inline;">
+            <form method="post" action="/licenses/<?= (int) $license->id ?>/delete" data-confirm="Möchtest du diesen Lizenzpool wirklich löschen? Alle Zuweisungen werden aufgehoben." data-confirm-title="Lizenzpool löschen" class="inline-form">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <button type="submit" class="btn btn-outline text-danger btn-sm">
                     <?= svg_icon('trash') ?> Löschen
@@ -30,12 +34,11 @@
     </div>
 </div>
 
-<div class="grid-two-col mb-4">
-    <!-- Stammdaten Lizenzpool -->
+<div class="grid-two-col mb-lg">
     <div class="card">
         <div class="card-header flex-between">
             <div>
-                <h2 class="h4 mb-0"><?= e($license->name) ?></h2>
+                <h2><?= e($license->name) ?></h2>
                 <div class="text-muted"><?= e($license->publisher) ?></div>
             </div>
             <span class="badge badge-neutral">
@@ -43,36 +46,35 @@
             </span>
         </div>
         <div class="card-body">
-            <dl class="row mb-0">
-                <dt class="col-sm-4 text-muted">Lizenzmodell:</dt>
-                <dd class="col-sm-8"><?= e($license->licenseModel->label()) ?></dd>
+            <dl class="meta-list">
+                <dt>Lizenzmodell:</dt>
+                <dd><?= e($license->licenseModel->label()) ?></dd>
 
-                <dt class="col-sm-4 text-muted">Vertrag:</dt>
-                <dd class="col-sm-8">
+                <dt>Vertrag:</dt>
+                <dd>
                     <?php if ($license->contractId): ?>
-                        <a href="/contracts/<?= e($license->contractId) ?>" class="fw-bold">
-                            <?= e($license->contractNumber ?? ('Vertrag #' . $license->contractId)) ?> – <?= e($license->contractTitle ?? '') ?>
+                        <a href="/contracts/<?= (int) $license->contractId ?>" class="fw-bold">
+                            <?= e($license->contractNumber ?? ('Vertrag #' . (int) $license->contractId)) ?> – <?= e($license->contractTitle ?? '') ?>
                         </a>
                     <?php else: ?>
                         <span class="text-muted">Kein Vertrag verknüpft</span>
                     <?php endif; ?>
                 </dd>
 
-                <dt class="col-sm-4 text-muted">Laufzeit / Ablauf:</dt>
-                <dd class="col-sm-8">
+                <dt>Laufzeit / Ablauf:</dt>
+                <dd>
                     <?= $license->expiryDate ? e(\App\Core\View::formatLocal($license->expiryDate, 'd.m.Y')) : '<span class="text-muted">Unbefristet</span>' ?>
                 </dd>
 
-                <dt class="col-sm-4 text-muted">Erfasst am:</dt>
-                <dd class="col-sm-8"><?= e(\App\Core\View::formatLocal($license->createdAt, 'd.m.Y H:i')) ?></dd>
+                <dt>Erfasst am:</dt>
+                <dd><?= e(\App\Core\View::formatLocal($license->createdAt, 'd.m.Y H:i')) ?></dd>
             </dl>
         </div>
     </div>
 
-    <!-- Soll-Ist Compliance Quotient -->
     <div class="card">
         <div class="card-header flex-between">
-            <h3 class="h5 mb-0">Compliance-Quotient (Soll vs. Ist)</h3>
+            <h3>Konformitätsstatus (Soll vs. Ist)</h3>
             <?php if ($license->isOverbooked()): ?>
                 <span class="badge badge-danger">Unterlizenzierung</span>
             <?php elseif ($compliance['assignedQuantity'] === $compliance['totalQuantity']): ?>
@@ -82,52 +84,48 @@
             <?php endif; ?>
         </div>
         <div class="card-body">
-            <div class="mb-3">
-                <div class="d-flex justify-content-between mb-1">
-                    <span class="fw-bold">Auslastung: <?= $compliance['assignedQuantity'] ?> von <?= $compliance['totalQuantity'] ?> Seats</span>
-                    <span class="font-monospace fw-bold"><?= $license->getUtilizationPercentage() ?>%</span>
+            <div>
+                <div class="flex-between">
+                    <span class="fw-bold">Auslastung: <?= (int) $compliance['assignedQuantity'] ?> von <?= (int) $compliance['totalQuantity'] ?> Lizenzen</span>
+                    <span class="text-mono fw-bold"><?= (int) $license->getUtilizationPercentage() ?>%</span>
                 </div>
-                <div class="progress" style="height: 12px; background: #e2e8f0; border-radius: 6px; overflow: hidden;">
-                    <div style="width: <?= min(100, $license->getUtilizationPercentage()) ?>%; height: 100%; background: <?= $license->isOverbooked() ? '#ef4444' : ($license->getUtilizationPercentage() >= 90 ? '#f59e0b' : '#10b981') ?>;"></div>
+                <div class="utilization-bar utilization-bar-lg mt-lg">
+                    <div class="utilization-fill <?= $fillClass ?>" style="width: <?= $pct ?>%;"></div>
                 </div>
             </div>
 
-            <div class="grid-three-col text-center pt-2">
-                <div class="p-2 border rounded">
-                    <div class="text-muted small">Erworben (Soll)</div>
-                    <div class="h4 mb-0"><?= $compliance['totalQuantity'] ?></div>
+            <div class="sam-compliance-grid">
+                <div class="sam-compliance-stat">
+                    <small class="text-muted">Erworben (Soll)</small>
+                    <div class="sam-stat-value"><?= (int) $compliance['totalQuantity'] ?></div>
                 </div>
-                <div class="p-2 border rounded">
-                    <div class="text-muted small">Zugewiesen (Ist)</div>
-                    <div class="h4 mb-0"><?= $compliance['assignedQuantity'] ?></div>
+                <div class="sam-compliance-stat">
+                    <small class="text-muted">Zugewiesen (Ist)</small>
+                    <div class="sam-stat-value"><?= (int) $compliance['assignedQuantity'] ?></div>
                 </div>
-                <div class="p-2 border rounded">
-                    <div class="text-muted small">Freie Seats</div>
-                    <div class="h4 mb-0 <?= $compliance['availableQuantity'] < 0 ? 'text-danger' : 'text-success' ?>">
-                        <?= $compliance['availableQuantity'] ?>
+                <div class="sam-compliance-stat">
+                    <small class="text-muted">Frei verfügbar</small>
+                    <div class="sam-stat-value <?= $compliance['availableQuantity'] < 0 ? 'text-danger' : 'text-success' ?>">
+                        <?= (int) $compliance['availableQuantity'] ?>
                     </div>
                 </div>
             </div>
 
             <?php if ($license->isOverbooked()): ?>
-                <div class="alert alert-danger mt-3 mb-0 p-2 small">
-                    <strong>Warnung:</strong> Dieser Pool ist um <?= abs($compliance['availableQuantity']) ?> Lizenzen überbucht. Bei einem Hersteller-Audit drohen Nachlizenzierungsgebühren.
+                <div class="alert alert-error mt-lg mb-0">
+                    <strong>Warnung:</strong> Dieser Lizenzpool ist um <?= (int) abs($compliance['availableQuantity']) ?> Lizenzen überbucht. Bei einer Herstellerprüfung drohen Nachlizenzierungsgebühren.
                 </div>
             <?php endif; ?>
         </div>
     </div>
 </div>
 
-<!-- Zuweisungen -->
-<div class="card mb-4">
+<div class="card mb-lg">
     <div class="card-header flex-between">
-        <div>
-            <h3 class="h5 mb-0">Aktive Zuweisungen (<?= count($assignments) ?>)</h3>
-            <small class="text-muted">Benutzer oder Configuration Items mit zugewiesener Lizenz.</small>
-        </div>
+        <h3>Aktive Zuweisungen (<?= (int) count($assignments) ?>)</h3>
         <?php if (\App\Core\Session::hasPermission('license.assign')): ?>
-            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-assign-license').style.display='block'">
-                + Lizenz zuweisen
+            <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-assign-license">
+                <?= svg_icon('plus') ?> Lizenz zuweisen
             </button>
         <?php endif; ?>
     </div>
@@ -140,16 +138,14 @@
                     <th>Details</th>
                     <th>Zugewiesen am</th>
                     <?php if (\App\Core\Session::hasPermission('license.assign')): ?>
-                        <th class="text-end">Aktion</th>
+                        <th class="text-right">Aktion</th>
                     <?php endif; ?>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($assignments)): ?>
                     <tr>
-                        <td colspan="5" class="text-center text-muted py-3">
-                            Noch keine Zuweisungen vorgenommen.
-                        </td>
+                        <td colspan="5" class="empty-cell">Noch keine Zuweisungen vorgenommen.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($assignments as $a): ?>
@@ -164,19 +160,19 @@
                             </td>
                             <td>
                                 <?php if ($a->isUserAssignment()): ?>
-                                    <span class="text-muted small"><?= e($a->userEmail ?? '—') ?></span>
+                                    <small class="text-muted"><?= e($a->userEmail ?? '–') ?></small>
                                 <?php else: ?>
-                                    <a href="/cmdb/<?= e($a->ciItemId) ?>" class="small font-monospace">
-                                        <?= e($a->ciNumber ?? ('CI #' . $a->ciItemId)) ?>
+                                    <a href="/cmdb/<?= (int) $a->ciItemId ?>" class="text-mono">
+                                        <?= e($a->ciNumber ?? ('CI #' . (int) $a->ciItemId)) ?>
                                     </a>
                                 <?php endif; ?>
                             </td>
                             <td><?= e(\App\Core\View::formatLocal($a->assignedAt, 'd.m.Y H:i')) ?></td>
                             <?php if (\App\Core\Session::hasPermission('license.assign')): ?>
-                                <td class="text-end">
-                                    <form method="post" action="/licenses/<?= e($license->id) ?>/unassign" style="display:inline;" data-confirm="Möchtest du diese Lizenzzuweisung wirklich aufheben?" data-confirm-title="Lizenzzuweisung aufheben">
+                                <td class="text-right">
+                                    <form method="post" action="/licenses/<?= (int) $license->id ?>/unassign" class="inline-form" data-confirm="Möchtest du diese Lizenzzuweisung wirklich aufheben?" data-confirm-title="Lizenzzuweisung aufheben">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <input type="hidden" name="assignment_id" value="<?= e($a->id) ?>">
+                                        <input type="hidden" name="assignment_id" value="<?= (int) $a->id ?>">
                                         <button type="submit" class="btn btn-link text-danger btn-xs p-0">Entziehen</button>
                                     </form>
                                 </td>
@@ -189,75 +185,57 @@
     </div>
 </div>
 
-<!-- Modal: Lizenz zuweisen -->
-<div id="modal-assign-license" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
-    <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:var(--bg-surface); border:1px solid var(--border-color); padding:24px; border-radius:var(--radius);">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="h5 mb-0">Lizenz zuweisen</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-assign-license').style.display='none'"><?= svg_icon('x') ?></button>
+<div id="modal-assign-license" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0">Lizenz zuweisen</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-assign-license" aria-label="Schließen"><?= svg_icon('x') ?></button>
         </div>
-        <form method="post" action="/licenses/<?= e($license->id) ?>/assign" class="form-stack">
+        <form method="post" action="/licenses/<?= (int) $license->id ?>/assign" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group">
+            <div class="form-group mb-0">
                 <label>Zuweisungstyp *</label>
-                <div class="d-flex gap-4">
-                    <label class="form-check-label">
-                        <input type="radio" name="target_type" value="user" checked onchange="toggleTargetType('user')">
-                        Benutzer (Named User)
+                <div class="radio-inline-group">
+                    <label class="radio-inline-label">
+                        <input type="radio" name="target_type" value="user" checked>
+                        Benutzer (Personengebunden)
                     </label>
-                    <label class="form-check-label">
-                        <input type="radio" name="target_type" value="ci" onchange="toggleTargetType('ci')">
-                        Endgerät / CI (Device)
+                    <label class="radio-inline-label">
+                        <input type="radio" name="target_type" value="ci">
+                        Endgerät / System (CI)
                     </label>
                 </div>
             </div>
 
-            <div class="form-group" id="group-user">
+            <div class="form-group mb-0" id="group-user">
                 <label for="assign_user_id">Benutzer auswählen</label>
                 <select id="assign_user_id" name="user_id" class="form-control" data-searchable="true">
-                    <option value="">-- Benutzer auswählen --</option>
+                    <option value="">– Benutzer auswählen –</option>
                     <?php foreach ($users as $u): ?>
-                        <option value="<?= e($u->id) ?>">
+                        <option value="<?= (int) $u->id ?>">
                             <?= e($u->fullName()) ?> (<?= e($u->email) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
-            <div class="form-group" id="group-ci" style="display:none;">
-                <label for="assign_ci_item_id">Configuration Item auswählen</label>
+            <div class="form-group mb-0" id="group-ci" style="display:none;">
+                <label for="assign_ci_item_id">Inventarobjekt (CI) auswählen</label>
                 <select id="assign_ci_item_id" name="ci_item_id" class="form-control" data-searchable="true">
-                    <option value="">-- CI auswählen --</option>
+                    <option value="">– Inventarobjekt wählen –</option>
                     <?php foreach ($cis as $c): ?>
-                        <option value="<?= e($c->id) ?>">
+                        <option value="<?= (int) $c->id ?>">
                             <?= e($c->ciNumber) ?> – <?= e($c->name) ?> (<?= e($c->type->label()) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
-                <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-assign-license').style.display='none'">Abbrechen</button>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-assign-license">Abbrechen</button>
                 <button type="submit" class="btn btn-primary">Zuweisen</button>
             </div>
         </form>
     </div>
 </div>
-
-<script>
-function toggleTargetType(type) {
-    var userGroup = document.getElementById('group-user');
-    var ciGroup = document.getElementById('group-ci');
-    if (type === 'user') {
-        userGroup.style.display = 'block';
-        ciGroup.style.display = 'none';
-        document.getElementById('assign_ci_item_id').value = '';
-    } else {
-        userGroup.style.display = 'none';
-        ciGroup.style.display = 'block';
-        document.getElementById('assign_user_id').value = '';
-    }
-}
-</script>
-

@@ -10,13 +10,11 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <div>
-            <h2>Datenverwaltung</h2>
-        </div>
+        <h2>Datenverwaltung</h2>
         <?php if ($canManage): ?>
-            <div class="actions">
+            <div class="action-group">
                 <a href="/data/templates/create?type=export" class="btn btn-primary btn-sm">
-                    <?= svg_icon('plus', ['style' => 'width:14px;height:14px;margin-right:0.3rem;']) ?> Neue Export-Vorlage
+                    <?= svg_icon('plus') ?> Neue Export-Vorlage
                 </a>
             </div>
         <?php endif; ?>
@@ -25,89 +23,85 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
     <div class="card-body">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
 
-        <!-- Filterleiste -->
-        <form method="get" action="/data/templates/export" class="filter-bar mb-lg" style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap;background:var(--bg-subtle,#f8fafc);padding:0.75rem 1rem;border-radius:var(--radius-md,6px);border:1px solid var(--border-color,#e2e8f0);margin-bottom:1.5rem;">
-            <div class="form-group mb-0" style="min-width:200px;">
-                <label for="filter_domain" style="font-size:0.85rem;font-weight:600;">Fachbereich</label>
-                <select id="filter_domain" name="domain" class="form-control form-control-sm">
+        <form method="get" action="/data/templates/export" class="data-filter-bar">
+            <div class="form-group mb-0">
+                <label for="filter_domain">Fachbereich</label>
+                <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
                     <option value="">– Alle Bereiche –</option>
                     <?php foreach ($domains as $d): ?>
                         <option value="<?= e($d->value) ?>" <?= ($selectedDomain === $d) ? 'selected' : '' ?>><?= e($d->label()) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="filter-actions mb-0">
-                <button type="submit" class="btn btn-sm btn-outline">Filtern</button>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-sm btn-secondary">Filtern</button>
                 <?php if ($selectedDomain !== null): ?>
-                    <a href="/data/templates/export" class="btn btn-sm btn-ghost">Zurücksetzen</a>
+                    <a href="/data/templates/export" class="btn btn-sm btn-outline">Zurücksetzen</a>
                 <?php endif; ?>
             </div>
         </form>
 
         <?php if (empty($templates)): ?>
-            <div class="alert alert-info" style="display:flex;align-items:center;gap:0.75rem;">
-                <?= svg_icon('info', ['style' => 'width:18px;height:18px;flex-shrink:0;']) ?>
-                <div>
-                    Bisher sind keine Export-Vorlagen hinterlegt. Erstelle eine Vorlage, um Datenfelder standardisiert in CSV oder JSON zu exportieren.
-                </div>
-            </div>
+            <p class="text-muted mb-0">Bisher sind keine Export-Vorlagen hinterlegt.</p>
         <?php else: ?>
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Vorlage</th>
-                        <th>Bereich</th>
-                        <th>Quell-Objekt</th>
-                        <th>Format</th>
-                        <th>Exportierte Spalten</th>
-                        <th style="text-align:right;">Aktionen</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($templates as $tpl): ?>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
                         <tr>
-                            <td>
-                                <strong><?= e($tpl->name) ?></strong>
-                                <?php if ($tpl->description): ?>
-                                    <div style="font-size:0.8rem;color:var(--text-muted);"><?= e($tpl->description) ?></div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="badge badge-secondary"><?= e($tpl->domain->label()) ?></span>
-                            </td>
-                            <td>
-                                <code><?= e($tpl->entityType) ?></code>
-                            </td>
-                            <td>
-                                <span class="badge"><?= e(strtoupper($tpl->format->value)) ?></span>
-                            </td>
-                            <td>
-                                <?= count($tpl->fieldMappings) ?> Spalten
-                            </td>
-                            <td style="text-align:right;white-space:nowrap;">
-                                <form method="post" action="/data/export/download" style="display:inline;">
-                                    <?= \App\Core\Csrf::fields() ?>
-                                    <input type="hidden" name="template_id" value="<?= $tpl->id ?>">
-                                    <button type="submit" class="btn btn-sm btn-outline" title="Export jetzt herunterladen">
-                                        <?= svg_icon('download', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Herunterladen
-                                    </button>
-                                </form>
-                                <?php if ($canManage): ?>
-                                    <a href="/data/templates/<?= $tpl->id ?>/edit" class="btn btn-sm btn-ghost" title="Bearbeiten">
-                                        <?= svg_icon('edit', ['style' => 'width:14px;height:14px;']) ?>
-                                    </a>
-                                    <form method="post" action="/data/templates/<?= $tpl->id ?>/delete" style="display:inline;" data-confirm="Möchtest du diese Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen">
+                            <th>Vorlage</th>
+                            <th>Bereich</th>
+                            <th>Quell-Objekt</th>
+                            <th>Format</th>
+                            <th>Exportierte Spalten</th>
+                            <th class="text-right">Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($templates as $tpl): ?>
+                            <tr>
+                                <td>
+                                    <strong><?= e($tpl->name) ?></strong>
+                                    <?php if ($tpl->description): ?>
+                                        <div><small class="text-muted"><?= e($tpl->description) ?></small></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <span class="badge badge-neutral"><?= e($tpl->domain->label()) ?></span>
+                                </td>
+                                <td>
+                                    <code><?= e($tpl->entityType) ?></code>
+                                </td>
+                                <td>
+                                    <span class="badge badge-info"><?= e(strtoupper($tpl->format->value)) ?></span>
+                                </td>
+                                <td>
+                                    <?= (int) count($tpl->fieldMappings) ?> Spalten
+                                </td>
+                                <td class="text-right cell-nowrap">
+                                    <form method="post" action="/data/export/download" class="inline-form">
                                         <?= \App\Core\Csrf::fields() ?>
-                                        <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen">
-                                            <?= svg_icon('trash', ['style' => 'width:14px;height:14px;']) ?>
+                                        <input type="hidden" name="template_id" value="<?= (int) $tpl->id ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline" title="Export herunterladen">
+                                            <?= svg_icon('download') ?> Herunterladen
                                         </button>
                                     </form>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+                                    <?php if ($canManage): ?>
+                                        <a href="/data/templates/<?= (int) $tpl->id ?>/edit" class="btn btn-sm btn-ghost" title="Bearbeiten">
+                                            <?= svg_icon('edit') ?>
+                                        </a>
+                                        <form method="post" action="/data/templates/<?= (int) $tpl->id ?>/delete" class="inline-form" data-confirm="Möchtest du diese Vorlage wirklich löschen?" data-confirm-title="Vorlage löschen">
+                                            <?= \App\Core\Csrf::fields() ?>
+                                            <button type="submit" class="btn btn-sm btn-ghost text-danger" title="Löschen">
+                                                <?= svg_icon('trash') ?>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         <?php endif; ?>
     </div>
 </div>

@@ -8,23 +8,20 @@
 ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <h2>Baseline <?= e($baseline->baselineNumber) ?>: <?= e($baseline->name) ?></h2>
-                <span class="badge <?= e($baseline->status->badgeClass()) ?>"><?= e($baseline->status->label()) ?></span>
-            </div>
-            <p class="text-muted text-sm mt-xs">Eingefrorener Soll-Stand vom <?= e($baseline->createdAt->format('d.m.Y H:i')) ?> UTC</p>
+        <div class="action-group">
+            <h2>Soll-Konfiguration (Baseline) <?= e($baseline->baselineNumber) ?>: <?= e($baseline->name) ?></h2>
+            <span class="badge <?= e($baseline->status->badgeClass()) ?>"><?= e($baseline->status->label()) ?></span>
         </div>
-        <div class="d-flex gap-2">
-            <a href="/cmdb/baselines" class="btn btn-outline btn-sm">&larr; Zurück zu Baselines</a>
-            <a href="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="btn btn-outline btn-sm">Live-Diff berechnen</a>
+        <div class="action-group">
+            <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zu Baselines</a>
+            <a href="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="btn btn-outline btn-sm">Soll-Ist-Vergleich</a>
             <?php if ($baseline->status === \App\Enums\CiBaselineStatus::DRAFT && (\App\Core\Session::hasPermission('cmdb.baseline_manage') || \App\Core\Session::hasPermission('cmdb.manage'))): ?>
                 <form method="post" action="/cmdb/baselines/<?= (int) $baseline->id ?>/approve"
-                      data-confirm="Möchtest du diese Baseline freigeben? Eine bestehende aktive Baseline für diesen Service wird automatisch abgelöst."
+                      data-confirm="Möchtest du diese Soll-Konfiguration (Baseline) freigeben? Eine bestehende aktive Baseline für diesen Service wird automatisch abgelöst."
                       data-confirm-title="Baseline freigeben"
                       data-confirm-type="primary"
                       data-confirm-btn="Freigeben &amp; Aktivieren"
-                      style="display:inline;">
+                      class="inline-form">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <button type="submit" class="btn btn-primary btn-sm">Freigeben &amp; Aktivieren</button>
                 </form>
@@ -32,42 +29,41 @@
         </div>
     </div>
 
-    <div class="grid grid-2 gap-md p-md border-top">
-        <div>
-            <table class="table-sm">
-                <tr>
-                    <td class="text-muted" style="width: 140px;">Bezugsservice:</td>
-                    <td><strong><?= $baseline->serviceCiName ? e($baseline->serviceCiName) : 'Global / Übergreifend' ?></strong></td>
-                </tr>
-                <tr>
-                    <td class="text-muted">Erstellt von:</td>
-                    <td><?= e($baseline->createdByName) ?> am <?= e($baseline->createdAt->format('d.m.Y H:i')) ?></td>
-                </tr>
-                <tr>
-                    <td class="text-muted">Freigegeben von:</td>
-                    <td>
-                        <?php if ($baseline->approvedByName): ?>
-                            <?= e($baseline->approvedByName) ?> am <?= e($baseline->approvedAt?->format('d.m.Y H:i') ?? '') ?>
-                        <?php else: ?>
-                            <span class="text-muted">Noch nicht freigegeben</span>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-            </table>
-        </div>
-        <div>
-            <strong>Beschreibung:</strong>
-            <p class="text-sm text-muted mt-xs"><?= $baseline->description ? nl2br(e($baseline->description)) : 'Keine Beschreibung hinterlegt.' ?></p>
+    <div class="card-body">
+        <div class="grid-two-col">
+            <dl class="meta-list">
+                <dt>Bezugsservice:</dt>
+                <dd><strong><?= $baseline->serviceCiName ? e($baseline->serviceCiName) : 'Global / Übergreifend' ?></strong></dd>
+
+                <dt>Eingefroren am:</dt>
+                <dd><?= e($baseline->createdAt->format('d.m.Y H:i')) ?> UTC</dd>
+
+                <dt>Erstellt von:</dt>
+                <dd><?= e($baseline->createdByName) ?></dd>
+
+                <dt>Freigegeben von:</dt>
+                <dd>
+                    <?php if ($baseline->approvedByName): ?>
+                        <?= e($baseline->approvedByName) ?> am <?= e($baseline->approvedAt?->format('d.m.Y H:i') ?? '') ?>
+                    <?php else: ?>
+                        <span class="text-muted">Noch nicht freigegeben</span>
+                    <?php endif; ?>
+                </dd>
+            </dl>
+            <div>
+                <strong>Beschreibung:</strong>
+                <p class="text-muted mb-0"><?= $baseline->description ? nl2br(e($baseline->description)) : 'Keine Beschreibung hinterlegt.' ?></p>
+            </div>
         </div>
     </div>
 </div>
 
 <div class="card">
     <div class="card-header flex-between">
-        <h3>Eingefrorene Configuration Items (<?= count($items) ?>)</h3>
-        <form method="get" action="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="d-flex gap-2">
-            <select name="compare_with" class="form-control form-control-sm" style="max-width: 250px;">
-                <option value="">-- Diff gegen Live-Stand --</option>
+        <h3>Eingefrorene Inventarobjekte (CIs) (<?= (int) count($items) ?>)</h3>
+        <form method="get" action="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="action-group">
+            <select name="compare_with" class="form-control form-control-sm">
+                <option value="">– Vergleich gegen aktuellen Ist-Stand –</option>
                 <?php foreach ($allBaselines as $ob): ?>
                     <?php if ($ob->id !== $baseline->id): ?>
                         <option value="<?= (int) $ob->id ?>">Gegen <?= e($ob->baselineNumber) ?> (<?= e($ob->name) ?>)</option>
@@ -79,17 +75,17 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table">
+        <table class="table table-hover mb-0">
             <thead>
                 <tr>
                     <th>CI-Nummer</th>
                     <th>Name</th>
                     <th>Typ</th>
-                    <th>Status im Snapshot</th>
+                    <th>Status im Schnappschuss</th>
                     <th>IP-Adresse</th>
                     <th>Standort</th>
-                    <th>Eingefrorene Attribute & Relationen</th>
-                    <th class="text-right">Live-Aktionen</th>
+                    <th>Eingefrorene Attribute</th>
+                    <th class="text-right">Aktionen</th>
                 </tr>
             </thead>
             <tbody>
@@ -97,28 +93,28 @@
                     <?php $snap = $item->snapshotData; ?>
                     <tr>
                         <td>
-                            <a href="/cmdb/<?= (int) $item->ciId ?>" class="font-bold">
+                            <a href="/cmdb/<?= (int) $item->ciId ?>" class="text-mono fw-bold">
                                 <?= e($item->ciNumber) ?>
                             </a>
                         </td>
                         <td><?= e($item->ciName) ?></td>
                         <td><span class="badge badge-neutral"><?= e($item->ciType) ?></span></td>
                         <td><?= e((string) ($snap['status'] ?? '–')) ?></td>
-                        <td><?= e((string) ($snap['ip_address'] ?? '–')) ?></td>
+                        <td><code><?= e((string) ($snap['ip_address'] ?? '–')) ?></code></td>
                         <td><?= e((string) ($snap['location'] ?? '–')) ?></td>
                         <td>
-                            <?php if (!empty($snap['attributes'])): ?>
-                                <details class="text-xs">
-                                    <summary class="cursor-pointer text-primary">Attribute anzeigen (<?= count($snap['attributes']) ?>)</summary>
-                                    <pre class="bg-light p-xs rounded mt-xs text-xs"><?= e(json_encode($snap['attributes'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
+                            <?php if (!empty($snap['attributes']) && is_array($snap['attributes'])): ?>
+                                <details>
+                                    <summary class="text-primary">Attribute anzeigen (<?= (int) count($snap['attributes']) ?>)</summary>
+                                    <pre class="cmdb-json-pre"><?= e((string) json_encode($snap['attributes'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                                 </details>
                             <?php else: ?>
-                                <span class="text-muted text-xs">–</span>
+                                <span class="text-muted">–</span>
                             <?php endif; ?>
                         </td>
-                        <td class="text-right">
+                        <td class="text-right cell-nowrap">
                             <a href="/cmdb/<?= (int) $item->ciId ?>/topology" class="btn btn-outline btn-xs">Topologie</a>
-                            <a href="/cmdb/<?= (int) $item->ciId ?>" class="btn btn-outline btn-xs">CI öffnen</a>
+                            <a href="/cmdb/<?= (int) $item->ciId ?>" class="btn btn-outline btn-xs">Öffnen</a>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -126,4 +122,3 @@
         </table>
     </div>
 </div>
-

@@ -5413,8 +5413,611 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     background: var(--bg-body);
 }
 
+/* ==========================================================================
+   Paket 4: Inventar (CMDB), Verträge, Lizenzen (SAM) & Datenaustausch
+   ========================================================================== */
 
+/* --- Gemeinsame Hilfs- & Dialog-Klassen --- */
+.action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
 
+.form-actions-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    margin-top: 1.5rem;
+    flex-wrap: wrap;
+}
 
+.form-card-narrow {
+    max-width: 800px;
+    margin: 0 auto;
+}
 
+.form-card-medium {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.text-right {
+    text-align: right !important;
+}
+
+.cell-nowrap {
+    white-space: nowrap;
+}
+
+.empty-cell {
+    text-align: center !important;
+    color: var(--text-muted);
+    padding: 2rem 1rem !important;
+}
+
+.section-divider {
+    border: 0;
+    border-top: 1px solid var(--border-color);
+    margin: 1.75rem 0 1.25rem;
+}
+
+.inline-form {
+    display: inline;
+}
+
+.app-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    overflow-y: auto;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2.5rem 1rem;
+}
+
+.app-modal-dialog {
+    width: 100%;
+    max-width: 560px;
+    background: var(--bg-surface);
+    padding: 1.5rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-sm);
+}
+
+.app-modal-dialog-lg {
+    max-width: 680px;
+}
+
+/* --- Datenaustausch (Import / Export) --- */
+.data-tabs-nav {
+    display: flex;
+    border-bottom: 1px solid var(--border-color);
+    gap: 0.5rem;
+    padding: 0 0.25rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.data-tab-link {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.6rem 1rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.data-tab-link:hover {
+    color: var(--text-main);
+    text-decoration: none;
+}
+
+.data-tab-link.active {
+    border-bottom-color: var(--primary);
+    color: var(--primary);
+}
+
+.data-tab-link .icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+.data-filter-bar {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    background: var(--bg-input);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    margin-bottom: 1.5rem;
+}
+
+.import-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.import-stat-card {
+    background: var(--bg-input);
+    padding: 1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    text-align: center;
+}
+
+.import-stat-success {
+    background: var(--success-light);
+    border-color: var(--success);
+    color: var(--success);
+}
+
+.import-stat-warning {
+    background: var(--warning-light);
+    border-color: var(--warning);
+    color: var(--warning);
+}
+
+.import-stat-danger {
+    background: var(--danger-light);
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.import-stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.import-stat-label {
+    font-size: 0.8rem;
+    margin-top: 0.2rem;
+}
+
+.import-preview-scroll {
+    max-height: 350px;
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    margin-bottom: 1.5rem;
+}
+
+.import-execute-bar {
+    background: var(--bg-input);
+    padding: 1.25rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.mapping-table {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+}
+
+/* --- Verträge & Lizenzverwaltung (SAM) --- */
+.contract-traffic-box {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border-radius: var(--radius);
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+}
+
+.contract-traffic-red {
+    border-color: var(--danger);
+    background: var(--danger-light);
+}
+
+.contract-traffic-yellow {
+    border-color: var(--warning);
+    background: var(--warning-light);
+}
+
+.contract-traffic-green {
+    border-color: var(--success);
+    background: var(--success-light);
+}
+
+.contract-traffic-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.35rem;
+}
+
+.contract-traffic-header h4 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.contract-traffic-header .icon {
+    width: 1.4rem;
+    height: 1.4rem;
+}
+
+.contract-timeline-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    font-size: 0.88rem;
+}
+
+.utilization-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 110px;
+}
+
+.utilization-bar {
+    flex: 1;
+    height: 8px;
+    background: var(--border-color);
+    border-radius: 4px;
+    overflow: hidden;
+    min-width: 60px;
+}
+
+.utilization-bar-lg {
+    height: 12px;
+    border-radius: 6px;
+}
+
+.utilization-fill {
+    height: 100%;
+    background: var(--success);
+    transition: width 0.2s ease;
+}
+
+.utilization-fill-warning {
+    background: var(--warning);
+}
+
+.utilization-fill-danger {
+    background: var(--danger);
+}
+
+.sam-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.sam-compliance-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    text-align: center;
+    margin-top: 0.85rem;
+}
+
+.sam-compliance-stat {
+    padding: 0.65rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-input);
+}
+
+.sam-stat-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-top: 0.15rem;
+}
+
+.radio-inline-group {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.radio-inline-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+/* --- Inventar (CMDB), Baselines, Drifts & Topologie --- */
+.cmdb-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1rem;
+    padding-top: 1rem;
+    margin-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.cmdb-kpi-box {
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    text-align: center;
+}
+
+.cmdb-kpi-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-top: 0.2rem;
+    line-height: 1.2;
+}
+
+.cmdb-split-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.cmdb-topology-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 992px) {
+    .cmdb-split-grid,
+    .cmdb-topology-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.cmdb-rule-item {
+    padding-bottom: 0.85rem;
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.cmdb-rule-item:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.cmdb-disposal-card {
+    background: var(--bg-input);
+    border-left: 4px solid var(--text-muted);
+}
+
+.cmdb-type-section {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.cmdb-type-section h4 {
+    margin: 0 0 0.85rem;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cmdb-extra-details {
+    margin-top: 0.85rem;
+    background: var(--bg-input);
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.cmdb-extra-details summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.cmdb-json-pre {
+    background: var(--bg-input);
+    padding: 0.65rem 0.85rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    font-size: 0.78rem;
+    margin: 0.5rem 0 0;
+    overflow-x: auto;
+}
+
+.cmdb-snapshot-list {
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.65rem 0.85rem;
+    max-height: 220px;
+    overflow-y: auto;
+    background: var(--bg-input);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.cmdb-snapshot-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.86rem;
+    cursor: pointer;
+    font-weight: 400 !important;
+}
+
+.topology-canvas-wrap {
+    width: 100%;
+    height: 500px;
+    overflow: hidden;
+    background: var(--bg-input);
+    position: relative;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+}
+
+.topology-svg {
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    display: block;
+}
+
+.topology-svg.is-panning {
+    cursor: grabbing;
+}
+
+.topology-arrow-muted {
+    fill: var(--text-muted);
+}
+
+.topology-arrow-active {
+    fill: var(--primary);
+}
+
+.topology-impacted-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 250px;
+    overflow-y: auto;
+}
+
+.topology-impacted-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.86rem;
+}
+
+.topology-impacted-item:last-child {
+    border-bottom: none;
+}
+
+/* --- Etikettendruck (views/cmdb/label.php) --- */
+.label-preview-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 2rem;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.label-wrapper {
+    background: var(--bg-surface);
+    display: inline-block;
+    padding: 0.5rem;
+    border-radius: 6px;
+    box-shadow: var(--shadow-sm);
+}
+
+.label-qr-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 1.25rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+}
+
+.label-qr-svg {
+    width: 120px;
+    height: 120px;
+    margin-bottom: 0.5rem;
+}
+
+@media print {
+    .print-container {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+    }
+
+    .label-wrapper {
+        border: none !important;
+        box-shadow: none !important;
+        page-break-inside: avoid;
+    }
+}
+
+/* --- Mobile Vor-Ort-Erfassung (views/cmdb/mobile_scan.php) --- */
+.mobile-scan-wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.mobile-scan-hero {
+    border: 2px solid var(--primary);
+    background: var(--primary-light);
+    text-align: center;
+}
+
+.mobile-scan-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 0.65rem;
+}
+
+.mobile-ticket-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.mobile-ticket-item {
+    display: block;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    text-decoration: none;
+    color: var(--text-main);
+    transition: background-color 0.12s ease;
+}
+
+.mobile-ticket-item:last-child {
+    border-bottom: none;
+}
+
+.mobile-ticket-item:hover {
+    background: var(--bg-input);
+    text-decoration: none;
+}
 

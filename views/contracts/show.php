@@ -9,16 +9,16 @@ $daysLeft = $contract->getDaysUntilCancellationDeadline();
 $light = $contract->getTrafficLightStatus();
 $deadline = $contract->getCancellationDeadline();
 ?>
-<div class="mb-3 flex-between">
-    <a href="/contracts" class="btn btn-outline btn-sm">&larr; Zurück zur Übersicht</a>
-    <div class="d-flex gap-2">
+<div class="mb-lg flex-between">
+    <a href="/contracts" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück zur Übersicht</a>
+    <div class="action-group">
         <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
-            <a href="/contracts/<?= e($contract->id) ?>/edit" class="btn btn-primary btn-sm">
+            <a href="/contracts/<?= (int) $contract->id ?>/edit" class="btn btn-primary btn-sm">
                 <?= svg_icon('edit') ?> Bearbeiten
             </a>
         <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('contract.delete')): ?>
-            <form method="post" action="/contracts/<?= e($contract->id) ?>/delete" data-confirm="Möchtest du diesen Vertrag wirklich unwiderruflich löschen?" data-confirm-title="Vertrag löschen" style="display:inline;">
+            <form method="post" action="/contracts/<?= (int) $contract->id ?>/delete" data-confirm="Möchtest du diesen Vertrag wirklich unwiderruflich löschen?" data-confirm-title="Vertrag löschen" class="inline-form">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <button type="submit" class="btn btn-outline text-danger btn-sm">
                     <?= svg_icon('trash') ?> Löschen
@@ -28,149 +28,145 @@ $deadline = $contract->getCancellationDeadline();
     </div>
 </div>
 
-<div class="grid-two-col mb-4">
-    <!-- Stammdaten Vertrag -->
+<div class="grid-two-col mb-lg">
     <div class="card">
         <div class="card-header flex-between">
             <div>
-                <h2 class="h4 mb-0"><?= e($contract->title) ?></h2>
-                <div class="text-muted font-monospace"><?= e($contract->contractNumber) ?></div>
+                <h2><?= e($contract->title) ?></h2>
+                <div class="text-muted text-mono"><?= e($contract->contractNumber) ?></div>
             </div>
-            <span class="badge <?= e($contract->status->badgeClass()) ?> fs-6">
+            <span class="badge <?= e($contract->status->badgeClass()) ?>">
                 <?= e($contract->status->label()) ?>
             </span>
         </div>
         <div class="card-body">
-            <dl class="row mb-0">
-                <dt class="col-sm-4 text-muted">Vertragstyp:</dt>
-                <dd class="col-sm-8">
+            <dl class="meta-list">
+                <dt>Vertragstyp:</dt>
+                <dd>
                     <span class="badge <?= e($contract->contractType->badgeClass()) ?>">
                         <?= e($contract->contractType->label()) ?>
                     </span>
                 </dd>
 
-                <dt class="col-sm-4 text-muted">Lieferant / Partner:</dt>
-                <dd class="col-sm-8 fw-bold"><?= e($contract->vendorName) ?></dd>
+                <dt>Lieferant / Partner:</dt>
+                <dd class="fw-bold"><?= e($contract->vendorName) ?></dd>
 
-                <dt class="col-sm-4 text-muted">Kosten &amp; Intervall:</dt>
-                <dd class="col-sm-8">
+                <dt>Kosten &amp; Intervall:</dt>
+                <dd>
                     <?php if ($contract->costAmount !== null): ?>
-                        <strong><?= number_format($contract->costAmount, 2, ',', '.') ?> &euro;</strong>
-                        <span class="text-muted small">/ <?= e($contract->costInterval === 'monthly' ? 'Monat' : ($contract->costInterval === 'yearly' ? 'Jahr' : 'einmalig')) ?></span>
+                        <strong><?= e(number_format($contract->costAmount, 2, ',', '.')) ?> &euro;</strong>
+                        <small class="text-muted">/ <?= e($contract->costInterval === 'monthly' ? 'Monat' : ($contract->costInterval === 'yearly' ? 'Jahr' : 'einmalig')) ?></small>
                     <?php else: ?>
-                        <span class="text-muted">—</span>
+                        <span class="text-muted">–</span>
                     <?php endif; ?>
                 </dd>
 
-                <dt class="col-sm-4 text-muted">Kostenstelle:</dt>
-                <dd class="col-sm-8 font-monospace"><?= e($contract->costCenter ?? '—') ?></dd>
+                <dt>Kostenstelle:</dt>
+                <dd class="text-mono"><?= e($contract->costCenter ?? '–') ?></dd>
 
-                <dt class="col-sm-4 text-muted">Verantwortlicher:</dt>
-                <dd class="col-sm-8"><?= e($contract->responsibleUserName ?? 'Unbekannt') ?></dd>
+                <dt>Verantwortlicher:</dt>
+                <dd><?= e($contract->responsibleUserName ?? 'Unbekannt') ?></dd>
 
-                <dt class="col-sm-4 text-muted">Vertragsbeginn:</dt>
-                <dd class="col-sm-8"><?= e(\App\Core\View::formatLocal($contract->startDate, 'd.m.Y')) ?></dd>
+                <dt>Vertragsbeginn:</dt>
+                <dd><?= e(\App\Core\View::formatLocal($contract->startDate, 'd.m.Y')) ?></dd>
 
-                <dt class="col-sm-4 text-muted">Vertragsende:</dt>
-                <dd class="col-sm-8">
+                <dt>Vertragsende:</dt>
+                <dd>
                     <?= $contract->endDate ? e(\App\Core\View::formatLocal($contract->endDate, 'd.m.Y')) : '<span class="text-muted">Unbefristet</span>' ?>
                 </dd>
 
-                <dt class="col-sm-4 text-muted">Kündigungsfrist:</dt>
-                <dd class="col-sm-8"><?= e($contract->cancellationPeriodDays) ?> Tage</dd>
+                <dt>Kündigungsfrist:</dt>
+                <dd><?= (int) $contract->cancellationPeriodDays ?> Tage</dd>
 
-                <dt class="col-sm-4 text-muted">Auto-Verlängerung:</dt>
-                <dd class="col-sm-8">
-                    <?= $contract->autoRenewalMonths > 0 ? e($contract->autoRenewalMonths) . ' Monate' : 'Keine' ?>
+                <dt>Auto-Verlängerung:</dt>
+                <dd>
+                    <?= $contract->autoRenewalMonths > 0 ? (int) $contract->autoRenewalMonths . ' Monate' : 'Keine' ?>
                 </dd>
 
-                <dt class="col-sm-4 text-muted">Erfasst am:</dt>
-                <dd class="col-sm-8"><?= e(\App\Core\View::formatLocal($contract->createdAt, 'd.m.Y H:i')) ?></dd>
+                <dt>Erfasst am:</dt>
+                <dd><?= e(\App\Core\View::formatLocal($contract->createdAt, 'd.m.Y H:i')) ?></dd>
             </dl>
 
             <?php if (!empty($contract->notes)): ?>
-                <hr>
-                <h5 class="mb-1">Notizen &amp; Vertragsdetails</h5>
-                <p class="text-muted mb-0" style="white-space:pre-wrap;"><?= e($contract->notes) ?></p>
+                <hr class="section-divider">
+                <h4>Notizen &amp; Vertragsdetails</h4>
+                <p class="text-muted mb-0"><?= nl2br(e($contract->notes)) ?></p>
             <?php endif; ?>
         </div>
     </div>
 
-    <!-- Fristen-Ampel & Status-Monitor -->
     <div class="card">
         <div class="card-header">
-            <h3 class="h5 mb-0">Fristen-Monitor &amp; Kündigungs-Ampel</h3>
+            <h3>Fristen-Monitor &amp; Kündigungs-Ampel</h3>
         </div>
         <div class="card-body">
             <?php if ($contract->endDate): ?>
-                <div class="p-3 mb-3 rounded" style="background: var(--bg-subtle); border: 1px solid <?= $light === 'red' ? 'var(--danger)' : ($light === 'yellow' ? 'var(--warning)' : 'var(--success)') ?>;">
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                        <span>
+                <?php
+                $trafficClass = $light === 'red' ? 'contract-traffic-red' : ($light === 'yellow' ? 'contract-traffic-yellow' : 'contract-traffic-green');
+                $textColorClass = $light === 'red' ? 'text-danger' : ($light === 'yellow' ? 'text-warning' : 'text-success');
+                ?>
+                <div class="contract-traffic-box <?= $trafficClass ?>">
+                    <div class="contract-traffic-header <?= $textColorClass ?>">
+                        <?php if ($light === 'red'): ?>
+                            <?= svg_icon('alert-octagon') ?>
+                        <?php elseif ($light === 'yellow'): ?>
+                            <?= svg_icon('alert-triangle') ?>
+                        <?php else: ?>
+                            <?= svg_icon('check-circle') ?>
+                        <?php endif; ?>
+                        <h4>
                             <?php if ($light === 'red'): ?>
-                                <?= svg_icon('alert-octagon', ['class' => 'icon', 'style' => 'width:24px;height:24px;color:var(--danger);']) ?>
+                                <?= $daysLeft <= 0 ? 'Kündigungsstichtag überschritten' : 'Kündigungsfrist endet in ' . (int) $daysLeft . ' Tagen' ?>
                             <?php elseif ($light === 'yellow'): ?>
-                                <?= svg_icon('alert-triangle', ['class' => 'icon', 'style' => 'width:24px;height:24px;color:var(--warning);']) ?>
+                                Vorwarnstufe aktiv: Noch <?= (int) $daysLeft ?> Tage bis zum Kündigungsstichtag.
                             <?php else: ?>
-                                <?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:24px;height:24px;color:var(--success);']) ?>
-                            <?php endif; ?>
-                        </span>
-                        <h4 class="mb-0" style="color: <?= $light === 'red' ? 'var(--danger)' : ($light === 'yellow' ? 'var(--warning)' : 'var(--success)') ?>;">
-                            <?php if ($light === 'red'): ?>
-                                <?= $daysLeft <= 0 ? 'Kündigungsstichtag überschritten!' : 'Achtung: Kündigungsfrist endet in ' . $daysLeft . ' Tagen!' ?>
-                            <?php elseif ($light === 'yellow'): ?>
-                                Vorwarnstufe aktiv: Noch <?= $daysLeft ?> Tage bis zum Kündigungsstichtag.
-                            <?php else: ?>
-                                Vertrag fristgerecht im grünen Bereich (Noch <?= $daysLeft ?> Tage).
+                                Vertrag fristgerecht im grünen Bereich (noch <?= (int) $daysLeft ?> Tage).
                             <?php endif; ?>
                         </h4>
                     </div>
-                    <p class="mb-0 small" style="color: var(--text-muted);">
-                        Kündigungsstichtag ist der <strong><?= e($deadline?->format('d.m.Y')) ?></strong> (Laufzeitende: <?= e($contract->endDate->format('d.m.Y')) ?>, Frist: <?= e($contract->cancellationPeriodDays) ?> Tage).
+                    <p class="mb-0">
+                        <small class="text-muted">
+                            Kündigungsstichtag ist der <strong><?= e($deadline?->format('d.m.Y') ?? '') ?></strong> (Laufzeitende: <?= e($contract->endDate->format('d.m.Y')) ?>, Frist: <?= (int) $contract->cancellationPeriodDays ?> Tage).
+                        </small>
                     </p>
                 </div>
 
-                <div class="timeline-summary p-2">
-                    <ul class="list-unstyled mb-0">
-                        <li class="mb-2">
-                            <strong>90-Tage Vorwarnung:</strong>
-                            <span class="badge <?= $daysLeft !== null && $daysLeft <= 90 ? 'badge-warning' : 'badge-neutral' ?>">
-                                <?= $daysLeft !== null && $daysLeft <= 90 ? 'Aktiv / Ausgelöst' : 'Ausstehend' ?>
-                            </span>
-                        </li>
-                        <li class="mb-2">
-                            <strong>60-Tage Vorwarnung:</strong>
-                            <span class="badge <?= $daysLeft !== null && $daysLeft <= 60 ? 'badge-warning' : 'badge-neutral' ?>">
-                                <?= $daysLeft !== null && $daysLeft <= 60 ? 'Aktiv / Ausgelöst' : 'Ausstehend' ?>
-                            </span>
-                        </li>
-                        <li class="mb-0">
-                            <strong>30-Tage Dringlichkeits-Alert:</strong>
-                            <span class="badge <?= $daysLeft !== null && $daysLeft <= 30 ? 'badge-danger' : 'badge-neutral' ?>">
-                                <?= $daysLeft !== null && $daysLeft <= 30 ? 'Kritisch / Alert aktiv' : 'Ausstehend' ?>
-                            </span>
-                        </li>
-                    </ul>
-                </div>
+                <ul class="contract-timeline-list">
+                    <li>
+                        <strong>90-Tage-Vorwarnung:</strong>
+                        <span class="badge <?= $daysLeft !== null && $daysLeft <= 90 ? 'badge-warning' : 'badge-neutral' ?>">
+                            <?= $daysLeft !== null && $daysLeft <= 90 ? 'Aktiv / Ausgelöst' : 'Ausstehend' ?>
+                        </span>
+                    </li>
+                    <li>
+                        <strong>60-Tage-Vorwarnung:</strong>
+                        <span class="badge <?= $daysLeft !== null && $daysLeft <= 60 ? 'badge-warning' : 'badge-neutral' ?>">
+                            <?= $daysLeft !== null && $daysLeft <= 60 ? 'Aktiv / Ausgelöst' : 'Ausstehend' ?>
+                        </span>
+                    </li>
+                    <li>
+                        <strong>30-Tage-Dringlichkeitswarnung:</strong>
+                        <span class="badge <?= $daysLeft !== null && $daysLeft <= 30 ? 'badge-danger' : 'badge-neutral' ?>">
+                            <?= $daysLeft !== null && $daysLeft <= 30 ? 'Kritisch / Warnung aktiv' : 'Ausstehend' ?>
+                        </span>
+                    </li>
+                </ul>
             <?php else: ?>
-                <div class="text-center text-muted py-4">
-                    <?= svg_icon('check-circle', ['style' => 'width:32px;height:32px;color:#10b981;']) ?>
-                    <p class="mt-2 mb-0">Unbefristeter Vertrag ohne festes Ablaufdatum.<br>Kein automatischer Fristenalarm erforderlich.</p>
+                <div class="text-center text-muted">
+                    <span class="text-success"><?= svg_icon('check-circle') ?></span>
+                    <p class="mb-0">Unbefristeter Vertrag ohne festes Ablaufdatum.</p>
                 </div>
             <?php endif; ?>
         </div>
     </div>
 </div>
 
-<!-- Verknüpfte CMDB-Assets -->
-<div class="card mb-4">
+<div class="card mb-lg">
     <div class="card-header flex-between">
-        <div>
-            <h3 class="h5 mb-0">Verknüpfte CMDB-Assets (<?= count($linkedAssets) ?>)</h3>
-            <small class="text-muted">Configuration Items, die durch diesen Vertrag abgedeckt oder gewartet werden.</small>
-        </div>
+        <h3>Verknüpfte Inventarobjekte (CIs) (<?= (int) count($linkedAssets) ?>)</h3>
         <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
-            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modal-link-asset').style.display='block'">
-                + Asset verknüpfen
+            <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-link-asset">
+                <?= svg_icon('plus') ?> Inventarobjekt verknüpfen
             </button>
         <?php endif; ?>
     </div>
@@ -185,27 +181,25 @@ $deadline = $contract->getCancellationDeadline();
                     <th>Standort</th>
                     <th>Verknüpft am</th>
                     <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
-                        <th class="text-end">Aktion</th>
+                        <th class="text-right">Aktion</th>
                     <?php endif; ?>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($linkedAssets)): ?>
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-3">
-                            Keine CMDB-Assets mit diesem Vertrag verknüpft.
-                        </td>
+                        <td colspan="7" class="empty-cell">Keine Inventarobjekte (CIs) mit diesem Vertrag verknüpft.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($linkedAssets as $asset): ?>
                         <tr>
                             <td>
-                                <a href="/cmdb/<?= e($asset['id']) ?>" class="font-monospace fw-bold">
+                                <a href="/cmdb/<?= (int) $asset['id'] ?>" class="text-mono fw-bold">
                                     <?= e($asset['ci_number']) ?>
                                 </a>
                             </td>
                             <td>
-                                <a href="/cmdb/<?= e($asset['id']) ?>" class="fw-semibold">
+                                <a href="/cmdb/<?= (int) $asset['id'] ?>" class="fw-bold">
                                     <?= e($asset['name']) ?>
                                 </a>
                             </td>
@@ -213,13 +207,13 @@ $deadline = $contract->getCancellationDeadline();
                             <td>
                                 <span class="badge badge-neutral"><?= e($asset['status']) ?></span>
                             </td>
-                            <td><?= e($asset['location'] ?? '—') ?></td>
+                            <td><?= e($asset['location'] ?? '–') ?></td>
                             <td><?= e(\App\Core\View::formatLocal(new DateTimeImmutable((string) $asset['linked_at']), 'd.m.Y H:i')) ?></td>
                             <?php if (\App\Core\Session::hasPermission('contract.edit')): ?>
-                                <td class="text-end">
-                                    <form method="post" action="/contracts/<?= e($contract->id) ?>/unlink-ci" style="display:inline;" data-confirm="Verknüpfung zu diesem CI entfernen?" data-confirm-title="Verknüpfung lösen">
+                                <td class="text-right">
+                                    <form method="post" action="/contracts/<?= (int) $contract->id ?>/unlink-ci" class="inline-form" data-confirm="Verknüpfung zu diesem Inventarobjekt (CI) entfernen?" data-confirm-title="Verknüpfung lösen">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <input type="hidden" name="ci_item_id" value="<?= e($asset['id']) ?>">
+                                        <input type="hidden" name="ci_item_id" value="<?= (int) $asset['id'] ?>">
                                         <button type="submit" class="btn btn-link text-danger btn-xs p-0">Verknüpfung lösen</button>
                                     </form>
                                 </td>
@@ -232,16 +226,12 @@ $deadline = $contract->getCancellationDeadline();
     </div>
 </div>
 
-<!-- Verknüpfte Software-Lizenzen -->
-<div class="card mb-4">
+<div class="card mb-lg">
     <div class="card-header flex-between">
-        <div>
-            <h3 class="h5 mb-0">Zugeordnete Software-Lizenzen (<?= count($linkedLicenses) ?>)</h3>
-            <small class="text-muted">Software-Lizenzpools (SAM), die auf diesem Vertrag basieren.</small>
-        </div>
+        <h3>Zugeordnete Software-Lizenzen (<?= (int) count($linkedLicenses) ?>)</h3>
         <?php if (\App\Core\Session::hasPermission('license.manage')): ?>
             <a href="/licenses/create" class="btn btn-outline btn-sm">
-                + Neuer Lizenzpool
+                <?= svg_icon('plus') ?> Neuer Lizenzpool
             </a>
         <?php endif; ?>
     </div>
@@ -256,34 +246,33 @@ $deadline = $contract->getCancellationDeadline();
                     <th>Zugewiesen</th>
                     <th>Auslastung</th>
                     <th>Status</th>
-                    <th class="text-end">Aktion</th>
+                    <th class="text-right">Aktion</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($linkedLicenses)): ?>
                     <tr>
-                        <td colspan="8" class="text-center text-muted py-3">
-                            Keine Software-Lizenzen diesem Vertrag zugewiesen.
-                        </td>
+                        <td colspan="8" class="empty-cell">Keine Software-Lizenzen diesem Vertrag zugewiesen.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($linkedLicenses as $lic): ?>
+                        <?php $pct = (int) min(100, $lic->getUtilizationPercentage()); ?>
                         <tr>
                             <td>
-                                <a href="/licenses/<?= e($lic->id) ?>" class="fw-bold">
+                                <a href="/licenses/<?= (int) $lic->id ?>" class="fw-bold">
                                     <?= e($lic->name) ?>
                                 </a>
                             </td>
                             <td><?= e($lic->publisher) ?></td>
                             <td><?= e($lic->licenseModel->label()) ?></td>
-                            <td><?= e($lic->totalQuantity) ?></td>
-                            <td><?= e($lic->assignedCount) ?></td>
+                            <td><?= (int) $lic->totalQuantity ?></td>
+                            <td><?= (int) $lic->assignedCount ?></td>
                             <td>
-                                <div class="d-flex align-items-center gap-2">
-                                    <div class="progress flex-grow-1" style="height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; min-width: 60px;">
-                                        <div style="width: <?= min(100, $lic->getUtilizationPercentage()) ?>%; height: 100%; background: <?= $lic->isOverbooked() ? '#ef4444' : '#10b981' ?>;"></div>
+                                <div class="utilization-wrap">
+                                    <div class="utilization-bar">
+                                        <div class="utilization-fill <?= $lic->isOverbooked() ? 'utilization-fill-danger' : '' ?>" style="width: <?= $pct ?>%;"></div>
                                     </div>
-                                    <span class="small font-monospace"><?= $lic->getUtilizationPercentage() ?>%</span>
+                                    <span class="text-mono"><?= (int) $lic->getUtilizationPercentage() ?>%</span>
                                 </div>
                             </td>
                             <td>
@@ -293,8 +282,8 @@ $deadline = $contract->getCancellationDeadline();
                                     <span class="badge badge-success">Konform</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-end">
-                                <a href="/licenses/<?= e($lic->id) ?>" class="btn btn-outline btn-xs">Cockpit</a>
+                            <td class="text-right">
+                                <a href="/licenses/<?= (int) $lic->id ?>" class="btn btn-outline btn-xs">Details</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -304,33 +293,31 @@ $deadline = $contract->getCancellationDeadline();
     </div>
 </div>
 
-<!-- Modal: Asset verknüpfen -->
-<div id="modal-link-asset" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
-    <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="h5 mb-0">Asset mit Vertrag verknüpfen</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-link-asset').style.display='none'"><?= svg_icon('x') ?></button>
+<div id="modal-link-asset" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0">Inventarobjekt (CI) mit Vertrag verknüpfen</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-link-asset" aria-label="Schließen"><?= svg_icon('x') ?></button>
         </div>
-        <form method="post" action="/contracts/<?= e($contract->id) ?>/link-ci" class="form-stack">
+        <form method="post" action="/contracts/<?= (int) $contract->id ?>/link-ci" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group">
-                <label for="ci_item_id">Configuration Item auswählen *</label>
+            <div class="form-group mb-0">
+                <label for="ci_item_id">Inventarobjekt (CI) auswählen *</label>
                 <select id="ci_item_id" name="ci_item_id" class="form-control" required>
-                    <option value="">-- CI auswählen --</option>
+                    <option value="">– Inventarobjekt wählen –</option>
                     <?php foreach ($allCis as $c): ?>
-                        <option value="<?= e($c->id) ?>">
+                        <option value="<?= (int) $c->id ?>">
                             <?= e($c->ciNumber) ?> – <?= e($c->name) ?> (<?= e($c->type->label()) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
-                <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-link-asset').style.display='none'">Abbrechen</button>
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-link-asset">Abbrechen</button>
                 <button type="submit" class="btn btn-primary">Verknüpfen</button>
             </div>
         </form>
     </div>
 </div>
-

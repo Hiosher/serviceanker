@@ -73,4 +73,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('blueprint-designer-form')) {
         import('./modules/procurement_blueprint_designer.js').then((m) => m.initProcurementBlueprintDesigner());
     }
+    if (
+        document.querySelector('[data-cmdb-attr-form], #topology-root, #modal-assign-license, #template-form')
+    ) {
+        import('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
+    }
 });

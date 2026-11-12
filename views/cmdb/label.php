@@ -9,98 +9,50 @@
  * @var string $barcodeVal
  */
 ?>
-<div class="no-print mb-4 flex-between">
-    <div>
-        <a href="/cmdb/<?= e($ci->id) ?>" class="btn btn-outline btn-sm">&larr; Zurück (<?= e($ci->ciNumber) ?>)</a>
-        <h2 class="mt-2">Etikett</h2>
+<div class="no-print mb-lg flex-between">
+    <div class="action-group">
+        <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> Zurück (<?= e($ci->ciNumber) ?>)</a>
+        <h2 class="mt-0 mb-0">Geräte-Etikett</h2>
     </div>
-    <div class="d-flex gap-2 align-items-center">
-        <a href="/cmdb/<?= e($ci->id) ?>/label?format=svg" class="btn btn-outline btn-sm" download="asset-label-<?= e($ci->ciNumber) ?>.svg">
-            Herunterladen (SVG)
+    <div class="action-group">
+        <a href="/cmdb/<?= (int) $ci->id ?>/label?format=svg" class="btn btn-outline btn-sm" download="asset-label-<?= e($ci->ciNumber) ?>.svg">
+            <?= svg_icon('download') ?> Herunterladen (SVG)
         </a>
-        <button onclick="window.print()" class="btn btn-primary">
-            Drucken
+        <button type="button" data-print-page="true" class="btn btn-primary btn-sm">
+            <?= svg_icon('printer') ?> Drucken
         </button>
     </div>
 </div>
 
-<style>
-/* Druckoptimiertes Styling für Etikettendrucker (z.B. Brother, Dymo, Zebra) */
-@media print {
-    body {
-        margin: 0;
-        padding: 0;
-        background: #ffffff !important;
-    }
-    header, nav, footer, .sidebar, .no-print, .alert {
-        display: none !important;
-    }
-    .print-container {
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-    }
-    .label-wrapper {
-        border: none !important;
-        box-shadow: none !important;
-        page-break-inside: avoid;
-    }
-}
-
-.label-preview-card {
-    background: #ffffff;
-    border: 1px solid var(--border-color, #e2e8f0);
-    border-radius: 8px;
-    padding: 2rem;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-.label-wrapper {
-    background: #ffffff;
-    display: inline-block;
-    padding: 0.5rem;
-    border-radius: 6px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-}
-</style>
-
-<div class="label-preview-card mb-4 print-container">
+<div class="label-preview-card mb-lg print-container">
     <div class="label-wrapper">
         <?= $labelSvg ?>
     </div>
 </div>
 
-<div class="card no-print mt-4">
+<div class="card no-print">
     <div class="card-header">
-        <h3>Details</h3>
+        <h3>Etiketten-Details</h3>
     </div>
     <div class="card-body">
-        <div class="row">
-            <div class="col-md-6">
-                <dl class="row mb-0">
-                    <dt class="col-sm-4 text-muted">Nummer:</dt>
-                    <dd class="col-sm-8 font-monospace font-weight-bold"><code><?= e($ci->ciNumber) ?></code></dd>
+        <div class="grid-two-col">
+            <dl class="meta-list">
+                <dt>CI-Nummer:</dt>
+                <dd class="text-mono fw-bold"><code><?= e($ci->ciNumber) ?></code></dd>
 
-                    <dt class="col-sm-4 text-muted">Inventarnummer:</dt>
-                    <dd class="col-sm-8 font-monospace font-weight-bold"><?= e($ci->assetTag ?? '—') ?></dd>
+                <dt>Inventarnummer:</dt>
+                <dd class="text-mono fw-bold"><?= e($ci->assetTag ?? '–') ?></dd>
 
-                    <dt class="col-sm-4 text-muted">Barcode:</dt>
-                    <dd class="col-sm-8 font-monospace"><?= e($barcodeVal) ?></dd>
+                <dt>Barcode:</dt>
+                <dd class="text-mono"><?= e($barcodeVal) ?></dd>
 
-                    <dt class="col-sm-4 text-muted">Adresse (URL):</dt>
-                    <dd class="col-sm-8 text-break">
-                        <a href="<?= e($scanUrl) ?>" target="_blank" class="small"><?= e($scanUrl) ?></a>
-                    </dd>
-                </dl>
-            </div>
-            <div class="col-md-6 d-flex flex-column align-items-center justify-content-center text-center p-3" style="background:#f8fafc; border-radius:6px;">
-                <div style="width:120px;height:120px;" class="mb-2">
+                <dt>Adresse (URL):</dt>
+                <dd>
+                    <a href="<?= e($scanUrl) ?>" target="_blank" rel="noopener noreferrer"><?= e($scanUrl) ?></a>
+                </dd>
+            </dl>
+            <div class="label-qr-box">
+                <div class="label-qr-svg">
                     <?= $qrSvg ?>
                 </div>
                 <small class="text-muted">QR-Code für Mobilgeräte</small>

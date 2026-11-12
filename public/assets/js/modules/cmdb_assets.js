@@ -1,0 +1,468 @@
+/**
+ * Frontend-Modul für Inventar (CMDB), Topologie-Graph, Lizenzverwaltung (SAM)
+ * und Datenaustausch-Vorlagen (Spalten-Zuordnung).
+ */
+
+function parseJsonAttr(el, attrName, fallback) {
+    if (!el) return fallback;
+    const raw = el.getAttribute(attrName);
+    if (!raw) return fallback;
+    try {
+        return JSON.parse(raw);
+    } catch {
+        return fallback;
+    }
+}
+
+export function initCmdbAttributeForms() {
+    const forms = document.querySelectorAll('[data-cmdb-attr-form]');
+    forms.forEach((form) => {
+        const typeTemplates = parseJsonAttr(form, 'data-type-templates', {});
+        const initialAttributes = parseJsonAttr(form, 'data-initial-attributes', {});
+        const idPrefix = form.getAttribute('data-id-prefix') || 'attr_';
+        const isCompact = form.getAttribute('data-compact') === 'true';
+
+        const typeSelect = form.querySelector('[data-cmdb-type-select]');
+        const section = form.querySelector('[data-cmdb-attr-section]');
+        const container = form.querySelector('[data-cmdb-attr-container]');
+        const extraTextarea = form.querySelector('[data-cmdb-extra-textarea]');
+        const extraDetails = form.querySelector('[data-cmdb-extra-details]');
+
+        if (!typeSelect || !container || !section) {
+            return;
+        }
+
+        const controlClass = isCompact ? 'form-control form-control-sm' : 'form-control';
+
+        const renderAttributes = (selectedType, values) => {
+            container.textContent = '';
+            const fields = Array.isArray(typeTemplates[selectedType]) ? typeTemplates[selectedType] : [];
+            section.style.display = fields.length === 0 ? 'none' : 'block';
+
+            const templateKeys = new Set();
+
+            fields.forEach((f) => {
+                templateKeys.add(f.key);
+                const val = values && values[f.key] !== undefined && values[f.key] !== null ? values[f.key] : '';
+                const fieldWrapper = document.createElement('div');
+                fieldWrapper.className = 'form-group';
+
+                const inputId = idPrefix + f.key;
+
+                if (f.type === 'checkbox') {
+                    const groupLabel = document.createElement('label');
+                    groupLabel.textContent = f.label;
+                    fieldWrapper.appendChild(groupLabel);
+
+                    const checkLabel = document.createElement('label');
+                    checkLabel.className = 'radio-inline-label';
+
+                    const input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.id = inputId;
+                    input.name = `attribute_fields[${f.key}]`;
+                    input.value = '1';
+                    input.checked = Boolean(val);
+
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = 'Aktiv / Ja';
+
+                    checkLabel.appendChild(input);
+                    checkLabel.appendChild(textSpan);
+                    fieldWrapper.appendChild(checkLabel);
+                } else {
+                    const label = document.createElement('label');
+                    label.htmlFor = inputId;
+                    label.textContent = f.label;
+                    if (f.required) {
+                        const reqSpan = document.createElement('span');
+                        reqSpan.className = 'text-danger required-star';
+                        reqSpan.setAttribute('aria-hidden', 'true');
+                        reqSpan.textContent = '*';
+                        label.appendChild(reqSpan);
+                    }
+                    fieldWrapper.appendChild(label);
+
+                    if (f.type === 'select') {
+                        const select = document.createElement('select');
+                        select.id = inputId;
+                        select.name = `attribute_fields[${f.key}]`;
+                        select.className = controlClass;
+                        if (f.required) select.required = true;
+
+                        const defaultOpt = document.createElement('option');
+                        defaultOpt.value = '';
+                        defaultOpt.textContent = '– Bitte wählen –';
+                        select.appendChild(defaultOpt);
+
+                        (Array.isArray(f.options) ? f.options : []).forEach((opt) => {
+                            const optElem = document.createElement('option');
+                            optElem.value = String(opt);
+                            optElem.textContent = String(opt);
+                            if (String(val) === String(opt)) {
+                                optElem.selected = true;
+                            }
+                            select.appendChild(optElem);
+                        });
+                        fieldWrapper.appendChild(select);
+                    } else if (f.type === 'textarea') {
+                        const textarea = document.createElement('textarea');
+                        textarea.id = inputId;
+                        textarea.name = `attribute_fields[${f.key}]`;
+                        textarea.className = controlClass;
+                        textarea.rows = 2;
+                        if (f.placeholder) textarea.placeholder = f.placeholder;
+                        if (f.required) textarea.required = true;
+                        textarea.value = String(val);
+                        fieldWrapper.appendChild(textarea);
+                    } else {
+                        const input = document.createElement('input');
+                        input.type = f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text';
+                        input.id = inputId;
+                        input.name = `attribute_fields[${f.key}]`;
+                        input.className = controlClass;
+                        if (f.placeholder) input.placeholder = f.placeholder;
+                        if (f.required) input.required = true;
+                        input.value = String(val);
+                        fieldWrapper.appendChild(input);
+                    }
+                }
+
+                container.appendChild(fieldWrapper);
+            });
+
+            if (extraTextarea && values && typeof values === 'object') {
+                const extra = {};
+                Object.entries(values).forEach(([k, v]) => {
+                    if (!templateKeys.has(k)) {
+                        extra[k] = v;
+                    }
+                });
+
+                if (Object.keys(extra).length > 0) {
+                    extraTextarea.value = JSON.stringify(extra, null, 2);
+                    if (extraDetails) {
+                        extraDetails.open = true;
+                    }
+                } else {
+                    extraTextarea.value = '';
+                }
+            }
+        };
+
+        typeSelect.addEventListener('change', () => {
+            renderAttributes(typeSelect.value, initialAttributes);
+        });
+        renderAttributes(typeSelect.value, initialAttributes);
+    });
+}
+
+export function initCmdbTopology() {
+    const rootEl = document.getElementById('topology-root');
+    if (!rootEl) return;
+
+    const rawNodes = parseJsonAttr(rootEl, 'data-nodes', []);
+    const rawEdges = parseJsonAttr(rootEl, 'data-edges', []);
+
+    const svg = document.getElementById('topology-svg');
+    const viewport = document.getElementById('viewport-g');
+    const nodesLayer = document.getElementById('nodes-layer');
+    const edgesLayer = document.getElementById('edges-layer');
+
+    if (!svg || !viewport || !nodesLayer || !edgesLayer) return;
+
+    let currentScale = 1;
+    let translateX = 0;
+    let translateY = 0;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
+
+    const cx = 450;
+    const cy = 250;
+    const nodePositions = {};
+
+    const rootNode = rawNodes.find((n) => n.is_root) || rawNodes[0];
+    if (rootNode) {
+        nodePositions[rootNode.id] = { x: cx, y: cy };
+    }
+
+    const otherNodes = rawNodes.filter((n) => !n.is_root);
+    const count = otherNodes.length;
+
+    if (count > 0) {
+        const radius = Math.min(220, 120 + count * 15);
+        otherNodes.forEach((node, i) => {
+            const angle = ((2 * Math.PI) / count) * i;
+            nodePositions[node.id] = {
+                x: cx + radius * Math.cos(angle),
+                y: cy + radius * Math.sin(angle),
+            };
+        });
+    }
+
+    const selectNode = (node) => {
+        const content = document.getElementById('inspector-content');
+        const nameEl = document.getElementById('insp-name');
+        const numberEl = document.getElementById('insp-number');
+        const typeEl = document.getElementById('insp-type');
+        const stBadge = document.getElementById('insp-status');
+        const ipEl = document.getElementById('insp-ip');
+        const locEl = document.getElementById('insp-loc');
+        const linkEl = document.getElementById('insp-link');
+        const driftEl = document.getElementById('insp-drift-warning');
+
+        if (content) content.style.display = 'block';
+        if (nameEl) nameEl.textContent = node.name || '';
+        if (numberEl) numberEl.textContent = node.ci_number || '';
+        if (typeEl) typeEl.textContent = node.type || '';
+        if (stBadge) {
+            stBadge.textContent = node.status || '';
+            stBadge.className = 'badge ' + (node.status === 'operational' ? 'badge-success' : 'badge-warning');
+        }
+        if (ipEl) ipEl.textContent = node.ip_address || '–';
+        if (locEl) locEl.textContent = node.location || '–';
+        if (linkEl) linkEl.href = '/cmdb/' + encodeURIComponent(String(node.id));
+        if (driftEl) driftEl.style.display = node.has_drift ? 'block' : 'none';
+    };
+
+    rawEdges.forEach((edge) => {
+        const p1 = nodePositions[edge.source_id];
+        const p2 = nodePositions[edge.target_id];
+        if (!p1 || !p2) return;
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', String(p1.x));
+        line.setAttribute('y1', String(p1.y));
+        line.setAttribute('x2', String(p2.x));
+        line.setAttribute('y2', String(p2.y));
+        line.setAttribute('stroke', 'var(--border-input)');
+        line.setAttribute('stroke-width', '2');
+        line.setAttribute('marker-end', 'url(#arrow)');
+        edgesLayer.appendChild(line);
+
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2;
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', String(midX));
+        text.setAttribute('y', String(midY - 4));
+        text.setAttribute('font-size', '10');
+        text.setAttribute('fill', 'var(--text-muted)');
+        text.setAttribute('text-anchor', 'middle');
+        text.textContent = edge.relationship_type || '';
+        edgesLayer.appendChild(text);
+    });
+
+    rawNodes.forEach((node) => {
+        const pos = nodePositions[node.id] || { x: cx, y: cy };
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', `translate(${pos.x}, ${pos.y})`);
+        g.style.cursor = 'pointer';
+
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('r', node.is_root ? '26' : '20');
+
+        let fill = 'var(--primary)';
+        if (node.has_drift) fill = 'var(--warning)';
+        if (node.status === 'degraded' || node.status === 'maintenance') fill = 'var(--warning)';
+        if (node.status === 'decommissioned') fill = 'var(--text-muted)';
+        if (node.is_root) fill = 'var(--success)';
+
+        circle.setAttribute('fill', fill);
+        circle.setAttribute('stroke', 'var(--bg-surface)');
+        circle.setAttribute('stroke-width', '3');
+        g.appendChild(circle);
+
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.setAttribute('y', node.is_root ? '38' : '32');
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('font-size', '11');
+        label.setAttribute('font-weight', node.is_root ? 'bold' : 'normal');
+        label.setAttribute('fill', 'var(--text-main)');
+        const nodeName = String(node.name || '');
+        label.textContent = nodeName.length > 18 ? nodeName.substring(0, 16) + '...' : nodeName;
+        g.appendChild(label);
+
+        g.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectNode(node);
+        });
+
+        nodesLayer.appendChild(g);
+    });
+
+    const updateTransform = () => {
+        viewport.setAttribute('transform', `translate(${translateX}, ${translateY}) scale(${currentScale})`);
+    };
+
+    svg.addEventListener('mousedown', (e) => {
+        isPanning = true;
+        startX = e.clientX - translateX;
+        startY = e.clientY - translateY;
+        svg.classList.add('is-panning');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        translateX = e.clientX - startX;
+        translateY = e.clientY - startY;
+        updateTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+        isPanning = false;
+        svg.classList.remove('is-panning');
+    });
+
+    document.querySelectorAll('[data-topology-zoom]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const action = btn.getAttribute('data-topology-zoom');
+            if (action === 'in') {
+                currentScale = Math.min(2.5, currentScale + 0.2);
+            } else if (action === 'out') {
+                currentScale = Math.max(0.4, currentScale - 0.2);
+            } else if (action === 'reset') {
+                currentScale = 1;
+                translateX = 0;
+                translateY = 0;
+            }
+            updateTransform();
+        });
+    });
+
+    if (rootNode) {
+        selectNode(rootNode);
+    }
+}
+
+export function initLicenseAssignmentModal() {
+    const modal = document.getElementById('modal-assign-license');
+    if (!modal) return;
+
+    const userGroup = document.getElementById('group-user');
+    const ciGroup = document.getElementById('group-ci');
+    const userSelect = document.getElementById('assign_user_id');
+    const ciSelect = document.getElementById('assign_ci_item_id');
+
+    modal.querySelectorAll('input[name="target_type"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (radio.value === 'user' && radio.checked) {
+                if (userGroup) userGroup.style.display = 'block';
+                if (ciGroup) ciGroup.style.display = 'none';
+                if (ciSelect) ciSelect.value = '';
+            } else if (radio.value === 'ci' && radio.checked) {
+                if (userGroup) userGroup.style.display = 'none';
+                if (ciGroup) ciGroup.style.display = 'block';
+                if (userSelect) userSelect.value = '';
+            }
+        });
+    });
+}
+
+export function initDataTemplateMapping() {
+    const form = document.getElementById('template-form');
+    if (!form) return;
+
+    const domainSelect = form.querySelector('select[data-create-domain-url]');
+    if (domainSelect) {
+        domainSelect.addEventListener('change', () => {
+            const baseUrl = domainSelect.getAttribute('data-create-domain-url') || '';
+            if (baseUrl) {
+                window.location.href = baseUrl + encodeURIComponent(domainSelect.value);
+            }
+        });
+    }
+
+    const table = document.getElementById('mapping-table');
+    const tbody = document.getElementById('mapping-tbody');
+    const addBtn = document.getElementById('btn-add-mapping');
+    if (!table || !tbody || !addBtn) return;
+
+    const fieldOptions = parseJsonAttr(table, 'data-field-options', []);
+    let rowIndex = Number(table.getAttribute('data-next-index') || tbody.querySelectorAll('tr').length);
+
+    addBtn.addEventListener('click', () => {
+        const idx = rowIndex++;
+        const tr = document.createElement('tr');
+        tr.className = 'mapping-row';
+
+        const tdSource = document.createElement('td');
+        const sourceInput = document.createElement('input');
+        sourceInput.type = 'text';
+        sourceInput.name = `mappings[${idx}][source_column]`;
+        sourceInput.className = 'form-control form-control-sm';
+        sourceInput.required = true;
+        sourceInput.placeholder = 'Spaltenname in Datei';
+        tdSource.appendChild(sourceInput);
+
+        const tdTarget = document.createElement('td');
+        const targetSelect = document.createElement('select');
+        targetSelect.name = `mappings[${idx}][target_field]`;
+        targetSelect.className = 'form-control form-control-sm';
+        targetSelect.required = true;
+        fieldOptions.forEach((opt) => {
+            const optionEl = document.createElement('option');
+            optionEl.value = String(opt.key);
+            optionEl.textContent = `${opt.label} (${opt.key})${opt.required ? ' *' : ''}`;
+            targetSelect.appendChild(optionEl);
+        });
+        tdTarget.appendChild(targetSelect);
+
+        const tdDefault = document.createElement('td');
+        const defaultInput = document.createElement('input');
+        defaultInput.type = 'text';
+        defaultInput.name = `mappings[${idx}][default_value]`;
+        defaultInput.className = 'form-control form-control-sm';
+        defaultInput.placeholder = 'Optional';
+        tdDefault.appendChild(defaultInput);
+
+        const tdReq = document.createElement('td');
+        tdReq.className = 'text-center';
+        const reqCheck = document.createElement('input');
+        reqCheck.type = 'checkbox';
+        reqCheck.name = `mappings[${idx}][is_required]`;
+        reqCheck.value = '1';
+        tdReq.appendChild(reqCheck);
+
+        const tdRemove = document.createElement('td');
+        tdRemove.className = 'text-right';
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-sm btn-ghost text-danger btn-remove-mapping';
+        removeBtn.title = 'Entfernen';
+
+        const existingIcon = tbody.querySelector('.btn-remove-mapping svg');
+        if (existingIcon) {
+            removeBtn.appendChild(existingIcon.cloneNode(true));
+        } else {
+            removeBtn.textContent = '×';
+        }
+        tdRemove.appendChild(removeBtn);
+
+        tr.appendChild(tdSource);
+        tr.appendChild(tdTarget);
+        tr.appendChild(tdDefault);
+        tr.appendChild(tdReq);
+        tr.appendChild(tdRemove);
+        tbody.appendChild(tr);
+    });
+
+    tbody.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('.btn-remove-mapping');
+        if (!removeBtn) return;
+
+        const tr = removeBtn.closest('tr');
+        if (tbody.querySelectorAll('tr').length > 1) {
+            if (tr) tr.remove();
+        } else {
+            window.ServiceAnker?.toast?.warning('Mindestens eine Zuordnungszeile muss bestehen bleiben.');
+        }
+    });
+}
+
+export function initCmdbAndAssets() {
+    initCmdbAttributeForms();
+    initCmdbTopology();
+    initLicenseAssignmentModal();
+    initDataTemplateMapping();
+}
