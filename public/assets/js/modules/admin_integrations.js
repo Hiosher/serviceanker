@@ -1,0 +1,646 @@
+/**
+ * ServiceAnker – Admin-Integrationen (Teilpaket 6D)
+ * Steuert Interaktionen für CMDB-Typ-Vorlagen, KI/LLM-Konfiguration & Diagnose sowie Webhooks.
+ */
+import { initRequiredLabels } from './forms.js';
+import { confirm, toast } from './modal.js';
+
+function getCsrfToken() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') || '' : '';
+}
+
+function extractErrorMessage(payload, fallback) {
+    if (!payload) {
+        return fallback;
+    }
+    if (typeof payload.error === 'string' && payload.error !== '') {
+        return payload.error;
+    }
+    if (payload.error && typeof payload.error.message === 'string' && payload.error.message !== '') {
+        return payload.error.message;
+    }
+    if (payload.data && typeof payload.data.error === 'string' && payload.data.error !== '') {
+        return payload.data.error;
+    }
+    if (payload.data && typeof payload.data.message === 'string' && payload.data.message !== '') {
+        return payload.data.message;
+    }
+    return fallback;
+}
+
+/**
+ * 1. CMDB Typ-Vorlagen-Designer (views/admin/cmdb_templates/form.php)
+ */
+function initCmdbTypeTemplateBuilder() {
+    const form = document.getElementById('cmdb-type-template-form');
+    if (!form) {
+        return;
+    }
+
+    const root = document.getElementById('cmdb-type-template-root') || form;
+    const schemaInput = document.getElementById('form_schema_json');
+    const container = document.getElementById('fields-container');
+    const itemTemplate = document.getElementById('field-item-template');
+    const emptyNotice = document.getElementById('no-fields-notice');
+    const typeSelect = document.getElementById('ci_type_select');
+
+    if (typeSelect) {
+        typeSelect.addEventListener('change', () => {
+            const baseUrl = typeSelect.getAttribute('data-template-type-redirect');
+            if (baseUrl) {
+                window.location.href = baseUrl + encodeURIComponent(typeSelect.value);
+            }
+        });
+    }
+
+    if (!schemaInput || !container || !itemTemplate) {
+        return;
+    }
+
+    let fields = [];
+    try {
+        fields = JSON.parse(schemaInput.value || '[]') || [];
+    } catch {
+        fields = [];
+    }
+
+    function saveCurrentDomToFields() {
+        const itemEls = container.querySelectorAll('.adm-cmdb-field-item');
+        const collected = [];
+
+        itemEls.forEach((itemEl) => {
+            const keyEl = itemEl.querySelector('.field-key');
+            const labelEl = itemEl.querySelector('.field-label');
+            const typeEl = itemEl.querySelector('.field-type');
+            const placeholderEl = itemEl.querySelector('.field-placeholder');
+            const requiredEl = itemEl.querySelector('.field-required');
+            const optionsEl = itemEl.querySelector('.field-options');
+
+            const key = keyEl ? keyEl.value.trim() : '';
+            const label = labelEl ? labelEl.value.trim() : '';
+            const type = typeEl ? typeEl.value : 'text';
+            const placeholder = placeholderEl ? placeholderEl.value.trim() : '';
+            const required = Boolean(requiredEl && requiredEl.checked);
+            const optionsStr = optionsEl ? optionsEl.value : '';
+
+            let options = [];
+            if (type === 'select' && optionsStr) {
+                options = optionsStr
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter((s) => s.length > 0);
+            }
+
+            collected.push({
+                name: key,
+                key,
+                label,
+                type,
+                required,
+                placeholder: placeholder || null,
+                options,
+            });
+        });
+
+        fields = collected;
+    }
+
+    function renderFields() {
+        container.textContent = '';
+
+        if (emptyNotice) {
+            emptyNotice.classList.toggle('d-none', fields.length > 0);
+        }
+
+        if (fields.length === 0) {
+            return;
+        }
+
+        fields.forEach((field, index) => {
+            const clone = itemTemplate.content.cloneNode(true);
+            const itemEl = clone.querySelector('.adm-cmdb-field-item');
+            if (!itemEl) {
+                return;
+            }
+
+            const badge = itemEl.querySelector('.field-index-badge');
+            if (badge) {
+                badge.textContent = `Feld #${index + 1}`;
+            }
+
+            const keyEl = itemEl.querySelector('.field-key');
+            if (keyEl) {
+                keyEl.value = field.key || field.name || '';
+            }
+
+            const labelEl = itemEl.querySelector('.field-label');
+            if (labelEl) {
+                labelEl.value = field.label || '';
+            }
+
+            const typeEl = itemEl.querySelector('.field-type');
+            if (typeEl) {
+                typeEl.value = field.type || 'text';
+            }
+
+            const placeholderEl = itemEl.querySelector('.field-placeholder');
+            if (placeholderEl) {
+                placeholderEl.value = field.placeholder || '';
+            }
+
+            const requiredEl = itemEl.querySelector('.field-required');
+            if (requiredEl) {
+                requiredEl.checked = Boolean(field.required);
+            }
+
+            const optionsGroup = itemEl.querySelector('.field-options-group');
+            const optionsInput = itemEl.querySelector('.field-options');
+            const isSelect = field.type === 'select';
+
+            if (optionsGroup) {
+                optionsGroup.classList.toggle('d-none', !isSelect);
+            }
+            if (optionsInput && isSelect) {
+                optionsInput.value = Array.isArray(field.options)
+                    ? field.options.join(', ')
+                    : field.options || '';
+            }
+
+            container.appendChild(itemEl);
+        });
+
+        initRequiredLabels();
+    }
+
+    root.addEventListener('click', (event) => {
+        const addBtn = event.target.closest('[data-add-field-item]');
+        if (addBtn) {
+            event.preventDefault();
+            saveCurrentDomToFields();
+            const nextNum = fields.length + 1;
+            fields.push({
+                key: `feld_${nextNum}`,
+                label: `Neues Feld ${nextNum}`,
+                type: 'text',
+                required: false,
+                placeholder: '',
+                options: [],
+            });
+            renderFields();
+            const itemEls = container.querySelectorAll('.adm-cmdb-field-item');
+            if (itemEls.length > 0) {
+                const lastLabel = itemEls[itemEls.length - 1].querySelector('.field-label');
+                if (lastLabel) {
+                    lastLabel.focus();
+                    lastLabel.select();
+                }
+            }
+            return;
+        }
+
+        const removeBtn = event.target.closest('[data-field-remove]');
+        if (removeBtn) {
+            event.preventDefault();
+            saveCurrentDomToFields();
+            const itemEl = removeBtn.closest('.adm-cmdb-field-item');
+            const idx = Array.from(container.children).indexOf(itemEl);
+            if (idx > -1) {
+                fields.splice(idx, 1);
+                renderFields();
+            }
+            return;
+        }
+
+        const moveBtn = event.target.closest('[data-field-move]');
+        if (moveBtn) {
+            event.preventDefault();
+            const direction = Number.parseInt(moveBtn.getAttribute('data-field-move') || '0', 10);
+            if (!direction) {
+                return;
+            }
+            saveCurrentDomToFields();
+            const itemEl = moveBtn.closest('.adm-cmdb-field-item');
+            const idx = Array.from(container.children).indexOf(itemEl);
+            const targetIdx = idx + direction;
+            if (idx > -1 && targetIdx >= 0 && targetIdx < fields.length) {
+                const [moved] = fields.splice(idx, 1);
+                fields.splice(targetIdx, 0, moved);
+                renderFields();
+            }
+        }
+    });
+
+    container.addEventListener('change', (event) => {
+        const selectEl = event.target.closest('.field-type');
+        if (!selectEl) {
+            return;
+        }
+        const itemEl = selectEl.closest('.adm-cmdb-field-item');
+        const optionsGroup = itemEl ? itemEl.querySelector('.field-options-group') : null;
+        if (optionsGroup) {
+            optionsGroup.classList.toggle('d-none', selectEl.value !== 'select');
+        }
+    });
+
+    form.addEventListener('submit', (event) => {
+        saveCurrentDomToFields();
+
+        for (let i = 0; i < fields.length; i += 1) {
+            if (!fields[i].key) {
+                toast.error(`Feld #${i + 1}: Bitte gib einen technischen Schlüssel (Key) an.`);
+                event.preventDefault();
+                return;
+            }
+            if (!fields[i].label) {
+                toast.error(`Feld #${i + 1}: Bitte gib einen Anzeigenamen (Label) an.`);
+                event.preventDefault();
+                return;
+            }
+            if (fields[i].type === 'select' && (!fields[i].options || fields[i].options.length === 0)) {
+                toast.error(`Feld #${i + 1} (${fields[i].label}): Bitte gib mindestens eine Auswahloption an.`);
+                event.preventDefault();
+                return;
+            }
+        }
+
+        schemaInput.value = JSON.stringify(fields);
+    });
+}
+
+/**
+ * 2. KI / LLM-Administration & Diagnose (views/admin/llm/index.php)
+ */
+function initLlmAdmin() {
+    const root = document.getElementById('llm-admin-root');
+    if (!root) {
+        return;
+    }
+
+    function setMessageTone(el, tone) {
+        if (!el) {
+            return;
+        }
+        el.classList.remove('text-muted', 'text-success', 'text-danger');
+        if (tone === 'success') {
+            el.classList.add('text-success');
+        } else if (tone === 'danger') {
+            el.classList.add('text-danger');
+        } else if (tone === 'muted') {
+            el.classList.add('text-muted');
+        }
+    }
+
+    function renderStatusBadge(containerEl, variant, label) {
+        if (!containerEl) {
+            return;
+        }
+        containerEl.textContent = '';
+        const span = document.createElement('span');
+        span.className = `badge badge-${variant}`;
+        span.textContent = label;
+        containerEl.appendChild(span);
+    }
+
+    root.addEventListener('input', (event) => {
+        const rangeEl = event.target.closest('input[data-range-output]');
+        if (!rangeEl) {
+            return;
+        }
+        const outId = rangeEl.getAttribute('data-range-output');
+        const outEl = outId ? document.getElementById(outId) : null;
+        if (outEl) {
+            const parsed = Number.parseFloat(rangeEl.value);
+            if (!Number.isNaN(parsed)) {
+                outEl.textContent = parsed.toFixed(2);
+            }
+        }
+    });
+
+    root.addEventListener('click', async (event) => {
+        const modelBtn = event.target.closest('[data-select-model]');
+        if (modelBtn) {
+            event.preventDefault();
+            const modelName = modelBtn.getAttribute('data-select-model') || '';
+            const modelInput = document.getElementById('model_name');
+            if (modelInput && modelName) {
+                modelInput.value = modelName;
+                modelInput.focus();
+                toast.info(`Modell „${modelName}“ übernommen.`);
+            }
+            return;
+        }
+
+        const varBtn = event.target.closest('[data-insert-var]');
+        if (varBtn) {
+            event.preventDefault();
+            const variableName = varBtn.getAttribute('data-insert-var') || '';
+            const targetId = varBtn.getAttribute('data-target-textarea') || '';
+            const textarea = targetId ? document.getElementById(targetId) : null;
+            if (textarea && variableName) {
+                const startPos = textarea.selectionStart ?? textarea.value.length;
+                const endPos = textarea.selectionEnd ?? textarea.value.length;
+                const val = textarea.value;
+                textarea.value = val.slice(0, startPos) + variableName + val.slice(endPos);
+                textarea.focus();
+                const cursor = startPos + variableName.length;
+                textarea.selectionStart = cursor;
+                textarea.selectionEnd = cursor;
+            }
+            return;
+        }
+
+        const toggleRunnerBtn = event.target.closest('[data-toggle-test-runner]');
+        if (toggleRunnerBtn) {
+            event.preventDefault();
+            const runnerId = toggleRunnerBtn.getAttribute('data-toggle-test-runner') || '';
+            const runnerBox = runnerId ? document.getElementById(runnerId) : null;
+            if (runnerBox) {
+                runnerBox.classList.toggle('d-none');
+            }
+            return;
+        }
+
+        const resetBtn = event.target.closest('[data-reset-task]');
+        if (resetBtn) {
+            event.preventDefault();
+            const taskKey = resetBtn.getAttribute('data-reset-task') || '';
+            const resetForm = taskKey ? document.getElementById(`form-reset-${taskKey}`) : null;
+            if (!resetForm) {
+                return;
+            }
+            const confirmed = await confirm(
+                'Möchtest du den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?',
+                {
+                    title: 'System-Prompt zurücksetzen',
+                    confirmText: 'Zurücksetzen',
+                    type: 'warning',
+                }
+            );
+            if (confirmed) {
+                resetForm.submit();
+            }
+            return;
+        }
+
+        const runTestBtn = event.target.closest('[data-run-task-test]');
+        if (runTestBtn) {
+            event.preventDefault();
+            const taskKey = runTestBtn.getAttribute('data-run-task-test') || '';
+            const sampleInput = document.getElementById(`sample_input_${taskKey}`);
+            const outputBox = document.getElementById(`test-output-${taskKey}`);
+            if (!taskKey || !sampleInput || !outputBox) {
+                return;
+            }
+
+            const originalNodes = Array.from(runTestBtn.childNodes).map((n) => n.cloneNode(true));
+            runTestBtn.disabled = true;
+            runTestBtn.textContent = 'Testlauf wird ausgeführt...';
+
+            outputBox.classList.remove('d-none');
+            setMessageTone(outputBox, 'muted');
+            outputBox.textContent = 'Sende Anfrage an Modell...';
+
+            try {
+                const csrfToken = getCsrfToken();
+                const res = await fetch('/api/admin/llm/test-task', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+                    },
+                    body: JSON.stringify({
+                        _csrf_token: csrfToken,
+                        task_key: taskKey,
+                        sample_input: sampleInput.value,
+                    }),
+                });
+
+                const payload = await res.json();
+                if (res.ok && payload.success && payload.data && payload.data.success !== false) {
+                    setMessageTone(outputBox, 'normal');
+                    let outText = `Modell: ${payload.data.model_used} (Dauer: ${payload.data.duration_ms} ms)\n\n`;
+                    if (payload.data.structured_data) {
+                        outText += JSON.stringify(payload.data.structured_data, null, 2);
+                    } else {
+                        outText += payload.data.text_result || '(Keine Textausgabe)';
+                    }
+                    outputBox.textContent = outText;
+                } else {
+                    setMessageTone(outputBox, 'danger');
+                    outputBox.textContent = `Fehler: ${extractErrorMessage(payload, 'Unbekannter Fehler')}`;
+                }
+            } catch (err) {
+                setMessageTone(outputBox, 'danger');
+                outputBox.textContent = `Netzwerkfehler: ${err.message}`;
+            } finally {
+                runTestBtn.disabled = false;
+                runTestBtn.textContent = '';
+                originalNodes.forEach((n) => runTestBtn.appendChild(n));
+            }
+        }
+    });
+
+    const btnTest = document.getElementById('btn-test-connection');
+    const btnTestLabel = document.getElementById('btn-test-label');
+    const spinner = document.getElementById('btn-test-spinner');
+    const badgeContainer = document.getElementById('test-status-badge');
+    const messageBox = document.getElementById('test-message-box');
+    const timestampBox = document.getElementById('test-timestamp');
+
+    if (btnTest) {
+        btnTest.addEventListener('click', async () => {
+            btnTest.disabled = true;
+            if (spinner) {
+                spinner.classList.remove('d-none');
+            }
+            if (btnTestLabel) {
+                btnTestLabel.textContent = 'Verbindung wird geprüft...';
+            }
+            if (messageBox) {
+                setMessageTone(messageBox, 'muted');
+                messageBox.textContent = 'Prüfe Verbindung zu Ollama und Modellverfügbarkeit...';
+            }
+
+            try {
+                const csrfToken = getCsrfToken();
+                const res = await fetch('/api/admin/llm/test-connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+                    },
+                    body: JSON.stringify({ _csrf_token: csrfToken }),
+                });
+
+                const payload = await res.json();
+                const now = new Date().toLocaleTimeString('de-DE');
+
+                if (res.ok && payload.success && payload.data) {
+                    renderStatusBadge(badgeContainer, 'success', 'Erfolgreich erreichbar');
+                    if (messageBox) {
+                        setMessageTone(messageBox, 'success');
+                        messageBox.textContent = payload.data.message || 'Verbindung erfolgreich hergestellt.';
+                    }
+                    if (timestampBox) {
+                        timestampBox.textContent = `Zuletzt geprüft: ${now}`;
+                    }
+                } else {
+                    const errStatus =
+                        payload?.error?.details?.status ||
+                        payload?.data?.status ||
+                        'connection_failed';
+
+                    if (errStatus === 'model_not_found') {
+                        renderStatusBadge(badgeContainer, 'warning', 'Modell nicht gefunden');
+                    } else {
+                        renderStatusBadge(badgeContainer, 'danger', 'Verbindung fehlgeschlagen');
+                    }
+                    if (messageBox) {
+                        setMessageTone(messageBox, 'danger');
+                        messageBox.textContent = extractErrorMessage(payload, 'Fehler beim Verbindungsaufbau.');
+                    }
+                    if (timestampBox) {
+                        timestampBox.textContent = `Zuletzt geprüft: ${now}`;
+                    }
+                }
+            } catch (err) {
+                renderStatusBadge(badgeContainer, 'danger', 'Netzwerkfehler');
+                if (messageBox) {
+                    setMessageTone(messageBox, 'danger');
+                    messageBox.textContent = `Netzwerkfehler beim Aufruf der Test-API: ${err.message}`;
+                }
+            } finally {
+                btnTest.disabled = false;
+                if (spinner) {
+                    spinner.classList.add('d-none');
+                }
+                if (btnTestLabel) {
+                    btnTestLabel.textContent = 'Verbindung testen';
+                }
+            }
+        });
+    }
+
+    const btnFetchModels = document.getElementById('btn-fetch-models');
+    const btnFetchLabel = document.getElementById('btn-fetch-models-label');
+    const badgesContainer = document.getElementById('models-badges-container');
+    const datalist = document.getElementById('models-datalist');
+
+    if (btnFetchModels) {
+        btnFetchModels.addEventListener('click', async () => {
+            btnFetchModels.disabled = true;
+            if (btnFetchLabel) {
+                btnFetchLabel.textContent = 'Modelle werden geladen...';
+            }
+
+            try {
+                const res = await fetch('/api/admin/llm/models', {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const payload = await res.json();
+                if (res.ok && payload.success && payload.data && Array.isArray(payload.data.models)) {
+                    if (badgesContainer) {
+                        badgesContainer.textContent = '';
+                    }
+                    if (datalist) {
+                        datalist.textContent = '';
+                    }
+
+                    const models = payload.data.models;
+                    if (models.length === 0) {
+                        if (badgesContainer) {
+                            const emptySpan = document.createElement('span');
+                            emptySpan.className = 'text-muted adm-int-subtext';
+                            emptySpan.textContent = 'Keine installierten Modelle gefunden.';
+                            badgesContainer.appendChild(emptySpan);
+                        }
+                    } else {
+                        models.forEach((m) => {
+                            if (badgesContainer) {
+                                const chip = document.createElement('button');
+                                chip.type = 'button';
+                                chip.className = 'badge badge-neutral adm-llm-model-chip';
+                                chip.setAttribute('data-select-model', m.name);
+                                chip.title = 'Als Standard-Modell übernehmen';
+                                chip.textContent = m.name + (m.size ? ` (${m.size})` : '');
+                                badgesContainer.appendChild(chip);
+                            }
+
+                            if (datalist) {
+                                const opt = document.createElement('option');
+                                opt.value = m.name;
+                                if (m.size) {
+                                    opt.textContent = m.size;
+                                }
+                                datalist.appendChild(opt);
+                            }
+                        });
+                    }
+                } else {
+                    toast.error(extractErrorMessage(payload, 'Modelle konnten nicht abgerufen werden.'));
+                }
+            } catch (err) {
+                toast.error(`Fehler beim Abruf der Modelle: ${err.message}`);
+            } finally {
+                btnFetchModels.disabled = false;
+                if (btnFetchLabel) {
+                    btnFetchLabel.textContent = 'Modelle abrufen';
+                }
+            }
+        });
+    }
+}
+
+/**
+ * 3. Webhooks & Monitoring Tabs (views/admin/webhooks.php)
+ */
+function initWebhooksAdmin() {
+    const root = document.getElementById('webhooks-admin-root');
+    if (!root) {
+        return;
+    }
+
+    const tabButtons = root.querySelectorAll('[data-wh-tab]');
+    const tabPanes = root.querySelectorAll('.adm-wh-tab-pane');
+
+    function activateTab(tabId) {
+        const targetPane = root.querySelector(`[id="${tabId}"]`);
+        if (!targetPane) {
+            return;
+        }
+
+        tabButtons.forEach((btn) => {
+            const isActive = btn.getAttribute('data-wh-tab') === tabId;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+
+        tabPanes.forEach((pane) => {
+            pane.classList.toggle('d-none', pane.id !== tabId);
+        });
+    }
+
+    tabButtons.forEach((btn) => {
+        btn.addEventListener('click', (event) => {
+            event.preventDefault();
+            const tabId = btn.getAttribute('data-wh-tab');
+            if (tabId) {
+                activateTab(tabId);
+            }
+        });
+    });
+
+    if (window.location.hash && window.location.hash.length > 1) {
+        const hashId = window.location.hash.slice(1);
+        activateTab(hashId);
+    }
+}
+
+export function initAdminIntegrations() {
+    initCmdbTypeTemplateBuilder();
+    initLlmAdmin();
+    initWebhooksAdmin();
+}

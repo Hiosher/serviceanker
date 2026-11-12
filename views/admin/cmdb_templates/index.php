@@ -1,32 +1,35 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var string|null $pageTitle
  * @var array<string, \App\Models\CmdbTypeTemplate> $templates
  * @var list<\App\Enums\CiType> $ciTypes
  */
 ?>
-<div class="mb-4 flex-between">
-    <div>
-        <h2>CMDB Attribut-Vorlagen</h2>
-        <p class="text-muted mb-0">Definiere typ-spezifische Zusatzfelder für Configuration Items. Diese erscheinen beim Anlegen, Bearbeiten und in der Detailansicht als strukturierte Formularfelder.</p>
-    </div>
-    <div class="d-flex align-items-center gap-2">
-        <a href="/cmdb" class="btn btn-outline btn-sm">&larr; Zurück zum Inventar</a>
-        <a href="/admin/cmdb/templates/create" class="btn btn-primary btn-sm">+ Neue Vorlage erstellen</a>
+<div class="adm-int-toolbar">
+    <h2>Typ-Vorlagen – Inventar (CMDB)</h2>
+    <div class="action-group">
+        <a href="/cmdb" class="btn btn-outline btn-sm">
+            <?= svg_icon('arrow-left') ?> Zurück zum Inventar
+        </a>
+        <a href="/admin/cmdb/templates/create" class="btn btn-primary btn-sm">
+            <?= svg_icon('plus') ?> Neue Vorlage
+        </a>
     </div>
 </div>
 
-<div class="card">
+<div class="card p-0">
     <div class="table-responsive">
         <table class="table table-hover mb-0">
             <thead>
                 <tr>
                     <th>Gerätetyp</th>
-                    <th>Enum-Schlüssel</th>
+                    <th>Technischer Schlüssel</th>
                     <th>Definierte Felder</th>
                     <th>Feld-Vorschau</th>
                     <th>Letzte Änderung</th>
-                    <th class="text-end">Aktion</th>
+                    <th class="text-right">Aktion</th>
                 </tr>
             </thead>
             <tbody>
@@ -37,48 +40,48 @@
                     ?>
                     <tr>
                         <td>
-                            <div class="d-flex align-items-center gap-2">
-                                <span><?= $type->icon() ?></span>
+                            <div class="adm-cmdb-type-cell">
+                                <?= $type->icon() ?>
                                 <strong><?= e($type->label()) ?></strong>
                             </div>
                         </td>
                         <td>
-                            <code class="font-monospace"><?= e($type->value) ?></code>
+                            <code class="adm-int-code-chip text-mono"><?= e($type->value) ?></code>
                         </td>
                         <td>
                             <?php if (count($fields) > 0): ?>
-                                <span class="badge badge-primary"><?= count($fields) ?> Feld(er)</span>
+                                <span class="badge badge-primary"><?= (int) count($fields) ?> Feld(er)</span>
                             <?php else: ?>
                                 <span class="badge badge-neutral">Keine Vorlage</span>
                             <?php endif; ?>
                         </td>
                         <td>
                             <?php if (!empty($fields)): ?>
-                                <div style="display:flex; flex-wrap:wrap; gap:0.25rem;">
+                                <div class="adm-int-badge-wrap">
                                     <?php foreach (array_slice($fields, 0, 4) as $f): ?>
-                                        <span class="badge" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; font-size:0.75rem;">
+                                        <span class="badge badge-neutral">
                                             <?= e($f->label) ?><?= $f->required ? ' *' : '' ?>
                                         </span>
                                     <?php endforeach; ?>
                                     <?php if (count($fields) > 4): ?>
-                                        <span class="badge" style="background:#e2e8f0; color:#475569; font-size:0.75rem;">+<?= count($fields) - 4 ?> weitere</span>
+                                        <span class="badge badge-info">+<?= (int) (count($fields) - 4) ?> weitere</span>
                                     <?php endif; ?>
                                 </div>
                             <?php else: ?>
-                                <span class="text-muted small">Standard (nur Freitext-JSON)</span>
+                                <span class="text-muted">Standard (nur Freitext-JSON)</span>
                             <?php endif; ?>
                         </td>
-                        <td>
-                            <?= $template?->updatedAt ? e(\App\Core\View::formatLocal($template->updatedAt, 'd.m.Y H:i')) : '—' ?>
+                        <td class="text-mono">
+                            <?= $template?->updatedAt ? e(\App\Core\View::formatLocal($template->updatedAt, 'd.m.Y H:i')) : '–' ?>
                         </td>
-                        <td class="text-end">
+                        <td class="text-right">
                             <?php if (count($fields) > 0): ?>
                                 <a href="/admin/cmdb/templates/<?= e($type->value) ?>" class="btn btn-outline btn-sm">
                                     <?= svg_icon('edit') ?> Vorlage bearbeiten
                                 </a>
                             <?php else: ?>
-                                <a href="/admin/cmdb/templates/create?type=<?= e($type->value) ?>" class="btn btn-primary btn-sm">
-                                    + Vorlage erstellen
+                                <a href="/admin/cmdb/templates/create?type=<?= e($type->value) ?>" class="btn btn-secondary btn-sm">
+                                    <?= svg_icon('plus') ?> Vorlage erstellen
                                 </a>
                             <?php endif; ?>
                         </td>

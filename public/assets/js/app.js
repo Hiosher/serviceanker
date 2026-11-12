@@ -74,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
         import('./modules/procurement_blueprint_designer.js').then((m) => m.initProcurementBlueprintDesigner());
     }
     if (
-        document.querySelector('[data-cmdb-attr-form], #topology-root, #modal-assign-license, #template-form')
+        document.querySelector('[data-cmdb-attr-form], #topology-root, #modal-assign-license, #template-form:not([data-admin-template-form])')
     ) {
         import('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
     }
@@ -84,5 +84,30 @@ document.addEventListener('DOMContentLoaded', () => {
         )
     ) {
         import('./modules/irm.js').then((m) => m.initIrm());
+    }
+    if (document.querySelector('[data-admin-users-rbac]')) {
+        import('./modules/admin_users_rbac.js').then((m) => m.initAdminUsersRbac());
+    }
+    if (document.querySelector('[data-admin-service-routing]')) {
+        import('./modules/admin_service_routing.js').then((m) => m.initAdminServiceRouting());
+    }
+    if (document.querySelector('[data-admin-template-form]')) {
+        import('./modules/admin_templates.js').then((m) => m.initAdminTemplates());
+    }
+    if (
+        document.querySelector(
+            '#admin-category-form-root, #admin-canned-responses-root, #admin-macros-root, #admin-csat-root, [data-progress-width], #dag-graph-wrapper'
+        )
+    ) {
+        import('./modules/admin_catalog_macros.js').then((m) => m.initAdminCatalogMacros());
+    }
+    if (document.querySelector('[data-admin-mail-root]')) {
+        import('./modules/admin_mail.js').then((m) => m.initAdminMail());
+    }
+    if (document.querySelector('[data-admin-integrations], #cmdb-type-template-form, #llm-admin-root, #webhooks-admin-root')) {
+        import('./modules/admin_integrations.js').then((m) => m.initAdminIntegrations());
+    }
+    if (document.querySelector('[data-admin-settings]')) {
+        import('./modules/admin_settings.js').then((m) => m.initAdminSettings());
     }
 });

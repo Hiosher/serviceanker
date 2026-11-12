@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var \App\Models\LdapConfig|null $config
  * @var list<\App\Models\LdapGroupMapping> $mappings
@@ -14,482 +16,441 @@ $canSyncLdap = \App\Core\Session::hasPermission('ldap.sync')
 $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 ?>
 
-<div class="container-fluid" style="padding: 1.5rem 0;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-        <div>
-            <h2 style="margin: 0;">Verzeichnisdienst (LDAP)</h2>
-        </div>
-        <div style="display: flex; gap: 8px;">
-            <a href="/admin/users" class="btn btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
-            <a href="/admin/roles" class="btn btn-outline"><?= svg_icon('shield') ?> Rollenverwaltung</a>
-        </div>
+<div class="adm-ldap-toolbar">
+    <h2>Verzeichnisdienst (LDAP)</h2>
+    <div class="action-group">
+        <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> Benutzerverwaltung</a>
+        <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> Rollenverwaltung</a>
     </div>
+</div>
 
-    <!-- Status Overview Banner -->
-    <div class="card" style="margin-bottom: 1.5rem; background: #f8fafc;">
-        <div class="card-body" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-            <div>
-                <strong>Status: </strong>
-                <?php if ($config && $config->isEnabled): ?>
-                    <span class="badge badge-success">Aktiviert</span>
-                <?php else: ?>
-                    <span class="badge" style="background: #e2e8f0; color: #475569;">Inaktiv</span>
-                <?php endif; ?>
-                &nbsp;|&nbsp;
-                <strong>Server: </strong>
-                <span><?= $config ? e($config->serverName) . ' (' . e($config->host) . ':' . e($config->port) . ')' : 'Noch nicht konfiguriert' ?></span>
-            </div>
-            <div>
-                <strong>Letzter Abgleich: </strong>
-                <span id="sync-last-time"><?= $config?->lastSyncAt ? e(\App\Core\View::formatLocal($config->lastSyncAt, 'd.m.Y H:i:s')) : 'Nie' ?></span>
-                <?php if ($config?->lastSyncStatus): ?>
-                    <span id="sync-status-badge" class="badge <?= e($config->lastSyncStatus->badgeClass()) ?>">
-                        <?= e($config->lastSyncStatus->label()) ?>
-                    </span>
-                <?php endif; ?>
-                <?php if ($canSyncLdap): ?>
-                    <button type="button" id="btn-sync-now" class="btn btn-sm btn-primary" style="margin-left: 12px;">
-                        <?= svg_icon('refresh') ?> Jetzt abgleichen
-                    </button>
-                <?php endif; ?>
-            </div>
+<!-- Status-Übersicht -->
+<div class="card adm-ldap-status-card">
+    <div class="adm-ldap-status-bar">
+        <div class="adm-ldap-status-group">
+            <strong>Status:</strong>
+            <?php if ($config && $config->isEnabled): ?>
+                <span class="badge badge-success">Aktiviert</span>
+            <?php else: ?>
+                <span class="badge badge-neutral">Inaktiv</span>
+            <?php endif; ?>
+            <span class="adm-ldap-divider">|</span>
+            <strong>Server:</strong>
+            <span><?= $config ? e((string) $config->serverName) . ' (' . e((string) $config->host) . ':' . (int) $config->port . ')' : 'Noch nicht konfiguriert' ?></span>
         </div>
-        <div id="sync-now-result" style="display: none; margin: 0 1rem 1rem 1rem;"></div>
-        <?php if ($config?->lastSyncMessage): ?>
-            <div class="card-footer text-muted" style="font-size: 0.85rem; padding: 0.5rem 1rem; background: #f1f5f9;">
-                <?= svg_icon('info') ?> <?= e($config->lastSyncMessage) ?>
-            </div>
-        <?php endif; ?>
-    </div>
-
-    <!-- Navigation Tabs -->
-    <div class="tabs-nav" style="display: flex; gap: 4px; border-bottom: 2px solid #e2e8f0; margin-bottom: 1.5rem;">
-        <button type="button" class="btn tab-btn active" data-tab="tab-connection">1. Verbindung</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-service-account">2. Zugangsdaten</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-filters">3. Filter &amp; Felder</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-mappings">4. Gruppen (<?= count($mappings) ?>)</button>
-        <button type="button" class="btn tab-btn" data-tab="tab-sync">5. Verhalten</button>
-    </div>
-
-    <form id="ldap-config-form" method="POST" action="/admin/ldap">
-        <input type="hidden" name="csrf_token" value="<?= e(\App\Core\Session::get('csrf_token')) ?>">
-
-        <!-- TAB 1: Verbindung & Sicherheit -->
-        <div id="tab-connection" class="tab-content active">
-            <div class="card">
-                <div class="card-header">
-                    <h3>Server-Verbindung &amp; Verschlüsselung</h3>
-                </div>
-                <div class="card-body">
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-server-name"><strong>Server-Bezeichnung:</strong></label>
-                        <input type="text" id="ldap-server-name" name="server_name" class="form-control"
-                               value="<?= e($config?->serverName ?? 'Primary Domain Controller') ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
-                        <div class="form-group">
-                            <label for="ldap-host"><strong>Server-Hostname oder IP:</strong></label>
-                            <input type="text" id="ldap-host" name="host" class="form-control"
-                                   placeholder="dc01.corp.example.com"
-                                   value="<?= e($config?->host ?? '') ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group">
-                            <label for="ldap-encryption"><strong>Verschlüsselung:</strong></label>
-                            <select id="ldap-encryption" name="encryption" class="form-control" <?= $canManageLdap ? '' : 'disabled' ?>>
-                                <?php foreach ($encryptions as $enc): ?>
-                                    <option value="<?= e($enc->value) ?>" <?= $activeEncryption === $enc ? 'selected' : '' ?>>
-                                        <?= e($enc->label()) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="ldap-port"><strong>Port:</strong></label>
-                            <input type="number" id="ldap-port" name="port" class="form-control"
-                                   value="<?= e((string) ($config?->port ?? 636)) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" id="ldap-verify-cert" name="verify_cert" value="1"
-                                   <?= ($config === null || $config->verifyCert) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>Zertifikat validieren (empfohlen)</strong>
-                        </label>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-ca-cert"><strong>Pfad zur Root-CA (optional):</strong></label>
-                        <input type="text" id="ldap-ca-cert" name="ca_cert_path" class="form-control"
-                               placeholder="/etc/ssl/certs/corp-ca.pem"
-                               value="<?= e($config?->caCertPath ?? '') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                    </div>
-
-                    <?php if ($canManageLdap): ?>
-                        <div style="margin-top: 1.5rem; display: flex; align-items: center; gap: 12px;">
-                            <button type="button" id="btn-test-connection" class="btn btn-outline">
-                                <?= svg_icon('plug') ?> Verbindung testen
-                            </button>
-                            <button type="submit" class="btn btn-primary">Konfiguration speichern</button>
-                        </div>
-                        <div id="test-connection-result" style="display: none;"></div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 2: Service-Account & Pfade -->
-        <div id="tab-service-account" class="tab-content" style="display: none;">
-            <div class="card">
-                <div class="card-header">
-                    <h3>Zugangsdaten &amp; Basis-DN</h3>
-                </div>
-                <div class="card-body">
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-bind-dn"><strong>Service-Account Bind-DN:</strong></label>
-                        <input type="text" id="ldap-bind-dn" name="bind_dn" class="form-control"
-                               placeholder="CN=svc_serviceanker,OU=ServiceAccounts,DC=corp,DC=lan"
-                               value="<?= e($config?->bindDn ?? '') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-bind-password"><strong>Bind-Kennwort:</strong></label>
-                        <input type="password" id="ldap-bind-password" name="bind_password" class="form-control"
-                               autocomplete="new-password"
-                               placeholder="<?= $config?->hasBindCredentials() ? '•••••••••••••••• (Unverändert)' : 'Kennwort eingeben' ?>"
-                               <?= $canManageLdap ? '' : 'disabled' ?>>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-base-dn"><strong>Benutzer Basis-DN (Base DN):</strong></label>
-                        <input type="text" id="ldap-base-dn" name="base_dn" class="form-control"
-                               placeholder="OU=Users,DC=corp,DC=lan"
-                               value="<?= e($config?->baseDn ?? '') ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="ldap-group-base-dn"><strong>Gruppen Basis-DN (optional):</strong></label>
-                        <input type="text" id="ldap-group-base-dn" name="group_base_dn" class="form-control"
-                               placeholder="OU=Groups,DC=corp,DC=lan"
-                               value="<?= e($config?->groupBaseDn ?? '') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                    </div>
-
-                    <?php if ($canManageLdap): ?>
-                        <div style="margin-top: 1.5rem; display: flex; align-items: center; gap: 12px;">
-                            <button type="button" id="btn-test-bind" class="btn btn-outline">
-                                <?= svg_icon('lock') ?> Bind testen
-                            </button>
-                            <button type="submit" class="btn btn-primary">Konfiguration speichern</button>
-                        </div>
-                        <div id="test-bind-result" style="display: none;"></div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 3: Filter & Attribut-Mapping -->
-        <div id="tab-filters" class="tab-content" style="display: none;">
-            <div class="card">
-                <div class="card-header">
-                    <h3>Filter &amp; Felder</h3>
-                </div>
-                <div class="card-body">
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label for="user-search-filter"><strong>Suchfilter Anmeldung:</strong></label>
-                        <input type="text" id="user-search-filter" name="user_search_filter" class="form-control text-mono"
-                               value="<?= e($config?->userSearchFilter ?? '(&(objectClass=user)(sAMAccountName={username}))') ?>"
-                               required <?= $canManageLdap ? '' : 'disabled' ?>>
-                        <small class="text-muted">Platzhalter: <code>{username}</code></small>
-                    </div>
-
-                    <div class="form-group" style="margin-bottom: 1.5rem;">
-                        <label for="user-sync-filter"><strong>Suchfilter Hintergrund-Abgleich:</strong></label>
-                        <input type="text" id="user-sync-filter" name="user_sync_filter" class="form-control text-mono"
-                               value="<?= e($config?->userSyncFilter ?? '(&(objectClass=user)(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))') ?>"
-                               required <?= $canManageLdap ? '' : 'disabled' ?>>
-                    </div>
-
-                    <h4>Felder</h4>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
-                        <div class="form-group">
-                            <label><strong>Benutzername:</strong></label>
-                            <input type="text" name="attr_username" class="form-control"
-                                   value="<?= e($config ? $config->attribute('username', 'sAMAccountName') : 'sAMAccountName') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group">
-                            <label><strong>E-Mail-Adresse:</strong></label>
-                            <input type="text" name="attr_email" class="form-control"
-                                   value="<?= e($config ? $config->attribute('email', 'mail') : 'mail') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group">
-                            <label><strong>Vorname:</strong></label>
-                            <input type="text" name="attr_first_name" class="form-control"
-                                   value="<?= e($config ? $config->attribute('first_name', 'givenName') : 'givenName') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group">
-                            <label><strong>Nachname:</strong></label>
-                            <input type="text" name="attr_last_name" class="form-control"
-                                   value="<?= e($config ? $config->attribute('last_name', 'sn') : 'sn') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group">
-                            <label><strong>Abteilung:</strong></label>
-                            <input type="text" name="attr_department" class="form-control"
-                                   value="<?= e($config ? $config->attribute('department', 'department') : 'department') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group">
-                            <label><strong>Telefon:</strong></label>
-                            <input type="text" name="attr_phone" class="form-control"
-                                   value="<?= e($config ? $config->attribute('phone', 'telephoneNumber') : 'telephoneNumber') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group" style="grid-column: 1 / -1;">
-                            <label><strong>Eindeutige ID (ObjectGUID / entryUUID):</strong></label>
-                            <input type="text" name="attr_guid" class="form-control"
-                                   value="<?= e($config ? $config->attribute('guid', 'objectGUID') : 'objectGUID') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                    </div>
-
-                    <!-- Test-Abfrage Werkzeug -->
-                    <div class="card p-3" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
-                        <h4 style="margin-top: 0;">Testabfrage</h4>
-                        <div style="display: flex; gap: 8px;">
-                            <input type="text" id="test-query-username" class="form-control" placeholder="z.B. max.mustermann" style="max-width: 320px;">
-                            <button type="button" id="btn-test-query" class="btn btn-outline">Abfrage testen</button>
-                        </div>
-                        <div id="test-query-result" style="display: none;"></div>
-                        <div id="test-query-preview"></div>
-                    </div>
-
-                    <?php if ($canManageLdap): ?>
-                        <div style="margin-top: 1.5rem;">
-                            <button type="submit" class="btn btn-primary">Konfiguration speichern</button>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 4: Gruppen-zu-Rollen-Mapping -->
-        <div id="tab-mappings" class="tab-content" style="display: none;">
-            <div class="card" style="margin-bottom: 1.5rem;">
-                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <h3>Gruppen-Zuordnung</h3>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
-                        <div class="form-group">
-                            <label for="group-search-filter"><strong>Gruppen-Suchfilter:</strong></label>
-                            <input type="text" id="group-search-filter" name="group_search_filter" class="form-control text-mono"
-                                   value="<?= e($config?->groupSearchFilter ?? '(&(objectClass=group)(cn=*))') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                        <div class="form-group">
-                            <label for="group-member-attr"><strong>Gruppen-Mitgliedsattribut:</strong></label>
-                            <input type="text" id="group-member-attr" name="group_member_attribute" class="form-control"
-                                   value="<?= e($config?->groupMemberAttribute ?? 'member') ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
-                        </div>
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-hover table-bordered">
-                            <thead>
-                                <tr>
-                                    <th style="width: 80px;">Priorität</th>
-                                    <th>Gruppen-DN / Bezeichnung</th>
-                                    <th>Zugewiesene Rolle</th>
-                                    <?php if ($canManageLdap): ?>
-                                        <th style="width: 90px; text-align: center;">Aktionen</th>
-                                    <?php endif; ?>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php if (empty($mappings)): ?>
-                                    <tr>
-                                        <td colspan="<?= $canManageLdap ? 4 : 3 ?>" class="text-muted text-center" style="padding: 1.5rem;">
-                                            Noch keine Gruppen-Zuordnungen hinterlegt.
-                                        </td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($mappings as $m): ?>
-                                        <tr>
-                                            <td style="text-align: center;"><strong><?= e($m->priority) ?></strong></td>
-                                            <td>
-                                                <strong><?= e($m->groupName) ?></strong>
-                                                <div class="text-muted text-mono" style="font-size: 0.8rem;"><?= e($m->groupDn) ?></div>
-                                            </td>
-                                            <td>
-                                                <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 600;">
-                                                    <?= e($m->roleName ?? 'Rolle #' . $m->targetRoleId) ?>
-                                                </span>
-                                            </td>
-                                            <?php if ($canManageLdap): ?>
-                                                <td style="text-align: center;">
-                                                    <button type="submit"
-                                                            formaction="/admin/ldap/mappings/<?= e($m->id) ?>/delete"
-                                                            class="btn btn-sm btn-danger"
-                                                            data-confirm="Soll dieses Gruppen-Mapping wirklich gelöscht werden?"
-                                                            data-confirm-title="Gruppen-Mapping löschen">
-                                                        Löschen
-                                                    </button>
-                                                </td>
-                                            <?php endif; ?>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <?php if ($canManageLdap): ?>
-                        <div style="margin-top: 1rem;">
-                            <button type="submit" class="btn btn-primary">Konfiguration speichern</button>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- Neues Mapping Formular -->
-            <?php if ($canManageLdap): ?>
-                <div class="card">
-                    <div class="card-header">
-                        <h4>Neue Gruppen-Zuordnung</h4>
-                    </div>
-                    <div class="card-body">
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 100px; gap: 1rem; align-items: flex-end;">
-                            <div class="form-group">
-                                <label><strong>Gruppen-DN oder Name:</strong></label>
-                                <input type="text" name="group_dn" class="form-control" form="form-new-mapping"
-                                       placeholder="CN=SG_IT_Support,OU=Groups,DC=corp,DC=lan" required>
-                            </div>
-                            <div class="form-group">
-                                <label><strong>Bezeichnung:</strong></label>
-                                <input type="text" name="group_name" class="form-control" form="form-new-mapping"
-                                       placeholder="IT-Support Gruppe" required>
-                            </div>
-                            <div class="form-group">
-                                <label><strong>Zielrolle:</strong></label>
-                                <select name="target_role_id" class="form-control" form="form-new-mapping" required>
-                                    <?php foreach ($roles as $role): ?>
-                                        <option value="<?= e($role->id) ?>"><?= e($role->name) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label><strong>Priorität:</strong></label>
-                                <input type="number" name="priority" class="form-control" value="10" form="form-new-mapping" required>
-                            </div>
-                        </div>
-                        <div style="margin-top: 1rem;">
-                            <button type="submit" form="form-new-mapping" class="btn btn-primary">Zuordnung speichern</button>
-                        </div>
-                    </div>
-                </div>
+        <div class="adm-ldap-status-group">
+            <strong>Letzter Abgleich:</strong>
+            <span id="sync-last-time" class="text-mono"><?= $config?->lastSyncAt ? e(\App\Core\View::formatLocal($config->lastSyncAt, 'd.m.Y H:i:s')) : 'Nie' ?></span>
+            <?php if ($config?->lastSyncStatus): ?>
+                <span id="sync-status-badge" class="badge <?= e((string) $config->lastSyncStatus->badgeClass()) ?>">
+                    <?= e((string) $config->lastSyncStatus->label()) ?>
+                </span>
+            <?php else: ?>
+                <span id="sync-status-badge" class="badge badge-neutral d-none"></span>
+            <?php endif; ?>
+            <?php if ($canSyncLdap): ?>
+                <button type="button" id="btn-sync-now" class="btn btn-sm btn-secondary">
+                    <?= svg_icon('refresh') ?> <span data-btn-label>Jetzt abgleichen</span>
+                </button>
             <?php endif; ?>
         </div>
+    </div>
+    <div id="sync-now-result" class="d-none"></div>
+    <?php if ($config?->lastSyncMessage): ?>
+        <div class="adm-ldap-sync-msg">
+            <?= svg_icon('info') ?> <span><?= e((string) $config->lastSyncMessage) ?></span>
+        </div>
+    <?php endif; ?>
+</div>
 
-        <!-- TAB 5: Sync & Verhalten -->
-        <div id="tab-sync" class="tab-content" style="display: none;">
-            <div class="card">
-                <div class="card-header">
-                    <h3>Verhalten</h3>
+<!-- Navigations-Tabs -->
+<div class="adm-ldap-tabs" role="tablist">
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn active" data-tab="tab-connection">1. Verbindung</button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-service-account">2. Zugangsdaten</button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-filters">3. Filter &amp; Felder</button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-mappings">4. Gruppen (<?= count($mappings) ?>)</button>
+    <button type="button" class="btn tab-btn adm-ldap-tab-btn" data-tab="tab-sync">5. Verhalten</button>
+</div>
+
+<form id="ldap-config-form" method="POST" action="/admin/ldap">
+    <input type="hidden" name="csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+    <!-- TAB 1: Verbindung & Sicherheit -->
+    <div id="tab-connection" class="tab-content adm-ldap-tab-panel active">
+        <div class="card">
+            <div class="card-header">
+                <h2>Server-Verbindung &amp; Verschlüsselung</h2>
+            </div>
+            <div class="card-body form-stack">
+                <div class="form-group">
+                    <label for="ldap-server-name">Server-Bezeichnung *</label>
+                    <input type="text" id="ldap-server-name" name="server_name" class="form-control"
+                           value="<?= e((string) ($config?->serverName ?? 'Primary Domain Controller')) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
                 </div>
-                <div class="card-body">
-                    <div class="form-group" style="margin-bottom: 1.5rem;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" name="is_enabled" value="1"
-                                   <?= ($config && $config->isEnabled) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong style="font-size: 1.05rem;">LDAP-Anmeldung aktivieren</strong>
-                        </label>
-                    </div>
 
-                    <div class="form-group" style="margin-bottom: 1.5rem;">
-                        <label for="default-role-id"><strong>Standardrolle für neue Benutzer:</strong></label>
-                        <select id="default-role-id" name="default_role_id" class="form-control" style="max-width: 400px;" <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <?php foreach ($roles as $role): ?>
-                                <option value="<?= e($role->id) ?>" <?= ($config?->defaultRoleId === $role->id) ? 'selected' : '' ?>>
-                                    <?= e($role->name) ?>
+                <div class="adm-ldap-conn-grid">
+                    <div class="form-group">
+                        <label for="ldap-host">Server-Hostname oder IP *</label>
+                        <input type="text" id="ldap-host" name="host" class="form-control"
+                               placeholder="dc01.corp.example.com"
+                               value="<?= e((string) ($config?->host ?? '')) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
+                    </div>
+                    <div class="form-group">
+                        <label for="ldap-encryption">Verschlüsselung</label>
+                        <select id="ldap-encryption" name="encryption" class="form-control" <?= $canManageLdap ? '' : 'disabled' ?>>
+                            <?php foreach ($encryptions as $enc): ?>
+                                <option value="<?= e((string) $enc->value) ?>" <?= $activeEncryption === $enc ? 'selected' : '' ?>>
+                                    <?= e((string) $enc->label()) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
-
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" name="jit_provisioning" value="1"
-                                   <?= ($config === null || $config->jitProvisioning) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>Benutzerkonto bei erster Anmeldung automatisch anlegen</strong>
-                        </label>
+                    <div class="form-group">
+                        <label for="ldap-port">Port *</label>
+                        <input type="number" id="ldap-port" name="port" class="form-control"
+                               value="<?= e((string) ($config?->port ?? 636)) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
                     </div>
+                </div>
 
-                    <div class="form-group" style="margin-bottom: 1rem;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" name="sync_on_login" value="1"
-                                   <?= ($config === null || $config->syncOnLogin) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>Daten bei jeder Anmeldung aktualisieren</strong>
-                        </label>
+                <div class="form-group">
+                    <label class="adm-ldap-check-label">
+                        <input type="checkbox" id="ldap-verify-cert" name="verify_cert" value="1"
+                               <?= ($config === null || $config->verifyCert) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
+                        <span>Zertifikat validieren (empfohlen)</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label for="ldap-ca-cert">Pfad zur Root-CA (optional)</label>
+                    <input type="text" id="ldap-ca-cert" name="ca_cert_path" class="form-control"
+                           placeholder="/etc/ssl/certs/corp-ca.pem"
+                           value="<?= e((string) ($config?->caCertPath ?? '')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                </div>
+
+                <?php if ($canManageLdap): ?>
+                    <div>
+                        <button type="button" id="btn-test-connection" class="btn btn-outline">
+                            <?= svg_icon('plug') ?> <span data-btn-label>Verbindung testen</span>
+                        </button>
                     </div>
+                    <div id="test-connection-result" class="d-none"></div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 
-                    <div class="form-group" style="margin-bottom: 1.5rem;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" name="deactivate_missing_users" value="1"
-                                   <?= ($config === null || $config->deactivateMissingUsers) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
-                            <strong>Gelöschte LDAP-Benutzer automatisch deaktivieren</strong>
-                        </label>
+    <!-- TAB 2: Service-Account & Pfade -->
+    <div id="tab-service-account" class="tab-content adm-ldap-tab-panel">
+        <div class="card">
+            <div class="card-header">
+                <h2>Zugangsdaten &amp; Basis-DN</h2>
+            </div>
+            <div class="card-body form-stack">
+                <div class="form-group">
+                    <label for="ldap-bind-dn">Service-Account Bind-DN</label>
+                    <input type="text" id="ldap-bind-dn" name="bind_dn" class="form-control"
+                           placeholder="CN=svc_serviceanker,OU=ServiceAccounts,DC=corp,DC=lan"
+                           value="<?= e((string) ($config?->bindDn ?? '')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                </div>
+
+                <div class="form-group">
+                    <label for="ldap-bind-password">Bind-Kennwort</label>
+                    <input type="password" id="ldap-bind-password" name="bind_password" class="form-control"
+                           autocomplete="new-password"
+                           placeholder="<?= $config?->hasBindCredentials() ? '•••••••••••••••• (Unverändert)' : 'Kennwort eingeben' ?>"
+                           <?= $canManageLdap ? '' : 'disabled' ?>>
+                </div>
+
+                <div class="form-group">
+                    <label for="ldap-base-dn">Benutzer Basis-DN (Base DN) *</label>
+                    <input type="text" id="ldap-base-dn" name="base_dn" class="form-control"
+                           placeholder="OU=Users,DC=corp,DC=lan"
+                           value="<?= e((string) ($config?->baseDn ?? '')) ?>" required <?= $canManageLdap ? '' : 'disabled' ?>>
+                </div>
+
+                <div class="form-group">
+                    <label for="ldap-group-base-dn">Gruppen Basis-DN (optional)</label>
+                    <input type="text" id="ldap-group-base-dn" name="group_base_dn" class="form-control"
+                           placeholder="OU=Groups,DC=corp,DC=lan"
+                           value="<?= e((string) ($config?->groupBaseDn ?? '')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                </div>
+
+                <?php if ($canManageLdap): ?>
+                    <div>
+                        <button type="button" id="btn-test-bind" class="btn btn-outline">
+                            <?= svg_icon('lock') ?> <span data-btn-label>Bind testen</span>
+                        </button>
                     </div>
+                    <div id="test-bind-result" class="d-none"></div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 
-                    <div class="card p-3 mb-3 bg-light" style="border-left: 4px solid #3b82f6;">
-                        <h5 style="margin-top: 0;">Automatischer Hintergrundabgleich</h5>
-                        <code style="background: #1e293b; color: #f8fafc; padding: 6px 12px; border-radius: 4px; display: block; overflow-x: auto;">
-                            0 * * * * php <?= e(defined('BASE_PATH') ? BASE_PATH : '/var/www/serviceanker') ?>/cli/ldap_sync.php &gt;&gt; /var/log/serviceanker/ldap_sync.log 2&gt;&amp;1
-                        </code>
-                    </div>
+    <!-- TAB 3: Filter & Attribut-Mapping -->
+    <div id="tab-filters" class="tab-content adm-ldap-tab-panel">
+        <div class="card">
+            <div class="card-header">
+                <h2>Filter &amp; Felder</h2>
+            </div>
+            <div class="card-body form-stack">
+                <div class="form-group">
+                    <label for="user-search-filter">Suchfilter Anmeldung *</label>
+                    <input type="text" id="user-search-filter" name="user_search_filter" class="form-control text-mono"
+                           value="<?= e((string) ($config?->userSearchFilter ?? '(&(objectClass=user)(sAMAccountName={username}))')) ?>"
+                           required <?= $canManageLdap ? '' : 'disabled' ?>>
+                    <small class="text-muted">Platzhalter: <code>{username}</code></small>
+                </div>
 
-                    <?php if ($canManageLdap): ?>
-                        <div style="margin-top: 1.5rem;">
-                            <button type="submit" class="btn btn-primary">Konfiguration speichern</button>
+                <div class="form-group">
+                    <label for="user-sync-filter">Suchfilter Hintergrund-Abgleich *</label>
+                    <input type="text" id="user-sync-filter" name="user_sync_filter" class="form-control text-mono"
+                           value="<?= e((string) ($config?->userSyncFilter ?? '(&(objectClass=user)(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))')) ?>"
+                           required <?= $canManageLdap ? '' : 'disabled' ?>>
+                </div>
+
+                <div>
+                    <h3 class="adm-ldap-section-title">Attribut-Zuordnung</h3>
+                    <div class="grid-two-col">
+                        <div class="form-group">
+                            <label for="attr_username">Benutzername</label>
+                            <input type="text" id="attr_username" name="attr_username" class="form-control"
+                                   value="<?= e((string) ($config ? $config->attribute('username', 'sAMAccountName') : 'sAMAccountName')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
                         </div>
-                    <?php endif; ?>
+                        <div class="form-group">
+                            <label for="attr_email">E-Mail-Adresse</label>
+                            <input type="text" id="attr_email" name="attr_email" class="form-control"
+                                   value="<?= e((string) ($config ? $config->attribute('email', 'mail') : 'mail')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                        </div>
+                        <div class="form-group">
+                            <label for="attr_first_name">Vorname</label>
+                            <input type="text" id="attr_first_name" name="attr_first_name" class="form-control"
+                                   value="<?= e((string) ($config ? $config->attribute('first_name', 'givenName') : 'givenName')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                        </div>
+                        <div class="form-group">
+                            <label for="attr_last_name">Nachname</label>
+                            <input type="text" id="attr_last_name" name="attr_last_name" class="form-control"
+                                   value="<?= e((string) ($config ? $config->attribute('last_name', 'sn') : 'sn')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                        </div>
+                        <div class="form-group">
+                            <label for="attr_department">Abteilung</label>
+                            <input type="text" id="attr_department" name="attr_department" class="form-control"
+                                   value="<?= e((string) ($config ? $config->attribute('department', 'department') : 'department')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                        </div>
+                        <div class="form-group">
+                            <label for="attr_phone">Telefon</label>
+                            <input type="text" id="attr_phone" name="attr_phone" class="form-control"
+                                   value="<?= e((string) ($config ? $config->attribute('phone', 'telephoneNumber') : 'telephoneNumber')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                        </div>
+                        <div class="form-group adm-ldap-span-full">
+                            <label for="attr_guid">Eindeutige ID (objectGUID / entryUUID)</label>
+                            <input type="text" id="attr_guid" name="attr_guid" class="form-control"
+                                   value="<?= e((string) ($config ? $config->attribute('guid', 'objectGUID') : 'objectGUID')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Testabfrage -->
+                <div class="adm-ldap-query-box">
+                    <h3 class="adm-ldap-query-title">Testabfrage</h3>
+                    <div class="adm-ldap-query-row">
+                        <input type="text" id="test-query-username" class="form-control adm-ldap-query-input" placeholder="z. B. max.mustermann">
+                        <button type="button" id="btn-test-query" class="btn btn-outline">
+                            <?= svg_icon('search') ?> <span data-btn-label>Abfrage testen</span>
+                        </button>
+                    </div>
+                    <div id="test-query-result" class="d-none"></div>
+                    <div id="test-query-preview"></div>
                 </div>
             </div>
         </div>
-    </form>
+    </div>
 
-    <!-- Separates Formular für neues Mapping -->
+    <!-- TAB 4: Gruppen-zu-Rollen-Mapping -->
+    <div id="tab-mappings" class="tab-content adm-ldap-tab-panel">
+        <div class="card mb-lg">
+            <div class="card-header">
+                <h2>Gruppen-Zuordnung</h2>
+            </div>
+            <div class="card-body form-stack">
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="group-search-filter">Gruppen-Suchfilter</label>
+                        <input type="text" id="group-search-filter" name="group_search_filter" class="form-control text-mono"
+                               value="<?= e((string) ($config?->groupSearchFilter ?? '(&(objectClass=group)(cn=*))')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                    </div>
+                    <div class="form-group">
+                        <label for="group-member-attr">Gruppen-Mitgliedsattribut</label>
+                        <input type="text" id="group-member-attr" name="group_member_attribute" class="form-control"
+                               value="<?= e((string) ($config?->groupMemberAttribute ?? 'member')) ?>" <?= $canManageLdap ? '' : 'disabled' ?>>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th class="adm-ldap-col-prio">Priorität</th>
+                                <th>Gruppen-DN / Bezeichnung</th>
+                                <th>Zugewiesene Rolle</th>
+                                <?php if ($canManageLdap): ?>
+                                    <th class="text-right">Aktionen</th>
+                                <?php endif; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($mappings)): ?>
+                                <tr>
+                                    <td colspan="<?= $canManageLdap ? 4 : 3 ?>" class="empty-cell">
+                                        Noch keine Gruppen-Zuordnungen hinterlegt.
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($mappings as $m): ?>
+                                    <tr>
+                                        <td class="adm-ldap-col-prio"><strong><?= (int) $m->priority ?></strong></td>
+                                        <td>
+                                            <strong><?= e((string) $m->groupName) ?></strong>
+                                            <div class="adm-rbac-code-sub text-mono"><?= e((string) $m->groupDn) ?></div>
+                                        </td>
+                                        <td>
+                                            <span class="badge badge-primary">
+                                                <?= e((string) ($m->roleName ?? 'Rolle #' . $m->targetRoleId)) ?>
+                                            </span>
+                                        </td>
+                                        <?php if ($canManageLdap): ?>
+                                            <td class="text-right">
+                                                <button type="submit"
+                                                        formaction="/admin/ldap/mappings/<?= (int) $m->id ?>/delete"
+                                                        class="btn btn-sm btn-outline text-danger"
+                                                        data-confirm="Möchtest du diese Gruppen-Zuordnung wirklich löschen?"
+                                                        data-confirm-title="Gruppen-Zuordnung löschen">
+                                                    <?= svg_icon('trash') ?> Löschen
+                                                </button>
+                                            </td>
+                                        <?php endif; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Neues Mapping Formular -->
+        <?php if ($canManageLdap): ?>
+            <div class="card">
+                <div class="card-header">
+                    <h2>Neue Gruppen-Zuordnung</h2>
+                </div>
+                <div class="card-body form-stack">
+                    <div class="adm-ldap-mapping-grid">
+                        <div class="form-group">
+                            <label for="new_group_dn">Gruppen-DN oder Name *</label>
+                            <input type="text" id="new_group_dn" name="group_dn" class="form-control" form="form-new-mapping"
+                                   placeholder="CN=SG_IT_Support,OU=Groups,DC=corp,DC=lan" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="new_group_name">Bezeichnung *</label>
+                            <input type="text" id="new_group_name" name="group_name" class="form-control" form="form-new-mapping"
+                                   placeholder="IT-Support Gruppe" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="new_target_role_id">Zielrolle *</label>
+                            <select id="new_target_role_id" name="target_role_id" class="form-control" form="form-new-mapping" required>
+                                <?php foreach ($roles as $role): ?>
+                                    <option value="<?= (int) $role->id ?>"><?= e((string) $role->name) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="new_priority">Priorität *</label>
+                            <input type="number" id="new_priority" name="priority" class="form-control" value="10" form="form-new-mapping" required>
+                        </div>
+                    </div>
+                    <div class="form-actions-end">
+                        <button type="submit" form="form-new-mapping" class="btn btn-secondary">
+                            <?= svg_icon('plus') ?> Zuordnung speichern
+                        </button>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- TAB 5: Sync & Verhalten -->
+    <div id="tab-sync" class="tab-content adm-ldap-tab-panel">
+        <div class="card">
+            <div class="card-header">
+                <h2>Verhalten &amp; Synchronisation</h2>
+            </div>
+            <div class="card-body form-stack">
+                <div class="form-group">
+                    <label class="adm-ldap-check-label">
+                        <input type="checkbox" name="is_enabled" value="1"
+                               <?= ($config && $config->isEnabled) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
+                        <span>LDAP-Anmeldung aktivieren</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label for="default-role-id">Standardrolle für neue Benutzer *</label>
+                    <select id="default-role-id" name="default_role_id" class="form-control adm-ldap-select-narrow" <?= $canManageLdap ? '' : 'disabled' ?>>
+                        <?php foreach ($roles as $role): ?>
+                            <option value="<?= (int) $role->id ?>" <?= ($config?->defaultRoleId === $role->id) ? 'selected' : '' ?>>
+                                <?= e((string) $role->name) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="adm-ldap-check-label">
+                        <input type="checkbox" name="jit_provisioning" value="1"
+                               <?= ($config === null || $config->jitProvisioning) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
+                        <span>Benutzerkonto bei erster Anmeldung automatisch anlegen (JIT-Provisioning)</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label class="adm-ldap-check-label">
+                        <input type="checkbox" name="sync_on_login" value="1"
+                               <?= ($config === null || $config->syncOnLogin) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
+                        <span>Stammdaten bei jeder Anmeldung aktualisieren</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label class="adm-ldap-check-label">
+                        <input type="checkbox" name="deactivate_missing_users" value="1"
+                               <?= ($config === null || $config->deactivateMissingUsers) ? 'checked' : '' ?> <?= $canManageLdap ? '' : 'disabled' ?>>
+                        <span>Gelöschte LDAP-Benutzer automatisch deaktivieren</span>
+                    </label>
+                </div>
+
+                <div class="adm-ldap-cron-box">
+                    <h3 class="adm-ldap-cron-title">Automatischer Hintergrundabgleich (Cronjob)</h3>
+                    <code class="adm-ldap-cron-code text-mono">
+                        0 * * * * php <?= e((string) (defined('BASE_PATH') ? BASE_PATH : '/var/www/serviceanker')) ?>/cli/ldap_sync.php &gt;&gt; /var/log/serviceanker/ldap_sync.log 2&gt;&amp;1
+                    </code>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <?php if ($canManageLdap): ?>
-        <form id="form-new-mapping" method="POST" action="/admin/ldap/mappings" style="display: none;">
-            <input type="hidden" name="csrf_token" value="<?= e(\App\Core\Session::get('csrf_token')) ?>">
-        </form>
+        <div class="form-actions-end">
+            <button type="submit" class="btn btn-primary">
+                <?= svg_icon('save') ?> Konfiguration speichern
+            </button>
+        </div>
     <?php endif; ?>
-</div>
+</form>
 
-<style>
-.tab-btn {
-    border: none;
-    background: none;
-    padding: 0.6rem 1.2rem;
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: #64748b;
-    border-bottom: 3px solid transparent;
-    cursor: pointer;
-    transition: all 0.15s ease-in-out;
-}
-.tab-btn:hover {
-    color: #0f172a;
-}
-.tab-btn.active {
-    color: #2563eb;
-    border-bottom-color: #2563eb;
-    font-weight: 600;
-}
-.tab-content {
-    display: none;
-}
-.tab-content.active {
-    display: block;
-}
-.badge-success { background: var(--success-light); color: var(--success); }
-.badge-warning { background: var(--warning-light); color: var(--warning); }
-.badge-danger  { background: var(--danger-light); color: var(--danger); }
-</style>
+<!-- Separates Formular für neues Mapping -->
+<?php if ($canManageLdap): ?>
+    <form id="form-new-mapping" method="POST" action="/admin/ldap/mappings" class="d-none">
+        <input type="hidden" name="csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+    </form>
+<?php endif; ?>

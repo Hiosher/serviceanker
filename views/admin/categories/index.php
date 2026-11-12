@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 use App\Models\ServiceCenter;
 use App\Models\TicketCategory;
 
@@ -18,11 +20,9 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 <div class="card">
     <div class="card-header flex-between">
-        <div>
-            <h2>Kategorien-Verwaltung (<?= count($categories) ?>)</h2>
-        </div>
+        <h2>Kategorien-Verwaltung (<?= (int) count($categories) ?>)</h2>
         <?php if ($canManage): ?>
-            <div class="actions">
+            <div class="action-group">
                 <a href="/admin/categories/create" class="btn btn-primary btn-sm">
                     <?= svg_icon('plus') ?> Neue Kategorie
                 </a>
@@ -30,31 +30,30 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <?php endif; ?>
     </div>
 
-    <!-- Filterleiste -->
-    <form method="get" action="/admin/categories" class="filter-bar mb-lg" style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap;background:var(--bg-subtle,#f8fafc);padding:1rem;border-radius:var(--radius-md,6px);border:1px solid var(--border-color,#e2e8f0);">
-        <div class="form-group mb-0" style="min-width:180px;">
-            <label for="filter_sc" style="font-size:0.85rem;font-weight:600;">Service-Center</label>
+    <form method="get" action="/admin/categories" class="adm-cat-filter-bar mb-lg">
+        <div class="form-group mb-0 adm-cat-filter-field">
+            <label for="filter_sc">Service-Center</label>
             <select id="filter_sc" name="service_center_id" class="form-control form-control-sm">
                 <option value="">– Alle Service-Center –</option>
                 <?php foreach ($serviceCenters as $sc): ?>
-                    <option value="<?= e($sc->id) ?>" <?= ($selectedCenterId === $sc->id) ? 'selected' : '' ?>>
-                        <?= e($sc->name) ?>
+                    <option value="<?= (int) $sc->id ?>" <?= ($selectedCenterId === $sc->id) ? 'selected' : '' ?>>
+                        <?= e((string) $sc->name) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
         </div>
 
-        <div class="form-group mb-0" style="min-width:160px;">
-            <label for="filter_scope" style="font-size:0.85rem;font-weight:600;">Bereich</label>
+        <div class="form-group mb-0 adm-cat-filter-field">
+            <label for="filter_scope">Bereich</label>
             <select id="filter_scope" name="scope" class="form-control form-control-sm">
                 <option value="">– Alle Bereiche –</option>
-                <option value="tickets" <?= ($selectedScope === 'tickets') ? 'selected' : '' ?>>Tickets (Incidents &amp; Requests)</option>
+                <option value="tickets" <?= ($selectedScope === 'tickets') ? 'selected' : '' ?>>Tickets (Störungen &amp; Anfragen)</option>
                 <option value="kb" <?= ($selectedScope === 'kb') ? 'selected' : '' ?>>Wissensdatenbank (KB)</option>
             </select>
         </div>
 
-        <div class="form-group mb-0" style="min-width:140px;">
-            <label for="filter_status" style="font-size:0.85rem;font-weight:600;">Status</label>
+        <div class="form-group mb-0 adm-cat-filter-status">
+            <label for="filter_status">Status</label>
             <select id="filter_status" name="status" class="form-control form-control-sm">
                 <option value="">– Alle –</option>
                 <option value="active" <?= ($selectedStatus === 'active') ? 'selected' : '' ?>>Aktiv</option>
@@ -62,116 +61,114 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </select>
         </div>
 
-        <div class="form-group mb-0" style="min-width:180px;flex-grow:1;">
-            <label for="filter_q" style="font-size:0.85rem;font-weight:600;">Suche</label>
-            <input type="text" id="filter_q" name="q" class="form-control form-control-sm" placeholder="Kategoriename, Slug, Beschreibung..." value="<?= e($searchQuery) ?>">
+        <div class="form-group mb-0 adm-cat-filter-search">
+            <label for="filter_q">Suche</label>
+            <input type="text" id="filter_q" name="q" class="form-control form-control-sm" placeholder="Kategoriename, Slug, Beschreibung..." value="<?= e((string) $searchQuery) ?>">
         </div>
 
-        <div class="filter-actions mb-0" style="display:flex;gap:0.5rem;">
+        <div class="action-group">
             <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('filter') ?> Filtern</button>
             <a href="/admin/categories" class="btn btn-outline btn-sm">Zurücksetzen</a>
         </div>
     </form>
 
-    <?php if (empty($categories)): ?>
-        <div class="empty-state" style="padding:2.5rem;text-align:center;color:var(--text-muted,#64748b);">
-            <p>Keine Kategorien für die gewählten Filterkriterien gefunden.</p>
-        </div>
-    <?php else: ?>
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th class="adm-cat-col-sort">Sort.</th>
+                    <th>Kategorie</th>
+                    <th>Technischer Slug</th>
+                    <th>Verknüpfte Service-Center</th>
+                    <th>Bereiche</th>
+                    <th class="text-center">Status</th>
+                    <?php if ($canManage): ?>
+                        <th class="text-right">Aktionen</th>
+                    <?php endif; ?>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if ($categories === []): ?>
                     <tr>
-                        <th style="width:50px;">Sort.</th>
-                        <th>Kategorie</th>
-                        <th>Technischer Slug</th>
-                        <th>Verknüpfte Service-Center</th>
-                        <th>Bereiche</th>
-                        <th style="text-align:center;">Status</th>
-                        <?php if ($canManage): ?>
-                            <th style="text-align:right;">Aktionen</th>
-                        <?php endif; ?>
+                        <td colspan="<?= $canManage ? 7 : 6 ?>" class="empty-cell">
+                            Keine Kategorien für die gewählten Filterkriterien gefunden.
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
+                <?php else: ?>
                     <?php foreach ($categories as $cat): ?>
-                        <tr style="<?= !$cat->isActive ? 'opacity:0.6;' : '' ?>">
-                            <td class="text-muted" style="font-size:0.85rem;vertical-align:middle;">
-                                <?= e($cat->sortOrder) ?>
+                        <tr class="<?= !$cat->isActive ? 'adm-cat-row-inactive' : '' ?>">
+                            <td class="text-mono text-muted adm-cat-cell-middle">
+                                <?= (int) $cat->sortOrder ?>
                             </td>
-                            <td style="vertical-align:middle;">
-                                <div style="display:flex;align-items:center;gap:0.5rem;">
-                                    <span class="badge" style="background:var(--bg-subtle,#f1f5f9);border:1px solid var(--border-color,#e2e8f0);padding:0.35rem 0.5rem;">
-                                        <?= svg_icon($cat->icon ?: 'folder') ?>
+                            <td class="adm-cat-cell-middle">
+                                <div class="adm-cat-item">
+                                    <span class="adm-cat-icon-box">
+                                        <?= svg_icon((string) ($cat->icon ?: 'folder')) ?>
                                     </span>
                                     <div>
-                                        <strong><?= e($cat->name) ?></strong>
+                                        <strong><?= e((string) $cat->name) ?></strong>
                                         <?php if ($cat->description): ?>
-                                            <div class="text-muted" style="font-size:0.8rem;"><?= e($cat->description) ?></div>
+                                            <div class="text-muted adm-cat-desc"><?= e((string) $cat->description) ?></div>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             </td>
-                            <td style="vertical-align:middle;">
-                                <code style="font-size:0.85rem;background:var(--bg-subtle,#f1f5f9);padding:0.15rem 0.35rem;border-radius:3px;">
-                                    <?= e($cat->slug) ?>
-                                </code>
+                            <td class="adm-cat-cell-middle">
+                                <code class="adm-cat-slug"><?= e((string) $cat->slug) ?></code>
                             </td>
-                            <td style="vertical-align:middle;">
+                            <td class="adm-cat-cell-middle">
                                 <?php if ($cat->isGlobal): ?>
-                                    <span class="badge badge-info" style="font-weight:600;">
+                                    <span class="badge badge-info">
                                         <?= svg_icon('world') ?> Global (Alle Center)
                                     </span>
-                                <?php elseif (!empty($cat->serviceCenterNames)): ?>
-                                    <div style="display:flex;gap:0.25rem;flex-wrap:wrap;">
+                                <?php elseif ($cat->serviceCenterNames !== []): ?>
+                                    <div class="adm-cat-badge-list">
                                         <?php foreach ($cat->serviceCenterNames as $scName): ?>
-                                            <span class="badge badge-secondary" style="font-size:0.75rem;">
-                                                <?= e($scName) ?>
-                                            </span>
+                                            <span class="badge badge-neutral"><?= e((string) $scName) ?></span>
                                         <?php endforeach; ?>
                                     </div>
                                 <?php else: ?>
-                                    <span class="badge badge-warning" style="font-size:0.75rem;">Keine Center verknüpft</span>
+                                    <span class="badge badge-warning">Keine Center verknüpft</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="vertical-align:middle;">
-                                <div style="display:flex;gap:0.25rem;flex-wrap:wrap;">
+                            <td class="adm-cat-cell-middle">
+                                <div class="adm-cat-badge-list">
                                     <?php if ($cat->appliesToTickets): ?>
-                                        <span class="badge" style="background:var(--bg-subtle,#f1f5f9);color:var(--text-main,#0f172a);font-size:0.75rem;">
-                                            Tickets
-                                        </span>
+                                        <span class="badge badge-neutral">Tickets</span>
                                     <?php endif; ?>
                                     <?php if ($cat->appliesToKb): ?>
-                                        <span class="badge" style="background:var(--bg-subtle,#f1f5f9);color:var(--text-main,#0f172a);font-size:0.75rem;">
-                                            KB
-                                        </span>
+                                        <span class="badge badge-neutral">KB</span>
                                     <?php endif; ?>
                                 </div>
                             </td>
-                            <td style="text-align:center;vertical-align:middle;">
+                            <td class="text-center adm-cat-cell-middle">
                                 <?php if ($cat->isActive): ?>
                                     <span class="badge badge-success">Aktiv</span>
                                 <?php else: ?>
-                                    <span class="badge badge-secondary">Deaktiviert</span>
+                                    <span class="badge badge-neutral">Deaktiviert</span>
                                 <?php endif; ?>
                             </td>
                             <?php if ($canManage): ?>
-                                <td style="text-align:right;vertical-align:middle;">
-                                    <div class="actions" style="display:inline-flex;gap:0.35rem;align-items:center;">
-                                        <a href="/admin/categories/<?= e($cat->id) ?>/edit" class="btn btn-outline btn-xs" title="Bearbeiten">
+                                <td class="text-right adm-cat-cell-middle adm-cat-actions-cell">
+                                    <div class="action-group">
+                                        <a href="/admin/categories/<?= (int) $cat->id ?>/edit" class="btn btn-outline btn-xs" title="Bearbeiten">
                                             <?= svg_icon('pencil') ?>
                                         </a>
 
-                                        <form method="post" action="/admin/categories/<?= e($cat->id) ?>/toggle" style="display:inline;">
-                                            <input type="hidden" name="_csrf" value="<?= e($csrfToken) ?>">
+                                        <form method="post" action="/admin/categories/<?= (int) $cat->id ?>/toggle" class="inline-form">
+                                            <input type="hidden" name="_csrf" value="<?= e((string) $csrfToken) ?>">
                                             <button type="submit" class="btn btn-outline btn-xs" title="<?= $cat->isActive ? 'Deaktivieren' : 'Aktivieren' ?>">
                                                 <?= svg_icon($cat->isActive ? 'eye-off' : 'eye') ?>
                                             </button>
                                         </form>
 
-                                        <form method="post" action="/admin/categories/<?= e($cat->id) ?>/delete" style="display:inline;">
-                                            <input type="hidden" name="_csrf" value="<?= e($csrfToken) ?>">
-                                            <button type="submit" class="btn btn-danger btn-xs" data-confirm="Möchtest du die Kategorie '<?= e($cat->name) ?>' wirklich unwiderruflich löschen?" data-confirm-title="Kategorie löschen" data-confirm-type="danger" data-confirm-btn="Löschen" title="Löschen">
+                                        <form method="post" action="/admin/categories/<?= (int) $cat->id ?>/delete" class="inline-form"
+                                              data-confirm="Möchtest du die Kategorie ‚<?= e((string) $cat->name) ?>‘ wirklich unwiderruflich löschen?"
+                                              data-confirm-title="Kategorie löschen"
+                                              data-confirm-type="danger"
+                                              data-confirm-btn="Löschen">
+                                            <input type="hidden" name="_csrf" value="<?= e((string) $csrfToken) ?>">
+                                            <button type="submit" class="btn btn-danger btn-xs" title="Löschen">
                                                 <?= svg_icon('trash') ?>
                                             </button>
                                         </form>
@@ -180,9 +177,8 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php endif; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
 </div>
-

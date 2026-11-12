@@ -10,36 +10,38 @@ export function initLdapAdmin() {
         return;
     }
 
-    // 1. Tab Switching
+    // 1. Tab-Umschaltung
     const tabLinks = document.querySelectorAll('.tab-btn[data-tab]');
     const tabContents = document.querySelectorAll('.tab-content');
 
     function activateTab(tabId) {
-        tabLinks.forEach(btn => {
+        tabLinks.forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.tab === tabId);
         });
-        tabContents.forEach(content => {
+        tabContents.forEach((content) => {
             content.classList.toggle('active', content.id === tabId);
         });
     }
 
-    tabLinks.forEach(btn => {
+    tabLinks.forEach((btn) => {
         btn.addEventListener('click', (e) => {
             e.preventDefault();
             const tabId = btn.dataset.tab;
-            activateTab(tabId);
-            window.location.hash = tabId;
+            if (tabId) {
+                activateTab(tabId);
+                window.location.hash = tabId;
+            }
         });
     });
 
     if (window.location.hash) {
         const hashTab = window.location.hash.replace('#', '');
-        if (document.getElementById(hashTab)) {
+        if (hashTab && document.getElementById(hashTab)) {
             activateTab(hashTab);
         }
     }
 
-    // 2. Port Auto-Switching based on encryption
+    // 2. Automatische Port-Vorbelegung anhand der Verschlüsselung
     const encryptionSelect = document.getElementById('ldap-encryption');
     const portInput = document.getElementById('ldap-port');
     if (encryptionSelect && portInput) {
@@ -57,21 +59,28 @@ export function initLdapAdmin() {
         });
     }
 
-    // Helper to render feedback messages
+    function setButtonLoading(btn, isLoading, loadingText, defaultText) {
+        btn.disabled = isLoading;
+        const labelEl = btn.querySelector('[data-btn-label]');
+        if (labelEl) {
+            labelEl.textContent = isLoading ? loadingText : defaultText;
+        } else {
+            btn.textContent = isLoading ? loadingText : defaultText;
+        }
+    }
+
     function setFeedback(elementId, isSuccess, message) {
         const el = document.getElementById(elementId);
         if (!el) return;
-        el.className = `alert ${isSuccess ? 'alert-success' : 'alert-danger'} mt-2`;
+        el.className = `alert ${isSuccess ? 'alert-success' : 'alert-error'} adm-ldap-feedback`;
         el.textContent = message;
-        el.style.display = 'block';
     }
 
-    // 3. Test Connection
+    // 3. Verbindungstest
     const btnTestConn = document.getElementById('btn-test-connection');
     if (btnTestConn) {
         btnTestConn.addEventListener('click', async () => {
-            btnTestConn.disabled = true;
-            btnTestConn.textContent = 'Verbindung wird geprüft...';
+            setButtonLoading(btnTestConn, true, 'Verbindung wird geprüft...', 'Verbindung testen');
             try {
                 const data = {
                     host: document.getElementById('ldap-host')?.value || '',
@@ -86,22 +95,20 @@ export function initLdapAdmin() {
                     body: data,
                 });
 
-                setFeedback('test-connection-result', true, res.message || 'Verbindung erfolgreich');
+                setFeedback('test-connection-result', true, res.message || 'Verbindung erfolgreich.');
             } catch (err) {
                 setFeedback('test-connection-result', false, err.message || 'Verbindung fehlgeschlagen.');
             } finally {
-                btnTestConn.disabled = false;
-                btnTestConn.textContent = 'Verbindung testen';
+                setButtonLoading(btnTestConn, false, 'Verbindung wird geprüft...', 'Verbindung testen');
             }
         });
     }
 
-    // 4. Test Bind
+    // 4. Bind-Test
     const btnTestBind = document.getElementById('btn-test-bind');
     if (btnTestBind) {
         btnTestBind.addEventListener('click', async () => {
-            btnTestBind.disabled = true;
-            btnTestBind.textContent = 'Anmeldung wird geprüft...';
+            setButtonLoading(btnTestBind, true, 'Anmeldung wird geprüft...', 'Bind testen');
             try {
                 const data = {
                     host: document.getElementById('ldap-host')?.value || '',
@@ -118,29 +125,27 @@ export function initLdapAdmin() {
                     body: data,
                 });
 
-                setFeedback('test-bind-result', true, res.message || 'Anmeldung erfolgreich');
+                setFeedback('test-bind-result', true, res.message || 'Anmeldung erfolgreich.');
             } catch (err) {
                 setFeedback('test-bind-result', false, err.message || 'Anmeldung fehlgeschlagen.');
             } finally {
-                btnTestBind.disabled = false;
-                btnTestBind.textContent = 'Anmeldung testen';
+                setButtonLoading(btnTestBind, false, 'Anmeldung wird geprüft...', 'Bind testen');
             }
         });
     }
 
-    // 5. Test Query / Preview
+    // 5. Testabfrage / Vorschau
     const btnTestQuery = document.getElementById('btn-test-query');
     if (btnTestQuery) {
         btnTestQuery.addEventListener('click', async () => {
             const usernameInput = document.getElementById('test-query-username');
             const username = usernameInput ? usernameInput.value.trim() : '';
             if (!username) {
-                setFeedback('test-query-result', false, 'Bitte einen Benutzernamen eingeben.');
+                setFeedback('test-query-result', false, 'Bitte gib einen Benutzernamen ein.');
                 return;
             }
 
-            btnTestQuery.disabled = true;
-            btnTestQuery.textContent = 'Abfrage läuft...';
+            setButtonLoading(btnTestQuery, true, 'Abfrage läuft...', 'Abfrage testen');
             const resultContainer = document.getElementById('test-query-preview');
 
             try {
@@ -151,48 +156,57 @@ export function initLdapAdmin() {
 
                 const u = res.user;
                 if (resultContainer) {
+                    const groups = Array.isArray(u.groups) ? u.groups : [];
+                    const groupItems = groups.length > 0
+                        ? `<ul class="adm-ldap-group-list">${groups.map((g) => `<li><code>${escapeHtml(g)}</code></li>`).join('')}</ul>`
+                        : '<span class="text-muted">Keine Gruppen</span>';
+
                     resultContainer.innerHTML = `
-                        <div class="card p-3 mt-3 bg-light">
-                            <h6>Gefundener Datensatz:</h6>
-                            <table class="table table-sm table-bordered mt-2">
-                                <tr><th>Benutzername</th><td><code>${escapeHtml(u.username)}</code></td></tr>
-                                <tr><th>Vollständiger Name</th><td>${escapeHtml(u.full_name)}</td></tr>
-                                <tr><th>E-Mail</th><td>${escapeHtml(u.email)}</td></tr>
-                                <tr><th>Abteilung</th><td>${escapeHtml(u.department || '–')}</td></tr>
-                                <tr><th>Telefon</th><td>${escapeHtml(u.phone || '–')}</td></tr>
-                                <tr><th>GUID</th><td><code>${escapeHtml(u.guid)}</code></td></tr>
-                                <tr><th>Status</th><td>${u.is_active ? '<span class="badge badge-success">Aktiv</span>' : '<span class="badge badge-danger">Gesperrt</span>'}</td></tr>
-                                <tr><th>Gruppen (${u.groups ? u.groups.length : 0})</th><td><ul class="mb-0 pl-3">${(u.groups || []).map(g => `<li><code>${escapeHtml(g)}</code></li>`).join('')}</ul></td></tr>
-                            </table>
+                        <div class="adm-ldap-preview-card">
+                            <h3 class="adm-ldap-preview-title">Gefundener Datensatz</h3>
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <tbody>
+                                        <tr><th>Benutzername</th><td><code>${escapeHtml(u.username)}</code></td></tr>
+                                        <tr><th>Vollständiger Name</th><td>${escapeHtml(u.full_name)}</td></tr>
+                                        <tr><th>E-Mail</th><td>${escapeHtml(u.email)}</td></tr>
+                                        <tr><th>Abteilung</th><td>${escapeHtml(u.department || '–')}</td></tr>
+                                        <tr><th>Telefon</th><td>${escapeHtml(u.phone || '–')}</td></tr>
+                                        <tr><th>GUID</th><td><code>${escapeHtml(u.guid)}</code></td></tr>
+                                        <tr><th>Status</th><td>${u.is_active ? '<span class="badge badge-success">Aktiv</span>' : '<span class="badge badge-danger">Gesperrt</span>'}</td></tr>
+                                        <tr><th>Gruppen (${groups.length})</th><td>${groupItems}</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     `;
                 }
                 setFeedback('test-query-result', true, `Erfolgreich aufgelöst: ${u.username}`);
             } catch (err) {
-                if (resultContainer) resultContainer.innerHTML = '';
+                if (resultContainer) {
+                    resultContainer.innerHTML = '';
+                }
                 setFeedback('test-query-result', false, err.message || 'Benutzer nicht gefunden.');
             } finally {
-                btnTestQuery.disabled = false;
-                btnTestQuery.textContent = 'Abfrage testen';
+                setButtonLoading(btnTestQuery, false, 'Abfrage läuft...', 'Abfrage testen');
             }
         });
     }
 
-    // 6. Manual Sync Now
+    // 6. Manueller Sofort-Abgleich
     const btnSyncNow = document.getElementById('btn-sync-now');
     if (btnSyncNow) {
         btnSyncNow.addEventListener('click', async () => {
             const ok = await confirm('Möchtest du die LDAP-Synchronisation jetzt starten?', {
                 title: 'Synchronisation starten',
                 confirmText: 'Jetzt starten',
-                type: 'primary'
+                type: 'primary',
             });
             if (!ok) {
                 return;
             }
 
-            btnSyncNow.disabled = true;
-            btnSyncNow.textContent = 'Synchronisation läuft...';
+            setButtonLoading(btnSyncNow, true, 'Synchronisation läuft...', 'Jetzt abgleichen');
 
             try {
                 const res = await apiRequest('/api/ldap/sync-now', {
@@ -201,8 +215,8 @@ export function initLdapAdmin() {
 
                 const badge = document.getElementById('sync-status-badge');
                 if (badge) {
-                    badge.className = `badge ${res.badge_class}`;
-                    badge.textContent = res.status_label;
+                    badge.className = `badge ${res.badge_class || 'badge-neutral'}`;
+                    badge.textContent = res.status_label || '';
                 }
 
                 const lastSyncEl = document.getElementById('sync-last-time');
@@ -210,7 +224,8 @@ export function initLdapAdmin() {
                     lastSyncEl.textContent = res.synced_at;
                 }
 
-                const msg = `Synchronisation abgeschlossen (${res.duration_seconds}s): ` +
+                const msg =
+                    `Synchronisation abgeschlossen (${res.duration_seconds}s): ` +
                     `${res.users_imported} importiert, ${res.users_updated} aktualisiert, ` +
                     `${res.users_deactivated} deaktiviert, ${res.users_skipped} übersprungen.`;
 
@@ -218,8 +233,7 @@ export function initLdapAdmin() {
             } catch (err) {
                 setFeedback('sync-now-result', false, err.message || 'Synchronisation fehlgeschlagen.');
             } finally {
-                btnSyncNow.disabled = false;
-                btnSyncNow.textContent = 'Jetzt synchronisieren';
+                setButtonLoading(btnSyncNow, false, 'Synchronisation läuft...', 'Jetzt abgleichen');
             }
         });
     }
@@ -231,6 +245,6 @@ export function initLdapAdmin() {
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
+            .replace(/'/g, '&apos;');
     }
 }

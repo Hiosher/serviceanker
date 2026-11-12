@@ -1,0 +1,895 @@
+/**
+ * ServiceAnker – Systemeinstellungen & Dokumentations-Explorer (Teilpaket 6E)
+ *
+ * Kapselt sämtliche Client-Logik für:
+ * - views/admin/settings/index.php
+ * - views/admin/settings/documentation.php
+ */
+import { confirm as modalConfirm, toast } from './modal.js';
+
+const SVG_ICONS = {
+    checkCircle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-check-circle" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    hourglass: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-hourglass" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>',
+    statusDot: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="icon icon-status-dot"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>',
+    unlock: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-unlock" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+    lock: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-lock" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    plug: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-plug" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 2v6"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>',
+    spinner: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-spinner icon-spin" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>',
+};
+
+function escapeHtmlText(str) {
+    const div = document.createElement('div');
+    div.textContent = str ?? '';
+    return div.innerHTML;
+}
+
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
+
+function initProgressBars() {
+    document.querySelectorAll('[data-progress-width]').forEach((bar) => {
+        if (!(bar instanceof HTMLElement)) {
+            return;
+        }
+        const pct = Math.min(100, Math.max(0, Number(bar.getAttribute('data-progress-width') || 0)));
+        bar.style.width = `${pct}%`;
+    });
+}
+
+function initDocExplorer() {
+    const filterInput = document.getElementById('doc-filter-input');
+    if (filterInput instanceof HTMLInputElement) {
+        filterInput.addEventListener('input', () => {
+            const q = filterInput.value.toLowerCase().trim();
+            document.querySelectorAll('#doc-catalog-list .doc-item-link').forEach((item) => {
+                const name = (item.getAttribute('data-name') || '').toLowerCase();
+                item.classList.toggle('d-none', q !== '' && !name.includes(q));
+            });
+        });
+    }
+
+    document.querySelectorAll('[data-doc-scroll-top]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-doc-scroll-top') || '';
+            const scrollEl = targetId ? document.getElementById(targetId) : null;
+            if (scrollEl) {
+                scrollEl.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        });
+    });
+}
+
+function initInlineDrawers() {
+    document.querySelectorAll('[data-adm-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-adm-toggle') || '';
+            const drawer = targetId ? document.getElementById(targetId) : null;
+            if (!drawer) {
+                return;
+            }
+            const willOpen = drawer.classList.contains('d-none');
+            drawer.classList.toggle('d-none', !willOpen);
+            if (willOpen) {
+                const firstInput = drawer.querySelector('input:not([type="hidden"]), textarea, select');
+                if (firstInput instanceof HTMLElement) {
+                    firstInput.focus();
+                }
+            }
+        });
+    });
+}
+
+function initStateMachineMatrix() {
+    const form = document.getElementById('form-state-machine-settings');
+    if (!form) {
+        return;
+    }
+
+    let itilStaffMap = {};
+    let itilReqMap = {};
+    let flexStaffMap = {};
+    let flexReqMap = {};
+
+    try {
+        itilStaffMap = JSON.parse(form.getAttribute('data-preset-itil-staff') || '{}');
+        itilReqMap = JSON.parse(form.getAttribute('data-preset-itil-req') || '{}');
+        flexStaffMap = JSON.parse(form.getAttribute('data-preset-flex-staff') || '{}');
+        flexReqMap = JSON.parse(form.getAttribute('data-preset-flex-req') || '{}');
+    } catch {
+        // Sichere leere Fallbacks beibehalten
+    }
+
+    const cardItil = document.getElementById('card-mode-itil');
+    const cardCustom = document.getElementById('card-mode-custom');
+    const badge = document.getElementById('matrix-mode-hint-badge');
+
+    function setModeUi(mode) {
+        const isCustom = mode === 'custom';
+        if (cardCustom) {
+            cardCustom.classList.toggle('is-selected', isCustom);
+        }
+        if (cardItil) {
+            cardItil.classList.toggle('is-selected', !isCustom);
+        }
+        if (badge) {
+            badge.textContent = isCustom ? 'Individuell editierbar' : 'ITIL-Standard aktiv';
+        }
+    }
+
+    function autoSwitchToCustomMode() {
+        const customRadio = form.querySelector('input[name="mode"][value="custom"]');
+        if (customRadio instanceof HTMLInputElement && !customRadio.checked) {
+            customRadio.checked = true;
+            setModeUi('custom');
+        }
+    }
+
+    function applyTransitionPreset(presetName) {
+        const staffMap = presetName === 'flexible' ? flexStaffMap : itilStaffMap;
+        const reqMap = presetName === 'flexible' ? flexReqMap : itilReqMap;
+
+        form.querySelectorAll('.sm-staff-checkbox').forEach((cb) => {
+            if (!(cb instanceof HTMLInputElement)) {
+                return;
+            }
+            const fromKey = cb.getAttribute('data-from') || '';
+            const toKey = cb.getAttribute('data-to') || '';
+            const allowed = Array.isArray(staffMap[fromKey]) ? staffMap[fromKey] : [];
+            cb.checked = allowed.includes(toKey);
+        });
+
+        form.querySelectorAll('.sm-req-checkbox').forEach((cb) => {
+            if (!(cb instanceof HTMLInputElement)) {
+                return;
+            }
+            const fromKey = cb.getAttribute('data-from') || '';
+            const toKey = cb.getAttribute('data-to') || '';
+            const allowed = Array.isArray(reqMap[fromKey]) ? reqMap[fromKey] : [];
+            cb.checked = allowed.includes(toKey);
+        });
+
+        if (presetName === 'flexible') {
+            autoSwitchToCustomMode();
+        }
+    }
+
+    form.querySelectorAll('input[name="mode"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (radio instanceof HTMLInputElement && radio.checked) {
+                setModeUi(radio.value);
+            }
+        });
+    });
+
+    form.querySelectorAll('.sm-staff-checkbox, .sm-req-checkbox, #sm-req-resolution, #sm-req-pending, #sm-req-reopen').forEach((cb) => {
+        cb.addEventListener('change', autoSwitchToCustomMode);
+    });
+
+    form.querySelectorAll('[data-sm-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const preset = btn.getAttribute('data-sm-preset') || 'itil';
+            applyTransitionPreset(preset);
+        });
+    });
+}
+
+function initTabsAndMaintenance() {
+    let maintenancePollTimer = null;
+
+    function renderMaintenanceUi(data) {
+        if (!data) {
+            return;
+        }
+
+        const banner = document.getElementById('maint-status-banner');
+        const icon = document.getElementById('maint-status-icon');
+        const headline = document.getElementById('maint-status-headline');
+        const subline = document.getElementById('maint-status-subline');
+        const toggleBtn = document.getElementById('btn-maint-toggle');
+        const formAction = document.getElementById('maint-form-action');
+        const tabBadge = document.getElementById('tab-maint-badge');
+        const checkedAt = document.getElementById('maint-checked-at');
+
+        if (checkedAt && data.checked_at) {
+            checkedAt.textContent = data.checked_at;
+        }
+
+        if (tabBadge) {
+            tabBadge.classList.toggle('d-none', !data.maintenance_active);
+        }
+
+        if (banner && icon && headline && subline) {
+            banner.classList.remove('is-ready', 'is-draining', 'is-inactive');
+            if (data.state === 'ready') {
+                banner.classList.add('is-ready');
+                icon.innerHTML = SVG_ICONS.checkCircle;
+                headline.textContent = 'OK – Alles ruhig! Wartungsarbeiten können jetzt sicher durchgeführt werden.';
+                subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt, Benutzer werden auf die Wartungsseite umgeleitet und es laufen keine Hintergrund-Worker oder DB-Prozesse mehr.';
+            } else if (data.state === 'draining') {
+                banner.classList.add('is-draining');
+                icon.innerHTML = SVG_ICONS.hourglass;
+                headline.textContent = 'Wartungsmodus aktiv – Warte auf laufende Hintergrundprozesse (Drain-Phase)...';
+                subline.innerHTML = 'Flag <code>/storage/maintenance.flag</code> ist gesetzt (keine neuen Aufrufe/Worker-Starts), aber es sind noch Prozesse aktiv. Bitte warte mit den Arbeiten auf das grüne OK.';
+            } else {
+                banner.classList.add('is-inactive');
+                icon.innerHTML = SVG_ICONS.statusDot;
+                headline.textContent = 'Normalbetrieb – Wartungsmodus ist deaktiviert';
+                subline.textContent = 'Alle Benutzer und Hintergrund-Worker arbeiten regulär. Aktiviere den Wartungsmodus vor Updates, Backups oder Infrastrukturarbeiten.';
+            }
+        }
+
+        if (toggleBtn && formAction instanceof HTMLInputElement) {
+            if (data.maintenance_active) {
+                formAction.value = 'disable';
+                toggleBtn.className = 'btn btn-primary';
+                toggleBtn.innerHTML = `${SVG_ICONS.unlock} Wartungsmodus beenden`;
+            } else {
+                formAction.value = 'enable';
+                toggleBtn.className = 'btn btn-danger';
+                toggleBtn.innerHTML = `${SVG_ICONS.lock} Wartungsmodus aktivieren`;
+            }
+        }
+
+        const workersBadge = document.getElementById('maint-workers-badge');
+        const workersTbody = document.getElementById('maint-workers-tbody');
+        if (workersBadge && data.workers) {
+            const wCount = Number(data.workers.active_count || 0);
+            workersBadge.className = 'badge ' + (wCount === 0 ? 'badge-success' : 'badge-warning');
+            workersBadge.textContent = wCount === 0 ? 'Alle ruhig (0 aktiv)' : `${wCount} aktiv`;
+        }
+        if (workersTbody && data.workers && Array.isArray(data.workers.items)) {
+            workersTbody.innerHTML = data.workers.items.map((w) => `
+                <tr>
+                    <td>${escapeHtmlText(w.name)}</td>
+                    <td class="text-mono text-muted">${escapeHtmlText(w.last_activity || 'Noch nie')}</td>
+                    <td class="text-right">
+                        ${w.is_running
+                            ? `<span class="badge badge-warning">${SVG_ICONS.hourglass} Arbeitet...</span>`
+                            : '<span class="badge badge-success">Ruhig</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        const queuesBadge = document.getElementById('maint-queues-badge');
+        const cliProcCount = document.getElementById('maint-cli-proc-count');
+        const qInProg = Number(data.queues?.in_progress_count || 0) + Number(data.cli_processes?.active_count || 0);
+        if (queuesBadge) {
+            queuesBadge.className = 'badge ' + (qInProg === 0 ? 'badge-success' : 'badge-warning');
+            queuesBadge.textContent = qInProg === 0 ? 'Ruhig (0 in Arbeit)' : `${qInProg} in Arbeit`;
+        }
+        if (cliProcCount && data.cli_processes) {
+            const cCount = Number(data.cli_processes.active_count || 0);
+            cliProcCount.innerHTML = cCount > 0
+                ? `<strong class="text-warning">${cCount} Prozess(e) aktiv</strong>`
+                : '<span class="text-success">Keine aktiven Prozesse</span>';
+        }
+
+        const dbBadge = document.getElementById('maint-db-badge');
+        const dbDetail = document.getElementById('maint-db-detail');
+        const locksDetail = document.getElementById('maint-locks-detail');
+        const dbCount = Number(data.database?.active_count || 0);
+        const locksCount = Number(data.ticket_locks?.active_count || 0);
+        if (dbBadge) {
+            dbBadge.className = 'badge ' + ((dbCount + locksCount) === 0 ? 'badge-success' : 'badge-warning');
+            dbBadge.textContent = (dbCount + locksCount) === 0 ? 'Ruhig' : `${dbCount + locksCount} aktiv`;
+        }
+        if (dbDetail) {
+            dbDetail.innerHTML = dbCount > 0
+                ? `<strong class="text-warning">${dbCount} aktiv</strong>`
+                : '<span class="text-success">0 aktiv (ruhig)</span>';
+        }
+        if (locksDetail) {
+            locksDetail.innerHTML = locksCount > 0
+                ? `<strong class="text-warning">${locksCount} Benutzer aktiv</strong>`
+                : '<span class="text-success">0 aktive Bearbeitungen</span>';
+        }
+    }
+
+    async function refreshMaintenanceStatus() {
+        try {
+            const res = await fetch('/api/admin/maintenance/status', {
+                headers: { Accept: 'application/json' },
+            });
+            const json = await res.json();
+            if (json.success && json.data) {
+                renderMaintenanceUi(json.data);
+            }
+        } catch {
+            // Transiente Polling-Fehler stillschweigend ignorieren
+        }
+    }
+
+    function updateMaintenancePolling() {
+        const maintTab = document.getElementById('tab-maintenance');
+        const isVisible = Boolean(maintTab && maintTab.classList.contains('active'));
+        if (isVisible) {
+            if (!maintenancePollTimer) {
+                refreshMaintenanceStatus();
+                maintenancePollTimer = setInterval(refreshMaintenanceStatus, 2000);
+            }
+        } else if (maintenancePollTimer) {
+            clearInterval(maintenancePollTimer);
+            maintenancePollTimer = null;
+        }
+    }
+
+    const refreshBtn = document.getElementById('btn-maint-refresh');
+    if (refreshBtn instanceof HTMLButtonElement) {
+        refreshBtn.addEventListener('click', async () => {
+            refreshBtn.disabled = true;
+            await refreshMaintenanceStatus();
+            refreshBtn.disabled = false;
+        });
+    }
+
+    const maintForm = document.getElementById('maint-toggle-form');
+    if (maintForm instanceof HTMLFormElement) {
+        maintForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const formActionEl = document.getElementById('maint-form-action');
+            const formAction = formActionEl instanceof HTMLInputElement ? formActionEl.value : 'enable';
+            const toggleBtn = document.getElementById('btn-maint-toggle');
+            const endpoint = formAction === 'disable'
+                ? '/api/admin/maintenance/disable'
+                : '/api/admin/maintenance/enable';
+
+            if (toggleBtn instanceof HTMLButtonElement) {
+                toggleBtn.disabled = true;
+            }
+
+            try {
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                    body: JSON.stringify({}),
+                });
+                const json = await res.json();
+                if (json.success && json.data) {
+                    renderMaintenanceUi(json.data);
+                } else {
+                    maintForm.submit();
+                }
+            } catch {
+                maintForm.submit();
+            } finally {
+                if (toggleBtn instanceof HTMLButtonElement) {
+                    toggleBtn.disabled = false;
+                }
+            }
+        });
+    }
+
+    function activateSettingsTab(targetTab) {
+        if (!targetTab) {
+            return;
+        }
+        document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-tab') === targetTab);
+        });
+        document.querySelectorAll('.tab-content').forEach((c) => {
+            c.classList.toggle('active', c.id === targetTab);
+        });
+
+        const tabKey = targetTab.replace(/^tab-/, '');
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tabKey);
+        window.history.replaceState({}, '', url.toString());
+
+        updateMaintenancePolling();
+    }
+
+    document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetTab = btn.getAttribute('data-tab') || '';
+            activateSettingsTab(targetTab);
+        });
+    });
+
+    document.querySelectorAll('[data-switch-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetTab = btn.getAttribute('data-switch-tab') || '';
+            activateSettingsTab(targetTab);
+        });
+    });
+
+    updateMaintenancePolling();
+}
+
+function initHardeningGenerator() {
+    const form = document.getElementById('hardening-generator-form');
+    if (!(form instanceof HTMLFormElement)) {
+        return;
+    }
+
+    const migBox = document.getElementById('gen-box-migrator');
+    const migPassBox = document.getElementById('gen-box-migrator-pass');
+    const audBox = document.getElementById('gen-box-auditor');
+    const audPassBox = document.getElementById('gen-box-auditor-pass');
+
+    function syncTierFields(tier) {
+        const showMig = tier !== 'a';
+        const showAud = tier === 'c';
+        if (migBox) migBox.classList.toggle('d-none', !showMig);
+        if (migPassBox) migPassBox.classList.toggle('d-none', !showMig);
+        if (audBox) audBox.classList.toggle('d-none', !showAud);
+        if (audPassBox) audPassBox.classList.toggle('d-none', !showAud);
+    }
+
+    form.querySelectorAll('input[name="target_tier"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (radio instanceof HTMLInputElement && radio.checked) {
+                syncTierFields(radio.value);
+            }
+        });
+    });
+
+    const initialTierRadio = form.querySelector('input[name="target_tier"]:checked');
+    if (initialTierRadio instanceof HTMLInputElement) {
+        syncTierFields(initialTierRadio.value);
+    }
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const tierRadio = form.querySelector('input[name="target_tier"]:checked');
+        const tier = tierRadio instanceof HTMLInputElement ? tierRadio.value : 'b';
+        const driver = document.getElementById('gen-driver')?.value || 'mysql';
+        const database = document.getElementById('gen-database')?.value.trim() || 'serviceanker';
+        const appUser = document.getElementById('gen-app-user')?.value.trim() || 'serviceanker_app';
+        const appPass = document.getElementById('gen-app-pass')?.value || '';
+        const migUser = document.getElementById('gen-mig-user')?.value.trim() || 'serviceanker_migrator';
+        const migPass = document.getElementById('gen-mig-pass')?.value || '';
+        const audUser = document.getElementById('gen-aud-user')?.value.trim() || 'serviceanker_auditor';
+        const audPass = document.getElementById('gen-aud-pass')?.value || '';
+        const host = document.getElementById('gen-host')?.value.trim() || '%';
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        if (submitBtn instanceof HTMLButtonElement) {
+            submitBtn.disabled = true;
+        }
+
+        try {
+            const res = await fetch('/api/admin/database/generate-grants', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-Token': getCsrfToken(),
+                },
+                body: JSON.stringify({
+                    tier,
+                    driver,
+                    database,
+                    app_user: appUser,
+                    app_pass: appPass,
+                    migrator_user: migUser,
+                    migrator_pass: migPass,
+                    auditor_user: audUser,
+                    auditor_pass: audPass,
+                    host,
+                }),
+            });
+
+            const json = await res.json();
+            if (json.success && json.data) {
+                const resultsArea = document.getElementById('hardening-results-area');
+                const sqlOut = document.getElementById('hardening-sql-output');
+                const envOut = document.getElementById('hardening-env-output');
+                const summary = document.getElementById('hardening-tier-summary');
+
+                if (resultsArea) resultsArea.classList.remove('d-none');
+                if (sqlOut instanceof HTMLTextAreaElement) sqlOut.value = json.data.sql || '';
+                if (envOut instanceof HTMLTextAreaElement) envOut.value = json.data.env_snippet || '';
+                if (summary) {
+                    summary.innerHTML = `<strong>${escapeHtmlText(json.data.tier_label)}:</strong> ${escapeHtmlText(json.data.summary)}`;
+                }
+            } else {
+                toast.error('Fehler: ' + (json.error?.message || json.message || 'Unbekannter Fehler'));
+            }
+        } catch (err) {
+            toast.error('Netzwerkfehler: ' + (err?.message || 'Verbindung fehlgeschlagen'));
+        } finally {
+            if (submitBtn instanceof HTMLButtonElement) {
+                submitBtn.disabled = false;
+            }
+        }
+    });
+
+    document.querySelectorAll('[data-copy-hardening]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-copy-hardening') || '';
+            const el = targetId ? document.getElementById(targetId) : null;
+            if (!(el instanceof HTMLTextAreaElement) || !el.value) {
+                return;
+            }
+            navigator.clipboard.writeText(el.value).then(() => {
+                toast.success('In die Zwischenablage kopiert.');
+            });
+        });
+    });
+
+    const downloadBtn = document.getElementById('btn-download-hardening-sql');
+    if (downloadBtn) {
+        downloadBtn.addEventListener('click', () => {
+            const sqlEl = document.getElementById('hardening-sql-output');
+            const sql = sqlEl instanceof HTMLTextAreaElement ? sqlEl.value : '';
+            if (!sql) {
+                return;
+            }
+            const blob = new Blob([sql], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'serviceanker_grants.sql';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
+        });
+    }
+
+    const verifyBtn = document.getElementById('btn-verify-hardening');
+    if (verifyBtn instanceof HTMLButtonElement) {
+        verifyBtn.addEventListener('click', async () => {
+            const box = document.getElementById('hardening-verification-box');
+            const list = document.getElementById('hardening-checks-list');
+            if (!box || !list) {
+                return;
+            }
+
+            box.classList.remove('d-none');
+            verifyBtn.disabled = true;
+            list.innerHTML = `<div class="text-muted">${SVG_ICONS.spinner} Diagnoseprüfungen werden ausgeführt...</div>`;
+
+            try {
+                const res = await fetch('/api/admin/database/verify-hardening', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                });
+
+                const json = await res.json();
+                if (json.success && json.data) {
+                    const checks = Array.isArray(json.data.checks) ? json.data.checks : [];
+                    if (checks.length === 0) {
+                        list.innerHTML = '<div class="text-muted">Keine Prüfergebnisse vorhanden.</div>';
+                        return;
+                    }
+
+                    list.innerHTML = checks.map((c) => {
+                        let badgeClass = 'badge-success';
+                        let badgeText = 'Bestanden';
+                        let itemMod = 'is-ok';
+
+                        if (c.status === 'warning') {
+                            badgeClass = 'badge-warning';
+                            badgeText = 'Warnung';
+                            itemMod = 'is-warning';
+                        } else if (c.status === 'fail') {
+                            badgeClass = 'badge-danger';
+                            badgeText = 'Fehlgeschlagen';
+                            itemMod = 'is-fail';
+                        } else if (c.status === 'info') {
+                            badgeClass = 'badge-info';
+                            badgeText = 'Hinweis';
+                            itemMod = 'is-info';
+                        }
+
+                        return `
+                            <div class="adm-set-check-item ${itemMod}">
+                                <div class="flex-between">
+                                    <strong>${escapeHtmlText(c.title)}</strong>
+                                    <span class="badge ${badgeClass}">${badgeText}</span>
+                                </div>
+                                <div>${escapeHtmlText(c.message)}</div>
+                                ${c.details ? `<div class="adm-set-check-detail text-mono">${escapeHtmlText(c.details)}</div>` : ''}
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    list.innerHTML = `<div class="text-danger">Fehler bei der Prüfung: ${escapeHtmlText(json.error?.message || json.message || 'Unbekannter Fehler')}</div>`;
+                }
+            } catch (err) {
+                list.innerHTML = `<div class="text-danger">Netzwerkfehler: ${escapeHtmlText(err?.message || 'Verbindung fehlgeschlagen')}</div>`;
+            } finally {
+                verifyBtn.disabled = false;
+            }
+        });
+    }
+}
+
+function initDatabaseMigrationWizard() {
+    const migForm = document.getElementById('db-migration-form');
+    if (!(migForm instanceof HTMLFormElement)) {
+        return;
+    }
+
+    migForm.addEventListener('submit', (e) => e.preventDefault());
+
+    const driverSelect = document.getElementById('target-driver');
+    const portInput = document.getElementById('target-port');
+    const portHint = document.getElementById('port-hint');
+    const sqlsrvOpt = document.getElementById('sqlsrv-options');
+    const pgsqlOpt = document.getElementById('pgsql-options');
+
+    function updateDriverDefaults(driver) {
+        if (!(portInput instanceof HTMLInputElement)) {
+            return;
+        }
+        if (driver === 'sqlsrv') {
+            portInput.value = '1433';
+            if (portHint) portHint.textContent = 'Standard-Port für MS-SQL: 1433';
+            if (sqlsrvOpt) sqlsrvOpt.classList.remove('d-none');
+            if (pgsqlOpt) pgsqlOpt.classList.add('d-none');
+        } else if (driver === 'pgsql') {
+            portInput.value = '5432';
+            if (portHint) portHint.textContent = 'Standard-Port für PostgreSQL: 5432';
+            if (sqlsrvOpt) sqlsrvOpt.classList.add('d-none');
+            if (pgsqlOpt) pgsqlOpt.classList.remove('d-none');
+        } else {
+            portInput.value = '3306';
+            if (portHint) portHint.textContent = 'Standard-Port für MySQL / MariaDB: 3306';
+            if (sqlsrvOpt) sqlsrvOpt.classList.add('d-none');
+            if (pgsqlOpt) pgsqlOpt.classList.add('d-none');
+        }
+    }
+
+    if (driverSelect instanceof HTMLSelectElement) {
+        driverSelect.addEventListener('change', () => {
+            updateDriverDefaults(driverSelect.value);
+        });
+    }
+
+    function getMigrationConfig() {
+        return {
+            driver: document.getElementById('target-driver')?.value || 'sqlsrv',
+            host: document.getElementById('target-host')?.value.trim() || '',
+            port: document.getElementById('target-port')?.value.trim() || '1433',
+            database: document.getElementById('target-database')?.value.trim() || '',
+            username: document.getElementById('target-username')?.value.trim() || '',
+            password: document.getElementById('target-password')?.value || '',
+            trust_server_certificate: document.getElementById('sqlsrv-trust-cert')?.checked ?? true,
+            encrypt: document.getElementById('sqlsrv-encrypt')?.checked ?? true,
+            ssl_mode: document.getElementById('pgsql-ssl-mode')?.value ?? 'prefer',
+        };
+    }
+
+    function logToConsole(msg) {
+        const consoleBox = document.getElementById('migration-console-log');
+        if (!consoleBox) {
+            return;
+        }
+        const now = new Date().toISOString().substring(11, 19);
+        consoleBox.textContent += `[${now}] ${msg}\n`;
+        consoleBox.scrollTop = consoleBox.scrollHeight;
+    }
+
+    function showBanner(type, message) {
+        const b = document.getElementById('migration-alert');
+        if (!b) {
+            return;
+        }
+        const alertClass = type === 'success'
+            ? 'alert-success'
+            : (type === 'warning' ? 'alert-warning' : 'alert-danger');
+        b.className = `alert ${alertClass} mb-lg`;
+        b.textContent = message;
+    }
+
+    const testBtn = document.getElementById('btn-test-conn');
+    const startBtn = document.getElementById('btn-start-mig');
+
+    if (testBtn instanceof HTMLButtonElement) {
+        testBtn.addEventListener('click', async () => {
+            const cfg = getMigrationConfig();
+            if (!cfg.host || !cfg.database || !cfg.username) {
+                showBanner('error', 'Bitte gib Host, Datenbankname und Benutzername an.');
+                return;
+            }
+
+            testBtn.disabled = true;
+            testBtn.textContent = 'Verbindung wird geprüft...';
+
+            try {
+                const res = await fetch('/api/admin/database/test-connection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                    body: JSON.stringify(cfg),
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    showBanner('success', `Verbindungstest erfolgreich! Zielversion: ${data.data?.server_version || 'OK'}. DDL-Rechte bestätigt.`);
+                    if (startBtn instanceof HTMLButtonElement) startBtn.disabled = false;
+                } else {
+                    showBanner('error', `Verbindungsfehler: ${data.error?.message || 'Unbekannter Fehler'}`);
+                    if (startBtn instanceof HTMLButtonElement) startBtn.disabled = true;
+                }
+            } catch (err) {
+                showBanner('error', `Netzwerkfehler beim Verbindungstest: ${err?.message || 'Verbindung fehlgeschlagen'}`);
+                if (startBtn instanceof HTMLButtonElement) startBtn.disabled = true;
+            } finally {
+                testBtn.disabled = false;
+                testBtn.innerHTML = `${SVG_ICONS.plug} 1. Verbindung testen &amp; DDL prüfen`;
+            }
+        });
+    }
+
+    if (startBtn instanceof HTMLButtonElement) {
+        startBtn.addEventListener('click', async () => {
+            const ok = await modalConfirm(
+                'ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Möchtest du fortfahren?',
+                {
+                    title: 'Live-Migration starten',
+                    type: 'warning',
+                    confirmText: 'Migration starten',
+                }
+            );
+
+            if (!ok) {
+                return;
+            }
+
+            const cfg = getMigrationConfig();
+            const csrfToken = getCsrfToken();
+
+            const progressCard = document.getElementById('migration-progress-card');
+            const progressBar = document.getElementById('migration-progress-bar');
+            const phaseLabel = document.getElementById('progress-phase-label');
+            const percentLabel = document.getElementById('progress-percent-label');
+            const detailLabel = document.getElementById('progress-detail-label');
+            const consoleBox = document.getElementById('migration-console-log');
+
+            if (progressCard) progressCard.classList.remove('d-none');
+            if (consoleBox) consoleBox.textContent = '';
+            if (testBtn instanceof HTMLButtonElement) testBtn.disabled = true;
+            startBtn.disabled = true;
+
+            try {
+                if (phaseLabel) phaseLabel.textContent = 'Schritt 1/5: Aktiviere Wartungsmodus...';
+                logToConsole('Aktiviere Wartungsmodus (storage/maintenance.flag)...');
+
+                const startRes = await fetch('/api/admin/database/start-migration', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ target: cfg }),
+                });
+                const startData = await startRes.json();
+                if (!startData.success) {
+                    throw new Error(startData.error?.message || 'Fehler beim Starten');
+                }
+
+                const tables = Array.isArray(startData.data?.tables) ? startData.data.tables : [];
+                logToConsole(`Wartungsmodus aktiv. ${tables.length} Tabellen in geordneter Sequenz identifiziert.`);
+
+                if (phaseLabel) phaseLabel.textContent = 'Schritt 2/5: Erstelle Zielschema (DDL)...';
+                if (progressBar instanceof HTMLElement) progressBar.style.width = '10%';
+                if (percentLabel) percentLabel.textContent = '10%';
+                logToConsole(`Führe DDL-Migrationen für Treiber '${cfg.driver}' auf Zielinstanz aus...`);
+
+                const ddlRes = await fetch('/api/admin/database/migrate-schema', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ target: cfg }),
+                });
+                const ddlData = await ddlRes.json();
+                if (!ddlData.success) {
+                    throw new Error(ddlData.error?.message || 'Schema-Erstellung fehlgeschlagen');
+                }
+
+                logToConsole(`Schema erfolgreich erstellt: ${ddlData.data?.executed?.length || 0} DDL-Skripte angewandt.`);
+
+                if (phaseLabel) phaseLabel.textContent = 'Schritt 3/5: Übertrage Datensätze (ETL-Chunking)...';
+                let tableIndex = 0;
+
+                for (const tbl of tables) {
+                    tableIndex++;
+                    let offset = 0;
+                    let finished = false;
+
+                    while (!finished) {
+                        const chunkRes = await fetch('/api/admin/database/transfer-chunk', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                            body: JSON.stringify({ target: cfg, table: tbl, offset, limit: 500 }),
+                        });
+
+                        const cData = await chunkRes.json();
+                        if (!cData.success) {
+                            throw new Error(cData.error?.message || `Fehler bei Tabelle ${tbl}`);
+                        }
+
+                        const info = cData.data;
+                        offset += info.transferred;
+                        finished = Boolean(info.is_finished);
+
+                        const overallPercent = Math.min(85, Math.round(10 + (tableIndex / Math.max(1, tables.length)) * 75));
+                        if (progressBar instanceof HTMLElement) progressBar.style.width = `${overallPercent}%`;
+                        if (percentLabel) percentLabel.textContent = `${overallPercent}%`;
+                        if (detailLabel) detailLabel.textContent = `${tbl}: ${offset}/${info.total} Zeilen`;
+                        logToConsole(`[OK] ${tbl}: Chunk kopiert (${offset}/${info.total} Datensätze)`);
+                    }
+                }
+
+                if (phaseLabel) phaseLabel.textContent = 'Schritt 4/5: Validiere Zeilenzahlen und schalte .env um...';
+                if (progressBar instanceof HTMLElement) progressBar.style.width = '95%';
+                if (percentLabel) percentLabel.textContent = '95%';
+                logToConsole('Gleiche Zeilenzahlen aller Tabellen ab...');
+
+                const finalRes = await fetch('/api/admin/database/finalize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ target: cfg }),
+                });
+                const fData = await finalRes.json();
+                if (!fData.success) {
+                    throw new Error(fData.error?.message || 'Validierungsfehler bei Finalisierung');
+                }
+
+                if (progressBar instanceof HTMLElement) progressBar.style.width = '100%';
+                if (percentLabel) percentLabel.textContent = '100%';
+                if (phaseLabel) phaseLabel.textContent = 'Schritt 5/5: Live-Migration erfolgreich abgeschlossen!';
+                logToConsole('Wartungsmodus deaktiviert. .env aktualisiert. Änderungsprotokoll geschrieben.');
+                logToConsole('System erfolgreich auf die neue Unternehmensdatenbank migriert!');
+
+                showBanner('success', 'Die Live-Migration wurde erfolgreich abgeschlossen! Die Seite wird in Kürze neu geladen.');
+                setTimeout(() => window.location.reload(), 3000);
+            } catch (err) {
+                const msg = err?.message || 'Unbekannter Fehler';
+                logToConsole(`ABBRUCH WEGEN FEHLER: ${msg}`);
+                showBanner('error', `Fehler während der Live-Migration: ${msg}`);
+                if (phaseLabel) phaseLabel.textContent = 'Migration mit Fehlern abgebrochen.';
+                if (testBtn instanceof HTMLButtonElement) testBtn.disabled = false;
+            }
+        });
+    }
+
+    const cancelBtn = document.getElementById('btn-cancel-mig');
+    if (cancelBtn instanceof HTMLButtonElement) {
+        cancelBtn.addEventListener('click', async () => {
+            const ok = await modalConfirm(
+                'Möchtest du den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?',
+                {
+                    title: 'Migration abbrechen',
+                    type: 'warning',
+                    confirmText: 'Wartungsmodus aufheben',
+                }
+            );
+            if (!ok) {
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/admin/database/cancel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+                });
+                const data = await res.json();
+                toast.success(data.data?.message || 'Wartungsmodus deaktiviert.');
+                setTimeout(() => window.location.reload(), 800);
+            } catch (err) {
+                toast.error('Fehler: ' + (err?.message || 'Verbindung fehlgeschlagen'));
+            }
+        });
+    }
+}
+
+export function initAdminSettings() {
+    initProgressBars();
+    initDocExplorer();
+    initInlineDrawers();
+    initStateMachineMatrix();
+    initTabsAndMaintenance();
+    initHardeningGenerator();
+    initDatabaseMigrationWizard();
+}

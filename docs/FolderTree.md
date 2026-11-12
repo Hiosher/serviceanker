@@ -1166,6 +1166,13 @@ serviceanker/                       # Repository-Root
 │   │       ├── admin-mail-accounts.js
 │   │       ├── app.js
 │   │       ├── modules/
+│   │       │   ├── admin_catalog_macros.js
+│   │       │   ├── admin_integrations.js
+│   │       │   ├── admin_mail.js
+│   │       │   ├── admin_service_routing.js
+│   │       │   ├── admin_settings.js
+│   │       │   ├── admin_templates.js
+│   │       │   ├── admin_users_rbac.js
 │   │       │   ├── api.js
 │   │       │   ├── catalog.js
 │   │       │   ├── cmdb_assets.js

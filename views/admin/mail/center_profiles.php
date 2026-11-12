@@ -1,37 +1,40 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\ServiceCenter> $serviceCenters
  * @var array<int, \App\Models\MailCenterProfile> $profilesByCenterId
  * @var list<\App\Models\MailAccount> $accounts
  */
 
-$canManage = \App\Core\Session::hasPermission('mail.manage')
-    && \App\Core\Session::get('role_slug') !== 'revisor';
+$canManage = isset($canManage)
+    ? (bool) $canManage
+    : (\App\Core\Session::hasPermission('mail.manage') && \App\Core\Session::get('role_slug') !== 'revisor');
 ?>
 
-<div class="container-fluid" style="padding: 1.5rem 0;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <a href="/admin/mail" class="text-muted" style="text-decoration: none;">&larr; Zurück</a>
-            </div>
-            <h2 style="margin: 4px 0 0 0;">Postfächer je Service-Center</h2>
+<div class="adm-mail-root" data-admin-mail-root>
+    <div class="adm-mail-page-header">
+        <div class="adm-mail-page-title-group">
+            <a href="/admin/mail" class="adm-mail-back-link">
+                <?= svg_icon('arrow-left') ?> Zurück
+            </a>
+            <h2 class="mt-0 mb-0">Postfächer je Service-Center</h2>
         </div>
-        <div>
+        <div class="action-group">
             <a href="/admin/mail-accounts" class="btn btn-secondary">
-                Postfächer verwalten
+                <?= svg_icon('mail') ?> Postfächer verwalten
             </a>
         </div>
     </div>
 
     <div class="card">
-        <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0; font-size: 1.1rem;">Profile</h3>
-            <span class="text-muted" style="font-size: 0.85rem;"><?= count($serviceCenters) ?> Service-Center</span>
+        <div class="card-header flex-between">
+            <h2>Profile</h2>
+            <span class="badge badge-neutral"><?= (int) count($serviceCenters) ?> Service-Center</span>
         </div>
 
         <div class="table-responsive">
-            <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
+            <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Service-Center</th>
@@ -40,15 +43,13 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
                         <th>Absendername</th>
                         <th>Eingangsbestätigung</th>
                         <th>Signatur</th>
-                        <th style="text-align: right;">Aktionen</th>
+                        <th class="text-right">Aktionen</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($serviceCenters)): ?>
                         <tr>
-                            <td colspan="7" class="text-center text-muted" style="padding: 3rem;">
-                                Keine Service-Center vorhanden.
-                            </td>
+                            <td colspan="7" class="empty-cell">Keine Service-Center vorhanden.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($serviceCenters as $sc): ?>
@@ -56,30 +57,30 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
                             <tr>
                                 <td>
                                     <strong><?= e($sc->name) ?></strong>
-                                    <div class="text-muted" style="font-size: 0.8rem;">
-                                        Slug: <code><?= e($sc->slug) ?></code> &bull; Präfix: <code><?= e($sc->codePrefix) ?></code>
+                                    <div class="adm-mail-meta">
+                                        Kennung: <code><?= e($sc->slug) ?></code> &bull; Präfix: <code><?= e($sc->codePrefix) ?></code>
                                         <?php if ($sc->isConfidential): ?>
-                                            &bull; <span class="badge badge-warning" style="font-size: 0.7rem;">Vertraulich</span>
+                                            &bull; <span class="badge badge-warning">Vertraulich</span>
                                         <?php endif; ?>
                                     </div>
                                 </td>
                                 <td>
                                     <?php if ($profile !== null && !empty($profile->inboundAccountEmail)): ?>
                                         <div><strong><?= e($profile->inboundAccountName ?? $profile->inboundAccountEmail) ?></strong></div>
-                                        <small class="text-muted"><?= e($profile->inboundAccountEmail) ?></small>
+                                        <div class="adm-mail-meta text-mono"><?= e($profile->inboundAccountEmail) ?></div>
                                     <?php elseif (!empty($sc->contactEmail)): ?>
-                                        <div><span class="text-muted">Kontakt:</span></div>
-                                        <small><?= e($sc->contactEmail) ?></small>
+                                        <div class="text-muted">Kontaktadresse</div>
+                                        <div class="adm-mail-meta text-mono"><?= e($sc->contactEmail) ?></div>
                                     <?php else: ?>
-                                        <span class="badge badge-secondary">Standard</span>
+                                        <span class="badge badge-neutral">Standard</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
                                     <?php if ($profile !== null && !empty($profile->outboundAccountEmail)): ?>
                                         <div><strong><?= e($profile->outboundAccountName ?? $profile->outboundAccountEmail) ?></strong></div>
-                                        <small class="text-muted"><?= e($profile->outboundAccountEmail) ?></small>
+                                        <div class="adm-mail-meta text-mono"><?= e($profile->outboundAccountEmail) ?></div>
                                     <?php else: ?>
-                                        <span class="badge badge-secondary">Standard</span>
+                                        <span class="badge badge-neutral">Standard</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -103,13 +104,13 @@ $canManage = \App\Core\Session::hasPermission('mail.manage')
                                         <span class="text-muted">Standard</span>
                                     <?php endif; ?>
                                 </td>
-                                <td style="text-align: right;">
+                                <td class="adm-mail-actions-cell">
                                     <?php if ($canManage): ?>
-                                        <a href="/admin/mail/center-profiles/<?= e($sc->id) ?>/edit" class="btn btn-sm btn-secondary">
-                                            Bearbeiten
+                                        <a href="/admin/mail/center-profiles/<?= (int) $sc->id ?>/edit" class="btn btn-sm btn-outline">
+                                            <?= svg_icon('edit') ?> Bearbeiten
                                         </a>
                                     <?php else: ?>
-                                        <span class="text-muted" style="font-size: 0.8rem;">Nur Lesen</span>
+                                        <span class="text-muted">Nur Lesen</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>

@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var bool $isEdit
  * @var \App\Models\AppProcurementBlueprint|null $blueprint
@@ -239,9 +241,10 @@ $defaultPdfConfig = $blueprint !== null ? $blueprint->pdfConfig : [
 ];
 
 $formAction = $isEdit && $blueprint !== null
-    ? '/admin/app-procurement/blueprints/' . $blueprint->id
+    ? '/admin/app-procurement/blueprints/' . (int) $blueprint->id
     : '/admin/app-procurement/blueprints';
 
+$csrfToken = \App\Core\Session::getCsrfToken();
 $rolesJson = json_encode(array_map(static fn($r) => ['slug' => $r->slug, 'name' => $r->name], $roles ?? []), JSON_UNESCAPED_UNICODE);
 $usersJson = json_encode(array_map(static fn($u) => ['id' => (string) $u->id, 'name' => $u->fullName() . ' (' . $u->email . ')'], $users ?? []), JSON_UNESCAPED_UNICODE);
 $scsJson   = json_encode(array_map(static fn($sc) => ['id' => (string) $sc->id, 'name' => $sc->name], $serviceCenters ?? []), JSON_UNESCAPED_UNICODE);
@@ -254,8 +257,8 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
         </a>
         <?php if ($isEdit && $blueprint !== null && $blueprint->id > 0): ?>
-            <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $blueprint->id) ?>/clone" style="display: inline; margin: 0;">
-                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <form method="post" action="/admin/app-procurement/blueprints/<?= (int) $blueprint->id ?>/clone" class="inline-form">
+                <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
                 <button type="submit" class="btn btn-outline btn-sm">
                     <?= svg_icon('copy') ?> Als neue Vorlage klonen
                 </button>
@@ -263,17 +266,17 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
         <?php endif; ?>
     </div>
     <div class="proc-tabs">
-        <button type="button" class="btn btn-sm btn-primary" id="btn-mode-visual">
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-mode-visual">
             <?= svg_icon('sliders') ?> Visueller Designer
         </button>
         <button type="button" class="btn btn-sm btn-outline" id="btn-mode-json">
-            { } JSON-Editor
+            <?= svg_icon('code') ?> JSON-Editor
         </button>
     </div>
 </div>
 
 <form method="post"
-      action="<?= e($formAction) ?>"
+      action="<?= e((string) $formAction) ?>"
       id="blueprint-designer-form"
       data-gov-schema="<?= e((string) json_encode($defaultGovernance, JSON_UNESCAPED_UNICODE)) ?>"
       data-intake-schema="<?= e((string) json_encode($defaultIntake, JSON_UNESCAPED_UNICODE)) ?>"
@@ -284,33 +287,33 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
       data-users="<?= e((string) $usersJson) ?>"
       data-scs="<?= e((string) $scsJson) ?>"
       data-positions="<?= e((string) $posJson) ?>">
-    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+    <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
     <input type="hidden" name="governance_form_schema_json" id="governance_form_schema_json" value="<?= e((string) json_encode($defaultGovernance, JSON_UNESCAPED_UNICODE)) ?>">
     <input type="hidden" name="intake_form_schema_json" id="intake_form_schema_json" value="<?= e((string) json_encode($defaultIntake, JSON_UNESCAPED_UNICODE)) ?>">
     <input type="hidden" name="stages_definition_json" id="stages_definition_json" value="<?= e((string) json_encode($defaultStages, JSON_UNESCAPED_UNICODE)) ?>">
     <input type="hidden" name="pdf_config_json" id="pdf_config_json" value="<?= e((string) json_encode($defaultPdfConfig, JSON_UNESCAPED_UNICODE)) ?>">
 
     <!-- 1. Stammdaten -->
-    <div class="card mb-4">
-        <div class="card-header">
-            <h2 class="h5 mb-0">
-                <?= $isEdit ? 'Prozessvorlage bearbeiten: ' . e($blueprint->name ?? '') : 'Neue Prozessvorlage konfigurieren' ?>
+    <div class="card mb-lg">
+        <div class="card-header flex-between">
+            <h2 class="mb-0">
+                <?= $isEdit ? 'Prozessvorlage bearbeiten: ' . e((string) ($blueprint?->name ?? '')) : 'Neue Prozessvorlage konfigurieren' ?>
             </h2>
             <span class="badge badge-info" id="active-mode-badge">Visueller Designer</span>
         </div>
-        <div class="card-body">
+        <div class="card-body form-stack">
             <div class="grid-two-col">
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_name">Name der Prozessvorlage *</label>
                     <input type="text" id="bp_name" name="name" class="form-control" required
-                           value="<?= e($blueprint->name ?? '') ?>"
+                           value="<?= e((string) ($blueprint?->name ?? '')) ?>"
                            placeholder="z. B. Standard Cloud- &amp; Anwendungsbeschaffung">
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_slug">Technische Kennung *</label>
-                    <input type="text" id="bp_slug" name="slug" class="form-control" required
+                    <input type="text" id="bp_slug" name="slug" class="form-control text-mono" required
                            pattern="[a-z0-9\-_]+"
-                           value="<?= e($blueprint->slug ?? '') ?>"
+                           value="<?= e((string) ($blueprint?->slug ?? '')) ?>"
                            placeholder="z. B. standard-app-onboarding">
                 </div>
             </div>
@@ -322,41 +325,41 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
                 $allowedScIds = array_map(static fn($sc) => (int) $sc->id, $serviceCenters ?? []);
             }
             ?>
-            <div class="form-group mb-3">
+            <div class="form-group mb-0">
                 <label>Freigegebene Service-Center *</label>
-                <div class="proc-toolbar-actions mb-2">
+                <div class="proc-toolbar-actions adm-bp-sc-actions">
                     <button type="button" class="btn btn-outline btn-sm" id="btn-sc-select-all">Alle auswählen</button>
                     <button type="button" class="btn btn-outline btn-sm" id="btn-sc-invert">Auswahl umkehren</button>
                 </div>
-                <div class="proc-subbox" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.5rem;">
+                <div class="proc-subbox adm-bp-sc-grid">
                     <?php foreach ($serviceCenters as $sc): ?>
                         <?php $isScChecked = in_array((int) $sc->id, $allowedScIds, true); ?>
-                        <label style="cursor: pointer; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
-                            <input type="checkbox" name="allowed_service_center_ids[]" class="allowed-sc-checkbox" value="<?= e((string) $sc->id) ?>" data-name="<?= e($sc->name) ?>" <?= $isScChecked ? 'checked' : '' ?>>
-                            <span><?= e($sc->name) ?><?= !empty($sc->codePrefix) ? ' (' . e($sc->codePrefix) . ')' : '' ?></span>
+                        <label class="adm-bp-sc-item">
+                            <input type="checkbox" name="allowed_service_center_ids[]" class="allowed-sc-checkbox" value="<?= (int) $sc->id ?>" data-name="<?= e((string) $sc->name) ?>" <?= $isScChecked ? 'checked' : '' ?>>
+                            <span><?= e((string) $sc->name) ?><?= !empty($sc->codePrefix) ? ' (' . e((string) $sc->codePrefix) . ')' : '' ?></span>
                         </label>
                     <?php endforeach; ?>
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_sc">Federführendes Standard-Service-Center *</label>
                     <select id="bp_sc" name="default_service_center_id" class="form-control" required>
                         <?php foreach ($serviceCenters as $sc): ?>
-                            <option value="<?= e((string) $sc->id) ?>" <?= ($currentScId === (int) $sc->id) ? 'selected' : '' ?>>
-                                <?= e($sc->name) ?>
+                            <option value="<?= (int) $sc->id ?>" <?= ($currentScId === (int) $sc->id) ? 'selected' : '' ?>>
+                                <?= e((string) $sc->name) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_ci_type">Standard Inventar-Gerätetyp *</label>
                     <select id="bp_ci_type" name="default_ci_type" class="form-control" required>
                         <?php $currentCiType = $blueprint?->defaultCiType ?? 'software'; ?>
                         <?php foreach ($ciTypes as $ct): ?>
-                            <option value="<?= e($ct->value) ?>" <?= ($currentCiType === $ct->value) ? 'selected' : '' ?>>
-                                <?= e($ct->label()) ?> (<?= e($ct->value) ?>)
+                            <option value="<?= e((string) $ct->value) ?>" <?= ($currentCiType === $ct->value) ? 'selected' : '' ?>>
+                                <?= e((string) $ct->label()) ?> (<?= e((string) $ct->value) ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -364,36 +367,36 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_status">Status</label>
                     <select id="bp_status" name="is_active" class="form-control">
                         <option value="1" <?= ($blueprint === null || $blueprint->isActive) ? 'selected' : '' ?>>Aktiv (für Antragsteller wählbar)</option>
                         <option value="0" <?= ($blueprint !== null && !$blueprint->isActive) ? 'selected' : '' ?>>Inaktiv (Entwurf / Archiviert)</option>
                     </select>
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_notification_recipients">Zusätzlicher Abschluss-Verteiler (optional)</label>
                     <input type="text" id="bp_notification_recipients" name="notification_recipients" class="form-control"
-                           value="<?= e(implode(', ', $blueprint?->notificationRecipients ?? [])) ?>"
+                           value="<?= e((string) implode(', ', $blueprint?->notificationRecipients ?? [])) ?>"
                            placeholder="einkauf@firma.de, controlling@firma.de">
-                    <small class="text-muted">Kommagetrennte E-Mail-Adressen für die automatische Benachrichtigung bei Freigabe.</small>
+                    <small class="form-hint">Format: Kommagetrennte E-Mail-Adressen</small>
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_target_completion_days">Frist-Gesamtlaufzeit (Werktage)</label>
                     <input type="number" id="bp_target_completion_days" name="target_completion_days" class="form-control" min="1" max="365"
                            value="<?= e((string) ($blueprint?->targetCompletionDays ?? '')) ?>"
                            placeholder="z. B. 20">
                 </div>
-                <div class="form-group">
+                <div class="form-group mb-0">
                     <label for="bp_sla_profile">Arbeitszeit- &amp; Feiertagskalender</label>
                     <select id="bp_sla_profile" name="sla_profile_id" class="form-control">
                         <option value="">Standard (Mo–Fr 08:00–17:00 Uhr, Bundesfeiertage)</option>
                         <?php foreach ($slaProfiles ?? [] as $sp): ?>
-                            <option value="<?= e((string) $sp->id) ?>" <?= ($blueprint?->slaProfileId === $sp->id) ? 'selected' : '' ?>>
-                                <?= e($sp->name) ?> (<?= e($sp->timezone) ?>)
+                            <option value="<?= (int) $sp->id ?>" <?= ($blueprint?->slaProfileId === $sp->id) ? 'selected' : '' ?>>
+                                <?= e((string) $sp->name) ?> (<?= e((string) $sp->timezone) ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -403,15 +406,15 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             <div class="form-group mb-0">
                 <label for="bp_desc">Beschreibung für Antragsteller</label>
                 <textarea id="bp_desc" name="description" class="form-control" rows="2"
-                          placeholder="Kurze Erläuterung, wofür diese Prozessvorlage genutzt wird..."><?= e($blueprint->description ?? '') ?></textarea>
+                          placeholder="Kurze Erläuterung, wofür diese Prozessvorlage genutzt wird..."><?= e((string) ($blueprint?->description ?? '')) ?></textarea>
             </div>
         </div>
     </div>
 
     <!-- JSON-Editor Modus -->
-    <div id="json-designer-section" class="card mb-4" style="display: none;">
-        <div class="card-header">
-            <h2 class="h5 mb-0">{ } Prozessvorlage als JSON bearbeiten</h2>
+    <div id="json-designer-section" class="card mb-lg adm-bp-hidden-init">
+        <div class="card-header flex-between">
+            <h2 class="mb-0"><?= svg_icon('code') ?> Prozessvorlage als JSON bearbeiten</h2>
             <div class="proc-toolbar-actions">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-json-beautify">
                     <?= svg_icon('sliders') ?> Formatieren
@@ -425,12 +428,12 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             </div>
         </div>
         <div class="card-body">
-            <div id="json-editor-alert" class="alert alert-error mb-3" style="display: none;"></div>
-            <div id="json-editor-success" class="alert alert-success mb-3" style="display: none;"></div>
+            <div id="json-editor-alert" class="alert alert-error adm-bp-mb-md adm-bp-hidden-init"></div>
+            <div id="json-editor-success" class="alert alert-success adm-bp-mb-md adm-bp-hidden-init"></div>
             <div class="form-group mb-0">
-                <textarea id="raw-blueprint-json" class="form-control bp-code-editor" style="min-height: 540px; white-space: pre; tab-size: 2;" spellcheck="false" aria-label="Prozessvorlage JSON"></textarea>
+                <textarea id="raw-blueprint-json" class="form-control bp-code-editor adm-bp-json-editor" spellcheck="false" aria-label="Prozessvorlage JSON"></textarea>
             </div>
-            <small class="text-muted d-block mt-2">
+            <small class="form-hint d-block">
                 Schlüssel: <code>stages</code>, <code>governance_form_schema</code>, <code>intake_form_schema</code> und <code>pdf_config</code>.
             </small>
         </div>
@@ -438,32 +441,30 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
 
     <!-- Visueller Designer (Bereiche 2 bis 5) -->
     <div id="visual-designer-sections">
-        <!-- 2. Verantwortlichkeiten, Mengengerüst & Budget -->
-        <div class="card mb-4">
+        <div class="card mb-lg">
             <div class="card-header">
-                <h2 class="h5 mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2)</h2>
+                <h2 class="mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2)</h2>
             </div>
             <div class="card-body">
                 <div id="gov-fields-container"></div>
-                <div class="proc-toolbar-actions mt-3" id="gov-fields-actions">
-                    <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-gov-field" style="flex: 1;">
+                <div class="proc-toolbar-actions adm-bp-section-actions" id="gov-fields-actions">
+                    <button type="button" class="btn btn-outline btn-sm bp-dashed-btn adm-bp-flex-1" id="btn-add-gov-field">
                         <?= svg_icon('plus') ?> Zusatzfeld für Schritt 2 hinzufügen
                     </button>
-                    <select id="select-add-standard-gov-field" class="form-control form-control-sm" style="width: auto; display: none; min-width: 240px;">
+                    <select id="select-add-standard-gov-field" class="form-control form-control-sm adm-bp-std-gov-select">
                         <option value="">+ Standardfeld wieder hinzufügen...</option>
                     </select>
                 </div>
             </div>
         </div>
 
-        <!-- 3. Dynamischer Fachfragebogen -->
-        <div class="card mb-4">
+        <div class="card mb-lg">
             <div class="card-header">
-                <h2 class="h5 mb-0">3. Fachlicher &amp; regulatorischer Fragebogen (Schritt 3)</h2>
+                <h2 class="mb-0">3. Fachlicher &amp; regulatorischer Fragebogen (Schritt 3)</h2>
             </div>
             <div class="card-body">
                 <div id="intake-fields-container"></div>
-                <div class="mt-3">
+                <div class="adm-bp-section-actions">
                     <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-intake-field">
                         <?= svg_icon('plus') ?> Fachfrage hinzufügen
                     </button>
@@ -471,18 +472,17 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             </div>
         </div>
 
-        <!-- 4. Phasen & Prüfschritte -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <h2 class="h5 mb-0">4. Prozess-Phasen &amp; Prüfschritte</h2>
+        <div class="card mb-lg">
+            <div class="card-header flex-between">
+                <h2 class="mb-0">4. Prozess-Phasen &amp; Prüfschritte</h2>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
                     <?= svg_icon('git-branch') ?> Ablaufgraph anzeigen
                 </button>
             </div>
             <div class="card-body">
-                <div id="dag-graph-wrapper" class="proc-subbox mb-4" style="display: none;"></div>
+                <div id="dag-graph-wrapper" class="proc-subbox mb-lg adm-bp-hidden-init"></div>
                 <div id="stages-container"></div>
-                <div class="mt-3" id="stages-footer-actions" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <div class="adm-bp-stages-footer" id="stages-footer-actions">
                     <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-stage">
                         <?= svg_icon('plus') ?> Neue Prozess-Phase hinzufügen
                     </button>
@@ -495,10 +495,9 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             </div>
         </div>
 
-        <!-- 5. Abschluss & Dossier-Zustellung -->
-        <div class="card mb-4">
+        <div class="card mb-lg">
             <div class="card-header">
-                <h2 class="h5 mb-0">5. Abschluss &amp; Dossier-Zustellung</h2>
+                <h2 class="mb-0">5. Abschluss &amp; Dossier-Zustellung</h2>
             </div>
             <div class="card-body">
                 <div class="form-group mb-0">
@@ -507,16 +506,16 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
                     </label>
                     <input type="text" id="completion_recipients" class="form-control"
                            placeholder="isb@firma.de, einkauf@firma.de, compliance@firma.de"
-                           value="<?= e(implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
-                    <small class="text-muted">
-                        Kommagetrennte E-Mail-Adressen. Dokumenttitel und Fußzeile des PDF-Dossiers pflegst du zentral in den <a href="/admin/settings?tab=procurement">Systemeinstellungen</a>.
+                           value="<?= e((string) implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
+                    <small class="form-hint">
+                        Format: Kommagetrennte E-Mail-Adressen. Dokumenttitel und Fußzeile pflegst du in den <a href="/admin/settings?tab=procurement">Systemeinstellungen</a>.
                     </small>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="proc-toolbar mb-4">
+    <div class="proc-toolbar mb-lg">
         <a href="/admin/app-procurement/blueprints" class="btn btn-outline">Abbrechen</a>
         <button type="submit" class="btn btn-primary">
             <?= svg_icon('check') ?> Prozessvorlage speichern
@@ -525,21 +524,21 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
 </form>
 
 <!-- Dialog: Hilfe zu Bedingungen & Operatoren -->
-<div id="modal-condition-help" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cond-help-modal-title" style="display: none;">
+<div id="modal-condition-help" class="sa-modal-backdrop adm-bp-modal-hidden" role="dialog" aria-modal="true" aria-labelledby="cond-help-modal-title">
     <div class="sa-modal-card sa-modal-card-lg">
         <div class="sa-modal-header">
             <h3 class="sa-modal-title" id="cond-help-modal-title">Bedingte Aktivierung &amp; Operatoren</h3>
-            <button type="button" class="sa-modal-close" data-bp-modal-close="1" aria-label="Schließen">
+            <button type="button" class="sa-modal-close sa-modal-close-btn" data-bp-modal-close="1" aria-label="Schließen">
                 <?= svg_icon('x') ?>
             </button>
         </div>
         <div class="sa-modal-body">
-            <p class="small text-muted mb-3">
+            <p class="text-muted adm-bp-modal-intro">
                 Mit einer Bedingung wird ein Prüfschritt nur dann aktiviert (bzw. eine Fachfrage eingeblendet), wenn die Antragsdaten die Regel erfüllen. Trifft die Bedingung nicht zu, wird der Prüfschritt automatisch als nicht erforderlich übersprungen.
             </p>
 
             <div class="table-responsive">
-                <table class="table mb-0 small">
+                <table class="table mb-0 adm-bp-help-table">
                     <thead>
                         <tr>
                             <th>Operator</th>
@@ -603,30 +602,30 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             </div>
         </div>
         <div class="sa-modal-footer">
-            <button type="button" class="btn btn-primary btn-sm" data-bp-modal-close="1">Schließen</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-bp-modal-close="1">Schließen</button>
         </div>
     </div>
 </div>
 
 <!-- Dialog: Vorausgesetzte Prüfschritte festlegen -->
-<div id="modal-gate-deps" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="deps-modal-title" style="display: none;">
+<div id="modal-gate-deps" class="sa-modal-backdrop adm-bp-modal-hidden" role="dialog" aria-modal="true" aria-labelledby="deps-modal-title">
     <div class="sa-modal-card sa-modal-card-xl">
         <div class="sa-modal-header">
             <div>
                 <h3 class="sa-modal-title" id="deps-modal-title">Vorausgesetzte Prüfschritte festlegen</h3>
-                <div class="small text-muted">
+                <div class="text-muted adm-bp-deps-subtitle">
                     Ziel-Prüfschritt: <strong id="modal-deps-target-title"></strong>
                     <code id="modal-deps-target-key"></code>
                     (<span id="modal-deps-target-stage"></span>)
                 </div>
             </div>
-            <button type="button" class="sa-modal-close btn-close-deps-modal" aria-label="Schließen">
+            <button type="button" class="sa-modal-close sa-modal-close-btn btn-close-deps-modal" aria-label="Schließen">
                 <?= svg_icon('x') ?>
             </button>
         </div>
         <div class="sa-modal-body">
-            <div class="proc-toolbar mb-3">
-                <div style="flex: 1; min-width: 220px;">
+            <div class="proc-toolbar adm-bp-mb-md">
+                <div class="adm-bp-deps-filter-wrap">
                     <input type="text" id="modal-deps-filter" class="form-control form-control-sm" placeholder="Prüfschritte nach Titel, Kennung oder Phase filtern..." aria-label="Prüfschritte filtern">
                 </div>
                 <div class="proc-toolbar-actions">
@@ -640,11 +639,11 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
             </div>
             <div id="modal-deps-list"></div>
         </div>
-        <div class="sa-modal-footer" style="justify-content: space-between;">
-            <div class="small" id="modal-deps-summary"></div>
+        <div class="sa-modal-footer adm-bp-modal-footer-between">
+            <div class="adm-bp-deps-summary" id="modal-deps-summary"></div>
             <div class="proc-toolbar-actions">
                 <button type="button" class="btn btn-outline btn-sm btn-close-deps-modal">Abbrechen</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btn-save-gate-deps">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-save-gate-deps">
                     <?= svg_icon('check') ?> Übernehmen
                 </button>
             </div>

@@ -153,6 +153,27 @@ export function initDeclarativeUiActions() {
         if (stopPropEl) {
             event.stopPropagation();
         }
+
+        const copyBtn = event.target.closest('[data-copy-text], [data-copy-target]');
+        if (copyBtn) {
+            event.preventDefault();
+            let textToCopy = copyBtn.getAttribute('data-copy-text') || '';
+            const targetId = copyBtn.getAttribute('data-copy-target');
+            if (!textToCopy && targetId) {
+                const targetEl = document.getElementById(targetId);
+                if (targetEl) {
+                    textToCopy = 'value' in targetEl ? targetEl.value : (targetEl.textContent || '').trim();
+                }
+            }
+            if (textToCopy && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    if (window.ServiceAnker && window.ServiceAnker.toast) {
+                        window.ServiceAnker.toast.success('In die Zwischenablage kopiert.');
+                    }
+                });
+            }
+            return;
+        }
     });
 
     document.addEventListener('change', (event) => {

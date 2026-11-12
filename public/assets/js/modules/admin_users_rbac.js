@@ -1,0 +1,464 @@
+/**
+ * ServiceAnker: Admin-Modul für Benutzerverwaltung, RBAC-Berechtigungen,
+ * 4-Augen-Prinzip (Dual Control) und OIDC Single Sign-On (Teilpaket 6A).
+ */
+
+const PERM_STORAGE_KEY = 'serviceanker_roles_perm_modules_state';
+const DC_STORAGE_KEY = 'serviceanker_dual_control_modules_state';
+
+function initUserDeactivateModal() {
+    const overlay = document.getElementById('deactivateDialog');
+    const form = document.getElementById('deactivateForm');
+    const nameEl = document.getElementById('deactivateUserName');
+
+    if (!overlay || !form || !nameEl) {
+        return;
+    }
+
+    let lastTrigger = null;
+
+    function openModal(userId, userName, triggerEl) {
+        lastTrigger = triggerEl || null;
+        form.action = '/admin/users/' + encodeURIComponent(userId) + '/toggle-active';
+        nameEl.textContent = 'Möchtest du das Konto von „' + userName + '“ wirklich deaktivieren?';
+        overlay.classList.add('is-open');
+
+        const cancelBtn = overlay.querySelector('[data-deactivate-close]');
+        if (cancelBtn instanceof HTMLElement) {
+            cancelBtn.focus();
+        }
+    }
+
+    function closeModal() {
+        if (!overlay.classList.contains('is-open')) {
+            return;
+        }
+        overlay.classList.remove('is-open');
+        if (lastTrigger && typeof lastTrigger.focus === 'function') {
+            lastTrigger.focus();
+        }
+        lastTrigger = null;
+    }
+
+    document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-deactivate-user-id]');
+        if (trigger) {
+            event.preventDefault();
+            const userId = trigger.getAttribute('data-deactivate-user-id') || '';
+            const userName = trigger.getAttribute('data-deactivate-user-name') || '';
+            if (userId) {
+                openModal(userId, userName, trigger);
+            }
+            return;
+        }
+
+        const closeBtn = event.target.closest('[data-deactivate-close]');
+        if (closeBtn) {
+            event.preventDefault();
+            closeModal();
+            return;
+        }
+
+        if (event.target === overlay) {
+            closeModal();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && overlay.classList.contains('is-open')) {
+            event.preventDefault();
+            closeModal();
+        }
+    });
+}
+
+function saveDetailsState(storageKey, selector, skipSave) {
+    if (skipSave) {
+        return;
+    }
+    try {
+        const state = {};
+        document.querySelectorAll(selector).forEach((detailsEl) => {
+            const mod = detailsEl.getAttribute('data-module');
+            if (mod) {
+                state[mod] = detailsEl.open;
+            }
+        });
+        localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+        // Storage-Fehler ignorieren
+    }
+}
+
+function restoreDetailsState(storageKey, selector) {
+    try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) {
+            return;
+        }
+        const state = JSON.parse(raw);
+        if (state && typeof state === 'object') {
+            document.querySelectorAll(selector).forEach((detailsEl) => {
+                const mod = detailsEl.getAttribute('data-module');
+                if (mod && Object.prototype.hasOwnProperty.call(state, mod)) {
+                    detailsEl.open = Boolean(state[mod]);
+                }
+            });
+        }
+    } catch {
+        // Storage-Fehler ignorieren
+    }
+}
+
+function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId }) {
+    const moduleSelector = 'details.adm-rbac-module-card';
+    let isFiltering = false;
+
+    restoreDetailsState(storageKey, moduleSelector);
+
+    formEl.querySelectorAll(moduleSelector).forEach((detailsEl) => {
+        detailsEl.addEventListener('toggle', () => {
+            saveDetailsState(storageKey, moduleSelector, isFiltering);
+        });
+    });
+
+    const btnExpandAll = formEl.querySelector('#btn-expand-all');
+    if (btnExpandAll) {
+        btnExpandAll.addEventListener('click', () => {
+            formEl.querySelectorAll(moduleSelector).forEach((detailsEl) => {
+                detailsEl.open = true;
+            });
+            saveDetailsState(storageKey, moduleSelector, isFiltering);
+        });
+    }
+
+    const btnCollapseAll = formEl.querySelector('#btn-collapse-all');
+    if (btnCollapseAll) {
+        btnCollapseAll.addEventListener('click', () => {
+            formEl.querySelectorAll(moduleSelector).forEach((detailsEl) => {
+                detailsEl.open = false;
+            });
+            saveDetailsState(storageKey, moduleSelector, isFiltering);
+        });
+    }
+
+    const searchInput = document.getElementById(searchInputId);
+    const clearBtn = document.getElementById(clearBtnId);
+
+    function applyFilter() {
+        const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        isFiltering = q !== '';
+
+        if (clearBtn) {
+            clearBtn.classList.toggle('d-none', !isFiltering);
+        }
+
+        formEl.querySelectorAll(moduleSelector).forEach((modEl) => {
+            const items = modEl.querySelectorAll('.adm-rbac-perm-item');
+            let hasMatch = false;
+
+            items.forEach((item) => {
+                const slug = (item.querySelector('.adm-rbac-perm-slug')?.textContent || '').toLowerCase();
+                const desc = (item.querySelector('.adm-rbac-perm-desc')?.textContent || '').toLowerCase();
+                const matches = q === '' || slug.includes(q) || desc.includes(q);
+
+                item.classList.toggle('d-none', !matches);
+                if (matches) {
+                    hasMatch = true;
+                }
+            });
+
+            if (isFiltering) {
+                modEl.classList.toggle('d-none', !hasMatch);
+                if (hasMatch) {
+                    modEl.open = true;
+                }
+            } else {
+                modEl.classList.remove('d-none');
+            }
+        });
+
+        if (!isFiltering) {
+            restoreDetailsState(storageKey, moduleSelector);
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilter);
+    }
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            if (searchInput) {
+                searchInput.value = '';
+                applyFilter();
+                searchInput.focus();
+            }
+        });
+    }
+}
+
+function initRolePermissionsMatrix() {
+    const formEl = document.getElementById('role-permissions-form');
+    if (!formEl) {
+        return;
+    }
+
+    setupCollapsibleMatrix({
+        formEl,
+        storageKey: PERM_STORAGE_KEY,
+        searchInputId: 'perm-search-input',
+        clearBtnId: 'btn-clear-search',
+    });
+
+    function updateModuleCount(moduleName) {
+        const checkboxes = formEl.querySelectorAll(`input[data-perm-module="${CSS.escape(moduleName)}"]`);
+        let count = 0;
+        checkboxes.forEach((cb) => {
+            if (cb.checked) {
+                count++;
+            }
+        });
+        const lockedInputs = formEl.querySelectorAll(`input[data-perm-locked="${CSS.escape(moduleName)}"]`);
+        count += lockedInputs.length;
+
+        const counterEl = document.getElementById('active-count-' + moduleName);
+        if (counterEl) {
+            counterEl.textContent = String(count);
+        }
+
+        const badgeEl = document.getElementById('badge-count-' + moduleName);
+        if (badgeEl) {
+            badgeEl.classList.toggle('badge-primary', count > 0);
+            badgeEl.classList.toggle('badge-neutral', count === 0);
+        }
+    }
+
+    formEl.addEventListener('click', (event) => {
+        const toggleBtn = event.target.closest('[data-perm-module-toggle]');
+        if (!toggleBtn) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+
+        const moduleName = toggleBtn.getAttribute('data-module') || '';
+        const checkState = toggleBtn.getAttribute('data-perm-module-toggle') === 'all';
+        if (!moduleName) {
+            return;
+        }
+
+        formEl.querySelectorAll(`input[data-perm-module="${CSS.escape(moduleName)}"]`).forEach((cb) => {
+            if (!cb.disabled) {
+                cb.checked = checkState;
+            }
+        });
+        updateModuleCount(moduleName);
+    });
+
+    formEl.addEventListener('change', (event) => {
+        const target = event.target;
+        if (target instanceof HTMLInputElement && target.dataset.permModule) {
+            updateModuleCount(target.dataset.permModule);
+        }
+    });
+}
+
+function initDualControlMatrix() {
+    const formEl = document.getElementById('dual-control-form');
+    if (!formEl) {
+        return;
+    }
+
+    setupCollapsibleMatrix({
+        formEl,
+        storageKey: DC_STORAGE_KEY,
+        searchInputId: 'dc-search-input',
+        clearBtnId: 'btn-clear-search',
+    });
+
+    function updateOverallCount() {
+        let overall = 0;
+        formEl.querySelectorAll('.dc-check-item').forEach((cb) => {
+            if (cb instanceof HTMLInputElement && cb.checked) {
+                overall++;
+            }
+        });
+        const totalEl = document.getElementById('total-dc-count');
+        if (totalEl) {
+            totalEl.textContent = String(overall);
+        }
+    }
+
+    function syncCheckboxVisuals(cb) {
+        const parentLabel = cb.closest('.adm-rbac-perm-item');
+        if (parentLabel) {
+            parentLabel.classList.toggle('is-dc-active', cb.checked);
+            const indicator = parentLabel.querySelector('[data-dc-indicator]');
+            if (indicator) {
+                indicator.classList.toggle('d-none', !cb.checked);
+            }
+        }
+    }
+
+    function updateModuleCount(moduleName) {
+        const checkboxes = formEl.querySelectorAll(`input[data-dc-module="${CSS.escape(moduleName)}"]`);
+        let count = 0;
+        checkboxes.forEach((cb) => {
+            if (cb instanceof HTMLInputElement && cb.checked) {
+                count++;
+            }
+        });
+
+        const counterEl = document.getElementById('active-count-' + moduleName);
+        if (counterEl) {
+            counterEl.textContent = String(count);
+        }
+
+        const badgeEl = document.getElementById('badge-count-' + moduleName);
+        if (badgeEl) {
+            badgeEl.classList.toggle('badge-revisor', count > 0);
+            badgeEl.classList.toggle('badge-neutral', count === 0);
+        }
+
+        updateOverallCount();
+    }
+
+    formEl.addEventListener('click', (event) => {
+        const toggleBtn = event.target.closest('[data-dc-module-toggle]');
+        if (!toggleBtn) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+
+        const moduleName = toggleBtn.getAttribute('data-module') || '';
+        const checkState = toggleBtn.getAttribute('data-dc-module-toggle') === 'all';
+        if (!moduleName) {
+            return;
+        }
+
+        formEl.querySelectorAll(`input[data-dc-module="${CSS.escape(moduleName)}"]`).forEach((cb) => {
+            if (cb instanceof HTMLInputElement && !cb.disabled) {
+                cb.checked = checkState;
+                syncCheckboxVisuals(cb);
+            }
+        });
+        updateModuleCount(moduleName);
+    });
+
+    formEl.addEventListener('change', (event) => {
+        const target = event.target;
+        if (target instanceof HTMLInputElement && target.classList.contains('dc-check-item')) {
+            syncCheckboxVisuals(target);
+            if (target.dataset.dcModule) {
+                updateModuleCount(target.dataset.dcModule);
+            } else {
+                updateOverallCount();
+            }
+        }
+    });
+}
+
+function initSsoConnectionTest() {
+    const formEl = document.getElementById('sso-config-form');
+    if (!formEl) {
+        return;
+    }
+
+    const btnTest = document.getElementById('btn-test-connection');
+    const inputUrl = document.getElementById('discovery_url');
+    const resultBox = document.getElementById('test-connection-result');
+
+    if (!btnTest || !inputUrl || !resultBox) {
+        return;
+    }
+
+    function setBtnLoading(isLoading) {
+        btnTest.disabled = isLoading;
+        const labelEl = btnTest.querySelector('[data-btn-label]');
+        if (labelEl) {
+            labelEl.textContent = isLoading ? 'Verbindung wird geprüft...' : 'Verbindung testen';
+        } else {
+            btnTest.textContent = isLoading ? 'Verbindung wird geprüft...' : 'Verbindung testen';
+        }
+    }
+
+    function showError(msg) {
+        resultBox.textContent = msg;
+        resultBox.className = 'alert alert-error adm-sso-feedback';
+    }
+
+    btnTest.addEventListener('click', async () => {
+        const url = inputUrl.value.trim();
+        if (!url) {
+            showError('Bitte gib zuerst eine Discovery-URL ein.');
+            return;
+        }
+
+        setBtnLoading(true);
+        resultBox.classList.add('d-none');
+
+        const csrfToken =
+            document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+            formEl.querySelector('input[name="_csrf_token"]')?.value ||
+            '';
+
+        try {
+            const res = await fetch('/api/security/sso/test', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+                },
+                body: new URLSearchParams({
+                    _csrf_token: csrfToken,
+                    discovery_url: url,
+                }),
+            });
+
+            const data = await res.json();
+            if (data && data.success) {
+                resultBox.textContent = '';
+                resultBox.className = 'alert alert-success adm-sso-feedback';
+
+                const titleEl = document.createElement('strong');
+                titleEl.textContent = data.message || 'Verbindung erfolgreich.';
+                resultBox.appendChild(titleEl);
+
+                if (data.details) {
+                    const detailsWrap = document.createElement('div');
+                    detailsWrap.className = 'adm-sso-feedback-details';
+
+                    const lines = [
+                        `Issuer: ${data.details.issuer || '–'}`,
+                        `Auth Endpoint: ${data.details.authorization_endpoint || '–'}`,
+                        `Token Endpoint: ${data.details.token_endpoint || '–'}`,
+                    ];
+                    lines.forEach((line, idx) => {
+                        if (idx > 0) {
+                            detailsWrap.appendChild(document.createElement('br'));
+                        }
+                        detailsWrap.appendChild(document.createTextNode(line));
+                    });
+
+                    resultBox.appendChild(detailsWrap);
+                }
+            } else {
+                showError((data && data.message) || 'Verbindung fehlgeschlagen.');
+            }
+        } catch (err) {
+            showError('Netzwerkfehler: ' + (err instanceof Error ? err.message : String(err)));
+        } finally {
+            setBtnLoading(false);
+        }
+    });
+}
+
+export function initAdminUsersRbac() {
+    initUserDeactivateModal();
+    initRolePermissionsMatrix();
+    initDualControlMatrix();
+    initSsoConnectionTest();
+}

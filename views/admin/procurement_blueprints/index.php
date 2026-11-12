@@ -1,7 +1,11 @@
 <?php
+declare(strict_types=1);
+
 /**
  * @var list<\App\Models\AppProcurementBlueprint> $blueprints
  */
+
+$csrfToken = \App\Core\Session::getCsrfToken();
 ?>
 <div class="proc-toolbar">
     <a href="/app-procurement" class="btn btn-outline btn-sm">
@@ -29,7 +33,7 @@
             <tbody>
                 <?php if ($blueprints === []): ?>
                     <tr>
-                        <td colspan="7" class="text-center text-muted">
+                        <td colspan="7" class="empty-cell">
                             Noch keine Prozessvorlagen vorhanden. Erstelle eine neue Vorlage über „Neue Prozessvorlage“.
                         </td>
                     </tr>
@@ -49,27 +53,27 @@
                         ?>
                         <tr>
                             <td>
-                                <div style="display: flex; align-items: center; gap: 0.45rem;">
-                                    <?= svg_icon($bp->icon ?: 'layers') ?>
-                                    <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit" class="ticket-title-link">
-                                        <strong><?= e($bp->name) ?></strong>
+                                <div class="adm-bp-title-row">
+                                    <?= svg_icon((string) ($bp->icon ?: 'layers')) ?>
+                                    <a href="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/edit" class="ticket-title-link">
+                                        <strong><?= e((string) $bp->name) ?></strong>
                                     </a>
                                 </div>
                                 <?php if ($bp->description): ?>
-                                    <div class="text-muted small mt-1"><?= e($bp->description) ?></div>
+                                    <div class="text-muted adm-bp-desc"><?= e((string) $bp->description) ?></div>
                                 <?php endif; ?>
                                 <?php if ($gateNames !== []): ?>
-                                    <div class="proc-toolbar-actions mt-1">
+                                    <div class="proc-toolbar-actions adm-bp-gates">
                                         <?php foreach ($gateNames as $gName): ?>
-                                            <span class="badge badge-neutral"><?= e($gName) ?></span>
+                                            <span class="badge badge-neutral"><?= e((string) $gName) ?></span>
                                         <?php endforeach; ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
-                            <td><code><?= e($bp->slug) ?></code></td>
-                            <td class="text-right"><?= e((string) count($bp->intakeFormSchema)) ?></td>
-                            <td class="text-right"><?= e((string) $stageCount) ?></td>
-                            <td class="text-right"><?= e((string) $gateCount) ?></td>
+                            <td><code><?= e((string) $bp->slug) ?></code></td>
+                            <td class="text-right"><?= (int) count($bp->intakeFormSchema) ?></td>
+                            <td class="text-right"><?= (int) $stageCount ?></td>
+                            <td class="text-right"><?= (int) $gateCount ?></td>
                             <td>
                                 <?php if ($bp->isActive): ?>
                                     <span class="badge badge-success">Aktiv</span>
@@ -77,16 +81,18 @@
                                     <span class="badge badge-neutral">Inaktiv</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-right" style="white-space: nowrap;">
-                                <form method="post" action="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/clone" style="display: inline; margin: 0;">
-                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                    <button type="submit" class="btn btn-outline btn-sm" title="Diese Prozessvorlage inklusive aller Phasen und Prüfschritte klonen">
-                                        <?= svg_icon('copy') ?> Klonen
-                                    </button>
-                                </form>
-                                <a href="/admin/app-procurement/blueprints/<?= e((string) $bp->id) ?>/edit" class="btn btn-outline btn-sm">
-                                    <?= svg_icon('edit') ?> Bearbeiten
-                                </a>
+                            <td class="text-right adm-bp-actions-cell">
+                                <div class="action-group">
+                                    <form method="post" action="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/clone" class="inline-form">
+                                        <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
+                                        <button type="submit" class="btn btn-outline btn-sm" title="Diese Prozessvorlage inklusive aller Phasen und Prüfschritte klonen">
+                                            <?= svg_icon('copy') ?> Klonen
+                                        </button>
+                                    </form>
+                                    <a href="/admin/app-procurement/blueprints/<?= (int) $bp->id ?>/edit" class="btn btn-outline btn-sm">
+                                        <?= svg_icon('edit') ?> Bearbeiten
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
