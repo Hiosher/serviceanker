@@ -39,6 +39,7 @@ final class DocumentationIntegrityTest
         $this->testRoadmapExistsAndCoversAllFeatureDocuments();
         $this->testPermissionsDocExistsAndCoversAllDefinedPermissions();
         $this->testFolderTreeIsUpToDate();
+        $this->testAllViewsComplyWithGuiGuidelines();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -300,6 +301,102 @@ final class DocumentationIntegrityTest
                 }
                 $this->assertions++;
             }
+        }
+    }
+
+    private function testAllViewsComplyWithGuiGuidelines(): void
+    {
+        $iconHelperContent = (string) file_get_contents($this->rootDir . '/app/Core/IconHelper.php');
+        preg_match_all("/'([a-z0-9-]+)'\s*=>\s*\[/", $iconHelperContent, $iconMatches);
+        $registeredIcons = array_flip($iconMatches[1] ?? []);
+
+        $standaloneH1Allowed = array_flip([
+            'views/layouts/app.php',
+            'views/layouts/guest.php',
+            'views/auth/login.php',
+            'views/auth/forgot_password.php',
+            'views/auth/mfa.php',
+            'views/auth/reset_invalid.php',
+            'views/auth/reset_password.php',
+            'views/errors/403.php',
+            'views/errors/404.php',
+            'views/errors/500.php',
+            'views/errors/503.php',
+            'views/errors/module_disabled.php',
+            'views/feedback/invalid.php',
+            'views/feedback/show.php',
+            'views/feedback/success.php',
+            'views/maintenance.php',
+            'views/procurement/export_dossier.php',
+        ]);
+
+        $viewIter = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->rootDir . '/views', \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($viewIter as $fileInfo) {
+            if (!$fileInfo instanceof \SplFileInfo || $fileInfo->getExtension() !== 'php') {
+                continue;
+            }
+            $viewPath = $fileInfo->getPathname();
+            $relView = str_replace('\\', '/', substr($viewPath, strlen($this->rootDir) + 1));
+            $viewContent = (string) file_get_contents($viewPath);
+
+            if (preg_match_all('/<script\b[^>]*>/i', $viewContent, $scriptMatches)) {
+                foreach ($scriptMatches[0] as $tag) {
+                    if (($relView === 'views/layouts/app.php' || $relView === 'views/layouts/guest.php') && stripos($tag, 'src=') !== false) {
+                        continue;
+                    }
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.3) in '$relView': Unerlaubtes <script>-Tag.");
+                }
+            }
+            if ($relView !== 'views/procurement/export_dossier.php' && stripos($viewContent, '<style') !== false) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 2) in '$relView': Unerlaubtes <style>-Tag.");
+            }
+            if (!isset($standaloneH1Allowed[$relView]) && stripos($viewContent, '<h1') !== false) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 3.2) in '$relView': Doppeltes <h1>-Tag.");
+            }
+            if (preg_match('/\bon(?:click|change|submit|input|keyup|keydown|keypress)\s*=/i', $viewContent, $mEv)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.3) in '$relView': Inline-Event-Handler '{$mEv[0]}'.");
+            }
+            if ($relView !== 'views/procurement/export_dossier.php' && $relView !== 'views/layouts/app.php') {
+                if (preg_match_all('/(?<!&)#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/', $viewContent, $hexMatches, PREG_OFFSET_CAPTURE)) {
+                    foreach ($hexMatches[0] as [$hexVal, $offset]) {
+                        $prefix = substr($viewContent, max(0, $offset - 8), 8);
+                        if (stripos($prefix, 'href=') === false && stripos($prefix, 'target=') === false) {
+                            throw new RuntimeException("GUI-Richtlinienverstoß (§ 2.1) in '$relView': Direkter Hex-Farbwert '$hexVal'.");
+                        }
+                    }
+                }
+            }
+            if (preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2190}-\x{21FF}]/u', $viewContent)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.7) in '$relView': Emoji oder Unicode-Pfeil/Symbol.");
+            }
+            if (preg_match_all("/svg_icon\(\s*'([^']+)'/", $viewContent, $iconCalls)) {
+                foreach ($iconCalls[1] as $iconName) {
+                    if (!isset($registeredIcons[$iconName])) {
+                        throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.7) in '$relView': Unbekanntes svg_icon('$iconName').");
+                    }
+                }
+            }
+            if (preg_match('/class=["\']badge["\']|\bbadge-secondary\b|\bbtn-(?:warning|info|success)\b/', $viewContent, $mBadge)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.3/5.5) in '$relView': Undefinierte Klasse '{$mBadge[0]}'.");
+            }
+            if (preg_match('/\b(?:alert|confirm|prompt)\s*\(/', $viewContent, $mDlg)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9) in '$relView': Nativer Browser-Dialog '{$mDlg[0]}'.");
+            }
+            if (preg_match('/\b(Ihnen|Ihre|Ihrer|Ihren|Ihrem)\b/u', $viewContent, $mSie)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 6) in '$relView': Formelle Anrede '{$mSie[1]}'.");
+            }
+            foreach (explode("\n", $viewContent) as $lineText) {
+                $trimmedLine = ltrim($lineText);
+                if (str_starts_with($trimmedLine, '//') || str_starts_with($trimmedLine, '*') || str_starts_with($trimmedLine, '/*')) {
+                    continue;
+                }
+                if (preg_match('/(Repository|Service::|TicketStateMachine::|new\s+[A-Za-z0-9_\\\\]*Service)/', $trimmedLine, $mSvc)) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.1) in '$relView': Direkter Service-/Repository-Aufruf '{$mSvc[1]}'.");
+                }
+            }
+            $this->assertions++;
         }
     }
 }

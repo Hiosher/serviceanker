@@ -14,3 +14,10 @@ Dieses Projekt folgt strikten Architektur-, Sicherheits- und Dokumentationsregel
 - **Transaktionshoheit im Service-Layer:** Transaktionen und Audit-Log-Einträge (`AuditLogRepository`) werden atomar im Service verwaltet.
 - **Append-Only Revisionssicherheit:** Keine Updates oder Deletes auf `audit_logs`.
 - **Output-Escaping:** Immer `e($val)` in Views für XSS-Schutz.
+
+## 3. Verbindliche GUI- & Frontend-Richtlinien (`docs/gui_guidelines.md`)
+- **Strikte Trennung:** Null `<script>`-Tags, Null `<style>`-Tags und Null Inline-Event-Handler (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.) in PHP-Views; Interaktionen über ES6-Module (`public/assets/js/modules/`) oder deklarative `data-*`-Attribute (`forms.js`, `modal.js`) lösen.
+- **Design-Tokens statt `#hex`:** Keine direkten `#hex`-Farbwerte außerhalb von `:root` (`public/assets/css/main.css`); ausschließlich CSS Custom Properties verwenden.
+- **Komponenten & Icons:** Keine Bootstrap-Klassen (`d-flex`, `row`, `col-*`, `badge-secondary` etc.), keine nackten `.badge`-Klassen, maximal ein `.btn-primary` pro Formular/Arbeitsbereich, kein `<h1>` in `layouts/app`-Views, keine Emojis/Unicode-Pfeile (`svg_icon('...')` aus `App\Core\IconHelper` nutzen) und keine nativen Browser-Dialoge (`alert`, `confirm`, `prompt`).
+- **Tonalität, Glossar & View-Reinheit:** Konsequente informelle **„Du“-Ansprache** (kein `Sie/Ihnen/Ihr`), deutsche Leitbegriffe mit Fachbegriffen in Klammern sowie keinerlei `Service`- oder `Repository`-Aufrufe in Views.
+- **KI-Leitplanken:** Bei KI-/LLM-Funktionen sind die 6 Leitplanken aus `docs/ai_guidelines.md` verbindlich.

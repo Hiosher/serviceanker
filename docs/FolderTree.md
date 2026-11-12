@@ -9,7 +9,8 @@ serviceanker/                       # Repository-Root
 │
 ├── .agents/                                # Regeln und Definitionen für KI-Coding-Agenten
 │   └── rules/                              # Verbindliche Richtlinien für LLM-Agenten
-│       └── documentation_maintenance.md
+│       ├── documentation_maintenance.md
+│       └── gui_guidelines.md
 ├── .dockerignore                           # Ausschlussregeln für Docker-Build-Kontexte
 ├── .env.example                            # Vorlage für Umgebungsvariablen (im Git)
 ├── .gitattributes                          # Git-Attribute (Line-Endings, Diff-Verhalten)

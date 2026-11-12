@@ -35,7 +35,8 @@ Jedes neue funktionale Feature **MUSS**:
 7. Wurden neue Features per `docs/features/_template.md` erfasst und in `docs/roadmap.md` eingetragen?
 8. Wurden neue oder geänderte RBAC-Berechtigungen in `docs/PERMISSIONS.md` dokumentiert?
 9. Wurde die Verzeichnisstruktur synchronisiert (`php bin/generate_folder_tree.php`)?
-10. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 10 Prüfungen bestanden!`)?
+10. Halten alle geänderten oder neuen Views, CSS- und JS-Dateien strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) ein (keine `<script>`/`<style>`/`on*=` in Views, keine `#hex`-Farben außerhalb `:root`, keine Emojis/Unicode-Pfeile, keine Bootstrap-Klassen, keine nativen Browser-Dialoge, keine Service-/Repository-Aufrufe in Views, informelle „Du“-Ansprache)?
+11. Führt `php bin/verify_docs.php` ohne Fehler aus (`[ERFOLG] Alle 11 Prüfungen bestanden!`)?
 
 Führe vor Abschluss immer folgenden Befehl aus:
 ```bash
@@ -56,7 +57,16 @@ Schlägt die Verifikation fehl, darf die Aufgabe nicht als abgeschlossen gemelde
 - **Audit-Trail Zwang:** Zustandsänderungen müssen in derselben Transaktion im `AuditLogRepository` historisiert werden.
 - **XSS & CSRF:** Jede HTML-Ausgabe wird über `e($value)` escaped; Formulardaten sind CSRF-geschützt.
 - **Zero-Dependency Core:** Keine Einführung externer Frameworks im Core; bestehende Container- und Router-Strukturen nutzen.
-- **Design & UI-Konsistenz:** Änderungen an Views, HTML und CSS müssen strikt [`docs/gui_guidelines.md`](docs/gui_guidelines.md) befolgen (Design-System, CSS-Variablen, semantische Komponenten).
 - **KI- & LLM-Entwicklung:** Neue KI-Features müssen ausnahmslos die 6 Leitplanken aus [`docs/ai_guidelines.md`](docs/ai_guidelines.md) einhalten (Human-in-the-Loop, Assistenz-Doktrin/Drafts, Prompt-Delimiter-Isolation, On-Premise/Ollama-First, Resilienz & Timeouts, Revisionssicherheit).
 - **Architektur-Entscheidungen (ADR):** Bei architektonischen Grundsatzfragen sind die bestehenden Architecture Decision Records in [`docs/architecture_decisions.md`](docs/architecture_decisions.md) verbindlich.
 - **Produktions-Härtung:** Sicherheitsrelevante Konfigurationen und Betriebsaspekte orientieren sich an [`docs/hardening.md`](docs/hardening.md).
+
+---
+
+## 3. Verbindliche GUI- & Frontend-Richtlinien (`docs/gui_guidelines.md`)
+Änderungen an Views (`views/`), CSS (`public/assets/css/`) und JS (`public/assets/js/`) werden durch `php bin/verify_docs.php` und `DocumentationIntegrityTest` automatisiert geprüft und müssen folgende Regeln strikt einhalten:
+- **Keine Inline-Skripte oder -Styles:** Null `<script>`-Tags, Null `<style>`-Tags und Null Inline-Event-Handler (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.) in PHP-Views; Interaktionen gehören in ES6-Module unter `public/assets/js/modules/` oder deklarative `data-*`-Attribute (`forms.js`, `modal.js`).
+- **Keine `#hex`-Farbliterale:** Außerhalb von `:root` in `public/assets/css/main.css` sind direkte Hex-Farben verboten; ausschließlich CSS-Variablen (`var(--primary)`, `var(--bg-surface)` etc.) nutzen.
+- **Kein Bootstrap & konsistente Komponenten:** Keine Bootstrap-Klassen (`d-flex`, `row`, `col-*`, `mb-1..5`, `badge-secondary`, `btn-warning` etc.). Maximal **ein `.btn-primary`** pro Formular/Arbeitsbereich; Badges niemals nackt (`class="badge"`), sondern mit semantischer Modifikatorklasse (`.badge-info`, `.badge-neutral`, `.badge-success` etc.).
+- **Keine Emojis, Unicode-Pfeile oder native Dialoge:** Ausschließlich `svg_icon('...')` mit in `App\Core\IconHelper` registrierten Icons sowie `data-confirm` bzw. `modal.js` (`confirm`, `alert`, `prompt`, `toast`) verwenden.
+- **Typografie, Sprache & Logikfreiheit:** Kein `<h1>` in `layouts/app`-Views, keine `<p>`/`<small>`-Untertitel in `.card-header`, keine permanenten erklärenden `.alert-info`-Boxen, keine `Service`-/`Repository`-Aufrufe in Views, konsequente informelle **„Du“-Ansprache** (kein formelles `Sie/Ihnen/Ihr`) und deutsche Leitbegriffe mit Fachbegriffen in Klammern.

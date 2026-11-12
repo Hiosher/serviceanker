@@ -20,6 +20,7 @@ declare(strict_types=1);
  * 8. Vollständige Erfassung aller Feature-Spezifikationen (docs/features/*.md) in docs/roadmap.md
  * 9. Konsistenz & Aktualität der Verzeichnisstruktur (docs/FolderTree.md) via bin/generate_folder_tree.php
  * 10. Existenz & vollständige Erfassung aller RBAC-Berechtigungen in docs/PERMISSIONS.md
+ * 11. Einhaltung der GUI- & View-Richtlinien (docs/gui_guidelines.md) über alle PHP-Views unter views/
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -307,6 +308,123 @@ if (!file_exists($permDocPath)) {
             $checksPassed++;
         }
     }
+}
+
+// 11. Prüfe Einhaltung der GUI- & View-Richtlinien (docs/gui_guidelines.md) über alle Views
+$iconHelperContent = (string) file_get_contents($rootDir . '/app/Core/IconHelper.php');
+preg_match_all("/'([a-z0-9-]+)'\s*=>\s*\[/", $iconHelperContent, $iconMatches);
+$registeredIcons = array_flip($iconMatches[1] ?? []);
+
+$standaloneH1Allowed = array_flip([
+    'views/layouts/app.php',
+    'views/layouts/guest.php',
+    'views/auth/login.php',
+    'views/auth/forgot_password.php',
+    'views/auth/mfa.php',
+    'views/auth/reset_invalid.php',
+    'views/auth/reset_password.php',
+    'views/errors/403.php',
+    'views/errors/404.php',
+    'views/errors/500.php',
+    'views/errors/503.php',
+    'views/errors/module_disabled.php',
+    'views/feedback/invalid.php',
+    'views/feedback/show.php',
+    'views/feedback/success.php',
+    'views/maintenance.php',
+    'views/procurement/export_dossier.php',
+]);
+
+$viewIter = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($rootDir . '/views', FilesystemIterator::SKIP_DOTS)
+);
+$viewFiles = [];
+foreach ($viewIter as $fileInfo) {
+    if ($fileInfo instanceof SplFileInfo && $fileInfo->getExtension() === 'php') {
+        $viewFiles[] = $fileInfo->getPathname();
+    }
+}
+sort($viewFiles);
+
+$guiViolations = [];
+foreach ($viewFiles as $viewPath) {
+    $relView = str_replace('\\', '/', substr($viewPath, strlen($rootDir) + 1));
+    $viewContent = (string) file_get_contents($viewPath);
+
+    if (preg_match_all('/<script\b[^>]*>/i', $viewContent, $scriptMatches)) {
+        foreach ($scriptMatches[0] as $tag) {
+            if (($relView === 'views/layouts/app.php' || $relView === 'views/layouts/guest.php') && stripos($tag, 'src=') !== false) {
+                continue;
+            }
+            $guiViolations[] = "$relView: Unerlaubtes <script>-Tag gefunden (§ 7.3)";
+        }
+    }
+
+    if ($relView !== 'views/procurement/export_dossier.php' && stripos($viewContent, '<style') !== false) {
+        $guiViolations[] = "$relView: Unerlaubtes <style>-Tag gefunden (§ 2)";
+    }
+
+    if (!isset($standaloneH1Allowed[$relView]) && stripos($viewContent, '<h1') !== false) {
+        $guiViolations[] = "$relView: Doppeltes <h1>-Tag in App-Layout-View gefunden (§ 3.2)";
+    }
+
+    if (preg_match('/\bon(?:click|change|submit|input|keyup|keydown|keypress)\s*=/i', $viewContent, $mEv)) {
+        $guiViolations[] = "$relView: Inline-Event-Handler '{$mEv[0]}' gefunden (§ 7.3)";
+    }
+
+    if ($relView !== 'views/procurement/export_dossier.php' && $relView !== 'views/layouts/app.php') {
+        if (preg_match_all('/(?<!&)#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/', $viewContent, $hexMatches, PREG_OFFSET_CAPTURE)) {
+            foreach ($hexMatches[0] as [$hexVal, $offset]) {
+                $prefix = substr($viewContent, max(0, $offset - 8), 8);
+                if (stripos($prefix, 'href=') === false && stripos($prefix, 'target=') === false) {
+                    $guiViolations[] = "$relView: Direkter Hex-Farbwert '$hexVal' gefunden (§ 2.1)";
+                    break;
+                }
+            }
+        }
+    }
+
+    if (preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2190}-\x{21FF}]/u', $viewContent)) {
+        $guiViolations[] = "$relView: Emoji oder Unicode-Pfeil/Symbol gefunden (§ 5.7)";
+    }
+
+    if (preg_match_all("/svg_icon\(\s*'([^']+)'/", $viewContent, $iconCalls)) {
+        foreach ($iconCalls[1] as $iconName) {
+            if (!isset($registeredIcons[$iconName])) {
+                $guiViolations[] = "$relView: Unbekanntes svg_icon('$iconName') – nicht in IconHelper registriert (§ 5.7)";
+            }
+        }
+    }
+
+    if (preg_match('/class=["\']badge["\']|\bbadge-secondary\b|\bbtn-(?:warning|info|success)\b/', $viewContent, $mBadge)) {
+        $guiViolations[] = "$relView: Nicht-standardisierte Badge-/Button-Klasse '{$mBadge[0]}' gefunden (§ 5.3 / § 5.5)";
+    }
+
+    if (preg_match('/\b(?:alert|confirm|prompt)\s*\(/', $viewContent, $mDlg)) {
+        $guiViolations[] = "$relView: Nativer Browser-Dialog '{$mDlg[0]}' gefunden (§ 5.9)";
+    }
+
+    if (preg_match('/\b(Ihnen|Ihre|Ihrer|Ihren|Ihrem)\b/u', $viewContent, $mSie)) {
+        $guiViolations[] = "$relView: Formelle Anrede '{$mSie[1]}' statt informellem 'Du' gefunden (§ 6)";
+    }
+
+    foreach (explode("\n", $viewContent) as $lineText) {
+        $trimmedLine = ltrim($lineText);
+        if (str_starts_with($trimmedLine, '//') || str_starts_with($trimmedLine, '*') || str_starts_with($trimmedLine, '/*')) {
+            continue;
+        }
+        if (preg_match('/(Repository|Service::|TicketStateMachine::|new\s+[A-Za-z0-9_\\\\]*Service)/', $trimmedLine, $mSvc)) {
+            $guiViolations[] = "$relView: Direkter Service-/Repository-Aufruf '{$mSvc[1]}' in View gefunden (§ 7.1)";
+            break;
+        }
+    }
+}
+
+if (!empty($guiViolations)) {
+    $errors[] = "Verstöße gegen docs/gui_guidelines.md in PHP-Views festgestellt:\n  - " . implode("\n  - ", array_slice($guiViolations, 0, 25));
+} else {
+    echo "[OK] GUI- & View-Richtlinien (docs/gui_guidelines.md) über alle " . count($viewFiles) . " PHP-Views verifiziert (0 Verstöße)." . PHP_EOL;
+    $checksPassed++;
 }
 
 echo PHP_EOL;
