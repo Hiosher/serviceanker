@@ -1661,7 +1661,8 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertTrue(str_contains($outputNoCi, '-- Zuerst eine Anwendung auswählen --'), 'Initial select has placeholder');
         $this->assertFalse(str_contains($outputNoCi, 'SAP Buchhaltung (SAP-ACC)'), 'Entitlement 1 option is not rendered when no CI selected');
         $this->assertFalse(str_contains($outputNoCi, 'Git Admin (GIT-ADM)'), 'Entitlement 2 option is not rendered when no CI selected');
-        $this->assertTrue(str_contains($outputNoCi, 'filterEntitlements(this.value)'), 'CI dropdown triggers filterEntitlements');
+        $this->assertTrue(str_contains($outputNoCi, 'data-irm-request-form="true"'), 'Form mounts modular IRM request handler');
+        $this->assertTrue(str_contains($outputNoCi, 'data-entitlements='), 'Form carries serialized entitlements for CI filtering');
 
         // Filtered state: CI 10 selected
         $outputCi10 = $this->renderTemplate($baseViewsDir . 'request_index.php', [

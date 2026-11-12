@@ -8,85 +8,73 @@
 $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
     || \App\Core\Session::hasPermission('irm.admin');
 ?>
-<div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-    <div>
-        <h1 style="margin: 0; font-size: 1.5rem; font-weight: 700;">Ist-Berechtigungen &amp; Zielsystem-Importe</h1>
-        <p class="text-muted" style="margin: 0.25rem 0 0 0; font-size: 0.85rem;">
-            Verwaltung von Zielsystem-Exporten (Ist-Stand) und anwendungsspezifischen Import-Vorlagen für Soll-Ist Rezertifizierungen.
-        </p>
-    </div>
-    <div style="display: flex; gap: 0.5rem;">
+<div class="irm-page-toolbar">
+    <nav class="data-tabs-nav mb-0" aria-label="Zielsystem-Importe">
+        <a href="/irm/actual-entitlements" class="data-tab-link active">
+            <?= svg_icon('database') ?> Ist-Stand-Aufnahmen (Snapshots) (<?= (int) count($snapshots) ?>)
+        </a>
+        <a href="/irm/actual-entitlements/templates" class="data-tab-link">
+            <?= svg_icon('file-text') ?> Import-Vorlagen (<?= (int) count($templates) ?>)
+        </a>
+    </nav>
+    <div class="action-group">
         <a href="/irm/certification" class="btn btn-sm btn-outline">Rezertifizierungen</a>
         <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte</a>
     </div>
 </div>
 
-<!-- Tabs -->
-<div class="tabs" style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color);">
-    <a href="/irm/actual-entitlements" class="btn btn-sm btn-primary" style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
-        <?= svg_icon('database') ?> Ist-Stand Snapshots (<?= count($snapshots) ?>)
-    </a>
-    <a href="/irm/actual-entitlements/templates" class="btn btn-sm btn-outline" style="border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
-        <?= svg_icon('file-text') ?> Import-Vorlagen (<?= count($templates) ?>)
-    </a>
-</div>
-
 <?php if ($canManage): ?>
-<!-- Formular: Neuen Snapshot importieren -->
-<div class="card" style="margin-bottom: 1.5rem;">
+<div class="card mb-lg">
     <div class="card-header">
-        <h2 style="font-size: 1.05rem; display: flex; align-items: center; gap: 0.5rem;">
+        <h2 class="irm-heading-icon">
             <?= svg_icon('upload') ?> Neuen Zielsystem-Ist-Stand importieren
         </h2>
-        <p class="text-muted" style="margin: 0; font-size: 0.82rem;">
-            Lade eine CSV-Exportdatei aus der Zielanwendung (z. B. SAP, Active Directory, Jira, Salesforce) hoch.
-        </p>
     </div>
-    <div style="padding: 1.25rem;">
-        <form method="POST" action="/irm/actual-entitlements/upload" enctype="multipart/form-data" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: end;">
+    <div class="card-body">
+        <form method="POST" action="/irm/actual-entitlements/upload" enctype="multipart/form-data" class="irm-upload-grid">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group" style="margin-bottom: 0;">
-                <label for="ci_id">Anwendung / CI *</label>
+            <div class="form-group mb-0">
+                <label for="ci_id">Anwendung / System (CI) *</label>
                 <select id="ci_id" name="ci_id" class="form-control" required>
-                    <option value="">-- CI auswählen --</option>
+                    <option value="">-- System (CI) auswählen --</option>
                     <?php foreach ($cis as $ci): ?>
-                        <option value="<?= e($ci->id) ?>" <?= $ciId === $ci->id ? 'selected' : '' ?>>
+                        <option value="<?= (int) $ci->id ?>" <?= $ciId === $ci->id ? 'selected' : '' ?>>
                             <?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
-            <div class="form-group" style="margin-bottom: 0;">
-                <label for="import_template_id">Import-Vorlage (Mapping)</label>
+            <div class="form-group mb-0">
+                <label for="import_template_id">Import-Vorlage (Spaltenzuordnung)</label>
                 <select id="import_template_id" name="import_template_id" class="form-control">
                     <option value="">-- Automatische Erkennung / Standard --</option>
                     <?php foreach ($templates as $tmpl): ?>
-                        <option value="<?= e($tmpl->id) ?>">
+                        <option value="<?= (int) $tmpl->id ?>">
                             <?= e($tmpl->name) ?> <?= $tmpl->ciName ? '(' . e($tmpl->ciName) . ')' : '(Global)' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
-            <div class="form-group" style="margin-bottom: 0;">
-                <label for="name">Bezeichnung des Snapshots *</label>
+            <div class="form-group mb-0">
+                <label for="name">Bezeichnung der Aufnahme (Snapshot) *</label>
                 <input type="text" id="name" name="name" class="form-control" placeholder="z. B. SAP Stichtagsexport Q4/2026" required>
             </div>
 
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group mb-0">
                 <label for="snapshot_date">Stichtags-Datum *</label>
-                <input type="date" id="snapshot_date" name="snapshot_date" class="form-control" value="<?= date('Y-m-d') ?>" required>
+                <input type="date" id="snapshot_date" name="snapshot_date" class="form-control" value="<?= e(date('Y-m-d')) ?>" required>
             </div>
 
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-group mb-0">
                 <label for="csv_file">CSV-Datei des Zielsystems *</label>
                 <input type="file" id="csv_file" name="csv_file" class="form-control" accept=".csv,text/csv,text/plain" required>
             </div>
 
             <div>
-                <button type="submit" class="btn btn-primary" style="width: 100%;">
+                <button type="submit" class="btn btn-primary irm-btn-block">
                     <?= svg_icon('upload') ?> Ist-Stand einlesen
                 </button>
             </div>
@@ -95,16 +83,15 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
 </div>
 <?php endif; ?>
 
-<!-- Übersicht der importierten Snapshots -->
 <div class="card">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-        <h2>Importierte Ist-Stand Snapshots (<?= count($snapshots) ?>)</h2>
+    <div class="card-header flex-between">
+        <h2>Importierte Ist-Stand-Aufnahmen (Snapshots) (<?= (int) count($snapshots) ?>)</h2>
         <?php if (!empty($cis)): ?>
-            <form method="GET" action="/irm/actual-entitlements" style="display: flex; gap: 0.5rem; align-items: center;">
-                <select name="ci_id" class="form-control" style="width: auto; min-width: 180px; font-size: 0.85rem;" onchange="this.form.submit()">
-                    <option value="">-- Alle CIs filtern --</option>
+            <form method="GET" action="/irm/actual-entitlements" class="irm-filter-inline">
+                <select name="ci_id" class="form-control irm-select-compact" data-submit-on-change="true">
+                    <option value="">-- Alle Systeme (CIs) filtern --</option>
                     <?php foreach ($cis as $ci): ?>
-                        <option value="<?= e($ci->id) ?>" <?= $ciId === $ci->id ? 'selected' : '' ?>><?= e($ci->name) ?></option>
+                        <option value="<?= (int) $ci->id ?>" <?= $ciId === $ci->id ? 'selected' : '' ?>><?= e($ci->name) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <?php if ($ciId !== null): ?>
@@ -118,22 +105,22 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Anwendung (CI)</th>
+                    <th>Anwendung / System (CI)</th>
                     <th>Bezeichnung</th>
                     <th>Stichtag</th>
                     <th>Dateiname</th>
-                    <th style="text-align: right;">Datensätze</th>
-                    <th style="text-align: right;">Benutzer zugeordnet</th>
-                    <th style="text-align: right;">Verwaiste Konten</th>
+                    <th class="text-right">Datensätze</th>
+                    <th class="text-right">Benutzer zugeordnet</th>
+                    <th class="text-right">Verwaiste Konten</th>
                     <th>Importiert von</th>
-                    <th style="text-align: right; min-width: 180px;">Aktionen</th>
+                    <th class="irm-col-actions">Aktionen</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($snapshots)): ?>
                     <tr>
-                        <td colspan="9" class="text-center text-muted" style="padding: 2rem;">
-                            Noch keine Zielsystem-Snapshots vorhanden. Lade oben eine CSV-Datei hoch, um einen Stichtags-Stand zu erfassen.
+                        <td colspan="9" class="empty-cell">
+                            Noch keine Zielsystem-Aufnahmen vorhanden. Lade oben eine CSV-Datei hoch, um einen Stichtags-Stand zu erfassen.
                         </td>
                     </tr>
                 <?php else: ?>
@@ -143,42 +130,42 @@ $canManage = \App\Core\Session::hasPermission('irm.target_systems.import')
                                 <strong><?= e($snap->ciName) ?></strong>
                             </td>
                             <td>
-                                <a href="/irm/actual-entitlements/<?= e($snap->id) ?>" style="font-weight: 600;">
+                                <a href="/irm/actual-entitlements/<?= (int) $snap->id ?>" class="irm-link-strong">
                                     <?= e($snap->name) ?>
                                 </a>
                                 <?php if ($snap->templateName): ?>
-                                    <div class="text-muted" style="font-size: 0.75rem;">Vorlage: <?= e($snap->templateName) ?></div>
+                                    <div class="text-muted irm-subtext">Vorlage: <?= e($snap->templateName) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td><?= e($snap->snapshotDate) ?></td>
-                            <td><code class="text-mono" style="font-size: 0.75rem;"><?= e($snap->filename) ?></code></td>
-                            <td style="text-align: right;"><strong><?= number_format($snap->totalRecords, 0, ',', '.') ?></strong></td>
-                            <td style="text-align: right;">
-                                <span class="badge badge-success"><?= $snap->matchedUsersCount ?></span>
+                            <td><code class="text-mono irm-code-sm"><?= e($snap->filename) ?></code></td>
+                            <td class="text-right"><strong><?= e(number_format($snap->totalRecords, 0, ',', '.')) ?></strong></td>
+                            <td class="text-right">
+                                <span class="badge badge-success"><?= (int) $snap->matchedUsersCount ?></span>
                             </td>
-                            <td style="text-align: right;">
+                            <td class="text-right">
                                 <?php if ($snap->unmatchedUsersCount > 0): ?>
-                                    <span class="badge badge-danger"><?= $snap->unmatchedUsersCount ?> Verwaist</span>
+                                    <span class="badge badge-danger"><?= (int) $snap->unmatchedUsersCount ?> Verwaist</span>
                                 <?php else: ?>
                                     <span class="badge badge-neutral">0</span>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?= e($snap->importedByName ?? 'System') ?>
-                                <div class="text-muted" style="font-size: 0.72rem;"><?= e($snap->createdAt->format('d.m.Y H:i')) ?></div>
+                                <div class="text-muted irm-subtext-xs"><?= e($snap->createdAt->format('d.m.Y H:i')) ?></div>
                             </td>
-                            <td style="text-align: right;">
-                                <div style="display: flex; gap: 0.35rem; justify-content: flex-end;">
-                                    <a href="/irm/actual-entitlements/<?= e($snap->id) ?>" class="btn btn-xs btn-outline" title="Details ansehen">
+                            <td class="text-right">
+                                <div class="action-group">
+                                    <a href="/irm/actual-entitlements/<?= (int) $snap->id ?>" class="btn btn-xs btn-outline" title="Details ansehen">
                                         <?= svg_icon('eye') ?> Anzeigen
                                     </a>
-                                    <a href="/irm/certification?ci_id=<?= e($snap->ciId) ?>&snapshot_id=<?= e($snap->id) ?>&type=soll_ist" class="btn btn-xs btn-primary" title="Soll-Ist Rezertifizierung starten">
+                                    <a href="/irm/certification?ci_id=<?= (int) $snap->ciId ?>&amp;snapshot_id=<?= (int) $snap->id ?>&amp;type=soll_ist" class="btn btn-xs btn-secondary" title="Soll-Ist-Rezertifizierung starten">
                                         <?= svg_icon('check-circle') ?> Rezertifizieren
                                     </a>
                                     <?php if ($canManage): ?>
-                                        <form method="POST" action="/irm/actual-entitlements/<?= e($snap->id) ?>/delete" data-confirm="Snapshot wirklich löschen?" data-confirm-title="Snapshot löschen" style="display: inline;">
+                                        <form method="POST" action="/irm/actual-entitlements/<?= (int) $snap->id ?>/delete" data-confirm="Möchtest du diese Aufnahme wirklich löschen?" data-confirm-title="Aufnahme löschen" data-confirm-type="danger" data-confirm-btn="Löschen" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <button type="submit" class="btn btn-xs btn-outline text-danger" title="Snapshot löschen">
+                                            <button type="submit" class="btn btn-xs btn-outline text-danger" title="Aufnahme löschen">
                                                 <?= svg_icon('trash') ?>
                                             </button>
                                         </form>

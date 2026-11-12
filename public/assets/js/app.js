@@ -78,4 +78,11 @@ document.addEventListener('DOMContentLoaded', () => {
     ) {
         import('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
     }
+    if (
+        document.querySelector(
+            '[data-irm-request-form], [data-irm-campaign-form], [data-irm-regularize-toggle], .ci-tab-btn[data-ci-tab]'
+        )
+    ) {
+        import('./modules/irm.js').then((m) => m.initIrm());
+    }
 });
