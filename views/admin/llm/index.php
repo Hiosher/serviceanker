@@ -203,7 +203,7 @@
             <div id="models-badges-container" style="display:flex;flex-wrap:wrap;gap:0.4rem;">
                 <?php if (!empty($installedModels)): ?>
                     <?php foreach ($installedModels as $im): ?>
-                        <span class="badge badge-outline" style="cursor:pointer;" title="Klicken zum Übernehmen" onclick="selectModel('<?= e($im->name) ?>')">
+                        <span class="badge badge-neutral" style="cursor:pointer;" title="Klicken zum Übernehmen" onclick="selectModel('<?= e($im->name) ?>')">
                             <?= e($im->name) ?><?= $im->size ? ' (' . e($im->size) . ')' : '' ?>
                         </span>
                     <?php endforeach; ?>
@@ -314,7 +314,7 @@
                         <!-- Klickbare Variablen-Badges -->
                         <div class="mb-2" style="display:flex;flex-wrap:wrap;gap:0.35rem;">
                             <?php foreach ($task->supportedVariables() as $var): ?>
-                                <button type="button" class="badge badge-outline" style="cursor:pointer;border:1px dashed var(--primary);color:var(--primary);background:rgba(37,99,235,0.05);"
+                                <button type="button" class="badge badge-primary" style="cursor:pointer;border:1px dashed var(--primary);"
                                         onclick="insertVariable('prompt_<?= e($task->value) ?>', '<?= e($var) ?>')">
                                     <?= e($var) ?>
                                 </button>
@@ -390,13 +390,11 @@ function insertVariable(textareaId, variableName) {
 }
 
 async function confirmResetPrompt(taskKey) {
-    const ok = window.ServiceAnker?.confirm
-        ? await window.ServiceAnker.confirm('Möchtest du den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?', {
-            title: 'System-Prompt zurücksetzen',
-            confirmText: 'Zurücksetzen',
-            type: 'warning'
-        })
-        : confirm('Möchtest du den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?');
+    const ok = await window.ServiceAnker.confirm('Möchtest du den System-Prompt dieser Aufgabe wirklich auf die Werkseinstellung zurücksetzen?', {
+        title: 'System-Prompt zurücksetzen',
+        confirmText: 'Zurücksetzen',
+        type: 'warning'
+    });
 
     if (ok) {
         document.getElementById('form-reset-' + taskKey).submit();
@@ -540,7 +538,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     } else {
                         data.data.models.forEach(function(m) {
                             const span = document.createElement('span');
-                            span.className = 'badge badge-outline';
+                            span.className = 'badge badge-neutral';
                             span.style.cursor = 'pointer';
                             span.title = 'Klicken zum Übernehmen';
                             span.textContent = m.name + (m.size ? ' (' + m.size + ')' : '');

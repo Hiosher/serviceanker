@@ -133,7 +133,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                                             <?php if ($t->isActive): ?>
                                                 <form action="/admin/scim/tokens/<?= $t->id ?>/revoke" method="POST" data-confirm="Möchtest du dieses SCIM-Token wirklich widerrufen? Eingehende IdP-Synchronisationen über dieses Token werden sofort blockiert." data-confirm-title="SCIM-Token widerrufen" style="display:inline;">
                                                     <?= CsrfMiddleware::field() ?>
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Token widerrufen">
+                                                    <button type="submit" class="btn btn-sm btn-outline text-danger" title="Token widerrufen">
                                                         Widerrufen
                                                     </button>
                                                 </form>
@@ -221,7 +221,7 @@ $newScimToken = Session::getFlash('new_scim_token');
                                         <td class="text-end">
                                             <form action="/admin/scim/mappings/<?= $m->id ?>/delete" method="POST" data-confirm="Möchtest du dieses Gruppen-Mapping wirklich löschen?" data-confirm-title="Gruppen-Mapping löschen" style="display:inline;">
                                                 <?= CsrfMiddleware::field() ?>
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <button type="submit" class="btn btn-sm btn-outline text-danger">
                                                     Löschen
                                                 </button>
                                             </form>

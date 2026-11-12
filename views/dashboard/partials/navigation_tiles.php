@@ -2,15 +2,17 @@
 /**
  * Startseiten-Widget „Navigation & Schnellzugriff“ (F-054).
  * Zeigt je Sidebar-Gruppe eine Kachel mit allen für den Benutzer verfügbaren Menüpunkten
- * (ohne „Startseite“). Datenquelle ist ausschließlich der NavigationService.
+ * (ohne „Startseite“).
+ *
+ * @var list<\App\DTOs\Navigation\NavigationGroupDto>|null $navigationTiles
+ * @var list<\App\DTOs\Navigation\NavigationGroupDto>|null $navigationGroups
  */
-$navigationService = new \App\Services\NavigationService();
-$navigationTiles   = $navigationService->filterForDashboard($navigationService->buildForCurrentRequest());
+$_resolvedNavTiles = $navigationTiles ?? navigation_dashboard_tiles($navigationGroups ?? null);
 ?>
-<?php if ($navigationTiles !== []): ?>
-<section class="portal-navigation mb-lg" aria-labelledby="navigation-tiles-heading">
+<?php if ($_resolvedNavTiles !== []): ?>
+<section class="portal-navigation mb-lg" aria-label="Navigation und Schnellzugriff">
     <div class="grid-nav-tiles">
-        <?php foreach ($navigationTiles as $navTile): ?>
+        <?php foreach ($_resolvedNavTiles as $navTile): ?>
             <div class="nav-tile" data-nav-tile-id="<?= e($navTile->id) ?>">
                 <div class="nav-tile-header">
                     <span class="nav-tile-icon" aria-hidden="true"><?= svg_icon($navTile->icon) ?></span>

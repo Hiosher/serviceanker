@@ -5,6 +5,8 @@
  * Leitplanke 5: Revisionssicherheit – Kennzeichnung KI-unterstützter Aktionen.
  */
 
+const AI_SPINNER_SVG = '<svg class="icon icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+
 function getCsrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
     if (meta) return meta.getAttribute('content');
@@ -46,7 +48,7 @@ async function runAiReplySuggestion(ticketId) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="icon spin">&#8635;</span> Generiere...';
+    btn.innerHTML = `${AI_SPINNER_SVG} Generiere...`;
 
     const preset = presetSelect ? presetSelect.value : 'solution';
 
@@ -116,7 +118,7 @@ async function runAiSummarize(ticketId, forceRefresh = false) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="icon spin">&#8635;</span> Lädt...';
+    btn.innerHTML = `${AI_SPINNER_SVG} Lädt...`;
 
     try {
         const response = await fetch(`/api/tickets/${ticketId}/ai/summarize`, {
@@ -188,7 +190,7 @@ async function runAiTriage(ticketId) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="icon spin">&#8635;</span> Prüfe...';
+    btn.innerHTML = `${AI_SPINNER_SVG} Prüfe...`;
 
     try {
         const response = await fetch(`/api/tickets/${ticketId}/ai/triage`, {
@@ -308,7 +310,7 @@ async function runAiKbDraft(ticketId) {
 
     const originalHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="icon spin">&#8635;</span> Entwerfe Artikel...';
+    btn.innerHTML = `${AI_SPINNER_SVG} Entwerfe Artikel...`;
 
     try {
         const response = await fetch(`/api/tickets/${ticketId}/ai/generate-kb-draft`, {

@@ -1,19 +1,10 @@
 import { apiRequest } from './modules/api.js';
-import { initCatalog } from './modules/catalog.js';
-import { initCollisionDetection } from './modules/collision.js';
-import { initRequiredLabels } from './modules/forms.js';
-import { initLdapAdmin } from './modules/ldap.js';
+import { initRequiredLabels, initDeclarativeUiActions } from './modules/forms.js';
 import { initSearchableSelect } from './modules/searchable_select.js';
 import { initSidebar } from './modules/sidebar.js';
-import { initSmartSearch } from './modules/smart_search.js';
-import { initTicketDeflection } from './modules/deflection.js';
-import { initTicketActions } from './modules/ticket_actions.js';
 import { initUserMenu } from './modules/user_menu.js';
-import { initMarkdownDocs } from './modules/docs.js';
 import { initTopbar } from './modules/topbar.js';
 import { confirm, alert, prompt, toast, initModalInterception } from './modules/modal.js';
-import { initProcurement } from './modules/procurement.js';
-import { initProcurementBlueprintDesigner } from './modules/procurement_blueprint_designer.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -26,19 +17,50 @@ window.ServiceAnker = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Globale Kernmodule
     initSidebar();
     initTopbar();
     initUserMenu();
     initRequiredLabels();
-    initCollisionDetection();
-    initTicketActions();
-    initLdapAdmin();
-    initSmartSearch();
-    initTicketDeflection();
-    initCatalog();
+    initDeclarativeUiActions();
     initSearchableSelect();
-    initMarkdownDocs();
     initModalInterception();
-    initProcurement();
-    initProcurementBlueprintDesigner();
+
+    // Fach- & Admin-Module bedarfsgesteuert nach DOM-Markern nachladen
+    if (document.getElementById('notificationsForm') || document.getElementById('csat-form')) {
+        import('./modules/portal_profile.js').then((m) => {
+            m.initProfileNotifications();
+            m.initCsatFeedback();
+        });
+    }
+    if (document.getElementById('smart-search-input')) {
+        import('./modules/smart_search.js').then((m) => m.initSmartSearch());
+    }
+    if (document.getElementById('deflection-suggestions')) {
+        import('./modules/deflection.js').then((m) => m.initTicketDeflection());
+    }
+    if (document.getElementById('catalog-grid')) {
+        import('./modules/catalog.js').then((m) => m.initCatalog());
+    }
+    if (document.getElementById('ticket-collaboration-root')) {
+        import('./modules/collision.js').then((m) => m.initCollisionDetection());
+    }
+    if (document.getElementById('ticket-comment-stream') || document.getElementById('ticket-action-bar-wrap')) {
+        import('./modules/ticket_actions.js').then((m) => m.initTicketActions());
+    }
+    if (document.getElementById('ldap-config-form')) {
+        import('./modules/ldap.js').then((m) => m.initLdapAdmin());
+    }
+    if (document.querySelector('.markdown-body, .doc-toc, .tab-btn[data-tab="tab-documentation"]')) {
+        import('./modules/docs.js').then((m) => m.initMarkdownDocs());
+    }
+    if (
+        window.location.pathname.startsWith('/procurement') ||
+        document.querySelector('select[data-auto-submit="true"], #proc-wizard-form, #procurement-dossier-root, .proc-test-matrix')
+    ) {
+        import('./modules/procurement.js').then((m) => m.initProcurement());
+    }
+    if (document.getElementById('blueprint-designer-form')) {
+        import('./modules/procurement_blueprint_designer.js').then((m) => m.initProcurementBlueprintDesigner());
+    }
 });

@@ -171,7 +171,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
                                         <form method="post" action="/admin/categories/<?= e($cat->id) ?>/delete" style="display:inline;">
                                             <input type="hidden" name="_csrf" value="<?= e($csrfToken) ?>">
-                                            <button type="submit" class="btn btn-danger btn-xs" data-confirm="Möchten Sie die Kategorie '<?= e($cat->name) ?>' wirklich unwiderruflich löschen?" title="Löschen">
+                                            <button type="submit" class="btn btn-danger btn-xs" data-confirm="Möchtest du die Kategorie '<?= e($cat->name) ?>' wirklich unwiderruflich löschen?" data-confirm-title="Kategorie löschen" data-confirm-type="danger" data-confirm-btn="Löschen" title="Löschen">
                                                 <?= svg_icon('trash') ?>
                                             </button>
                                         </form>

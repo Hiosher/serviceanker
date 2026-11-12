@@ -16,27 +16,9 @@ $isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag'
 $isSidebarCollapsed = ($_COOKIE['serviceanker_sidebar_collapsed'] ?? '') === 'true';
 
 $userId = (int) ($currentUser['id'] ?? \App\Core\Session::get('user_id', 0));
-$currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-$quickLinks = [];
-$isCurrentPinned = false;
-if ($userId > 0) {
-    try {
-        $container = \App\Core\Container::getInstance();
-        if ($container->has(\App\Services\UserQuickLinkService::class) || class_exists(\App\Services\UserQuickLinkService::class)) {
-            /** @var \App\Services\UserQuickLinkService $quickLinkService */
-            $quickLinkService = $container->get(\App\Services\UserQuickLinkService::class);
-            $quickLinks = $quickLinkService->getQuickLinks($userId);
-            foreach ($quickLinks as $ql) {
-                if ($ql->url === $currentPath) {
-                    $isCurrentPinned = true;
-                    break;
-                }
-            }
-        }
-    } catch (\Throwable) {
-        $quickLinks = [];
-    }
-}
+$currentPath = (string) ($currentPath ?? (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
+$quickLinks = $quickLinks ?? [];
+$isCurrentPinned = (bool) ($isCurrentPinned ?? false);
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -125,14 +107,14 @@ if ($userId > 0) {
         </header>
 
         <?php if ($isMaintenanceActive): ?>
-            <div id="global-maintenance-banner" style="background:#fef3c7;border-bottom:2px solid #f59e0b;color:#92400e;padding:0.65rem 1.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;font-size:0.9rem;">
-                <div style="display:flex;align-items:center;gap:0.6rem;">
-                    <?= svg_icon('warning', ['style' => 'width:18px;height:18px;color:#d97706;flex-shrink:0;']) ?>
+            <div id="global-maintenance-banner" class="maintenance-banner">
+                <div class="maintenance-banner-info">
+                    <?= svg_icon('warning', ['class' => 'maintenance-banner-icon']) ?>
                     <span>
                         <strong>Wartungsmodus aktiv</strong> (<code>/storage/maintenance.flag</code> gesetzt) – Alle regulären Benutzer werden auf die Wartungsseite umgeleitet und Hintergrund-Worker sind pausiert.
                     </span>
                 </div>
-                <a href="/admin/settings?tab=maintenance" class="btn btn-sm" style="background:#d97706;color:#ffffff;border:none;font-weight:600;padding:0.3rem 0.75rem;border-radius:4px;text-decoration:none;">
+                <a href="/admin/settings?tab=maintenance" class="btn btn-sm btn-maintenance">
                     Wartungsmodus verwalten &rarr;
                 </a>
             </div>
@@ -151,14 +133,14 @@ if ($userId > 0) {
         <div class="spotlight-card">
             <div class="spotlight-header">
                 <span class="spotlight-search-icon"><?= svg_icon('search') ?></span>
-                <input type="text" id="global-search-input" class="spotlight-input" placeholder="Tickets (#123), Assets, Wissen, Personen, Changes..." autocomplete="off" spellcheck="false">
+                <input type="text" id="global-search-input" class="spotlight-input" placeholder="Tickets (#123), Inventar (CI), Wissen, Personen, Änderungen..." autocomplete="off" spellcheck="false">
                 <button type="button" class="spotlight-close-btn" id="global-search-close-btn" title="Schließen (Esc)" aria-label="Schließen">
                     <?= svg_icon('x') ?>
                 </button>
             </div>
             <div class="spotlight-body" id="global-search-results">
                 <div class="spotlight-hint">
-                    Gib mindestens 2 Zeichen ein, um Tickets, Assets, Wissen und Kontakte zu durchsuchen.
+                    Gib mindestens 2 Zeichen ein, um Tickets, Inventar, Wissen und Kontakte zu durchsuchen.
                 </div>
             </div>
             <div class="spotlight-footer">
@@ -205,14 +187,14 @@ if ($userId > 0) {
                             <select id="ql-icon" name="icon" class="form-control form-control-sm">
                                 <option value="bookmark">Lesezeichen (Standard)</option>
                                 <option value="ticket">Ticket</option>
-                                <option value="server">Server / Asset</option>
+                                <option value="server">Server / Gerät (CI)</option>
                                 <option value="book-open">Wissen / Dokumentation</option>
                                 <option value="users">Benutzer / Team</option>
-                                <option value="git-pull-request">Change</option>
+                                <option value="git-branch">Änderung (Change)</option>
                                 <option value="alert-triangle">Problem / Störung</option>
-                                <option value="shield">Sicherheit / IRM</option>
+                                <option value="shield">Berechtigungen (IRM)</option>
                                 <option value="star">Favorit / Stern</option>
-                                <option value="activity">Status / Aktivität</option>
+                                <option value="activity">Systemstatus / Aktivität</option>
                             </select>
                         </div>
                         <div class="ql-form-actions">

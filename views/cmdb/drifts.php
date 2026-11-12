@@ -97,7 +97,12 @@
                                         <button type="submit" name="action" value="accepted" class="btn btn-outline btn-xs" title="Ist-Wert als neuen Baseline-Standard akzeptieren">
                                             Als Soll übernehmen
                                         </button>
-                                        <button type="submit" name="action" value="reverted" class="btn btn-danger btn-xs" title="Wert im CI auf den erwarteten Soll-Wert zurücksetzen" onclick="return confirm('Möchtest du das Attribut im CI wirklich auf den Soll-Wert zurücksetzen?');">
+                                        <button type="submit" name="action" value="reverted" class="btn btn-danger btn-xs"
+                                                title="Wert im Inventarobjekt (CI) auf den erwarteten Soll-Wert zurücksetzen"
+                                                data-confirm="Möchtest du das Attribut im Inventarobjekt (CI) wirklich auf den Soll-Wert zurücksetzen?"
+                                                data-confirm-title="Wert zurücksetzen"
+                                                data-confirm-type="danger"
+                                                data-confirm-btn="Zurücksetzen">
                                             Zurücksetzen
                                         </button>
                                     </form>

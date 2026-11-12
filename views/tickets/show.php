@@ -428,7 +428,7 @@ if ($catalogItem !== null) {
                                             <textarea id="cab_approval_comment" name="comment" rows="2" class="form-control form-control-sm" placeholder="z. B. Risiken und Rollback-Plan im CAB geprüft und freigegeben..."></textarea>
                                         </div>
                                         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                                            <button type="submit" name="decision" value="approved" class="btn btn-sm btn-success" style="background:#16a34a;color:#fff;border:none;">
+                                            <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary">
                                                 <?= svg_icon('check', ['class' => 'icon']) ?> Change genehmigen (CAB-Freigabe erteilen)
                                             </button>
                                             <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">
@@ -726,7 +726,7 @@ if ($catalogItem !== null) {
                                                     <textarea name="comment" rows="2" class="form-control form-control-sm" placeholder="Begründung eingeben..."></textarea>
                                                 </div>
                                                 <div style="display:flex;gap:0.5rem;">
-                                                    <button type="submit" name="decision" value="approved" class="btn btn-sm btn-success" style="background:#16a34a;color:#fff;border:none;">
+                                                    <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary">
                                                         <?= svg_icon('check', ['class' => 'icon']) ?> Genehmigen
                                                     </button>
                                                     <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">
@@ -782,7 +782,7 @@ if ($catalogItem !== null) {
                                             <div style="flex:1;">
                                                 <input type="text" name="comment" class="form-control form-control-sm" placeholder="Kommentar / Begründung...">
                                             </div>
-                                            <button type="submit" name="decision" value="approved" class="btn btn-sm btn-success" style="background:#16a34a;color:#fff;border:none;">Genehmigen</button>
+                                            <button type="submit" name="decision" value="approved" class="btn btn-sm btn-primary">Genehmigen</button>
                                             <button type="submit" name="decision" value="rejected" class="btn btn-sm btn-danger">Ablehnen</button>
                                         </form>
                                     <?php endif; ?>
@@ -2100,7 +2100,7 @@ if ($catalogItem !== null) {
 
                             <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:0.75rem;">
                                 <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-transfer-drawer">Abbrechen</button>
-                                <button type="submit" class="btn btn-warning btn-sm" data-confirm="Ticket wirklich an das gewählte Service-Center übergeben?" data-confirm-title="Service-Center-Transfer" data-confirm-type="warning" data-confirm-btn="Übergeben">
+                                <button type="submit" class="btn btn-primary btn-sm" data-confirm="Ticket wirklich an das gewählte Service-Center übergeben?" data-confirm-title="Service-Center-Transfer" data-confirm-type="warning" data-confirm-btn="Übergeben">
                                     Übergeben
                                 </button>
                             </div>
@@ -2135,7 +2135,7 @@ if ($catalogItem !== null) {
                                 </select>
 
                                 <button type="button" id="btn-toggle-status-details" class="btn btn-outline btn-sm" title="Lösungstext oder Kommentar ergänzen">
-                                    <?= svg_icon('edit') ?> Details ▾
+                                    <?= svg_icon('edit') ?> Details <?= svg_icon('chevron-down') ?>
                                 </button>
 
                                 <button type="submit" class="btn btn-primary btn-sm">
@@ -2149,7 +2149,7 @@ if ($catalogItem !== null) {
                                 <div class="ticket-sticky-divider"></div>
                             <?php endif; ?>
                             <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-transfer-sc" title="Ticket an ein anderes Service-Center übergeben">
-                                <?= svg_icon('corner-up-right') ?> Center wechseln ▾
+                                <?= svg_icon('corner-up-right') ?> Center wechseln <?= svg_icon('chevron-down') ?>
                             </button>
                         <?php endif; ?>
                     </div>

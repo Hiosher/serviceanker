@@ -86,12 +86,12 @@
                     <?php foreach ($roles as $r): ?>
                         <?php $isPriv = $r->isPrivileged($dualControlSlugs ?? []); ?>
                         <option value="<?= e($r->id) ?>" <?= $user->roleId === $r->id ? 'selected' : '' ?>>
-                            <?= e($r->name) ?><?= $isPriv ? ' (🛡️ 4-Augen-Freigabe erforderlich)' : '' ?>
+                            <?= e($r->name) ?><?= $isPriv ? ' (4-Augen-Freigabe erforderlich)' : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <div class="text-muted small" style="margin-top: 4px;">
-                    Hinweis: Rollen mit dem Symbol 🛡️ enthalten geschützte Berechtigungen. Ein Rollenwechsel wird erst nach Zweitprüfung im 4-Augen-Cockpit aktiv.
+                <div class="text-muted small mt-1">
+                    <?= svg_icon('shield') ?> Hinweis: Gekennzeichnete Rollen enthalten geschützte Berechtigungen. Ein Rollenwechsel wird erst nach Zweitprüfung im 4-Augen-Cockpit aktiv.
                 </div>
             </div>
         </fieldset>

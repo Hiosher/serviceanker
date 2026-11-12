@@ -164,8 +164,8 @@ export function initSmartSearch(
                     <div class="search-result-item card" data-type="kb" data-id="${art.id}" style="padding:0.75rem;border:1px solid #e2e8f0;border-radius:6px;transition:all 0.15s;cursor:pointer;background:#fff;"
                          onclick="window.open('${escapeHtml(art.action_url)}', '_blank')">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
-                            <div style="font-weight:600;font-size:0.95rem;color:#0284c7;">
-                                ${escapeHtml(art.title)} ↗
+                            <div style="font-weight:600;font-size:0.95rem;color:var(--primary);">
+                                ${escapeHtml(art.title)} <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             </div>
                             <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(art.category || 'Wissen')}</span>
                         </div>

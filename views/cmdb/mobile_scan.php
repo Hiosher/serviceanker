@@ -24,7 +24,7 @@
         <div class="card-body text-center p-3">
             <h5 class="mb-2" style="color: #0369a1;">Aktionen</h5>
             <a href="/tickets/create-incident?ci_id=<?= e($ci->id) ?>&asset_tag=<?= e($ci->assetTag ?? '') ?>" 
-               class="btn btn-danger btn-lg w-100 mb-2" style="font-weight: 700; font-size: 1.1rem;">
+               class="btn btn-danger btn-block mb-2" style="font-weight: 700;">
                 Störung melden
             </a>
             <div class="d-flex gap-2">

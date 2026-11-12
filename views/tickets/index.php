@@ -280,7 +280,7 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                     <th class="th-sortable">
                         <a href="<?= e($buildSortUrl('number')) ?>" class="th-sort-link <?= ($filter->sortBy === 'number') ? 'active' : '' ?>" title="Nach Ticketnummer sortieren">
                             Nummer &amp; Center
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'number') ? ($filter->sortOrder === 'asc' ? '▲' : '▼') : '↕' ?></span>
+                            <span class="sort-indicator"><?= ($filter->sortBy === 'number') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
                     <th>Typ</th>
@@ -288,19 +288,19 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                     <th class="th-sortable">
                         <a href="<?= e($buildSortUrl('priority')) ?>" class="th-sort-link <?= ($filter->sortBy === 'priority') ? 'active' : '' ?>" title="Nach Priorität sortieren">
                             Priorität
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'priority') ? ($filter->sortOrder === 'asc' ? '▲' : '▼') : '↕' ?></span>
+                            <span class="sort-indicator"><?= ($filter->sortBy === 'priority') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
                     <th class="th-sortable">
                         <a href="<?= e($buildSortUrl('status')) ?>" class="th-sort-link <?= ($filter->sortBy === 'status') ? 'active' : '' ?>" title="Nach Status sortieren">
                             Status &amp; Aktivität
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'status') ? ($filter->sortOrder === 'asc' ? '▲' : '▼') : '↕' ?></span>
+                            <span class="sort-indicator"><?= ($filter->sortBy === 'status') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
                     <th class="th-sortable">
                         <a href="<?= e($buildSortUrl('due_date')) ?>" class="th-sort-link <?= ($filter->sortBy === 'due_date') ? 'active' : '' ?>" title="Nach Lösungsfrist sortieren">
                             Frist
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'due_date') ? ($filter->sortOrder === 'asc' ? '▲' : '▼') : '↕' ?></span>
+                            <span class="sort-indicator"><?= ($filter->sortBy === 'due_date') ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
                     <th>Melder</th>
@@ -308,7 +308,7 @@ $buildSortUrl = function(string $column) use ($currentParams, $filter): string {
                     <th class="th-sortable">
                         <a href="<?= e($buildSortUrl('updated_at')) ?>" class="th-sort-link <?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? 'active' : '' ?>" title="Nach Aktualisierung sortieren">
                             Aktualisiert
-                            <span class="sort-indicator"><?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? ($filter->sortOrder === 'asc' ? '▲' : '▼') : '↕' ?></span>
+                            <span class="sort-indicator"><?= ($filter->sortBy === 'updated_at' || empty($filter->sortBy)) ? ($filter->sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
                         </a>
                     </th>
                     <th>Aktion</th>

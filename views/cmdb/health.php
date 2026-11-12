@@ -17,11 +17,11 @@
             <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CIs)</a>
             <a href="/cmdb/baselines" class="btn btn-outline btn-sm">Baselines</a>
             <a href="/cmdb/drifts" class="btn btn-outline btn-sm">Drift Cockpit</a>
-            <a href="/cmdb/health" class="btn btn-primary btn-sm">Health & Policies</a>
+            <a href="/cmdb/health" class="btn btn-secondary btn-sm">Health & Policies</a>
             <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
                 <form method="post" action="/cmdb/health/run" style="display:inline;">
                     <?= \App\Core\Csrf::tokenField() ?>
-                    <button type="submit" class="btn btn-success btn-sm">&#9654; Audit jetzt ausführen</button>
+                    <button type="submit" class="btn btn-primary btn-sm"><?= svg_icon('play') ?> Audit jetzt ausführen</button>
                 </form>
             <?php endif; ?>
         </div>

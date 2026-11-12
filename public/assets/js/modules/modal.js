@@ -431,23 +431,35 @@ export function initModalInterception() {
             return;
         }
 
-        const confirmMsg = form.dataset.confirm;
+        const submitter = e.submitter || null;
+        const confirmSource = (submitter && submitter.dataset && submitter.dataset.confirm)
+            ? submitter
+            : form;
+
+        const confirmMsg = confirmSource.dataset.confirm;
         if (!confirmMsg) return;
 
         e.preventDefault();
         e.stopImmediatePropagation();
 
-        const type = form.dataset.confirmType || 'danger';
-        const title = form.dataset.confirmTitle || (type === 'danger' ? 'Löschen bestätigen' : 'Aktion bestätigen');
-        const confirmText = form.dataset.confirmBtn || (type === 'danger' ? 'Löschen' : 'Bestätigen');
-        const cancelText = form.dataset.confirmCancel || 'Abbrechen';
+        const type = confirmSource.dataset.confirmType || 'danger';
+        const title = confirmSource.dataset.confirmTitle || (type === 'danger' ? 'Löschen bestätigen' : 'Aktion bestätigen');
+        const confirmText = confirmSource.dataset.confirmBtn || (type === 'danger' ? 'Löschen' : 'Bestätigen');
+        const cancelText = confirmSource.dataset.confirmCancel || 'Abbrechen';
 
         const ok = await confirm(confirmMsg, { type, title, confirmText, cancelText });
         if (ok) {
             form._saConfirmed = true;
             if (typeof form.requestSubmit === 'function') {
-                form.requestSubmit();
+                form.requestSubmit(submitter || undefined);
             } else {
+                if (submitter && submitter.name) {
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = submitter.name;
+                    hidden.value = submitter.value;
+                    form.appendChild(hidden);
+                }
                 form.submit();
             }
         }
@@ -459,15 +471,8 @@ export function initModalInterception() {
         if (!trigger || trigger.tagName.toLowerCase() === 'form') return;
 
         // Wenn innerhalb eines Formulars als Submit-Button:
-        // Wir lassen das Form-Submit-Handling greifen, sofern der Button nicht explizit abgefangen werden muss.
+        // Das Form-Submit-Handling wertet e.submitter.dataset.confirm direkt aus.
         if (trigger.type === 'submit' && trigger.form) {
-            // Wenn der Button eigene data-confirm Attribute hat, übernehmen wir sie ins Formular
-            if (trigger.dataset.confirm && !trigger.form.dataset.confirm) {
-                trigger.form.dataset.confirm = trigger.dataset.confirm;
-                if (trigger.dataset.confirmTitle) trigger.form.dataset.confirmTitle = trigger.dataset.confirmTitle;
-                if (trigger.dataset.confirmType) trigger.form.dataset.confirmType = trigger.dataset.confirmType;
-                if (trigger.dataset.confirmBtn) trigger.form.dataset.confirmBtn = trigger.dataset.confirmBtn;
-            }
             return;
         }
 

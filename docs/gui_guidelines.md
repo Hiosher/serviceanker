@@ -231,8 +231,12 @@ Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Ben
 ### 5.3 Buttons & Interaktionen
 * **Hierarchie:**
   * `.btn-primary`: Hauptaktion der Seite (z. B. „Speichern“, „Störung melden“). Maximal **ein** Primärbutton pro Formular oder Arbeitsbereich.
-  * `.btn-secondary`: Abbrechen, Zurück, Filter zurücksetzen.
+  * `.btn-secondary`: Abbrechen, Zurück, Filter zurücksetzen sowie sekundäre Arbeitsaktionen.
   * `.btn-danger`: Unumkehrbare Aktionen (z. B. „Löschen“, „Sperren“).
+  * `.btn-outline`: Dezente Sekundär- oder Tabellenaktionen mit Rahmen; bei destruktiven Nebenaktionen kombinierbar als `.btn-outline.text-danger`.
+* **Größen- & Text-Varianten:**
+  * `.btn-sm` / `.btn-xs`: Kompakte Buttons für Filterleisten, Tabellenzeilen und Inline-Aktionen.
+  * `.btn-ghost` / `.btn-link`: Rahmenlose Icon- bzw. Inline-Text-Buttons (keine Bootstrap-Farbklassen wie `.btn-success`, `.btn-warning` oder `.btn-info`).
 * **Beschriftung:** Kurz, prägnant, Verb + Objekt (1–3 Wörter). Keine Füllwörter.
 * **Ladezustand:** Bei Klick auf asynchrone Aktionen (z. B. Verbindungstest) wird der Button sofort `disabled = true` geschaltet und erhält einen Ladehinweis („Verbindung wird geprüft...“).
 
@@ -253,12 +257,13 @@ Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Ben
 
 ### 5.5 Status-Badges (`.badge`)
 * Badges sind abgerundete Pills mit festen Klassen:
-  * `.badge-status-new`: Status Neu (Blau/Neutral)
+  * `.badge-status-new` / `.badge-primary`: Status Neu, Primärhinweis (Blau)
   * `.badge-status-progress`: In Bearbeitung (Blau)
   * `.badge-warning`: Wartend, Frist pausiert, Vorwarnung (Gelb/Bernstein)
   * `.badge-danger`: Kritisch, Eskaliert, Frist überschritten (Rot)
-  * `.badge-success`: Gelöst, Geschlossen, Im Zeitplan (Grün)
-  * `.badge-neutral`: Deaktiviert, Archiviert (Grau)
+  * `.badge-success`: Aktiv, Gelöst, Geschlossen, Im Zeitplan (Grün)
+  * `.badge-neutral` / `.badge-secondary`: Deaktiviert, Archiviert, Sekundärzähler (Grau)
+  * `.badge-priority-p1` bis `.badge-priority-p4`: Semantische Prioritäts-Badges für P1 (Kritisch) bis P4 (Niedrig)
 
 ### 5.6 Benachrichtigungen, Alerts & Systemstatus-Banner (`.alert`, `.broadcast-banner`)
 * **Feedback-Alerts (`.alert`):**
@@ -401,7 +406,7 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
 * `Dashboard` $\rightarrow$ **Startseite**
 * `Status Page` $\rightarrow$ **Systemstatus**
 
-**Ausnahme im Admin-Bereich:** Protokoll- und Software-Eigennamen (LDAP, OAuth, IMAP, SMTP, REST API, Webhook, Ollama, Slack, Teams) bleiben unverändert als Bezeichner stehen, jedoch ohne erklärende Absätze.
+**Fach- & Admin-Ansichten:** In Bearbeiter- und Administrationsmasken steht stets der verständliche deutsche Begriff an erster Stelle; etablierte ITIL-/Fachkürzel dürfen zur Orientierung in Klammern ergänzt werden (z. B. *„Inventar (CMDB)“*, *„Inventarobjekt (CI)“*, *„Fristenprofil (SLA)“*, *„Änderungsbeirat (CAB)“*). Protokoll- und Software-Eigennamen (LDAP, OAuth, SCIM, IMAP, SMTP, REST API, Webhook, Ollama, Slack, Teams) bleiben unverändert als Bezeichner stehen, jedoch ohne erklärende Absätze.
 
 ---
 
@@ -415,4 +420,4 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
    * `echo $wert;` ohne Maskierung ist im gesamten Projekt verboten.
 3. **Trennung von HTML und JavaScript:**
    * Keine Inline-Script-Blöcke in Formularen (`onclick="..."` mit komplexer Logik ist verboten).
-   * Interaktivität wird über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute mit dem DOM verknüpft.
+   * Interaktivität wird über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.

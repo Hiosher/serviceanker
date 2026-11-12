@@ -107,10 +107,10 @@ $selectedCi = $selectedCi ?? null;
         <?php $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester'); ?>
         <?php if ($roleSlug === 'requester'): ?>
             <div class="form-group">
-                <label for="user_priority" style="font-weight:600;">Dringlichkeit / Priorität aus Ihrer Sicht</label>
+                <label for="user_priority">Dringlichkeit / Priorität aus deiner Sicht</label>
                 <select id="user_priority" name="user_priority" class="form-control" onchange="onUserPriorityChange(this.value)">
                     <option value="low" selected>P4 – Niedrig (Standard: Regulärer Ablauf, keine akute Arbeitsblockade)</option>
-                    <option value="medium">P3 – Mittel / Normal (Arbeit ist beeinträchtigt, aber Workaround möglich)</option>
+                    <option value="medium">P3 – Mittel / Normal (Arbeit ist beeinträchtigt, aber Übergangslösung möglich)</option>
                     <option value="high">P2 – Hoch (Wichtige Arbeitsaufgabe komplett blockiert)</option>
                     <option value="critical">P1 – Kritisch (Ausfall betrifft gesamte Abteilung oder dringende Frist)</option>
                 </select>

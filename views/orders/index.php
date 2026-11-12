@@ -16,15 +16,12 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
     || \App\Core\Session::hasPermission('irm.certification.review');
 ?>
 
-<div class="container-fluid" style="padding: 1.5rem 0;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+<div>
+    <div class="flex-between mb-lg">
         <div>
-            <h2 style="margin: 0; font-size: 1.5rem; font-weight: 600;">Aufträge &amp; Anträge</h2>
-            <div style="color: var(--text-muted, #64748b); font-size: 0.875rem; margin-top: 0.25rem;">
-                Übersicht Ihrer Berechtigungs- und Bereitstellungsaufträge
-            </div>
+            <h2 class="mb-0">Aufträge &amp; Anträge</h2>
         </div>
-        <div style="display: flex; gap: 8px;">
+        <div class="d-flex gap-xs">
             <?php if ($isIrmEnabled && (\App\Core\Session::hasPermission('irm.catalog.request') || \App\Core\Session::get('role_slug') === 'admin')): ?>
                 <a href="/irm/request" class="btn btn-primary">
                     <?= svg_icon('plus') ?> Neuer Antrag / Berechtigung anfordern
@@ -34,27 +31,27 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
     </div>
 
     <?php if (!$isTicketingEnabled): ?>
-        <div style="background: var(--bg-surface, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-left: 4px solid var(--primary, #0284c7); border-radius: var(--radius, 6px); padding: 0.875rem 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
-            <span style="font-size: 1.25rem;">ℹ️</span>
-            <div style="font-size: 0.875rem; color: var(--text-secondary, #475569);">
-                <strong>Schlanke Auftragsansicht aktiv:</strong> Das Incident- &amp; Request-Ticketing ist in dieser Instanz deaktiviert. Deine Anforderungen und Berechtigungen werden direkt über diese Auftragszentrale gesteuert.
+        <div class="orders-info-banner">
+            <span class="text-primary"><?= svg_icon('info') ?></span>
+            <div class="small text-muted">
+                <strong>Schlanke Auftragsansicht aktiv:</strong> Das Störungs- &amp; Anfrage-Ticketing ist in dieser Instanz deaktiviert. Deine Anforderungen und Berechtigungen werden direkt über diese Auftragszentrale gesteuert.
             </div>
         </div>
     <?php endif; ?>
 
     <!-- Tab-Navigation -->
-    <div class="tabs-nav" style="display: flex; gap: 0.5rem; border-bottom: 1px solid var(--border-color, #e2e8f0); margin-bottom: 1.5rem;">
-        <a href="/orders?tab=my-orders" class="tab-link <?= $activeTab === 'my-orders' ? 'active' : '' ?>" style="padding: 0.75rem 1rem; text-decoration: none; font-weight: 500; border-bottom: 2px solid <?= $activeTab === 'my-orders' ? 'var(--primary, #0284c7)' : 'transparent' ?>; color: <?= $activeTab === 'my-orders' ? 'var(--primary, #0284c7)' : 'var(--text-muted, #64748b)' ?>;">
-            Meine Aufträge &amp; Rechte (<?= count($userEntitlements) ?>)
+    <div class="orders-tabs-nav">
+        <a href="/orders?tab=my-orders" class="orders-tab-link <?= $activeTab === 'my-orders' ? 'active' : '' ?>">
+            Meine Aufträge &amp; Rechte (<?= e(count($userEntitlements)) ?>)
         </a>
         <?php if ($canReview): ?>
-            <a href="/orders?tab=approvals" class="tab-link <?= $activeTab === 'approvals' ? 'active' : '' ?>" style="padding: 0.75rem 1rem; text-decoration: none; font-weight: 500; border-bottom: 2px solid <?= $activeTab === 'approvals' ? 'var(--primary, #0284c7)' : 'transparent' ?>; color: <?= $activeTab === 'approvals' ? 'var(--primary, #0284c7)' : 'var(--text-muted, #64748b)' ?>;">
-                Genehmigungen &amp; Prüfungen (<?= count($campaigns) ?>)
+            <a href="/orders?tab=approvals" class="orders-tab-link <?= $activeTab === 'approvals' ? 'active' : '' ?>">
+                Genehmigungen &amp; Prüfungen (<?= e(count($campaigns)) ?>)
             </a>
         <?php endif; ?>
         <?php if ($canFulfill): ?>
-            <a href="/orders?tab=queue" class="tab-link <?= $activeTab === 'queue' ? 'active' : '' ?>" style="padding: 0.75rem 1rem; text-decoration: none; font-weight: 500; border-bottom: 2px solid <?= $activeTab === 'queue' ? 'var(--primary, #0284c7)' : 'transparent' ?>; color: <?= $activeTab === 'queue' ? 'var(--primary, #0284c7)' : 'var(--text-muted, #64748b)' ?>;">
-                Bereitstellung / Queue (<?= count($pendingQueueItems) ?>)
+            <a href="/orders?tab=queue" class="orders-tab-link <?= $activeTab === 'queue' ? 'active' : '' ?>">
+                Bereitstellung (Warteschlange) (<?= e(count($pendingQueueItems)) ?>)
             </a>
         <?php endif; ?>
     </div>
@@ -63,16 +60,14 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
     <?php if ($activeTab === 'my-orders'): ?>
         <div class="card">
             <?php if (empty($userEntitlements)): ?>
-                <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted, #64748b);">
-                    <div style="color:var(--text-muted);margin-bottom:0.5rem;"><?= svg_icon('clipboard', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
-                    <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main, #0f172a); margin-bottom: 0.25rem;">
-                        Keine aktiven Aufträge oder Berechtigungen
-                    </div>
-                    <p style="margin: 0; max-width: 460px; margin: 0 auto;">
+                <div class="orders-empty-state">
+                    <div class="text-muted mb-xs"><?= svg_icon('clipboard', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
+                    <h3 class="mb-xs">Keine aktiven Aufträge oder Berechtigungen</h3>
+                    <p class="mb-0">
                         Du hast aktuell keine zugewiesenen Berechtigungen oder offenen Anträge vorliegen.
                     </p>
                     <?php if ($isIrmEnabled): ?>
-                        <div style="margin-top: 1.25rem;">
+                        <div class="mt-md">
                             <a href="/irm/request" class="btn btn-secondary btn-sm">
                                 Berechtigung beantragen
                             </a>
@@ -81,43 +76,43 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
+                    <table class="table table-hover">
                         <thead>
-                            <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0); text-align: left;">
-                                <th style="padding: 0.75rem 1rem;">Anwendung / System</th>
-                                <th style="padding: 0.75rem 1rem;">Berechtigung</th>
-                                <th style="padding: 0.75rem 1rem;">Herkunft</th>
-                                <th style="padding: 0.75rem 1rem;">Status</th>
-                                <th style="padding: 0.75rem 1rem;">Gültig bis</th>
+                            <tr>
+                                <th>Anwendung / System</th>
+                                <th>Berechtigung</th>
+                                <th>Herkunft</th>
+                                <th class="text-center">Status</th>
+                                <th>Gültig bis</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($userEntitlements as $ue): ?>
-                                <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">
-                                    <td style="padding: 0.75rem 1rem; font-weight: 600;">
-                                        <?= e($ue->ciName ?? 'Allgemeines System') ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= e($ue->ciName ?? 'Allgemeines System') ?></strong>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem;">
+                                    <td>
                                         <?= e($ue->entitlementName ?? 'Standard-Recht') ?>
                                         <?php if (!empty($ue->entitlementIdentifier)): ?>
-                                            <div style="font-size: 0.75rem; color: var(--text-muted, #64748b); font-family: monospace;">
+                                            <div class="small text-muted text-mono">
                                                 <?= e($ue->entitlementIdentifier) ?>
                                             </div>
                                         <?php endif; ?>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem; font-size: 0.875rem;">
+                                    <td>
                                         <?php if ($ue->assignmentType->value === 'position'): ?>
                                             <span class="badge badge-neutral">Stelle: <?= e($ue->sourcePositionName ?? 'Sollkonzept') ?></span>
                                         <?php else: ?>
                                             <span class="badge badge-primary">Direktantrag</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem;">
+                                    <td class="text-center">
                                         <span class="badge <?= e($ue->status->badgeClass()) ?>">
                                             <?= e($ue->status->label()) ?>
                                         </span>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem; font-size: 0.875rem; color: var(--text-muted, #64748b);">
+                                    <td class="text-muted">
                                         <?= $ue->validUntil ? e($ue->validUntil->format('d.m.Y')) : 'Unbefristet' ?>
                                     </td>
                                 </tr>
@@ -133,38 +128,36 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
     <?php if ($activeTab === 'approvals' && $canReview): ?>
         <div class="card">
             <?php if (empty($campaigns)): ?>
-                <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted, #64748b);">
-                    <div style="color:var(--success);margin-bottom:0.5rem;"><?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
-                    <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main, #0f172a); margin-bottom: 0.25rem;">
-                        Alles erledigt
-                    </div>
-                    <p style="margin: 0;">Aktuell liegen keine offenen Genehmigungs- oder Rezertifizierungsprüfungen für dich vor.</p>
+                <div class="orders-empty-state">
+                    <div class="text-success mb-xs"><?= svg_icon('check-circle', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
+                    <h3 class="mb-xs">Alles erledigt</h3>
+                    <p class="mb-0">Aktuell liegen keine offenen Genehmigungs- oder Rezertifizierungsprüfungen für dich vor.</p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
+                    <table class="table table-hover">
                         <thead>
-                            <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0); text-align: left;">
-                                <th style="padding: 0.75rem 1rem;">Kampagne / Prüfung</th>
-                                <th style="padding: 0.75rem 1rem;">Frist</th>
-                                <th style="padding: 0.75rem 1rem;">Status</th>
-                                <th style="padding: 0.75rem 1rem; text-align: right;">Aktion</th>
+                            <tr>
+                                <th>Kampagne / Prüfung</th>
+                                <th>Frist</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-right">Aktion</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($campaigns as $camp): ?>
-                                <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">
-                                    <td style="padding: 0.75rem 1rem; font-weight: 600;">
-                                        <?= e($camp->name) ?>
+                                <tr>
+                                    <td>
+                                        <strong><?= e($camp->name) ?></strong>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem; font-size: 0.875rem;">
+                                    <td>
                                         <?= e($camp->deadlineDate->format('d.m.Y')) ?>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem;">
+                                    <td class="text-center">
                                         <span class="badge badge-warning"><?= e($camp->status->label()) ?></span>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem; text-align: right;">
-                                        <a href="/irm/certification/<?= (int) $camp->id ?>" class="btn btn-secondary btn-sm">
+                                    <td class="text-right">
+                                        <a href="/irm/certification/<?= e((int) $camp->id) ?>" class="btn btn-secondary btn-sm">
                                             Prüfen &amp; Freigeben
                                         </a>
                                     </td>
@@ -180,44 +173,42 @@ $canReview = \App\Core\Session::get('role_slug') === 'admin'
     <!-- Tab Inhalt: Provisionierungs-Queue -->
     <?php if ($activeTab === 'queue' && $canFulfill): ?>
         <div class="card">
-            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color, #e2e8f0);">
-                <div style="font-weight: 600;">Offene Bereitstellungsaufgaben (<?= count($pendingQueueItems) ?>)</div>
-                <a href="/irm/queue" class="btn btn-secondary btn-sm">Vollständige Queue öffnen</a>
+            <div class="card-header flex-between">
+                <h3>Offene Bereitstellungsaufgaben (<?= e(count($pendingQueueItems)) ?>)</h3>
+                <a href="/irm/queue" class="btn btn-secondary btn-sm">Vollständige Warteschlange öffnen</a>
             </div>
             <?php if (empty($pendingQueueItems)): ?>
-                <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted, #64748b);">
-                    <div style="color:var(--primary);margin-bottom:0.5rem;"><?= svg_icon('zap', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
-                    <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main, #0f172a); margin-bottom: 0.25rem;">
-                        Keine offenen Aufgaben
-                    </div>
-                    <p style="margin: 0;">Die Provisionierungs-Warteschlange ist vollständig abgearbeitet.</p>
+                <div class="orders-empty-state">
+                    <div class="text-primary mb-xs"><?= svg_icon('zap', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
+                    <h3 class="mb-xs">Keine offenen Aufgaben</h3>
+                    <p class="mb-0">Die Bereitstellungs-Warteschlange ist vollständig abgearbeitet.</p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
+                    <table class="table table-hover">
                         <thead>
-                            <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0); text-align: left;">
-                                <th style="padding: 0.75rem 1rem;">ID</th>
-                                <th style="padding: 0.75rem 1rem;">Zielsystem</th>
-                                <th style="padding: 0.75rem 1rem;">Aktion</th>
-                                <th style="padding: 0.75rem 1rem;">Erstellt am</th>
-                                <th style="padding: 0.75rem 1rem; text-align: right;">Aktion</th>
+                            <tr>
+                                <th>ID</th>
+                                <th>Zielsystem</th>
+                                <th class="text-center">Aktion</th>
+                                <th>Erstellt am</th>
+                                <th class="text-right">Aktion</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($pendingQueueItems as $item): ?>
-                                <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">
-                                    <td style="padding: 0.75rem 1rem; font-family: monospace;">#<?= (int) $item->id ?></td>
-                                    <td style="padding: 0.75rem 1rem; font-weight: 600;">
-                                        <?= e($item->targetSystemName ?? 'System') ?>
+                                <tr>
+                                    <td class="text-mono">#<?= e((int) $item->id) ?></td>
+                                    <td>
+                                        <strong><?= e($item->targetSystemName ?? 'System') ?></strong>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem;">
+                                    <td class="text-center">
                                         <span class="badge badge-warning"><?= e($item->action->value) ?></span>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem; font-size: 0.875rem; color: var(--text-muted, #64748b);">
+                                    <td class="text-muted text-mono">
                                         <?= e($item->createdAt->format('d.m.Y H:i')) ?>
                                     </td>
-                                    <td style="padding: 0.75rem 1rem; text-align: right;">
+                                    <td class="text-right">
                                         <a href="/irm/queue" class="btn btn-secondary btn-sm">Bearbeiten</a>
                                     </td>
                                 </tr>

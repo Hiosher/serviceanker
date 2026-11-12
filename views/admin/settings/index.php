@@ -539,11 +539,11 @@ $maint = $maintenanceStatus ?? [
                                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                     <input type="hidden" name="request_id" value="<?= e((string)$req->id) ?>">
                                                     <input type="hidden" name="decision" value="approve">
-                                                    <button type="submit" class="btn btn-sm btn-success">
+                                                    <button type="submit" class="btn btn-sm btn-primary">
                                                         <?= svg_icon('check-circle', ['style' => 'width:14px;height:14px;margin-right:0.2rem;']) ?> Genehmigen
                                                     </button>
                                                 </form>
-                                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="const f = document.getElementById('reject-form-<?= $req->id ?>'); f.style.display = (f.style.display === 'none' ? 'block' : 'none');">
+                                                <button type="button" class="btn btn-sm btn-outline text-danger" onclick="const f = document.getElementById('reject-form-<?= $req->id ?>'); f.style.display = (f.style.display === 'none' ? 'block' : 'none');">
                                                     Ablehnen
                                                 </button>
                                             </div>
@@ -628,11 +628,11 @@ $maint = $maintenanceStatus ?? [
                                         <?= svg_icon('lock', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Durch .env fixiert
                                     </button>
                                 <?php elseif ($isPending): ?>
-                                    <button class="btn btn-sm btn-outline-warning" disabled style="cursor:not-allowed;">
+                                    <button class="btn btn-sm btn-outline" disabled style="cursor:not-allowed;">
                                         <?= svg_icon('hourglass', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?> Antrag in Prüfung
                                     </button>
                                 <?php elseif ($isActive): ?>
-                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="const f = document.getElementById('req-box-<?= e($mEnum->value) ?>'); f.style.display = (f.style.display === 'none' ? 'block' : 'none');">
+                                    <button type="button" class="btn btn-sm btn-outline text-danger" onclick="const f = document.getElementById('req-box-<?= e($mEnum->value) ?>'); f.style.display = (f.style.display === 'none' ? 'block' : 'none');">
                                         Deaktivierung beantragen &hellip;
                                     </button>
                                 <?php else: ?>
@@ -657,7 +657,7 @@ $maint = $maintenanceStatus ?? [
                                         </label>
                                         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
                                             <input type="text" name="reason" class="form-control" required minlength="10" placeholder="z.B. Wartungsarbeiten am Subsystem, schrittweise Einführung etc." style="flex:1;min-width:260px;font-size:0.875rem;">
-                                            <button type="submit" class="btn <?= $isActive ? 'btn-danger' : 'btn-success' ?>" style="font-size:0.875rem;">
+                                            <button type="submit" class="btn <?= $isActive ? 'btn-danger' : 'btn-primary' ?>" style="font-size:0.875rem;">
                                                 Antrag einreichen
                                             </button>
                                         </div>
@@ -1588,7 +1588,7 @@ $maint = $maintenanceStatus ?? [
                     </div>
                     <textarea name="cert_text" rows="5" class="form-control" style="font-family:monospace;font-size:0.82rem;"
                               placeholder="-----BEGIN CERTIFICATE-----&#10;MII...&#10;-----END CERTIFICATE-----"></textarea>
-                    <small class="text-muted">Das Hauptzertifikat Ihrer Domain im X.509 PEM-Format.</small>
+                    <small class="text-muted">Das Hauptzertifikat deiner Domain im X.509 PEM-Format.</small>
                 </div>
 
                 <!-- 2. Privater Schlüssel -->
@@ -2012,8 +2012,8 @@ $maint = $maintenanceStatus ?? [
                             </div>
                         </div>
 
-                        <div style="font-size:0.82rem;color:#64748b;line-height:1.4;">
-                            ℹ️ <strong>Nächste Schritte:</strong> Führe das SQL-Skript als Datenbank-Administrator (z. B. <code>root</code> / <code>sa</code> / <code>postgres</code>) in deinem RDBMS aus. Hinterlege anschließend die angezeigten Zeilen in deiner <code>.env</code>-Datei und führe <code>php bin/migrate.php</code> aus.
+                        <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.4;">
+                            <?= svg_icon('info') ?> <strong>Nächste Schritte:</strong> Führe das SQL-Skript als Datenbank-Administrator (z. B. <code>root</code> / <code>sa</code> / <code>postgres</code>) in deinem RDBMS aus. Hinterlege anschließend die angezeigten Zeilen in deiner <code>.env</code>-Datei und führe <code>php bin/migrate.php</code> aus.
                         </div>
                     </div>
 
@@ -2193,7 +2193,7 @@ $maint = $maintenanceStatus ?? [
                     <strong>Mehr vertikaler Platz zum Lesen:</strong> Die gesamte Dokumentation steht ab sofort als eigenes <strong>Dokumentations-Center</strong> mit voller Fensterhöhe direkt in der linken Seitenleiste zur Verfügung.
                 </span>
             </div>
-            <a href="/documentation/admin?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-outline-primary btn-sm" style="font-size:0.8rem;">
+            <a href="/documentation/admin?doc=<?= urlencode($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md') ?>" class="btn btn-outline btn-sm" style="font-size:0.8rem;">
                 Zur Vollansicht wechseln &rarr;
             </a>
         </div>
@@ -2387,13 +2387,11 @@ async function runConnectionTest() {
 }
 
 async function startLiveMigration() {
-    const ok = window.ServiceAnker?.confirm
-        ? await window.ServiceAnker.confirm('ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?', {
-            title: 'Live-Migration starten',
-            type: 'warning',
-            confirmText: 'Migration starten'
-        })
-        : confirm('ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?');
+    const ok = await window.ServiceAnker.confirm('ACHTUNG: Die Live-Migration aktiviert den Wartungsmodus und überträgt alle Stammdaten, Tickets und Einstellungen auf die Zieldatenbank. Fortfahren?', {
+        title: 'Live-Migration starten',
+        type: 'warning',
+        confirmText: 'Migration starten'
+    });
 
     if (!ok) {
         return;
@@ -2508,13 +2506,11 @@ async function startLiveMigration() {
 }
 
 async function cancelMigration() {
-    const ok = window.ServiceAnker?.confirm
-        ? await window.ServiceAnker.confirm('Möchtest du den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?', {
-            title: 'Migration abbrechen',
-            type: 'warning',
-            confirmText: 'Abbrechen'
-        })
-        : confirm('Möchtest du den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?');
+    const ok = await window.ServiceAnker.confirm('Möchtest du den Wartungsmodus wirklich deaktivieren und den Vorgang abbrechen?', {
+        title: 'Migration abbrechen',
+        type: 'warning',
+        confirmText: 'Abbrechen'
+    });
     if (!ok) return;
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -2653,7 +2649,7 @@ async function runHardeningVerification() {
     if (!box || !list) return;
 
     box.style.display = 'block';
-    list.innerHTML = '<div style="padding:1rem;color:#64748b;">⏳ Führe Diagnoseprüfungen aus...</div>';
+    list.innerHTML = <?= json_encode('<div class="text-muted" style="padding:1rem;display:flex;align-items:center;gap:0.5rem;">' . svg_icon('spinner', ['class' => 'icon icon-spin']) . ' Führe Diagnoseprüfungen aus...</div>') ?>;
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 

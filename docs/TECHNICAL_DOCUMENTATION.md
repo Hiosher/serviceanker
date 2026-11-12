@@ -112,8 +112,9 @@ graph TD
 
 ### Frontend
 * **Standard:** Semantisches HTML5, native CSS Custom Properties (`--bg-surface`, `--primary`, etc.).
-* **JavaScript:** Modulares Vanilla JS (ES6+ Module unter `public/assets/js/modules/`), Fetch API, keine externen CDN-Abhängigkeiten (100% DSGVO-konform und offline-fähig).
-* **Dialog- & Benachrichtigungssystem (F-041):** Zentrales Modalsystem (`modal.js`) für barrierefreie Bestätigungen (`confirm`, `alert`, `prompt`) und nicht-blockierende Toast-Meldungen (`toast.success/error`) sowie deklaratives `data-confirm`-Interception ohne Inline-JavaScript.
+* **JavaScript:** Modulares Vanilla JS (ES6+ Module unter `public/assets/js/modules/`, zentraler Einstiegspunkt `public/assets/js/app.js` mit statischen Kern-Modulen und bedarfsgesteuertem dynamischem `import()` für Fach-/Admin-Module anhand von DOM-Markern), Fetch API, keine externen CDN-Abhängigkeiten (100% DSGVO-konform und offline-fähig).
+* **Deklarative UI-Aktionen & Dialogsystem (F-041):** Zentrales Modalsystem (`modal.js`) für barrierefreie Bestätigungen (`confirm`, `alert`, `prompt`) und nicht-blockierende Toast-Meldungen (`toast.success/error/warning`) sowie globale deklarative Event-Delegation (`forms.js`) für `data-confirm`, `data-modal-open`, `data-modal-close`, `data-dismiss-alert`, `data-print-page` und `data-reload-page` ohne Inline-JavaScript.
+* **View-Rendering & Layout-Anreicherung:** `App\Core\View::render()` bereitet übergreifende Layout-Daten (`navigationGroups`, `navigationTiles`, `quickLinks`, `currentPath`) zentral vor, sodass Templates unter `views/` frei von Service-/Container-Aufrufen bleiben.
 * **Icons:** Inline-SVG-Rendering über `App\Core\IconHelper`.
 
 ### Container & Infrastruktur

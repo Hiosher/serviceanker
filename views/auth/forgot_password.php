@@ -2,7 +2,7 @@
     <div class="auth-header">
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>
         <h1>Kennwort vergessen</h1>
-        <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.9rem; line-height: 1.4;">
+        <p class="text-muted small mt-xs mb-0">
             Gib deinen Benutzernamen oder deine hinterlegte E-Mail-Adresse ein. Wir senden dir einen sicheren Link zur Kennwortvergabe per E-Mail.
         </p>
     </div>
@@ -11,7 +11,7 @@
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <div class="form-group">
-            <label for="identifier">Benutzername oder E-Mail</label>
+            <label for="identifier">Benutzername oder E-Mail *</label>
             <input
                 type="text"
                 id="identifier"
@@ -25,12 +25,12 @@
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">
-            <?= svg_icon('key') ?> Reset-Link anfordern
+            <?= svg_icon('key') ?> Zurücksetzungs-Link anfordern
         </button>
     </form>
 
-    <div style="margin-top: 1.5rem; text-align: center;">
-        <a href="/login" style="font-size: 0.85rem; color: var(--color-primary, #0284c7); text-decoration: none;">
+    <div class="text-center mt-md">
+        <a href="/login" class="auth-link">
             &larr; Zurück zur Anmeldung
         </a>
     </div>

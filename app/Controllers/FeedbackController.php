@@ -115,7 +115,7 @@ final readonly class FeedbackController
             View::render('feedback/invalid', [
                 'pageTitle' => 'Fehler – ServiceAnker',
                 'title'     => 'Übertragungsfehler',
-                'message'   => 'Beim Speichern Ihrer Bewertung ist ein unerwarteter Fehler aufgetreten: ' . $e->getMessage(),
+                'message'   => 'Beim Speichern deiner Bewertung ist ein unerwarteter Fehler aufgetreten: ' . $e->getMessage(),
             ], 'layouts/guest');
         }
     }

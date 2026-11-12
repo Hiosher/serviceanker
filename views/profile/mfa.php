@@ -1,29 +1,24 @@
 <div class="card mb-lg">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-        <div>
-            <h2>Multi-Faktor-Authentifizierung (MFA / TOTP)</h2>
-            <p class="text-muted">Schütze dein Benutzerkonto mit zeitbasierten Einmalkennwörtern (RFC 6238).</p>
-        </div>
-        <div>
-            <a href="/profile" class="btn btn-secondary">
-                &larr; Zurück zum Profil
-            </a>
-        </div>
+    <div class="card-header flex-between">
+        <h2>Multi-Faktor-Authentifizierung (MFA / TOTP)</h2>
+        <a href="/profile" class="btn btn-secondary">
+            &larr; Zurück zum Profil
+        </a>
     </div>
 
     <div class="card-body">
         <?php if (!empty($newRecoveryCodes)): ?>
-            <div class="alert alert-warning" style="margin-bottom: 1.5rem; border-left: 4px solid #f59e0b;">
-                <h4 style="margin-top: 0; margin-bottom: 0.5rem; color: #b45309; display: flex; align-items: center; gap: 0.5rem;">
+            <div class="alert alert-warning mfa-recovery-alert">
+                <h3 class="text-base mfa-recovery-title">
                     <?= svg_icon('shield') ?> Notfall-Wiederherstellungscodes sichern!
-                </h4>
-                <p style="margin-bottom: 0.75rem; font-size: 0.9rem;">
+                </h3>
+                <p class="text-sm mb-md">
                     Diese Notfall-Codes werden <strong>nur dieses eine Mal angezeigt</strong>. Wenn du dein Smartphone verlierst oder keinen Zugriff mehr auf deine Authenticator-App hast, kannst du dich nur mit diesen Codes anmelden. Jeder Code kann genau einmal verwendet werden.
                 </p>
 
-                <div style="background: #ffffff; padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border-color); display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; font-family: monospace; font-size: 1.05rem; font-weight: 700; color: #1e293b;">
+                <div class="mfa-recovery-grid">
                     <?php foreach ($newRecoveryCodes as $rCode): ?>
-                        <div style="background: #f8fafc; padding: 0.4rem 0.6rem; border-radius: 4px; text-align: center; border: 1px dashed #cbd5e1; user-select: all;">
+                        <div class="mfa-recovery-code">
                             <?= e($rCode) ?>
                         </div>
                     <?php endforeach; ?>
@@ -32,25 +27,25 @@
         <?php endif; ?>
 
         <?php if ($isTotpEnabled): ?>
-            <div style="display: flex; align-items: center; justify-content: space-between; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
-                    <div style="background: #10b981; color: #ffffff; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+            <div class="mfa-active-banner">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="mfa-active-icon">
                         <?= svg_icon('check') ?>
                     </div>
                     <div>
-                        <h4 style="margin: 0; color: #065f46;">Zwei-Faktor-Authentifizierung ist aktiv</h4>
-                        <p style="margin: 0.2rem 0 0; color: #047857; font-size: 0.85rem;">
+                        <h3 class="text-base mt-0 mb-xs text-success">Zwei-Faktor-Authentifizierung ist aktiv</h3>
+                        <p class="text-sm mb-0">
                             Dein Konto ist mit einer TOTP-Authenticator-App geschützt.
                             <?php if ($remainingCodesCount > 0): ?>
                                 &bull; <strong><?= e($remainingCodesCount) ?></strong> Notfall-Codes verfügbar.
                             <?php else: ?>
-                                &bull; <span style="color: #dc2626; font-weight: 600;">Keine Notfall-Codes mehr vorhanden!</span>
+                                &bull; <strong class="text-danger">Keine Notfall-Codes mehr vorhanden!</strong>
                             <?php endif; ?>
                         </p>
                     </div>
                 </div>
 
-                <div style="display: flex; gap: 0.5rem;">
+                <div>
                     <form method="post" action="/profile/mfa/recovery-codes">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                         <button type="submit" class="btn btn-secondary" data-confirm="Möchtest du wirklich neue Notfall-Codes generieren? Alte Codes werden dadurch ungültig." data-confirm-title="Notfall-Codes erzeugen" data-confirm-type="warning" data-confirm-btn="Neue Codes erzeugen">
@@ -60,13 +55,13 @@
                 </div>
             </div>
 
-            <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem;">
-                <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem; color: #dc2626;">MFA deaktivieren</legend>
-                <p class="text-muted" style="font-size: 0.85rem; margin-top: 0;">
+            <fieldset class="profile-fieldset">
+                <legend class="profile-legend profile-legend-danger">MFA deaktivieren</legend>
+                <p class="text-muted text-sm mt-0">
                     Wenn du die Zwei-Faktor-Authentifizierung deaktivierst, ist dein Konto nur noch durch dein reguläres Kennwort geschützt.
                 </p>
 
-                <form method="post" action="/profile/mfa/disable" class="form-stack" style="max-width: 400px;">
+                <form method="post" action="/profile/mfa/disable" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                     <?php if ($user->authSource === 'local'): ?>
@@ -76,38 +71,40 @@
                         </div>
                     <?php endif; ?>
 
-                    <button type="submit" class="btn btn-danger" data-confirm="Möchtest du MFA wirklich deaktivieren?" data-confirm-title="MFA deaktivieren" data-confirm-btn="MFA deaktivieren">
-                        <?= svg_icon('trash') ?> Zwei-Faktor-Authentifizierung deaktivieren
-                    </button>
+                    <div>
+                        <button type="submit" class="btn btn-danger" data-confirm="Möchtest du MFA wirklich deaktivieren?" data-confirm-title="MFA deaktivieren" data-confirm-btn="MFA deaktivieren">
+                            <?= svg_icon('trash') ?> Zwei-Faktor-Authentifizierung deaktivieren
+                        </button>
+                    </div>
                 </form>
             </fieldset>
 
         <?php else: ?>
-            <div class="alert alert-info" style="margin-bottom: 1.5rem;">
+            <div class="alert alert-info mb-lg">
                 <?= svg_icon('shield') ?>
                 <span>Scanne den unten stehenden QR-Code mit deiner Authenticator-App (z.&nbsp;B. Microsoft Authenticator, Google Authenticator, 1Password, Bitwarden oder FreeOTP) und bestätige die Einrichtung mit dem angezeigten 6-stelligen Code.</span>
             </div>
 
-            <div style="display: grid; grid-template-columns: 240px 1fr; gap: 2rem; align-items: start; flex-wrap: wrap;">
-                <div style="background: #ffffff; padding: 1.25rem; border: 1px solid var(--border-color); border-radius: var(--radius); text-align: center;">
-                    <div style="width: 190px; height: 190px; margin: 0 auto;">
+            <div class="mfa-setup-grid">
+                <div class="mfa-qr-card">
+                    <div>
                         <?= $qrSvg ?>
                     </div>
-                    <div style="margin-top: 1rem;">
-                        <span class="text-muted" style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600;">Geheimschlüssel:</span>
-                        <div style="font-family: monospace; font-size: 0.9rem; font-weight: 700; color: var(--color-primary, #0284c7); word-break: break-all; margin-top: 0.2rem; user-select: all;">
+                    <div class="mt-md">
+                        <span class="text-muted text-xs fw-bold">Geheimschlüssel:</span>
+                        <div class="mfa-secret-code">
                             <?= chunk_split(e($secret ?? ''), 4, ' ') ?>
                         </div>
                     </div>
                 </div>
 
                 <div>
-                    <h3 style="margin-top: 0;">Einrichtung abschließen</h3>
-                    <p class="text-muted" style="font-size: 0.9rem;">
+                    <h3 class="mt-0">Einrichtung abschließen</h3>
+                    <p class="text-muted text-sm">
                         Gib nach dem Scannen den aktuellen 6-stelligen Code aus deiner App ein, um die Aktivierung zu bestätigen:
                     </p>
 
-                    <form method="post" action="/profile/mfa/enable" class="form-stack" style="max-width: 320px;">
+                    <form method="post" action="/profile/mfa/enable" class="form-stack">
                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                         <div class="form-group">
@@ -116,8 +113,7 @@
                                 type="text"
                                 id="code"
                                 name="code"
-                                class="form-control"
-                                style="font-size: 1.3rem; letter-spacing: 0.2em; font-family: monospace; text-align: center;"
+                                class="form-control mfa-totp-input"
                                 placeholder="123456"
                                 maxlength="8"
                                 required
@@ -126,8 +122,8 @@
                             >
                         </div>
 
-                        <button type="submit" class="btn btn-primary btn-block">
-                            <?= svg_icon('check') ?> TOTP aktivieren & Notfall-Codes erstellen
+                        <button type="submit" class="btn btn-primary">
+                            <?= svg_icon('check') ?> TOTP aktivieren &amp; Notfall-Codes erstellen
                         </button>
                     </form>
                 </div>
@@ -135,4 +131,3 @@
         <?php endif; ?>
     </div>
 </div>
-

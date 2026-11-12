@@ -2,7 +2,7 @@
     <div class="auth-header">
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>
         <h1>Neues Kennwort festlegen</h1>
-        <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.9rem; line-height: 1.4;">
+        <p class="text-muted small mt-xs mb-0">
             Für Benutzerkonto: <strong><?= e($user->fullName()) ?> (<?= e($user->username) ?>)</strong>
         </p>
     </div>
@@ -11,7 +11,7 @@
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <div class="form-group">
-            <label for="password">Neues Kennwort (mind. 8 Zeichen)</label>
+            <label for="password">Neues Kennwort (mind. 8 Zeichen) *</label>
             <input
                 type="password"
                 id="password"
@@ -26,7 +26,7 @@
         </div>
 
         <div class="form-group">
-            <label for="password_confirmation">Kennwort wiederholen</label>
+            <label for="password_confirmation">Kennwort wiederholen *</label>
             <input
                 type="password"
                 id="password_confirmation"
@@ -44,8 +44,8 @@
         </button>
     </form>
 
-    <div style="margin-top: 1.5rem; text-align: center;">
-        <a href="/login" style="font-size: 0.85rem; color: var(--color-primary, #0284c7); text-decoration: none;">
+    <div class="text-center mt-md">
+        <a href="/login" class="auth-link">
             &larr; Zurück zur Anmeldung
         </a>
     </div>

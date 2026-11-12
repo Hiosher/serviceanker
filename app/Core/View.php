@@ -16,6 +16,10 @@ final class View
             throw new RuntimeException("View-Template nicht gefunden: {$_viewTemplate}");
         }
 
+        if ($_viewLayout === 'layouts/app') {
+            $_viewData = self::enrichAppLayoutData($_viewTemplate, $_viewData);
+        }
+
         extract($_viewData, EXTR_OVERWRITE);
 
         ob_start();
@@ -81,6 +85,62 @@ final class View
     public static function svgIcon(string $name, array $attributes = []): string
     {
         return IconHelper::render($name, $attributes);
+    }
+
+    /**
+     * Bereitet globale Layout- und Navigationsdaten zentral vor, damit Views frei von Service-Aufrufen bleiben.
+     *
+     * @param array<string, mixed> $viewData
+     * @return array<string, mixed>
+     */
+    private static function enrichAppLayoutData(string $viewTemplate, array $viewData): array
+    {
+        $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        $viewData['currentPath'] ??= $currentPath;
+
+        if (!array_key_exists('navigationGroups', $viewData)) {
+            try {
+                $navService = new \App\Services\NavigationService();
+                $groups = $navService->buildForCurrentRequest();
+                $viewData['navigationGroups'] = $groups;
+                if (in_array($viewTemplate, ['dashboard/index', 'requester/dashboard'], true) && !array_key_exists('navigationTiles', $viewData)) {
+                    $viewData['navigationTiles'] = $navService->filterForDashboard($groups);
+                }
+            } catch (\Throwable) {
+                $viewData['navigationGroups'] = [];
+            }
+        }
+
+        if (!array_key_exists('quickLinks', $viewData) || !array_key_exists('isCurrentPinned', $viewData)) {
+            $currentUser = (array) Session::get('user', []);
+            $userId = (int) ($currentUser['id'] ?? Session::get('user_id', 0));
+            $quickLinks = [];
+            $isCurrentPinned = false;
+
+            if ($userId > 0) {
+                try {
+                    $container = Container::getInstance();
+                    if ($container->has(\App\Services\UserQuickLinkService::class) || class_exists(\App\Services\UserQuickLinkService::class)) {
+                        /** @var \App\Services\UserQuickLinkService $quickLinkService */
+                        $quickLinkService = $container->get(\App\Services\UserQuickLinkService::class);
+                        $quickLinks = $quickLinkService->getQuickLinks($userId);
+                        foreach ($quickLinks as $ql) {
+                            if ($ql->url === $currentPath) {
+                                $isCurrentPinned = true;
+                                break;
+                            }
+                        }
+                    }
+                } catch (\Throwable) {
+                    $quickLinks = [];
+                }
+            }
+
+            $viewData['quickLinks'] ??= $quickLinks;
+            $viewData['isCurrentPinned'] ??= $isCurrentPinned;
+        }
+
+        return $viewData;
     }
 }
 }
@@ -149,6 +209,40 @@ namespace {
                 return $service->isDashboardWidgetVisible($widgetKey);
             } catch (\Throwable) {
                 return true;
+            }
+        }
+    }
+
+    if (!function_exists('navigation_groups')) {
+        /**
+         * Fallback-Helper für isoliert gerenderte Sidebar-Partials (z. B. in Unit-Tests).
+         *
+         * @return list<\App\DTOs\Navigation\NavigationGroupDto>
+         */
+        function navigation_groups(): array
+        {
+            try {
+                return (new \App\Services\NavigationService())->buildForCurrentRequest();
+            } catch (\Throwable) {
+                return [];
+            }
+        }
+    }
+
+    if (!function_exists('navigation_dashboard_tiles')) {
+        /**
+         * Liefert die gefilterten Startseiten-Navigationskacheln.
+         *
+         * @param list<\App\DTOs\Navigation\NavigationGroupDto>|null $groups
+         * @return list<\App\DTOs\Navigation\NavigationGroupDto>
+         */
+        function navigation_dashboard_tiles(?array $groups = null): array
+        {
+            try {
+                $service = new \App\Services\NavigationService();
+                return $service->filterForDashboard($groups ?? $service->buildForCurrentRequest());
+            } catch (\Throwable) {
+                return [];
             }
         }
     }

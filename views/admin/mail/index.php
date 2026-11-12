@@ -476,7 +476,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </div>
                 <div style="display:flex;gap:8px;">
                     <?php if ($canManageQueue && $stats->failedCount > 0): ?>
-                        <button type="button" class="btn btn-warning btn-sm" id="btn-batch-retry">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-batch-retry">
                             <?= svg_icon('rotate-ccw', ['style' => 'width:14px;height:14px;margin-right:0.25rem;']) ?>
                             Alle <?= e($stats->failedCount) ?> Fehlerhaften wiederholen
                         </button>
@@ -750,7 +750,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                         </td>
                                         <td style="text-align:right;white-space:nowrap;">
                                             <?php if ($canManageQueue && $log->isSuppressed() && !$log->isReprocessed()): ?>
-                                                <button type="button" class="btn btn-sm btn-success action-reprocess-ingest"
+                                                <button type="button" class="btn btn-sm btn-primary action-reprocess-ingest"
                                                         data-id="<?= e($log->id) ?>"
                                                         data-sender="<?= e($log->senderEmail) ?>"
                                                         data-subject="<?= e($log->subject) ?>"
@@ -990,7 +990,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </div>
             <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:1.5rem;">
                 <button type="button" class="btn btn-secondary" id="modal-reprocess-cancel">Abbrechen</button>
-                <button type="submit" class="btn btn-success" id="btn-reprocess-submit">Freigeben</button>
+                <button type="submit" class="btn btn-primary" id="btn-reprocess-submit">Freigeben</button>
             </div>
         </form>
     </div>
@@ -1102,9 +1102,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.action-retry-queue').forEach(btn => {
         btn.addEventListener('click', async function() {
             const id = this.dataset.id;
-            const ok = window.ServiceAnker?.confirm
-                ? await window.ServiceAnker.confirm('E-Mail #' + id + ' erneut senden?', { title: 'E-Mail erneut senden', type: 'primary', confirmText: 'Erneut senden' })
-                : confirm('E-Mail #' + id + ' erneut senden?');
+            const ok = await window.ServiceAnker.confirm('E-Mail #' + id + ' erneut senden?', { title: 'E-Mail erneut senden', type: 'primary', confirmText: 'Erneut senden' });
             if (!ok) return;
             this.disabled = true;
 
@@ -1132,9 +1130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.action-cancel-queue').forEach(btn => {
         btn.addEventListener('click', async function() {
             const id = this.dataset.id;
-            const ok = window.ServiceAnker?.confirm
-                ? await window.ServiceAnker.confirm('Versand für E-Mail #' + id + ' abbrechen?', { title: 'Versand abbrechen', type: 'danger', confirmText: 'Versand abbrechen' })
-                : confirm('Versand für E-Mail #' + id + ' abbrechen?');
+            const ok = await window.ServiceAnker.confirm('Versand für E-Mail #' + id + ' abbrechen?', { title: 'Versand abbrechen', type: 'danger', confirmText: 'Versand abbrechen' });
             if (!ok) return;
             this.disabled = true;
 
@@ -1162,9 +1158,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnBatchRetry = document.getElementById('btn-batch-retry');
     if (btnBatchRetry) {
         btnBatchRetry.addEventListener('click', async function() {
-            const ok = window.ServiceAnker?.confirm
-                ? await window.ServiceAnker.confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' })
-                : confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?');
+            const ok = await window.ServiceAnker.confirm('Möchtest du alle derzeit fehlgeschlagenen E-Mails erneut einreihen?', { title: 'Fehlgeschlagene E-Mails wiederholen', type: 'primary', confirmText: 'Alle erneut einreihen' });
             if (!ok) return;
             this.disabled = true;
 

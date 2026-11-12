@@ -4,16 +4,16 @@
  */
 ?>
 <div class="card mb-lg">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem;">
+    <div class="card-header flex-between">
         <div>
             <h2>Mein Profil</h2>
-            <p class="text-muted"><span class="text-mono">@<?= e($user->username) ?></span> (ID #<?= e($user->id) ?>)</p>
+            <p class="text-muted mb-0"><span class="text-mono">@<?= e($user->username) ?></span> (ID #<?= e($user->id) ?>)</p>
         </div>
         <div class="badge-list">
             <?php if ($user->isManagedExternally()): ?>
-                <span class="badge" style="background: #e0e7ff; color: #3730a3;" title="Über zentralen Verzeichnisdienst verwaltet">LDAP / AD</span>
+                <span class="badge badge-primary" title="Über zentralen Verzeichnisdienst verwaltet">LDAP / AD</span>
             <?php else: ?>
-                <span class="badge" style="background: #f1f5f9; color: #475569;">Lokales Konto</span>
+                <span class="badge badge-neutral">Lokales Konto</span>
             <?php endif; ?>
 
             <span class="badge badge-permission"><?= e($user->roleName) ?></span>
@@ -25,8 +25,8 @@
     </div>
 
     <div class="card-body">
-        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Benutzerinformationen</legend>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">Benutzerinformationen</legend>
 
             <div class="grid-two-col">
                 <div class="form-group">
@@ -39,7 +39,7 @@
                 </div>
             </div>
 
-            <div class="grid-two-col" style="margin-top: 0.75rem;">
+            <div class="grid-two-col mt-md">
                 <div class="form-group">
                     <label>Abteilung / Kostenstelle</label>
                     <input type="text" class="form-control" value="<?= e($user->department ?? '–') ?>" disabled>
@@ -50,7 +50,7 @@
                 </div>
             </div>
 
-            <div class="grid-two-col" style="margin-top: 0.75rem;">
+            <div class="grid-two-col mt-md">
                 <div class="form-group">
                     <label>Rolle</label>
                     <input type="text" class="form-control" value="<?= e($user->roleName) ?>" disabled>
@@ -60,25 +60,25 @@
                     <input type="text" class="form-control" value="<?= e(\App\Core\View::formatLocal($user->createdAt)) ?>" disabled>
                 </div>
             </div>
-            <p class="text-muted" style="font-size: 0.8rem; margin-top: 0.75rem; margin-bottom: 0;">
+            <p class="text-muted text-xs mt-md mb-0">
                 Stammdaten können von deinem Systemadministrator unter <em>Administration &rarr; Benutzer</em> angepasst werden.
             </p>
         </fieldset>
 
-        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Zwei-Faktor-Authentifizierung (MFA / TOTP)</legend>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">Zwei-Faktor-Authentifizierung (MFA / TOTP)</legend>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div class="profile-section-row">
                 <div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <div class="d-flex align-items-center gap-2 mb-xs">
                         <strong>Status:</strong>
                         <?php if ($user->totpEnabled): ?>
-                            <span class="badge badge-success" style="background: #10b981; color: #ffffff;">Aktiviert</span>
+                            <span class="badge badge-success">Aktiviert</span>
                         <?php else: ?>
-                            <span class="badge" style="background: #f1f5f9; color: #64748b;">Deaktiviert</span>
+                            <span class="badge badge-neutral">Deaktiviert</span>
                         <?php endif; ?>
                     </div>
-                    <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
+                    <p class="text-muted text-sm mb-0">
                         <?= $user->totpEnabled ? 'Dein Benutzerkonto ist durch zeitbasierte Einmalkennwörter (RFC 6238) geschützt.' : 'Aktiviere TOTP-Einmalkennwörter für erhöhte Kontosicherheit.' ?>
                     </p>
                 </div>
@@ -90,16 +90,16 @@
             </div>
         </fieldset>
 
-        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">E-Mail-Benachrichtigungen</legend>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">E-Mail-Benachrichtigungen</legend>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div class="profile-section-row">
                 <div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <div class="d-flex align-items-center gap-2 mb-xs">
                         <strong>Steuerung:</strong>
-                        <span class="badge" style="background: #e0e7ff; color: #3730a3;">Modular nach Modul &amp; Event</span>
+                        <span class="badge badge-primary">Modular nach Modul &amp; Ereignis</span>
                     </div>
-                    <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
+                    <p class="text-muted text-sm mb-0">
                         Passe deine Benachrichtigungen an (z. B. nur Notfälle, Zuweisungen an mich oder vollständiger Feed) oder schalte Routine-Mails stumm.
                     </p>
                 </div>
@@ -111,16 +111,16 @@
             </div>
         </fieldset>
 
-        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Genehmigungs-Stellvertretung (Deputies)</legend>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">Genehmigungs-Stellvertretung</legend>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div class="profile-section-row">
                 <div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <div class="d-flex align-items-center gap-2 mb-xs">
                         <strong>Vertretung:</strong>
-                        <span class="badge" style="background: #e0e7ff; color: #3730a3;">Revisionssicher &amp; Audit-protokolliert</span>
+                        <span class="badge badge-primary">Revisionssicher protokolliert</span>
                     </div>
-                    <p class="text-muted" style="font-size: 0.85rem; margin: 0;">
+                    <p class="text-muted text-sm mb-0">
                         Hinterlege Kollegen als Stellvertreter für Urlaubs- oder Abwesenheitszeiten, um Genehmigungen und Freigaben unterbrechungsfrei entscheiden zu lassen.
                     </p>
                 </div>
@@ -132,17 +132,17 @@
             </div>
         </fieldset>
 
-        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Kennwort ändern</legend>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">Kennwort ändern</legend>
 
             <?php if ($user->isManagedExternally()): ?>
-                <div class="alert alert-info" style="margin-bottom: 0;">
+                <div class="alert alert-info mb-0">
                     <?= svg_icon('lock') ?>
                     <span>Dieses Benutzerkonto wird über einen externen Verzeichnisdienst (LDAP / Active Directory) authentifiziert. Bitte ändere dein Kennwort über deine zentrale IT-Infrastruktur.</span>
                 </div>
             <?php else: ?>
                 <?php if ($user->mustChangePassword): ?>
-                    <div class="alert alert-warning" style="margin-bottom: 1rem;">
+                    <div class="alert alert-warning mb-md">
                         <strong>Sicherheitshinweis:</strong> Für dein Konto wurde eine Kennwortänderung angefordert. Bitte vergib ein neues, sicheres Kennwort.
                     </div>
                 <?php endif; ?>
@@ -150,12 +150,12 @@
                 <form method="post" action="/profile/password" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-                    <div class="form-group" style="margin-bottom: 1rem;">
+                    <div class="form-group mb-md">
                         <label for="current_password">Aktuelles Kennwort *</label>
                         <input type="password" id="current_password" name="current_password" class="form-control" required autocomplete="current-password" placeholder="Dein bisheriges Kennwort">
                     </div>
 
-                    <div class="grid-two-col" style="margin-bottom: 1rem;">
+                    <div class="grid-two-col mb-md">
                         <div class="form-group">
                             <label for="new_password">Neues Kennwort *</label>
                             <input type="password" id="new_password" name="new_password" class="form-control" required minlength="8" autocomplete="new-password" placeholder="Mindestens 8 Zeichen">
@@ -166,7 +166,7 @@
                         </div>
                     </div>
 
-                    <div style="display: flex; justify-content: flex-end;">
+                    <div class="flex-end">
                         <button type="submit" class="btn btn-primary">
                             <?= svg_icon('check') ?> Kennwort aktualisieren
                         </button>

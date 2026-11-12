@@ -8,11 +8,11 @@
 </div>
 
 <?php if ($prefilledIncident !== null): ?>
-    <div class="alert alert-info mb-md" style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1rem;background:#e0f2fe;border-left:4px solid #0284c7;border-radius:var(--radius);">
-        <span style="font-size:1.25rem;">ℹ️</span>
+    <div class="alert alert-info mb-3 d-flex align-items-center gap-2">
+        <?= svg_icon('info') ?>
         <div>
             <strong>Aus Störung ableiten:</strong>
-            Dieses Problem wird direkt aus Incident <strong><?= e($prefilledIncident->ticketNumber) ?></strong> (<em><?= e($prefilledIncident->title) ?></em>) erstellt und nach dem Speichern automatisch als Ursache verknüpft.
+            Dieses Problem wird direkt aus Störung <strong><?= e($prefilledIncident->ticketNumber) ?></strong> (<em><?= e($prefilledIncident->title) ?></em>) erstellt und nach dem Speichern automatisch als Ursache verknüpft.
         </div>
     </div>
 <?php endif; ?>

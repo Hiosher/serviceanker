@@ -129,12 +129,15 @@ function initCodeCopyButtons() {
             wrapper.style.position = 'relative';
         }
 
+        const copyIconSvg = '<svg class="icon" style="width:12px;height:12px;margin-right:0.25rem;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+        const checkIconSvg = '<svg class="icon" style="width:12px;height:12px;margin-right:0.25rem;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn-copy-code';
         btn.title = 'Code in die Zwischenablage kopieren';
-        btn.innerHTML = '📋 Kopieren';
-        btn.style.cssText = 'position:absolute; top:0.5rem; right:0.5rem; z-index:5; font-size:0.75rem; padding:0.2rem 0.55rem; background:rgba(255,255,255,0.15); color:#f8fafc; border:1px solid rgba(255,255,255,0.25); border-radius:4px; cursor:pointer; backdrop-filter:blur(4px); transition:all 0.15s ease;';
+        btn.innerHTML = `${copyIconSvg}Kopieren`;
+        btn.style.cssText = 'position:absolute; top:0.5rem; right:0.5rem; z-index:5; display:inline-flex; align-items:center; font-size:0.75rem; padding:0.2rem 0.55rem; background:rgba(255,255,255,0.15); color:#f8fafc; border:1px solid rgba(255,255,255,0.25); border-radius:4px; cursor:pointer; backdrop-filter:blur(4px); transition:all 0.15s ease;';
 
         btn.addEventListener('mouseenter', () => {
             btn.style.background = 'rgba(255,255,255,0.3)';
@@ -148,11 +151,11 @@ function initCodeCopyButtons() {
             const codeText = codeElem.innerText || codeElem.textContent || '';
             try {
                 await navigator.clipboard.writeText(codeText.trim());
-                btn.innerHTML = '✅ Kopiert!';
-                btn.style.borderColor = '#10b981';
-                btn.style.color = '#34d399';
+                btn.innerHTML = `${checkIconSvg}Kopiert!`;
+                btn.style.borderColor = 'var(--success)';
+                btn.style.color = 'var(--success-light)';
                 setTimeout(() => {
-                    btn.innerHTML = '📋 Kopieren';
+                    btn.innerHTML = `${copyIconSvg}Kopieren`;
                     btn.style.borderColor = 'rgba(255,255,255,0.25)';
                     btn.style.color = '#f8fafc';
                 }, 2000);

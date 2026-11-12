@@ -52,3 +52,75 @@ export function initRequiredLabels() {
         }
     });
 }
+
+/**
+ * Deklarative Standard-Interaktionen ohne Inline-JavaScript:
+ * - [data-dismiss-alert]: Schließt umgebendes .alert-Element
+ * - [data-modal-open="id"]: Öffnet ein modales Overlay (#id)
+ * - [data-modal-close="id"]: Schließt ein modales Overlay (#id oder nächstes .modal)
+ * - [data-print-page]: Öffnet den nativen Druckdialog
+ */
+export function initDeclarativeUiActions() {
+    document.addEventListener('click', (event) => {
+        const dismissBtn = event.target.closest('[data-dismiss-alert]');
+        if (dismissBtn) {
+            event.preventDefault();
+            const alertEl = dismissBtn.closest('.alert');
+            if (alertEl) {
+                alertEl.remove();
+            }
+            return;
+        }
+
+        const openModalBtn = event.target.closest('[data-modal-open]');
+        if (openModalBtn) {
+            event.preventDefault();
+            const targetId = openModalBtn.getAttribute('data-modal-open');
+            const modalEl = targetId ? document.getElementById(targetId) : null;
+            if (modalEl) {
+                modalEl.style.display = modalEl.getAttribute('data-modal-display') || 'flex';
+                const firstInput = modalEl.querySelector('input:not([type="hidden"]), select, textarea');
+                if (firstInput) {
+                    firstInput.focus();
+                }
+            }
+            return;
+        }
+
+        const closeModalBtn = event.target.closest('[data-modal-close]');
+        if (closeModalBtn) {
+            event.preventDefault();
+            const targetId = closeModalBtn.getAttribute('data-modal-close');
+            const modalEl = targetId
+                ? document.getElementById(targetId)
+                : closeModalBtn.closest('.modal, [data-modal-overlay]');
+            if (modalEl) {
+                modalEl.style.display = 'none';
+            }
+            return;
+        }
+
+        const printBtn = event.target.closest('[data-print-page]');
+        if (printBtn) {
+            event.preventDefault();
+            window.print();
+            return;
+        }
+
+        const reloadBtn = event.target.closest('[data-reload-page]');
+        if (reloadBtn) {
+            event.preventDefault();
+            window.location.reload();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            document.querySelectorAll('.modal, [data-modal-overlay]').forEach((modalEl) => {
+                if (modalEl instanceof HTMLElement && modalEl.style.display !== 'none' && modalEl.style.display !== '') {
+                    modalEl.style.display = 'none';
+                }
+            });
+        }
+    });
+}

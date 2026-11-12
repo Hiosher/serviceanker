@@ -26,7 +26,7 @@ enum CiBaselineStatus: string
             self::DRAFT      => 'badge-neutral',
             self::APPROVED   => 'badge-info',
             self::ACTIVE     => 'badge-success',
-            self::SUPERSEDED => 'badge-muted',
+            self::SUPERSEDED => 'badge-neutral',
         };
     }
 }

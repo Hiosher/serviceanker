@@ -33,7 +33,7 @@ final readonly class StatusPageController
             'systemHealth'     => $overview['systemHealth'],
             'lastUpdated'      => $overview['lastUpdated'],
             'isLoggedIn'       => $isLoggedIn,
-        ], layout: $isLoggedIn ? 'layouts/app' : 'layouts/guest');
+        ], $isLoggedIn ? 'layouts/app' : 'layouts/guest');
     }
 
     public function subscribe(Request $request): void

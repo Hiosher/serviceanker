@@ -10,7 +10,7 @@
         <div>
             <h2>Kennzahlen &amp; Berichte</h2>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-export').style.display='block'">
+        <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-export">
             <?= svg_icon('download') ?> Bericht exportieren
         </button>
     </div>
@@ -19,7 +19,7 @@
 <!-- KPI-Karten -->
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
-        <div class="stat-label">Fristen-Erfüllung</div>
+        <div class="stat-label">Fristen-Erfüllung (SLA)</div>
         <div class="stat-value text-success"><?= e($kpis->slaComplianceRatePercent) ?>%</div>
         <div class="stat-meta">Eingehaltene Fristen</div>
     </div>
@@ -40,12 +40,12 @@
     </div>
     <div class="card stat-card">
         <div class="stat-label">Fristfreie Vorgänge</div>
-        <div class="stat-value text-muted"><?= e($kpis->slaExemptTickets) ?> <span style="font-size:0.9rem;">(<?= e($kpis->slaExemptPercentage) ?>%)</span></div>
-        <div class="stat-meta">Ohne SLA-Überwachung</div>
+        <div class="stat-value text-muted"><?= e($kpis->slaExemptTickets) ?> <span class="small">(<?= e($kpis->slaExemptPercentage) ?>%)</span></div>
+        <div class="stat-meta">Ohne Fristen-Überwachung (SLA)</div>
     </div>
 </div>
 
-<div class="grid-two-col mb-4">
+<div class="grid-two-col mb-lg">
     <!-- Tickets nach Priorität -->
     <div class="card">
         <div class="card-header">
@@ -54,27 +54,27 @@
         <div class="card-body">
             <table class="table table-hover">
                 <thead>
-                    <tr><th>Priorität</th><th>Offene Tickets</th><th>Status</th></tr>
+                    <tr><th>Priorität</th><th class="text-right">Offene Tickets</th><th>Status</th></tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td><span class="badge badge-danger">P1 – Kritisch</span></td>
-                        <td class="fw-bold"><?= e($kpis->backlogByPriority['p1_critical'] ?? 0) ?></td>
+                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p1_critical'] ?? 0) ?></td>
                         <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? svg_icon('critical', ['class' => 'icon text-danger']) . ' Sofortige Eskalation aktiv' : 'Keine kritischen Störungen' ?></td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-warning">P2 – Hoch</span></td>
-                        <td class="fw-bold"><?= e($kpis->backlogByPriority['p2_high'] ?? 0) ?></td>
+                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p2_high'] ?? 0) ?></td>
                         <td>Gefährdete Fristen überwachen</td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-info">P3 – Mittel</span></td>
-                        <td class="fw-bold"><?= e($kpis->backlogByPriority['p3_medium'] ?? 0) ?></td>
+                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p3_medium'] ?? 0) ?></td>
                         <td>Standard</td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-neutral">P4 – Niedrig</span></td>
-                        <td class="fw-bold"><?= e($kpis->backlogByPriority['p4_low'] ?? 0) ?></td>
+                        <td class="fw-bold text-right"><?= e($kpis->backlogByPriority['p4_low'] ?? 0) ?></td>
                         <td>Gering</td>
                     </tr>
                 </tbody>
@@ -90,7 +90,7 @@
         <div class="card-body">
             <table class="table table-hover">
                 <thead>
-                    <tr><th>Art</th><th>Gesamt</th><th>Anteil</th></tr>
+                    <tr><th>Art</th><th class="text-right">Gesamt</th><th class="text-right">Anteil</th></tr>
                 </thead>
                 <tbody>
                     <?php
@@ -109,8 +109,8 @@
                                     echo e($typeLabel);
                                 ?>
                             </td>
-                            <td><?= e($count) ?></td>
-                            <td><?= $sum > 0 ? round(($count / $sum) * 100, 1) : 0 ?>%</td>
+                            <td class="text-right"><?= e($count) ?></td>
+                            <td class="text-right"><?= $sum > 0 ? e((string) round(($count / $sum) * 100, 1)) : '0' ?>%</td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -120,11 +120,11 @@
 </div>
 
 <!-- Modal: Export konfigurieren -->
-<div id="modal-export" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
-    <div class="modal-dialog" style="max-width:550px; margin:80px auto; background:#fff; padding:24px; border-radius:8px;">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3>Bericht exportieren</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-export').style.display='none'"><?= svg_icon('x') ?></button>
+<div id="modal-export" class="modal kb-modal-overlay" data-modal-overlay>
+    <div class="kb-modal-dialog">
+        <div class="flex-between mb-md">
+            <h3 class="mb-0">Bericht exportieren</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-export" aria-label="Dialog schließen"><?= svg_icon('x') ?></button>
         </div>
         <form method="get" action="/reports/export" class="form-stack">
             <div class="form-group">
@@ -155,8 +155,8 @@
                 </div>
             </div>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
-                <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-export').style.display='none'">Abbrechen</button>
+            <div class="form-actions">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-export">Abbrechen</button>
                 <button type="submit" class="btn btn-primary">Exportieren</button>
             </div>
         </form>

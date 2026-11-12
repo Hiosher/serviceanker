@@ -11,15 +11,15 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
 <section class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <h2>Änderungsprotokoll</h2>
+            <h2>Änderungsprotokoll (Audit-Trail)</h2>
         </div>
     </div>
 
     <form method="get" action="/audit" class="filter-bar">
         <div class="form-group">
-            <label for="entity_type">Entität</label>
+            <label for="entity_type">Objekt (Entität)</label>
             <select name="entity_type" id="entity_type" class="form-control">
-                <option value="">Alle Entitäten</option>
+                <option value="">Alle Objekte</option>
                 <?php foreach ($entityTypes as $type): ?>
                     <option value="<?= e($type) ?>" <?= $filter->entityType === $type ? 'selected' : '' ?>>
                         <?= e($type) ?>
@@ -66,7 +66,7 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
                     <th>ID</th>
                     <th>Zeitpunkt</th>
                     <th>Akteur</th>
-                    <th>Entität</th>
+                    <th>Objekt (Entität)</th>
                     <th>Aktion</th>
                     <th>Alter Wert</th>
                     <th>Neuer Wert</th>
@@ -76,7 +76,7 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
             <tbody>
                 <?php if ($logs === []): ?>
                     <tr>
-                        <td colspan="8" class="text-center text-muted">Keine Einträge für diesen Filter gefunden.</td>
+                        <td colspan="8" class="text-center text-muted py-lg">Keine Einträge für diesen Filter gefunden.</td>
                     </tr>
                 <?php endif; ?>
                 <?php foreach ($logs as $log): ?>
@@ -90,11 +90,11 @@ $canViewIp = \App\Core\Session::hasPermission('audit.view_ip');
                                 <strong><?= e($log->actorFullName ?? $log->actorUsername) ?></strong>
                                 <div class="text-muted">@<?= e($log->actorUsername) ?> (ID: <?= e($log->actorUserId) ?>)</div>
                             <?php else: ?>
-                                <span class="badge">System / CLI</span>
+                                <span class="badge badge-neutral">System / CLI</span>
                             <?php endif; ?>
                         </td>
                         <td>
-                            <span class="badge"><?= e($log->entityType) ?></span>
+                            <span class="badge badge-neutral"><?= e($log->entityType) ?></span>
                             <span class="text-mono">#<?= e($log->entityId) ?></span>
                         </td>
                         <td><code><?= e($log->action) ?></code></td>

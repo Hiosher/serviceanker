@@ -74,9 +74,9 @@ $canManage = (
                                 </td>
                                 <td>
                                     <?php if ($dt->isActive): ?>
-                                        <span class="badge badge-active">Aktiv</span>
+                                        <span class="badge badge-success">Aktiv</span>
                                     <?php else: ?>
-                                        <span class="badge badge-inactive">Inaktiv</span>
+                                        <span class="badge badge-neutral">Inaktiv</span>
                                     <?php endif; ?>
                                 </td>
                                 <?php if ($canManage): ?>

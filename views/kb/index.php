@@ -13,14 +13,14 @@
             <h2>Wissensdatenbank</h2>
         </div>
         <?php if ($canManageKb): ?>
-            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-create-article').style.display='block'">
-                + Neuer Artikel
+            <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-article">
+                <?= svg_icon('plus') ?> Neuer Artikel
             </button>
         <?php endif; ?>
     </div>
 
     <form method="get" action="/kb" class="filter-bar">
-        <div class="form-group" style="flex:2;">
+        <div class="form-group">
             <label for="q">Suche</label>
             <input type="text" id="q" name="q" value="<?= e($search) ?>" class="form-control" placeholder="Suchbegriff...">
         </div>
@@ -35,7 +35,7 @@
             </select>
         </div>
 
-        <div class="form-group align-self-end">
+        <div class="filter-actions">
             <button type="submit" class="btn btn-secondary">Suchen</button>
             <a href="/kb" class="btn btn-outline">Zurücksetzen</a>
         </div>
@@ -43,18 +43,18 @@
 </div>
 
 <!-- Offizielles Dokumentations-Center & Handbücher -->
-<div class="card p-3 mb-4 border-start border-4 border-primary shadow-sm" style="background:var(--bg-subtle);">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-        <div class="d-flex align-items-center gap-3">
-            <div style="color:var(--primary);"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
+<div class="card kb-doc-banner">
+    <div class="flex-between gap-sm">
+        <div class="d-flex align-items-center gap-sm">
+            <div class="text-primary"><?= svg_icon('book-open', ['class' => 'icon', 'style' => 'width:36px;height:36px;']) ?></div>
             <div>
-                <h4 class="h5 mb-1 text-primary">ServiceAnker Dokumentations-Center &amp; Handbücher</h4>
+                <h3 class="text-primary mb-xs">ServiceAnker Dokumentations-Center &amp; Handbücher</h3>
                 <p class="small text-muted mb-0">Zentraler Zugriff auf das Benutzer-Handbuch, Systemrichtlinien und weiterführende Dokumentationen für deine Rolle.</p>
             </div>
         </div>
         <div>
             <a href="/documentation" class="btn btn-primary btn-sm">
-                <?= svg_icon('book-open', ['style' => 'width:15px;height:15px;margin-right:0.35rem;']) ?> Dokumentations-Center öffnen &rarr;
+                <?= svg_icon('book-open') ?> Dokumentations-Center öffnen &rarr;
             </a>
         </div>
     </div>
@@ -62,27 +62,31 @@
 
 <div class="grid-cards">
     <?php if (empty($articles)): ?>
-        <div class="card p-4 text-center text-muted" style="grid-column: 1 / -1;">
+        <div class="card text-center text-muted py-lg">
             Keine Artikel gefunden.
         </div>
     <?php else: ?>
         <?php foreach ($articles as $art): ?>
+            <?php
+            $plainText = strip_tags($art->content);
+            $excerpt = function_exists('mb_substr') ? mb_substr($plainText, 0, 140) : substr($plainText, 0, 140);
+            ?>
             <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header flex-between">
                     <span class="badge badge-info"><?= e($art->category) ?></span>
                     <small class="text-muted"><?= svg_icon('eye') ?> <?= e($art->viewCount) ?> &bull; <?= svg_icon('thumbs-up') ?> <?= e($art->helpfulCount) ?></small>
                 </div>
                 <div class="card-body">
-                    <h3 class="h5 mb-2">
-                        <a href="/kb/<?= e($art->slug) ?>" class="text-decoration-none">
+                    <h3 class="mb-xs">
+                        <a href="/kb/<?= e($art->slug) ?>" class="auth-link">
                             <?= e($art->title) ?>
                         </a>
                     </h3>
-                    <p class="text-muted small">
-                        <?= e(substr(strip_tags($art->content), 0, 140)) ?>...
+                    <p class="text-muted small mb-0">
+                        <?= e($excerpt) ?>...
                     </p>
                 </div>
-                <div class="card-footer d-flex justify-content-between align-items-center bg-transparent border-top">
+                <div class="card-footer flex-between">
                     <small class="text-muted"><?= e($art->authorName ?? 'Support') ?></small>
                     <a href="/kb/<?= e($art->slug) ?>" class="btn btn-outline btn-sm">Ansehen</a>
                 </div>
@@ -93,11 +97,11 @@
 
 <!-- Modal: Artikel anlegen -->
 <?php if ($canManageKb): ?>
-<div id="modal-create-article" class="modal" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.5);">
-    <div class="modal-dialog" style="max-width:700px; margin:60px auto; background:#fff; padding:24px; border-radius:8px;">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3>Neuer Artikel</h3>
-            <button type="button" class="btn btn-link" onclick="document.getElementById('modal-create-article').style.display='none'"><?= svg_icon('x') ?></button>
+<div id="modal-create-article" class="modal kb-modal-overlay" data-modal-overlay>
+    <div class="kb-modal-dialog">
+        <div class="flex-between mb-md">
+            <h3 class="mb-0">Neuer Artikel</h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-article" aria-label="Dialog schließen"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/kb" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -109,8 +113,8 @@
 
             <div class="grid-two-col">
                 <div class="form-group">
-                    <label for="category">Kategorie *</label>
-                    <select id="category" name="category" class="form-control" required>
+                    <label for="modal_category">Kategorie *</label>
+                    <select id="modal_category" name="category" class="form-control" required>
                         <option value="Netzwerk & VPN">Netzwerk & VPN</option>
                         <option value="Arbeitsplatz & Hardware">Arbeitsplatz & Hardware</option>
                         <option value="E-Mail & Collaboration">E-Mail & Collaboration</option>
@@ -142,8 +146,8 @@
                 <input type="text" id="keywords" name="keywords" class="form-control" placeholder="z.B. passwort, reset, vpn">
             </div>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
-                <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-create-article').style.display='none'">Abbrechen</button>
+            <div class="form-actions">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-create-article">Abbrechen</button>
                 <button type="submit" class="btn btn-primary">Veröffentlichen</button>
             </div>
         </form>

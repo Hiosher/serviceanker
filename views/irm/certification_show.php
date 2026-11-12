@@ -190,7 +190,7 @@ if ($isSollIst) {
                                             </form>
 
                                             <!-- Legitimieren (Ausnahme anlegen) -->
-                                            <button type="button" class="btn btn-xs btn-info" onclick="toggleRegularizeForm(<?= e($item->id) ?>)" title="Nachträglich als Sonderrecht legitimieren">
+                                            <button type="button" class="btn btn-xs btn-outline" onclick="toggleRegularizeForm(<?= e($item->id) ?>)" title="Nachträglich als Sonderrecht legitimieren">
                                                 <?= svg_icon('shield') ?> Legitimieren
                                             </button>
                                         </div>
@@ -214,7 +214,7 @@ if ($isSollIst) {
                                                         <input type="text" name="justification" class="form-control" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" placeholder="z. B. Temporäres Projekt X genehmigt" required>
                                                     </div>
                                                     <div>
-                                                        <button type="submit" class="btn btn-xs btn-success" style="width: 100%; height: 28px;">
+                                                        <button type="submit" class="btn btn-xs btn-primary" style="width: 100%; height: 28px;">
                                                             Legitimieren
                                                         </button>
                                                     </div>
@@ -458,7 +458,7 @@ if ($isSollIst) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                                 <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-success"><?= svg_icon('check') ?> Bestätigen</button>
+                                                <button type="submit" class="btn btn-xs btn-primary"><?= svg_icon('check') ?> Bestätigen</button>
                                             </form>
                                             <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -563,7 +563,7 @@ function toggleRegularizeForm(itemId) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                                 <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-success" title="Zugriff bestätigen"><?= svg_icon('check') ?> Bestätigen</button>
+                                                <button type="submit" class="btn btn-xs btn-primary" title="Zugriff bestätigen"><?= svg_icon('check') ?> Bestätigen</button>
                                             </form>
                                             <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -650,7 +650,7 @@ function toggleRegularizeForm(itemId) {
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                                 <input type="hidden" name="item_id" value="<?= e($item->id) ?>">
                                                 <input type="hidden" name="decision" value="confirmed">
-                                                <button type="submit" class="btn btn-xs btn-success"><?= svg_icon('check') ?> Bestätigen</button>
+                                                <button type="submit" class="btn btn-xs btn-primary"><?= svg_icon('check') ?> Bestätigen</button>
                                             </form>
                                             <form method="POST" action="/irm/certification/<?= e($campaign->id) ?>/decide" style="display: inline;">
                                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

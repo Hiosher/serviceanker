@@ -159,9 +159,9 @@ $canManage = \App\Core\Session::hasPermission('template.manage')
                             </td>
                             <td>
                                 <?php if ($t->isActive): ?>
-                                    <span class="badge badge-active">Aktiv</span>
+                                    <span class="badge badge-success">Aktiv</span>
                                 <?php else: ?>
-                                    <span class="badge badge-inactive">Deaktiviert</span>
+                                    <span class="badge badge-neutral">Deaktiviert</span>
                                 <?php endif; ?>
                             </td>
                             <?php if ($canManage): ?>

@@ -7,59 +7,53 @@
  */
 ?>
 <div class="card mb-lg">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-        <div>
-            <h2>Genehmigungs-Stellvertreter (Deputies)</h2>
-            <p class="text-muted">Hinterlege Kollegen, die bei Abwesenheit oder Urlaub Freigaben und Genehmigungsschritte in deinem Namen durchführen dürfen.</p>
-        </div>
-        <div>
-            <a href="/profile" class="btn btn-secondary">
-                &larr; Zurück zum Profil
-            </a>
-        </div>
+    <div class="card-header flex-between">
+        <h2>Genehmigungs-Stellvertreter</h2>
+        <a href="/profile" class="btn btn-secondary">
+            &larr; Zurück zum Profil
+        </a>
     </div>
 
     <div class="card-body">
-        <!-- Informations-Banner -->
-        <div style="background: var(--bg-body, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: var(--radius, 6px); padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: flex-start;">
-            <div style="color: var(--color-primary, #3b82f6); margin-top: 2px;">
+        <div class="deputy-info-box">
+            <div class="text-primary">
                 <?= svg_icon('shield') ?>
             </div>
-            <div style="font-size: 0.88rem; color: var(--text-muted, #475569);">
-                <strong>Revisionssichere Vertretung:</strong> Wenn dein Stellvertreter eine Genehmigung für dich erteilt oder ablehnt, wird dies im Audit-Trail und im Vorgangsverlauf transparent dokumentiert (<em>„in Stellvertretung entschieden durch...“</em>).
+            <div class="text-sm text-muted">
+                <strong>Revisionssichere Vertretung:</strong> Wenn dein Stellvertreter eine Genehmigung für dich erteilt oder ablehnt, wird dies im Änderungsprotokoll (Audit-Trail) und im Vorgangsverlauf transparent dokumentiert (<em>„in Stellvertretung entschieden durch...“</em>).
             </div>
         </div>
 
         <!-- 1. Meine Stellvertreter -->
-        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Meine hinterlegten Stellvertreter</legend>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">Meine hinterlegten Stellvertreter</legend>
 
             <?php if (empty($myDeputies)): ?>
-                <p class="text-muted" style="margin: 0.5rem 0 1rem; font-size: 0.9rem;">
-                    Du hast derzeit keine Stellvertreter hinterlegt. Anstehende Genehmigungsschritte können nur von dir selbst oder System-Administratoren entschieden werden.
+                <p class="text-muted text-sm">
+                    Du hast derzeit keine Stellvertreter hinterlegt. Anstehende Genehmigungsschritte können nur von dir selbst oder Systemadministratoren entschieden werden.
                 </p>
             <?php else: ?>
                 <div class="table-responsive mb-md">
-                    <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
+                    <table class="table table-hover">
                         <thead>
-                            <tr style="border-bottom: 2px solid var(--border-color); text-align: left; font-size: 0.85rem;">
-                                <th style="padding: 0.5rem;">Stellvertreter</th>
-                                <th style="padding: 0.5rem;">E-Mail</th>
-                                <th style="padding: 0.5rem;">Gültigkeitszeitraum</th>
-                                <th style="padding: 0.5rem;">Status</th>
-                                <th style="padding: 0.5rem; text-align: right;">Aktionen</th>
+                            <tr>
+                                <th>Stellvertreter</th>
+                                <th>E-Mail</th>
+                                <th>Gültigkeitszeitraum</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-center">Aktionen</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($myDeputies as $deputy): ?>
-                                <tr style="border-bottom: 1px solid var(--border-color); font-size: 0.88rem;">
-                                    <td style="padding: 0.65rem 0.5rem;">
+                                <tr>
+                                    <td>
                                         <strong><?= e($deputy->deputyName ?? 'Benutzer #' . $deputy->deputyUserId) ?></strong>
                                     </td>
-                                    <td style="padding: 0.65rem 0.5rem; color: var(--text-muted);">
+                                    <td class="text-muted">
                                         <?= e($deputy->deputyEmail ?? '–') ?>
                                     </td>
-                                    <td style="padding: 0.65rem 0.5rem;">
+                                    <td class="text-mono text-xs">
                                         <?php if ($deputy->validFrom || $deputy->validUntil): ?>
                                             <?= e($deputy->validFrom ? date('d.m.Y', strtotime($deputy->validFrom)) : 'sofort') ?>
                                             &ndash;
@@ -68,23 +62,23 @@
                                             <span class="text-muted">Dauerhaft / Unbefristet</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td style="padding: 0.65rem 0.5rem;">
+                                    <td class="text-center">
                                         <?php if ($deputy->isCurrentlyValid()): ?>
                                             <span class="badge badge-success">Aktiv &amp; Gültig</span>
                                         <?php elseif (!$deputy->isActive): ?>
-                                            <span class="badge" style="background:#f1f5f9;color:#64748b;">Deaktiviert</span>
+                                            <span class="badge badge-neutral">Deaktiviert</span>
                                         <?php else: ?>
                                             <span class="badge badge-warning">Außerhalb Zeitraum</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td style="padding: 0.65rem 0.5rem; text-align: right; white-space: nowrap;">
-                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/toggle" style="display: inline-block; margin-right: 0.35rem;">
+                                    <td class="text-center whitespace-nowrap">
+                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/toggle" class="d-inline">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline" title="<?= $deputy->isActive ? 'Deaktivieren' : 'Aktivieren' ?>">
                                                 <?= $deputy->isActive ? 'Pausieren' : 'Aktivieren' ?>
                                             </button>
                                         </form>
-                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" style="display: inline-block;" data-confirm="Möchtest du diese Stellvertretung wirklich entfernen?" data-confirm-title="Stellvertretung entfernen">
+                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" class="d-inline" data-confirm="Möchtest du diese Stellvertretung wirklich entfernen?" data-confirm-title="Stellvertretung entfernen">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-danger" title="Löschen">
                                                 <?= svg_icon('trash') ?>
@@ -99,36 +93,36 @@
             <?php endif; ?>
 
             <!-- Formular: Neuen Stellvertreter hinzufügen -->
-            <div style="background: var(--bg-surface, #fff); border: 1px dashed var(--border-color); border-radius: var(--radius); padding: 1rem; margin-top: 1rem;">
-                <h4 style="margin: 0 0 0.75rem; font-size: 0.9rem;">Neuen Stellvertreter benennen</h4>
+            <div class="deputy-add-box">
+                <h3 class="text-sm fw-bold mt-0 mb-md">Neuen Stellvertreter benennen</h3>
                 <form method="post" action="/profile/deputies" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-                    <div class="grid-three-col" style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem; align-items: flex-end;">
+                    <div class="deputy-form-grid">
                         <div class="form-group mb-0">
-                            <label for="deputy_user_id" style="font-size: 0.8rem; font-weight: 600;">Kollege / Benutzer *</label>
+                            <label for="deputy_user_id">Kollege / Benutzer *</label>
                             <select id="deputy_user_id" name="deputy_user_id" class="form-control form-control-sm" required>
                                 <option value="">– Benutzer auswählen –</option>
                                 <?php foreach ($assignableUsers as $u): ?>
                                     <option value="<?= e($u->id) ?>">
-                                        <?= e($u->fullName()) ?> (<?= e($u->roleName) ?><?= $u->department ? ' &bull; ' . e($u->department) : '' ?>)
+                                        <?= e($u->fullName()) ?> (<?= e($u->roleName) ?><?= $u->department ? ' · ' . e($u->department) : '' ?>)
                                     </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="valid_from" style="font-size: 0.8rem; font-weight: 600;">Gültig ab (optional)</label>
+                            <label for="valid_from">Gültig ab</label>
                             <input type="date" id="valid_from" name="valid_from" class="form-control form-control-sm">
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="valid_until" style="font-size: 0.8rem; font-weight: 600;">Gültig bis (optional)</label>
+                            <label for="valid_until">Gültig bis</label>
                             <input type="date" id="valid_until" name="valid_until" class="form-control form-control-sm">
                         </div>
                     </div>
 
-                    <div style="display: flex; justify-content: flex-end; margin-top: 0.75rem;">
+                    <div class="flex-end mt-md">
                         <button type="submit" class="btn btn-sm btn-primary">
                             <?= svg_icon('plus') ?> Stellvertreter hinzufügen
                         </button>
@@ -138,34 +132,34 @@
         </fieldset>
 
         <!-- 2. Für wen bin ich als Stellvertreter hinterlegt? -->
-        <fieldset style="border: 1px solid var(--border-color); border-radius: var(--radius); padding: 1.25rem;">
-            <legend style="font-weight: 700; font-size: 0.95rem; padding: 0 0.5rem;">Für wen vertrete ich Genehmigungen?</legend>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">Für wen vertrete ich Genehmigungen?</legend>
 
             <?php if (empty($representedByMe)): ?>
-                <p class="text-muted" style="margin: 0.5rem 0 0; font-size: 0.9rem;">
+                <p class="text-muted text-sm mb-0">
                     Du bist derzeit von keinem Kollegen als Stellvertreter benannt.
                 </p>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover" style="width: 100%; border-collapse: collapse;">
+                    <table class="table table-hover">
                         <thead>
-                            <tr style="border-bottom: 2px solid var(--border-color); text-align: left; font-size: 0.85rem;">
-                                <th style="padding: 0.5rem;">Vertretene Person</th>
-                                <th style="padding: 0.5rem;">E-Mail</th>
-                                <th style="padding: 0.5rem;">Gültigkeitszeitraum</th>
-                                <th style="padding: 0.5rem;">Status</th>
+                            <tr>
+                                <th>Vertretene Person</th>
+                                <th>E-Mail</th>
+                                <th>Gültigkeitszeitraum</th>
+                                <th class="text-center">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($representedByMe as $rep): ?>
-                                <tr style="border-bottom: 1px solid var(--border-color); font-size: 0.88rem;">
-                                    <td style="padding: 0.65rem 0.5rem;">
+                                <tr>
+                                    <td>
                                         <strong><?= e($rep->userName ?? 'Benutzer #' . $rep->userId) ?></strong>
                                     </td>
-                                    <td style="padding: 0.65rem 0.5rem; color: var(--text-muted);">
+                                    <td class="text-muted">
                                         <?= e($rep->userEmail ?? '–') ?>
                                     </td>
-                                    <td style="padding: 0.65rem 0.5rem;">
+                                    <td class="text-mono text-xs">
                                         <?php if ($rep->validFrom || $rep->validUntil): ?>
                                             <?= e($rep->validFrom ? date('d.m.Y', strtotime($rep->validFrom)) : 'sofort') ?>
                                             &ndash;
@@ -174,11 +168,11 @@
                                             <span class="text-muted">Dauerhaft / Unbefristet</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td style="padding: 0.65rem 0.5rem;">
+                                    <td class="text-center">
                                         <?php if ($rep->isCurrentlyValid()): ?>
                                             <span class="badge badge-success">Aktiv &amp; Vertretungsberechtigt</span>
                                         <?php elseif (!$rep->isActive): ?>
-                                            <span class="badge" style="background:#f1f5f9;color:#64748b;">Deaktiviert</span>
+                                            <span class="badge badge-neutral">Deaktiviert</span>
                                         <?php else: ?>
                                             <span class="badge badge-warning">Außerhalb Zeitraum</span>
                                         <?php endif; ?>
@@ -192,4 +186,3 @@
         </fieldset>
     </div>
 </div>
-

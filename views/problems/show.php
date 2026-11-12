@@ -242,7 +242,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                                     </label>
                                 </div>
 
-                                <button type="submit" class="btn btn-warning btn-sm" style="width:100%;">
+                                <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">
                                     <?= svg_icon('send') ?> Workaround jetzt veröffentlichen
                                 </button>
                             </form>
@@ -276,7 +276,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
 
                     <?php if ($canClose && !$problem->status->isClosed()): ?>
                         <details>
-                            <summary class="btn btn-success btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:0.3rem;">
+                            <summary class="btn btn-primary btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:0.3rem;">
                                 <?= svg_icon('check-circle') ?> Problem lösen &amp; Incidents schließen
                             </summary>
                             <form method="post" action="/problems/<?= e($problem->id) ?>/resolve" class="form-stack" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-color);">
@@ -295,7 +295,7 @@ $canDelete = \App\Core\Session::hasPermission('problem.delete') || $roleSlug ===
                                     </label>
                                 </div>
 
-                                <button type="submit" class="btn btn-success btn-sm" style="width:100%;">
+                                <button type="submit" class="btn btn-primary btn-sm" style="width:100%;">
                                     <?= svg_icon('check') ?> Als gelöst markieren
                                 </button>
                             </form>

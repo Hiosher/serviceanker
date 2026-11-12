@@ -20,36 +20,35 @@ $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
 $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleSlug === 'requester';
 ?>
 <?php if ($canUseDeflection && is_dashboard_widget_visible('smart_search')): ?>
-<section class="card smart-search-card mb-lg" style="background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);color:#fff;padding:2rem 2.5rem;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,0.1),0 8px 10px -6px rgba(0,0,0,0.1);">
-    <div style="width:100%;margin:0 auto;text-align:center;">
-        <h1 style="font-size:1.75rem;font-weight:700;margin-bottom:0.5rem;color:#f8fafc;">
+<section class="card smart-search-card mb-lg">
+    <div class="smart-search-inner">
+        <h2 class="smart-search-title">
             Wie können wir dir heute helfen?
-        </h1>
-        <p style="color:#94a3b8;font-size:1rem;margin-bottom:1.5rem;">
+        </h2>
+        <p class="smart-search-subtitle">
             Gib dein Anliegen ein, um passende Lösungen oder Anträge zu finden.
         </p>
 
-        <div class="smart-search-wrapper" style="position:relative;text-align:left;">
-            <div style="position:relative;display:flex;align-items:center;">
-                <span style="position:absolute;left:1.1rem;display:inline-flex;align-items:center;color:#64748b;pointer-events:none;"><?= svg_icon('search', ['style' => 'width:1.25rem;height:1.25rem;']) ?></span>
-                <input type="text" id="smart-search-input" class="form-control" autocomplete="off"
-                       placeholder="z.B. Drucker druckt nicht, VPN verbindet nicht..."
-                       style="width:100%;padding:1rem 1rem 1rem 3.2rem;font-size:1.05rem;border-radius:10px;border:2px solid #334155;background:#0f172a;color:#f8fafc;outline:none;box-shadow:0 4px 6px -1px rgba(0,0,0,0.2);">
-                <span id="smart-search-spinner" style="display:none;position:absolute;right:1.1rem;align-items:center;color:#64748b;"><?= svg_icon('spinner', ['class' => 'icon icon-spin', 'style' => 'width:1.25rem;height:1.25rem;']) ?></span>
+        <div class="smart-search-wrapper">
+            <div class="smart-search-field-row">
+                <span class="smart-search-icon-left"><?= svg_icon('search') ?></span>
+                <input type="text" id="smart-search-input" class="form-control smart-search-input-hero" autocomplete="off"
+                       placeholder="z. B. Drucker druckt nicht, VPN verbindet nicht...">
+                <span id="smart-search-spinner" class="smart-search-spinner-right"><?= svg_icon('spinner', ['class' => 'icon icon-spin']) ?></span>
             </div>
 
             <!-- Dropdown Container für Live-Vorschläge -->
-            <div id="smart-search-dropdown" class="card" style="display:none;position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:999;background:#ffffff;color:#1e293b;border-radius:10px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2),0 8px 10px -6px rgba(0,0,0,0.2);max-height:520px;overflow-y:auto;border:1px solid #cbd5e1;">
+            <div id="smart-search-dropdown" class="card smart-search-dropdown-card">
             </div>
         </div>
         
         <!-- Schnelleinstiegs-Kategorien -->
-        <div style="margin-top:1.25rem;display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;font-size:0.88rem;">
-            <span style="color:#94a3b8;align-self:center;">Häufige Themen:</span>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Passwort zurücksetzen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">Passwort zurücksetzen</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="VPN Verbindung" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">VPN-Zugang</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Hardware bestellen" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">Hardware anfordern</button>
-            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Drucker einrichten" style="color:#e2e8f0;border-color:#475569;background:rgba(255,255,255,0.05);">Drucker</button>
+        <div class="smart-search-topics">
+            <span class="smart-search-topics-label">Häufige Themen:</span>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Passwort zurücksetzen">Passwort zurücksetzen</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="VPN Verbindung">VPN-Zugang</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Hardware bestellen">Hardware anfordern</button>
+            <button type="button" class="btn btn-outline btn-sm quick-topic-btn" data-query="Drucker einrichten">Drucker</button>
         </div>
     </div>
 </section>
@@ -171,7 +170,7 @@ $canUseDeflection = \App\Core\Session::hasPermission('deflection.use') || $roleS
                     <tr>
                         <td class="text-mono"><?= e(\App\Core\View::formatLocal($log->createdAt, 'd.m.Y H:i:s')) ?></td>
                         <td><?= e($log->actorUsername ?? 'System / CLI') ?></td>
-                        <td><span class="badge"><?= e($log->entityType) ?> #<?= e($log->entityId) ?></span></td>
+                        <td><span class="badge badge-neutral"><?= e($log->entityType) ?> #<?= e($log->entityId) ?></span></td>
                         <td><code><?= e($log->action) ?></code></td>
                         <td class="text-mono">
                             <?php if (\App\Core\Session::hasPermission('audit.view_ip')): ?>

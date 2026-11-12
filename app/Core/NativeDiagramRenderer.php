@@ -40,8 +40,8 @@ final class NativeDiagramRenderer
         ?>
 <div class="native-diagram-card my-4 p-3 bg-white border rounded shadow-sm text-center" style="overflow-x:auto;">
     <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom text-muted small px-2">
-        <span style="font-weight:600;"><span class="me-1">🔄</span> ITIL-Ticketstatus &amp; Lebenszyklus (State Machine)</span>
-        <span class="badge bg-success text-white border" style="font-size:0.7rem;">Natives Vektor-SVG</span>
+        <span style="font-weight:600;display:inline-flex;align-items:center;gap:0.35rem;"><?= IconHelper::render('refresh', ['class' => 'icon']) ?> ITIL-Ticketstatus &amp; Lebenszyklus (State Machine)</span>
+        <span class="badge badge-success" style="font-size:0.7rem;">Natives Vektor-SVG</span>
     </div>
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" style="width:100%; max-width:980px; height:auto; display:block; margin:0 auto; font-family:system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;">
         <defs>
@@ -109,15 +109,15 @@ final class NativeDiagramRenderer
         <!-- Status: PendingCustomer (Oben) -->
         <g filter="url(#shadow)">
             <rect x="360" y="50" width="190" height="60" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
-            <text x="455" y="76" text-anchor="middle" font-size="13" font-weight="bold" fill="#854d0e">⏸️ PendingCustomer</text>
-            <text x="455" y="96" text-anchor="middle" font-size="10.5" fill="#ca8a04">Warten auf Kunde (SLA pausiert)</text>
+            <text x="455" y="76" text-anchor="middle" font-size="13" font-weight="bold" fill="#854d0e">PendingCustomer</text>
+            <text x="455" y="96" text-anchor="middle" font-size="10.5" fill="#ca8a04">Warten auf Kunde (Frist pausiert)</text>
         </g>
 
         <!-- Status: PendingVendor (Unten) -->
         <g filter="url(#shadow)">
             <rect x="360" y="290" width="190" height="60" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="2"/>
-            <text x="455" y="316" text-anchor="middle" font-size="13" font-weight="bold" fill="#854d0e">⏸️ PendingVendor</text>
-            <text x="455" y="336" text-anchor="middle" font-size="10.5" fill="#ca8a04">Warten auf Drittanbieter (SLA pausiert)</text>
+            <text x="455" y="316" text-anchor="middle" font-size="13" font-weight="bold" fill="#854d0e">PendingVendor</text>
+            <text x="455" y="336" text-anchor="middle" font-size="10.5" fill="#ca8a04">Warten auf Drittanbieter (Frist pausiert)</text>
         </g>
 
         <!-- Status 4: Resolved -->
@@ -144,7 +144,7 @@ final class NativeDiagramRenderer
         <text x="562" y="201" text-anchor="middle" font-size="9" font-weight="bold" fill="#059669">Lösung</text>
 
         <rect x="525" y="358" width="120" height="18" rx="4" fill="#ffffff" stroke="#fecaca" />
-        <text x="585" y="371" text-anchor="middle" font-size="9" font-weight="bold" fill="#b91c1c">↩️ Wiedereröffnung</text>
+        <text x="585" y="371" text-anchor="middle" font-size="9" font-weight="bold" fill="#b91c1c">Wiedereröffnung</text>
     </svg>
 </div>
         <?php
@@ -160,8 +160,8 @@ final class NativeDiagramRenderer
         ?>
 <div class="native-diagram-card my-4 p-3 bg-white border rounded shadow-sm" style="overflow-x:auto;">
     <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom text-muted small px-2">
-        <span style="font-weight:600;"><span class="me-1">🏛️</span> ServiceAnker – High-Level Schichtenarchitektur (Clean Layering)</span>
-        <span class="badge bg-success text-white border" style="font-size:0.7rem;">Natives Vektor-SVG</span>
+        <span style="font-weight:600;display:inline-flex;align-items:center;gap:0.35rem;"><?= IconHelper::render('layers', ['class' => 'icon']) ?> ServiceAnker – High-Level Schichtenarchitektur (Clean Layering)</span>
+        <span class="badge badge-success" style="font-size:0.7rem;">Natives Vektor-SVG</span>
     </div>
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 740" style="width:100%; max-width:920px; height:auto; display:block; margin:0 auto; font-family:system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;">
         <defs>
@@ -179,13 +179,13 @@ final class NativeDiagramRenderer
         <!-- TOP ENTRY: Client & WebServer -->
         <g filter="url(#arch-shadow)">
             <rect x="50" y="20" width="370" height="48" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
-            <text x="235" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#1e40af">🌐 Browser / REST-API Client / Webhook</text>
+            <text x="235" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#1e40af">Browser / REST-API Client / Webhook</text>
 
             <path d="M 420 44 L 500 44" stroke="#2563eb" stroke-width="2" marker-end="url(#arch-arrow-blue)"/>
             <text x="460" y="38" text-anchor="middle" font-size="9" font-weight="bold" fill="#2563eb">HTTPS</text>
 
             <rect x="500" y="20" width="370" height="48" rx="6" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
-            <text x="685" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#f8fafc">⚡ Webserver / Entrypoint (public/index.php)</text>
+            <text x="685" y="49" text-anchor="middle" font-size="12" font-weight="600" fill="#f8fafc">Webserver / Entrypoint (public/index.php)</text>
         </g>
 
         <!-- DOWN ARROW TO MIDDLEWARE -->
@@ -194,7 +194,7 @@ final class NativeDiagramRenderer
         <!-- LAYER 1: Core Pipeline & Middleware -->
         <g filter="url(#arch-shadow)">
             <rect x="50" y="110" width="820" height="95" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-            <text x="70" y="132" font-size="12" font-weight="bold" fill="#334155">🛡️ 1. Core Pipeline &amp; Middleware-Stack</text>
+            <text x="70" y="132" font-size="12" font-weight="bold" fill="#334155">1. Core Pipeline &amp; Middleware-Stack</text>
 
             <rect x="70" y="145" width="145" height="44" rx="5" fill="#ffffff" stroke="#94a3b8" />
             <text x="142" y="172" text-anchor="middle" font-size="10.5" font-weight="500">HttpsEnforcement</text>
@@ -226,13 +226,13 @@ final class NativeDiagramRenderer
         <!-- LAYER 2: Controller Layer -->
         <g filter="url(#arch-shadow)">
             <rect x="50" y="245" width="820" height="85" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-            <text x="70" y="267" font-size="12" font-weight="bold" fill="#334155">🎮 2. Controller Layer (HTTP Request Dispatching)</text>
+            <text x="70" y="267" font-size="12" font-weight="bold" fill="#334155">2. Controller Layer (HTTP Request Dispatching)</text>
 
             <rect x="100" y="278" width="330" height="38" rx="5" fill="#ffffff" stroke="#64748b" />
-            <text x="265" y="302" text-anchor="middle" font-size="11" font-weight="500">🖥️ Web Controllers (HTML Views / PHP Templates)</text>
+            <text x="265" y="302" text-anchor="middle" font-size="11" font-weight="500">Web Controllers (HTML Views / PHP Templates)</text>
 
             <rect x="490" y="278" width="330" height="38" rx="5" fill="#ffffff" stroke="#64748b" />
-            <text x="655" y="302" text-anchor="middle" font-size="11" font-weight="500">🔌 API Controllers (JSON Envelopes &amp; Webhooks)</text>
+            <text x="655" y="302" text-anchor="middle" font-size="11" font-weight="500">API Controllers (JSON Envelopes &amp; Webhooks)</text>
         </g>
 
         <!-- DOWN ARROW WITH DTO BADGE -->
@@ -243,7 +243,7 @@ final class NativeDiagramRenderer
         <!-- LAYER 3: Service Layer -->
         <g filter="url(#arch-shadow)">
             <rect x="50" y="375" width="820" height="105" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
-            <text x="70" y="397" font-size="12" font-weight="bold" fill="#166534">⚙️ 3. Service Layer (ITIL-Geschäftslogik &amp; Transaktionshoheit)</text>
+            <text x="70" y="397" font-size="12" font-weight="bold" fill="#166534">3. Service Layer (ITIL-Geschäftslogik &amp; Transaktionshoheit)</text>
 
             <rect x="80" y="410" width="520" height="52" rx="6" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
             <text x="340" y="432" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#15803d">App\Services\*</text>
@@ -260,7 +260,7 @@ final class NativeDiagramRenderer
         <!-- LAYER 4: Persistence Layer -->
         <g filter="url(#arch-shadow)">
             <rect x="50" y="520" width="820" height="90" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-            <text x="70" y="542" font-size="12" font-weight="bold" fill="#334155">💾 4. Persistence Layer &amp; Multi-DB Normalisierung</text>
+            <text x="70" y="542" font-size="12" font-weight="bold" fill="#334155">4. Persistence Layer &amp; Multi-DB Normalisierung</text>
 
             <rect x="80" y="555" width="220" height="42" rx="5" fill="#ffffff" stroke="#64748b" />
             <text x="190" y="581" text-anchor="middle" font-size="11" font-weight="500">App\Repositories\*</text>
@@ -282,7 +282,7 @@ final class NativeDiagramRenderer
         <!-- LAYER 5: Background & CLI Processing -->
         <g filter="url(#arch-shadow)">
             <rect x="50" y="650" width="820" height="75" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
-            <text x="70" y="670" font-size="12" font-weight="bold" fill="#92400e">⚡ 5. Asynchrone Hintergrund-Worker &amp; CLI Daemon (Supervisor / Cron)</text>
+            <text x="70" y="670" font-size="12" font-weight="bold" fill="#92400e">5. Asynchrone Hintergrund-Worker &amp; CLI Daemon (Supervisor / Cron)</text>
 
             <rect x="80" y="680" width="230" height="34" rx="4" fill="#ffffff" stroke="#d97706" />
             <text x="195" y="702" text-anchor="middle" font-size="10.5" font-weight="500">bin/worker.php &amp; cli/cron_*</text>
@@ -445,8 +445,8 @@ final class NativeDiagramRenderer
         ?>
 <div class="native-diagram-card my-4 p-3 bg-white border rounded shadow-sm text-center" style="overflow-x:auto;">
     <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom text-muted small px-2">
-        <span style="font-weight:600;"><span class="me-1">⚡</span> ITIL Sequenzdiagramm (Interaktionsmuster)</span>
-        <span class="badge bg-success text-white border" style="font-size:0.7rem;">Natives Vektor-SVG</span>
+        <span style="font-weight:600;display:inline-flex;align-items:center;gap:0.35rem;"><?= IconHelper::render('zap', ['class' => 'icon']) ?> ITIL Sequenzdiagramm (Interaktionsmuster)</span>
+        <span class="badge badge-success" style="font-size:0.7rem;">Natives Vektor-SVG</span>
     </div>
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 <?= $width ?> <?= $totalHeight ?>" style="width:100%; max-width:<?= $width ?>px; height:auto; display:block; margin:0 auto; font-family:system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;">
         <defs>
@@ -541,7 +541,7 @@ final class NativeDiagramRenderer
                 <g filter="url(#seq-shadow)">
                     <rect x="<?= $rectX ?>" y="<?= $boxY ?>" width="<?= $boxWidth ?>" height="<?= $boxHeight ?>" rx="6" fill="<?= $fillColor ?>" stroke="<?= $strokeColor ?>" stroke-width="1.5"/>
                     <?php if ($isActor): ?>
-                        <text x="<?= $x ?>" y="<?= $boxY + 20 ?>" text-anchor="middle" font-size="11" font-weight="bold" fill="<?= $textColor ?>">👤 <?= $label ?></text>
+                        <text x="<?= $x ?>" y="<?= $boxY + 20 ?>" text-anchor="middle" font-size="11" font-weight="bold" fill="<?= $textColor ?>"><?= $label ?></text>
                     <?php else: ?>
                         <text x="<?= $x ?>" y="<?= $boxY + 22 ?>" text-anchor="middle" font-size="10.5" font-weight="600" fill="<?= $textColor ?>"><?= $label ?></text>
                     <?php endif; ?>
@@ -562,8 +562,8 @@ final class NativeDiagramRenderer
     {
         return '<div class="native-diagram-card my-4 p-3 bg-white border rounded shadow-sm text-center">'
             . '<div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom text-muted small px-2">'
-            . '<span style="font-weight:600;"><span class="me-1">📊</span> ITIL-Diagramm</span>'
-            . '<span class="badge bg-secondary text-white border" style="font-size:0.7rem;">Quellcode</span>'
+            . '<span style="font-weight:600;display:inline-flex;align-items:center;gap:0.35rem;">' . IconHelper::render('bar-chart', ['class' => 'icon']) . ' ITIL-Diagramm</span>'
+            . '<span class="badge badge-neutral" style="font-size:0.7rem;">Quellcode</span>'
             . '</div>'
             . '<pre class="bg-light p-3 rounded text-start mb-0" style="overflow-x:auto;"><code>' . htmlspecialchars($code, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</code></pre>'
             . '</div>';

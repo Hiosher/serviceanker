@@ -22,7 +22,7 @@
             </a>
             <form method="post" action="/licenses/<?= e($license->id) ?>/delete" data-confirm="Möchtest du diesen Lizenzpool wirklich löschen? Alle Zuweisungen werden aufgehoben." data-confirm-title="Lizenzpool löschen" style="display:inline;">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                <button type="submit" class="btn btn-outline-danger btn-sm">
+                <button type="submit" class="btn btn-outline text-danger btn-sm">
                     <?= svg_icon('trash') ?> Löschen
                 </button>
             </form>

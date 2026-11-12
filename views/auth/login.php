@@ -5,23 +5,23 @@
     </div>
 
     <?php if (!empty($oidcEnabled)): ?>
-        <div style="margin-bottom: 1.25rem;">
-            <a href="/auth/oidc/redirect" class="btn btn-secondary btn-block" style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; text-decoration: none; font-weight: 600; padding: 0.65rem 1rem; border-color: var(--color-primary, #0284c7); color: var(--color-primary, #0284c7);">
-                <?= svg_icon('shield') ?> <?= e($oidcProviderName ?? 'Mit SSO anmelden') ?>
+        <div class="mb-md">
+            <a href="/auth/oidc/redirect" class="btn btn-secondary btn-block auth-sso-btn">
+                <?= svg_icon('shield') ?> <?= e($oidcProviderName ?? 'Mit Single Sign-On (SSO) anmelden') ?>
             </a>
         </div>
 
-        <div style="display: flex; align-items: center; text-align: center; margin: 1.25rem 0; color: var(--text-muted, #64748b);">
-            <hr style="flex: 1; border: none; border-top: 1px solid var(--border-color, #e2e8f0); margin: 0;">
-            <span style="padding: 0 0.75rem; font-size: 0.8rem; text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">oder lokal anmelden</span>
-            <hr style="flex: 1; border: none; border-top: 1px solid var(--border-color, #e2e8f0); margin: 0;">
+        <div class="auth-divider">
+            <hr>
+            <span>oder lokal anmelden</span>
+            <hr>
         </div>
     <?php endif; ?>
 
     <form method="post" action="/login" class="form-stack">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
         <div class="form-group">
-            <label for="identifier">Benutzername oder E-Mail</label>
+            <label for="identifier">Benutzername oder E-Mail *</label>
             <input
                 type="text"
                 id="identifier"
@@ -34,7 +34,7 @@
             >
         </div>
         <div class="form-group">
-            <label for="password" style="margin-bottom: 0;">Passwort</label>
+            <label for="password" class="mb-0">Passwort *</label>
             <input
                 type="password"
                 id="password"
@@ -46,7 +46,7 @@
             >
         </div>
         <button type="submit" class="btn btn-primary btn-block">Anmelden</button>
-        <a href="/password-reset" style="font-size: 0.82rem; color: var(--color-primary, #0284c7); text-decoration: none;">Passwort vergessen?</a>
+        <a href="/password-reset" class="auth-link">Passwort vergessen?</a>
     </form>
 
     <div class="auth-demo-hint">

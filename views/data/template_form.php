@@ -253,11 +253,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (tbody.querySelectorAll('tr').length > 1) {
                 tr.remove();
             } else {
-                if (window.ServiceAnker?.toast?.warning) {
-                    window.ServiceAnker.toast.warning('Mindestens eine Zuordnungszeile muss bestehen bleiben.');
-                } else {
-                    alert('Mindestens eine Zuordnungszeile muss bestehen bleiben.');
-                }
+                window.ServiceAnker?.toast?.warning('Mindestens eine Zuordnungszeile muss bestehen bleiben.');
             }
         }
     });

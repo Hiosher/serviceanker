@@ -88,11 +88,11 @@ $initialSchemaJson = json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNIC
                 </span>
             </div>
             <div class="d-flex gap-1">
-                <button type="button" class="btn btn-link btn-sm text-secondary btn-move-up" title="Nach oben" onclick="moveField(this, -1)">
-                    ▲
+                <button type="button" class="btn btn-link btn-sm text-muted btn-move-up" title="Nach oben" onclick="moveField(this, -1)">
+                    <?= svg_icon('arrow-up') ?>
                 </button>
-                <button type="button" class="btn btn-link btn-sm text-secondary btn-move-down" title="Nach unten" onclick="moveField(this, 1)">
-                    ▼
+                <button type="button" class="btn btn-link btn-sm text-muted btn-move-down" title="Nach unten" onclick="moveField(this, 1)">
+                    <?= svg_icon('arrow-down') ?>
                 </button>
                 <button type="button" class="btn btn-link btn-sm text-danger" title="Feld entfernen" onclick="removeFieldRow(this)">
                     <?= svg_icon('trash') ?>

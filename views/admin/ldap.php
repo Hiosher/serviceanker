@@ -381,7 +381,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             </div>
                         </div>
                         <div style="margin-top: 1rem;">
-                            <button type="submit" form="form-new-mapping" class="btn btn-success">Zuordnung speichern</button>
+                            <button type="submit" form="form-new-mapping" class="btn btn-primary">Zuordnung speichern</button>
                         </div>
                     </div>
                 </div>

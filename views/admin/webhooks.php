@@ -417,7 +417,7 @@ $csrfToken = (string) Session::get('csrf_token', '');
                                         <?php if ($canManage && $q->status->value === 'failed'): ?>
                                             <form method="post" action="/admin/webhooks/queue/<?= e($q->id) ?>/retry" class="d-inline">
                                                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                <button type="submit" class="btn btn-sm btn-warning">Wiederholen</button>
+                                                <button type="submit" class="btn btn-sm btn-secondary">Wiederholen</button>
                                             </form>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>

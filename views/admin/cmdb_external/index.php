@@ -26,7 +26,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         </div>
         <div class="actions" style="display:flex;gap:0.5rem;align-items:center;">
             <?php if ($canResolve && $openConflictCount > 0): ?>
-                <a href="/admin/cmdb/external/conflicts" class="btn btn-warning btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;">
+                <a href="/admin/cmdb/external/conflicts" class="btn btn-secondary btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;">
                     <?= svg_icon('alert-triangle') ?>
                     <span>Offene Konflikte (<?= $openConflictCount ?>)</span>
                 </a>
@@ -63,9 +63,9 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
     <?php if (empty($connectors)): ?>
         <div class="empty-state text-center" style="padding:3rem 1rem;">
-            <?= svg_icon('server', ['style' => 'width:48px;height:48px;color:#94a3b8;']) ?>
-            <h3 style="margin-top:1rem;">Keine externen CMDB-Connectors eingerichtet</h3>
-            <p class="text-muted">Binden Sie bestehende Systeme wie i-doit an, um CIs synchron zu halten.</p>
+            <span class="text-muted"><?= svg_icon('server', ['style' => 'width:48px;height:48px;']) ?></span>
+            <h3 style="margin-top:1rem;">Keine externen Inventar-Connectors (CMDB) eingerichtet</h3>
+            <p class="text-muted">Binde bestehende Systeme wie i-doit an, um Inventarobjekte (CIs) synchron zu halten.</p>
             <?php if ($canManage): ?>
                 <a href="/admin/cmdb/external/create" class="btn btn-primary btn-sm mt-md">Connector anlegen</a>
             <?php endif; ?>

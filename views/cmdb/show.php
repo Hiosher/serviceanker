@@ -34,7 +34,7 @@ $ciAttributes = $ci->attributes ?? [];
             Drifts
         </a>
         <?php if ($disposal === null && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED && \App\Core\Session::hasPermission('asset.dispose')): ?>
-            <button type="button" class="btn btn-outline-danger btn-sm" onclick="document.getElementById('modal-dispose-asset').style.display='block'">
+            <button type="button" class="btn btn-outline text-danger btn-sm" onclick="document.getElementById('modal-dispose-asset').style.display='block'">
                 <?= svg_icon('trash') ?> DIN 66399 Ausmusterung
             </button>
         <?php endif; ?>
@@ -45,8 +45,8 @@ $ciAttributes = $ci->attributes ?? [];
             <?= svg_icon('smartphone') ?> Mobile Ansicht
         </a>
         <?php if (!empty($ci->externalUrl)): ?>
-            <a href="<?= e($ci->externalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-info btn-sm" style="display:inline-flex;align-items:center;gap:0.35rem;">
-                <?= svg_icon('external-link') ?> Im Quellsystem öffnen ↗
+            <a href="<?= e($ci->externalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                <?= svg_icon('external-link') ?> Im Quellsystem öffnen
             </a>
         <?php endif; ?>
         <a href="/cmdb/<?= e($ci->id) ?>/label" class="btn btn-outline btn-sm">

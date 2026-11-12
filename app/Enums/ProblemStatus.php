@@ -28,10 +28,10 @@ enum ProblemStatus: string
     {
         return match ($this) {
             self::DRAFT               => 'badge-status-new',
-            self::UNDER_INVESTIGATION => 'badge-status-in_progress',
+            self::UNDER_INVESTIGATION => 'badge-status-progress',
             self::WORKAROUND_FOUND    => 'badge-warning',
             self::KNOWN_ERROR         => 'badge-info',
-            self::RESOLVED            => 'badge-status-resolved',
+            self::RESOLVED            => 'badge-success',
             self::CLOSED              => 'badge-status-closed',
         };
     }

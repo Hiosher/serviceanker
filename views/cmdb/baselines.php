@@ -15,7 +15,7 @@
         </div>
         <div class="d-flex gap-2">
             <a href="/cmdb" class="btn btn-outline btn-sm">Inventar (CIs)</a>
-            <a href="/cmdb/baselines" class="btn btn-primary btn-sm">Baselines</a>
+            <a href="/cmdb/baselines" class="btn btn-secondary btn-sm">Baselines</a>
             <a href="/cmdb/drifts" class="btn btn-outline btn-sm">
                 Drift Cockpit
                 <?php if ($openDriftsCount > 0): ?>
@@ -24,7 +24,7 @@
             </a>
             <a href="/cmdb/health" class="btn btn-outline btn-sm">Health & Policies</a>
             <?php if (\App\Core\Session::hasPermission('cmdb.baseline_manage') || \App\Core\Session::hasPermission('cmdb.manage')): ?>
-                <button type="button" class="btn btn-success btn-sm" onclick="document.getElementById('modal-create-baseline').style.display='block'">
+                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-create-baseline').style.display='block'">
                     + Neue Baseline einfrieren
                 </button>
             <?php endif; ?>
@@ -168,7 +168,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-create-baseline').style.display='none'">Abbrechen</button>
-                    <button type="submit" class="btn btn-success">Baseline einfrieren</button>
+                    <button type="submit" class="btn btn-primary">Baseline einfrieren</button>
                 </div>
             </form>
         </div>
