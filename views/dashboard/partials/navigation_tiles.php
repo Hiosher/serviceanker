@@ -9,10 +9,6 @@ $navigationTiles   = $navigationService->filterForDashboard($navigationService->
 ?>
 <?php if ($navigationTiles !== []): ?>
 <section class="portal-navigation mb-lg" aria-labelledby="navigation-tiles-heading">
-    <div class="portal-section-header">
-        <h2 id="navigation-tiles-heading">Navigation &amp; Schnellzugriff</h2>
-    </div>
-
     <div class="grid-nav-tiles">
         <?php foreach ($navigationTiles as $navTile): ?>
             <div class="nav-tile" data-nav-tile-id="<?= e($navTile->id) ?>">
