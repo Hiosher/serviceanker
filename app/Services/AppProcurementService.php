@@ -1500,6 +1500,45 @@ class AppProcurementService
             throw new ValidationException('Bitte geben Sie eine Begründung für die Wiedereröffnung des Prüf-Gates an.', ['reason' => 'Pflichtfeld']);
         }
 
+        // F-055: LIFO-Regel (Last-In-First-Out) – Es kann immer nur die zuletzt geschlossene Phase wiedereröffnet werden
+        $allGates = $this->gateRepository->findByProcurementId($req->id);
+        $stages = [];
+        foreach ($allGates as $g) {
+            $stages[$g->stageOrder][] = $g;
+        }
+        ksort($stages);
+
+        $closedStageOrders = [];
+        foreach ($stages as $sOrder => $sGates) {
+            $allDecided = true;
+            foreach ($sGates as $sg) {
+                if (!$sg->isDecided()) {
+                    $allDecided = false;
+                    break;
+                }
+            }
+            if ($allDecided && $sGates !== []) {
+                $closedStageOrders[] = (int) $sOrder;
+            }
+        }
+
+        $maxClosedStageOrder = $closedStageOrders !== [] ? max($closedStageOrders) : null;
+        if ($maxClosedStageOrder !== null && $gate->stageOrder < $maxClosedStageOrder) {
+            throw new ValidationException(
+                'Es kann nur die zuletzt geschlossene Phase wiedereröffnet werden. Nachgelagerte Phasen müssen zuvor zurückgesetzt werden.',
+                ['gate_id' => 'Nicht in der zuletzt geschlossenen Phase']
+            );
+        }
+
+        foreach ($allGates as $other) {
+            if ($other->stageOrder > $gate->stageOrder && $other->isDecided()) {
+                throw new ValidationException(
+                    'Nachgelagerte Phasen wurden bereits entschieden. Es kann nur die zuletzt geschlossene Phase wiedereröffnet werden.',
+                    ['gate_id' => 'Nachgelagerte Phasen bereits entschieden']
+                );
+            }
+        }
+
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
         $inTx = $this->pdo->inTransaction();
         if (!$inTx) {
@@ -2369,6 +2408,23 @@ class AppProcurementService
                     $this->gateRepository->updateStatus($g->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
                     $newlyActivatedGateIds[] = $g->id;
                     $changed = true;
+                }
+            }
+
+            // F-055: Nach Wiedereröffnung Gates, deren Vorbedingungen nicht mehr erfüllt sind, wieder sperren
+            foreach ($gates as $g) {
+                if ($g->status === ProcurementGateStatus::PENDING && $g->dependsOnGateKeys !== []) {
+                    $allDepsSatisfied = true;
+                    foreach ($g->dependsOnGateKeys as $depKey) {
+                        if (!isset($byKey[$depKey]) || !$byKey[$depKey]->status->isSatisfied()) {
+                            $allDepsSatisfied = false;
+                            break;
+                        }
+                    }
+                    if (!$allDepsSatisfied) {
+                        $this->gateRepository->updateStatus($g->id, ProcurementGateStatus::LOCKED, $nowStr, $nowStr);
+                        $changed = true;
+                    }
                 }
             }
             if (!$changed) {

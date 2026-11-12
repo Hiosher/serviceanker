@@ -1,6 +1,6 @@
 # [F-055] Anwendungsbeschaffung: Progressives Dossier-Layout, Intake-Konsolidierung & LIFO-Phasen-Verlagerung
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Request Management, Architecture Management, Information Security Management, Continual Improvement
 * **Verwandte Features:** F-046 (Anwendungsbeschaffung Core), F-047 (Test- & QS-Dokumentation), F-048 (Workflow-Benachrichtigungen), F-049 (Neuantrag aus Vorlage), F-052 (PDF-Freigabedossier), F-053 (SLA & Prozess-Reporting)
 
@@ -111,13 +111,13 @@ Es sind **keine Schema-Änderungen an der Datenbank** erforderlich. Sämtliche e
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen PHP-Dateien.
-- [ ] Intake-Fragen und -Werte werden oben im Dossier-Kopfbereich vollständig mit Labels dargestellt.
-- [ ] Die redundante Box ganz unten ist entfernt.
-- [ ] Aktive Prüf-Gates des angemeldeten Benutzers erscheinen ganz oben als Aktions-Banner.
-- [ ] Vollständig entschiedene Phasen wandern in die Dossier-Kopfkarte; unten erscheinen nur noch offene/aktive Phasen.
-- [ ] Abgelehnte Phasen wandern ebenfalls nach oben mit roter Hervorhebung der Ablehnungsbegründung.
-- [ ] LIFO-Regel: Nur Gates der zuletzt geschlossenen Phase bieten eine Wiedereröffnung an. Ältere Phasen können nicht wiedereröffnet werden (Validierungsfehler im Service).
-- [ ] Bei Wiedereröffnung eines Gates wandert die Phase sofort zurück nach unten in den aktiven Arbeitsbereich.
-- [ ] Unit-Tests unter `tests/Unit/AppProcurementProgressiveDossierTest.php` verifizieren die LIFO-Logik und Phasen-Gruppierung.
-- [ ] `php bin/verify_docs.php` meldet Erfolg (Exit-Code 0).
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen PHP-Dateien.
+- [x] Intake-Fragen und -Werte werden oben im Dossier-Kopfbereich vollständig mit Labels dargestellt.
+- [x] Die redundante Box ganz unten ist entfernt.
+- [x] Aktive Prüf-Gates des angemeldeten Benutzers erscheinen ganz oben als Aktions-Banner.
+- [x] Vollständig entschiedene Phasen wandern in die Dossier-Kopfkarte; unten erscheinen nur noch offene/aktive Phasen.
+- [x] Abgelehnte Phasen wandern ebenfalls nach oben mit roter Hervorhebung der Ablehnungsbegründung.
+- [x] LIFO-Regel: Nur Gates der zuletzt geschlossenen Phase bieten eine Wiedereröffnung an. Ältere Phasen können nicht wiedereröffnet werden (Validierungsfehler im Service).
+- [x] Bei Wiedereröffnung eines Gates wandert die Phase sofort zurück nach unten in den aktiven Arbeitsbereich.
+- [x] Unit-Tests unter `tests/Unit/AppProcurementProgressiveDossierTest.php` verifizieren die LIFO-Logik und Phasen-Gruppierung.
+- [x] `php bin/verify_docs.php` meldet Erfolg (Exit-Code 0).

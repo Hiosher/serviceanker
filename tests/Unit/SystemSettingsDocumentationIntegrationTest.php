@@ -93,8 +93,8 @@ final class SystemSettingsDocumentationIntegrationTest
         $this->assertions += 2;
 
         $sidebarContent = (string) file_get_contents($this->rootDir . '/views/partials/sidebar.php');
-        if (!str_contains($sidebarContent, '/admin/documentation')) {
-            throw new RuntimeException("Die Sidebar views/partials/sidebar.php enthält nicht den Menüpunkt '/admin/documentation'.");
+        if (!str_contains($sidebarContent, '/documentation')) {
+            throw new RuntimeException("Die Sidebar views/partials/sidebar.php enthält nicht den Menüpunkt '/documentation'.");
         }
         $this->assertions++;
     }

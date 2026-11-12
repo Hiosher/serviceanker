@@ -833,12 +833,17 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
     2. *Zustimmung Fachverantwortung (`gate_acceptance_business_owner`):* Zugewiesen an die ausgewählte IRM-Stelle oder Fachrolle.
     3. *Zustimmung Technische Betreuung (`gate_acceptance_technical_owner`):* Zugewiesen an die ausgewählte IT-Betriebsstelle oder Rolle.
     Erst nach erfolgreicher Triage und Zustimmung beider Verantwortlicher entsperrt das DAG-System die Fachprüfungen (Phase 1) des gewählten Blueprints.
-* **Dashboard-Filter „Meine offenen Prüfungen“ & „Mein Prüf-Fokus“-Cockpit (`/app-procurement`, `/app-procurement/{id}`):**
+* **Dashboard-Filter „Meine offenen Prüfungen“ & Prioritäres „Mein Prüf-Fokus“-Cockpit (`/app-procurement`, `/app-procurement/{id}`):**
   * Auf dem Dashboard filtert der Tab *„⚡ Meine offenen Prüfungen (X)“* mit Zähler-Badge alle Verfahren, bei denen der angemeldete Prüfer (über Rolle, IRM-Stelle, Benutzerzuweisung oder Service-Center) eine ausstehende Prüfung bearbeiten muss.
-  * In der Aktenansicht hebt das **„Mein Prüf-Fokus“-Cockpit** direkt unter der Kopfzeile die aktiven Fachbereichs-Gates des Prüfers hervor und ermöglicht den direkten Absprung zur Bewertung.
-* **Visuelle Chevron-Prozessleiste & Einklappbare Phasen (`/app-procurement/{id}`):**
+  * In der Aktenansicht hebt das **„Mein Prüf-Fokus“-Cockpit (F-055)** prioritär ganz oben (noch vor der Dossier-Kopfkarte) alle anstehenden Prüfaufgaben des angemeldeten Benutzers hervor und bietet einen direkten Sprungmarker zur Bearbeitung.
+* **Progressives Dossier-Layout, Intake-Konsolidierung & Phasen-Verlagerung (F-055):**
+  * **Intake-Konsolidierung:** Sämtliche vom Antragsteller erfassten Stammdaten und dynamischen Fachfragen (`intakeData`) sind direkt im oberen Dossier-Kopfbereich als aufklappbarer Bereich eingebunden. Die zuvor redundante Box am Seitenende entfällt.
+  * **Progressive Phasen-Verlagerung:** Sobald eine Prüfphase vollständig entschieden ist (freigegeben, mit Auflagen freigegeben oder abgelehnt), verlässt sie den unteren Arbeitsbereich und wandert in die Dossier-Kopfkarte. Dort bildet sie ein chronologisches Freigabeprotokoll mit primärem Fokus auf den erfassten fachlichen Informationen, Prüffeldwerten und Auflagen sowie dezentem Prüfer-Vermerk.
+  * **Fokussierter Arbeitsbereich:** Im unteren Seitenbereich verbleiben ausschließlich die noch aktiven, wartenden oder wiedereröffneten Phasen mit ihren interaktiven Prüf- und Abstimmungsformularen.
+  * **Konsolidierter Kommunikationsbereich:** Klärungsschleifen (mit Netto-SLA-Pausierung) und allgemeine Verfahrenskommunikation (Kommentare/Stellungnahmen) sind am Seitenende in einem zusammenhängenden Kommunikationsbereich vereint.
+* **Visuelle Chevron-Prozessleiste & Pipeline-Fortschritt (`/app-procurement/{id}`):**
   * Die 5-stufige **Chevron-Pipeline** (*1. Entwurf &rarr; 2. Triage & Rollen &rarr; 3. Fachprüfung &rarr; 4. Freigabe &rarr; 5. Go-Live*) zeigt dem Antragsteller sofort den Gesamtfortschritt.
-  * Phasen (Stages) sind als einklappbare Akkordeons ausgeführt (bereits erledigte Phasen können minimiert werden, aktive Phasen stehen im Fokus).
+  * Sobald alle Phasen abgeschlossen sind, wird eine Abschluss-Karte eingeblendet und das 1-Klick Go-Live Transition Cockpit entsperrt.
 * **Herstellerunterlagen & Optionale KI-Vorbefüllung (`AiTask::PROCUREMENT_DOC_ANALYSIS`):**
   * Antragsteller und Fachprüfer können Herstellerdokumente kategorisiert hochladen (**Produktdatenblatt**, **Angebot**, **TOMs – Technische & Organisatorische Maßnahmen**, **AVV**, **ISO-27001-/BSI-C5-Zertifikate**).
   * Per Klick auf **„KI-Analyse aus Herstellerunterlagen“** extrahiert ServiceAnker lokal den Dokumententext und schlägt passende Feldwerte sowohl für den **Erstantrag** als auch für die **spezifischen Prüf-Checklisten der Fachbereiche** (z. B. ISB-Prüfung der TOMs auf Verschlüsselung, MFA und Zertifizierungen oder DSB-Prüfung des AVV auf Serverstandort und Subunternehmer) vor – inklusive **Quellenbeleg (Zitat & Fundstelle)**, Konfidenz-Badge und editierbarem **Auflagen-Entwurf**.
@@ -856,8 +861,8 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
 * **Klärungsschleifen & Netto-SLA-Stoppuhr (`/clarify`, `/clarifications/{clarId}/answer`):**
   * Fachprüfer können strukturiert Rückfragen an den Antragsteller richten. Das Gate wechselt in `clarification_requested` und die Netto-SLA-Bearbeitungszeit wird automatisch angehalten.
   * Sobald der Antragsteller über das Formular in der Akte antwortet, läuft die SLA-Stoppuhr weiter und die Pausendauer wird transparent dokumentiert.
-* **Gate-Wiedereröffnung & Ad-hoc Gates (`/reopen`, `/adhoc-gate`):**
-  * **Wiedereröffnung:** Werden nachträglich neue Sicherheitslücken (CVEs) oder geänderte Vertragsbedingungen bekannt, können autorisierte Bearbeiter (`procurement.gate.reopen`) ein bereits freigegebenes Gate begründet zurücksetzen.
+* **Gate-Wiedereröffnung (LIFO-Regel F-055) & Ad-hoc Gates (`/reopen`, `/adhoc-gate`):**
+  * **Wiedereröffnung mit LIFO-Garantie:** Werden nachträglich neue Sicherheitslücken (CVEs) oder geänderte Vertragsbedingungen bekannt, können autorisierte Bearbeiter (`procurement.gate.reopen`) ein Gate begründet zurücksetzen. Gemäß der **LIFO-Regel (Last-In-First-Out)** kann stets nur die **zuletzt geschlossene Phase** wiedereröffnet werden, um Prozessinkonsistenzen mit nachgelagerten Freigaben zu verhindern. Bei Wiedereröffnung wandert die Phase sofort automatisch aus dem oberen Dossierbereich zurück nach unten in den aktiven Arbeitsbereich; nachgelagerte Gates werden automatisch wieder gesperrt (`LOCKED`).
   * **Ad-hoc Gates:** Über den Button *„+ Ad-hoc Gate einfügen“* (`procurement.gate.adhoc`) können zusätzliche Prüfinstanzen (z. B. Betriebsrat, Exportkontrolle) dynamisch zur Laufzeit in das Verfahren eingebunden werden.
 * **Test- & Qualitätssicherungs-Phase (F-047):**
   * **3 parallele Test-Gates:** Nach Abschluss der vorgelagerten Fachprüfungen (Architektur, ISB, DSB) starten 3 parallele Gates:

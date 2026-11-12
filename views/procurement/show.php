@@ -118,6 +118,56 @@ foreach ($gates as $gate) {
     }
 }
 
+// F-055: Aufteilung in abgeschlossene (nach oben verlagerte) und noch aktive/offene Arbeitsphasen
+$completedStages = [];
+$activeOrPendingStages = [];
+$closedStageOrders = [];
+
+foreach ($gatesByStage as $stageKey => $stageGates) {
+    $parts = explode('|', $stageKey, 2);
+    $sOrder = (int) ($parts[0] ?? 0);
+    $sTitle = $parts[1] ?? $stageKey;
+
+    $totalGates = count($stageGates);
+    $satisfiedCount = 0;
+    $hasActive = false;
+    $hasRejected = false;
+    $allDecided = true;
+
+    foreach ($stageGates as $sg) {
+        if ($sg->status->isSatisfied()) {
+            $satisfiedCount++;
+        }
+        if ($sg->isActionable()) {
+            $hasActive = true;
+        }
+        if ($sg->status === \App\Enums\ProcurementGateStatus::REJECTED) {
+            $hasRejected = true;
+        }
+        if (!$sg->isDecided()) {
+            $allDecided = false;
+        }
+    }
+
+    $isCompleted = ($totalGates > 0 && ($allDecided || $hasRejected));
+
+    if ($isCompleted) {
+        $completedStages[$stageKey] = [
+            'order'          => $sOrder,
+            'title'          => $sTitle,
+            'gates'          => $stageGates,
+            'satisfiedCount' => $satisfiedCount,
+            'totalCount'     => $totalGates,
+            'hasRejected'    => $hasRejected,
+        ];
+        $closedStageOrders[] = $sOrder;
+    } else {
+        $activeOrPendingStages[$stageKey] = $stageGates;
+    }
+}
+
+$maxClosedStageOrder = $closedStageOrders !== [] ? max($closedStageOrders) : null;
+
 $votesByGate = [];
 foreach ($votes ?? [] as $v) {
     $votesByGate[$v->gateInstanceId][] = $v;
@@ -288,6 +338,43 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 <?php endif; ?>
 
+<!-- ⚡ Fachprüfer-Cockpit (Mein Prüf-Fokus) – F-055: Prioritär ganz oben platziert -->
+<?php if ($myActiveGates !== []): ?>
+    <div class="card mb-4" style="border:2px solid var(--primary,#2563eb);background:#eff6ff;box-shadow:0 4px 12px rgba(37,99,235,0.08);">
+        <div class="card-header flex-between" style="background:#dbeafe;border-bottom:1px solid #bfdbfe;">
+            <div>
+                <h2 class="h5 mb-0 font-weight-bold" style="color:#1e40af;"><?= count($myActiveGates) === 1 ? ' Aufgabe' : (count($myActiveGates) . ' Aufgaben') ?> zur Bearbeitung</h2>
+            </div>
+        </div>
+        <div class="card-body">
+            <?php foreach ($myActiveGates as $mGate): ?>
+                <div class="p-3 mb-2" style="background:#fff;border:1px solid #bfdbfe;border-radius:6px;">
+                    <div class="flex-between align-items-center">
+                        <div>
+                            <h3 class="h6 mb-1 font-weight-bold" style="color:#1e3a8a;">
+                                <?= e($mGate->gateTitle) ?>
+                            </h3>
+                            <div class="small text-muted">
+                                <?php if ($mGate->slaTargetMinutes): ?>
+                                    &middot; SLA-Ziel: <?= e((string) $mGate->slaTargetMinutes) ?> Min.
+                                <?php endif; ?>
+                                <?php if ($mGate->requiredApprovalsCount > 1): ?>
+                                    &middot; Quorum: <?= e((string) $mGate->approvalsReceivedCount) ?>/<?= e((string) $mGate->requiredApprovalsCount) ?> Stimmen
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div>
+                            <a href="#gate-card-<?= e((string) $mGate->id) ?>" class="btn btn-primary btn-sm">
+                                Zur Prüfung &darr;
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+<?php endif; ?>
+
 <!-- Dossier-Kopfbereich -->
 <div class="card mb-4">
     <div class="card-header flex-between">
@@ -381,6 +468,210 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             Rollout-Change Ticket #<?= e((string) $procurement->linkedChangeTicketId) ?>
                         </a>
                     <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <!-- F-055: Antrags- & Fachfragen des Antragstellers (Intake-Stammdaten) -->
+        <details class="mt-4" open style="background:var(--color-bg-secondary,#f8fafc);border:1px solid var(--border-color,#e2e8f0);border-radius:6px;padding:0.75rem 1rem;">
+            <summary class="font-weight-bold d-flex align-items-center justify-content-between" style="cursor:pointer;list-style:none;user-select:none;color:var(--text-color,#1e293b);">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted" style="font-size:0.85rem;">▼</span>
+                    <span>📋 Antragsangaben &amp; Fachfragen des Antragstellers</span>
+                </div>
+                <span class="badge badge-secondary font-weight-normal"><?= count($procurement->intakeData) ?> Felder erfasst</span>
+            </summary>
+            <div class="mt-3 pt-2" style="border-top:1px solid var(--border-color,#e2e8f0);">
+                <?php if ($procurement->intakeData === []): ?>
+                    <p class="text-muted small mb-0">Keine zusätzlichen Fachfragen im Intake erfasst.</p>
+                <?php else: ?>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:0.75rem;">
+                        <?php foreach ($procurement->intakeData as $k => $v): ?>
+                            <div class="p-2 rounded" style="background:#fff;border:1px solid var(--border-color,#e2e8f0);">
+                                <div class="small text-muted font-weight-bold mb-1"><?= e($intakeLabels[$k] ?? (string) $k) ?></div>
+                                <div style="font-size:0.9rem;">
+                                    <?php
+                                    if (is_scalar($v)) {
+                                        $vStr = (string) $v;
+                                        if (isset($intakeOptionsMap[$k][$vStr])) {
+                                            echo e($intakeOptionsMap[$k][$vStr]) . ' <span class="text-muted small">(' . e($vStr) . ')</span>';
+                                        } elseif ($vStr === 'yes') {
+                                            echo '<span class="badge badge-success">✓ Ja</span>';
+                                        } elseif ($vStr === 'no') {
+                                            echo '<span class="badge badge-secondary">Nein</span>';
+                                        } else {
+                                            echo nl2br(e($vStr));
+                                        }
+                                    } else {
+                                        echo e((string) json_encode($v, JSON_UNESCAPED_UNICODE));
+                                    }
+                                    ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </details>
+
+        <!-- F-055: Abgeschlossene Prüfphasen (Progressiver Dossier-Verlauf) -->
+        <?php if ($completedStages !== []): ?>
+            <div class="mt-4 pt-3" style="border-top:2px solid var(--border-color,#e2e8f0);">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h3 class="h5 mb-0 d-flex align-items-center gap-2" style="color:var(--text-color,#0f172a);">
+                        <span>📜 Abgeschlossene Phasen &amp; Freigabeprotokoll</span>
+                    </h3>
+                    <span class="badge badge-success font-weight-normal"><?= count($completedStages) ?> <?= count($completedStages) === 1 ? 'Phase abgeschlossen' : 'Phasen abgeschlossen' ?></span>
+                </div>
+
+                <div class="d-flex flex-column gap-3">
+                    <?php foreach ($completedStages as $sKey => $sData): ?>
+                        <?php
+                        $isLatestClosed = ($sData['order'] === $maxClosedStageOrder);
+                        $stageBorder = $sData['hasRejected'] 
+                            ? 'border-left:4px solid var(--danger,#ef4444);background:#fff5f5;' 
+                            : 'border-left:4px solid var(--success,#10b981);background:#f8fafc;';
+                        $badgeClass = $sData['hasRejected'] ? 'badge-danger' : 'badge-success';
+                        $badgeText = $sData['hasRejected'] 
+                            ? '✕ Abgelehnt (' . $sData['satisfiedCount'] . '/' . $sData['totalCount'] . ')' 
+                            : '✓ Abgeschlossen (' . $sData['satisfiedCount'] . '/' . $sData['totalCount'] . ')';
+                        ?>
+                        <details class="p-3 rounded mb-3" style="border:1px solid var(--border-color,#cbd5e1);<?= $stageBorder ?>">
+                            <summary class="d-flex align-items-center justify-content-between" style="cursor:pointer;list-style:none;user-select:none;">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="text-muted" style="font-size:0.85rem;">▼</span>
+                                    <strong style="font-size:1rem;color:var(--text-color,#1e293b);"><?= e($sData['title']) ?></strong>
+                                </div>
+                                <span class="badge <?= e($badgeClass) ?>"><?= e($badgeText) ?></span>
+                            </summary>
+
+                            <div class="mt-3 pt-2" style="border-top:1px solid rgba(0,0,0,0.06);">
+                                <?php foreach ($sData['gates'] as $gate): ?>
+                                    <div class="mb-3 p-3 rounded" style="background:#fff;border:1px solid var(--border-color,#e2e8f0);box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+                                        <div class="d-flex align-items-start justify-content-between mb-2">
+                                            <div>
+                                                <h4 class="h6 mb-1 font-weight-bold" style="color:var(--text-color,#0f172a);">
+                                                    <?= e($gate->gateTitle) ?>
+                                                </h4>
+                                                <div class="small text-muted">
+                                                    Zuständigkeit: <?= e($resolveAssigneeLabel($gate)) ?>
+                                                    <?php if ($gate->decidedAt !== null): ?>
+                                                        &middot; Entschieden am <?= e($gate->decidedAt->format('d.m.Y H:i')) ?> Uhr von <strong><?= e($gate->decidedByName ?? ('User #' . $gate->decidedByUserId)) ?></strong>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                            <span class="badge <?= e($gate->status->badgeClass()) ?>"><?= e($gate->status->label()) ?></span>
+                                        </div>
+
+                                        <?php if ($gate->status === \App\Enums\ProcurementGateStatus::REJECTED): ?>
+                                            <div class="p-2 mb-2 rounded" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">
+                                                <div class="small font-weight-bold">🛑 Ablehnungsentscheidung &amp; Begründung:</div>
+                                                <div class="small mt-1" style="white-space:pre-wrap;"><?= e($gate->decisionComment ?? 'Keine Begründung angegeben') ?></div>
+                                            </div>
+                                        <?php elseif ($gate->decisionComment): ?>
+                                            <div class="small text-muted mb-2 font-italic">
+                                                Kommentar: „<?= e($gate->decisionComment) ?>“
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <?php if ($gate->conditionsText): ?>
+                                            <div class="p-2 mb-2 rounded small" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;">
+                                                <strong>⚠️ Erteilte Auflagen:</strong> <?= nl2br(e($gate->conditionsText)) ?>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <!-- Erfasste Formularinhalte / Fachdaten -->
+                                        <?php if ($gate->formData !== []): ?>
+                                            <div class="p-2 rounded mt-2" style="background:var(--color-bg-secondary,#f8fafc);border:1px solid var(--border-color,#f1f5f9);">
+                                                <div class="small text-muted font-weight-bold mb-1">Erfasste Prüfinformationen:</div>
+                                                <?php foreach ($gate->formSchema as $field): ?>
+                                                    <?php
+                                                    $fKey    = (string) ($field['key'] ?? '');
+                                                    $fLabel  = (string) ($field['label'] ?? $fKey);
+                                                    $rawAns  = $gate->formData[$fKey] ?? null;
+                                                    $ansText = '–';
+                                                    if ($rawAns !== null && $rawAns !== '') {
+                                                        if (is_scalar($rawAns)) {
+                                                            $strAns = (string) $rawAns;
+                                                            $ansText = $strAns;
+                                                            if (isset($field['options']) && is_array($field['options'])) {
+                                                                foreach ($field['options'] as $optKey => $optVal) {
+                                                                    if (is_array($optVal)) {
+                                                                        $oK = (string) ($optVal['value'] ?? $optKey);
+                                                                        $oL = (string) ($optVal['label'] ?? $oK);
+                                                                    } elseif (is_string($optKey) && !is_numeric($optKey)) {
+                                                                        $oK = (string) $optKey;
+                                                                        $oL = (string) $optVal;
+                                                                    } else {
+                                                                        $oK = (string) $optVal;
+                                                                        $oL = (string) $optVal;
+                                                                    }
+                                                                    if ($oK === $strAns) {
+                                                                        $ansText = $oL;
+                                                                        break;
+                                                                    }
+                                                                }
+                                                            } elseif ($strAns === 'yes') {
+                                                                $ansText = 'Ja';
+                                                            } elseif ($strAns === 'no') {
+                                                                $ansText = 'Nein';
+                                                            }
+                                                        } else {
+                                                            $ansText = json_encode($rawAns, JSON_UNESCAPED_UNICODE);
+                                                        }
+                                                    }
+                                                    ?>
+                                                    <div class="small mb-1">
+                                                        <span class="text-muted"><?= e($fLabel) ?>:</span> <strong><?= e($ansText) ?></strong>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <!-- Test-Matrix bei Test-Gates einbinden falls vorhanden -->
+                                        <?php 
+                                        $hasTestCasesForGate = !empty($testCasesByGate[$gate->id]);
+                                        $isGateTest = (isset($testService) && $testService->isTestGate($gate->gateKey, $gate->id)) || $hasTestCasesForGate;
+                                        ?>
+                                        <?php if ($isGateTest && $hasTestCasesForGate): ?>
+                                            <details class="mt-2" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:4px;padding:0.4rem 0.6rem;">
+                                                <summary class="small font-weight-bold" style="color:#166534;cursor:pointer;">
+                                                    🧪 Dokumentierte Testfälle ansehen (<?= count($testCasesByGate[$gate->id]) ?> Testfälle)
+                                                </summary>
+                                                <div class="mt-2">
+                                                    <?php 
+                                                    $testCases = $testCasesByGate[$gate->id];
+                                                    $canDecideThisGate = false;
+                                                    $canReassignThisGate = false;
+                                                    require __DIR__ . '/_test_matrix.php'; 
+                                                    ?>
+                                                </div>
+                                            </details>
+                                        <?php endif; ?>
+
+                                        <!-- F-055: LIFO-Wiedereröffnung NUR für die zuletzt geschlossene Phase -->
+                                        <?php if ($gate->isDecided() && !empty($canReopen) && !$procurement->status->isTerminal() && $isLatestClosed): ?>
+                                            <details class="mt-2" style="background:#fff1f2;border:1px solid #fecdd3;border-radius:4px;padding:0.4rem 0.6rem;">
+                                                <summary class="small font-weight-bold" style="color:#9f1239;cursor:pointer;">
+                                                    ↺ Aufgabe wiedereröffnen (zuletzt geschlossene Phase)
+                                                </summary>
+                                                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/reopen" class="mt-2">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <div class="form-group mb-2">
+                                                        <label class="small font-weight-bold">Begründung der Wiedereröffnung *</label>
+                                                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="z. B. Sicherheitsanforderungen haben sich geändert..." required>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Möchten Sie dieses Prüf-Gate wirklich wiedereröffnen? Die Phase wandert zurück in die aktive Bearbeitung.');">
+                                                        Wiedereröffnung verbindlich durchführen
+                                                    </button>
+                                                </form>
+                                            </details>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </details>
+                    <?php endforeach; ?>
                 </div>
             </div>
         <?php endif; ?>
@@ -480,45 +771,18 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 </div>
 
-<!-- ⚡ Fachprüfer-Cockpit (Mein Prüf-Fokus) -->
-<?php if ($myActiveGates !== []): ?>
-    <div class="card mb-4" style="border:2px solid var(--primary,#2563eb);background:#eff6ff;box-shadow:0 4px 12px rgba(37,99,235,0.08);">
-        <div class="card-header flex-between" style="background:#dbeafe;border-bottom:1px solid #bfdbfe;">
-            <div>
-                <h2 class="h5 mb-0 font-weight-bold" style="color:#1e40af;"><?= count($myActiveGates) === 1 ? ' Aufgabe' : (count($myActiveGates) . ' Aufgaben') ?></h2>
-            </div>
-        </div>
-        <div class="card-body">
-            <?php foreach ($myActiveGates as $mGate): ?>
-                <div class="p-3 mb-2" style="background:#fff;border:1px solid #bfdbfe;border-radius:6px;">
-                    <div class="flex-between align-items-center">
-                        <div>
-                            <h3 class="h6 mb-1 font-weight-bold" style="color:#1e3a8a;">
-                                <?= e($mGate->gateTitle) ?>
-                            </h3>
-                            <div class="small text-muted">
-                                <?php if ($mGate->slaTargetMinutes): ?>
-                                    &middot; SLA-Ziel: <?= e((string) $mGate->slaTargetMinutes) ?> Min.
-                                <?php endif; ?>
-                                <?php if ($mGate->requiredApprovalsCount > 1): ?>
-                                    &middot; Quorum: <?= e((string) $mGate->approvalsReceivedCount) ?>/<?= e((string) $mGate->requiredApprovalsCount) ?> Stimmen
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                        <div>
-                            <a href="#gate-card-<?= e((string) $mGate->id) ?>" class="btn btn-primary btn-sm">
-                                Zur Prüfung &darr;
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            <?php endforeach; ?>
+<!-- Aktive & noch offene Prüfphasen (Stages) -->
+<?php if ($activeOrPendingStages === [] && !$procurement->status->isTerminal()): ?>
+    <div class="card mb-4" style="background:#f0fdf4;border:1px solid #86efac;">
+        <div class="card-body text-center py-4">
+            <span style="font-size:2rem;">🎉</span>
+            <h3 class="h5 mt-2 mb-1" style="color:#166534;">Alle Fachprüfphasen abgeschlossen!</h3>
+            <p class="small text-muted mb-0">Sämtliche Prüfphasen wurden erfolgreich durchlaufen und im Freigabeprotokoll oben dokumentiert.</p>
         </div>
     </div>
 <?php endif; ?>
 
-<!-- Phasen (Stages) & Fachbereichs-Prüf-Gates -->
-<?php foreach ($gatesByStage as $stageKey => $stageGates): ?>
+<?php foreach ($activeOrPendingStages as $stageKey => $stageGates): ?>
     <?php
     $parts = explode('|', $stageKey, 2);
     $stageTitle = $parts[1] ?? $stageKey;
@@ -1054,120 +1318,84 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 <?php endif; ?>
 
-<!-- Dokumentierte Rückfragen & Netto-SLA-Klärungsschleifen -->
-<?php if (($clarifications ?? []) !== []): ?>
-    <div class="card mb-4" style="border:1px solid #38bdf8;">
-        <div class="card-header" style="background:#f0f9ff;">
-            <h3 class="h5 mb-0" style="color:#0369a1;">💬 Dokumentierte Rückfragen</h3>
-        </div>
-        <div class="card-body">
-            <?php foreach ($clarifications as $clar): ?>
-                <div class="p-3 mb-3" style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;">
-                    <div class="flex-between mb-1">
-                        <strong><?= e($clar->gateTitle ?? ('Gate #' . $clar->gateInstanceId)) ?> &middot; Rückfrage von <?= e($clar->requestedByName ?? ('User #' . $clar->requestedByUserId)) ?></strong>
-                        <span class="small text-muted"><?= e($clar->createdAt->format('d.m.Y H:i')) ?> UTC</span>
-                    </div>
-                    <div class="mb-2 p-2" style="background:#f8fafc;border-left:3px solid #0284c7;">
-                        <?= nl2br(e($clar->question)) ?>
-                    </div>
-                    <?php if ($clar->isAnswered()): ?>
-                        <div class="mt-2 text-success small">
-                            <strong>✓ Beantwortet von <?= e($clar->answeredByName ?? ('User #' . $clar->answeredByUserId)) ?> am <?= e($clar->answeredAt?->format('d.m.Y H:i') ?? '') ?> UTC:</strong>
-                            <div class="mt-1 p-2" style="background:#ecfdf5;border-left:3px solid #10b981;color:#065f46;">
-                                <?= nl2br(e($clar->answer)) ?>
-                            </div>
-                        </div>
-                    <?php else: ?>
-                        <div class="mt-2 p-2" style="background:#fffbeb;border-left:3px solid #f59e0b;">
-                            <span class="badge badge-warning mb-2">⏳ Rückfrage noch offen &ndash; Netto-SLA pausiert</span>
-                            <?php if ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin'): ?>
-                                <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/clarifications/<?= e((string) $clar->id) ?>/answer" class="mt-2">
-                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                    <div class="form-group mb-2">
-                                        <label class="small font-weight-bold">Ihre Antwort an den Prüfer:</label>
-                                        <textarea name="answer" class="form-control form-control-sm" rows="2" placeholder="Ergänzende Angaben / Klärung zur Rückfrage..." required></textarea>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary btn-sm">
-                                        Rückfrage beantworten &amp; Netto-SLA fortsetzen
-                                    </button>
-                                </form>
-                            <?php else: ?>
-                                <div class="small text-muted">Wartet auf Beantwortung durch den Antragsteller (<?= e($procurement->requesterName ?? '–') ?>).</div>
-                            <?php endif; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            <?php endforeach; ?>
-        </div>
+<!-- F-055: Konsolidierter Kommunikationsbereich (Rückfragen, Netto-SLA & Verfahrenskommunikation) -->
+<div class="card mb-4" style="margin-bottom:2rem;">
+    <div class="card-header flex-between">
+        <h3 class="h5 mb-0 d-flex align-items-center gap-2">
+            <span>💬 Verfahrenskommunikation &amp; Rückfragen</span>
+        </h3>
+        <span class="badge badge-secondary font-weight-normal"><?= count($clarifications ?? []) + count($comments) ?> Einträge</span>
     </div>
-<?php endif; ?>
-
-<!-- Fachfragebogen (Intake-Daten) & Rückfragen/Kommentare -->
-<div class="grid-two-col mb-5" style="align-items:start;margin-bottom:2rem;">
-    <details class="card mb-4" style="border:1px solid var(--border-color,#cbd5e1);margin-bottom:1.5rem;">
-        <summary class="card-header flex-between" style="cursor:pointer;list-style:none;user-select:none;">
-            <h3 class="h5 mb-0 d-flex align-items-center gap-2">
-                <span class="text-muted" style="font-size:0.85rem;">▼</span>
-                Stammdaten und Fachfragen
-            </h3>
-            <span class="badge badge-secondary font-weight-normal"><?= count($procurement->intakeData) ?> Felder</span>
-        </summary>
-        <div class="card-body">
-            <?php if ($procurement->intakeData === []): ?>
-                <p class="text-muted mb-0">Keine zusätzlichen Felder erfasst.</p>
-            <?php else: ?>
-                <?php foreach ($procurement->intakeData as $k => $v): ?>
-                    <div class="mb-2 pb-2" style="border-bottom:1px solid var(--border-color,#f1f5f9);">
-                        <div class="small text-muted font-weight-bold"><?= e($intakeLabels[$k] ?? (string) $k) ?></div>
-                        <div>
-                            <?php
-                            if (is_scalar($v)) {
-                                $vStr = (string) $v;
-                                if (isset($intakeOptionsMap[$k][$vStr])) {
-                                    echo e($intakeOptionsMap[$k][$vStr]) . ' <span class="text-muted small">(' . e($vStr) . ')</span>';
-                                } else {
-                                    echo nl2br(e($vStr));
-                                }
-                            } else {
-                                echo e((string) json_encode($v, JSON_UNESCAPED_UNICODE));
-                            }
-                            ?>
+    <div class="card-body">
+        <?php if (($clarifications ?? []) !== []): ?>
+            <div class="mb-4">
+                <h4 class="h6 font-weight-bold mb-2" style="color:#0369a1;">📋 Dokumentierte Klärungsschleifen (Netto-SLA):</h4>
+                <?php foreach ($clarifications as $clar): ?>
+                    <div class="p-3 mb-3" style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;">
+                        <div class="flex-between mb-1">
+                            <strong><?= e($clar->gateTitle ?? ('Gate #' . $clar->gateInstanceId)) ?> &middot; Rückfrage von <?= e($clar->requestedByName ?? ('User #' . $clar->requestedByUserId)) ?></strong>
+                            <span class="small text-muted"><?= e($clar->createdAt->format('d.m.Y H:i')) ?> UTC</span>
                         </div>
+                        <div class="mb-2 p-2" style="background:#f8fafc;border-left:3px solid #0284c7;">
+                            <?= nl2br(e($clar->question)) ?>
+                        </div>
+                        <?php if ($clar->isAnswered()): ?>
+                            <div class="mt-2 text-success small">
+                                <strong>✓ Beantwortet von <?= e($clar->answeredByName ?? ('User #' . $clar->answeredByUserId)) ?> am <?= e($clar->answeredAt?->format('d.m.Y H:i') ?? '') ?> UTC:</strong>
+                                <div class="mt-1 p-2" style="background:#ecfdf5;border-left:3px solid #10b981;color:#065f46;">
+                                    <?= nl2br(e($clar->answer)) ?>
+                                </div>
+                            </div>
+                        <?php else: ?>
+                            <div class="mt-2 p-2" style="background:#fffbeb;border-left:3px solid #f59e0b;">
+                                <span class="badge badge-warning mb-2">⏳ Rückfrage noch offen &ndash; Netto-SLA pausiert</span>
+                                <?php if ($procurement->requesterUserId === ($currentUserId ?? 0) || ($roleSlug ?? '') === 'admin'): ?>
+                                    <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/clarifications/<?= e((string) $clar->id) ?>/answer" class="mt-2">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <div class="form-group mb-2">
+                                            <label class="small font-weight-bold">Ihre Antwort an den Prüfer:</label>
+                                            <textarea name="answer" class="form-control form-control-sm" rows="2" placeholder="Ergänzende Angaben / Klärung zur Rückfrage..." required></textarea>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary btn-sm">
+                                            Rückfrage beantworten &amp; Netto-SLA fortsetzen
+                                        </button>
+                                    </form>
+                                <?php else: ?>
+                                    <div class="small text-muted">Wartet auf Beantwortung durch den Antragsteller (<?= e($procurement->requesterName ?? '–') ?>).</div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
-    </details>
+            </div>
+        <?php endif; ?>
 
-    <div class="card mb-4" style="margin-bottom:1.5rem;">
-        <div class="card-header">
-            <h3 class="h5 mb-0">Rückfragen, Stellungnahmen &amp; Verfahrenskommunikation</h3>
-        </div>
-        <div class="card-body">
-            <?php if ($comments !== []): ?>
-                <div class="mb-3">
-                    <?php foreach ($comments as $c): ?>
-                        <div class="mb-2 p-2" style="background:var(--bg-subtle,#f8fafc);border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
-                            <div class="flex-between small text-muted mb-1">
-                                <strong><?= e($c->authorName ?? ('User #' . $c->userId)) ?></strong>
-                                <span><?= e($c->createdAt->format('d.m.Y H:i')) ?></span>
-                            </div>
-                            <div class="small"><?= nl2br(e($c->body)) ?></div>
+        <h4 class="h6 font-weight-bold mb-2">Stellungnahmen &amp; Verfahrenskommunikation:</h4>
+        <?php if ($comments !== []): ?>
+            <div class="mb-3">
+                <?php foreach ($comments as $c): ?>
+                    <div class="mb-2 p-2" style="background:var(--bg-subtle,#f8fafc);border-radius:6px;border:1px solid var(--border-color,#e2e8f0);">
+                        <div class="flex-between small text-muted mb-1">
+                            <strong><?= e($c->authorName ?? ('User #' . $c->userId)) ?></strong>
+                            <span><?= e($c->createdAt->format('d.m.Y H:i')) ?></span>
                         </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
+                        <div class="small"><?= nl2br(e($c->body)) ?></div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <p class="text-muted small mb-3">Noch keine Kommentare oder Stellungnahmen erfasst.</p>
+        <?php endif; ?>
 
-            <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/comments">
-                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                <div class="form-group mb-2">
-                    <textarea name="body" class="form-control form-control-sm" rows="2" required placeholder="Rückfrage an Antragsteller oder fachlichen Prüfhinweis verfassen..."></textarea>
-                </div>
-                <div class="d-flex justify-content-end">
-                    <button type="submit" class="btn btn-secondary btn-sm">Nachricht speichern</button>
-                </div>
-            </form>
-        </div>
+        <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/comments">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+            <div class="form-group mb-2">
+                <textarea name="body" class="form-control form-control-sm" rows="2" required placeholder="Rückfrage an Antragsteller oder fachlichen Prüfhinweis verfassen..."></textarea>
+            </div>
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-secondary btn-sm">Nachricht speichern</button>
+            </div>
+        </form>
     </div>
 </div>
 

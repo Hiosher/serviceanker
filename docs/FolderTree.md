@@ -1207,6 +1207,7 @@ serviceanker/                       # Repository-Root
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php
+│       ├── AppProcurementProgressiveDossierTest.php
 │       ├── AppProcurementRestartTest.php
 │       ├── AppProcurementServiceTest.php
 │       ├── AppProcurementTestDocumentationTest.php

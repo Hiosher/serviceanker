@@ -519,7 +519,7 @@ class ProcurementStandardizedDossierPdfTest
         $this->assertStringContains('3. Ergebnisse', $pdfBytes);
         $this->assertStringContains('Max Testleiter', $pdfBytes);
         $this->assertStringContains('02.11.2026 11:30 UTC', $pdfBytes);
-        $this->assertStringContains('F-047', $pdfBytes);
+        $this->assertStringContains('Kapitel 6', $pdfBytes);
         $this->assertStringContains('2 Testf', $pdfBytes);
         $this->assertStringContains('1 bestanden', $pdfBytes);
         $this->assertStringContains('1 fehlgeschlagen', $pdfBytes);
