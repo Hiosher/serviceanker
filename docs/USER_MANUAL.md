@@ -832,12 +832,13 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * **Vollständige Datenübernahme:** Alle Stammdaten, Verantwortlichkeiten, Mengengerüste, Kosten, die individuellen Antworten des Intake-Fragebogens (`intakeData`) sowie alle allgemeinen Dateianhänge (ohne Gate-Bindung) werden atomar übernommen.
   * **Transparenter Ablehnungskontext:** Im neuen Entwurf hebt ein prominenter Hinweiskasten das ablehnende Gate und die offizielle Ablehnungsbegründung hervor, damit der Antragsteller gezielte Nachbesserungen (z. B. Hosting-Region, AVV, Sicherheitsauflagen) vornehmen kann.
   * **Vollständige Lineage:** Am abgelehnten Vorgang werden alle daraus entstandenen Nachfolge-Vorgänge mit aktuellem Status übersichtlich aufgelistet.
-* **Phase 0: Triage & Rollen-Zustimmung vor Prozessstart:**
-  * Nach verbindlicher Einreichung durchläuft jeder Antrag zunächst die Phase 0 (`stage_0_triage`):
+* **Phase 0: Triage & Rollen-Zustimmung vor Prozessstart (konfigurierbar via Blueprint, F-056):**
+  * Im Standard durchläuft ein eingereichter Antrag zunächst die Phase 0 (`stage_0_triage`), die im Blueprint frei um eigene Prüffragen, SLAs oder Bedingungen ergänzt oder für Fast-Track-Verfahren angepasst werden kann:
     1. *Service-Center Triage & Prozess-Freigabe (`gate_triage_sc`):* Das federführende Service-Center prüft Vollständigkeit und strategische Passung. Eine Ablehnung beendet das Verfahren.
-    2. *Zustimmung Fachverantwortung (`gate_acceptance_business_owner`):* Zugewiesen an die ausgewählte IRM-Stelle oder Fachrolle.
-    3. *Zustimmung Technische Betreuung (`gate_acceptance_technical_owner`):* Zugewiesen an die ausgewählte IT-Betriebsstelle oder Rolle.
-    Erst nach erfolgreicher Triage und Zustimmung beider Verantwortlicher entsperrt das DAG-System die Fachprüfungen (Phase 1) des gewählten Blueprints.
+    2. *Zustimmung Anwendungsverantwortung (`gate_acceptance_business_owner`):* Zugewiesen an die im Antrag ausgewählte IRM-Stelle, Rolle oder Person.
+    3. *Zustimmung Fachliche Administration (`gate_acceptance_functional_admin`):* Zugewiesen an die ausgewählte Stelle, Rolle oder Person für die fachliche Administration.
+    4. *Zustimmung Technische Administration (`gate_acceptance_technical_owner`):* Zugewiesen an die ausgewählte IT-Betriebsstelle, Rolle oder Person.
+    Erst nach erfolgreicher Triage und Rollen-Zustimmung entsperrt das DAG-System die nachfolgenden Fachprüfungen des gewählten Blueprints. Darüber hinaus können beliebige spätere Prüf-Gates dynamisch den Antragsrollen (`business_owner`, `functional_admin`, `technical_owner`) zugewiesen sein.
 * **Dashboard-Filter „Meine offenen Prüfungen“ & Prioritäres „Mein Prüf-Fokus“-Cockpit (`/app-procurement`, `/app-procurement/{id}`):**
   * Auf dem Dashboard filtert der Tab *„⚡ Meine offenen Prüfungen (X)“* mit Zähler-Badge alle Verfahren, bei denen der angemeldete Prüfer (über Rolle, IRM-Stelle, Benutzerzuweisung oder Service-Center) eine ausstehende Prüfung bearbeiten muss.
   * In der Aktenansicht hebt das **„Mein Prüf-Fokus“-Cockpit (F-055)** prioritär ganz oben (noch vor der Dossier-Kopfkarte) alle anstehenden Prüfaufgaben des angemeldeten Benutzers hervor und bietet einen direkten Sprungmarker zur Bearbeitung.
@@ -853,8 +854,10 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * Antragsteller und Fachprüfer können Herstellerdokumente kategorisiert hochladen (**Produktdatenblatt**, **Angebot**, **TOMs – Technische & Organisatorische Maßnahmen**, **AVV**, **ISO-27001-/BSI-C5-Zertifikate**).
   * Per Klick auf **„KI-Analyse aus Herstellerunterlagen“** extrahiert ServiceAnker lokal den Dokumententext und schlägt passende Feldwerte sowohl für den **Erstantrag** als auch für die **spezifischen Prüf-Checklisten der Fachbereiche** (z. B. ISB-Prüfung der TOMs auf Verschlüsselung, MFA und Zertifizierungen oder DSB-Prüfung des AVV auf Serverstandort und Subunternehmer) vor – inklusive **Quellenbeleg (Zitat & Fundstelle)**, Konfidenz-Badge und editierbarem **Auflagen-Entwurf**.
   * Gemäß den KI-Leitplanken erfolgt niemals eine automatische Speicherung oder Freigabe; jeder Vorschlag wird vom Bearbeiter geprüft und übernommen (*Human-in-the-Loop*).
-* **Parallele & Bedingte Fachbereichs-Gates (`/app-procurement/{id}`):**
-  * Je nach Blueprint und Antragsdaten (z. B. `processes_personal_data = true` oder `estimated_annual_cost >= 10000`) werden die zuständigen Prüf-Gates (**IT-Architektur**, **Informationssicherheit / ISB**, **Datenschutz / DSB**, **Betriebsrat**, **Einkauf**, **Management**) parallel oder mehrstufig aktiviert.
+* **Parallele, Bedingte & Automatisch Freigegebene Fachbereichs-Gates (`/app-procurement/{id}`, F-056):**
+  * Je nach Blueprint, Antragsdaten (inkl. kombinierter **UND/ODER-Regelgruppen**) sowie den **Prüfergebnissen vorgelagerter Gates** (`gate.<gate_key>.<field_key>`, z. B. Risiko-Einstufung in der Triage) werden die zuständigen Prüf-Gates (**IT-Architektur**, **Informationssicherheit / ISB**, **Datenschutz / DSB**, **Betriebsrat**, **Einkauf**, **Management**) parallel oder mehrstufig aktiviert bzw. bei Nichtzutreffen automatisch übersprungen (`SKIPPED_BY_CONDITION`).
+  * **Automatische Gate-Freigabe (`auto_approve_condition`):** Ist im Blueprint für ein Gate eine Auto-Freigabe-Regel hinterlegt (z. B. automatische Einkaufsfreigabe bei Jahreskosten unter einem Schwellenwert) und sind die Bedingungen erfüllt, gibt das System das Gate nach Abschluss der Vorgänger automatisch mit einem Systemvermerk frei.
+  * **Verpflichtende Nachweisdokumente je Gate (`required_document_categories`):** Fordert ein Prüf-Gate bestimmte Pflichtdokumente (z. B. *AVV* beim Datenschutz oder *TOMs* bei der Informationssicherheit), zeigt die Gate-Karte den aktuellen Upload-Status je Dokumentenkategorie direkt als Badge (`vorhanden` / `fehlt`) an. Eine Freigabe des Gates ist erst möglich, sobald alle geforderten Pflichtdokumente im Vorgang hochgeladen wurden.
   * Jeder Prüfer füllt sein eigenes Gate-Formular aus und stimmt über sein Gate ab (*Freigeben*, *Freigabe unter verbindlichen Betriebs-Auflagen* oder *Ablehnen*).
 * **Quorum & Vier-Augen-Prinzip (`POST /app-procurement/{id}/gates/{gateId}/vote`):**
   * Prüf-Gates können ein Quorum mehrerer Stimmen verlangen (`required_approvals_count`, z. B. Erst- und Zweitprüfer bei kritischer Software). Jede Stimme wird mit Begründung, Zeitstempel und eventuellen Auflagen einzeln erfasst.
@@ -881,8 +884,8 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * **Testprotokoll im Freigabedossier:** Das exportierte PDF-Dossier enthält ein dediziertes Kapitel mit der vollständigen tabellarischen Testmatrix und kryptografischen SHA-256-Nachweisen aller Screenshots.
 * **Automatisierter Dossier-Versand:**
   * Nach vollständiger Freigabe wird das finale PDF-Freigabedossier automatisch an alle im Blueprint oder Antrag hinterlegten E-Mail-Empfänger (Einkauf, Management) versendet.
-* **1-Klick Go-Live Transition (`POST /app-procurement/{id}/transition`):**
-  * Nach erfolgreicher Freigabe aller Gates können aus der Beschaffungsakte heraus per Knopfdruck das neue **CMDB Configuration Item (`CI#`)** mit dem vorausgewählten, bei Bedarf noch anpassbaren **CMDB-Gerätetyp**, der **SAM-Vertrag (`CTR#`)**, der **Software-Lizenzpool** sowie ein **Rollout-Change (`CHG#`)** angelegt und dauerhaft verknüpft werden.
+* **1-Klick Go-Live Transition (`POST /app-procurement/{id}/transition`, F-056):**
+  * Nach erfolgreicher Freigabe aller Gates können aus der Beschaffungsakte heraus per Knopfdruck das neue **CMDB Configuration Item (`CI#`)** mit dem vorausgewählten, bei Bedarf noch anpassbaren **CMDB-Gerätetyp**, der **SAM-Vertrag (`CTR#`)**, der **Software-Lizenzpool** sowie ein **Rollout-Change (`CHG#`)** angelegt und dauerhaft verknüpft werden. Je nach Blueprint-Konfiguration (`transition_config`) sind einzelne Artefakte bereits standardmäßig vorausgewählt oder als verpflichtend (`Pflicht laut Blueprint`) fest vorgegeben.
 * **Revisionssicheres PDF-Freigabedossier (`GET /app-procurement/{id}/pdf`):**
   * Erzeugt jederzeit ein mehrseitiges, druckfertiges **Anwendungs- & Freigabedossier** mit Management Summary, allen Fach-Gate-Checklisten, Quorum- und Einzelstimmprotokoll, konsolidiertem **Auflagen-Register**, Klärungsschleifen-Historie, Go-Live-Referenzen sowie einem kryptografischen **SHA-256-Integritätssiegel**.
 * **Procurement-SLAs, Stakeholder-Zeittracking & Stoppuhr-Pausen (F-053):**

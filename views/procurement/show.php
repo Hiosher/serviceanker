@@ -55,6 +55,25 @@ $blueprintSnapshot = $procurement->blueprintSnapshot;
 $intakeSchema = is_array($blueprintSnapshot['intake_form_schema'] ?? null) ? $blueprintSnapshot['intake_form_schema'] : [];
 $govSchema    = is_array($blueprintSnapshot['governance_form_schema'] ?? null) ? $blueprintSnapshot['governance_form_schema'] : [];
 $allFieldSchemas = array_merge($govSchema, $intakeSchema);
+
+$uploadedDocCats = [];
+foreach ($attachments as $att) {
+    $uploadedDocCats[$att->documentCategory->value] = true;
+}
+
+$gateRequiredDocsMap = [];
+foreach (($blueprintSnapshot['stages'] ?? []) as $stSnap) {
+    foreach (($stSnap['gates'] ?? []) as $gSnap) {
+        $gKeySnap = (string) ($gSnap['gate_key'] ?? '');
+        if ($gKeySnap !== '' && !empty($gSnap['required_document_categories']) && is_array($gSnap['required_document_categories'])) {
+            $gateRequiredDocsMap[$gKeySnap] = array_values(array_filter(array_map('strval', $gSnap['required_document_categories'])));
+        }
+    }
+}
+
+$transitionConfig = is_array($blueprintSnapshot['pdf_config']['transition_config'] ?? null)
+    ? $blueprintSnapshot['pdf_config']['transition_config']
+    : [];
 $intakeLabels = [];
 $intakeOptionsMap = [];
 foreach ($allFieldSchemas as $field) {
@@ -958,6 +977,22 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                     </button>
                                 <?php endif; ?>
                             </div>
+                            <?php $reqDocCatsForGate = $gateRequiredDocsMap[$gate->gateKey] ?? []; ?>
+                            <?php if ($reqDocCatsForGate !== []): ?>
+                                <div class="small mt-1" style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+                                    <span class="text-muted"><strong>Pflichtdokumente vor Freigabe:</strong></span>
+                                    <?php foreach ($reqDocCatsForGate as $reqCatKey): ?>
+                                        <?php
+                                        $catEnum = \App\Enums\ProcurementDocumentCategory::tryFrom($reqCatKey);
+                                        $catLbl = $catEnum !== null ? $catEnum->label() : $reqCatKey;
+                                        $hasUploadedCat = isset($uploadedDocCats[$reqCatKey]);
+                                        ?>
+                                        <span class="badge <?= $hasUploadedCat ? 'badge-success' : 'badge-danger' ?>">
+                                            <?= e($catLbl) ?> (<?= $hasUploadedCat ? 'vorhanden' : 'fehlt' ?>)
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
 
                             <?php if ($gateMetrics !== null && $gateMetrics->targetMinutes !== null && !$gate->status->isTerminal()): ?>
                                 <?php
@@ -1336,14 +1371,30 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
             <p class="small text-muted mb-3">
                 Alle erforderlichen Fachprüfungen wurden positiv abgeschlossen. Überführe die Anwendung jetzt in den regulären Betrieb und erzeuge automatisch das Abschluss-PDF.
             </p>
+            <?php
+            $ciReq  = !empty($transitionConfig['create_cmdb_ci']['required']);
+            $ciDef  = $ciReq || ($transitionConfig['create_cmdb_ci']['default'] ?? true);
+            $ctrReq = !empty($transitionConfig['create_sam_contract']['required']);
+            $ctrDef = $ctrReq || ($transitionConfig['create_sam_contract']['default'] ?? true);
+            $licReq = !empty($transitionConfig['create_sam_license_pool']['required']);
+            $licDef = $licReq || ($transitionConfig['create_sam_license_pool']['default'] ?? true);
+            $chgReq = !empty($transitionConfig['create_rollout_change']['required']);
+            $chgDef = $chgReq || ($transitionConfig['create_rollout_change']['default'] ?? true);
+            ?>
             <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/transition">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="grid-two-col">
                     <div class="proc-subbox">
                         <div class="form-group">
+                            <?php if ($ciReq): ?>
+                                <input type="hidden" name="create_cmdb_ci" value="1">
+                            <?php endif; ?>
                             <label style="display: flex; align-items: center; gap: 0.45rem;">
-                                <input type="checkbox" name="create_cmdb_ci" value="1" checked>
+                                <input type="checkbox" name="create_cmdb_ci" value="1" <?= $ciDef ? 'checked' : '' ?> <?= $ciReq ? 'disabled' : '' ?>>
                                 <span>Inventar-Eintrag (<code>CI#</code>) automatisch anlegen</span>
+                                <?php if ($ciReq): ?>
+                                    <span class="badge badge-success">Pflicht</span>
+                                <?php endif; ?>
                             </label>
                         </div>
                         <div class="form-group">
@@ -1366,18 +1417,30 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             </select>
                         </div>
                         <div class="form-group mb-0">
+                            <?php if ($ctrReq): ?>
+                                <input type="hidden" name="create_sam_contract" value="1">
+                            <?php endif; ?>
                             <label style="display: flex; align-items: center; gap: 0.45rem;">
-                                <input type="checkbox" name="create_sam_contract" value="1" checked>
+                                <input type="checkbox" name="create_sam_contract" value="1" <?= $ctrDef ? 'checked' : '' ?> <?= $ctrReq ? 'disabled' : '' ?>>
                                 <span>Vertrag (<code>CTR#</code>) mit Kündigungserinnerung anlegen</span>
+                                <?php if ($ctrReq): ?>
+                                    <span class="badge badge-success">Pflicht</span>
+                                <?php endif; ?>
                             </label>
                         </div>
                     </div>
 
                     <div class="proc-subbox">
                         <div class="form-group">
+                            <?php if ($licReq): ?>
+                                <input type="hidden" name="create_sam_license_pool" value="1">
+                            <?php endif; ?>
                             <label style="display: flex; align-items: center; gap: 0.45rem;">
-                                <input type="checkbox" name="create_sam_license_pool" value="1" checked>
+                                <input type="checkbox" name="create_sam_license_pool" value="1" <?= $licDef ? 'checked' : '' ?> <?= $licReq ? 'disabled' : '' ?>>
                                 <span>Lizenzbestand anlegen (<?= e((string) ($procurement->estimatedUsersCount ?? 1)) ?> Lizenzen)</span>
+                                <?php if ($licReq): ?>
+                                    <span class="badge badge-success">Pflicht</span>
+                                <?php endif; ?>
                             </label>
                         </div>
                         <div class="form-group">
@@ -1390,9 +1453,15 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             </select>
                         </div>
                         <div class="form-group mb-0">
+                            <?php if ($chgReq): ?>
+                                <input type="hidden" name="create_rollout_change" value="1">
+                            <?php endif; ?>
                             <label style="display: flex; align-items: center; gap: 0.45rem;">
-                                <input type="checkbox" name="create_rollout_change" value="1" checked>
+                                <input type="checkbox" name="create_rollout_change" value="1" <?= $chgDef ? 'checked' : '' ?> <?= $chgReq ? 'disabled' : '' ?>>
                                 <span>Einführungs-Änderung (<code>CHG#</code>) eröffnen</span>
+                                <?php if ($chgReq): ?>
+                                    <span class="badge badge-success">Pflicht</span>
+                                <?php endif; ?>
                             </label>
                         </div>
                     </div>

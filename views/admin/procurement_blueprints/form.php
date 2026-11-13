@@ -35,7 +35,93 @@ $defaultIntake = $blueprint !== null ? $blueprint->intakeFormSchema : [
     ],
 ];
 
-$defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
+$fallbackTriageStage = $defaultTriageStage ?? [
+    'stage_key'   => 'stage_0_triage',
+    'title'       => 'Phase 0: Vorprüfung (Triage) & Rollen-Zustimmung',
+    'description' => 'Initiale Vollständigkeitsprüfung durch das federführende Service-Center sowie formale Rollenübernahme.',
+    'gates'       => [
+        [
+            'gate_key'                      => 'gate_triage_sc',
+            'title'                         => 'Service-Center Triage & Prozess-Freigabe',
+            'assignee_type'                 => 'service_center',
+            'assignee_value'                => 'default',
+            'required'                      => true,
+            'required_approvals_count'      => 1,
+            'sla_target_minutes'            => null,
+            'depends_on_gate_keys'          => [],
+            'condition'                     => null,
+            'auto_approve_condition'        => null,
+            'preferred_document_categories' => [],
+            'required_document_categories'  => [],
+            'form_schema'                   => [
+                [
+                    'key'      => 'triage_completeness_ok',
+                    'label'    => 'Antrag und Unterlagen für Start der Fachprüfungen vollständig?',
+                    'type'     => 'select',
+                    'required' => true,
+                    'options'  => [
+                        ['value' => 'yes', 'label' => 'Ja – Vollständig & plausibel'],
+                        ['value' => 'conditions', 'label' => 'Ja – Mit Hinweisen für Fachprüfer'],
+                    ],
+                ],
+            ],
+            'default_test_cases'            => [],
+        ],
+        [
+            'gate_key'                      => 'gate_acceptance_business_owner',
+            'title'                         => 'Zustimmung Anwendungsverantwortung',
+            'assignee_type'                 => 'business_owner',
+            'assignee_value'                => 'from_request',
+            'required'                      => true,
+            'required_approvals_count'      => 1,
+            'sla_target_minutes'            => null,
+            'depends_on_gate_keys'          => ['gate_triage_sc'],
+            'condition'                     => null,
+            'auto_approve_condition'        => null,
+            'preferred_document_categories' => [],
+            'required_document_categories'  => [],
+            'form_schema'                   => [],
+            'default_test_cases'            => [],
+        ],
+        [
+            'gate_key'                      => 'gate_acceptance_functional_admin',
+            'title'                         => 'Zustimmung Fachliche Administration',
+            'assignee_type'                 => 'functional_admin',
+            'assignee_value'                => 'from_request',
+            'required'                      => true,
+            'required_approvals_count'      => 1,
+            'sla_target_minutes'            => null,
+            'depends_on_gate_keys'          => ['gate_triage_sc'],
+            'condition'                     => null,
+            'auto_approve_condition'        => null,
+            'preferred_document_categories' => [],
+            'required_document_categories'  => [],
+            'form_schema'                   => [],
+            'default_test_cases'            => [],
+        ],
+        [
+            'gate_key'                      => 'gate_acceptance_technical_owner',
+            'title'                         => 'Zustimmung Technische Administration',
+            'assignee_type'                 => 'technical_owner',
+            'assignee_value'                => 'from_request',
+            'required'                      => true,
+            'required_approvals_count'      => 1,
+            'sla_target_minutes'            => null,
+            'depends_on_gate_keys'          => ['gate_triage_sc'],
+            'condition'                     => null,
+            'auto_approve_condition'        => null,
+            'preferred_document_categories' => [],
+            'required_document_categories'  => [],
+            'form_schema'                   => [],
+            'default_test_cases'            => [],
+        ],
+    ],
+];
+
+$defaultStages = $normalizedStages ?? ($blueprint !== null
+    ? $blueprint->stagesDefinition
+    : [
+    $fallbackTriageStage,
     [
         'stage_key' => 'stage_1_architecture',
         'title' => 'Phase 1: Vorprüfung & IT-Architektur',
@@ -47,7 +133,11 @@ $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
                 'assignee_type' => 'role',
                 'assignee_value' => 'agent',
                 'required' => true,
-                'depends_on_gate_keys' => [],
+                'depends_on_gate_keys' => [
+                    'gate_acceptance_business_owner',
+                    'gate_acceptance_functional_admin',
+                    'gate_acceptance_technical_owner',
+                ],
                 'condition' => null,
                 'preferred_document_categories' => ['product_sheet', 'architecture_diagram'],
                 'form_schema' => [
@@ -230,15 +320,26 @@ $defaultStages = $blueprint !== null ? $blueprint->stagesDefinition : [
             ],
         ],
     ],
-];
+]);
 
-$defaultGovernance = $blueprint !== null
-    ? $blueprint->governanceFormSchema
-    : ($defaultGovernanceSchema ?? []);
+$defaultGovernance = $normalizedGovernance ?? ($blueprint !== null ? $blueprint->governanceFormSchema : ($defaultGovernanceSchema ?? []));
+
+$fallbackTransitionConfig = $defaultTransitionConfig ?? [
+    'create_cmdb_ci'          => ['default' => true,  'required' => false],
+    'create_sam_contract'     => ['default' => false, 'required' => false],
+    'create_sam_license_pool' => ['default' => false, 'required' => false],
+    'create_rollout_change'   => ['default' => true,  'required' => false],
+];
 
 $defaultPdfConfig = $blueprint !== null ? $blueprint->pdfConfig : [
-    'completion_recipients' => [],
+    'completion_recipients'        => [],
+    'custom_stages_include_triage' => true,
+    'transition_config'            => $fallbackTransitionConfig,
 ];
+$transitionConfig = array_replace_recursive(
+    $fallbackTransitionConfig,
+    is_array($defaultPdfConfig['transition_config'] ?? null) ? $defaultPdfConfig['transition_config'] : []
+);
 
 $formAction = $isEdit && $blueprint !== null
     ? '/admin/app-procurement/blueprints/' . (int) $blueprint->id
@@ -249,6 +350,7 @@ $rolesJson = json_encode(array_map(static fn($r) => ['slug' => $r->slug, 'name' 
 $usersJson = json_encode(array_map(static fn($u) => ['id' => (string) $u->id, 'name' => $u->fullName() . ' (' . $u->email . ')'], $users ?? []), JSON_UNESCAPED_UNICODE);
 $scsJson   = json_encode(array_map(static fn($sc) => ['id' => (string) $sc->id, 'name' => $sc->name], $serviceCenters ?? []), JSON_UNESCAPED_UNICODE);
 $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'name' => $p->name . ($p->code ? ' (' . $p->code . ')' : '')], $positions ?? []), JSON_UNESCAPED_UNICODE);
+$docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'label' => $c->label()], $documentCategories ?? []), JSON_UNESCAPED_UNICODE);
 ?>
 
 <div class="proc-toolbar">
@@ -286,7 +388,8 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
       data-roles="<?= e((string) $rolesJson) ?>"
       data-users="<?= e((string) $usersJson) ?>"
       data-scs="<?= e((string) $scsJson) ?>"
-      data-positions="<?= e((string) $posJson) ?>">
+      data-positions="<?= e((string) $posJson) ?>"
+      data-doc-categories="<?= e((string) $docCatsJson) ?>">
     <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
     <input type="hidden" name="governance_form_schema_json" id="governance_form_schema_json" value="<?= e((string) json_encode($defaultGovernance, JSON_UNESCAPED_UNICODE)) ?>">
     <input type="hidden" name="intake_form_schema_json" id="intake_form_schema_json" value="<?= e((string) json_encode($defaultIntake, JSON_UNESCAPED_UNICODE)) ?>">
@@ -486,7 +589,10 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
                     <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-stage">
                         <?= svg_icon('plus') ?> Neue Prozess-Phase hinzufügen
                     </button>
-                    <div class="text-center">
+                    <div class="proc-toolbar-actions">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-triage-stage" title="Fügt die standardisierte Phase 0 (Service-Center Triage &amp; Übernahme der 3 Governance-Rollen) am Prozessanfang ein">
+                            <?= svg_icon('shield') ?> Vorlage: Standard-Triagephase einfügen
+                        </button>
                         <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-test-stage" title="Fügt die standardisierte Test- &amp; Qualitätssicherungs-Phase mit 3 Prüfschritten und Standard-Testfällen ein">
                             <?= svg_icon('check-square') ?> Vorlage: Standard-Testphase einfügen
                         </button>
@@ -497,9 +603,43 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
 
         <div class="card mb-lg">
             <div class="card-header">
-                <h2 class="mb-0">5. Abschluss &amp; Dossier-Zustellung</h2>
+                <h2 class="mb-0">5. Abschluss, Betriebsüberführung &amp; Dossier-Zustellung</h2>
             </div>
-            <div class="card-body">
+            <div class="card-body form-stack">
+                <div class="form-group mb-0">
+                    <label>Vorgaben für die 1-Klick Go-Live Transition (Betriebsüberführung)</label>
+                    <div class="proc-subbox adm-bp-sc-grid">
+                        <?php
+                        $transitionItems = [
+                            'create_cmdb_ci'          => 'CMDB Configuration Item (CI) anlegen',
+                            'create_sam_contract'     => 'SAM-Vertrag anlegen',
+                            'create_sam_license_pool' => 'SAM-Lizenzpool anlegen',
+                            'create_rollout_change'   => 'Technischen Rollout-Change (CHG#) erstellen',
+                        ];
+                        foreach ($transitionItems as $tKey => $tLabel):
+                            $tDef = !empty($transitionConfig[$tKey]['default']);
+                            $tReq = !empty($transitionConfig[$tKey]['required']);
+                        ?>
+                            <div class="proc-subbox">
+                                <div class="text-bold mb-xs"><?= e($tLabel) ?></div>
+                                <div class="proc-toolbar-actions">
+                                    <label class="adm-bp-sc-item">
+                                        <input type="checkbox" class="bp-trans-default" data-trans-key="<?= e($tKey) ?>" value="1" <?= ($tDef || $tReq) ? 'checked' : '' ?>>
+                                        <span>Standardmäßig vorausgewählt</span>
+                                    </label>
+                                    <label class="adm-bp-sc-item">
+                                        <input type="checkbox" class="bp-trans-required" data-trans-key="<?= e($tKey) ?>" value="1" <?= $tReq ? 'checked' : '' ?>>
+                                        <span>Verpflichtend (Pflicht bei Go-Live)</span>
+                                    </label>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <small class="form-hint">
+                        Lege fest, welche Artefakte bei der Betriebsüberführung (Go-Live Transition) standardmäßig aktiviert oder verpflichtend zu erzeugen sind.
+                    </small>
+                </div>
+
                 <div class="form-group mb-0">
                     <label for="completion_recipients">
                         Automatische Dossier-Zustellung bei Freigabe (E-Mail-Empfänger)

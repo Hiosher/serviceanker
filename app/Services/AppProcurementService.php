@@ -351,28 +351,33 @@ class AppProcurementService
                 ':updated_at'                => $nowStr,
             ]);
 
-            // Phase 0 Gates Assignees aktualisieren
-            $scGate = $this->gateRepository->findByKey($req->id, 'gate_triage_sc');
-            if ($scGate !== null && $dto->serviceCenterId !== null) {
-                $this->gateRepository->updateAssignee($scGate->id, 'service_center', (string) $dto->serviceCenterId, $nowStr);
-                if ($dto->submitImmediately) {
-                    $this->gateRepository->updateStatus($scGate->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
+            // Dynamische Gate-Zuständigkeiten (Triage, Rollenübernahme & dynamische Rollen-Gates) aktualisieren
+            $allDraftGates = $this->gateRepository->findByProcurementId($req->id);
+            foreach ($allDraftGates as $dg) {
+                $bpGateDef = $this->findBlueprintGateDefinition($req, $dg->gateKey);
+                $bpAType   = (string) ($bpGateDef['assignee_type'] ?? '');
+                $bpAVal    = (string) ($bpGateDef['assignee_value'] ?? '');
+
+                if (($dg->gateKey === 'gate_triage_sc' || ($bpAType === 'service_center' && in_array($bpAVal, ['', 'selected', '0'], true)))
+                    && $dto->serviceCenterId !== null
+                ) {
+                    $this->gateRepository->updateAssignee($dg->id, 'service_center', (string) $dto->serviceCenterId, $nowStr);
+                    if ($dto->submitImmediately && $dg->dependsOnGateKeys === []) {
+                        $this->gateRepository->updateStatus($dg->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
+                    }
+                } elseif (($dg->gateKey === 'gate_acceptance_business_owner' || $bpAType === 'business_owner')
+                    && $dto->businessOwnerValue !== ''
+                ) {
+                    $this->gateRepository->updateAssignee($dg->id, $dto->businessOwnerType, $dto->businessOwnerValue, $nowStr);
+                } elseif (($dg->gateKey === 'gate_acceptance_functional_admin' || $bpAType === 'functional_admin')
+                    && $dto->functionalAdminValue !== ''
+                ) {
+                    $this->gateRepository->updateAssignee($dg->id, $dto->functionalAdminType, $dto->functionalAdminValue, $nowStr);
+                } elseif (($dg->gateKey === 'gate_acceptance_technical_owner' || $bpAType === 'technical_owner')
+                    && $dto->technicalOwnerValue !== ''
+                ) {
+                    $this->gateRepository->updateAssignee($dg->id, $dto->technicalOwnerType, $dto->technicalOwnerValue, $nowStr);
                 }
-            }
-
-            $boGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_business_owner');
-            if ($boGate !== null && $dto->businessOwnerValue !== '') {
-                $this->gateRepository->updateAssignee($boGate->id, $dto->businessOwnerType, $dto->businessOwnerValue, $nowStr);
-            }
-
-            $faGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_functional_admin');
-            if ($faGate !== null && $dto->functionalAdminValue !== '') {
-                $this->gateRepository->updateAssignee($faGate->id, $dto->functionalAdminType, $dto->functionalAdminValue, $nowStr);
-            }
-
-            $toGate = $this->gateRepository->findByKey($req->id, 'gate_acceptance_technical_owner');
-            if ($toGate !== null && $dto->technicalOwnerValue !== '') {
-                $this->gateRepository->updateAssignee($toGate->id, $dto->technicalOwnerType, $dto->technicalOwnerValue, $nowStr);
             }
 
             if ($dto->submitImmediately) {
@@ -533,18 +538,23 @@ class AppProcurementService
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
         $requestNumber = $this->generateNextRequestNumber();
 
+        $effectiveStages = AppProcurementBlueprintService::normalizeStagesWithTriage(
+            $blueprint->stagesDefinition,
+            $blueprint->pdfConfig
+        );
+
         $snapshot = [
             'blueprint_id'           => $blueprint->id,
             'blueprint_name'         => $blueprint->name,
             'blueprint_slug'         => $blueprint->slug,
             'intake_form_schema'     => $blueprint->intakeFormSchema,
             'governance_form_schema' => $blueprint->governanceFormSchema,
-            'stages_definition'      => $blueprint->stagesDefinition,
+            'stages_definition'      => $effectiveStages,
             'pdf_config'             => $blueprint->pdfConfig,
             'default_ci_type'        => $blueprint->defaultCiType,
         ];
 
-        $firstStageKey = 'stage_0_triage';
+        $firstStageKey = (string) ($effectiveStages[0]['stage_key'] ?? 'stage_0_triage');
         $initialStatus = $dto->submitImmediately ? ProcurementStatus::IN_REVIEW : ProcurementStatus::DRAFT;
         $serviceCenterId = $dto->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? 1;
         $targetCiType = $dto->targetCiType !== '' ? $dto->targetCiType : ($blueprint->defaultCiType ?? ($dto->deploymentModel->value === 'saas' ? 'cloud_service' : 'software'));
@@ -613,165 +623,29 @@ class AppProcurementService
                 ':updated_at'                => $nowStr,
             ]);
 
-            // Phase 0: Triage & Rollen-Zustimmung initialisieren
-            $triageGateStatus = $dto->submitImmediately ? ProcurementGateStatus::PENDING : ProcurementGateStatus::LOCKED;
-
-            // 1. Service-Center Triage & Prozess-Freigabe
-            $this->gateRepository->insert([
-                ':procurement_id'               => $procurementId,
-                ':stage_key'                    => 'stage_0_triage',
-                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
-                ':stage_order'                  => 0,
-                ':gate_key'                     => 'gate_triage_sc',
-                ':gate_title'                   => 'Service-Center Triage & Prozess-Freigabe',
-                ':gate_order'                   => 1,
-                ':depends_on_gate_keys_json'    => '[]',
-                ':assignee_type'                => 'service_center',
-                ':assignee_value'               => (string) $serviceCenterId,
-                ':status'                       => $triageGateStatus->value,
-                ':required_approvals_count'     => 1,
-                ':approvals_received_count'     => 0,
-                ':sla_target_minutes'           => null,
-                ':sla_due_at'                   => null,
-                ':is_adhoc'                     => 0,
-                ':reopened_count'               => 0,
-                ':form_schema_json'             => json_encode([
-                    ['key' => 'triage_assessment', 'label' => 'Ergebnis der Vorprüfung & Vollständigkeit', 'type' => 'textarea', 'required' => true],
-                ], JSON_UNESCAPED_UNICODE),
-                ':form_data_json'               => '{}',
-                ':conditions_text'              => null,
-                ':decision_comment'             => null,
-                ':ai_assisted'                  => 0,
-                ':ai_source_attachment_ids_json'=> '[]',
-                ':activated_at'                 => $triageGateStatus === ProcurementGateStatus::PENDING ? $nowStr : null,
-                ':decided_at'                   => null,
-                ':created_at'                   => $nowStr,
-                ':updated_at'                   => $nowStr,
-            ]);
-
-            // 2. Zustimmung Anwendungsverantwortung
-            $this->gateRepository->insert([
-                ':procurement_id'               => $procurementId,
-                ':stage_key'                    => 'stage_0_triage',
-                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
-                ':stage_order'                  => 0,
-                ':gate_key'                     => 'gate_acceptance_business_owner',
-                ':gate_title'                   => 'Zustimmung Anwendungsverantwortung',
-                ':gate_order'                   => 2,
-                ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
-                ':assignee_type'                => $boType,
-                ':assignee_value'               => $boVal,
-                ':status'                       => ProcurementGateStatus::LOCKED->value,
-                ':required_approvals_count'     => 1,
-                ':approvals_received_count'     => 0,
-                ':sla_target_minutes'           => null,
-                ':sla_due_at'                   => null,
-                ':is_adhoc'                     => 0,
-                ':reopened_count'               => 0,
-                ':form_schema_json'             => json_encode([
-                    ['key' => 'owner_consent', 'label' => 'Bestätigung der Anwendungsverantwortung für Betrieb & Daten', 'type' => 'text', 'required' => false],
-                ], JSON_UNESCAPED_UNICODE),
-                ':form_data_json'               => '{}',
-                ':conditions_text'              => null,
-                ':decision_comment'             => null,
-                ':ai_assisted'                  => 0,
-                ':ai_source_attachment_ids_json'=> '[]',
-                ':activated_at'                 => null,
-                ':decided_at'                   => null,
-                ':created_at'                   => $nowStr,
-                ':updated_at'                   => $nowStr,
-            ]);
-
-            // 3. Zustimmung Fachliche Administration
-            $this->gateRepository->insert([
-                ':procurement_id'               => $procurementId,
-                ':stage_key'                    => 'stage_0_triage',
-                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
-                ':stage_order'                  => 0,
-                ':gate_key'                     => 'gate_acceptance_functional_admin',
-                ':gate_title'                   => 'Zustimmung Fachliche Administration',
-                ':gate_order'                   => 3,
-                ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
-                ':assignee_type'                => $faType,
-                ':assignee_value'               => $faVal,
-                ':status'                       => ProcurementGateStatus::LOCKED->value,
-                ':required_approvals_count'     => 1,
-                ':approvals_received_count'     => 0,
-                ':sla_target_minutes'           => null,
-                ':sla_due_at'                   => null,
-                ':is_adhoc'                     => 0,
-                ':reopened_count'               => 0,
-                ':form_schema_json'             => json_encode([
-                    ['key' => 'functional_consent', 'label' => 'Bestätigung der fachlichen Administrationsverantwortung', 'type' => 'text', 'required' => false],
-                ], JSON_UNESCAPED_UNICODE),
-                ':form_data_json'               => '{}',
-                ':conditions_text'              => null,
-                ':decision_comment'             => null,
-                ':ai_assisted'                  => 0,
-                ':ai_source_attachment_ids_json'=> '[]',
-                ':activated_at'                 => null,
-                ':decided_at'                   => null,
-                ':created_at'                   => $nowStr,
-                ':updated_at'                   => $nowStr,
-            ]);
-
-            // 4. Zustimmung Technische Administration
-            $this->gateRepository->insert([
-                ':procurement_id'               => $procurementId,
-                ':stage_key'                    => 'stage_0_triage',
-                ':stage_title'                  => 'Phase 0: Triage & Rollen-Zustimmung',
-                ':stage_order'                  => 0,
-                ':gate_key'                     => 'gate_acceptance_technical_owner',
-                ':gate_title'                   => 'Zustimmung Technische Administration',
-                ':gate_order'                   => 4,
-                ':depends_on_gate_keys_json'    => json_encode(['gate_triage_sc']),
-                ':assignee_type'                => $toType,
-                ':assignee_value'               => $toVal,
-                ':status'                       => ProcurementGateStatus::LOCKED->value,
-                ':required_approvals_count'     => 1,
-                ':approvals_received_count'     => 0,
-                ':sla_target_minutes'           => null,
-                ':sla_due_at'                   => null,
-                ':is_adhoc'                     => 0,
-                ':reopened_count'               => 0,
-                ':form_schema_json'             => json_encode([
-                    ['key' => 'tech_consent', 'label' => 'Bestätigung der technischen Administrationsverantwortung', 'type' => 'text', 'required' => false],
-                ], JSON_UNESCAPED_UNICODE),
-                ':form_data_json'               => '{}',
-                ':conditions_text'              => null,
-                ':decision_comment'             => null,
-                ':ai_assisted'                  => 0,
-                ':ai_source_attachment_ids_json'=> '[]',
-                ':activated_at'                 => null,
-                ':decided_at'                   => null,
-                ':created_at'                   => $nowStr,
-                ':updated_at'                   => $nowStr,
-            ]);
-
-            // Instanziiere alle Blueprint-Phasen & Prüf-Gates (nachgelagert nach Phase 0)
-            foreach ($blueprint->stagesDefinition as $sIdx => $stageDef) {
-                $stageKey   = (string) ($stageDef['stage_key'] ?? ('stage_' . ($sIdx + 1)));
-                $stageTitle = (string) ($stageDef['stage_title'] ?? $stageDef['title'] ?? ('Phase ' . ($sIdx + 1)));
-                $stageOrder = (int) ($stageDef['stage_order'] ?? ($sIdx + 1));
+            // Instanziiere alle Phasen & Prüf-Gates gemäß effektivem Blueprint-Workflow (inkl. Phase 0 / Triage)
+            foreach ($effectiveStages as $sIdx => $stageDef) {
+                $stageKey   = (string) ($stageDef['stage_key'] ?? ('stage_' . $sIdx));
+                $stageTitle = (string) ($stageDef['stage_title'] ?? $stageDef['title'] ?? ('Phase ' . $sIdx));
+                $stageOrder = isset($stageDef['stage_order']) ? (int) $stageDef['stage_order'] : $sIdx;
                 $gatesDef   = isset($stageDef['gates']) && is_array($stageDef['gates']) ? $stageDef['gates'] : [];
 
                 foreach ($gatesDef as $gIdx => $gateDef) {
-                    $gateKey    = (string) ($gateDef['gate_key'] ?? ('gate_' . ($sIdx + 1) . '_' . ($gIdx + 1)));
+                    $gateKey    = (string) ($gateDef['gate_key'] ?? ('gate_' . $sIdx . '_' . ($gIdx + 1)));
                     $gateTitle  = (string) ($gateDef['gate_title'] ?? $gateDef['title'] ?? 'Prüf-Gate');
                     $gateOrder  = (int) ($gateDef['gate_order'] ?? ($gIdx + 1));
                     $deps       = isset($gateDef['depends_on_gate_keys']) && is_array($gateDef['depends_on_gate_keys'])
                         ? array_values(array_map('strval', $gateDef['depends_on_gate_keys']))
                         : [];
-                    if ($deps === []) {
-                        // Einstiegs-Gates des Blueprints hängen an der Zustimmung aller drei Verantwortlichen ab
-                        $deps = ['gate_acceptance_business_owner', 'gate_acceptance_functional_admin', 'gate_acceptance_technical_owner'];
-                    }
                     $condition  = isset($gateDef['condition']) && is_array($gateDef['condition']) ? $gateDef['condition'] : null;
                     $formSchema = isset($gateDef['form_schema']) && is_array($gateDef['form_schema']) ? $gateDef['form_schema'] : [];
 
-                    $conditionMet = $this->evaluateGateCondition($condition, $evalContext);
+                    $hasDeferredGateRef = $this->conditionReferencesGate($condition);
+                    $conditionMet = $hasDeferredGateRef ? true : $this->evaluateGateCondition($condition, $evalContext);
                     if (!$conditionMet) {
                         $gateStatus = ProcurementGateStatus::SKIPPED_BY_CONDITION;
+                    } elseif ($deps === [] && $dto->submitImmediately && !$hasDeferredGateRef) {
+                        $gateStatus = ProcurementGateStatus::PENDING;
                     } else {
                         $gateStatus = ProcurementGateStatus::LOCKED;
                     }
@@ -780,12 +654,24 @@ class AppProcurementService
                     $slaTargetMin = isset($gateDef['sla_target_minutes']) && $gateDef['sla_target_minutes'] !== null ? (int) $gateDef['sla_target_minutes'] : null;
 
                     $bpAssigneeType = (string) ($gateDef['assignee_type'] ?? 'role');
-                    if ($bpAssigneeType === 'requester') {
-                        $bpAssigneeVal = (string) $dto->requesterUserId;
+                    if ($bpAssigneeType === 'business_owner' || $gateKey === 'gate_acceptance_business_owner') {
+                        $resolvedAssigneeType = $boType;
+                        $resolvedAssigneeVal  = $boVal;
+                    } elseif ($bpAssigneeType === 'functional_admin' || $gateKey === 'gate_acceptance_functional_admin') {
+                        $resolvedAssigneeType = $faType;
+                        $resolvedAssigneeVal  = $faVal;
+                    } elseif ($bpAssigneeType === 'technical_owner' || $gateKey === 'gate_acceptance_technical_owner') {
+                        $resolvedAssigneeType = $toType;
+                        $resolvedAssigneeVal  = $toVal;
+                    } elseif ($bpAssigneeType === 'requester') {
+                        $resolvedAssigneeType = 'requester';
+                        $resolvedAssigneeVal  = (string) $dto->requesterUserId;
                     } elseif ($bpAssigneeType === 'service_center' && in_array((string) ($gateDef['assignee_value'] ?? ''), ['', 'selected', '0'], true)) {
-                        $bpAssigneeVal = (string) ($dto->serviceCenterId ?? 0);
+                        $resolvedAssigneeType = 'service_center';
+                        $resolvedAssigneeVal  = (string) $serviceCenterId;
                     } else {
-                        $bpAssigneeVal = (string) ($gateDef['assignee_value'] ?? 'agent');
+                        $resolvedAssigneeType = $bpAssigneeType;
+                        $resolvedAssigneeVal  = (string) ($gateDef['assignee_value'] ?? 'agent');
                     }
 
                     $newGateId = $this->gateRepository->insert([
@@ -797,8 +683,8 @@ class AppProcurementService
                         ':gate_title'                   => $gateTitle,
                         ':gate_order'                   => $gateOrder,
                         ':depends_on_gate_keys_json'    => json_encode($deps, JSON_THROW_ON_ERROR),
-                        ':assignee_type'                => $bpAssigneeType,
-                        ':assignee_value'               => $bpAssigneeVal,
+                        ':assignee_type'                => $resolvedAssigneeType,
+                        ':assignee_value'               => $resolvedAssigneeVal,
                         ':status'                       => $gateStatus->value,
                         ':required_approvals_count'     => $reqApprovals,
                         ':approvals_received_count'     => 0,
@@ -917,8 +803,9 @@ class AppProcurementService
             throw new ValidationException('Dieses Prüf-Gate wartet noch auf den Abschluss vorgeschalteter Gates.');
         }
 
-        // Bei Freigabe (mit oder ohne Auflagen) Pflichtfelder des Gate-Formulars prüfen
+        // Bei Freigabe (mit oder ohne Auflagen) Pflichtfelder des Gate-Formulars und Pflichtdokumente prüfen
         if (in_array($dto->decisionStatus, [ProcurementGateStatus::APPROVED, ProcurementGateStatus::APPROVED_WITH_CONDITIONS], true)) {
+            $this->validateRequiredDocumentsForGate($req, $gate);
             if ($this->testService->isTestGate($gate->gateKey, $gate->id)) {
                 $this->testService->validateGateForApproval($gate->id, $gate->gateTitle);
             }
@@ -1088,6 +975,7 @@ class AppProcurementService
             };
 
             if (in_array($voteStatus, [ProcurementGateStatus::APPROVED, ProcurementGateStatus::APPROVED_WITH_CONDITIONS], true)) {
+                $this->validateRequiredDocumentsForGate($req, $gate);
                 if ($this->testService->isTestGate($gate->gateKey, $gate->id)) {
                     $this->testService->validateGateForApproval($gate->id, $gate->gateTitle);
                 }
@@ -2068,6 +1956,23 @@ class AppProcurementService
             throw new ValidationException('Die Go-Live-Transition ist erst möglich, wenn alle erforderlichen Prüf-Gates freigegeben wurden.');
         }
 
+        // F-056: Verpflichtende Go-Live-Artefakte gemäß Blueprint-Konfiguration prüfen
+        $transConfig = is_array($req->blueprintSnapshot['pdf_config']['transition_config'] ?? null)
+            ? $req->blueprintSnapshot['pdf_config']['transition_config']
+            : [];
+        if (!empty($transConfig['create_cmdb_ci']['required']) && !$dto->createCmdbCi) {
+            throw new ValidationException('Gemäß Blueprint ist die Anlage eines CMDB Configuration Items (CI) bei der Betriebsüberführung verpflichtend.', ['create_cmdb_ci' => 'Verpflichtend laut Blueprint']);
+        }
+        if (!empty($transConfig['create_sam_contract']['required']) && !$dto->createSamContract) {
+            throw new ValidationException('Gemäß Blueprint ist die Anlage eines SAM-Vertrags bei der Betriebsüberführung verpflichtend.', ['create_sam_contract' => 'Verpflichtend laut Blueprint']);
+        }
+        if (!empty($transConfig['create_sam_license_pool']['required']) && !$dto->createSamLicensePool) {
+            throw new ValidationException('Gemäß Blueprint ist die Anlage eines SAM-Lizenzpools bei der Betriebsüberführung verpflichtend.', ['create_sam_license_pool' => 'Verpflichtend laut Blueprint']);
+        }
+        if (!empty($transConfig['create_rollout_change']['required']) && !$dto->createRolloutChange) {
+            throw new ValidationException('Gemäß Blueprint ist die Erstellung eines Rollout-Changes (CHG#) bei der Betriebsüberführung verpflichtend.', ['create_rollout_change' => 'Verpflichtend laut Blueprint']);
+        }
+
         $now = $this->clock->now();
         $nowStr = $now->format('Y-m-d H:i:s.v');
         $dateStr = $now->format('Y-m-d');
@@ -2335,7 +2240,8 @@ class AppProcurementService
     }
 
     /**
-     * Evaluiert eine bedingte Gate-Regel gegen die Antrags- und Formulardaten.
+     * Evaluiert eine bedingte Gate-Regel oder eine kombinierte UND/ODER-Regelgruppe
+     * gegen die Antrags-, Formular- und vorgelagerten Gate-Daten.
      *
      * @param array<string, mixed>|null $condition
      * @param array<string, mixed> $context
@@ -2345,16 +2251,43 @@ class AppProcurementService
         if ($condition === null || $condition === []) {
             return true;
         }
+
+        if (isset($condition['rules']) && is_array($condition['rules'])) {
+            if ($condition['rules'] === []) {
+                return true;
+            }
+            $match = strtolower((string) ($condition['match'] ?? 'all'));
+            if ($match === 'any') {
+                foreach ($condition['rules'] as $rule) {
+                    if (is_array($rule) && $this->evaluateGateCondition($rule, $context)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            foreach ($condition['rules'] as $rule) {
+                if (is_array($rule) && !$this->evaluateGateCondition($rule, $context)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         $field = trim((string) ($condition['field'] ?? ''));
         if ($field === '') {
             return true;
         }
-        if (str_starts_with($field, 'intake.')) {
-            $field = substr($field, 7);
+
+        $actual = null;
+        if (array_key_exists($field, $context)) {
+            $actual = $context[$field];
+        } elseif (str_starts_with($field, 'intake.') && array_key_exists(substr($field, 7), $context)) {
+            $actual = $context[substr($field, 7)];
         }
+
         $operator = (string) ($condition['operator'] ?? 'equals');
         $expected = $condition['value'] ?? null;
-        $actual   = $context[$field] ?? null;
 
         return match ($operator) {
             'equals', 'eq'                 => (string) $actual === (string) $expected,
@@ -2372,7 +2305,160 @@ class AppProcurementService
     }
 
     /**
+     * Prüft, ob eine Bedingung (oder Regelgruppe) auf ein Feld eines anderen Prüf-Gates (`gate.<gate_key>.*`) verweist.
+     *
+     * @param array<string, mixed>|null $condition
+     */
+    private function conditionReferencesGate(?array $condition): bool
+    {
+        if ($condition === null || $condition === []) {
+            return false;
+        }
+        if (isset($condition['rules']) && is_array($condition['rules'])) {
+            foreach ($condition['rules'] as $r) {
+                if (is_array($r) && $this->conditionReferencesGate($r)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        $field = trim((string) ($condition['field'] ?? ''));
+        return str_starts_with($field, 'gate.');
+    }
+
+    /**
+     * Prüft, ob eine Bedingung auf ein Prüf-Gate verweist, das noch nicht final entschieden wurde.
+     *
+     * @param array<string, mixed>|null $condition
+     * @param array<string, AppProcurementGateInstance> $gatesByKey
+     */
+    private function conditionReferencesUndecidedGate(?array $condition, array $gatesByKey): bool
+    {
+        if ($condition === null || $condition === []) {
+            return false;
+        }
+        if (isset($condition['rules']) && is_array($condition['rules'])) {
+            foreach ($condition['rules'] as $r) {
+                if (is_array($r) && $this->conditionReferencesUndecidedGate($r, $gatesByKey)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        $field = trim((string) ($condition['field'] ?? ''));
+        if (!str_starts_with($field, 'gate.')) {
+            return false;
+        }
+        $parts = explode('.', $field, 3);
+        $refGateKey = $parts[1] ?? '';
+        if ($refGateKey === '' || !isset($gatesByKey[$refGateKey])) {
+            return false;
+        }
+        return !$gatesByKey[$refGateKey]->isDecided();
+    }
+
+    /**
+     * Baut den kombinierten Auswertungskontext aus Antrags-Stammdaten, Intake-Feldern und allen Gate-Ergebnissen auf.
+     *
+     * @param list<AppProcurementGateInstance> $gates
+     * @return array<string, mixed>
+     */
+    private function buildEvaluationContext(?AppProcurementRequest $req, array $gates): array
+    {
+        $ctx = [];
+        if ($req !== null) {
+            foreach ($req->intakeData as $k => $v) {
+                $ctx[(string) $k] = $v;
+                $ctx['intake.' . $k] = $v;
+            }
+            $ctx['application_name']        = $req->applicationName;
+            $ctx['vendor_name']             = $req->vendorName;
+            $ctx['deployment_model']        = $req->deploymentModel->value;
+            $ctx['estimated_users_count']   = $req->estimatedUsersCount ?? 0;
+            $ctx['estimated_one_time_cost'] = $req->estimatedOneTimeCost ?? 0.0;
+            $ctx['estimated_annual_cost']   = $req->estimatedAnnualCost ?? 0.0;
+        }
+
+        foreach ($gates as $g) {
+            $ctx['gate.' . $g->gateKey . '.status'] = $g->status->value;
+            foreach ($g->formData as $fk => $fv) {
+                $ctx['gate.' . $g->gateKey . '.' . $fk] = $fv;
+            }
+        }
+
+        return $ctx;
+    }
+
+    /**
+     * Liest die Blueprint-Gate-Definition eines bestimmten Gate-Schlüssels aus dem Blueprint-Snapshot der Akte.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function findBlueprintGateDefinition(?AppProcurementRequest $req, string $gateKey): ?array
+    {
+        if ($req === null) {
+            return null;
+        }
+        $stages = $req->blueprintSnapshot['stages_definition'] ?? [];
+        if (!is_array($stages)) {
+            return null;
+        }
+        foreach ($stages as $st) {
+            if (!is_array($st)) {
+                continue;
+            }
+            foreach (($st['gates'] ?? []) as $gd) {
+                if (is_array($gd) && (string) ($gd['gate_key'] ?? '') === $gateKey) {
+                    return $gd;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Prüft, ob für ein Prüf-Gate alle im Blueprint als verpflichtend konfigurierten Dokumentkategorien hochgeladen wurden.
+     */
+    private function validateRequiredDocumentsForGate(AppProcurementRequest $req, AppProcurementGateInstance $gate): void
+    {
+        $bpGateDef = $this->findBlueprintGateDefinition($req, $gate->gateKey);
+        if ($bpGateDef === null) {
+            return;
+        }
+        $reqCats = $bpGateDef['required_document_categories'] ?? $bpGateDef['required_doc_categories'] ?? [];
+        if (!is_array($reqCats) || $reqCats === []) {
+            return;
+        }
+
+        $attachments = $this->procurementRepository->findAttachmentsByProcurementId($req->id);
+        $uploadedCats = [];
+        foreach ($attachments as $att) {
+            $uploadedCats[$att->documentCategory->value] = true;
+        }
+
+        $missingLabels = [];
+        foreach ($reqCats as $catVal) {
+            $catStr = trim((string) $catVal);
+            if ($catStr !== '' && !isset($uploadedCats[$catStr])) {
+                $missingLabels[] = ProcurementDocumentCategory::tryFrom($catStr)?->label() ?? $catStr;
+            }
+        }
+
+        if ($missingLabels !== []) {
+            throw new ValidationException(
+                sprintf(
+                    'Für die Freigabe von Gate „%s“ fehlen verpflichtende Nachweisdokumente der Kategorie: %s.',
+                    $gate->gateTitle,
+                    implode(', ', $missingLabels)
+                ),
+                ['required_documents' => 'Pflichtdokumente fehlen']
+            );
+        }
+    }
+
+    /**
      * Prüft den Gate-DAG: Schaltet gesperrte Gates frei, sobald alle Vorgänger erfüllt sind,
+     * wertet verzögerte Gate-Bedingungen und Auto-Freigabe-Regeln aus,
      * konsolidiert Betriebsauflagen und bestimmt den Gesamtstatus des Beschaffungsverfahrens.
      */
     private function reconcileDagAndRequestStatus(int $procurementId, string $nowStr): void
@@ -2384,17 +2470,18 @@ class AppProcurementService
 
         $newlyActivatedGateIds = [];
 
-        // Mehrere Durchläufe, falls kaskadierende Gates freigeschaltet werden
-        for ($pass = 0; $pass < 5; $pass++) {
+        // Mehrere Durchläufe, falls kaskadierende Gates freigeschaltet oder automatisch übersprungen/freigegeben werden
+        for ($pass = 0; $pass < 6; $pass++) {
             $gates = $this->gateRepository->findByProcurementId($procurementId);
             $byKey = [];
             foreach ($gates as $g) {
                 $byKey[$g->gateKey] = $g;
             }
+            $evalContext = $this->buildEvaluationContext($currentReq, $gates);
 
             $changed = false;
             foreach ($gates as $g) {
-                if ($g->status !== ProcurementGateStatus::LOCKED) {
+                if ($g->status !== ProcurementGateStatus::LOCKED && $g->status !== ProcurementGateStatus::PENDING) {
                     continue;
                 }
                 $allDepsSatisfied = true;
@@ -2404,7 +2491,79 @@ class AppProcurementService
                         break;
                     }
                 }
-                if ($allDepsSatisfied) {
+                if (!$allDepsSatisfied) {
+                    continue;
+                }
+
+                $bpGateDef = $this->findBlueprintGateDefinition($currentReq, $g->gateKey);
+                $cond = isset($bpGateDef['condition']) && is_array($bpGateDef['condition']) ? $bpGateDef['condition'] : null;
+
+                if ($g->status === ProcurementGateStatus::LOCKED && $cond !== null && $cond !== []) {
+                    if ($this->conditionReferencesUndecidedGate($cond, $byKey)) {
+                        // Bedingung verweist auf ein noch nicht entschiedenes Gate -> bleibt vorerst LOCKED
+                        continue;
+                    }
+                    if (!$this->evaluateGateCondition($cond, $evalContext)) {
+                        $this->gateRepository->updateStatus(
+                            $g->id,
+                            ProcurementGateStatus::SKIPPED_BY_CONDITION,
+                            null,
+                            $nowStr
+                        );
+                        $changed = true;
+                        continue;
+                    }
+                }
+
+                $autoCond = isset($bpGateDef['auto_approve_condition']) && is_array($bpGateDef['auto_approve_condition'])
+                    ? $bpGateDef['auto_approve_condition']
+                    : null;
+                if ($autoCond !== null
+                    && $autoCond !== []
+                    && !$this->conditionReferencesUndecidedGate($autoCond, $byKey)
+                    && $this->evaluateGateCondition($autoCond, $evalContext)
+                ) {
+                    $this->gateRepository->updateDecision(
+                        id:                     $g->id,
+                        status:                 ProcurementGateStatus::APPROVED,
+                        formData:               $g->formData,
+                        conditionsText:         null,
+                        decisionComment:        'Automatisch freigegeben gemäß Blueprint-Regel.',
+                        aiAssisted:             false,
+                        aiSourceAttachmentIds:  [],
+                        decidedByUserId:        $currentReq?->requesterUserId ?? 1,
+                        onBehalfOfUserId:       null,
+                        decidedAt:              $nowStr,
+                        updatedAt:              $nowStr,
+                        approvalsReceivedCount: $g->requiredApprovalsCount
+                    );
+                    $this->procurementRepository->insertComment(
+                        procurementId:  $procurementId,
+                        gateInstanceId: $g->id,
+                        userId:         $currentReq?->requesterUserId ?? 1,
+                        commentType:    'system_event',
+                        isInternal:     false,
+                        body:           sprintf('Gate „%s“ wurde automatisch freigegeben gemäß Blueprint-Regel.', $g->gateTitle),
+                        createdAt:      $nowStr
+                    );
+                    $this->auditLogRepository->record(new RecordAuditLogDto(
+                        actorUserId: null,
+                        entityType:  'app_procurement_gate',
+                        entityId:    $g->id,
+                        action:      'procurement.gate.auto_approved',
+                        oldValues:   ['status' => $g->status->value],
+                        newValues:   [
+                            'procurement_id' => $procurementId,
+                            'gate_key'       => $g->gateKey,
+                            'gate_title'     => $g->gateTitle,
+                            'status'         => ProcurementGateStatus::APPROVED->value,
+                        ],
+                    ));
+                    $changed = true;
+                    continue;
+                }
+
+                if ($g->status === ProcurementGateStatus::LOCKED) {
                     $this->gateRepository->updateStatus($g->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
                     $newlyActivatedGateIds[] = $g->id;
                     $changed = true;

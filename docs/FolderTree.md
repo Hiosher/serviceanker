@@ -1142,6 +1142,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 053-procurement-slas-and-process-reporting.md
 │   │   ├── 054-self-service-orders-module-and-navigation-widget.md
 │   │   ├── 055-procurement-progressive-dossier-layout.md
+│   │   ├── 056-flexible-blueprint-workflow-and-triage-engine.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1248,6 +1249,7 @@ serviceanker/                       # Repository-Root
 │       ├── ExtendedApprovalsAndDeputiesTest.php
 │       ├── ExternalCmdbIntegrationTest.php
 │       ├── ExternalDatabaseSupportTest.php
+│       ├── FlexibleBlueprintWorkflowAndTriageTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmSollIstReconciliationTest.php
 │       ├── KnowledgeBaseManualIntegrationTest.php

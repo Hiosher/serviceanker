@@ -72,8 +72,14 @@ export function initProcurementBlueprintDesigner() {
         'estimated_annual_cost',
     ];
 
+    const permanentGovKeys = ['service_center_id', 'business_owner', 'functional_admin', 'technical_owner'];
+
     function isStandardGovKey(key) {
         return standardGovKeys.includes(key);
+    }
+
+    function isPermanentGovKey(key) {
+        return permanentGovKeys.includes(key);
     }
 
     const STANDARD_PROCUREMENT_FIELDS = [
@@ -167,23 +173,53 @@ export function initProcurementBlueprintDesigner() {
                         field: parts[0].trim(),
                         operator: op,
                         value: (op === 'in' || op === 'not_in') && v.includes('|') ? v.split('|') : v,
+                        match: 'all',
+                        rules: [
+                            {
+                                field: parts[0].trim(),
+                                operator: op,
+                                value: (op === 'in' || op === 'not_in') && v.includes('|') ? v.split('|') : v,
+                            },
+                        ],
                     };
                 }
             } else if (raw.indexOf('=') > 0) {
                 const partsEq = raw.split('=');
-                return {
+                const r = {
                     field: partsEq[0].trim(),
                     operator: 'equals',
                     value: partsEq.slice(1).join('=').trim(),
                 };
+                return { ...r, match: 'all', rules: [r] };
             }
             return null;
         }
         if (typeof rawCond === 'object') {
+            if (Array.isArray(rawCond.rules) && rawCond.rules.length > 0) {
+                const matchMode = rawCond.match === 'any' ? 'any' : 'all';
+                const normRules = rawCond.rules
+                    .map((r) => {
+                        if (!r || typeof r !== 'object') return null;
+                        return {
+                            field: String(r.field !== undefined && r.field !== null ? r.field : '').trim(),
+                            operator: String(r.operator || 'equals').trim(),
+                            value: r.value !== undefined && r.value !== null ? r.value : '',
+                        };
+                    })
+                    .filter(Boolean);
+                if (!normRules.length) return null;
+                return {
+                    field: normRules[0].field,
+                    operator: normRules[0].operator,
+                    value: normRules[0].value,
+                    match: matchMode,
+                    rules: normRules,
+                };
+            }
             const f = String(rawCond.field !== undefined && rawCond.field !== null ? rawCond.field : '').trim();
             const op = String(rawCond.operator || 'equals').trim();
             const val = rawCond.value !== undefined && rawCond.value !== null ? rawCond.value : '';
-            return { field: f, operator: op, value: val };
+            return { field: f, operator: op, value: val, match: 'all', rules: [{ field: f, operator: op, value: val }] };
         }
         return null;
     }
@@ -217,7 +253,7 @@ export function initProcurementBlueprintDesigner() {
         intakeSchema.forEach((inf) => {
             if (!inf.key) return;
             if (contextType === 'intake' && inf.key === currentFieldKey) return;
-            const fullKey = contextType === 'gate' ? 'intake.' + inf.key : inf.key;
+            const fullKey = contextType === 'gate' || contextType === 'gate_auto' ? 'intake.' + inf.key : inf.key;
             groups[2].fields.push({
                 key: fullKey,
                 rawKey: inf.key,
@@ -226,6 +262,38 @@ export function initProcurementBlueprintDesigner() {
                 options: Array.isArray(inf.options) ? inf.options : [],
             });
         });
+
+        if (contextType === 'gate' || contextType === 'gate_auto') {
+            const gateGroup = { group: 'Prüfergebnisse vorgelagerter Gates (Phase 0 / Vorphasen)', fields: [] };
+            stagesDef.forEach((st) => {
+                (st.gates || []).forEach((g) => {
+                    if (!g.gate_key) return;
+                    const gTitle = g.title || g.gate_key;
+                    gateGroup.fields.push({
+                        key: 'gate.' + g.gate_key + '.status',
+                        label: gTitle + ' – Gate-Status (gate.' + g.gate_key + '.status)',
+                        type: 'select',
+                        options: [
+                            { value: 'approved', label: 'Freigegeben (approved)' },
+                            { value: 'rejected', label: 'Abgelehnt (rejected)' },
+                            { value: 'not_applicable', label: 'Nicht erforderlich (not_applicable)' },
+                        ],
+                    });
+                    (g.form_schema || []).forEach((gf) => {
+                        if (!gf.key) return;
+                        gateGroup.fields.push({
+                            key: 'gate.' + g.gate_key + '.' + gf.key,
+                            label: gTitle + ': ' + (gf.label || gf.key) + ' (gate.' + g.gate_key + '.' + gf.key + ')',
+                            type: gf.type || 'text',
+                            options: Array.isArray(gf.options) ? gf.options : [],
+                        });
+                    });
+                });
+            });
+            if (gateGroup.fields.length > 0) {
+                groups.push(gateGroup);
+            }
+        }
 
         return groups;
     }
@@ -366,7 +434,12 @@ export function initProcurementBlueprintDesigner() {
             }
         }
 
-        const prefix = contextType === 'gate' ? 'Aktiv wenn: ' : 'Sichtbar wenn: ';
+        const prefix =
+            contextType === 'gate_auto'
+                ? 'Auto-Freigabe wenn: '
+                : contextType === 'gate'
+                  ? 'Aktiv wenn: '
+                  : 'Sichtbar wenn: ';
         return prefix + '„' + fLabel + '“ ' + opSym + ' „' + (valDisplay !== '' ? valDisplay : '(Wert)') + '“';
     }
 
@@ -382,13 +455,41 @@ export function initProcurementBlueprintDesigner() {
                   ? String(cond.value)
                   : ''
             : '';
+        const matchMode = cond && cond.match === 'any' ? 'any' : 'all';
+        const extraRule = cond && Array.isArray(cond.rules) && cond.rules.length > 1 ? cond.rules[1] : null;
+        const hasExtraRule = Boolean(extraRule && extraRule.field);
+        const selectedField2 = extraRule ? extraRule.field : '';
+        const selectedOp2 = extraRule ? extraRule.operator || 'equals' : 'equals';
+        const selectedVal2 = extraRule
+            ? Array.isArray(extraRule.value)
+                ? extraRule.value.join('|')
+                : extraRule.value !== undefined && extraRule.value !== null
+                  ? String(extraRule.value)
+                  : ''
+            : '';
 
         const catalog = getConditionFieldCatalog('gate');
         const fieldSelInfo = renderFieldSelectOptions(catalog, selectedField);
         const fieldDef = findConditionFieldDef(selectedField, 'gate');
         const isNoValue =
             selectedOp === 'is_not_empty' || selectedOp === 'is_empty' || selectedOp === 'not_empty' || selectedOp === 'empty';
-        const previewSentence = getConditionSentence(selectedField, selectedOp, selectedVal, 'gate');
+
+        const fieldSelInfo2 = renderFieldSelectOptions(catalog, selectedField2);
+        const fieldDef2 = findConditionFieldDef(selectedField2, 'gate');
+        const isNoValue2 =
+            selectedOp2 === 'is_not_empty' ||
+            selectedOp2 === 'is_empty' ||
+            selectedOp2 === 'not_empty' ||
+            selectedOp2 === 'empty';
+
+        let previewSentence = getConditionSentence(selectedField, selectedOp, selectedVal, 'gate');
+        if (hasExtraRule) {
+            const secondSentence = getConditionSentence(selectedField2, selectedOp2, selectedVal2, 'gate').replace(
+                /^Aktiv wenn:\s*/,
+                ''
+            );
+            previewSentence += (matchMode === 'any' ? ' ODER ' : ' UND ') + secondSentence;
+        }
 
         return (
             '<div class="gate-cond-box proc-subbox-surface mt-2" data-sidx="' +
@@ -463,9 +564,157 @@ export function initProcurementBlueprintDesigner() {
             (isNoValue ? '<div class="small text-muted pt-1"><em>Kein Vergleichswert erforderlich</em></div>' : '') +
             '</div>' +
             '</div>' +
+            '<div class="mt-2 pt-2" style="border-top:1px dotted var(--border-color);">' +
+            '<div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">' +
+            '<label class="small mb-0" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
+            '<input type="checkbox" class="gate-cond-rule2-enabled" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '" ' +
+            (hasExtraRule ? 'checked' : '') +
+            '> Zweites Kriterium kombinieren (UND / ODER)' +
+            '</label>' +
+            '<div class="gate-cond-match-wrap" style="' +
+            (hasExtraRule ? 'display:flex;' : 'display:none;') +
+            'align-items:center;gap:0.4rem;">' +
+            '<span class="small text-muted">Verknüpfung:</span>' +
+            '<select class="form-control form-control-sm gate-cond-match" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '" style="width:auto;">' +
+            '<option value="all" ' +
+            (matchMode === 'all' ? 'selected' : '') +
+            '>UND (Alle müssen zutreffen)</option>' +
+            '<option value="any" ' +
+            (matchMode === 'any' ? 'selected' : '') +
+            '>ODER (Mindestens eines muss zutreffen)</option>' +
+            '</select>' +
+            '</div>' +
+            '</div>' +
+            '<div class="gate-cond-rule2-row form-grid-3 mt-2" style="align-items:end;' +
+            (hasExtraRule ? 'display:grid;' : 'display:none;') +
+            '">' +
+            '<div>' +
+            '<label class="small text-muted mb-1">2. Prüffeld</label>' +
+            '<select class="form-control form-control-sm gate-cond-field2" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '">' +
+            fieldSelInfo2.html +
+            '</select>' +
+            '</div>' +
+            '<div>' +
+            '<label class="small text-muted mb-1">Operator</label>' +
+            '<select class="form-control form-control-sm gate-cond-op2" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '">' +
+            renderOperatorSelectOptions(selectedOp2) +
+            '</select>' +
+            '</div>' +
+            '<div>' +
+            '<label class="small text-muted mb-1">Vergleichswert</label>' +
+            '<input type="text" class="form-control form-control-sm gate-cond-val2" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '" placeholder="z. B. yes, low, 1000" value="' +
+            esc(selectedVal2) +
+            '" ' +
+            (isNoValue2 ? 'disabled' : '') +
+            '>' +
+            '</div>' +
+            '</div>' +
+            '</div>' +
             '<div class="small text-muted mt-2"><strong>Regel:</strong> <span class="gate-cond-summary-text">' +
             esc(previewSentence) +
             '</span></div>' +
+            '</div>' +
+            '</div>'
+        );
+    }
+
+    function renderGateAutoApproveBox(sIdx, gIdx, autoApproveCondition) {
+        const cond = normalizeCondition(autoApproveCondition);
+        const isEnabled = cond !== null;
+        const selectedField = cond ? cond.field : '';
+        const selectedOp = cond ? cond.operator : 'less_than_or_equal';
+        const selectedVal = cond
+            ? Array.isArray(cond.value)
+                ? cond.value.join('|')
+                : cond.value !== undefined && cond.value !== null
+                  ? String(cond.value)
+                  : ''
+            : '';
+
+        const catalog = getConditionFieldCatalog('gate_auto');
+        const fieldSelInfo = renderFieldSelectOptions(catalog, selectedField);
+        const previewSentence = isEnabled
+            ? getConditionSentence(selectedField, selectedOp, selectedVal, 'gate_auto')
+            : 'Manuelle Freigabe erforderlich';
+
+        return (
+            '<div class="gate-auto-box proc-subbox-surface mt-2" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '">' +
+            '<div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;">' +
+            '<label class="small mb-0 font-weight-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
+            '<input type="checkbox" class="gate-auto-enabled" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '" ' +
+            (isEnabled ? 'checked' : '') +
+            '> ' +
+            'Automatische Freigabe (Auto-Approval / Fast-Track) bei erfüllter Bedingung' +
+            '</label>' +
+            '<div class="gate-auto-preview-badge">' +
+            (isEnabled
+                ? '<span class="badge badge-warning" title="' + esc(previewSentence) + '">' + esc(previewSentence) + '</span>'
+                : '<span class="badge badge-neutral">Manuelle Prüfung</span>') +
+            '</div>' +
+            '</div>' +
+            '<div class="gate-auto-builder mt-2 pt-2" style="border-top:1px dashed var(--border-color);' +
+            (isEnabled ? 'display:block;' : 'display:none;') +
+            '">' +
+            '<div class="form-grid-3" style="align-items:end;">' +
+            '<div>' +
+            '<label class="small text-muted font-weight-bold mb-1">1. Prüffeld für Auto-Freigabe</label>' +
+            '<select class="form-control form-control-sm gate-auto-field" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '">' +
+            fieldSelInfo.html +
+            '</select>' +
+            '</div>' +
+            '<div>' +
+            '<label class="small text-muted font-weight-bold mb-1">2. Operator</label>' +
+            '<select class="form-control form-control-sm gate-auto-op" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '">' +
+            renderOperatorSelectOptions(selectedOp) +
+            '</select>' +
+            '</div>' +
+            '<div>' +
+            '<label class="small text-muted font-weight-bold mb-1">3. Schwellen- / Vergleichswert</label>' +
+            '<input type="text" class="form-control form-control-sm gate-auto-val" data-sidx="' +
+            sIdx +
+            '" data-gidx="' +
+            gIdx +
+            '" placeholder="z. B. 500, no, ok" value="' +
+            esc(selectedVal) +
+            '">' +
+            '</div>' +
+            '</div>' +
             '</div>' +
             '</div>'
         );
@@ -747,7 +996,7 @@ export function initProcurementBlueprintDesigner() {
                 '<div style="display:flex;gap:0.5rem;align-items:center;padding-bottom:0.15rem;">';
 
             if (isStd) {
-                if (f.key === 'service_center_id') {
+                if (isPermanentGovKey(f.key)) {
                     html += '<span class="badge badge-success">Pflicht</span>';
                 } else {
                     html +=
@@ -759,7 +1008,7 @@ export function initProcurementBlueprintDesigner() {
                         '> Aktiv</label>';
                 }
             }
-            if (f.key !== 'service_center_id') {
+            if (!isPermanentGovKey(f.key)) {
                 html +=
                     '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gov" data-idx="' +
                     idx +
@@ -822,14 +1071,14 @@ export function initProcurementBlueprintDesigner() {
                 esc(f.placeholder || '') +
                 '"></div>' +
                 '<div style="padding-top:1.1rem;"><label class="small' +
-                (f.key === 'service_center_id' ? ' text-muted' : '') +
+                (isPermanentGovKey(f.key) ? ' text-muted' : '') +
                 '"><input type="checkbox" class="gov-req" data-idx="' +
                 idx +
                 '" ' +
-                (f.required || f.key === 'service_center_id' ? 'checked' : '') +
-                (f.key === 'service_center_id' ? ' disabled' : '') +
+                (f.required || isPermanentGovKey(f.key) ? 'checked' : '') +
+                (isPermanentGovKey(f.key) ? ' disabled' : '') +
                 '> Pflichtfeld' +
-                (f.key === 'service_center_id' ? ' (fixiert)' : '') +
+                (isPermanentGovKey(f.key) ? ' (fixiert)' : '') +
                 '</label></div>' +
                 '</div>' +
                 '</div>';
@@ -1143,8 +1392,28 @@ export function initProcurementBlueprintDesigner() {
                 '" value="requester" readonly title="Wird beim Einreichen automatisch auf den jeweiligen Antragsteller aufgelöst">'
             );
         }
+        if (aType === 'business_owner' || aType === 'functional_admin' || aType === 'technical_owner') {
+            const labels = {
+                business_owner: 'Anwendungsverantwortung (aus Antrag)',
+                functional_admin: 'Fachliche Administration (aus Antrag)',
+                technical_owner: 'Technische Administration (aus Antrag)',
+            };
+            return (
+                '<input type="text" class="form-control form-control-sm gate-aval" data-sidx="' +
+                sIdx +
+                '" data-gidx="' +
+                gIdx +
+                '" value="selected" readonly title="Wird automatisch aus ' +
+                esc(labels[aType]) +
+                ' aufgelöst">'
+            );
+        }
         let html = '<select class="form-control form-control-sm gate-aval" data-sidx="' + sIdx + '" data-gidx="' + gIdx + '">';
         if (aType === 'service_center') {
+            html +=
+                '<option value="selected" ' +
+                (String(curVal) === 'selected' || !curVal ? 'selected' : '') +
+                '>Ausgewähltes Service-Center (aus Antrag)</option>';
             systemSCs.forEach((sc) => {
                 html += '<option value="' + esc(sc.id) + '" ' + (String(curVal) === String(sc.id) ? 'selected' : '') + '>' + esc(sc.name) + '</option>';
             });
@@ -1335,6 +1604,9 @@ export function initProcurementBlueprintDesigner() {
                     const prefCatsStr = Array.isArray(g.preferred_document_categories)
                         ? g.preferred_document_categories.join(', ')
                         : '';
+                    const reqCatsStr = Array.isArray(g.required_document_categories)
+                        ? g.required_document_categories.join(', ')
+                        : '';
                     const gFields = Array.isArray(g.form_schema) ? g.form_schema : [];
                     const gDeps = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : [];
                     let depsChipsHtml = '';
@@ -1427,6 +1699,15 @@ export function initProcurementBlueprintDesigner() {
                         '<option value="requester" ' +
                         (g.assignee_type === 'requester' ? 'selected' : '') +
                         '>Antragsteller</option>' +
+                        '<option value="business_owner" ' +
+                        (g.assignee_type === 'business_owner' ? 'selected' : '') +
+                        '>Anwendungsverantwortung (aus Antrag)</option>' +
+                        '<option value="functional_admin" ' +
+                        (g.assignee_type === 'functional_admin' ? 'selected' : '') +
+                        '>Fachliche Administration (aus Antrag)</option>' +
+                        '<option value="technical_owner" ' +
+                        (g.assignee_type === 'technical_owner' ? 'selected' : '') +
+                        '>Technische Administration (aus Antrag)</option>' +
                         '</select></div>' +
                         '<div><label class="small font-weight-bold">Zuständige Einheit / Rolle</label>' +
                         renderAssigneeValueSelect(sIdx, gIdx, g.assignee_type || 'role', g.assignee_value) +
@@ -1457,7 +1738,7 @@ export function initProcurementBlueprintDesigner() {
                         '">Löschen</button>' +
                         '</div>' +
                         '</div>' +
-                        '<div style="display:grid;grid-template-columns:0.8fr 1fr 1.8fr;gap:0.6rem;margin-top:0.5rem;align-items:end;">' +
+                        '<div style="display:grid;grid-template-columns:0.7fr 0.9fr 1.2fr 1.2fr;gap:0.6rem;margin-top:0.5rem;align-items:end;">' +
                         '<div><label class="small text-muted font-weight-bold">Quorum (Stimmen)</label>' +
                         '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' +
                         sIdx +
@@ -1482,8 +1763,17 @@ export function initProcurementBlueprintDesigner() {
                         '" placeholder="toms_security, avv_gdpr" value="' +
                         esc(prefCatsStr) +
                         '"></div>' +
+                        '<div><label class="small text-muted font-weight-bold">Pflicht-Dokumente vor Freigabe</label>' +
+                        '<input type="text" class="form-control form-control-sm gate-req-docs" data-sidx="' +
+                        sIdx +
+                        '" data-gidx="' +
+                        gIdx +
+                        '" placeholder="z. B. avv_gdpr, commercial_offer" value="' +
+                        esc(reqCatsStr) +
+                        '"></div>' +
                         '</div>' +
                         renderGateConditionBox(sIdx, gIdx, g.condition) +
+                        renderGateAutoApproveBox(sIdx, gIdx, g.auto_approve_condition) +
                         '<div class="gate-dag-bar proc-subbox-surface mt-2" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
@@ -1722,7 +2012,7 @@ export function initProcurementBlueprintDesigner() {
             if (govSchema[idx]) govSchema[idx].is_active = el.checked;
         });
         govSchema.forEach((f) => {
-            if (f.key === 'service_center_id') {
+            if (isPermanentGovKey(f.key)) {
                 f.required = true;
                 f.is_active = true;
             }
@@ -1820,6 +2110,9 @@ export function initProcurementBlueprintDesigner() {
             if (stagesDef[s] && stagesDef[s].gates[g]) {
                 stagesDef[s].gates[g].assignee_type = el.value;
                 if (el.value === 'requester') stagesDef[s].gates[g].assignee_value = 'requester';
+                if (el.value === 'business_owner' || el.value === 'functional_admin' || el.value === 'technical_owner') {
+                    stagesDef[s].gates[g].assignee_value = 'selected';
+                }
             }
         });
         document.querySelectorAll('.gate-aval').forEach((el) => {
@@ -1868,13 +2161,62 @@ export function initProcurementBlueprintDesigner() {
                     valVal = valInp.value.trim();
                 }
 
-                stagesDef[s].gates[g].condition = {
+                const primaryRule = {
                     field: fieldVal,
                     operator: opVal,
                     value: (opVal === 'in' || opVal === 'not_in') && valVal.includes('|') ? valVal.split('|') : valVal,
                 };
+
+                const r2Chk = box.querySelector('.gate-cond-rule2-enabled');
+                const matchSel = box.querySelector('.gate-cond-match');
+                const fSel2 = box.querySelector('.gate-cond-field2');
+                const opSel2 = box.querySelector('.gate-cond-op2');
+                const valInp2 = box.querySelector('.gate-cond-val2');
+
+                if (r2Chk && r2Chk.checked && fSel2 && fSel2.value.trim() !== '') {
+                    const opVal2 = opSel2 ? opSel2.value : 'equals';
+                    const rawVal2 = valInp2 ? valInp2.value.trim() : '';
+                    const secondaryRule = {
+                        field: fSel2.value.trim(),
+                        operator: opVal2,
+                        value: (opVal2 === 'in' || opVal2 === 'not_in') && rawVal2.includes('|') ? rawVal2.split('|') : rawVal2,
+                    };
+                    stagesDef[s].gates[g].condition = {
+                        match: matchSel && matchSel.value === 'any' ? 'any' : 'all',
+                        rules: [primaryRule, secondaryRule],
+                    };
+                } else {
+                    stagesDef[s].gates[g].condition = primaryRule;
+                }
             } else {
                 stagesDef[s].gates[g].condition = null;
+            }
+        });
+
+        document.querySelectorAll('.gate-auto-enabled').forEach((chk) => {
+            const s = parseInt(chk.getAttribute('data-sidx'), 10);
+            const g = parseInt(chk.getAttribute('data-gidx'), 10);
+            if (!stagesDef[s] || !stagesDef[s].gates[g]) return;
+            if (chk.checked) {
+                const box = chk.closest('.gate-auto-box');
+                if (!box) return;
+                const fSel = box.querySelector('.gate-auto-field');
+                const opSel = box.querySelector('.gate-auto-op');
+                const valInp = box.querySelector('.gate-auto-val');
+                const fieldVal = fSel ? fSel.value.trim() : '';
+                const opVal = opSel ? opSel.value : 'less_than_or_equal';
+                const valVal = valInp ? valInp.value.trim() : '';
+                if (fieldVal) {
+                    stagesDef[s].gates[g].auto_approve_condition = {
+                        field: fieldVal,
+                        operator: opVal,
+                        value: (opVal === 'in' || opVal === 'not_in') && valVal.includes('|') ? valVal.split('|') : valVal,
+                    };
+                } else {
+                    stagesDef[s].gates[g].auto_approve_condition = null;
+                }
+            } else {
+                stagesDef[s].gates[g].auto_approve_condition = null;
             }
         });
 
@@ -1883,6 +2225,16 @@ export function initProcurementBlueprintDesigner() {
             const g = parseInt(el.getAttribute('data-gidx'), 10);
             if (stagesDef[s] && stagesDef[s].gates[g]) {
                 stagesDef[s].gates[g].preferred_document_categories = el.value
+                    .split(',')
+                    .map((x) => x.trim())
+                    .filter(Boolean);
+            }
+        });
+        document.querySelectorAll('.gate-req-docs').forEach((el) => {
+            const s = parseInt(el.getAttribute('data-sidx'), 10);
+            const g = parseInt(el.getAttribute('data-gidx'), 10);
+            if (stagesDef[s] && stagesDef[s].gates[g]) {
+                stagesDef[s].gates[g].required_document_categories = el.value
                     .split(',')
                     .map((x) => x.trim())
                     .filter(Boolean);
@@ -1984,13 +2336,47 @@ export function initProcurementBlueprintDesigner() {
                   .map((x) => x.trim())
                   .filter(Boolean)
             : [];
-        pdfConfig = { completion_recipients: recList };
+        const transitionConfig = {};
+        document.querySelectorAll('.bp-trans-default').forEach((chk) => {
+            const k = chk.getAttribute('data-key');
+            if (k) {
+                transitionConfig[k] = transitionConfig[k] || {};
+                transitionConfig[k].default = chk.checked;
+            }
+        });
+        document.querySelectorAll('.bp-trans-required').forEach((chk) => {
+            const k = chk.getAttribute('data-key');
+            if (k) {
+                transitionConfig[k] = transitionConfig[k] || {};
+                transitionConfig[k].required = chk.checked;
+                if (chk.checked) {
+                    transitionConfig[k].default = true;
+                }
+            }
+        });
+        pdfConfig = {
+            ...pdfConfig,
+            completion_recipients: recList,
+            custom_stages_include_triage: true,
+            transition_config: transitionConfig,
+        };
 
         const cleanStages = JSON.parse(JSON.stringify(stagesDef));
         cleanStages.forEach((st) => {
             (st.gates || []).forEach((g) => {
-                if (g.condition && (!g.condition.field || String(g.condition.field).trim() === '')) {
+                if (
+                    g.condition &&
+                    !Array.isArray(g.condition.rules) &&
+                    (!g.condition.field || String(g.condition.field).trim() === '')
+                ) {
                     g.condition = null;
+                }
+                if (
+                    g.auto_approve_condition &&
+                    !Array.isArray(g.auto_approve_condition.rules) &&
+                    (!g.auto_approve_condition.field || String(g.auto_approve_condition.field).trim() === '')
+                ) {
+                    g.auto_approve_condition = null;
                 }
             });
         });
@@ -2109,6 +2495,145 @@ export function initProcurementBlueprintDesigner() {
             renderStages();
             syncFromDom();
             focusElement('.stage-title[data-sidx="' + (stagesDef.length - 1) + '"]', 'center');
+        });
+    }
+
+    const btnInsertTriage = document.getElementById('btn-insert-standard-triage-stage');
+    if (btnInsertTriage) {
+        btnInsertTriage.addEventListener('click', async () => {
+            syncFromDom();
+            const hasTriageStage = stagesDef.some(
+                (st) =>
+                    st.stage_key === 'stage_0_triage' ||
+                    (st.gates || []).some(
+                        (g) => g.gate_key === 'gate_triage_sc' || (g.gate_key || '').indexOf('gate_acceptance_') === 0
+                    )
+            );
+
+            if (hasTriageStage) {
+                const ok = await confirm(
+                    'Es existiert bereits eine Triage-Phase (Phase 0) oder ein Triage-Gate in diesem Blueprint. Möchtest du die Standard-Triagephase dennoch am Anfang einfügen?',
+                    {
+                        type: 'warning',
+                        title: 'Standard-Triagephase einfügen',
+                        confirmText: 'Dennoch einfügen',
+                    }
+                );
+                if (!ok) return;
+            }
+
+            const newTriageStage = {
+                stage_key: 'stage_0_triage',
+                title: 'Phase 0: Triage & Rollen-Übernahme',
+                description:
+                    'Formale Vollständigkeitsprüfung durch das Service-Center sowie verbindliche Rollen-Übernahme durch Anwendungsverantwortung, Fachliche Administration und Technische Administration.',
+                gates: [
+                    {
+                        gate_key: 'gate_triage_sc',
+                        title: 'Formale Vollständigkeitsprüfung & Triage (Service-Center)',
+                        assignee_type: 'service_center',
+                        assignee_value: 'selected',
+                        required_approvals_count: 1,
+                        sla_target_minutes: 960,
+                        depends_on_gate_keys: [],
+                        condition: null,
+                        preferred_document_categories: ['product_sheet', 'commercial_offer', 'architecture_diagram'],
+                        form_schema: [
+                            {
+                                key: 'triage_assessment',
+                                label: 'Ergebnis der Triage & Vollständigkeitsprüfung',
+                                type: 'select',
+                                required: true,
+                                options: [
+                                    { value: 'ready', label: 'Antrag vollständig – Fachprüfung freigeben' },
+                                    { value: 'minor_notes', label: 'Vollständig mit Hinweisen für Fachprüfer' },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        gate_key: 'gate_acceptance_business_owner',
+                        title: 'Rollen-Übernahme: Anwendungsverantwortung (Business Owner)',
+                        assignee_type: 'business_owner',
+                        assignee_value: 'selected',
+                        required_approvals_count: 1,
+                        sla_target_minutes: 1440,
+                        depends_on_gate_keys: ['gate_triage_sc'],
+                        condition: null,
+                        preferred_document_categories: ['product_sheet', 'commercial_offer'],
+                        form_schema: [
+                            {
+                                key: 'owner_consent',
+                                label: 'Bestätigung der Anwendungsverantwortung (Business Ownership)',
+                                type: 'select',
+                                required: true,
+                                options: [{ value: 'accepted', label: 'Verantwortung verbindlich übernommen' }],
+                            },
+                        ],
+                    },
+                    {
+                        gate_key: 'gate_acceptance_functional_admin',
+                        title: 'Rollen-Übernahme: Fachliche Administration',
+                        assignee_type: 'functional_admin',
+                        assignee_value: 'selected',
+                        required_approvals_count: 1,
+                        sla_target_minutes: 1440,
+                        depends_on_gate_keys: ['gate_triage_sc'],
+                        condition: null,
+                        preferred_document_categories: ['product_sheet'],
+                        form_schema: [
+                            {
+                                key: 'functional_consent',
+                                label: 'Bestätigung der Fachlichen Administration',
+                                type: 'select',
+                                required: true,
+                                options: [
+                                    { value: 'accepted', label: 'Fachliche Administration verbindlich übernommen' },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        gate_key: 'gate_acceptance_technical_owner',
+                        title: 'Rollen-Übernahme: Technische Administration (Application Owner)',
+                        assignee_type: 'technical_owner',
+                        assignee_value: 'selected',
+                        required_approvals_count: 1,
+                        sla_target_minutes: 1440,
+                        depends_on_gate_keys: ['gate_triage_sc'],
+                        condition: null,
+                        preferred_document_categories: ['architecture_diagram', 'product_sheet'],
+                        form_schema: [
+                            {
+                                key: 'tech_consent',
+                                label: 'Bestätigung der Technischen Administration',
+                                type: 'select',
+                                required: true,
+                                options: [
+                                    { value: 'accepted', label: 'Technische Administration verbindlich übernommen' },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            };
+
+            stagesDef.unshift(newTriageStage);
+            if (stagesDef.length > 1 && Array.isArray(stagesDef[1].gates)) {
+                stagesDef[1].gates.forEach((g) => {
+                    if (!Array.isArray(g.depends_on_gate_keys) || g.depends_on_gate_keys.length === 0) {
+                        g.depends_on_gate_keys = [
+                            'gate_acceptance_business_owner',
+                            'gate_acceptance_functional_admin',
+                            'gate_acceptance_technical_owner',
+                        ];
+                    }
+                });
+            }
+
+            renderStages();
+            syncFromDom();
+            focusElement('.stage-title[data-sidx="0"]', 'center');
         });
     }
 
@@ -2541,6 +3066,31 @@ export function initProcurementBlueprintDesigner() {
         } else if (ev.target.classList.contains('gate-cond-val-select')) {
             const boxG3 = ev.target.closest('.gate-cond-box');
             if (boxG3) updateConditionLivePreview(boxG3, 'gate');
+            syncFromDom();
+        } else if (ev.target.classList.contains('gate-cond-rule2-enabled')) {
+            const boxG4 = ev.target.closest('.gate-cond-box');
+            if (boxG4) {
+                const r2Row = boxG4.querySelector('.gate-cond-rule2-row');
+                const matchWrap = boxG4.querySelector('.gate-cond-match-wrap');
+                if (r2Row) r2Row.style.display = ev.target.checked ? 'grid' : 'none';
+                if (matchWrap) matchWrap.style.display = ev.target.checked ? 'flex' : 'none';
+            }
+            syncFromDom();
+        } else if (ev.target.classList.contains('gate-auto-enabled')) {
+            const boxAuto = ev.target.closest('.gate-auto-box');
+            if (boxAuto) {
+                const builderAuto = boxAuto.querySelector('.gate-auto-builder');
+                if (builderAuto) builderAuto.style.display = ev.target.checked ? 'block' : 'none';
+            }
+            syncFromDom();
+        } else if (ev.target.classList.contains('bp-trans-required')) {
+            const k = ev.target.getAttribute('data-key');
+            if (k && ev.target.checked) {
+                const defChk = document.querySelector('.bp-trans-default[data-key="' + k + '"]');
+                if (defChk) defChk.checked = true;
+            }
+            syncFromDom();
+        } else if (ev.target.classList.contains('bp-trans-default')) {
             syncFromDom();
         } else if (
             ev.target.classList.contains('gov-type') ||

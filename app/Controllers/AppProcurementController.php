@@ -186,9 +186,9 @@ final readonly class AppProcurementController
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
         $aiAvailable = $this->aiAssistantService->isAiAnalysisAvailable($activeBlueprint?->defaultServiceCenterId);
 
-        $governanceSchema = ($activeBlueprint !== null && $activeBlueprint->governanceFormSchema !== [])
-            ? $activeBlueprint->governanceFormSchema
-            : AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+        $governanceSchema = AppProcurementBlueprintService::ensurePermanentGovernanceFields(
+            $activeBlueprint !== null ? $activeBlueprint->governanceFormSchema : []
+        );
 
         View::render('procurement/create', [
             'pageTitle'          => 'Neue Beschaffung starten – ServiceAnker',
@@ -236,9 +236,7 @@ final readonly class AppProcurementController
             $submitImmediately = $action !== 'draft' && $request->input('save_as_draft') !== '1';
 
             $govFieldsByKey = [];
-            $effectiveGovSchema = $blueprint->governanceFormSchema !== []
-                ? $blueprint->governanceFormSchema
-                : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+            $effectiveGovSchema = \App\Services\AppProcurementBlueprintService::ensurePermanentGovernanceFields($blueprint->governanceFormSchema);
             foreach ($effectiveGovSchema as $gf) {
                 if (is_array($gf) && isset($gf['key'])) {
                     $govFieldsByKey[(string)$gf['key']] = $gf;
@@ -429,9 +427,7 @@ final readonly class AppProcurementController
                 } catch (\Throwable) {}
             }
 
-            $governanceSchema = $blueprint->governanceFormSchema !== []
-                ? $blueprint->governanceFormSchema
-                : AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+            $governanceSchema = AppProcurementBlueprintService::ensurePermanentGovernanceFields($blueprint->governanceFormSchema);
 
             View::render('procurement/edit', [
                 'pageTitle'          => 'Entwurf bearbeiten: ' . $proc->requestNumber . ' – ServiceAnker',
@@ -485,9 +481,7 @@ final readonly class AppProcurementController
             $submitImmediately = $action === 'submit';
 
             $govFieldsByKey = [];
-            $effectiveGovSchema = $blueprint->governanceFormSchema !== []
-                ? $blueprint->governanceFormSchema
-                : \App\Services\AppProcurementBlueprintService::getDefaultGovernanceFormSchema();
+            $effectiveGovSchema = \App\Services\AppProcurementBlueprintService::ensurePermanentGovernanceFields($blueprint->governanceFormSchema);
             foreach ($effectiveGovSchema as $gf) {
                 if (is_array($gf) && isset($gf['key'])) {
                     $govFieldsByKey[(string)$gf['key']] = $gf;

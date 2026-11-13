@@ -18,6 +18,13 @@ use Throwable;
 
 class AppProcurementBlueprintService
 {
+    public const PERMANENT_GOVERNANCE_KEYS = [
+        'service_center_id',
+        'business_owner',
+        'functional_admin',
+        'technical_owner',
+    ];
+
     private PDO $pdo;
     private AppProcurementBlueprintRepository $blueprintRepository;
     private AuditLogRepository $auditLogRepository;
@@ -91,6 +98,22 @@ class AppProcurementBlueprintService
             throw new ValidationException('Das Standard-Service-Center muss in der Liste der freigegebenen Service-Center enthalten sein.', ['default_service_center_id' => 'Ungültige Auswahl']);
         }
 
+        $normalizedGovSchema = [];
+        $permanentGovKeys = ['service_center_id', 'business_owner', 'functional_admin', 'technical_owner'];
+        foreach ($dto->governanceFormSchema as $govField) {
+            if (is_array($govField) && in_array((string) ($govField['key'] ?? ''), $permanentGovKeys, true)) {
+                $govField['required'] = true;
+                if (array_key_exists('is_active', $govField)) {
+                    $govField['is_active'] = true;
+                }
+            }
+            $normalizedGovSchema[] = $govField;
+        }
+        $normalizedPdfConfig = $dto->pdfConfig;
+        if (!isset($normalizedPdfConfig['transition_config']) || !is_array($normalizedPdfConfig['transition_config'])) {
+            $normalizedPdfConfig['transition_config'] = self::getDefaultTransitionConfig();
+        }
+
         $dtoToSave = new SaveProcurementBlueprintDto(
             id:                     $dto->id,
             name:                   $dto->name,
@@ -99,12 +122,12 @@ class AppProcurementBlueprintService
             icon:                   $dto->icon,
             intakeFormSchema:       $dto->intakeFormSchema,
             stagesDefinition:       $dto->stagesDefinition,
-            pdfConfig:              $dto->pdfConfig,
+            pdfConfig:              $normalizedPdfConfig,
             defaultServiceCenterId: $dto->defaultServiceCenterId,
             isActive:               $dto->isActive,
             completionRecipients:   $dto->completionRecipients,
             defaultCiType:          $dto->defaultCiType,
-            governanceFormSchema:   $dto->governanceFormSchema,
+            governanceFormSchema:   $normalizedGovSchema,
             notificationRecipients: $dto->notificationRecipients,
             allowedServiceCenterIds: $allowedScIds,
             targetCompletionDays:   $dto->targetCompletionDays,
@@ -313,6 +336,28 @@ class AppProcurementBlueprintService
                 $allGates[$gKey] = true;
                 $deps = $gate['depends_on_gate_keys'] ?? [];
                 $adj[$gKey] = is_array($deps) ? array_values(array_filter(array_map('strval', $deps))) : [];
+
+                $aType = (string) ($gate['assignee_type'] ?? 'role');
+                $allowedATypes = [
+                    'role',
+                    'service_center',
+                    'position',
+                    'user',
+                    'requester',
+                    'business_owner',
+                    'functional_admin',
+                    'technical_owner',
+                ];
+                if (!in_array($aType, $allowedATypes, true)) {
+                    throw new ValidationException("Ungültiger Zuständigkeitstyp '{$aType}' bei Gate '{$gKey}'.");
+                }
+
+                if (!empty($gate['condition']) && is_array($gate['condition'])) {
+                    $this->validateConditionStructure($gate['condition'], $gKey);
+                }
+                if (!empty($gate['auto_approve_condition']) && is_array($gate['auto_approve_condition'])) {
+                    $this->validateConditionStructure($gate['auto_approve_condition'], $gKey);
+                }
             }
         }
 
@@ -348,6 +393,31 @@ class AppProcurementBlueprintService
             if (($state[$node] ?? 0) === 0) {
                 $visit($node);
             }
+        }
+    }
+
+    /**
+     * Validiert eine einfache Bedingung oder eine kombinierte UND/ODER-Regelgruppe.
+     *
+     * @param array<string, mixed> $cond
+     */
+    private function validateConditionStructure(array $cond, string $gateKey): void
+    {
+        if (isset($cond['rules']) && is_array($cond['rules'])) {
+            $match = (string) ($cond['match'] ?? 'all');
+            if (!in_array($match, ['all', 'any'], true)) {
+                throw new ValidationException("Ungültiger Verknüpfungsmodus '{$match}' in der Bedingung von Gate '{$gateKey}'.");
+            }
+            foreach ($cond['rules'] as $rule) {
+                if (!is_array($rule) || trim((string) ($rule['field'] ?? '')) === '') {
+                    throw new ValidationException("Unvollständige Teilbedingung bei Gate '{$gateKey}'.");
+                }
+            }
+            return;
+        }
+
+        if (trim((string) ($cond['field'] ?? '')) === '') {
+            throw new ValidationException("Unvollständige Bedingung bei Gate '{$gateKey}': Feldname fehlt.");
         }
     }
 
@@ -425,6 +495,7 @@ class AppProcurementBlueprintService
         ];
 
         $saasStages = [
+            self::getDefaultTriageStageDefinition(),
             [
                 'stage_key'   => 'stage_1_architecture',
                 'stage_title' => 'Phase 1: Vorprüfung & IT-Architektur',
@@ -436,7 +507,11 @@ class AppProcurementBlueprintService
                         'gate_order'              => 1,
                         'assignee_type'           => 'role',
                         'assignee_value'          => 'teamlead',
-                        'depends_on_gate_keys'    => [],
+                        'depends_on_gate_keys'    => [
+                            'gate_acceptance_business_owner',
+                            'gate_acceptance_functional_admin',
+                            'gate_acceptance_technical_owner',
+                        ],
                         'condition'               => null,
                         'preferred_doc_categories'=> ['product_sheet', 'architecture_diagram'],
                         'form_schema'             => [
@@ -716,6 +791,7 @@ class AppProcurementBlueprintService
         ];
 
         $onPremStages = [
+            self::getDefaultTriageStageDefinition(),
             [
                 'stage_key'   => 'stage_1_infra',
                 'stage_title' => 'Phase 1: Systemarchitektur & Server-Infrastruktur',
@@ -727,7 +803,11 @@ class AppProcurementBlueprintService
                         'gate_order'              => 1,
                         'assignee_type'           => 'role',
                         'assignee_value'          => 'agent',
-                        'depends_on_gate_keys'    => [],
+                        'depends_on_gate_keys'    => [
+                            'gate_acceptance_business_owner',
+                            'gate_acceptance_functional_admin',
+                            'gate_acceptance_technical_owner',
+                        ],
                         'condition'               => null,
                         'preferred_doc_categories'=> ['architecture_diagram', 'product_sheet'],
                         'form_schema'             => [
@@ -878,7 +958,9 @@ class AppProcurementBlueprintService
         ];
 
         $defaultPdfConfig = [
-            'completion_recipients' => [],
+            'completion_recipients'        => [],
+            'custom_stages_include_triage' => true,
+            'transition_config'            => self::getDefaultTransitionConfig(),
         ];
 
         return [
@@ -913,6 +995,228 @@ class AppProcurementBlueprintService
                 allowedServiceCenterIds: [1],
             ),
         ];
+    }
+
+    /**
+     * Liefert die kanonische Vorlage für Phase 0 (Triage & Rollenübernahme).
+     *
+     * @return array<string, mixed>
+     */
+    public static function getDefaultTriageStageDefinition(): array
+    {
+        return [
+            'stage_key'   => 'stage_0_triage',
+            'stage_title' => 'Phase 0: Triage & Rollen-Zustimmung',
+            'stage_order' => 0,
+            'gates'       => [
+                [
+                    'gate_key'                     => 'gate_triage_sc',
+                    'gate_title'                   => 'Service-Center Triage & Prozess-Freigabe',
+                    'gate_order'                   => 1,
+                    'assignee_type'                => 'service_center',
+                    'assignee_value'               => 'selected',
+                    'depends_on_gate_keys'         => [],
+                    'condition'                    => null,
+                    'auto_approve_condition'       => null,
+                    'preferred_doc_categories'     => ['product_sheet', 'offer'],
+                    'required_document_categories' => [],
+                    'form_schema'                  => [
+                        [
+                            'key'      => 'triage_assessment',
+                            'label'    => 'Ergebnis der Vorprüfung & Vollständigkeit',
+                            'type'     => 'textarea',
+                            'required' => true,
+                        ],
+                    ],
+                ],
+                [
+                    'gate_key'                     => 'gate_acceptance_business_owner',
+                    'gate_title'                   => 'Zustimmung Anwendungsverantwortung',
+                    'gate_order'                   => 2,
+                    'assignee_type'                => 'business_owner',
+                    'assignee_value'               => 'selected',
+                    'depends_on_gate_keys'         => ['gate_triage_sc'],
+                    'condition'                    => null,
+                    'auto_approve_condition'       => null,
+                    'preferred_doc_categories'     => [],
+                    'required_document_categories' => [],
+                    'form_schema'                  => [
+                        [
+                            'key'      => 'owner_consent',
+                            'label'    => 'Bestätigung der Anwendungsverantwortung für Betrieb & Daten',
+                            'type'     => 'text',
+                            'required' => false,
+                        ],
+                    ],
+                ],
+                [
+                    'gate_key'                     => 'gate_acceptance_functional_admin',
+                    'gate_title'                   => 'Zustimmung Fachliche Administration',
+                    'gate_order'                   => 3,
+                    'assignee_type'                => 'functional_admin',
+                    'assignee_value'               => 'selected',
+                    'depends_on_gate_keys'         => ['gate_triage_sc'],
+                    'condition'                    => null,
+                    'auto_approve_condition'       => null,
+                    'preferred_doc_categories'     => [],
+                    'required_document_categories' => [],
+                    'form_schema'                  => [
+                        [
+                            'key'      => 'functional_consent',
+                            'label'    => 'Bestätigung der fachlichen Administrationsverantwortung',
+                            'type'     => 'text',
+                            'required' => false,
+                        ],
+                    ],
+                ],
+                [
+                    'gate_key'                     => 'gate_acceptance_technical_owner',
+                    'gate_title'                   => 'Zustimmung Technische Administration',
+                    'gate_order'                   => 4,
+                    'assignee_type'                => 'technical_owner',
+                    'assignee_value'               => 'selected',
+                    'depends_on_gate_keys'         => ['gate_triage_sc'],
+                    'condition'                    => null,
+                    'auto_approve_condition'       => null,
+                    'preferred_doc_categories'     => [],
+                    'required_document_categories' => [],
+                    'form_schema'                  => [
+                        [
+                            'key'      => 'tech_consent',
+                            'label'    => 'Bestätigung der technischen Administrationsverantwortung',
+                            'type'     => 'text',
+                            'required' => false,
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Liefert die Standard-Konfiguration für die Go-Live-Transition.
+     *
+     * @return array<string, array{default: bool, required: bool}>
+     */
+    public static function getDefaultTransitionConfig(): array
+    {
+        return [
+            'create_cmdb_ci'          => ['default' => true, 'required' => false],
+            'create_sam_contract'     => ['default' => true, 'required' => false],
+            'create_sam_license_pool' => ['default' => true, 'required' => false],
+            'create_rollout_change'   => ['default' => true, 'required' => false],
+        ];
+    }
+
+    /**
+     * Ergänzt bei Bestands-Blueprints ohne explizite Triage-Konfiguration die Standard-Triagephase
+     * und verknüpft nachgelagerte Einstiegs-Gates automatisch mit den 3 Rollenübernahme-Gates.
+     *
+     * @param list<array<string, mixed>> $stages
+     * @param array<string, mixed> $pdfConfig
+     * @return list<array<string, mixed>>
+     */
+    public static function normalizeStagesWithTriage(array $stages, array $pdfConfig = []): array
+    {
+        if (!empty($pdfConfig['custom_stages_include_triage'])) {
+            return $stages;
+        }
+
+        foreach ($stages as $st) {
+            if (($st['stage_key'] ?? '') === 'stage_0_triage' || (int) ($st['stage_order'] ?? -1) === 0) {
+                return $stages;
+            }
+            foreach (($st['gates'] ?? []) as $g) {
+                if (in_array((string) ($g['gate_key'] ?? ''), [
+                    'gate_triage_sc',
+                    'gate_acceptance_business_owner',
+                    'gate_acceptance_functional_admin',
+                    'gate_acceptance_technical_owner',
+                ], true)) {
+                    return $stages;
+                }
+            }
+        }
+
+        $triageStage = self::getDefaultTriageStageDefinition();
+        $acceptanceKeys = [
+            'gate_acceptance_business_owner',
+            'gate_acceptance_functional_admin',
+            'gate_acceptance_technical_owner',
+        ];
+
+        $normalizedAfter = [];
+        foreach ($stages as $sIdx => $stage) {
+            $gates = [];
+            foreach (($stage['gates'] ?? []) as $gate) {
+                $deps = is_array($gate['depends_on_gate_keys'] ?? null)
+                    ? array_values(array_filter(array_map('strval', $gate['depends_on_gate_keys'])))
+                    : [];
+                if ($deps === []) {
+                    $gate['depends_on_gate_keys'] = $acceptanceKeys;
+                }
+                $gates[] = $gate;
+            }
+            $stage['gates'] = $gates;
+            if (!isset($stage['stage_order']) || (int) $stage['stage_order'] <= 0) {
+                $stage['stage_order'] = $sIdx + 1;
+            }
+            $normalizedAfter[] = $stage;
+        }
+
+        return array_merge([$triageStage], $normalizedAfter);
+    }
+
+    /**
+     * Stellt sicher, dass die 4 permanenten Governance-Pflichtfelder immer aktiv und verpflichtend im Schema enthalten sind.
+     *
+     * @param list<array<string, mixed>> $schema
+     * @return list<array<string, mixed>>
+     */
+    public static function ensurePermanentGovernanceFields(array $schema): array
+    {
+        $defaults = self::getDefaultGovernanceFormSchema();
+        if ($schema === []) {
+            return $defaults;
+        }
+
+        $permanentKeys = ['service_center_id', 'business_owner', 'functional_admin', 'technical_owner'];
+        $defaultMap = [];
+        foreach ($defaults as $def) {
+            $defaultMap[(string) $def['key']] = $def;
+        }
+
+        $seenKeys = [];
+        $normalized = [];
+        foreach ($schema as $field) {
+            if (!is_array($field)) {
+                continue;
+            }
+            $key = trim((string) ($field['key'] ?? ''));
+            if ($key === '') {
+                continue;
+            }
+            if (in_array($key, $permanentKeys, true)) {
+                $field['required']    = true;
+                $field['is_active']   = true;
+                $field['is_standard'] = true;
+            }
+            $seenKeys[$key] = true;
+            $normalized[] = $field;
+        }
+
+        $missingPermanent = [];
+        foreach ($permanentKeys as $pKey) {
+            if (!isset($seenKeys[$pKey]) && isset($defaultMap[$pKey])) {
+                $def = $defaultMap[$pKey];
+                $def['required']    = true;
+                $def['is_active']   = true;
+                $def['is_standard'] = true;
+                $missingPermanent[] = $def;
+            }
+        }
+
+        return array_values(array_merge($missingPermanent, $normalized));
     }
 
     /**

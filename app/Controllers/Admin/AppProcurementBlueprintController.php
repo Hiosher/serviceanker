@@ -103,6 +103,14 @@ final readonly class AppProcurementBlueprintController
             'isEdit'                  => false,
             'blueprint'               => $sourceBlueprint,
             'defaultGovernanceSchema' => AppProcurementBlueprintService::getDefaultGovernanceFormSchema(),
+            'normalizedGovernance'    => AppProcurementBlueprintService::ensurePermanentGovernanceFields(
+                $sourceBlueprint !== null ? $sourceBlueprint->governanceFormSchema : AppProcurementBlueprintService::getDefaultGovernanceFormSchema()
+            ),
+            'normalizedStages'        => $sourceBlueprint !== null
+                ? AppProcurementBlueprintService::normalizeStagesWithTriage($sourceBlueprint->stagesDefinition, $sourceBlueprint->pdfConfig)
+                : null,
+            'defaultTriageStage'      => AppProcurementBlueprintService::getDefaultTriageStageDefinition(),
+            'defaultTransitionConfig' => AppProcurementBlueprintService::getDefaultTransitionConfig(),
             'serviceCenters'          => $serviceCenters,
             'roles'                   => $roles,
             'users'                   => $users,
@@ -149,6 +157,10 @@ final readonly class AppProcurementBlueprintController
                 'isEdit'                  => true,
                 'blueprint'               => $blueprint,
                 'defaultGovernanceSchema' => AppProcurementBlueprintService::getDefaultGovernanceFormSchema(),
+                'normalizedGovernance'    => AppProcurementBlueprintService::ensurePermanentGovernanceFields($blueprint->governanceFormSchema),
+                'normalizedStages'        => AppProcurementBlueprintService::normalizeStagesWithTriage($blueprint->stagesDefinition, $blueprint->pdfConfig),
+                'defaultTriageStage'      => AppProcurementBlueprintService::getDefaultTriageStageDefinition(),
+                'defaultTransitionConfig' => AppProcurementBlueprintService::getDefaultTransitionConfig(),
                 'serviceCenters'          => $serviceCenters,
                 'roles'                   => $roles,
                 'users'                   => $users,
@@ -216,6 +228,9 @@ final readonly class AppProcurementBlueprintController
             $slaProfileIdRaw = (int) $request->input('sla_profile_id', 0);
             $slaProfileId = $slaProfileIdRaw > 0 ? $slaProfileIdRaw : null;
 
+            $normalizedPdfConfig = is_array($pdfConfig) ? $pdfConfig : [];
+            $normalizedPdfConfig['custom_stages_include_triage'] = true;
+
             $dto = new SaveProcurementBlueprintDto(
                 id:                     $id,
                 name:                   $name,
@@ -224,12 +239,12 @@ final readonly class AppProcurementBlueprintController
                 icon:                   $icon,
                 intakeFormSchema:       is_array($intakeSchema) ? array_values($intakeSchema) : [],
                 stagesDefinition:       is_array($stagesDef) ? array_values($stagesDef) : [],
-                pdfConfig:              is_array($pdfConfig) ? $pdfConfig : [],
+                pdfConfig:              $normalizedPdfConfig,
                 defaultServiceCenterId: $scIdRaw > 0 ? $scIdRaw : null,
                 isActive:               $isActive,
                 completionRecipients:   $notifRecipients,
                 defaultCiType:          $defaultCiType,
-                governanceFormSchema:   is_array($governanceSchema) ? array_values($governanceSchema) : [],
+                governanceFormSchema:   AppProcurementBlueprintService::ensurePermanentGovernanceFields(is_array($governanceSchema) ? array_values($governanceSchema) : []),
                 notificationRecipients: $notifRecipients,
                 allowedServiceCenterIds: $allowedScIds,
                 targetCompletionDays:   $targetCompletionDays,
