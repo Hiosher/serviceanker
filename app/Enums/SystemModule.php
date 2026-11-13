@@ -93,4 +93,35 @@ enum SystemModule: string
     {
         return 'MODULE_' . strtoupper($this->value) . '_ENABLED';
     }
+
+    public function manualBasename(): string
+    {
+        return match ($this) {
+            self::TICKETING                       => '01_ticketing.md',
+            self::CHANGE_MANAGEMENT               => '02_change_management.md',
+            self::CMDB                            => '03_cmdb.md',
+            self::IRM                             => '04_irm.md',
+            self::KNOWLEDGE_BASE                  => '05_knowledge_base.md',
+            self::REPORTING_CSAT                  => '06_reporting_csat.md',
+            self::STATUS_PAGE                     => '07_status_page.md',
+            self::AI_ASSISTANT                    => '08_ai_assistant.md',
+            self::PROBLEM_MANAGEMENT              => '09_problem_management.md',
+            self::MAJOR_INCIDENTS                 => '10_major_incidents.md',
+            self::CANNED_RESPONSES_MACROS         => '11_canned_responses_macros.md',
+            self::CONTRACT_AND_LICENSE_MANAGEMENT => '12_contract_and_license_management.md',
+            self::APP_PROCUREMENT                 => '13_app_procurement.md',
+            self::SCIM                            => '14_scim.md',
+            self::SELF_SERVICE_ORDERS             => '15_self_service_orders.md',
+        };
+    }
+
+    public function userManualDocPath(): string
+    {
+        return 'modules/user/' . $this->manualBasename();
+    }
+
+    public function adminManualDocPath(): string
+    {
+        return 'modules/admin/' . $this->manualBasename();
+    }
 }

@@ -1,0 +1,81 @@
+# Modul-Handbuch (Administration): 04. Identity & Rights Management (IRM / IGA)
+
+> **Systemmodul:** `SystemModule::IRM` (`irm`)  
+> **Modul-Schalter:** `module.irm.enabled` · `.env`: `MODULE_IRM_ENABLED`  
+> **Zielgruppe:** Systemadministratoren (`admin`), Berechtigungsmanager, Sicherheitsbeauftragte, Revisoren (`revisor`)  
+> **Korrespondierendes Benutzer-Handbuch:** [`docs/modules/user/04_irm.md`](../user/04_irm.md)  
+> **Master-Referenzen:** [`docs/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+
+---
+
+## 1. Architektur, Modul-Schalter & Abhängigkeiten
+
+Das Modul **Identity & Rights Management (`irm`)** stellt das zentrale Identity Governance & Administration (IGA) Framework in ServiceAnker bereit. Es verwaltet die Aufbauorganisation (**Organisatorische Stellen & Vorgesetzten-Hierarchie**), den **Berechtigungskatalog (Entitlements)**, **stellenbasierte Sollkonzepte**, die zweistufige Genehmigungs-Engine (`AccessRequestService`), die **Provisionierungs-Queue** (inkl. automatischem LDAP-Gruppen-Provisioning), den **Zielsystem-Soll-Ist-Abgleich** sowie **Rezertifizierungskampagnen**.
+
+| Verwaltungsbereich | URL-Pfad | Zuständiger Controller | Kern-Services & Tabellen |
+| :--- | :--- | :--- | :--- |
+| **Organisatorische Stellen & Sollkonzepte** | `/irm/positions` (Fallback: `/admin/settings?tab=positions`) | `PositionController` | `PositionService` (`org_positions`, `position_entitlements`, `user_positions`) |
+| **Berechtigungskatalog & Kritikalität** | `/irm/entitlements` | `EntitlementController` | `EntitlementService` (`entitlements`, `user_entitlements`) |
+| **Antrags- & Freigabe-Steuerung (`IRM#`)** | `/irm/request`, `/irm/team-access`, `/irm/my-access` | `AccessRequestController` | `AccessRequestService` (`access_requests`) |
+| **Provisionierungs-Queue & Auto-Provisioning** | `/irm/queue` | `ProvisioningQueueController` | `IrmProvisioningService`, `LdapService` (`irm_provisioning_queue`) |
+| **Zielsystem-Import & Soll-Ist-Reconciliation** | `/irm/actual-entitlements` | `TargetSystemImportController` | `TargetSystemReconciliationService` (`irm_target_imports`, `irm_reconciliation_findings`) |
+| **Rezertifizierungskampagnen (Access Reviews)** | `/irm/certification` | `CertificationController` | `CertificationService` (`irm_certification_campaigns`, `irm_certification_items`) |
+
+### Verhalten bei Deaktivierung (`MODULE_IRM_ENABLED=false`, `F-058`)
+Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menüpunkte (Katalog, Sollkonzepte, Rezertifizierung) aus. Da **organisatorische Stellen** jedoch auch für Genehmigungsworkflows und die Anwendungsbeschaffung benötigt werden, stellt `/admin/settings?tab=positions` automatisch eine schlanke Fallback-Verwaltung für Stellen und deren Besetzung bereit.
+
+---
+
+## 2. Admin-GUI & Modul-Konfiguration
+
+### 2.1 Organisatorische Stellen & Stellen-Sollkonzepte pflegen (`/irm/positions`)
+1. **Stellenhierarchie aufbauen:**
+   * Lege für jede Funktion im Organigramm eine Stelle mit eindeutigem Code (z. B. `FIN-AP-01`), Bezeichnung, Abteilung und **übergeordneter Vorgesetzten-Stelle** an.
+   * Die Vorgesetzten-Stelle bestimmt automatisch den **Erstgenehmiger (Stufe 1)** bei Berechtigungs- und Serviceanträgen.
+2. **Sollkonzept hinterlegen:**
+   * Ordne jeder Stelle die Standard-Berechtigungen zu, die jeder Inhaber dieser Funktion zwingend benötigt.
+3. **Benutzer zuordnen (Joiner / Mover):**
+   * Weise Mitarbeitern ihre Stelle zu. Der `PositionService` berechnet sofort das Delta: Fehlende Soll-Berechtigungen werden automatisch zur Provisionierung eingereiht, nicht mehr gültige Stellenrechte der alten Position werden automatisch zum Entzug (`Revoke`) vorgemerkt.
+
+### 2.2 Berechtigungskatalog & Auto-Provisioning konfigurieren (`/irm/entitlements`)
+1. **Berechtigung anlegen:**
+   * Verknüpfe die Berechtigung mit einem **CMDB-Anwendungs-CI** (dessen Fachverantwortlicher / Data Owner als **Zweitgenehmiger in Stufe 2** fungiert).
+   * Wähle Kritikalität (*Niedrig*, *Mittel*, *Hoch*, *Kritisch*) und Provisionierungsart:
+     * **Automatisch via LDAP/AD (`ldap_group`):** Hinterlege den Distinguished Name (`DN`) der Ziel-Active-Directory-Gruppe. Nach Freigabe fügt `cron_irm_provision.php` den Benutzer ohne manuellen Eingriff der Gruppe hinzu.
+     * **Manuell / Ticket-Queue (`manual`):** Erzeugt einen strukturierten Provisionierungsauftrag in `/irm/queue`.
+
+### 2.3 Zielsystem-Abgleich (`/irm/actual-entitlements`) & Rezertifizierung (`/irm/certification`)
+* **Soll-Ist-Abgleich (`F-014`):** Importiere regelmäßig CSV-Berechtigungslisten aus Zielsystemen ( oder nutze Vorlagen aus `/data`). Das System markiert unautorisierte **Schatten-Rechte (Orphaned)** und ermöglicht deren sofortigen Entzug per 1-Klick.
+* **Rezertifizierungskampagnen starten:** Lege unter `/irm/certification` Kampagnen für bestimmte Anwendungen, Kritikalitätsstufen oder Abteilungen mit festem Stichtag an. Nicht fristgerecht bestätigte oder abgelehnte Rechte gehen automatisch in den Entzugs-Workflow.
+
+---
+
+## 3. RBAC-Berechtigungsmatrix
+
+| Permission-Slug | Beschreibung | Standard-Rollen | 4AP-Empfehlung |
+| :--- | :--- | :--- | :--- |
+| `irm.request` | Eigene Berechtigungen im Self-Service beantragen und einsehen | Alle Rollen | Nein |
+| `irm.approve` | Berechtigungsanträge (Vorgesetzter / Data Owner) & Rezertifizierungen entscheiden | `approver`, `teamlead`, `admin` | Optional |
+| `irm.entitlements.manage` | Berechtigungskatalog und Zielsystem-Zuordnungen pflegen | `admin`, `teamlead` | **Ja** |
+| `irm.positions.manage` | Organisatorische Stellen, Hierarchie und Sollkonzepte verwalten | `admin`, `teamlead` | **Ja** |
+| `irm.provision` | Manuelle Provisionierungs-Queue (`/irm/queue`) abarbeiten | `agent`, `teamlead`, `admin` | Nein |
+| `irm.reconcile` | Zielsystem-Ist-Daten importieren und Soll-Ist-Abweichungen bereinigen | `admin`, `teamlead` | Optional |
+| `irm.certification.manage` | Rezertifizierungskampagnen anlegen, überwachen und abschließen | `admin`, `teamlead`, `revisor` (View) | **Ja** |
+
+---
+
+## 4. CLI-Worker, Cronjobs & Automatisierung
+
+| CLI-Skript | Empfohlenes Intervall | Aufgabe & Funktionsweise |
+| :--- | :--- | :--- |
+| `cli/cron_irm_provision.php` | Alle 2–5 Minuten | Verarbeitet automatische Provisionierungs- und Entzugsaufträge (z. B. LDAP/AD-Gruppenmitgliedschaften) aus `irm_provisioning_queue`. |
+| `cli/cron_irm_lifecycle.php` | Täglich (nachts) | Prüft abgelaufene befristete Berechtigungen (`valid_until < NOW()`), überfällige Rezertifizierungskampagnen sowie geplante Stellenwechsel und erzeugt automatisch Widerrufsaufträge (`Revoke`). |
+| `cli/seed_irm.php` | Bei Bedarf (Demo/Test) | Spielt ein vollständiges Beispiel-Organigramm mit Stellen, Sollkonzepten und Berechtigungen ein. |
+
+---
+
+## 5. Betrieb, Audit-Logging & Troubleshooting
+
+* **Lückenloser IGA-Audit-Trail:** Jede Änderung an einem Stellen-Sollkonzept, jede Antragsfreigabe, jeder automatische oder manuelle Provisionierungsschritt und jede Rezertifizierungsentscheidung wird unveränderbar in `audit_logs` protokolliert.
+* **Troubleshooting – Automatische LDAP-Provisionierung bleibt in `/irm/queue` auf „Fehler“ stehen:**  
+  Prüfe unter `/admin/ldap`, ob der konfigurierte Bind-User Schreibrechte (`write member`) auf die Organisationseinheit (OU) der Zielgruppe im Active Directory besitzt.

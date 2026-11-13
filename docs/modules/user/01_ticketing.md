@@ -1,0 +1,111 @@
+# Modul-Handbuch (Benutzer): 01. Incident- & Request-Management (Ticketing)
+
+> **Systemmodul:** `SystemModule::TICKETING` (`ticketing`)  
+> **Zielgruppe:** Requester, Agent, Teamlead, Approver, Revisor  
+> **Korrespondierendes Admin-Handbuch:** [`docs/modules/admin/01_ticketing.md`](../admin/01_ticketing.md)  
+> **Gesamtreferenz:** [`docs/USER_MANUAL.md`](../../USER_MANUAL.md)
+
+---
+
+## 1. Modul-Steckbrief & Routen
+
+Das Modul **Incident- & Request-Management (`ticketing`)** ist das operative Herzstück des IT- und Enterprise-Service-Desks in ServiceAnker. Es trennt strikt zwischen **Störungen (Incidents)** zur schnellstmöglichen Wiederherstellung unterbrochener Services und **Serviceanfragen (Service Requests)** zur standardisierten Bereitstellung neuer Leistungen über den Servicekatalog – inklusive dynamischer Formulare, paralleler DAG-Workflows, Netto-SLA-Überwachung und bidirektionaler E-Mail-Kommunikation.
+
+| Funktionsbereich | URL-Pfad | Zuständiger Controller | Primäre Zielgruppe |
+| :--- | :--- | :--- | :--- |
+| **Ticket-Übersicht & Warteschlangen** | `/tickets` | `TicketController` | Requester, Agent, Teamlead, Revisor |
+| **Störung melden (Incident)** | `/tickets/create-incident` | `TicketController` | Requester, Agent |
+| **Serviceanfrage stellen (Katalog)** | `/tickets/create-request` | `TicketController` | Requester, Agent |
+| **Ticket-Detailansicht & Bearbeitung** | `/tickets/{id}` | `TicketController` | Requester, Agent, Teamlead, Approver |
+| **Statuswechsel, Zuweisung & Transfer** | `/tickets/{id}/status`, `/tickets/{id}/assign`, `/tickets/{id}/transfer` | `TicketController` | Agent, Teamlead, Requester (Reopen/Close) |
+| **Kommentare, E-Mail-Antwort & Anhänge** | `/tickets/{id}/comments`, `/tickets/{id}/email`, `/tickets/attachments/{id}` | `TicketController` | Requester, Agent, Teamlead |
+| **Teilaufgaben (Subtasks) & Verknüpfungen** | `/tickets/{id}/subtasks`, `/tickets/{id}/link` | `TicketController` | Agent, Teamlead |
+| **Echtzeit-Kollisionsschutz (Locking)** | `/api/tickets/{id}/heartbeat` | `CollisionController` | Agent, Teamlead |
+
+---
+
+## 2. Konzepte, Datenmodell & Status-Lebenszyklus
+
+### 2.1 Vorgangstypen & Nummerierungsschema
+* **Störung (`INC#YYYY-MM-DD-lfd.Nummer`):** Ungeplante Unterbrechung oder Qualitätsminderung eines IT-Services. Die Priorität (`P1 Kritisch` bis `P4 Niedrig`) berechnet sich automatisch aus **Auswirkung (Impact)** × **Dringlichkeit (Urgency)**.
+* **Service Request (`SRQ#YYYY-MM-DD-lfd.Nummer`):** Standardisierte Bestellung aus dem Servicekatalog (z. B. Hardware, Software, Zutrittsrecht) auf Basis hinterlegter Formular- und Workflow-Vorlagen.
+
+### 2.2 Der ITIL-Ticket-Lebenszyklus (`TicketStatus`)
+Je nach Systemkonfiguration (`/admin/settings?tab=transitions`) arbeitet das System im strikten **ITIL-Modus** oder im **Individuellen / Praxis-Modus**:
+
+```mermaid
+stateDiagram-v2
+    [*] --> new : Ticket erstellt
+    new --> in_progress : Übernahme / Zuweisung
+    in_progress --> pending_customer : Rückfrage an Melder (SLA pausiert)
+    in_progress --> pending_vendor : Warten auf Lieferant (SLA pausiert)
+    in_progress --> pending_approval : Genehmigung angefordert (SLA pausiert)
+    pending_customer --> in_progress : Melder antwortet (Auto-Resume)
+    pending_vendor --> in_progress : Rückmeldung eingetroffen
+    pending_approval --> in_progress : Genehmigt
+    pending_approval --> rejected : Abgelehnt
+    in_progress --> resolved : Lösung dokumentiert
+    resolved --> closed : Lösung bestätigt (Melder/Auto)
+    resolved --> in_progress : Wiedereröffnet (Reopen)
+```
+
+### 2.3 Netto-SLA-Zeiten & Fristen-Pausierung
+* **Reaktionszeit (First Response)** und **Lösungszeit (Resolution Time)** zählen ausschließlich innerhalb der Geschäftszeiten des zuständigen Service-Centers (abzüglich Wochenenden und regionaler Feiertage).
+* **Automatische SLA-Pause:** Sobald ein Ticket im Status `pending_customer`, `pending_vendor`, `pending_approval` steht oder ein verknüpftes CMDB-Asset sich in einem aktiven Wartungsfenster befindet, wird die SLA-Uhr sekundengenau angehalten.
+* **Fristfreie Vorlagen (`is_sla_exempt`):** Bestimmte Katalog-Vorlagen können vom Administrator als fristfrei gekennzeichnet sein und zeigen in der Seitenleiste das Badge *„Keine Frist (SLA deaktiviert)“*.
+
+---
+
+## 3. Schritt-für-Schritt-Workflows je Rolle
+
+### 3.1 Für Endanwender (Requester): Störung melden & Service bestellen
+1. **Störung melden (`/tickets/create-incident`):**
+   * Wähle das zuständige **Service-Center** und die **Kategorie**.
+   * Trage den **Titel** ein. Prüfe die automatisch eingeblendeten Lösungsvorschläge der Wissensdatenbank (*Smart-Search Ticket Deflection*). Hilft ein Artikel, klicke auf **„Problem gelöst (kein Ticket nötig)“**.
+   * Andernfalls ergänze die Beschreibung, wähle *Auswirkung* sowie *Dringlichkeit*, füge optional Dateien hinzu und klicke auf **Störung absenden**.
+2. **Serviceanfrage stellen (`/tickets/create-request`):**
+   * Wähle im Katalog die gewünschte Leistung aus.
+   * Fülle die dynamischen Zusatzfelder aus (inkl. eventueller CMDB-Asset-Auswahl oder abhängiger Pflichtfelder) und reiche die Anfrage ein.
+3. **Rückfragen beantworten & Lösung bestätigen (`/tickets/{id}`):**
+   * Steht dein Ticket auf *Warten auf Rückmeldung*, schreibe einen Kommentar oder antworte direkt per E-Mail – das Ticket wechselt dadurch automatisch zurück auf *In Bearbeitung*.
+   * Ist das Ticket *Gelöst*, klicke auf **„Lösung bestätigen & Schließen“** oder bei fortbestehendem Problem auf **„Problem besteht weiterhin (Wiedereröffnen)“**.
+
+### 3.2 Für Bearbeiter & Teamleads (Agents & Teamleads): Effiziente Ticketbearbeitung
+1. **Warteschlange & Aktivitätstracking nutzen (`/tickets`):**
+   * Nutze die Schnellfilter **„Aktion erforderlich“** (hebt Tickets mit dem Badge *Kundenantwort* hervor), **„Ungelesen“** (blauer Punkt) oder **„Warten auf Rückmeldung“**.
+2. **Ticket übernehmen & Kollisionsschutz beachten (`/tickets/{id}`):**
+   * Klicke in der fixierten Schnellaktions-Fußzeile (Sticky Action Bar) unten auf **„Mir zuweisen“**.
+   * Bearbeitet bereits ein Kollege dasselbe Ticket, warnt dich ein gelbes Banner (*Agent Collision Detection*) in Echtzeit.
+3. **Kommunikation: Öffentlich, Intern & E-Mail-Threading:**
+   * **Öffentlicher Kommentar:** Sichtbar für den Melder im Portal und per Benachrichtigung.
+   * **Interne Notiz:** Nur für Support-Mitarbeiter sichtbar (ideal für technische Übergaben).
+   * **E-Mail senden / Antworten / Weiterleiten (`F-013`, `F-022`):** Nutze im Ticketverlauf direkt an einer eingegangenen E-Mail die Buttons **Antworten** (`Re:`) oder **Weiterleiten** (`WG:`), um mit dem Melder oder externen Dritten (z. B. Herstellersupport) über die offizielle Service-Center-Adresse zu korrespondieren.
+4. **Teilaufgaben (Subtasks) & Service-Center-Transfer:**
+   * Lege in der rechten Seitenleiste **Teilaufgaben** an und hake diese schrittweise ab (*Wichtig:* Ein Ticket kann erst gelöst werden, wenn alle Pflicht-Subtasks erledigt sind).
+   * Gehört ein Vorgang fachlich in einen anderen Bereich (z. B. von *IT* zu *HR*), nutze in der Fußzeile **„Transferieren“**, wähle das Ziel-Service-Center und gib eine Übergabenotiz ein.
+
+### 3.3 Für Freigabeberechtigte (Approver): Genehmigungsschritte entscheiden
+1. Öffne das Ticket über den E-Mail-Deeplink oder das Dashboard-Widget *Meine offenen Freigaben*.
+2. Prüfe im oberen Genehmigungs-Banner die Antragsdaten (und falls du in Vertretung handelst, den Hinweis auf den vertretenen Genehmiger).
+3. Trage einen optionalen Kommentar (bei Ablehnung Pflichtbegründung) ein und klicke auf **Genehmigen** oder **Ablehnen**.
+
+---
+
+## 4. Modul-Integrationen, SLAs & Benachrichtigungen
+
+* **CMDB & SACM (`03_cmdb`):** Tickets können mit 1..n Configuration Items verknüpft werden. Bei aktiven Changes oder Wartungsfenstern am Asset pausiert die Ticket-SLA automatisch.
+* **Problem Management (`09_problem_management`):** Wiederkehrende Incidents lassen sich mit einem Problem (`PRB#`) verknüpfen; Workarounds und Problem-Lösungen können per 1-Klick auf alle gekoppelten Incidents übertragen werden.
+* **Major Incidents (`10_major_incidents`):** Kritische P1-Störungen können direkt aus dem Ticket heraus zum Major Incident erhoben und im Live-War-Room koordiniert werden.
+* **Textbausteine & Makros (`11_canned_responses_macros`):** Im Kommentarfeld stehen per `/`-Taste Textbausteine sowie in der Fußzeile 1-Klick-Aktionsmakros bereit.
+* **KI-Assistenz (`08_ai_assistant`):** Unterstützt Bearbeiter auf Knopfdruck mit einer 3-Punkte-Zusammenfassung langer Verläufe, Triage-Vorschlägen, E-Mail-Antwortentwürfen und der Erstellung eines KB-Artikelentwurfs aus gelösten Tickets.
+
+---
+
+## 5. Best Practices & Häufige Fragen (FAQ)
+
+* **Warum ist der Status „Gelöst (Resolved)“ ausgegraut oder wird abgelehnt?**  
+  Prüfe zwei Bedingungen: Erstens müssen alle offenen **Teilaufgaben (Subtasks)** und laufenden Workflow-Schritte abgeschlossen sein. Zweitens ist beim Übergang auf *Gelöst* eine aussagekräftige **Lösungsbeschreibung (Resolution Summary)** erforderlich.
+* **Warum wechselt ein Ticket von selbst von „Warten auf Rückmeldung“ auf „In Bearbeitung“?**  
+  Sobald der Melder einen Kommentar im Portal absendet oder auf eine Ticket-E-Mail antwortet, reaktiviert ServiceAnker das Ticket automatisch, startet die Netto-SLA-Uhr wieder und setzt das Badge **„Kundenantwort“**.
+* **Wie klappe ich bei sehr langen Tickets alle älteren Nachrichten auf?**  
+  ServiceAnker klappt ältere Verlaufseinträge standardmäßig platzsparend ein und fokussiert die neueste Nachricht (`F-026`). Klicke oberhalb des Verlaufs auf **„Alle aufklappen“**, um die gesamte Historie am Stück zu lesen.

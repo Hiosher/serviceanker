@@ -603,7 +603,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                     <?php endif; ?>
                                 </div>
 
-                                <div>
+                                <div class="action-group">
+                                    <a href="/documentation/admin?doc=<?= urlencode($mEnum->userManualDocPath()) ?>" class="btn btn-sm btn-outline" title="Benutzer-Handbuch für <?= e($mEnum->label()) ?> öffnen">
+                                        <?= svg_icon('book-open') ?> Benutzer-Handbuch
+                                    </a>
+                                    <a href="/documentation/admin?doc=<?= urlencode($mEnum->adminManualDocPath()) ?>" class="btn btn-sm btn-outline" title="Admin-Handbuch für <?= e($mEnum->label()) ?> öffnen">
+                                        <?= svg_icon('settings') ?> Admin-Handbuch
+                                    </a>
                                     <?php if ($isLocked): ?>
                                         <button type="button" class="btn btn-sm btn-outline" disabled title="Über .env-Variable <?= e($mEnum->envKey()) ?> gesperrt">
                                             <?= svg_icon('lock') ?> Durch .env fixiert
@@ -1905,6 +1911,8 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
     <div id="tab-documentation" class="tab-content adm-set-panel <?= $activeTab === 'documentation' ? 'active' : '' ?>">
         <?php
         $tabDocCount = count($docCatalog['master'] ?? [])
+            + count($docCatalog['module_user_manuals'] ?? [])
+            + count($docCatalog['module_admin_manuals'] ?? [])
             + count($docCatalog['architecture'] ?? [])
             + count($docCatalog['features'] ?? []);
         $tabSelectedDoc = (string) ($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md');
@@ -1938,6 +1946,32 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <?php if (!empty($docCatalog['master'])): ?>
                         <div class="doc-category-title"><?= svg_icon('book-open') ?> Master-Dokumentation</div>
                         <?php foreach ($docCatalog['master'] as $doc): ?>
+                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
+                                <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
+                                <div class="doc-item-meta">
+                                    <span><?= e((string) $doc['filename']) ?></span>
+                                    <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                                </div>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
+                    <?php if (!empty($docCatalog['module_user_manuals'])): ?>
+                        <div class="doc-category-title"><?= svg_icon('layers') ?> Modul-Handbücher (Anwender)</div>
+                        <?php foreach ($docCatalog['module_user_manuals'] as $doc): ?>
+                            <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
+                                <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
+                                <div class="doc-item-meta">
+                                    <span><?= e((string) $doc['filename']) ?></span>
+                                    <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                                </div>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+
+                    <?php if (!empty($docCatalog['module_admin_manuals'])): ?>
+                        <div class="doc-category-title"><?= svg_icon('settings') ?> Modul-Handbücher (Administration)</div>
+                        <?php foreach ($docCatalog['module_admin_manuals'] as $doc): ?>
                             <a href="/admin/settings?tab=documentation&doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $tabSelectedDoc === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
                                 <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
                                 <div class="doc-item-meta">

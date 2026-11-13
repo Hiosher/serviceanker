@@ -19,6 +19,31 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
 
 ---
 
+## Modul-Handbücher für Anwender & Fachbearbeiter (`docs/modules/user/`)
+
+Ergänzend zu den vier Rollen-Leitfäden stehen für die **Anwendungs-Basis** sowie für **jedes einzelne der 15 Systemmodule** (`App\Enums\SystemModule`) eigenständige, tiefgehende Benutzer-Handbücher nach einheitlichem 5-Kapitel-Raster zur Verfügung (im Dokumentations-Center `/documentation/user` werden deaktivierte Module automatisch ausgeblendet):
+
+| Nr. | Modul / Bereich | SystemModule-Key | Kerninhalte (Anwender & Fachbearbeiter) | Benutzer-Handbuch |
+| :--- | :--- | :--- | :--- | :--- |
+| **00** | **Anwendungs-Basis & Kernfunktionen** | *(Systemkern)* | Login/SSO/MFA, Profil, Benachrichtigungen, Stellvertreter, `Strg+K` Suche, Pins, Import/Export, Audit-Log | [`docs/modules/user/00_base.md`](modules/user/00_base.md) |
+| **01** | **Incident- & Request-Management** | `ticketing` | Störungen (`INC#`), Service Requests (`SRQ#`), Netto-SLA, Statusmaschine, E-Mail-Threading, Subtasks | [`docs/modules/user/01_ticketing.md`](modules/user/01_ticketing.md) |
+| **02** | **Enterprise Change Management** | `change_management` | 7-Phasen-RFC-Zyklus (`CHG#`), CAB-Voting, Ausbringungstypen, Change-Kalender, PIR | [`docs/modules/user/02_change_management.md`](modules/user/02_change_management.md) |
+| **03** | **CMDB, Inventarverwaltung & SACM** | `cmdb` | CIs, QR-Inventur-Scan, SACM-Baselines, Drift-Detection, interaktive Blast-Radius-Topologie | [`docs/modules/user/03_cmdb.md`](modules/user/03_cmdb.md) |
+| **04** | **Identity & Rights Management (IRM)** | `irm` | Stellen-Sollkonzepte, Berechtigungsanträge (`IRM#`), Soll-Ist-Abgleich, Rezertifizierung, Queue | [`docs/modules/user/04_irm.md`](modules/user/04_irm.md) |
+| **05** | **Wissensdatenbank (Knowledge Base)** | `knowledge_base` | Öffentliche Selbsthilfe-FAQs, interne Runbooks, Known Errors (KEDB), Smart-Search Deflection | [`docs/modules/user/05_knowledge_base.md`](modules/user/05_knowledge_base.md) |
+| **06** | **Berichte, Kennzahlen & CSAT** | `reporting_csat` | MTTR, SLA-Compliance, 1-Klick-CSAT-Feedback-Loop, Management-Reporting & Exporte | [`docs/modules/user/06_reporting_csat.md`](modules/user/06_reporting_csat.md) |
+| **07** | **Systemstatus & Dienstüberwachung** | `status_page` | 5-stufige Verfügbarkeitsampel (`/status`), angekündigte Wartungsfenster, Broadcast-Banner | [`docs/modules/user/07_status_page.md`](modules/user/07_status_page.md) |
+| **08** | **Künstliche Intelligenz & LLM-Assistenz** | `ai_assistant` | 6 Human-in-the-Loop KI-Assistenten (Suche, 3-Punkte-Digest, Triage, Antwortentwurf, KB-Draft, Doku-Analyse) | [`docs/modules/user/08_ai_assistant.md`](modules/user/08_ai_assistant.md) |
+| **09** | **Problem Management & Ursachenanalyse** | `problem_management` | Problem-Akte (`PRB#`), 5-Why-RCA, Workaround-Broadcast, KEDB-Publikation, Incident-Auto-Close | [`docs/modules/user/09_problem_management.md`](modules/user/09_problem_management.md) |
+| **10** | **Major Incident Management & War-Room** | `major_incidents` | P1-Deklaration, Incident Commander, Swarm-Roster, Live-War-Room-Timeline, Stakeholder-Broadcast, PIR | [`docs/modules/user/10_major_incidents.md`](modules/user/10_major_incidents.md) |
+| **11** | **Textbausteine & Aktions-Makros** | `canned_responses_macros` | `/`-Shortcuts mit dynamischen Platzhaltern, transaktionale 1-Klick-Aktionsketten | [`docs/modules/user/11_canned_responses_macros.md`](modules/user/11_canned_responses_macros.md) |
+| **12** | **IT-Vertragsmanagement & Lizenz-Compliance** | `contract_and_license_management` | Verträge mit 90/60/30-Tage-Fristenmonitor, SAM-Lizenzpools, DIN-66399-Ausmusterungsnachweis | [`docs/modules/user/12_contract_and_license_management.md`](modules/user/12_contract_and_license_management.md) |
+| **13** | **Anwendungsbeschaffung & Onboarding** | `app_procurement` | Progressives Dossier (`APP#`), Split-Screen-Akte, Fach- & Test-Gates, Go-Live-Transition, PDF-Dossier | [`docs/modules/user/13_app_procurement.md`](modules/user/13_app_procurement.md) |
+| **14** | **SCIM 2.0 Identity Provisioning** | `scim` | Automatisiertes Joiner/Mover/Leaver-Profilmanagement aus Cloud-IdPs (Entra ID, Okta) | [`docs/modules/user/14_scim.md`](modules/user/14_scim.md) |
+| **15** | **Self-Service-Aufträge & Anträge** | `self_service_orders` | Schlanke Auftrags-, Freigabe- und Bereitstellungszentrale (`/orders`) | [`docs/modules/user/15_self_service_orders.md`](modules/user/15_self_service_orders.md) |
+
+---
+
 ## Inhaltsverzeichnis (Gesamtreferenz)
 
 1. [Erste Schritte & Navigation](#1-erste-schritte--navigation)

@@ -12,11 +12,14 @@ declare(strict_types=1);
  * @var string|null $docBasePath
  * @var bool|null $isAdminArea
  * @var string|null $roleSlug
+ * @var array{path: string, label: string, basePath: string}|null $counterpartDoc
  */
 $selectedDocKey = (string) ($selectedDoc ?? 'TECHNICAL_DOCUMENTATION.md');
 $currentBasePath = (string) ($docBasePath ?? '/documentation/admin');
 $totalDocCount = count($docCatalog['master'] ?? [])
     + count($docCatalog['user_manuals'] ?? [])
+    + count($docCatalog['module_user_manuals'] ?? [])
+    + count($docCatalog['module_admin_manuals'] ?? [])
     + count($docCatalog['architecture'] ?? [])
     + count($docCatalog['features'] ?? []);
 ?>
@@ -46,6 +49,32 @@ $totalDocCount = count($docCatalog['master'] ?? [])
             <?php if (!empty($docCatalog['user_manuals'])): ?>
                 <div class="doc-category-title"><?= svg_icon('users') ?> Rollen-Handbücher</div>
                 <?php foreach ($docCatalog['user_manuals'] as $doc): ?>
+                    <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
+                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
+                        <div class="doc-item-meta">
+                            <span><?= e((string) $doc['filename']) ?></span>
+                            <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                        </div>
+                    </a>
+                <?php endforeach; ?>
+            <?php endif; ?>
+
+            <?php if (!empty($docCatalog['module_user_manuals'])): ?>
+                <div class="doc-category-title"><?= svg_icon('layers') ?> Modul-Handbücher (Anwender)</div>
+                <?php foreach ($docCatalog['module_user_manuals'] as $doc): ?>
+                    <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
+                        <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
+                        <div class="doc-item-meta">
+                            <span><?= e((string) $doc['filename']) ?></span>
+                            <span><?= e(number_format(((int) $doc['size']) / 1024, 1, ',', '.')) ?> KB</span>
+                        </div>
+                    </a>
+                <?php endforeach; ?>
+            <?php endif; ?>
+
+            <?php if (!empty($docCatalog['module_admin_manuals'])): ?>
+                <div class="doc-category-title"><?= svg_icon('settings') ?> Modul-Handbücher (Administration)</div>
+                <?php foreach ($docCatalog['module_admin_manuals'] as $doc): ?>
                     <a href="<?= e($currentBasePath) ?>?doc=<?= urlencode((string) $doc['path']) ?>" class="doc-item-link <?= $selectedDocKey === $doc['path'] ? 'active' : '' ?>" data-name="<?= e(strtolower((string) $doc['title'] . ' ' . (string) $doc['filename'])) ?>">
                         <span class="doc-item-title"><?= e((string) $doc['title']) ?></span>
                         <div class="doc-item-meta">
@@ -100,6 +129,11 @@ $totalDocCount = count($docCatalog['master'] ?? [])
                         <div><strong>Umfang:</strong> <?= e(number_format((int) ($docSize ?? 0), 0, ',', '.')) ?> Bytes</div>
                         <div><strong>Stand:</strong> <?= e(date('Y-m-d')) ?></div>
                     </div>
+                    <?php if (!empty($counterpartDoc)): ?>
+                        <a href="<?= e((string) $counterpartDoc['basePath']) ?>?doc=<?= urlencode((string) $counterpartDoc['path']) ?>" class="btn btn-outline btn-sm">
+                            <?= svg_icon('refresh') ?> <?= e((string) $counterpartDoc['label']) ?>
+                        </a>
+                    <?php endif; ?>
                     <button type="button" class="btn btn-primary btn-sm" data-print-page>
                         <?= svg_icon('printer') ?> Drucken / PDF
                     </button>

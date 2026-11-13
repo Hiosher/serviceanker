@@ -1,0 +1,97 @@
+# Modul-Handbuch (Administration): 00. Anwendungs-Basis & Kernfunktionen
+
+> **Modultyp:** Systemkern (Immer aktiv)  
+> **Zielgruppe:** Systemadministratoren (`admin`), Sicherheitsbeauftragte, Revisoren (`revisor`)  
+> **Korrespondierendes Benutzer-Handbuch:** [`docs/modules/user/00_base.md`](../user/00_base.md)  
+> **Master-Referenzen:** [`docs/ADMIN_MANUAL.md`](../../ADMIN_MANUAL.md) · [`docs/TECHNICAL_DOCUMENTATION.md`](../../TECHNICAL_DOCUMENTATION.md)
+
+---
+
+## 1. Architektur, Modul-Schalter & Abhängigkeiten
+
+Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und Berechtigungssystem (RBAC inkl. dynamischem Vier-Augen-Prinzip), die Modul-Steuerung (`SystemModule`), Benutzer- und Service-Center-Verwaltung, Authentifizierungs-Backends (Lokale DB, LDAP/LDAPS, OIDC-SSO, TOTP-MFA), SSL/TLS-Management, den Wartungsmodus, die externe Datenbank-Live-Migration, DSGVO-Bereinigung, Outbound/Inbound Webhooks sowie das Konfigurierbare Import-/Export-Modul.
+
+| Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Kern-Controller | Kern-Services |
+| :--- | :--- | :--- | :--- |
+| **Systemeinstellungen, Module, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `ModuleManagementService`, `MaintenanceModeService`, `DatabaseMigrationService`, `BareMetalSetupService` |
+| **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
+| **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
+| **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService` |
+| **Zentrales Kategorien-Management** | `/admin/categories` | `CategoryController`, `CategoryApiController` | `CategoryService` |
+| **LDAP / Active Directory Integration** | `/admin/ldap` | `LdapController`, `LdapApiController` | `LdapService` |
+| **OIDC Single Sign-On & MFA-Policy** | `/admin/oidc` | `OidcSecurityController` | `OidcAuthService`, `TotpService` |
+| **Webhooks & Event-Automation** | `/admin/webhooks` | `WebhookController`, `MonitoringAlertApiController` | `WebhookQueueService`, `MonitoringIngestService` |
+| **DSGVO-Aufbewahrung & Pseudonymisierung** | `/admin/gdpr` | `GdprController` | `GdprService` |
+| **Daten-Import & Export Vorlagen** | `/data`, `/api/data/*` | `DataManagementController`, `DataManagementApiController` | `DataImportExportService` |
+| **Audit-Log & Dokumentations-Center** | `/audit`, `/documentation/admin` | `AuditLogController`, `DocumentationController` | `MarkdownHelper` |
+
+### Wichtige `.env`-Parameter der Anwendungs-Basis
+* `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_TIMEZONE` – Laufzeitumgebung und Basis-URL.
+* `DB_DRIVER` (`mysql`, `pgsql`, `sqlsrv`), `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` – Primäre Datenbankverbindung.
+* `DB_MIGRATE_USERNAME` / `DB_REVISOR_USERNAME` – Optionale 3-User-Privilegientrennung (`F-030`).
+* `APP_KEY` / `ENCRYPTION_KEY` – AES-256-GCM Schlüssel zur Verschlüsselung von Passwörtern, Tokens und Secrets in der Datenbank.
+
+---
+
+## 2. Admin-GUI & Modul-Konfiguration
+
+### 2.1 Systemeinstellungen & Modul-Steuerung (`/admin/settings`)
+1. **Tab „Komponenten & Lifecycle“:** Echtzeit-Überwachung von PHP-Supportstatus, Dateisystem-Schreibrechten (`storage/`), Datenbank-Migrationsstand, OPcache-Hit-Rate und Worker-Heartbeats.
+2. **Tab „Module & Funktionen“ (`F-019`):**
+   * Jedes der 15 Fachmodule (`App\Enums\SystemModule`) kann hier aktiviert oder deaktiviert werden.
+   * **Technisches Vier-Augen-Prinzip:** Ein Administrator reicht den Änderungsantrag mit Pflichtbegründung (mind. 10 Zeichen) ein; ein **zweiter Administrator** muss den Antrag freigeben (*Selbstfreigabe technisch gesperrt*).
+   * **`.env`-Vorrang:** Ist eine Variable wie `MODULE_IRM_ENABLED=true` fest in der `.env` gesetzt, ist der Schalter in der GUI gegen Überschreiben gesperrt.
+3. **Tab „Startseite & Widgets“ (`F-054`):** Aktivierung und Sortierung der Dashboard-Widgets (inkl. `navigation_tiles` für Schnellzugriffs-Kacheln).
+4. **Tab „Wartungsmodus“ (`F-009`):** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
+5. **Tab „SSL/TLS & HTTPS“:** Zertifikats-Inspektor, Upload eigener Zertifikatsketten und HSTS-Steuerung (`SslCertificateService`).
+6. **Tab „Externe DB & Migration“ (`F-016`):** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+.
+7. **Tab „Organisatorische Stellen“ (`F-058`):** Automatischer Fallback-Reiter zur Pflege des Organigramms, wenn das IRM-Modul deaktiviert ist.
+
+### 2.2 Rollen, Berechtigungen & Dynamisches Vier-Augen-Prinzip (`/admin/roles`)
+* Unter `/admin/roles` werden Systemrollen und benutzerdefinierte Rollen (Custom Groups) verwaltet.
+* Unter `/admin/roles/dual-control` (`F-042`) legst du für jede Berechtigung fest, ob deren Zuweisung an eine Rolle dem **Vier-Augen-Prinzip (4AP)** unterliegt. Rollen, die mindestens eine 4AP-geschützte Berechtigung besitzen, gelten automatisch als **privilegierte Rollen** – dadurch erfordert auch die Zuweisung eines Benutzers zu dieser Rolle die Bestätigung eines zweiten Administrators.
+
+### 2.3 Authentifizierung: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
+* **LDAP/LDAPS:** Konfiguration von Host, Port (389/636), Bind-DN, Base-DN, Suchfilter und Gruppen-zu-Rollen/Service-Center-Mapping inkl. Live-Verbindungstest.
+* **OIDC Single Sign-On:** Hinterlegung von Discovery-URL (`.well-known/openid-configuration`), Client-ID, Client-Secret, Scopes und JIT-Provisioning-Regeln.
+
+---
+
+## 3. RBAC-Berechtigungsmatrix (Kern-Permissions)
+
+| Permission-Slug | Beschreibung | Standard-Rollen | 4AP-Empfehlung |
+| :--- | :--- | :--- | :--- |
+| `system.settings` | Vollzugriff auf Systemeinstellungen, Module, SSL, Wartung & DB | `admin` | **Ja (Kritisch)** |
+| `users.manage` | Benutzerkonten anlegen, bearbeiten, deaktivieren & Rollen zuweisen | `admin` | **Ja (Kritisch)** |
+| `roles.manage` | Rollen, Berechtigungs-Matrizen und 4AP-Konfiguration verwalten | `admin` | **Ja (Kritisch)** |
+| `service_centers.manage` | Service-Center (Mandanten) und Agent-Zuordnungen pflegen | `admin` | Optional |
+| `categories.manage` | Globale und Center-spezifische Kategorien verwalten | `admin`, `teamlead` | Nein |
+| `audit.view` / `audit.view_ip` | Revisionssicheres Audit-Log (inkl. IP-Adressen) einsehen & exportieren | `admin`, `revisor` | Optional |
+| `data.import` / `data.export` | Geführten Daten-Import (Dry-Run) und Daten-Export ausführen | `admin`, `teamlead`, `asset_manager` | Optional |
+| `webhooks.manage` | Outbound Webhooks und Monitoring-Ingest-Tokens konfigurieren | `admin` | Optional |
+| `gdpr.manage` | DSGVO-Aufbewahrungsfristen und Pseudonymisierungslauf steuern | `admin` | **Ja** |
+
+---
+
+## 4. CLI-Worker, Cronjobs & Automatisierung
+
+| CLI-Skript | Empfohlenes Intervall | Aufgabe & Funktionsweise |
+| :--- | :--- | :--- |
+| `bin/worker.php` | Daemon / 1 Min. | Zentraler Orchestrierungs-Worker (`run-all` / `daemon`) für Linux Systemd & Windows Task Scheduler (`F-059`). |
+| `cli/migrate.php` | Bei Deployment | Führt ausstehende SQL-Migrationen (`mysql`, `pgsql`, `sqlsrv`) transaktional aus. |
+| `cli/seed.php` | Bei Erstinstallation | Spielt Basis-Rollen/Permissions (`--core-only`) oder vollständige Demo-Daten (`--with-test-data`) ein (`F-021`). |
+| `cli/setup_baremetal.php` | Bei Erstinstallation | Interaktiver On-Premises Setup-Assistent inkl. Generierung von Apache/Nginx/IIS/Systemd-Konfigurationen (`F-020`, `F-059`). |
+| `cli/ldap_sync.php` | Stündlich / Täglich | Synchronisiert Benutzer und Gruppen aus Active Directory / OpenLDAP. |
+| `cli/cron_webhook_queue.php` | Jede Minute | Versendet asynchrone Outbound-Webhooks mit HMAC-SHA256-Signatur und Exponential Backoff. |
+| `cli/cron_gdpr_cleanup.php` | Täglich (nachts) | Pseudonymisiert personenbezogene Daten abgelaufener Alt-Vorgänge unter Erhalt der Statistik-KPIs. |
+| `cli/generate_db_grants.php` | Bei DB-Härtung | Generiert das SQL-Rechteskript für die 3-User-Datenbanktrennung (`F-030`). |
+
+---
+
+## 5. Betrieb, Audit-Logging & Troubleshooting
+
+* **Audit-Trail-Härtung (`audit_logs`):** Alle schreibenden Operationen in der Anwendungs-Basis erzeugen atomar innerhalb derselben PDO-Transaktion einen `audit_logs`-Eintrag. Bei aktiver DB-Privilegientrennung (`F-030`) besitzt der Laufzeit-Datenbankbenutzer auf `audit_logs` ausschließlich `INSERT`- und `SELECT`-Rechte (kein `UPDATE`/`DELETE`).
+* **Troubleshooting – Administrator ausgesperrt / MFA verloren:**  
+  ServiceAnker schützt das letzte aktive Admin-Konto vor Deaktivierung (*Admin-Lockout-Prevention*). Bei verlorenem Zweitfaktor kann ein zweiter Administrator unter `/admin/users` das MFA-Secret des betroffenen Kontos zurücksetzen.
+* **Troubleshooting – Worker-Status zeigt „Verzögert“ in `/admin/settings`:**  
+  Prüfe, ob der Container `serviceanker_worker` bzw. unter Bare-Metal der Systemd-Service (`serviceanker-worker.service`) oder die Windows-Aufgabenplanung (`serviceanker-windows-worker-tasks.ps1`) aktiv läuft.

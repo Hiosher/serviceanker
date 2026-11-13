@@ -430,9 +430,11 @@ final class SystemSettingsController
         ];
 
         $catalog = [
-            'master'       => [],
-            'architecture' => [],
-            'features'     => [],
+            'master'               => [],
+            'module_user_manuals'  => [],
+            'module_admin_manuals' => [],
+            'architecture'         => [],
+            'features'             => [],
         ];
 
         foreach ($masterDocs as $file) {
@@ -445,6 +447,32 @@ final class SystemSettingsController
                     'size'     => filesize($path) ?: 0,
                 ];
             }
+        }
+
+        $moduleUserFiles = glob($docsDir . '/modules/user/*.md') ?: [];
+        sort($moduleUserFiles);
+        foreach ($moduleUserFiles as $filePath) {
+            $filename = basename($filePath);
+            $relPath = 'modules/user/' . $filename;
+            $catalog['module_user_manuals'][] = [
+                'path'     => $relPath,
+                'filename' => $filename,
+                'title'    => $this->extractDocTitle($filePath),
+                'size'     => filesize($filePath) ?: 0,
+            ];
+        }
+
+        $moduleAdminFiles = glob($docsDir . '/modules/admin/*.md') ?: [];
+        sort($moduleAdminFiles);
+        foreach ($moduleAdminFiles as $filePath) {
+            $filename = basename($filePath);
+            $relPath = 'modules/admin/' . $filename;
+            $catalog['module_admin_manuals'][] = [
+                'path'     => $relPath,
+                'filename' => $filename,
+                'title'    => $this->extractDocTitle($filePath),
+                'size'     => filesize($filePath) ?: 0,
+            ];
         }
 
         foreach ($architectureDocs as $file) {

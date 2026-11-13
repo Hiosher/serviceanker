@@ -839,10 +839,11 @@ php bin/generate_folder_tree.php --check  # Verifiziert Aktualität (Exit 0 oder
 ```
 Dieser Check ist im Git Pre-Commit Hook (Installation via `bash bin/install-hooks.sh`) und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
 
-#### Verfügbarkeit in der Benutzeroberfläche
-Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen und Leitfäden aus `/docs` stehen im zentralen Dokumentations-Center (`DocumentationController`) bereit:
+#### Verfügbarkeit in der Benutzeroberfläche & Modul-Handbücher (F-037, F-060)
+Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen, Rollen-Leitfäden und die **32 detaillierten Modul-Handbücher** aus `/docs` stehen im zentralen Dokumentations-Center (`DocumentationController`) bereit:
 * **Einstiegsweiche (`/documentation`):** Leitet Administratoren und Revisoren auf `/documentation/admin`, alle anderen Rollen auf `/documentation/user` weiter.
-* **Administrativer Dokumentations-Explorer (`/documentation/admin`):** Vollansicht mit Dokumentenkatalog, Volltext-Filter und Druckansicht für Administratoren und Prüfer.
-* **Benutzer-Dokumentations-Explorer (`/documentation/user`):** Rollenbezogener Katalog für Melder und Bearbeiter.
+* **Zweigeteilte Modul-Handbücher (`docs/modules/user/00..15` & `docs/modules/admin/00..15`, F-060):** Für die Anwendungs-Basis (`00_base.md`) sowie für jedes der 15 Systemmodule (`App\Enums\SystemModule`, Methoden `manualBasename()`, `userManualDocPath()`, `adminManualDocPath()`) existieren jeweils ein dediziertes **Benutzer-Handbuch** und ein **Administrator-Handbuch** nach einheitlichem 5-Kapitel-Raster.
+* **Administrativer Dokumentations-Explorer (`/documentation/admin`):** Vollansicht mit allen 16 Benutzer- und 16 Admin-Modulhandbüchern, 1-Klick-Umschalter zwischen Benutzer- und Admin-Handbuch desselben Moduls (`counterpartDoc`), Volltext-Filter und Druckansicht sowie direkten Handbuch-Buttons je Modul-Kachel in `/admin/settings?tab=modules`.
+* **Benutzer-Dokumentations-Explorer (`/documentation/user`):** Rollen- und modulstatusabhängig gefilterter Katalog für Melder und Fachbearbeiter (deaktivierte Systemmodule werden via `is_module_enabled()` dynamisch ausgeblendet).
 * **Sidebar-Footer-Einstieg:** Direktzugriff über den Link *„ServiceAnker Dokumentation“* (bzw. responsives SVG-Icon im eingeklappten Zustand) ganz unten in der linken Navigationsleiste.
 * **Wissensdatenbank:** Zentrale Kachel *„Dokumentations-Center & Handbücher“* in `/kb`.

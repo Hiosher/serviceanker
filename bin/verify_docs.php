@@ -136,7 +136,13 @@ if (!empty($missingEnvVars)) {
     $checksPassed++;
 }
 
-// 6. Prüfe Administrator-Handbuch (docs/ADMIN_MANUAL.md) & Admin-Controller
+// 6. Prüfe Administrator-Handbuch (docs/ADMIN_MANUAL.md), Admin-Modulhandbücher (docs/modules/admin/) & Admin-Controller
+require_once $rootDir . '/app/Enums/SystemModule.php';
+$expectedModuleBasenames = ['00_base.md'];
+foreach (\App\Enums\SystemModule::cases() as $modCase) {
+    $expectedModuleBasenames[] = $modCase->manualBasename();
+}
+
 if (!file_exists($adminDocPath)) {
     $errors[] = "docs/ADMIN_MANUAL.md wurde nicht gefunden!";
 } else {
@@ -155,16 +161,44 @@ if (!file_exists($adminDocPath)) {
                 $missingAdminControllers[] = $ctrlName;
             }
         }
+
+        $missingAdminModManuals = [];
+        $allAdminModManualsContent = '';
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relModPath = 'docs/modules/admin/' . $modBase;
+            $absModPath = $rootDir . '/' . $relModPath;
+            if (!file_exists($absModPath) || (filesize($absModPath) ?: 0) < 1500) {
+                $missingAdminModManuals[] = $relModPath . ' (fehlt oder < 1.500 Bytes)';
+            } else {
+                $allAdminModManualsContent .= "\n" . (string) file_get_contents($absModPath);
+            }
+            if (strpos($adminDocContent, 'modules/admin/' . $modBase) === false) {
+                $missingAdminModManuals[] = $relModPath . ' (nicht in docs/ADMIN_MANUAL.md verlinkt)';
+            }
+        }
+
+        $missingCtrlInAdminModManuals = [];
+        foreach ($adminControllers as $ctrlFile) {
+            $ctrlName = basename($ctrlFile, '.php');
+            if (strpos($allAdminModManualsContent, $ctrlName) === false) {
+                $missingCtrlInAdminModManuals[] = $ctrlName;
+            }
+        }
+
         if (!empty($missingAdminControllers)) {
             $errors[] = "Fehlende Dokumentation in docs/ADMIN_MANUAL.md für folgende Admin-/IRM-Controller:\n  - " . implode("\n  - ", $missingAdminControllers);
+        } elseif (!empty($missingAdminModManuals)) {
+            $errors[] = "Fehlende oder unvollständige Admin-Modulhandbücher (docs/modules/admin/):\n  - " . implode("\n  - ", $missingAdminModManuals);
+        } elseif (!empty($missingCtrlInAdminModManuals)) {
+            $errors[] = "Fehlende Dokumentation in den Admin-Modulhandbüchern (docs/modules/admin/*.md) für folgende Admin-/IRM-Controller:\n  - " . implode("\n  - ", $missingCtrlInAdminModManuals);
         } else {
-            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes) und alle " . count($adminControllers) . " Admin- & IRM-Controller sind dokumentiert." . PHP_EOL;
+            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes), 16 Admin-Modulhandbücher verifiziert und alle " . count($adminControllers) . " Admin- & IRM-Controller sind dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }
 }
 
-// 7. Prüfe Benutzer-Handbuch (docs/USER_MANUAL.md), modulare Handbücher (docs/user_manual/) & Fach-/IRM-Controller
+// 7. Prüfe Benutzer-Handbuch (docs/USER_MANUAL.md), Rollen-Handbücher (docs/user_manual/), Benutzer-Modulhandbücher (docs/modules/user/) & Fach-/IRM-Controller
 if (!file_exists($userDocPath)) {
     $errors[] = "docs/USER_MANUAL.md wurde nicht gefunden!";
 } else {
@@ -212,14 +246,42 @@ if (!file_exists($userDocPath)) {
             }
         }
 
+        // 16 Benutzer-Modulhandbücher (docs/modules/user/) prüfen
+        $missingUserModManuals = [];
+        $allUserModManualsContent = '';
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relModPath = 'docs/modules/user/' . $modBase;
+            $absModPath = $rootDir . '/' . $relModPath;
+            if (!file_exists($absModPath) || (filesize($absModPath) ?: 0) < 1500) {
+                $missingUserModManuals[] = $relModPath . ' (fehlt oder < 1.500 Bytes)';
+            } else {
+                $allUserModManualsContent .= "\n" . (string) file_get_contents($absModPath);
+            }
+            if (strpos($userDocContent, 'modules/user/' . $modBase) === false) {
+                $missingUserModManuals[] = $relModPath . ' (nicht in docs/USER_MANUAL.md verlinkt)';
+            }
+        }
+
+        $missingCtrlInUserModManuals = [];
+        foreach ($coreControllers as $ctrlFile) {
+            $ctrlName = basename($ctrlFile, '.php');
+            if (strpos($allUserModManualsContent, $ctrlName) === false) {
+                $missingCtrlInUserModManuals[] = $ctrlName;
+            }
+        }
+
         if (!empty($missingCoreControllers)) {
             $errors[] = "Fehlende Dokumentation in docs/USER_MANUAL.md für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingCoreControllers);
         } elseif (!empty($missingSubManuals)) {
             $errors[] = "Fehlende oder unvollständige modulare Benutzer-Handbücher in docs/user_manual/:\n  - " . implode("\n  - ", $missingSubManuals);
         } elseif (!empty($missingInSubManuals)) {
             $errors[] = "Fehlende Dokumentation in den modularen Rollen-Handbüchern (docs/user_manual/*.md) für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingInSubManuals);
+        } elseif (!empty($missingUserModManuals)) {
+            $errors[] = "Fehlende oder unvollständige Benutzer-Modulhandbücher (docs/modules/user/):\n  - " . implode("\n  - ", $missingUserModManuals);
+        } elseif (!empty($missingCtrlInUserModManuals)) {
+            $errors[] = "Fehlende Dokumentation in den Benutzer-Modulhandbüchern (docs/modules/user/*.md) für folgende Fach-Controller:\n  - " . implode("\n  - ", $missingCtrlInUserModManuals);
         } else {
-            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes), 4 modulare Rollen-Handbücher verifiziert und alle " . count($coreControllers ?: []) . " Fach-Controller sind vollständig in Gesamtreferenz & Rollen-Handbüchern dokumentiert." . PHP_EOL;
+            echo "[OK] Benutzer-Handbuch vorhanden (" . number_format(strlen($userDocContent), 0, ',', '.') . " Bytes), 4 Rollen-Handbücher & 16 Benutzer-Modulhandbücher verifiziert und alle " . count($coreControllers ?: []) . " Fach-Controller sind vollständig dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }

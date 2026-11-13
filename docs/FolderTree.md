@@ -1146,10 +1146,46 @@ serviceanker/                       # Repository-Root
 │   │   ├── 057-procurement-dossier-sidebar.md
 │   │   ├── 058-system-settings-org-positions-fallback.md
 │   │   ├── 059-windows-server-iis-fastcgi-deployment.md
+│   │   ├── 060-modular-base-and-module-manuals.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
 │   ├── hardening.md                        # Sicherheits- & Produktionshärtungsleitfaden
+│   ├── modules/
+│   │   ├── admin/
+│   │   │   ├── 00_base.md
+│   │   │   ├── 01_ticketing.md
+│   │   │   ├── 02_change_management.md
+│   │   │   ├── 03_cmdb.md
+│   │   │   ├── 04_irm.md
+│   │   │   ├── 05_knowledge_base.md
+│   │   │   ├── 06_reporting_csat.md
+│   │   │   ├── 07_status_page.md
+│   │   │   ├── 08_ai_assistant.md
+│   │   │   ├── 09_problem_management.md
+│   │   │   ├── 10_major_incidents.md
+│   │   │   ├── 11_canned_responses_macros.md
+│   │   │   ├── 12_contract_and_license_management.md
+│   │   │   ├── 13_app_procurement.md
+│   │   │   ├── 14_scim.md
+│   │   │   └── 15_self_service_orders.md
+│   │   └── user/
+│   │       ├── 00_base.md
+│   │       ├── 01_ticketing.md
+│   │       ├── 02_change_management.md
+│   │       ├── 03_cmdb.md
+│   │       ├── 04_irm.md
+│   │       ├── 05_knowledge_base.md
+│   │       ├── 06_reporting_csat.md
+│   │       ├── 07_status_page.md
+│   │       ├── 08_ai_assistant.md
+│   │       ├── 09_problem_management.md
+│   │       ├── 10_major_incidents.md
+│   │       ├── 11_canned_responses_macros.md
+│   │       ├── 12_contract_and_license_management.md
+│   │       ├── 13_app_procurement.md
+│   │       ├── 14_scim.md
+│   │       └── 15_self_service_orders.md
 │   ├── PERMISSIONS.md                      # Detaillierte Referenz aller RBAC-Berechtigungen & Rollen
 │   ├── roadmap.md                          # Produkt-Roadmap & Status geplanter Features
 │   ├── specifications_v3.md                # Historische V3-Basis-Spezifikation

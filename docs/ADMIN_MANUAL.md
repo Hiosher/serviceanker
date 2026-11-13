@@ -6,6 +6,31 @@
 
 ---
 
+## Modul-Handbücher für Administration & Betrieb (`docs/modules/admin/`)
+
+Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis** sowie für **jedes einzelne der 15 Systemmodule** (`App\Enums\SystemModule`) eigenständige, tiefgehende **Admin-Modulhandbücher** (inkl. 1-Klick-Umschalter zum korrespondierenden Benutzer-Handbuch unter `/documentation/admin` und direkter Verlinkung in `/admin/settings?tab=modules`) zur Verfügung:
+
+| Nr. | Modul / Bereich | SystemModule-Key | Administrative Schwerpunkte (Konfiguration, RBAC & Worker) | Admin-Handbuch |
+| :--- | :--- | :--- | :--- | :--- |
+| **00** | **Anwendungs-Basis & Kernfunktionen** | *(Systemkern)* | Systemeinstellungen, Modul-4AP, RBAC/4AP, LDAP, OIDC/MFA, SSL, Wartung, Live-DB-Migration, DSGVO, Webhooks | [`docs/modules/admin/00_base.md`](modules/admin/00_base.md) |
+| **01** | **Incident- & Request-Management** | `ticketing` | Dynamische Vorlagen & DAG-Workflows, SLA-Matrix, Routing-Regeln, Statusmaschine, MS Graph / IMAP Mail-Monitor | [`docs/modules/admin/01_ticketing.md`](modules/admin/01_ticketing.md) |
+| **02** | **Enterprise Change Management** | `change_management` | Ausbringungstypen (`/admin/deployment-types`), Change-Vorlagen, CAB-Regeln, Status-Page- & SACM-Kopplung | [`docs/modules/admin/02_change_management.md`](modules/admin/02_change_management.md) |
+| **03** | **CMDB, Inventarverwaltung & SACM** | `cmdb` | Dynamische CI-Typ-Vorlagen, Discovery-API-Keys, SACM-Compliance-Cronjob, bidirektionaler i-doit-Connector | [`docs/modules/admin/03_cmdb.md`](modules/admin/03_cmdb.md) |
+| **04** | **Identity & Rights Management (IRM)** | `irm` | Organigramm & Stellen-Sollkonzepte, Entitlement-Katalog, LDAP-Auto-Provisioning, Reconciliation, Kampagnen | [`docs/modules/admin/04_irm.md`](modules/admin/04_irm.md) |
+| **05** | **Wissensdatenbank (Knowledge Base)** | `knowledge_base` | Kategorien-Scopes (`kb`/`both`), Service-Center-Mapping, Ticket-Deflection-Optimierung, KEDB-Governance | [`docs/modules/admin/05_knowledge_base.md`](modules/admin/05_knowledge_base.md) |
+| **06** | **Berichte, Kennzahlen & CSAT** | `reporting_csat` | CSAT-Konfiguration (Sample-Rate, Cooldown, Token-Gültigkeit), Antwort-Tags (`/admin/csat`), DSGVO-Statistik-Erhalt | [`docs/modules/admin/06_reporting_csat.md`](modules/admin/06_reporting_csat.md) |
+| **07** | **Systemstatus & Dienstüberwachung** | `status_page` | Überwachte Services (`/admin/services`), Wartungsfenster, Portal-Broadcast-Banner, Monitoring-Alert-API | [`docs/modules/admin/07_status_page.md`](modules/admin/07_status_page.md) |
+| **08** | **Künstliche Intelligenz & LLM-Assistenz** | `ai_assistant` | Ollama/OpenAI-Provider (`/admin/llm`), 6 Task-Profile (`AiTask`), System-Prompts, Durchsetzung der 6 KI-Leitplanken | [`docs/modules/admin/08_ai_assistant.md`](modules/admin/08_ai_assistant.md) |
+| **09** | **Problem Management & Ursachenanalyse** | `problem_management` | Problem-Governance, transaktionales Workaround-Broadcasting, KEDB- & RFC-Integration, Incident-Auto-Close | [`docs/modules/admin/09_problem_management.md`](modules/admin/09_problem_management.md) |
+| **10** | **Major Incident Management & War-Room** | `major_incidents` | Krisen-Webhooks, War-Room-Berechtigungen, Status-Page-Kopplung, Post-Incident-Review-Governance | [`docs/modules/admin/10_major_incidents.md`](modules/admin/10_major_incidents.md) |
+| **11** | **Textbausteine & Aktions-Makros** | `canned_responses_macros` | Pflege von `/`-Shortcuts & Platzhaltern (`/admin/canned-responses`) sowie 1-Klick-Makros (`/admin/macros`) | [`docs/modules/admin/11_canned_responses_macros.md`](modules/admin/11_canned_responses_macros.md) |
+| **12** | **IT-Vertragsmanagement & Lizenz-Compliance** | `contract_and_license_management` | 90/60/30-Tage-Fristen-Cronjob (`cron_contract_monitor.php`), SAM-Compliance-Schwellen, DIN-66399-Nachweise | [`docs/modules/admin/12_contract_and_license_management.md`](modules/admin/12_contract_and_license_management.md) |
+| **13** | **Anwendungsbeschaffung & Onboarding** | `app_procurement` | Visueller Blueprint-Designer, Bedingungs-Engine, Gate-SLAs (`cron_procurement_sla_check.php`), PDF-Dossier-Vorgaben | [`docs/modules/admin/13_app_procurement.md`](modules/admin/13_app_procurement.md) |
+| **14** | **SCIM 2.0 Identity Provisioning** | `scim` | SHA-256 Bearer-Tokens (`/admin/scim`), RFC 7643/7644 Endpunkte, Entra ID / Okta Kopplung, Sync-Monitor | [`docs/modules/admin/14_scim.md`](modules/admin/14_scim.md) |
+| **15** | **Self-Service-Aufträge & Anträge** | `self_service_orders` | Zusammenspiel `ticketing` vs. `self_service_orders`, Startseiten-Widget `navigation_tiles` (`NavigationService`) | [`docs/modules/admin/15_self_service_orders.md`](modules/admin/15_self_service_orders.md) |
+
+---
+
 ## Inhaltsverzeichnis
 
 1. [Einleitung & Erste Schritte](#1-einleitung--erste-schritte)

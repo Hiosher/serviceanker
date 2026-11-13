@@ -20,6 +20,54 @@ use App\Core\MarkdownHelper;
 final class DocumentationController
 {
     /**
+     * Alle 16 Benutzer-Modulhandbücher (Anwendungs-Basis + 15 Systemmodule).
+     *
+     * @var list<string>
+     */
+    private const ALL_MODULE_USER_DOCS = [
+        'modules/user/00_base.md',
+        'modules/user/01_ticketing.md',
+        'modules/user/02_change_management.md',
+        'modules/user/03_cmdb.md',
+        'modules/user/04_irm.md',
+        'modules/user/05_knowledge_base.md',
+        'modules/user/06_reporting_csat.md',
+        'modules/user/07_status_page.md',
+        'modules/user/08_ai_assistant.md',
+        'modules/user/09_problem_management.md',
+        'modules/user/10_major_incidents.md',
+        'modules/user/11_canned_responses_macros.md',
+        'modules/user/12_contract_and_license_management.md',
+        'modules/user/13_app_procurement.md',
+        'modules/user/14_scim.md',
+        'modules/user/15_self_service_orders.md',
+    ];
+
+    /**
+     * Alle 16 Admin-Modulhandbücher (Anwendungs-Basis + 15 Systemmodule).
+     *
+     * @var list<string>
+     */
+    private const ALL_MODULE_ADMIN_DOCS = [
+        'modules/admin/00_base.md',
+        'modules/admin/01_ticketing.md',
+        'modules/admin/02_change_management.md',
+        'modules/admin/03_cmdb.md',
+        'modules/admin/04_irm.md',
+        'modules/admin/05_knowledge_base.md',
+        'modules/admin/06_reporting_csat.md',
+        'modules/admin/07_status_page.md',
+        'modules/admin/08_ai_assistant.md',
+        'modules/admin/09_problem_management.md',
+        'modules/admin/10_major_incidents.md',
+        'modules/admin/11_canned_responses_macros.md',
+        'modules/admin/12_contract_and_license_management.md',
+        'modules/admin/13_app_procurement.md',
+        'modules/admin/14_scim.md',
+        'modules/admin/15_self_service_orders.md',
+    ];
+
+    /**
      * Erlaubte Dokumente pro Benutzerrolle (Whitelist).
      * Rollen mit system.settings oder 'admin' haben unbeschränkten Vollzugriff.
      *
@@ -29,6 +77,14 @@ final class DocumentationController
         'requester' => [
             'USER_MANUAL.md',
             'user_manual/01_requester_guide.md',
+            'modules/user/00_base.md',
+            'modules/user/01_ticketing.md',
+            'modules/user/04_irm.md',
+            'modules/user/05_knowledge_base.md',
+            'modules/user/06_reporting_csat.md',
+            'modules/user/07_status_page.md',
+            'modules/user/13_app_procurement.md',
+            'modules/user/15_self_service_orders.md',
         ],
         'agent' => [
             'USER_MANUAL.md',
@@ -38,6 +94,7 @@ final class DocumentationController
             'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            ...self::ALL_MODULE_USER_DOCS,
         ],
         'teamlead' => [
             'USER_MANUAL.md',
@@ -47,6 +104,7 @@ final class DocumentationController
             'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            ...self::ALL_MODULE_USER_DOCS,
         ],
         'approver' => [
             'USER_MANUAL.md',
@@ -54,6 +112,7 @@ final class DocumentationController
             'user_manual/03_approver_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            ...self::ALL_MODULE_USER_DOCS,
         ],
         'asset_manager' => [
             'USER_MANUAL.md',
@@ -62,6 +121,7 @@ final class DocumentationController
             'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            ...self::ALL_MODULE_USER_DOCS,
         ],
         'revisor' => [
             'USER_MANUAL.md',
@@ -74,6 +134,8 @@ final class DocumentationController
             'hardening.md',
             'architecture_decisions.md',
             'roadmap.md',
+            ...self::ALL_MODULE_USER_DOCS,
+            ...self::ALL_MODULE_ADMIN_DOCS,
         ],
     ];
 
@@ -214,6 +276,7 @@ final class DocumentationController
         // Dynamische Link-Transformation: Alle .md-Links werden auf $docBasePath ausgerichtet
         $htmlContent = MarkdownHelper::render($rawMarkdown, $docBasePath, $selectedDoc);
         $docCatalog = $this->getFilteredCatalog($docsDir, $allowedDocs);
+        $counterpartDoc = $this->resolveCounterpartDoc($selectedDoc, $allowedDocs);
 
         View::render('admin/settings/documentation', [
             'pageTitle'        => $selectedDocTitle . ' – ServiceAnker Dokumentations-Center',
@@ -226,12 +289,46 @@ final class DocumentationController
             'docBasePath'      => $docBasePath,
             'isAdminArea'      => $isAdminArea,
             'roleSlug'         => $roleSlug,
+            'counterpartDoc'   => $counterpartDoc,
         ]);
+    }
+
+    /**
+     * Ermittelt das korrespondierende Partner-Handbuch (Benutzer <-> Administration) für dasselbe Modul,
+     * sofern der aktuelle Benutzer (Admin / Revisor) Zugriff darauf hat.
+     *
+     * @param list<string>|null $allowedDocs
+     * @return array{path: string, label: string, basePath: string}|null
+     */
+    private function resolveCounterpartDoc(string $selectedDoc, ?array $allowedDocs): ?array
+    {
+        if (str_starts_with($selectedDoc, 'modules/user/')) {
+            $candidate = 'modules/admin/' . substr($selectedDoc, strlen('modules/user/'));
+            if ($allowedDocs === null || in_array($candidate, $allowedDocs, true)) {
+                return [
+                    'path'     => $candidate,
+                    'label'    => 'Zum Admin-Handbuch dieses Moduls',
+                    'basePath' => '/documentation/admin',
+                ];
+            }
+        } elseif (str_starts_with($selectedDoc, 'modules/admin/')) {
+            $candidate = 'modules/user/' . substr($selectedDoc, strlen('modules/admin/'));
+            if ($allowedDocs === null || in_array($candidate, $allowedDocs, true)) {
+                return [
+                    'path'     => $candidate,
+                    'label'    => 'Zum Benutzer-Handbuch dieses Moduls',
+                    'basePath' => '/documentation/admin',
+                ];
+            }
+        }
+
+        return null;
     }
 
     /**
      * Ermittelt die Liste erlaubter Dokumente für eine Rolle.
      * Gibt null zurück, wenn voller Zugriff (Admin) besteht.
+     * Filtert bei Nicht-Admin-/Nicht-Revisor-Rollen deaktivierte Systemmodule dynamisch aus.
      *
      * @return list<string>|null
      */
@@ -241,7 +338,29 @@ final class DocumentationController
             return null; // Uneingeschränkter Vollzugriff
         }
 
-        return self::ROLE_ALLOWED_DOCS[$roleSlug] ?? self::ROLE_ALLOWED_DOCS['requester'];
+        $docs = self::ROLE_ALLOWED_DOCS[$roleSlug] ?? self::ROLE_ALLOWED_DOCS['requester'];
+
+        // Revisoren sehen zu Revisionszwecken immer alle Handbücher (auch deaktivierter Module)
+        if ($roleSlug === 'revisor') {
+            return $docs;
+        }
+
+        $disabledModuleDocs = [];
+        foreach (\App\Enums\SystemModule::cases() as $module) {
+            if (\function_exists('is_module_enabled') && !\is_module_enabled($module->value)) {
+                $disabledModuleDocs[$module->userManualDocPath()] = true;
+                $disabledModuleDocs[$module->adminManualDocPath()] = true;
+            }
+        }
+
+        if ($disabledModuleDocs === []) {
+            return $docs;
+        }
+
+        return array_values(array_filter(
+            $docs,
+            static fn (string $doc): bool => !isset($disabledModuleDocs[$doc])
+        ));
     }
 
     /**
@@ -277,10 +396,12 @@ final class DocumentationController
         ];
 
         $catalog = [
-            'master'       => [],
-            'user_manuals' => [],
-            'architecture' => [],
-            'features'     => [],
+            'master'               => [],
+            'user_manuals'         => [],
+            'module_user_manuals'  => [],
+            'module_admin_manuals' => [],
+            'architecture'         => [],
+            'features'             => [],
         ];
 
         foreach ($masterDocs as $file) {
@@ -305,6 +426,36 @@ final class DocumentationController
             $path = $docsDir . '/' . $file;
             if (file_exists($path)) {
                 $catalog['user_manuals'][] = [
+                    'path'     => $file,
+                    'filename' => basename($file),
+                    'title'    => $this->extractDocTitle($path),
+                    'size'     => filesize($path) ?: 0,
+                ];
+            }
+        }
+
+        foreach (self::ALL_MODULE_USER_DOCS as $file) {
+            if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
+                continue;
+            }
+            $path = $docsDir . '/' . $file;
+            if (file_exists($path)) {
+                $catalog['module_user_manuals'][] = [
+                    'path'     => $file,
+                    'filename' => basename($file),
+                    'title'    => $this->extractDocTitle($path),
+                    'size'     => filesize($path) ?: 0,
+                ];
+            }
+        }
+
+        foreach (self::ALL_MODULE_ADMIN_DOCS as $file) {
+            if ($allowedDocs !== null && !in_array($file, $allowedDocs, true)) {
+                continue;
+            }
+            $path = $docsDir . '/' . $file;
+            if (file_exists($path)) {
+                $catalog['module_admin_manuals'][] = [
                     'path'     => $file,
                     'filename' => basename($file),
                     'title'    => $this->extractDocTitle($path),

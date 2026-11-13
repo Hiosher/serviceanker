@@ -221,6 +221,41 @@ final class DocumentationIntegrityTest
             }
             $this->assertions++;
         }
+
+        // 16 Admin-Modulhandbücher (docs/modules/admin/) prüfen
+        require_once $this->rootDir . '/app/Enums/SystemModule.php';
+        $expectedModuleBasenames = ['00_base.md'];
+        foreach (\App\Enums\SystemModule::cases() as $modCase) {
+            $expectedModuleBasenames[] = $modCase->manualBasename();
+        }
+
+        $allAdminModManualsContent = '';
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relModPath = 'docs/modules/admin/' . $modBase;
+            $absModPath = $this->rootDir . '/' . $relModPath;
+            if (!file_exists($absModPath)) {
+                throw new RuntimeException("Admin-Modulhandbuch '$relModPath' existiert nicht.");
+            }
+            $this->assertions++;
+            $modSize = filesize($absModPath);
+            if ($modSize === false || $modSize < 1500) {
+                throw new RuntimeException("Admin-Modulhandbuch '$relModPath' ist zu klein (< 1.5 KB).");
+            }
+            $this->assertions++;
+            if (!str_contains($adminDoc, 'modules/admin/' . $modBase)) {
+                throw new RuntimeException("Admin-Modulhandbuch '$relModPath' ist nicht in docs/ADMIN_MANUAL.md verlinkt.");
+            }
+            $this->assertions++;
+            $allAdminModManualsContent .= "\n" . (string) file_get_contents($absModPath);
+        }
+
+        foreach ($adminControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($allAdminModManualsContent, $class)) {
+                throw new RuntimeException("Admin-/IRM-Controller '$class' ist nicht in den Admin-Modulhandbüchern (docs/modules/admin/) dokumentiert.");
+            }
+            $this->assertions++;
+        }
     }
 
     private function testUserManualExistsAndCoversAllCoreControllers(): void
@@ -281,6 +316,41 @@ final class DocumentationIntegrityTest
                 }
                 $this->assertions++;
             }
+        }
+
+        // 16 Benutzer-Modulhandbücher (docs/modules/user/) prüfen
+        require_once $this->rootDir . '/app/Enums/SystemModule.php';
+        $expectedModuleBasenames = ['00_base.md'];
+        foreach (\App\Enums\SystemModule::cases() as $modCase) {
+            $expectedModuleBasenames[] = $modCase->manualBasename();
+        }
+
+        $allUserModManualsContent = '';
+        foreach ($expectedModuleBasenames as $modBase) {
+            $relModPath = 'docs/modules/user/' . $modBase;
+            $absModPath = $this->rootDir . '/' . $relModPath;
+            if (!file_exists($absModPath)) {
+                throw new RuntimeException("Benutzer-Modulhandbuch '$relModPath' existiert nicht.");
+            }
+            $this->assertions++;
+            $modSize = filesize($absModPath);
+            if ($modSize === false || $modSize < 1500) {
+                throw new RuntimeException("Benutzer-Modulhandbuch '$relModPath' ist zu klein (< 1.5 KB).");
+            }
+            $this->assertions++;
+            if (!str_contains($userDoc, 'modules/user/' . $modBase)) {
+                throw new RuntimeException("Benutzer-Modulhandbuch '$relModPath' ist nicht in docs/USER_MANUAL.md verlinkt.");
+            }
+            $this->assertions++;
+            $allUserModManualsContent .= "\n" . (string) file_get_contents($absModPath);
+        }
+
+        foreach ($coreControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($allUserModManualsContent, $class)) {
+                throw new RuntimeException("Fach-/IRM-Controller '$class' ist nicht in den Benutzer-Modulhandbüchern (docs/modules/user/) dokumentiert.");
+            }
+            $this->assertions++;
         }
     }
 
