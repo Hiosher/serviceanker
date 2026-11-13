@@ -40,6 +40,7 @@ final class BareMetalSetupServiceTest
         $this->testWriteEnvFileAtomicCreation();
         $this->testPreFlightDirectoryCreation();
         $this->testCreateAndWriteInstallationReport();
+        $this->testWindowsServerIisFastCgiArtifactsAndPublicWebConfig();
 
         echo "✅ [OK] BareMetalSetupServiceTest: Alle {$this->assertions} Assertions erfolgreich bestanden.\n";
     }
@@ -136,7 +137,7 @@ final class BareMetalSetupServiceTest
 
         $written = $service->writeConfigFiles($cfg, $files, $targetDir);
 
-        $this->assertSame(5, count($written), '5 Dateien geschrieben');
+        $this->assertSame(9, count($written), '9 Dateien geschrieben (Linux + Windows/IIS)');
         foreach ($written as $name => $path) {
             $this->assertTrue(file_exists($path), "Datei existiert: {$name}");
             $this->assertTrue(filesize($path) > 50, "Datei hat Inhalt: {$name}");
@@ -250,6 +251,77 @@ final class BareMetalSetupServiceTest
         $jsonDecoded = json_decode($jsonRaw, true);
         $this->assertTrue(is_array($jsonDecoded), 'JSON valide');
         $this->assertSame('https://itsm-serviceanker.org', $jsonDecoded['app_url'], 'JSON app_url stimmt');
+    }
+
+    private function testWindowsServerIisFastCgiArtifactsAndPublicWebConfig(): void
+    {
+        $service = new BareMetalSetupService($this->tempDir);
+        $detectedCgi = $service->detectPhpCgiPath();
+        $this->assertTrue(str_ends_with($detectedCgi, 'php-cgi.exe'), 'detectPhpCgiPath liefert php-cgi.exe Pfad');
+
+        $cfg = new BareMetalSetupConfigDto(
+            appUrl:            'https://serviceanker.corp.internal',
+            appPort:           8080,
+            dbDriver:          'sqlsrv',
+            dbHost:            'sql01.corp.internal',
+            dbPort:            1433,
+            webServerType:     'iis',
+            serverName:        'serviceanker.corp.internal',
+            serviceUser:       'ApplicationPoolIdentity',
+            basePath:          'C:\inetpub\serviceanker',
+            phpCgiPath:        'C:\Program Files\PHP\v8.4\php-cgi.exe',
+            iisSiteName:       'ServiceAnkerProd',
+            iisCertThumbprint: 'A1B2C3D4E5F60718293A4B5C6D7E8F9012345678',
+        );
+
+        $files = $service->generateConfigurations($cfg);
+
+        // 1. IIS web.config prüfen
+        $this->assertStringContains('<requestFiltering removeServerHeader="true"', $files->iisWebConfig, 'IIS removeServerHeader aktiv');
+        $this->assertStringContains('maxAllowedContentLength="26214400"', $files->iisWebConfig, 'IIS 25 MB Limit');
+        $this->assertStringContains('ServiceAnker Front Controller', $files->iisWebConfig, 'IIS URL Rewrite Front-Controller');
+        $this->assertStringContains('Content-Security-Policy', $files->iisWebConfig, 'IIS CSP Header');
+        $this->assertStringContains('Cross-Origin-Opener-Policy', $files->iisWebConfig, 'IIS COOP Header');
+
+        $publicWebConfigPath = dirname(__DIR__, 2) . '/public/web.config';
+        $this->assertTrue(is_file($publicWebConfigPath), 'public/web.config existiert im Repository');
+        $rawWebConfig = (string) file_get_contents($publicWebConfigPath);
+        $this->assertStringContains('<?xml version="1.0" encoding="UTF-8"?>', $rawWebConfig, 'public/web.config hat XML-Prolog');
+        $this->assertStringContains('<configuration>', $rawWebConfig, 'public/web.config öffnet <configuration>');
+        $this->assertStringContains('</configuration>', $rawWebConfig, 'public/web.config schließt </configuration>');
+        $this->assertStringContains('<system.webServer>', $rawWebConfig, 'public/web.config enthält <system.webServer>');
+
+        // 2. IIS PowerShell Provisioning-Skript prüfen
+        $this->assertStringContains('$SiteName       = "ServiceAnkerProd"', $files->iisProvisioningScript, 'IIS SiteName im PS1');
+        $this->assertStringContains('$PhpCgiPath     = "C:\Program Files\PHP\v8.4\php-cgi.exe"', $files->iisProvisioningScript, 'php-cgi.exe im PS1');
+        $this->assertStringContains('PHP_FCGI_MAX_REQUESTS', $files->iisProvisioningScript, 'FastCGI Pool Tuning im PS1');
+        $this->assertStringContains('HTTP_AUTHORIZATION', $files->iisProvisioningScript, 'SCIM Authorization Servervariable im PS1');
+        $this->assertStringContains('icacls.exe', $files->iisProvisioningScript, 'NTFS icacls Härtung im PS1');
+        $this->assertStringContains('IIS AppPool\ServiceAnkerProd', $files->iisProvisioningScript, 'AppPoolIdentity ACL im PS1');
+        $this->assertStringContains('A1B2C3D4E5F60718293A4B5C6D7E8F9012345678', $files->iisProvisioningScript, 'TLS Thumbprint im PS1');
+
+        // 3. Windows Task Scheduler Worker-Skript prüfen
+        $this->assertStringContains('ServiceAnker-Worker-Cycle', $files->windowsWorkerTaskScript, 'Worker-Cycle Task im PS1');
+        $this->assertStringContains('ServiceAnker-GDPR-Cleanup', $files->windowsWorkerTaskScript, 'GDPR-Cleanup Task im PS1');
+        $this->assertStringContains('run-all', $files->windowsWorkerTaskScript, 'worker.php run-all im PS1');
+
+        // 4. Windows PHP-INI-Härtungsprofil prüfen
+        $this->assertStringContains('cgi.force_redirect = 0', $files->phpWindowsIni, 'cgi.force_redirect=0 in Windows INI');
+        $this->assertStringContains('fastcgi.impersonate = 1', $files->phpWindowsIni, 'fastcgi.impersonate=1 in Windows INI');
+        $this->assertStringContains('fastcgi.logging = 0', $files->phpWindowsIni, 'fastcgi.logging=0 in Windows INI');
+        $this->assertStringContains('open_basedir = "C:\inetpub\serviceanker;C:\Windows\Temp"', $files->phpWindowsIni, 'open_basedir in Windows INI');
+
+        // 5. Installationsbericht für Windows IIS prüfen
+        $report = $service->createInstallationReport(
+            config:         $cfg,
+            deploymentType: 'windows-iis',
+            dbTest:         ['success' => true, 'server_version' => 'Microsoft SQL Server 2022'],
+            appKey:         '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        );
+        $md = $report->toMarkdown();
+        $this->assertStringContains('WINDOWS-IIS', $md, 'Report enthält Deployment-Typ WINDOWS-IIS');
+        $this->assertStringContains('serviceanker-iis-setup.ps1', $md, 'Report verweist auf IIS-Setup-Skript');
+        $this->assertStringContains('serviceanker-windows-worker-tasks.ps1', $md, 'Report verweist auf Task-Scheduler-Skript');
     }
 
     private function cleanupDir(string $dir): void

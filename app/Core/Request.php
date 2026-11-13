@@ -43,8 +43,11 @@ final class Request
 
     public function path(): string
     {
-        $uri = $_SERVER['REQUEST_URI'] ?? '/';
-        $path = parse_url($uri, PHP_URL_PATH);
+        $uri = $_SERVER['REQUEST_URI']
+            ?? $_SERVER['HTTP_X_ORIGINAL_URL']
+            ?? $_SERVER['UNENCODED_URL']
+            ?? '/';
+        $path = parse_url((string) $uri, PHP_URL_PATH);
         $path = is_string($path) ? rtrim($path, '/') : '/';
         return $path === '' ? '/' : $path;
     }
@@ -138,8 +141,22 @@ final class Request
 
     public function header(string $name): ?string
     {
-        $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
-        return isset($_SERVER[$serverKey]) ? (string)$_SERVER[$serverKey] : null;
+        $normalized = strtoupper(str_replace('-', '_', $name));
+        $serverKey = 'HTTP_' . $normalized;
+        if (isset($_SERVER[$serverKey]) && $_SERVER[$serverKey] !== '') {
+            return (string) $_SERVER[$serverKey];
+        }
+
+        $redirectKey = 'REDIRECT_HTTP_' . $normalized;
+        if (isset($_SERVER[$redirectKey]) && $_SERVER[$redirectKey] !== '') {
+            return (string) $_SERVER[$redirectKey];
+        }
+
+        if (($normalized === 'CONTENT_TYPE' || $normalized === 'CONTENT_LENGTH') && isset($_SERVER[$normalized])) {
+            return (string) $_SERVER[$normalized];
+        }
+
+        return null;
     }
 
     public function setRouteParams(array $params): void
@@ -215,6 +232,11 @@ final class Request
 
     public function uri(): string
     {
-        return (string) ($this->server('REQUEST_URI') ?? '/');
+        return (string) (
+            $this->server('REQUEST_URI')
+            ?? $this->server('HTTP_X_ORIGINAL_URL')
+            ?? $this->server('UNENCODED_URL')
+            ?? '/'
+        );
     }
 }

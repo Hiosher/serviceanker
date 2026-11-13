@@ -9,6 +9,75 @@ Write-Host "==================================================" -ForegroundColor
 Write-Host "ServiceAnker - Zero-Touch Deployment (Windows)" -ForegroundColor Cyan
 Write-Host "==================================================" -ForegroundColor Cyan
 
+function Find-PhpBinary {
+    $cmd = Get-Command "php" -ErrorAction SilentlyContinue
+    if ($cmd) {
+        return $cmd.Source
+    }
+    $candidates = @(
+        "C:\Program Files\PHP\v8.4\php.exe",
+        "C:\Program Files\PHP\v8.3\php.exe",
+        "C:\Program Files\PHP\v8.2\php.exe",
+        "C:\PHP\php.exe",
+        "C:\tools\php84\php.exe"
+    )
+    foreach ($c in $candidates) {
+        if (Test-Path $c) {
+            return $c
+        }
+    }
+    return $null
+}
+
+function Invoke-NativeWindowsIisSetup([string[]]$ExtraArgs) {
+    $phpBin = Find-PhpBinary
+    if (-not $phpBin) {
+        Write-Host "[FEHLER] 'php.exe' wurde weder im PATH noch unter C:\Program Files\PHP\ gefunden!" -ForegroundColor Red
+        Write-Host "   Bitte installiere PHP 8.4 (Non-Thread-Safe x64 für Windows) und binde das Verzeichnis in den System-PATH ein." -ForegroundColor Yellow
+        exit 1
+    }
+
+    Write-Host "[IIS/FastCGI] Starte nativen Windows Server / IIS Setup-Assistenten mit '$phpBin'..." -ForegroundColor Cyan
+    $wizardArgs = @("cli/setup_baremetal.php", "--iis") + $ExtraArgs
+    & $phpBin @wizardArgs
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+
+    $iisScript  = Join-Path $PSScriptRoot "storage\install\serviceanker-iis-setup.ps1"
+    $taskScript = Join-Path $PSScriptRoot "storage\install\serviceanker-windows-worker-tasks.ps1"
+
+    if ((Test-Path $iisScript) -and -not ($ExtraArgs -contains "--check") -and -not ($ExtraArgs -contains "--generate-only")) {
+        Write-Host ""
+        $applyNow = Read-Host "Sollen IIS-Website, FastCGI-Pool & Geplante Worker-Aufgaben jetzt direkt eingerichtet werden (erfordert Administratorrechte)? [j/N]"
+        if ($applyNow -match "^[jJyY]") {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $iisScript
+            if (Test-Path $taskScript) {
+                & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $taskScript
+            }
+        }
+    }
+    exit 0
+}
+
+# Direkter Aufruf für Native Windows Server / IIS Installation (--bare-metal / -b / --iis)
+if ($args.Count -gt 0 -and ($args[0] -in @("--bare-metal", "-b", "--iis", "-BareMetal", "-IIS"))) {
+    $remaining = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
+    Invoke-NativeWindowsIisSetup $remaining
+}
+
+# 0. Bereitstellungs-Architektur wählen (Docker vs. Native Windows Server IIS + FastCGI)
+Write-Host ""
+Write-Host "[0/4] Bereitstellungs-Architektur wählen:" -ForegroundColor Cyan
+Write-Host "   [1] Docker Compose Deployment (Container-Stack via Docker Desktop) [Standard]"
+Write-Host "   [2] Native Windows Server Installation mit IIS 10+ & PHP-FastCGI (Guided Wizard ohne Docker)"
+$archChoice = Read-Host "Deine Auswahl [1/2] (Standard: 1)"
+if ([string]::IsNullOrWhiteSpace($archChoice)) { $archChoice = "1" }
+
+if ($archChoice -eq "2") {
+    Invoke-NativeWindowsIisSetup @()
+}
+
 # 1. Sicherstellen, dass .env existiert
 if (-not (Test-Path $EnvFile)) {
     if (Test-Path $EnvExample) {
@@ -215,12 +284,12 @@ Write-Host " [1] Integrierte Docker-Datenbank (MySQL 8.4) verwenden [Standard]"
 Write-Host " [2] Externe Unternehmens-Datenbank anbinden (MS-SQL, PostgreSQL, MySQL)"
 Write-Host "--------------------------------------------------------------------"
 
-$dbChoice = Read-Host "Ihre Auswahl [1/2] (Standard: 1)"
+$dbChoice = Read-Host "Deine Auswahl [1/2] (Standard: 1)"
 if ([string]::IsNullOrWhiteSpace($dbChoice)) { $dbChoice = "1" }
 
 if ($dbChoice -eq "2") {
     Write-Host ""
-    Write-Host "Wählen Sie das Datenbanksystem:"
+    Write-Host "Wähle das Datenbanksystem:"
     Write-Host " [1] Microsoft SQL Server (T-SQL / sqlsrv)"
     Write-Host " [2] PostgreSQL"
     Write-Host " [3] Externes MySQL / MariaDB"
@@ -310,7 +379,7 @@ if ($dbChoice -eq "2") {
             }
         }
     } else {
-        Write-Host "Möchten Sie das Datenbank-Passwort ändern? (Aktuell: '$currPw')"
+        Write-Host "Möchtest du das Datenbank-Passwort ändern? (Aktuell: '$currPw')"
         Write-Host "   [1] Mit Vorgabe fortfahren (Standard)"
         Write-Host "   [2] Neues Passwort vergeben"
         $pwChoice = Read-Host "Auswahl [1/2] (Standard: 1)"
@@ -332,7 +401,7 @@ Write-Host "[4/4] Prüfe Docker und starte Container mit Docker Compose..." -For
 # 4.1 Prüfen, ob docker im PATH vorhanden ist
 if (-not (Get-Command "docker" -ErrorAction SilentlyContinue)) {
     Write-Host "[FEHLER] Befehl 'docker' wurde nicht gefunden!" -ForegroundColor Red
-    Write-Host "   Bitte installieren Sie Docker Desktop (https://www.docker.com/products/docker-desktop/)." -ForegroundColor Yellow
+    Write-Host "   Bitte installiere Docker Desktop (https://www.docker.com/products/docker-desktop/) oder nutze Option [2] für IIS & FastCGI." -ForegroundColor Yellow
     exit 1
 }
 
@@ -350,7 +419,7 @@ try {
 
 if (-not $dockerRunning) {
     Write-Host "[FEHLER] Docker-Daemon läuft nicht!" -ForegroundColor Red
-    Write-Host "   Bitte starten Sie Docker Desktop und warten Sie, bis der Dienst betriebsbereit ist." -ForegroundColor Yellow
+    Write-Host "   Bitte starte Docker Desktop und warte, bis der Dienst betriebsbereit ist." -ForegroundColor Yellow
     exit 1
 }
 

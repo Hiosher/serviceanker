@@ -1,13 +1,14 @@
-# Härtung: PHP, Apache & Docker
+# Härtung: PHP, Apache, IIS & Docker
 
-Dieses Dokument beschreibt die Sicherheitsmaßnahmen für den Betrieb von ServiceAnker in Docker und die zugehörigen Dateien.
+Dieses Dokument beschreibt die Sicherheitsmaßnahmen für den Betrieb von ServiceAnker in Docker sowie nativ unter Linux (Apache/Nginx) und Windows Server (IIS 10+ & PHP-FastCGI).
 
 | Datei | Zweck |
 |---|---|
 | `Dockerfile` | Image-Aufbau, Modul-Härtung, Code-Rechte |
 | `docker/apache-security.conf` | Apache-Härtung (via `a2enconf security-hardening`) |
 | `docker/php-security.ini` | PHP-Härtung (geladen als `zz-security.ini`) |
-| `public/.htaccess` | Security-Header, Front-Controller-Routing |
+| `public/.htaccess` | Apache Security-Header, Front-Controller-Routing |
+| `public/web.config` | IIS 10+ Security-Header, Request-Filtering, URL-Rewrite auf `index.php` (F-059) |
 | `docker-compose.yml` | Basis-Stack (Entwicklung/Test) mit Container-Härtung |
 | `docker-compose.prod.yml` | Produktions-Override (ohne Bind-Mount, read-only) |
 
@@ -196,7 +197,26 @@ docker compose exec app whoami   # erwartet: www-data
 
 ---
 
-## 7. Offene Punkte & Roadmap
+## 7. Windows Server mit IIS 10+ & PHP-FastCGI (F-059)
+
+Für den nativen Betrieb unter Microsoft Windows Server (2019 / 2022 / 2025) mit IIS 10+ und PHP (Non-Thread-Safe x64 via FastCGI) stellt ServiceAnker eine gehärtete `public/web.config` sowie automatisierte Generatoren im `BareMetalSetupService` (`.\deploy.ps1 --iis` bzw. `php cli/setup_baremetal.php --iis`) bereit:
+
+| Maßnahme | Umsetzung & Wirkung |
+|---|---|
+| Physical Path = `<BasePath>\public` | Nur `public\` ist über IIS erreichbar; `app\`, `storage\`, `database\` und `.env` liegen außerhalb des Webroots |
+| `<requestFiltering removeServerHeader="true">` | Unterdrückt den `Server: Microsoft-IIS/...`-Header ab IIS 10.0 |
+| `<remove name="X-Powered-By" />` | Entfernt `X-Powered-By` im IIS Response-Header |
+| `<directoryBrowse enabled="false" />` | Verhindert jegliches Verzeichnislisting im IIS |
+| `<verbs allowUnlisted="false">` | Erlaubt strikt nur `GET, POST, HEAD, OPTIONS, PUT, PATCH, DELETE` |
+| `<fileExtensions>` & `<hiddenSegments>` | Blockiert `.env .sql .bak .old .orig .swp .log .lock .md .dist .ini .yml .yaml .sh .ps1 .bat` sowie `.git`, `.svn`, `.hg`, `storage`, `app`, `database`, `cli`, `bin` |
+| `maxAllowedContentLength="26214400"` | Begrenzt Request-Bodies auf 25 MB (synchron zu `post_max_size = 25M`) |
+| Isolierte `ApplicationPoolIdentity` & `icacls` (`serviceanker-iis-setup.ps1`) | AppPool läuft ohne Managed Code (`managedRuntimeVersion=""`) unter `IIS AppPool\<SiteName>`; NTFS-Rechte gewähren `RX` (Read & Execute) auf den Code und `M` (Modify) ausschließlich auf `storage\` und `var\run\` |
+| `serviceanker-php-iis.ini` | Setzt `cgi.force_redirect = 0`, `cgi.fix_pathinfo = 1`, `fastcgi.impersonate = 1`, `fastcgi.logging = 0`, `open_basedir` und `disable_functions` |
+| `serviceanker-windows-worker-tasks.ps1` | Registriert die Hintergrund-Jobs (`bin/worker.php run-all` jede Minute, `MultipleInstances IgnoreNew`, sowie `gdpr:cleanup` täglich um 02:30 Uhr) in der Windows-Aufgabenplanung |
+
+---
+
+## 8. Offene Punkte & Roadmap
 
 - [x] **Eliminierung von Inline-JS & Inline-Styles in allen Views:** Vollständig umgesetzt über alle 129 PHP-Views (`0` `<script>`, `0` `<style>`, `0` `style=`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 in `bin/verify_docs.php`).
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.

@@ -24,6 +24,7 @@ final class RequestTest
         $this->testIsSecure();
         $this->testScheme();
         $this->testHostAndUri();
+        $this->testIisFastCgiFallbacks();
 
         echo "[OK] RequestTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -148,6 +149,25 @@ final class RequestTest
 
         $this->assertSame('helpdesk.example.com', $request->host(), 'host() returns HTTP_HOST');
         $this->assertSame('/admin/settings?tab=ssl', $request->uri(), 'uri() returns REQUEST_URI');
+
+        $_SERVER = [];
+    }
+
+    private function testIisFastCgiFallbacks(): void
+    {
+        $_SERVER = [];
+        $_SERVER['HTTP_X_ORIGINAL_URL'] = '/api/scim/v2/Users?count=10';
+        $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] = 'Bearer scim_token_12345';
+        $request = new Request();
+
+        $this->assertSame('/api/scim/v2/Users', $request->path(), 'path() resolves IIS HTTP_X_ORIGINAL_URL');
+        $this->assertSame('/api/scim/v2/Users?count=10', $request->uri(), 'uri() resolves IIS HTTP_X_ORIGINAL_URL');
+        $this->assertSame('Bearer scim_token_12345', $request->header('Authorization'), 'header(Authorization) resolves REDIRECT_HTTP_AUTHORIZATION');
+
+        $_SERVER = [];
+        $_SERVER['UNENCODED_URL'] = '/tickets/42/';
+        $request2 = new Request();
+        $this->assertSame('/tickets/42', $request2->path(), 'path() resolves IIS UNENCODED_URL');
 
         $_SERVER = [];
     }

@@ -1145,6 +1145,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 056-flexible-blueprint-workflow-and-triage-engine.md
 │   │   ├── 057-procurement-dossier-sidebar.md
 │   │   ├── 058-system-settings-org-positions-fallback.md
+│   │   ├── 059-windows-server-iis-fastcgi-deployment.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1200,7 +1201,8 @@ serviceanker/                       # Repository-Root
 │   │       │   └── user_menu.js
 │   │       └── ticket-ai-assistant.js
 │   ├── favicon.svg
-│   └── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
+│   ├── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
+│   └── web.config
 ├── README.md                               # Projektüberblick & Schnellstartanleitung
 ├── storage/                                # Dateispeicher (außerhalb des Document Roots)
 │   ├── .gitkeep

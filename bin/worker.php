@@ -6,21 +6,105 @@ declare(strict_types=1);
  * ServiceAnker Universal Worker CLI
  *
  * Verwendungsbeispiele:
+ *   php bin/worker.php run-all          (Einmaldurchlauf aller periodischen Jobs – ideal für Windows Task Scheduler / Cron)
+ *   php bin/worker.php daemon           (Dauerläufer-Schleife – ideal für Systemd / Windows-Dienst)
  *   php bin/worker.php irm:provision
  *   php bin/worker.php irm:lifecycle
  *   php bin/worker.php mail:queue
  *   php bin/worker.php mail:ingest
  *   php bin/worker.php webhook:queue
  *   php bin/worker.php sla:check
+ *   php bin/worker.php procurement:sla
+ *   php bin/worker.php contract:monitor
+ *   php bin/worker.php cmdb:sync
+ *   php bin/worker.php sacm:audit
+ *   php bin/worker.php gdpr:cleanup
  */
 
 require_once dirname(__DIR__) . '/cli/bootstrap_cli.php';
 
 $action = $argv[1] ?? 'help';
-
 $basePath = dirname(__DIR__);
 
+/**
+ * Führt eine Liste von CLI-Cron-Skripten sicher in einem Unterprozess aus.
+ *
+ * @param list<string> $scripts
+ */
+$runScripts = static function (array $scripts) use ($basePath): int {
+    $maintenanceFlag = $basePath . '/storage/maintenance.flag';
+    if (file_exists($maintenanceFlag)) {
+        echo '[ServiceAnker Worker] Wartungsmodus aktiv (storage/maintenance.flag) – Zyklus wird übersprungen.' . PHP_EOL;
+        return 0;
+    }
+
+    $phpBin = PHP_BINARY ?: 'php';
+    $failures = 0;
+
+    foreach ($scripts as $script) {
+        if (file_exists($maintenanceFlag)) {
+            break;
+        }
+        $scriptPath = $basePath . '/cli/' . $script;
+        if (!is_file($scriptPath)) {
+            continue;
+        }
+
+        $cmd = escapeshellcmd($phpBin) . ' ' . escapeshellarg($scriptPath) . ' 2>&1';
+        $output = [];
+        $exitCode = 0;
+        exec($cmd, $output, $exitCode);
+
+        if (!empty($output)) {
+            echo implode(PHP_EOL, $output) . PHP_EOL;
+        }
+        if ($exitCode !== 0) {
+            $failures++;
+            fwrite(STDERR, "[WARN] Fehler bei Ausführung von {$script} (Exit-Code: {$exitCode})" . PHP_EOL);
+        }
+    }
+
+    return $failures > 0 ? 1 : 0;
+};
+
+$periodicScripts = [
+    'cron_sla_check.php',
+    'cron_procurement_sla_check.php',
+    'cron_mail_ingest.php',
+    'cron_mail_queue.php',
+    'cron_webhook_queue.php',
+    'cron_irm_provision.php',
+    'cron_irm_lifecycle.php',
+    'cron_external_cmdb_sync.php',
+    'cron_contract_monitor.php',
+    'cron_sacm_policy_audit.php',
+];
+
 switch ($action) {
+    case 'run-all':
+    case '--run-all':
+    case 'once':
+        exit($runScripts($periodicScripts));
+
+    case 'daemon':
+    case '--daemon':
+        $interval = max(10, (int) (\App\Core\Env::get('WORKER_INTERVAL_SECONDS', 60)));
+        echo "[ServiceAnker Worker] Starte Hintergrund-Worker-Schleife (Intervall: {$interval}s, UTC)..." . PHP_EOL;
+        $lastGdprRun = 0;
+
+        while (true) {
+            $runScripts($periodicScripts);
+
+            $now = time();
+            $maintenanceFlag = $basePath . '/storage/maintenance.flag';
+            if (!file_exists($maintenanceFlag) && ($now - $lastGdprRun) >= 86400) {
+                $runScripts(['cron_gdpr_cleanup.php']);
+                $lastGdprRun = $now;
+            }
+
+            sleep($interval);
+        }
+
     case 'irm:provision':
         require $basePath . '/cli/cron_irm_provision.php';
         break;
@@ -45,6 +129,22 @@ switch ($action) {
         require $basePath . '/cli/cron_sla_check.php';
         break;
 
+    case 'procurement:sla':
+        require $basePath . '/cli/cron_procurement_sla_check.php';
+        break;
+
+    case 'contract:monitor':
+        require $basePath . '/cli/cron_contract_monitor.php';
+        break;
+
+    case 'cmdb:sync':
+        require $basePath . '/cli/cron_external_cmdb_sync.php';
+        break;
+
+    case 'sacm:audit':
+        require $basePath . '/cli/cron_sacm_policy_audit.php';
+        break;
+
     case 'gdpr:cleanup':
         require $basePath . '/cli/cron_gdpr_cleanup.php';
         break;
@@ -52,12 +152,18 @@ switch ($action) {
     default:
         echo "ServiceAnker Worker CLI" . PHP_EOL;
         echo "Verfügbare Befehle:" . PHP_EOL;
+        echo "  run-all           Alle periodischen Hintergrund-Jobs einmalig ausführen (Windows Task Scheduler / Cron)" . PHP_EOL;
+        echo "  daemon            Kontinuierliche Hintergrund-Schleife starten (Systemd / Windows-Dienst)" . PHP_EOL;
         echo "  irm:provision     Asynchrone Provisionierung von Berechtigungen (LDAP / Tickets)" . PHP_EOL;
         echo "  irm:lifecycle     Überwachung befristeter Berechtigungen & Stichtags-Deprovisionierung" . PHP_EOL;
         echo "  mail:queue        E-Mail-Warteschlange versenden" . PHP_EOL;
         echo "  mail:ingest       E-Mail-Postfächer abrufen (IMAP / Graph)" . PHP_EOL;
         echo "  webhook:queue     Ausgehende Webhook-Ereignisse zustellen" . PHP_EOL;
         echo "  sla:check         SLA-Fristen prüfen und eskalieren" . PHP_EOL;
+        echo "  procurement:sla   Procurement-Gate-SLAs prüfen und eskalieren" . PHP_EOL;
+        echo "  contract:monitor  Vertrags- und Lizenzfristen überwachen" . PHP_EOL;
+        echo "  cmdb:sync         Externe CMDB-Connectoren synchronisieren" . PHP_EOL;
+        echo "  sacm:audit        SACM-Compliance-Policies und Baselines prüfen" . PHP_EOL;
         echo "  gdpr:cleanup      DSGVO-Bereinigung und Pseudonymisierung ausführen" . PHP_EOL;
         break;
 }

@@ -11,5 +11,9 @@ final readonly class GeneratedConfigFilesDto
         public string $systemdWorkerService,
         public string $cronConfig,
         public string $logrotateConfig,
+        public string $iisWebConfig = '',
+        public string $iisProvisioningScript = '',
+        public string $windowsWorkerTaskScript = '',
+        public string $phpWindowsIni = '',
     ) {}
 }

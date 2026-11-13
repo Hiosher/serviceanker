@@ -25,5 +25,8 @@ final readonly class BareMetalSetupConfigDto
         public string $phpFpmSocket = '/run/php/php8.4-fpm.sock',
         public string $serviceUser = 'www-data',
         public string $basePath = '',
+        public string $phpCgiPath = 'C:\Program Files\PHP\v8.4\php-cgi.exe',
+        public string $iisSiteName = 'ServiceAnker',
+        public string $iisCertThumbprint = '',
     ) {}
 }

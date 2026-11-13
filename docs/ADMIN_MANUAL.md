@@ -226,27 +226,36 @@ Für geplante Updates oder Datenbankmigrationen kann der Wartungsmodus über das
   * **Hintergrund-Worker (Drain-Guard):** Alle periodischen CLI-Skripte (`cron_sla_check.php`, `cron_mail_ingest.php` etc.) erkennen das Flag über `cli/bootstrap_cli.php` und pausieren sofort kontrolliert, um Dateninkonsistenzen während Wartungsarbeiten auszuschließen.
 * **Deaktivierung:** Schalter in der GUI deaktivieren oder `rm storage/maintenance.flag`.
 
-### 2.5 Nativer Bare-Metal- & On-Premises-Setup-Assistent (CLI)
-Für den Betrieb auf dedizierten Linux-Servern oder VMs ohne Docker (z. B. Debian 12, Ubuntu 24.04, RHEL/Rocky Linux 9) bietet ServiceAnker einen geführten Assistenten:
+### 2.5 Nativer Bare-Metal- & On-Premises-Setup-Assistent (Linux & Windows Server IIS/FastCGI, F-020 / F-059)
+Für den nativen Betrieb auf dedizierten Linux-Servern (z. B. Debian 12, Ubuntu 24.04, RHEL/Rocky Linux 9) oder **Microsoft Windows Server (2019 / 2022 / 2025) mit IIS 10+ und PHP-FastCGI** ohne Docker bietet ServiceAnker einen geführten CLI-Assistenten:
 
 * **Start des Assistenten:**
   ```bash
-  # Direkt via PHP:
+  # Direkt via PHP (interaktive Auswahl zwischen Apache 2.4, Nginx und IIS 10+):
   php cli/setup_baremetal.php
 
-  # Oder über das Deployment-Skript:
+  # Unter Linux über das Deployment-Skript:
   ./deploy.sh --bare-metal
+
+  # Unter Windows Server (PowerShell / CMD) direkt im IIS-Modus:
+  .\deploy.ps1 --iis
+  # (Alternativ interaktiv beim Start von .\deploy.ps1 über Option [2])
   ```
 
 * **Wichtige CLI-Flags:**
   * `--check`: Führt ausschließlich die Pre-Flight-Prüfung aus (PHP ≥ 8.2, Treiber `pdo_mysql`/`pdo_pgsql`/`pdo_sqlsrv`, `intl`, `imap`, `zip`, `openssl`, Schreibrechte) und beendet mit Exit-Code 0 bzw. 1.
-  * `--generate-only`: Generiert Konfigurationsdateien aus der vorhandenen `.env` in `storage/install/`, ohne Änderungen am System vorzunehmen.
+  * `--generate-only`: Generiert alle Webserver- und Worker-Konfigurationsdateien aus der vorhandenen `.env` in `storage/install/`, ohne Änderungen am System vorzunehmen.
+  * `--iis` / `--webserver=iis`: Wählt direkt Microsoft IIS 10+ & PHP-FastCGI als Zielplattform vor und erkennt automatisch den Pfad zu `php-cgi.exe` (Non-Thread-Safe x64).
 
 * **Generierte Konfigurationsdateien in `storage/install/`:**
-  1. `serviceanker-apache.conf`: Härteter Apache 2.4 VirtualHost mit `DocumentRoot /public`, Security-Headern und Pfadsperren.
+  1. `serviceanker-apache.conf`: Gehärteter Apache 2.4 VirtualHost mit `DocumentRoot /public`, Security-Headern und Pfadsperren.
   2. `serviceanker-nginx.conf`: Nginx Server Block mit FastCGI-Pass zu PHP-FPM.
-  3. `serviceanker-worker.service`: Systemd Service Unit zur dauerhaften Ausführung des Hintergrund-Workers (`bin/worker.php`).
-  4. `serviceanker-crontab.txt` & `serviceanker-logrotate.conf`: Vorlagen für Cron und Log-Rotation.
+  3. `serviceanker-worker.service`: Systemd Service Unit zur dauerhaften Ausführung des Hintergrund-Workers (`bin/worker.php daemon`).
+  4. `serviceanker-crontab.txt` & `serviceanker-logrotate.conf`: Vorlagen für Cron (`bin/worker.php run-all` & `gdpr:cleanup`) und Log-Rotation.
+  5. `serviceanker-web.config`: Gehärtete IIS 10+ Konfiguration (entspricht `public/web.config` im Repository mit URL-Rewrite, Request-Filtering, `removeServerHeader="true"` und Security-Headern).
+  6. `serviceanker-iis-setup.ps1`: Ausführbares PowerShell-Provisioning-Skript (als Administrator) zur Einrichtung des isolierten Application Pools (`ApplicationPoolIdentity`), des PHP-FastCGI-Prozesspools, der IIS-Website (Physical Path auf `public\`), optionalem HTTPS-Binding aus `Cert:\LocalMachine\My`, Freigabe der Rewrite-Servervariable `HTTP_AUTHORIZATION` (für SCIM 2.0 Bearer-Tokens) sowie restriktiver NTFS-Berechtigungen via `icacls.exe` (Read & Execute auf Code, Modify ausschließlich auf `storage\`).
+  7. `serviceanker-windows-worker-tasks.ps1`: PowerShell-Skript zur Registrierung der geplanten Hintergrundaufgaben in der Windows-Aufgabenplanung (`ServiceAnker-Worker-Cycle` im 1-Minuten-Intervall mit `bin/worker.php run-all` sowie `ServiceAnker-GDPR-Cleanup` täglich um 02:30 Uhr mit `bin/worker.php gdpr:cleanup`).
+  8. `serviceanker-php-iis.ini`: Gehärtetes PHP-INI-Profil speziell für Windows Server & IIS FastCGI (`cgi.force_redirect=0`, `cgi.fix_pathinfo=1`, `fastcgi.impersonate=1`, `fastcgi.logging=0`, `open_basedir`, `disable_functions`).
 
 * **Automatisierter Installationsbericht (`storage/install/` & `storage/logs/`):**
   Nach jedem Deployment (sowohl Docker als auch Bare-Metal) sowie bei Ausführung von `php cli/generate_install_report.php` wird ein strukturierter Installationsbericht abgelegt:
