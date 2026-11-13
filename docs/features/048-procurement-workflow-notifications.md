@@ -131,13 +131,13 @@ Erweiterung in `App\Services\AppProcurementService` bzw. einem dedizierten `Proc
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] `NotificationEvent`-Enum enthält alle 5 Beschaffungs-Events mit Kategorie `'procurement'`.
-- [ ] Benutzer können unter `/profile/notifications` Beschaffungs-Benachrichtigungen individuell konfigurieren.
-- [ ] Bei Aktivierung eines Gates erhalten alle berechtigten Prüfer (unter Berücksichtigung von Gruppen/Rollen und ihren Präferenzen) eine E-Mail.
-- [ ] Bei Rückfragen erhält der Antragsteller eine E-Mail mit Deep-Link zur Beantwortung.
-- [ ] Bei Beantwortung der Rückfrage erhält der fragende Prüfer eine E-Mail mit Deep-Link zum Gate.
-- [ ] Bei Abschluss/Freigabe werden Antragsteller, Prüfer und hinterlegte Blueprint-Verteiler benachrichtigt.
-- [ ] Bei Ablehnung erhält der Antragsteller eine Benachrichtigung mit Ablehnungsbegründung.
-- [ ] Keine sensiblen Anhänge werden direkt per SMTP verschickt; Deep-Links verweisen sicher ins Portal.
-- [ ] Unit- und Integrationstests decken Listener, Event-Dispatching und Präferenz-Filterung ab.
-- [ ] `php bin/verify_docs.php` führt ohne Fehler aus.
+- [x] `NotificationEvent`-Enum enthält alle 5 Beschaffungs-Events mit Kategorie `'procurement'`.
+- [x] Benutzer können unter `/profile/notifications` Beschaffungs-Benachrichtigungen individuell konfigurieren.
+- [x] Bei Aktivierung eines Gates erhalten alle berechtigten Prüfer (unter Berücksichtigung von Gruppen/Rollen und ihren Präferenzen) eine E-Mail.
+- [x] Bei Rückfragen erhält der Antragsteller eine E-Mail mit Deep-Link zur Beantwortung.
+- [x] Bei Beantwortung der Rückfrage erhält der fragende Prüfer eine E-Mail mit Deep-Link zum Gate.
+- [x] Bei Abschluss/Freigabe werden Antragsteller, Prüfer und hinterlegte Blueprint-Verteiler benachrichtigt.
+- [x] Bei Ablehnung erhält der Antragsteller eine Benachrichtigung mit Ablehnungsbegründung.
+- [x] Keine sensiblen Anhänge werden direkt per SMTP verschickt; Deep-Links verweisen sicher ins Portal.
+- [x] Unit- und Integrationstests decken Listener, Event-Dispatching und Präferenz-Filterung ab.
+- [x] `php bin/verify_docs.php` führt ohne Fehler aus.

@@ -559,12 +559,12 @@ Gemäß **Architekturregel 4, 8 & 10** (`docs/gui_guidelines.md`):
 
 ## 9. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen, Enums, DTOs, Repositories, Services und Controllern.
-- [ ] Vollständige GUI-Konfigurierbarkeit: Phasen, Prüf-Gates, Zuständigkeiten, bedingte Aktivierungsregeln (`Conditional Gates`) und Gate-spezifische Checklisten-Formulare sind ohne Code-Änderung im Admin-Bereich editierbar.
-- [ ] Live-Duplikat-Check warnt bereits bei der Antragserfassung vor identischen oder ähnlichen Anwendungen in der CMDB und in laufenden Beschaffungen.
-- [ ] **Optionale KI-Dokumentenauswertung (Intake & Fach-Gates):** Hochgeladene Herstellerdokumente (z. B. Produktblätter, Angebote, **TOMs**, **AVV**, Zertifikate) werden lokal extrahiert und können unter strikter Einhaltung der 6 KI-Leitplanken (`Human-in-the-Loop`, Delimiter-Isolation, Graceful Degradation, Audit-Kennzeichnung) sowohl das Antragsformular als auch die späteren Fach-Checklisten (z. B. für den ISB oder DSB) inkl. Quellenbeleg und Auflagen-Entwurf vorbefüllen.
-- [ ] Jedes Prüf-Gate speichert strukturierte Fachdaten, optionale verbindliche Auflagen und unterstützt Stellvertreter-Freigaben (`F-039`).
-- [ ] Der `AppProcurementPdfService` generiert ohne externe Drittanbieter-Bibliotheken ein vollständiges, mehrseitiges PDF-Dokument mit allen Formulardaten, Gate-Checklisten, Auflagen, Zeitstempeln, Anlagen-Hashes und SHA-256-Prüfsumme.
-- [ ] Die 1-Klick Go-Live Transition legt atomar das CMDB-CI, den SAM-Vertrag/Lizenzpool und optional den Rollout-Change an und verknüpft diese in der Beschaffungsakte.
-- [ ] Vollständige Synchronisation der Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`, `docs/ADMIN_MANUAL.md`, `docs/USER_MANUAL.md`, `docs/user_manual/*.md`, `docs/PERMISSIONS.md`, `docs/roadmap.md`, `docs/FolderTree.md`) sowie erfolgreicher Lauf von `php bin/verify_docs.php`.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen, Enums, DTOs, Repositories, Services und Controllern.
+- [x] Vollständige GUI-Konfigurierbarkeit: Phasen, Prüf-Gates, Zuständigkeiten, bedingte Aktivierungsregeln (`Conditional Gates`) und Gate-spezifische Checklisten-Formulare sind ohne Code-Änderung im Admin-Bereich editierbar.
+- [x] Live-Duplikat-Check warnt bereits bei der Antragserfassung vor identischen oder ähnlichen Anwendungen in der CMDB und in laufenden Beschaffungen.
+- [x] **Optionale KI-Dokumentenauswertung (Intake & Fach-Gates):** Hochgeladene Herstellerdokumente (z. B. Produktblätter, Angebote, **TOMs**, **AVV**, Zertifikate) werden lokal extrahiert und können unter strikter Einhaltung der 6 KI-Leitplanken (`Human-in-the-Loop`, Delimiter-Isolation, Graceful Degradation, Audit-Kennzeichnung) sowohl das Antragsformular als auch die späteren Fach-Checklisten (z. B. für den ISB oder DSB) inkl. Quellenbeleg und Auflagen-Entwurf vorbefüllen.
+- [x] Jedes Prüf-Gate speichert strukturierte Fachdaten, optionale verbindliche Auflagen und unterstützt Stellvertreter-Freigaben (`F-039`).
+- [x] Der `AppProcurementPdfService` generiert ohne externe Drittanbieter-Bibliotheken ein vollständiges, mehrseitiges PDF-Dokument mit allen Formulardaten, Gate-Checklisten, Auflagen, Zeitstempeln, Anlagen-Hashes und SHA-256-Prüfsumme.
+- [x] Die 1-Klick Go-Live Transition legt atomar das CMDB-CI, den SAM-Vertrag/Lizenzpool und optional den Rollout-Change an und verknüpft diese in der Beschaffungsakte.
+- [x] Vollständige Synchronisation der Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`, `docs/ADMIN_MANUAL.md`, `docs/USER_MANUAL.md`, `docs/user_manual/*.md`, `docs/PERMISSIONS.md`, `docs/roadmap.md`, `docs/FolderTree.md`) sowie erfolgreicher Lauf von `php bin/verify_docs.php`.
 

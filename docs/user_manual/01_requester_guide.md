@@ -82,19 +82,19 @@ Unter **Profil → Stellvertreter** (`/profile/deputies`, `ProfileDeputyControll
 
 ### 1.7 Topbar-Ergonomie: Globale Schnellsuche (Strg + K) & Individuelle Favoriten (`GlobalSearchController`, `UserQuickLinkController`)
 * **Globale Schnellsuche (`Strg + K` oder Klick auf die Lupe):**
-  * Gesteuert über den `GlobalSearchController` (`/api/search/global`). Öffnet ein Spotlight-Suchfeld, in dem du in Echtzeit nach Ticketnummern (z. B. `INC#2026-10-27-0001`), Wissensartikeln, Bestellungen oder Menüpunkten suchen können.
+  * Gesteuert über den `GlobalSearchController` (`/api/search/global`). Öffnet ein Spotlight-Suchfeld, in dem du in Echtzeit nach Ticketnummern (z. B. `INC#2026-10-27-0001`), Wissensartikeln, Bestellungen oder Menüpunkten suchen kannst.
 * **Individuelle Schnellzugriffe (Pins):**
   * Verwaltet über `UserQuickLinkController` (`/api/quick-links/*`). Über das Pin-Symbol in Tabellen und Formularen kannst du häufig genutzte Ansichten an deine persönliche Kopfzeile anheften, um sie mit einem Klick zu erreichen.
 
 ### 1.8 Barrierefreie Bestätigungsdialoge & Benachrichtigungen
 * Das System nutzt standardkonforme, barrierefreie Modaldialoge mit Tastaturunterstützung (`Escape` zum Schließen, `Enter` zur Bestätigung).
-* Bestätigungen und Hinweismeldungen erscheinen als dezente Toast-Nachrichten oben rechts und verschwinden nach wenigen Sekunden selbstständig.
+* Bestätigungen und Hinweismeldungen erscheinen als dezente Toast-Nachrichten unten rechts und verschwinden nach wenigen Sekunden selbstständig.
 
 ---
 
 ## 2. Universelle Auftrags- & Antragsverwaltung (`OrderController`, `/orders`)
 
-Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert oder auf reinen IRM-Betrieb umgestellt ist, tritt an die Stelle des Menüpunkts **Tickets** der schlanke Bereich **Aufträge** (`OrderController`, `/orders`):
+Wenn in deiner ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert oder auf reinen IRM-Betrieb umgestellt ist, tritt an die Stelle des Menüpunkts **Tickets** der schlanke Bereich **Aufträge** (`OrderController`, `/orders`):
 * **Meine Aufträge & Rechte:** Vollständige Übersicht aller von dir beantragten Berechtigungen, Herkunft (Sollkonzept vs. Direktantrag) und Bearbeitungsstatus.
 * **Neuer Antrag:** Über den Button *„Neuer Antrag / Berechtigung anfordern“* gelangst du direkt in den Berechtigungskatalog (`/irm/request`).
 * **Verlauf & Audit-Transparenz:** Nachvollziehbarkeit, wer deinen Antrag genehmigt oder freigegeben hat.
@@ -157,7 +157,7 @@ Möchtest du eine komplett neue Anwendung oder SaaS-Lösung einführen, die noch
 * **Testphase & Qualitätssicherung (Fachliche Tests, F-047):** Nach Abschluss der Fachprüfungen (Architektur, ISB, DSB) bist du als Antragsteller für die beiden Gates **Fachliche Integration** (`test_functional_integration`) und **Fachliche Funktion** (`test_functional_features`) zuständig:
   * In der Akte steht dir eine **strukturierte Testmatrix** zur Verfügung, in der du getestete Funktionen zeilenweise mit erwartetem und festgestelltem Verhalten sowie Status (*Bestanden*, *Bestanden mit Auflagen*, *Fehlgeschlagen*) dokumentierst.
   * **Screenshots per Zwischenablage:** Du kannst Screenshots direkt mit Tastenkombination `Ctrl+V` (oder per Drag & Drop) an jede Testzeile anhängen.
-  * **Test delegieren:** Über die Schaltfläche *„🔄 Test delegieren“* kannst du das Test-Gate bei Bedarf an Fachkollegen oder Key-User übertragen.
+  * **Test delegieren:** Über die Schaltfläche *„Test delegieren“* kannst du das Test-Gate bei Bedarf an Fachkollegen oder Key-User übertragen.
   * **Freigabesperre:** Ein Test-Gate kann erst freigegeben werden, wenn mindestens ein Testfall dokumentiert wurde und keine offenen Fehler (`failed`) mehr vorliegen.
 
 ---
@@ -237,13 +237,15 @@ Hast du das Gefühl, dass ein globales Problem vorliegt (z. B. Firmen-WLAN kompl
 
 ---
 
-## 12. Neue Berechtigungen beantragen (IRM)
+## 12. Neue Berechtigungen beantragen & eigene Zugriffe einsehen (IRM) (`AccessRequestController`)
 
-Unter **IRM → Zugriffsantrag** (`/irm/access-requests`):
-* Beantrage Zugriffsberechtigungen für geschäftliche Zielsysteme (z. B. Netzlaufwerke, SAP-Rollen, CRM-Mandanten).
+Unter **IRM → Berechtigung anfordern** (`/irm/request`, `AccessRequestController`):
+* Beantrage Zugriffsberechtigungen für geschäftliche Zielsysteme (z. B. Netzlaufwerke, SAP-Rollen, CRM-Mandanten) oder das Soll-Profil einer organisatorischen Stelle.
 * Wähle das System und das gewünschte Recht aus.
-* Trage eine nachvollziehbare geschäftliche Begründung ein.
+* Trage eine nachvollziehbare geschäftliche Begründung ein (inkl. automatischer Prüfung auf Funktionstrennung / SoD-Konflikte).
 * Das System leitet den Antrag automatisch zur Zweitprüfung an deinen Vorgesetzten bzw. den Dateneigentümer weiter.
+* **Meine Zugriffe (`/irm/my-access`):** Zeigt dir jederzeit transparent alle dir aktuell zugewiesenen Berechtigungen inkl. Herkunft (Stellen-Sollkonzept vs. Einzelantrag) und Gültigkeit.
+* **Team-Zugriffe (`/irm/team-access`):** Führungskräfte sehen hier die aktiven Berechtigungen ihrer direkt unterstellten Teammitglieder.
 
 ---
 

@@ -1,6 +1,6 @@
 # [F-020] Nativer Bare-Metal- & On-Premises-Setup-Assistent (Pre-Flight, Guided Configuration & Service-Generatoren)
 
-* **Status:** ✅ Abgeschlossen / Implementiert
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Design, Service Configuration Management, Continual Improvement, Information Security Management
 * **Verwandte Features:** F-016 (Externe Unternehmens-Datenbanken), F-019 (Modulverwaltung)
 

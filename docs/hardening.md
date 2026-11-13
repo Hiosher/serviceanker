@@ -40,13 +40,13 @@ Gesetzt in `public/.htaccess`, `docker/apache-security.conf` und `app/Core/Respo
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
-| `Cross-Origin-Opener-Policy` | `same-origin` |
-| `Cross-Origin-Resource-Policy` | `same-origin` |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` |
+| `Cross-Origin-Opener-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
+| `Cross-Origin-Resource-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` (`public/.htaccess`, `docker/apache-security.conf`) |
 | `Strict-Transport-Security` | Setzt `HttpsEnforcementMiddleware` (nur bei HTTPS, konfigurierbar) |
 
 > [!NOTE]
-> Die CSP enthält `'unsafe-inline'`, weil die Views Inline-`onclick` und Inline-Styles verwenden. Externe Ressourcen, Framing und Plugins sind trotzdem gesperrt. Eine strikte CSP (Nonces, kein `unsafe-inline`) setzt voraus, dass die Views umgebaut werden.
+> Sämtliche 129 PHP-Views unter `views/` sind vollständig frei von `<script>`-Tags, `<style>`-Tags, `style="..."`-Attributen und Inline-Event-Handlern (`onclick=`, `onchange=`, `onsubmit=` etc.) – dies wird durch Check 11 in `bin/verify_docs.php` erzwungen. Externe Ressourcen, Framing und Plugins sind über die CSP gesperrt.
 
 ---
 
@@ -93,7 +93,7 @@ Das `secure`-Flag des Session-Cookies setzt `app/Core/Session.php` abhängig von
 |---|---|
 | `cap_drop: ALL` | Vollständiger Entzug aller Linux-Capabilities inkl. Leerung des Bounding-Sets (verhindert Privilegieneskalation über `setuid`-Binaries und bleibt kompatibel mit dem AppArmor-Profilübergang `runc -> docker-default` unter Ubuntu 24.04+/26.04) |
 | `pids_limit: 256` | Schutz gegen Fork-Bombs |
-| `DB_PASSWORD`, `DB_ROOT_PASSWORD` ohne Fallback (`:?`) | Start bricht ab, wenn kein Passwort in `.env` steht |
+| `DB_PASSWORD`, `DB_ROOT_PASSWORD` in `.env` + Entrypoint-Check | Für lokale Entwicklungs-Starts greift `docker-compose.yml` auf Dev-Defaults zurück; in `APP_ENV=production` warnt der Entrypoint ausdrücklich vor Standard-Passwörtern |
 | Datenbank-Port an `127.0.0.1` gebunden (`DB_BIND_IP`) | DB nicht von außen erreichbar |
 | Mailpit nur im Profil `dev` & gepinnt (`v1.22`) | Kein Mailpit in Produktion; reproduzierbare Builds ohne Breaking Changes |
 | Healthcheck für die App | Erkennt ausgefallene Container (Port 8080 `/login`) |
@@ -198,7 +198,7 @@ docker compose exec app whoami   # erwartet: www-data
 
 ## 7. Offene Punkte & Roadmap
 
-- **Strikte CSP ohne `'unsafe-inline'`:** Umbau der Views mit Inline-Handlern (`onclick`) und Inline-Styles auf modulare JS-Event-Listener oder Nonce-basierte CSP (`<script nonce="...">`). Aufgrund der View-Menge als separates Refaktorisierungs-Projekt eingeplant.
+- [x] **Eliminierung von Inline-JS & Inline-Styles in allen Views:** Vollständig umgesetzt über alle 129 PHP-Views (`0` `<script>`, `0` `<style>`, `0` `style=`, `0` `on*=`-Handler; automatisiert geprüft durch Check 11 in `bin/verify_docs.php`).
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set bzw. Coraza WAF sollte am **Reverse Proxy** (Caddy/Nginx) implementiert werden, um den Anwendungscontainer schlank zu halten.
 - [x] **Container als Nicht-Root betreiben:** Vollständig umgesetzt (`USER www-data`, Apache `Listen 8080`, `cap_drop: ALL`).
 - [x] **Mailpit-Image auf feste Version pinnen:** Umgesetzt (`axllent/mailpit:v1.22`).

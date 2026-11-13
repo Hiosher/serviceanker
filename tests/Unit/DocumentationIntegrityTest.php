@@ -158,16 +158,19 @@ final class DocumentationIntegrityTest
     private function testAllDomainServicesAreDocumented(): void
     {
         $doc = (string) file_get_contents($this->techDocPath);
-        $services = glob($this->rootDir . '/app/Services/*.php');
+        $services = array_merge(
+            glob($this->rootDir . '/app/Services/*.php') ?: [],
+            glob($this->rootDir . '/app/Services/*/*.php') ?: [],
+            glob($this->rootDir . '/app/Controllers/Api/*.php') ?: [],
+            glob($this->rootDir . '/app/Controllers/Irm/*.php') ?: []
+        );
 
-        if ($services !== false) {
-            foreach ($services as $file) {
-                $class = basename($file, '.php');
-                if (!str_contains($doc, $class)) {
-                    throw new RuntimeException("Domain-Service '$class' ist nicht in docs/TECHNICAL_DOCUMENTATION.md dokumentiert.");
-                }
-                $this->assertions++;
+        foreach ($services as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($doc, $class)) {
+                throw new RuntimeException("Domain-Service oder API-/IRM-Controller '$class' ist nicht in docs/TECHNICAL_DOCUMENTATION.md dokumentiert.");
             }
+            $this->assertions++;
         }
     }
 
@@ -206,16 +209,17 @@ final class DocumentationIntegrityTest
         $this->assertions++;
 
         $adminDoc = (string) file_get_contents($this->adminDocPath);
-        $adminControllers = glob($this->rootDir . '/app/Controllers/Admin/*.php');
+        $adminControllers = array_merge(
+            glob($this->rootDir . '/app/Controllers/Admin/*.php') ?: [],
+            glob($this->rootDir . '/app/Controllers/Irm/*.php') ?: []
+        );
 
-        if ($adminControllers !== false) {
-            foreach ($adminControllers as $file) {
-                $class = basename($file, '.php');
-                if (!str_contains($adminDoc, $class)) {
-                    throw new RuntimeException("Admin-Controller '$class' ist nicht in docs/ADMIN_MANUAL.md dokumentiert.");
-                }
-                $this->assertions++;
+        foreach ($adminControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($adminDoc, $class)) {
+                throw new RuntimeException("Admin-/IRM-Controller '$class' ist nicht in docs/ADMIN_MANUAL.md dokumentiert.");
             }
+            $this->assertions++;
         }
     }
 
@@ -233,16 +237,17 @@ final class DocumentationIntegrityTest
         $this->assertions++;
 
         $userDoc = (string) file_get_contents($this->userDocPath);
-        $coreControllers = glob($this->rootDir . '/app/Controllers/*.php');
+        $coreControllers = array_merge(
+            glob($this->rootDir . '/app/Controllers/*.php') ?: [],
+            glob($this->rootDir . '/app/Controllers/Irm/*.php') ?: []
+        );
 
-        if ($coreControllers !== false) {
-            foreach ($coreControllers as $file) {
-                $class = basename($file, '.php');
-                if (!str_contains($userDoc, $class)) {
-                    throw new RuntimeException("Fach-Controller '$class' ist nicht in docs/USER_MANUAL.md dokumentiert.");
-                }
-                $this->assertions++;
+        foreach ($coreControllers as $file) {
+            $class = basename($file, '.php');
+            if (!str_contains($userDoc, $class)) {
+                throw new RuntimeException("Fach-/IRM-Controller '$class' ist nicht in docs/USER_MANUAL.md dokumentiert.");
             }
+            $this->assertions++;
         }
 
         // Modulare Rollen-Handbücher in docs/user_manual/ prüfen

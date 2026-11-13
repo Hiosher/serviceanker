@@ -77,9 +77,9 @@ Keine Migration erforderlich. Der Modulstatus wird wie alle Module in `system_se
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
-- [ ] Keine Superglobals außerhalb der Controller-Schicht (Ausnahme: `buildForCurrentRequest()` als View-Adapter analog zum bisherigen Sidebar-Partial).
-- [ ] Jede schreibende Änderung (Modul-/Widget-Schalter) erzeugt atomar einen `audit_logs`-Eintrag.
-- [ ] Sidebar zeigt bei deaktiviertem Modul `self_service_orders` keine Gruppe `orders`; `/orders` liefert 403.
-- [ ] Navigations-Widget enthält dieselben Gruppen wie die Sidebar (ohne „Startseite“).
-- [ ] Unit-Tests `tests/Unit/NavigationServiceAndOrdersModuleTest.php` erfolgreich.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen.
+- [x] Keine Superglobals außerhalb der Controller-Schicht (Ausnahme: `buildForCurrentRequest()` als View-Adapter analog zum bisherigen Sidebar-Partial).
+- [x] Jede schreibende Änderung (Modul-/Widget-Schalter) erzeugt atomar einen `audit_logs`-Eintrag.
+- [x] Sidebar zeigt bei deaktiviertem Modul `self_service_orders` keine Gruppe `orders`; `/orders` liefert 403.
+- [x] Navigations-Widget enthält dieselben Gruppen wie die Sidebar (ohne „Startseite“).
+- [x] Unit-Tests `tests/Unit/NavigationServiceAndOrdersModuleTest.php` erfolgreich.

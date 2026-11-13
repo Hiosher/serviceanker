@@ -381,16 +381,16 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web- vs. API-Controller, einheitlic
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Strikte Typisierung & Architektur:** Alle neuen Klassen besitzen `declare(strict_types=1);`, DTOs sind `readonly class`, Superglobals ausschließlich in Controllern.
-- [ ] **Datenbankmigration:** Migration `015_add_keywords_and_llm_deflection.sql` läuft fehlerfrei durch und fügt Spalten sowie Tabellen idempotent hinzu.
-- [ ] **Schlagwort-Verwaltung:** Schlagwörter können an KB-Artikeln und Service-Vorlagen in der WebGUI gepflegt und gespeichert werden.
-- [ ] **Duale Vorschlagsanzeige:** Die Suche liefert bei Treffern sowohl passende KB-Artikel als auch Service-Katalog-Vorlagen in getrennten Bereichen.
-- [ ] **Incident-Fallback:** Klick auf *„Keine passende Lösung gefunden – Ticket erstellen“* öffnet das Incident-Formular mit vorausgefülltem Betreff/Text.
-- [ ] **Deflection-Feedback:** Ein Klick auf *„Das hat mein Problem gelöst“* erhöht den Hilfreich-Zähler des KB-Artikels und protokolliert das Event in `ticket_deflection_logs`.
-- [ ] **Optionale Ollama-Anbindung:**
+- [x] **Strikte Typisierung & Architektur:** Alle neuen Klassen besitzen `declare(strict_types=1);`, DTOs sind `readonly class`, Superglobals ausschließlich in Controllern.
+- [x] **Datenbankmigration:** Migration `015_add_keywords_and_llm_deflection.sql` läuft fehlerfrei durch und fügt Spalten sowie Tabellen idempotent hinzu.
+- [x] **Schlagwort-Verwaltung:** Schlagwörter können an KB-Artikeln und Service-Vorlagen in der WebGUI gepflegt und gespeichert werden.
+- [x] **Duale Vorschlagsanzeige:** Die Suche liefert bei Treffern sowohl passende KB-Artikel als auch Service-Katalog-Vorlagen in getrennten Bereichen.
+- [x] **Incident-Fallback:** Klick auf *„Keine passende Lösung gefunden – Ticket erstellen“* öffnet das Incident-Formular mit vorausgefülltem Betreff/Text.
+- [x] **Deflection-Feedback:** Ein Klick auf *„Das hat mein Problem gelöst“* erhöht den Hilfreich-Zähler des KB-Artikels und protokolliert das Event in `ticket_deflection_logs`.
+- [x] **Optionale Ollama-Anbindung:**
   - Standardmäßig deaktiviert; Suchfunktion funktioniert autark über SQL.
   - Wenn aktiviert, werden Freitexte an Ollama gesendet und die extrahierten Tags zur Trefferverbesserung genutzt.
   - Bei Nichterreichbarkeit oder Timeout von Ollama (> 2 Sek.) bricht der Request nicht ab, sondern fällt geräuschlos auf die SQL-Suche zurück.
   - Ein interaktiver Verbindungstest in der Admin-WebGUI zeigt den Status der Ollama-Verbindung an.
-- [ ] **Revisionssicherheit:** Änderungen an der LLM-Konfiguration und Schlagwörtern werden atomar im Audit-Log festgehalten.
-- [ ] **Automatisierte Unit-Tests:** Unit-Tests für `SmartSearchService`, `OllamaClient` (mit Mock-HTTP/Timeout) und `TicketDeflectionService` unter `tests/Unit/` sind implementiert und erfolgreich.
+- [x] **Revisionssicherheit:** Änderungen an der LLM-Konfiguration und Schlagwörtern werden atomar im Audit-Log festgehalten.
+- [x] **Automatisierte Unit-Tests:** Unit-Tests für `SmartSearchService`, `OllamaClient` (mit Mock-HTTP/Timeout) und `TicketDeflectionService` unter `tests/Unit/` sind implementiert und erfolgreich.

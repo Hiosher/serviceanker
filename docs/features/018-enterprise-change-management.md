@@ -301,10 +301,10 @@ Gemäß **Architekturregel 4, 8 & 10** (Trennung Web vs. API, einheitliches JSON
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Change-Unterteilung:** Jeder Change wird eindeutig als `Release`, `Update`, `Wartung` oder `Notfallpatch` (`ChangeCategory`) klassifiziert und mit passendem Badge/Icon dargestellt.
-- [ ] **Entweder-Oder-Zielzuordnung:** Ein Change kann wahlweise zu **1..n CMDB-Assets** (`ticket_asset_links`) **oder** zu einem **Ausbringungstyp** (`change_deployment_types`) erfasst werden; die Validierung stellt sicher, dass genau einer der beiden Wege befüllt ist.
-- [ ] **Verwaltbare Ausbringungstypen:** Administratoren und Teamleads können Ausbringungstypen in der WebGUI anlegen, bearbeiten, sortieren und deaktivieren; Standard-Ausbringungstypen werden per Migration/Seed bereitgestellt.
-- [ ] **Individuelle Change-Vorlagen:** Im Vorlagen-Editor (`/admin/templates`) können Change-Vorlagen inkl. dynamischer Zusatzfelder (`form_schema`), Feldabhängigkeiten (`depends_on`), Standard-Rollback-/Testplänen und mehrstufigen Genehmigungsworkflows (`workflow_definition`) erstellt werden.
-- [ ] **Notfallpatch-Fast-Track:** Für `Notfallpatch` (`emergency_patch`) kann eine Sofort-Umsetzung / Eil-Freigabe mit Pflichtbegründung genutzt werden, die im Audit-Trail gesondert gekennzeichnet wird.
-- [ ] **Change-Kalender & Status-Page-Integration:** Eingeplante Changes erscheinen im Change-Kalender (`/changes/calendar`), warnen bei Zeitfenster-Kollisionen und können automatisch ein Wartungsfenster auf der Status-Page (`F-009`) erzeugen.
-- [ ] **Multi-DB & Architektur-Konformität:** DDL-Migrationen liegen für MySQL, PostgreSQL und MS SQL Server (`F-016`) vor; alle neuen Klassen nutzen `declare(strict_types=1);`, typisierte DTOs/Enums und schreiben atomare `audit_logs`-Einträge.
+- [x] **Change-Unterteilung:** Jeder Change wird eindeutig als `Release`, `Update`, `Wartung` oder `Notfallpatch` (`ChangeCategory`) klassifiziert und mit passendem Badge/Icon dargestellt.
+- [x] **Entweder-Oder-Zielzuordnung:** Ein Change kann wahlweise zu **1..n CMDB-Assets** (`ticket_asset_links`) **oder** zu einem **Ausbringungstyp** (`change_deployment_types`) erfasst werden; die Validierung stellt sicher, dass genau einer der beiden Wege befüllt ist.
+- [x] **Verwaltbare Ausbringungstypen:** Administratoren und Teamleads können Ausbringungstypen in der WebGUI anlegen, bearbeiten, sortieren und deaktivieren; Standard-Ausbringungstypen werden per Migration/Seed bereitgestellt.
+- [x] **Individuelle Change-Vorlagen:** Im Vorlagen-Editor (`/admin/templates`) können Change-Vorlagen inkl. dynamischer Zusatzfelder (`form_schema`), Feldabhängigkeiten (`depends_on`), Standard-Rollback-/Testplänen und mehrstufigen Genehmigungsworkflows (`workflow_definition`) erstellt werden.
+- [x] **Notfallpatch-Fast-Track:** Für `Notfallpatch` (`emergency_patch`) kann eine Sofort-Umsetzung / Eil-Freigabe mit Pflichtbegründung genutzt werden, die im Audit-Trail gesondert gekennzeichnet wird.
+- [x] **Change-Kalender & Status-Page-Integration:** Eingeplante Changes erscheinen im Change-Kalender (`/changes/calendar`), warnen bei Zeitfenster-Kollisionen und können automatisch ein Wartungsfenster auf der Status-Page (`F-009`) erzeugen.
+- [x] **Multi-DB & Architektur-Konformität:** DDL-Migrationen liegen für MySQL, PostgreSQL und MS SQL Server (`F-016`) vor; alle neuen Klassen nutzen `declare(strict_types=1);`, typisierte DTOs/Enums und schreiben atomare `audit_logs`-Einträge.

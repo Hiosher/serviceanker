@@ -280,11 +280,11 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, einheitliches JSON-Env
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen (`MsGraphClientService`, `MailAccountService`, Models, DTOs, Repositories, Controller).
-- [ ] Keine Superglobals außerhalb der Controller-Schicht; vollständige Entkopplung der Systemzeit über `ClockInterface` (für deterministische OAuth2-Token-Expiry-Tests).
-- [ ] Client-Secrets und Passwörter werden mit AES-256-GCM verschlüsselt in der Datenbank abgelegt und niemals im Klartext in Views, API-Responses oder `audit_logs` ausgegeben.
-- [ ] Jede Änderung an einem `MailAccount` erzeugt atomar innerhalb derselben Transaktion einen Eintrag im `AuditLogRepository` (schlägt das Audit-Log fehl, greift `rollBack()`).
-- [ ] Mehrere Postfächer (z. B. `it@...`, `hr@...`, `orga@...`) können parallel per Microsoft Graph abgefragt werden und routen neue Tickets zuverlässig in ihr jeweiliges Ziel-Service-Center (`target_service_center_id`).
-- [ ] Alle in `mail_accounts` hinterlegten eigenen E-Mail-Adressen werden automatisch in die Loop-Protection aufgenommen, sodass sich ServiceAnker niemals selbst E-Mail-Schleifen schicken kann.
-- [ ] Dateianhänge aus Microsoft Graph werden per Magic-Bytes (`finfo`) validiert und außerhalb von `public/` gespeichert.
-- [ ] Unit- und Integrationstests unter `tests/` (inkl. Mock-Transport für Microsoft Graph OAuth2 & Mail-Endpunkte) laufen vollständig grün.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen PHP-Klassen (`MsGraphClientService`, `MailAccountService`, Models, DTOs, Repositories, Controller).
+- [x] Keine Superglobals außerhalb der Controller-Schicht; vollständige Entkopplung der Systemzeit über `ClockInterface` (für deterministische OAuth2-Token-Expiry-Tests).
+- [x] Client-Secrets und Passwörter werden mit AES-256-GCM verschlüsselt in der Datenbank abgelegt und niemals im Klartext in Views, API-Responses oder `audit_logs` ausgegeben.
+- [x] Jede Änderung an einem `MailAccount` erzeugt atomar innerhalb derselben Transaktion einen Eintrag im `AuditLogRepository` (schlägt das Audit-Log fehl, greift `rollBack()`).
+- [x] Mehrere Postfächer (z. B. `it@...`, `hr@...`, `orga@...`) können parallel per Microsoft Graph abgefragt werden und routen neue Tickets zuverlässig in ihr jeweiliges Ziel-Service-Center (`target_service_center_id`).
+- [x] Alle in `mail_accounts` hinterlegten eigenen E-Mail-Adressen werden automatisch in die Loop-Protection aufgenommen, sodass sich ServiceAnker niemals selbst E-Mail-Schleifen schicken kann.
+- [x] Dateianhänge aus Microsoft Graph werden per Magic-Bytes (`finfo`) validiert und außerhalb von `public/` gespeichert.
+- [x] Unit- und Integrationstests unter `tests/` (inkl. Mock-Transport für Microsoft Graph OAuth2 & Mail-Endpunkte) laufen vollständig grün.

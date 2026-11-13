@@ -153,17 +153,17 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/templates/create`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **Externe CMDB-Connectors & Föderierung** | `/admin/cmdb/external` | `ExternalCmdbController` | `can:cmdb.external.manage` / `can:cmdb.external.sync` |
-| **Change-Deployment-Typen** | `/admin/deployment-types` | `DeploymentTypeController` | `can:system.settings` |
+| **Change-Deployment-Typen** | `/admin/change-deployment-types` | `DeploymentTypeController` | `can:system.settings` |
 | **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |
 | **LDAP / Active Directory** | `/admin/ldap` | `LdapController` | `can:ldap.view` / `can:ldap.manage` |
 | **OIDC Single Sign-On (SSO) & MFA** | `/admin/security/sso` | `OidcSecurityController` | `can:auth_security.view` / `can:auth_security.manage` |
 | **SCIM 2.0 Identity Provisioning** | `/admin/scim` | `ScimAdminController` | `can:scim.view` / `can:scim.manage` |
 | **LLM & KI-Konfiguration** | `/admin/llm` | `LlmController` | `can:system.settings` |
 | **CSAT-Zufriedenheit** | `/admin/csat`, `/admin/csat/settings` | `CsatController` | `can:csat.view` / `can:system.settings` |
-| **Statusseite & Wartungen** | `/admin/status-page` | `StatusController` | `can:system.settings` |
+| **Statusseite & Wartungen** | `/admin/services` | `StatusController` | `can:system.settings` |
 | **DSGVO / GDPR Bereinigung** | `/admin/gdpr` | `GdprController` | `can:system.settings` |
 | **Webhooks & Token-Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
-| **System-Health Diagnose** | `/admin/system/health` | `SystemHealthService` (via Dashboard) | `can:system.settings` |
+| **System-Health Diagnose** | `/admin/settings?tab=system` | `SystemSettingsController` (`SystemHealthService`) | `can:system.settings` |
 
 ### 1.4 Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen
 Die Administrationsoberfläche verwendet anstelle von nativen Browser-Popups ein einheitliches, barrierefreies Dialog- und Toast-System (`public/assets/js/modules/modal.js`):
@@ -366,15 +366,16 @@ Unter **Administration → Benutzer** (`/admin/users`) verwaltest du lokale Benu
 * **Benutzer anlegen:** Pflichtangaben sind Benutzername, E-Mail-Adresse, Vor- und Nachname sowie die primäre Rolle. Ein Initialpasswort kann vergeben oder direkt per E-Mail-Einladung angefordert werden.
 * **Konto deaktivieren:** Deaktivierte Benutzer können sich nicht mehr anmelden und erhalten keine Benachrichtigungen. Bestehende Ticket-Zuweisungen bleiben zu Revisionszwecken erhalten.
 
-### 3.2 Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen
-ServiceAnker verfügt über 6 fest im System verankerte Basisrollen ([`App\Enums\UserRole`](../app/Enums/UserRole.php)):
+### 3.2 Die 7 ITIL-Standardrollen & benutzerdefinierte Rollen
+ServiceAnker verfügt über 7 fest im System verankerte Basisrollen ([`App\Enums\UserRole`](../app/Enums/UserRole.php)):
 
 1. **Admin (`admin`):** Vollzugriff auf alle Systemeinstellungen, Benutzer, Rollen, Vorlagen und Schnittstellen.
 2. **Revisor (`revisor`):** Gesetzlicher Revisions- und Prüfmodus. Vollständige Einsicht in Tickets, CMDB, IRM und Audit-Logs, jedoch durch Middleware technisch gegen jede Datenmodifikation gesperrt.
 3. **Teamlead (`teamlead`):** Disziplinarische und fachliche Teamleitung. Zuweisung von Tickets innerhalb des Service-Centers, Prioritätsanpassungen, Genehmigungen und Eskalationsmanagement.
 4. **Agent (`agent`):** Fachbearbeiter für Incidents, Service Requests und Asset-Pflege.
-5. **Approver (`approver`):** Mitglied des Change Advisory Boards (CAB) oder Freigabeberechtigter für Serviceanfragen und IRM-Rechte.
-6. **Requester (`requester`):** Endanwender / Kunde. Kann Störungen melden, eigene Anfragen verfolgen und CSAT-Bewertungen abgeben.
+5. **Asset Manager (`asset_manager`):** Spezialisierter Inventar- und Lizenzverwalter (`isStaff() = true`) für Configuration Items (CMDB), QR-Code-Etiketten, Discovery-Scanner und Go-Live-Transitions.
+6. **Approver (`approver`):** Mitglied des Change Advisory Boards (CAB) oder Freigabeberechtigter für Serviceanfragen und IRM-Rechte.
+7. **Requester (`requester`):** Endanwender / Kunde. Kann Störungen melden, eigene Anfragen verfolgen und CSAT-Bewertungen abgeben.
 
 Unter **Administration → Rollen** (`/admin/roles`) können zusätzliche Rollen angelegt werden.
 
@@ -387,7 +388,7 @@ Die Berechtigungsmatrix ist für optimale Übersichtlichkeit in ein- und ausklap
 * **Live-Filterung:** Ein Suchfeld ermöglicht das direkte Filtern von Berechtigungs-Schlüsseln und Beschreibungen bei automatischer Öffnung relevanter Bereiche.
 
 > **Detaillierte Berechtigungs- & Rollenreferenz (`docs/PERMISSIONS.md`):**  
-> Eine vollständige Beschreibung aller **93 aktiven Berechtigungen** in 18 Funktionsmodulen, deren exakter technischer und fachlicher Zweck sowie die Gesamt-Matrix über alle Systemrollen hinweg findest du im Referenzdokument [`docs/PERMISSIONS.md`](PERMISSIONS.md) (auch direkt im Dokumentations-Explorer unter `/admin/documentation?doc=PERMISSIONS.md` abrufbar).
+> Eine vollständige Beschreibung aller **133 aktiven Berechtigungen** in 22 Funktionsmodulen, deren exakter technischer und fachlicher Zweck sowie die Gesamt-Matrix über alle Systemrollen hinweg findest du im Referenzdokument [`docs/PERMISSIONS.md`](PERMISSIONS.md) (auch direkt im Dokumentations-Explorer unter `/documentation/admin?doc=PERMISSIONS.md` abrufbar).
 
 > [!IMPORTANT]
 > **Schutz vor administrativem Self-Lockout (Self-Lockout Prevention):**  
@@ -517,7 +518,7 @@ Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) def
   * Datenbank: DB-Engine, Version, Port, Backup-Vorhaltezeit.
 
 ### 5.4 Deployment-Typen für Change Management
-Unter **Administration → Deployment-Typen** (`/admin/deployment-types`) konfigurierst du standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
+Unter **Administration → Deployment-Typen** (`/admin/change-deployment-types`, `DeploymentTypeController`) konfigurierst du standardisierte Rollout-Verfahren für Changes (z. B. *Automatisiert via CI/CD*, *Manuelles DB-Patching*, *Hardware-Tausch*).
 
 ### 5.5 Standardisiertes ITIL-Ticketnummern-Schema
 Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und atomar nach einem einheitlichen Schema (`PREFIX#YYYY-MM-DD-lfd.Nummer`):
@@ -591,9 +592,9 @@ Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/bl
   * **Asynchroner E-Mail-Workflow (F-048):** Automatischer Benachrichtigungsversand bei Gate-Aktivierung/Zuweisung, Prüfer-Rückfragen (Clarifications), Melder-Antworten sowie Freigabe und Ablehnung über die asynchrone ServiceAnker Mail-Queue unter Berücksichtigung der Benutzerpräferenzen.
   * **Standardisiertes PDF-Dossier (F-052):** Der Umfang des PDF-Dossiers ist organisationsweit einheitlich auf maximalen Detaillierungsgrad standardisiert; Dokumententitel, Untertitel und Fußzeilen werden zentral unter **Administration → Einstellungen → Beschaffung & Compliance-PDF** gepflegt.
 * **Operative Gate-Zuweisung, Delegation & Berechtigung (`procurement.gate.assign`):**
-  Prüf-Gates werden im Standard gemäß Blueprint initial zugewiesen. Bei Urlaub, Vertretung oder geänderten Zuständigkeiten können zugewiesene Prüfer ihr aktives Gate eigenständig delegieren. Übergeordnete Rollen (`admin`, `teamlead` mit `procurement.gate.assign` oder `procurement.manage`) können jedes beliebige offene Gate in der Beschaffungsakte (`/app-procurement/{id}`) über **„🔄 Zuweisen / Delegieren“** an andere IRM-Stellen, Rollen, Service-Center oder feste Benutzer reallozieren. Jede Änderung wird revisionssicher im Audit-Log (`procurement.gate.reassigned`) und im Vorgangsverlauf protokolliert.
+  Prüf-Gates werden im Standard gemäß Blueprint initial zugewiesen. Bei Urlaub, Vertretung oder geänderten Zuständigkeiten können zugewiesene Prüfer ihr aktives Gate eigenständig delegieren. Übergeordnete Rollen (`admin`, `teamlead` mit `procurement.gate.assign` oder `procurement.manage`) können jedes beliebige offene Gate in der Beschaffungsakte (`/app-procurement/{id}`) über **„Zuweisen / Delegieren“** an andere IRM-Stellen, Rollen, Service-Center oder feste Benutzer reallozieren. Jede Änderung wird revisionssicher im Audit-Log (`procurement.gate.reassigned`) und im Vorgangsverlauf protokolliert.
 * **Neuantrag aus abgelehntem Vorgang mit Intake-Übernahme (F-049):**
-  Wird ein Beschaffungsantrag durch ein Prüf-Gate abgelehnt (`status = rejected`), können Administratoren und Procurement-Manager (`procurement.manage`) direkt aus der Akte über **„🔄 Neuen Vorgang aus Vorlage starten“** einen neuen Entwurf im Namen des ursprünglichen Antragstellers anlegen (`POST /app-procurement/{id}/restart`). Alle Intake-Daten, Verantwortlichkeiten und allgemeinen Anhänge werden atomar übernommen; im neuen Entwurf wird dem Antragsteller die offizielle Ablehnungsbegründung des Vorgängers angezeigt, während beide Vorgänge über `replaces_procurement_id` nachvollziehbar verknüpft bleiben.
+  Wird ein Beschaffungsantrag durch ein Prüf-Gate abgelehnt (`status = rejected`), können Administratoren und Procurement-Manager (`procurement.manage`) direkt aus der Akte über **„Neuen Vorgang aus Vorlage starten“** einen neuen Entwurf im Namen des ursprünglichen Antragstellers anlegen (`POST /app-procurement/{id}/restart`). Alle Intake-Daten, Verantwortlichkeiten und allgemeinen Anhänge werden atomar übernommen; im neuen Entwurf wird dem Antragsteller die offizielle Ablehnungsbegründung des Vorgängers angezeigt, während beide Vorgänge über `replaces_procurement_id` nachvollziehbar verknüpft bleiben.
 
 ---
 
@@ -637,14 +638,14 @@ In der CMDB (`/cmdb`) verwaltest du die IT-Infrastruktur:
 * Über Beziehungen (`runs_on`, `depends_on`, `backup_of`) kannst du Abhängigkeitsbäume visualisieren und Auswirkungsanalysen vor Changes durchführen.
 
 ### 7.2 Asset-Etiketten & QR-Code-Druck
-* Für jedes Asset kann unter `/admin/cmdb/{id}/label` ein Barcode-/QR-Code-Etikett generiert werden.
+* Für jedes Asset kann unter `/cmdb/{id}/label` ein Barcode-/QR-Code-Etikett generiert werden.
 * Das Etikett enthält Asset-Tag, Seriennummer und einen QR-Code, der mobile Inventur-Scans mit Smartphones oder Barcode-Scannern ermöglicht.
 
 ### 7.3 Auto-Discovery API-Keys & Scan-Agenten-Sicherheit
 Für automatische Netzwerk-Scanner und Ingest-Agenten:
 * Generiere unter **Administration → CMDB → API-Keys** (`/admin/cmdb/api-keys`) spezifische Tokens.
 * Das Token wird als gehashter Schlüssel gespeichert.
-* Scan-Agenten senden Inventardaten per `POST /api/cmdb/discovery`. Das System führt anhand von MAC-Adresse oder UUID ein automatisches Upsert durch.
+* Scan-Agenten senden Inventardaten per `POST /api/v1/cmdb/ingest` (`CmdbDiscoveryApiController`). Das System führt anhand von MAC-Adresse oder UUID ein automatisches Upsert durch.
 
 ### 7.4 Service Configuration Management (SACM)
 Unter `/cmdb/baselines`, `/cmdb/drifts` und `/cmdb/health` steuern Administratoren und Configuration Manager die logische Integrität und Soll-Konfigurationen:
@@ -657,7 +658,7 @@ Unter `/cmdb/baselines`, `/cmdb/drifts` und `/cmdb/health` steuern Administrator
 ### 7.5 Externe CMDB-Connectors & i-doit Föderierung
 Unter **Administration → Externe CMDB** (`/admin/cmdb/external`, verwaltet über `ExternalCmdbController`) richtest du bidirektionale Kopplungen zu externen Asset-Management- und Dokumentationssystemen ein:
 * **System-Anbindung & Provider:** Unterstützung von i-doit via JSON-RPC 2.0 API (`src/jsonrpc.php`) mit verschlüsselter API-Key-Verwaltung und interaktivem 1-Klick-Verbindungstest.
-* **Inbound-Synchronisation (Shadow-Cache):** Automatisierter Import und laufender Abgleich externer CIs in die lokale `configuration_items`-Tabelle (`external_source`, `external_id`). CIs erhalten Deep-Links (*„In i-doit öffnen ↗“*) und stehen sofort in Tickets, Vorlagen und Changes zur Verfügung.
+* **Inbound-Synchronisation (Shadow-Cache):** Automatisierter Import und laufender Abgleich externer CIs in die lokale `configuration_items`-Tabelle (`external_source`, `external_id`). CIs erhalten Deep-Links (*„In i-doit öffnen“*) und stehen sofort in Tickets, Vorlagen und Changes zur Verfügung.
 * **Outbound Write-Back:** Bei Abschluss von Changes (`CiChangeExecutionService`) oder Statusänderungen werden neue Attributwerte asynchron in die Queue eingereiht und an das Quellsystem zurückgemeldet (`cli/worker_cmdb_sync_queue.php`).
 * **Konfliktmanagement:** Erkennung gleichzeitiger Änderungen mit geführter Konfliktlösung (`/admin/cmdb/external/conflicts`) – wahlweise setzt sich ServiceAnker durch (*Lokal gewinnt*), das Quellsystem (*Remote gewinnt*) oder der Konflikt wird ignoriert.
 
@@ -665,27 +666,29 @@ Unter **Administration → Externe CMDB** (`/admin/cmdb/external`, verwaltet üb
 
 ## 8. Identity & Rights Management (IRM) Administration
 
-### 8.1 Zielsysteme konfigurieren & anbinden
-Unter **IRM → Zielsysteme** (`/irm/target-systems`) definierst du externe Systeme (z. B. *Active Directory*, *SAP ERP*, *Salesforce*, *GitHub Enterprise*).
-* Verbindungsart: Automatisiert via Connector oder manuelle Ticketerstellung.
+### 8.1 Zielsysteme (CMDB-CIs) & Ist-Stand-Import (`TargetSystemImportController`)
+In ServiceAnker fungieren Configuration Items der CMDB (`/cmdb`, z. B. *Active Directory*, *SAP ERP*, *Salesforce*, *GitHub Enterprise*) direkt als IRM-Zielsysteme:
+* **Berechtigungsobjekte am CI:** In der CI-Detailansicht (`/cmdb/{id}`) oder zentral im Berechtigungskatalog werden die möglichen Rollen, Gruppen und Systemprivilegien des jeweiligen Zielsystems gepflegt.
+* **Ist-Stand-Import & Mapping-Vorlagen (`/irm/actual-entitlements`, `/irm/actual-entitlements/templates`):** Über den `TargetSystemImportController` (`F-051`) importierst du CSV- oder JSON-Exporte realer Berechtigungszuweisungen aus Zielsystemen (inkl. wiederverwendbarer Spalten-Mapping-Vorlagen und Delimiter-Erkennung).
 
-### 8.2 Berechtigungskatalog & Organisationspositionen
-* **Berechtigungen (`/irm/entitlements`):** Einzelne Rollen, Gruppen oder Systemprivilegien (z. B. *SAP_FI_BUCHHALTER*, *AD_VPN_ACCESS*).
-* **Organisationspositionen (`/irm/positions`):** Stellenprofile (z. B. *Finanzbuchhalter*, *Software-Entwickler*). Wird einem Mitarbeiter eine Position zugewiesen, werden die zugeordneten Basisberechtigungen automatisch bereitgestellt.
+### 8.2 Berechtigungskatalog, Organisationspositionen & Zugriffsanträge
+* **Berechtigungen (`EntitlementController`, `/irm/entitlements`):** Pflege einzelner Rollen, Gruppen oder Systemprivilegien (z. B. *SAP_FI_BUCHHALTER*, *AD_VPN_ACCESS*) inkl. Kritikalität, System-Owner-Genehmigungspflicht (`requires_owner_approval`) und Funktionstrennungs-Regeln (SoD).
+* **Organisationspositionen (`PositionController`, `/irm/positions`):** Stellenprofile (z. B. *Finanzbuchhalter*, *Software-Entwickler*) mit automatischer Soll-Berechtigungs-Matrix (`/irm/positions/{id}`, Synchronisation via `POST /irm/positions/{id}/sync-entitlements`) und Mitarbeiter-Zuordnung.
+* **Zugriffsanträge & Übersichten (`AccessRequestController`, `/irm/request`, `/irm/my-access`, `/irm/team-access`):** Beantragung einzelner oder stellenbasierter Berechtigungen inkl. Live-SoD-Prüfung, persönlicher Rechteübersicht („Meine Zugriffe“) und Vorgesetzten-Teamübersicht („Team-Zugriffe“).
 
 ### 8.3 Soll-Ist-Abgleich (Reconciliation) & Schattenrechte-Erkennung
-Das System ermöglicht den Import von Ist-Ständen aus Zielsystemen (z. B. via CSV-Import der AD-Gruppen):
-* Der Abgleich erkennt Diskrepanzen:
-  * **Schattenrechte (Unberechtigter Zugriff):** Ein Benutzer besitzt Rechte im Zielsystem, für die kein genehmigter Antrag in ServiceAnker vorliegt.
-  * **Fehlende Rechte:** Ein genehmigtes Recht wurde im Zielsystem noch nicht provisioniert.
-* Administratoren können auf Knopfdruck Bereinigungsaufträge generieren.
+Beim Import eines Ist-Stand-Snapshots unter `/irm/actual-entitlements` (`TargetSystemImportController`, `TargetSystemImportService`) gleicht ServiceAnker den realen Zustand des Zielsystems automatisch gegen das genehmigte Soll-Konzept ab:
+* **Schattenrechte / Unberechtigter Wildwuchs (`unauthorized_wild_growth`):** Ein Benutzer besitzt Rechte im Zielsystem, für die weder eine Stellenzuordnung noch ein genehmigter Einzelantrag in ServiceAnker vorliegt.
+* **Verwaiste Konten (`orphan_account`):** Im Zielsystem existiert eine Kennung, die keinem aktiven Mitarbeiter zugeordnet werden kann.
+* **Fehlende Bereitstellung (`missing_in_target`):** Ein genehmigtes Soll-Recht wurde im Zielsystem noch nicht eingerichtet.
+* Administratoren können aus einem Snapshot mit einem Klick eine **Soll-Ist-Abgleich-Kampagne** (`POST /irm/certification`) starten oder Bereinigungsaufträge generieren.
 
-### 8.4 Rezertifizierungskampagnen
-* Unter `/irm/certifications` starten Administratoren periodische Überprüfungen (z. B. quartalsweise).
-* Führungskräfte erhalten automatisierte Benachrichtigungen, um die Berechtigungen ihrer Mitarbeiter zu bestätigen oder zu entziehen.
+### 8.4 Rezertifizierungskampagnen (`CertificationController`)
+* Unter `/irm/certification` (`CertificationController`) starten Administratoren periodische Überprüfungen (reguläre Vorgesetzten-Rezertifizierung oder Zielsystem-Soll-Ist-Abgleich) und überwachen den Fortschritt unter `/irm/certification/{id}`.
+* Führungskräfte und Prüfer erhalten automatisierte Benachrichtigungen, um die Berechtigungen ihrer Mitarbeiter zu bestätigen, zu entziehen oder begründet als zeitlich befristete Ausnahme zu legitimieren (`POST /irm/certification/{id}/decide` bzw. `POST /irm/certification/{id}/regularize`).
 
-### 8.5 Provisioning-Queue & Worker-Überwachung
-Unter `/irm/provisioning-queue` sehen Administratoren den Status ausstehender Bereitstellungsaufträge. Der Hintergrund-Worker `cron_irm_provision.php` arbeitet diese Queue kontinuierlich ab.
+### 8.5 Provisioning-Queue & Fulfillment (`ProvisioningQueueController`)
+Unter `/irm/queue` (`ProvisioningQueueController`) sehen Administratoren und IT-Bearbeiter alle ausstehenden Bereitstellungs- und Entzugsaufgaben (`POST /irm/queue/{id}/retry`, `POST /irm/queue/run-batch`), die nach erfolgreicher Genehmigung oder aus Rezertifizierungen generiert wurden.
 
 ---
 
@@ -702,7 +705,7 @@ ServiceAnker unterscheidet 3 ITIL-Change-Typen (unterteilt in fachliche Kategori
 * Genehmigungs-Schwellenwerte: *Einstimmigkeit erforderlich*, *Einfache Mehrheit* oder *Mindestens eine Fachfreigabe*.
 
 ### 9.3 Notfall-Änderungen & nachträgliche Revisionsprüfung
-Nach der Notfall-Implementierung wechselt der Change in die Phase `review`. Hier ist eine **Post-Implementation Review (PIR)** zwingend vorgeschrieben, um Revisionssicherheit zu gewährleisten.
+Nach der Notfall-Implementierung wechselt der Change in die Phase `pir_review`. Hier ist eine **Post-Implementation Review (PIR)** zwingend vorgeschrieben, um Revisionssicherheit zu gewährleisten.
 
 ---
 
@@ -814,25 +817,26 @@ ServiceAnker implementiert das standardisierte SCIM 2.0-Protokoll (System for Cr
 ## 12. Wissensdatenbank, Ticket-Deflection & LLM
 
 ### 12.1 Pflege der Wissensartikel & Schlagworte
-Unter **Wissensdatenbank** (`/knowledge-base`) pflegst du FAQ-Artikel und Lösungen:
+Unter **Wissensdatenbank** (`/kb`, `KnowledgeBaseController`) pflegst du FAQ-Artikel und Lösungen:
 * Jeder Artikel kann für spezifische Service-Center oder öffentlich freigegeben werden.
 * Vergabe relevanter Such-Keywords zur Optimierung der Trefferquote.
 
 ### 12.2 Ticket Deflection (Self-Service Vermeidungsrate)
-Tippt ein Anwender einen Störungstitel ein, sucht das System live via Fetch-API nach passenden Lösungsartikeln:
-* Klickt der Anwender auf *„Problem gelöst (kein Ticket erforderlich)“*, wird dies im `ticket_deflection_logs` protokolliert.
-* Unter `/admin/reports` können Administratoren die Ticket-Vermeidungsquote auswerten.
+Tippt ein Anwender einen Störungstitel ein, sucht das System live via Fetch-API (`/api/smart-search`, `/api/deflection`) nach passenden Lösungsartikeln:
+* Klickt der Anwender auf *„Problem gelöst (kein Ticket erforderlich)“*, wird dies im `ticket_deflection_logs` (`/api/deflection/track`) protokolliert.
+* Unter `/reports` (`ReportController`) können Administratoren die Ticket-Vermeidungsquote auswerten.
 
 ### 12.3 LLM-Assistent (Ollama / Cloud-APIs) & Task-basierte Prompt-Konfiguration
-Unter **Administration → KI & Sprachmodelle** (`/admin/llm` bzw. `/admin/settings/ai`):
-* **Modul-Steuerung (`SystemModule::AI_ASSISTANT`):** Das KI-Subsystem kann im Modul-Management (`/admin/modules`) global deaktiviert werden. Bei Deaktivierung greift sofort Graceful Degradation (keine Fehlermeldungen, sauberes Ausblenden aller KI-Buttons).
-* **Globale Provider-Basis:** Lokaler Betrieb via **Ollama** (Datensouveränität) oder OpenAI-kompatible APIs. Über die Schaltfläche *„Modelle abrufen“* liest ServiceAnker installierte Modelle live via `GET /api/tags` aus und stellt sie im Auswahldropdown bereit.
+Unter **Administration → KI & Sprachmodelle** (`/admin/llm`, `LlmController`):
+* **Modul-Steuerung (`SystemModule::AI_ASSISTANT`):** Das KI-Subsystem kann im Modul-Management (`/admin/settings?tab=modules`) global deaktiviert werden. Bei Deaktivierung greift sofort Graceful Degradation (keine Fehlermeldungen, sauberes Ausblenden aller KI-Buttons).
+* **Globale Provider-Basis:** Lokaler Betrieb via **Ollama** (Datensouveränität) oder OpenAI-kompatible APIs. Über die Schaltfläche *„Modelle abrufen“* liest ServiceAnker installierte Modelle live via `GET /api/tags` (`/api/admin/llm/models`) aus und stellt sie im Auswahldropdown bereit.
 * **Aufgabenspezifische Profile (`ai_task_configurations`):** Jede Fachaufgabe kann separat parametrisiert werden:
   * **Suche & Ticket-Deflection (`smart_search`):** Schnelles Modell (z. B. `llama3.2:1b`), niedrige Temperatur (0.05).
   * **E-Mail- & Antwortvorschläge (`ticket_reply`):** Sprachgewandtes Modell (z. B. `mistral:7b`), moderate Temperatur (0.35) für empathische Support-Antworten.
   * **Ticket-Zusammenfassung (`ticket_summary`):** Strukturierte 3-Punkte-Kompaktansicht für Bearbeiter.
   * **Triage & Auto-Klassifikation (`ticket_triage`):** Deterministische Klassifikation von Incident vs. Service Request.
   * **Wissensartikel-Entwurf (`kb_draft`):** Redaktionelle Aufbereitung gelöster Tickets für die Knowledge Base.
+  * **Herstellerunterlagen- & Gate-Analyse (`procurement_doc_analysis`):** Strukturierte Extraktion von Sicherheits-, Datenschutz- und Architekturmerkmalen aus PDF-/Textdokumenten für die Anwendungsbeschaffung (`F-046`).
 * **Prompt-Editor mit Variablen:** Klickbare Badges (z. B. `{{ticket_title}}`, `{{customer_name}}`, `{{history}}`) fügen Kontextvariablen direkt in den Prompt ein. 1-Klick-Reset auf praxiserprobte Werkseinstellungen jederzeit möglich.
 * **Inline-Test-Simulator:** Direkter Probelauf eines Prompts mit Beispieltexten zur sofortigen Qualitätskontrolle.
 
@@ -865,7 +869,7 @@ Unter `/admin/csat` analysieren Administratoren:
 ## 14. Statusseite & Vorfallskommunikation
 
 ### 14.1 Dienste & Komponenten definieren
-Unter **Administration → Statusseite** (`/admin/status-page`) definierst du öffentlich oder intern sichtbare Systemkomponenten:
+Unter **Administration → Statusseite** (`/admin/services`, `StatusController`) definierst du öffentlich oder intern sichtbare Systemkomponenten:
 * Beispiele: *E-Mail-Server*, *ERP-System*, *VPN-Zugang*, *WLAN-Infrastruktur*.
 * Status-Zustände: *Betriebsbereit (Operational)*, *Leistungseinschränkung (Degraded)*, *Teilausfall (Partial Outage)*, *Schwerer Ausfall (Major Outage)*.
 
@@ -890,7 +894,7 @@ Administratoren steuern und überwachen den MIM-Krisenprozess für geschäftskri
 ## 15. Datenverwaltung, Import/Export & DSGVO
 
 ### 15.1 Konfigurierbarer CSV/JSON-Import mit Feld-Mapping
-Unter **Datenverwaltung** (`/data-management`):
+Unter **Datenverwaltung** (`/data/import`, `/data/export`, `/data/templates`, `/data/history`, `DataManagementController`):
 1. Datei hochladen (CSV oder JSON).
 2. **Feld-Mapping:** Weise die Spalten der Datei den ServiceAnker-Feldern zu (z. B. Spalte `Serien_Nr` → Attribut `serial_number`).
 3. **Validierungsvorschau:** Das System prüft Datentypen und referenzielle Integrität vor dem Import.
@@ -972,7 +976,7 @@ php bin/generate_db_grants.php --driver=mysql --db=serviceanker --output=/tmp/sa
 
 Unter **Administration → Systemeinstellungen → Module** (`/admin/settings?tab=modules`) können Administratoren alle Kernmodule von ServiceAnker über das technische Vier-Augen-Prinzip aktivieren oder deaktivieren:
 - **Modul „Self-Service-Aufträge & Anträge“ (`self_service_orders`):** Ermöglicht das vollständige Deaktivieren der schlanken Auftragsansicht (`/orders`) und der zugehörigen Sidebar-Gruppe. Wird das Modul deaktiviert, verbleiben bei abgeschaltetem Ticketing keine ungenutzten Menüpunkte in der Navigation und Zugriffe auf `/orders` werden mit HTTP 403 („Funktion nicht aktiviert“) abgewiesen.
-- **Startseiten-Widget „Navigation & Schnellzugriff“ (`navigation_tiles`):** Unter **Administration → Systemeinstellungen → Widgets** (`/admin/settings?tab=widgets`) konfigurierbar. Zeigt dem Anwender alle ihm gemäß RBAC und aktiver Module zur Verfügung stehenden Menübereiche als übersichtliche Kacheln direkt auf der Startseite an.
+- **Startseiten-Widget „Navigation & Schnellzugriff“ (`navigation_tiles`):** Unter **Administration → Systemeinstellungen → Startseite & Widgets** (`/admin/settings?tab=dashboard`) konfigurierbar. Zeigt dem Anwender alle ihm gemäß RBAC und aktiver Module zur Verfügung stehenden Menübereiche als übersichtliche Kacheln direkt auf der Startseite an.
 
 
 ## 16. Webhooks & Externe Monitoring-Alarme
@@ -980,9 +984,9 @@ Unter **Administration → Systemeinstellungen → Module** (`/admin/settings?ta
 ### 16.1 Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)
 Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
 * Erstelle dedizierte Tokens für externe Monitoring-Systeme.
-* Externe Systeme senden Alerts per HTTP POST:
+* Externe Systeme senden Alerts per HTTP POST an `/api/v1/inbound/monitoring-alert` (`MonitoringAlertApiController`):
   ```bash
-  curl -X POST https://itsm.ihre-domain.de/api/monitoring/alert \
+  curl -X POST https://itsm.ihre-domain.de/api/v1/inbound/monitoring-alert \
        -H "Authorization: Bearer <MONITORING_TOKEN>" \
        -H "Content-Type: application/json" \
        -d '{"service": "Webserver-01", "state": "CRITICAL", "message": "High Memory Usage"}'
@@ -998,7 +1002,7 @@ Unter **Administration → Webhooks → Monitoring-Tokens** (`/admin/webhooks`):
 
 ## 17. System-Health, Diagnose & Troubleshooting
 
-### 17.1 System-Health Dashboard (/admin/system/health)
+### 17.1 System-Health Diagnose (/admin/settings?tab=system)
 Liefert Administratoren eine Echtzeit-Übersicht des Gesamtsystems:
 * **Datenbank:** Verbindungstest, Roundtrip-Latenz und offene Verbindungen.
 * **Dateisystem:** Schreibberechtigungen für `storage/attachments`, `storage/exports`, `storage/logs` und `storage/ssl`.
@@ -1032,7 +1036,7 @@ docker compose exec app rm storage/locks/cron_*.lock
 ```
 
 ### 17.3 Audit-Trail & Revisions-Inspektion
-Unter **Audit-Log** (`/audit-log`):
+Unter **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
 * Lückenlose, chronologische Dokumentation aller Aktionen.
 * Filterbar nach Benutzer, Aktionstyp, Entität und Zeitraum.
 * Revisionsprüfer (Rolle `revisor`) haben unbeschränkten Lesezugriff, können Daten jedoch weder verändern noch löschen.

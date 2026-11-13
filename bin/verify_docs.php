@@ -91,21 +91,24 @@ if (!empty($missingCli)) {
     $checksPassed++;
 }
 
-// 4. Prüfe Domain-Services (Top-Level app/Services/*.php)
-$serviceFiles = glob($rootDir . '/app/Services/*.php');
+// 4. Prüfe Domain-Services (inkl. Unterverzeichnisse) sowie API-/IRM-Controller in TECHNICAL_DOCUMENTATION.md
+$serviceFiles = array_merge(
+    glob($rootDir . '/app/Services/*.php') ?: [],
+    glob($rootDir . '/app/Services/*/*.php') ?: [],
+    glob($rootDir . '/app/Controllers/Api/*.php') ?: [],
+    glob($rootDir . '/app/Controllers/Irm/*.php') ?: []
+);
 $missingServices = [];
-if ($serviceFiles !== false) {
-    foreach ($serviceFiles as $serviceFile) {
-        $className = basename($serviceFile, '.php');
-        if (strpos($techDocContent, $className) === false) {
-            $missingServices[] = $className;
-        }
+foreach ($serviceFiles as $serviceFile) {
+    $className = basename($serviceFile, '.php');
+    if (strpos($techDocContent, $className) === false) {
+        $missingServices[] = $className;
     }
 }
 if (!empty($missingServices)) {
-    $errors[] = "Fehlende Dokumentation in docs/TECHNICAL_DOCUMENTATION.md für folgende Services:\n  - " . implode("\n  - ", $missingServices);
+    $errors[] = "Fehlende Dokumentation in docs/TECHNICAL_DOCUMENTATION.md für folgende Services / API- / IRM-Controller:\n  - " . implode("\n  - ", $missingServices);
 } else {
-    echo "[OK] Alle " . count($serviceFiles ?: []) . " Domain-Services sind dokumentiert." . PHP_EOL;
+    echo "[OK] Alle " . count($serviceFiles) . " Domain-Services, Sub-Services sowie API- und IRM-Controller sind dokumentiert." . PHP_EOL;
     $checksPassed++;
 }
 
@@ -141,26 +144,27 @@ if (!file_exists($adminDocPath)) {
     if (strlen($adminDocContent) < 5000) {
         $errors[] = "docs/ADMIN_MANUAL.md ist unvollständig oder auffällig kurz (< 5.000 Bytes)!";
     } else {
-        $adminControllers = glob($rootDir . '/app/Controllers/Admin/*.php');
+        $adminControllers = array_merge(
+            glob($rootDir . '/app/Controllers/Admin/*.php') ?: [],
+            glob($rootDir . '/app/Controllers/Irm/*.php') ?: []
+        );
         $missingAdminControllers = [];
-        if ($adminControllers !== false) {
-            foreach ($adminControllers as $ctrlFile) {
-                $ctrlName = basename($ctrlFile, '.php');
-                if (strpos($adminDocContent, $ctrlName) === false) {
-                    $missingAdminControllers[] = $ctrlName;
-                }
+        foreach ($adminControllers as $ctrlFile) {
+            $ctrlName = basename($ctrlFile, '.php');
+            if (strpos($adminDocContent, $ctrlName) === false) {
+                $missingAdminControllers[] = $ctrlName;
             }
         }
         if (!empty($missingAdminControllers)) {
-            $errors[] = "Fehlende Dokumentation in docs/ADMIN_MANUAL.md für folgende Admin-Controller:\n  - " . implode("\n  - ", $missingAdminControllers);
+            $errors[] = "Fehlende Dokumentation in docs/ADMIN_MANUAL.md für folgende Admin-/IRM-Controller:\n  - " . implode("\n  - ", $missingAdminControllers);
         } else {
-            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes) und alle " . count($adminControllers ?: []) . " Admin-Controller sind dokumentiert." . PHP_EOL;
+            echo "[OK] Administrator-Handbuch vorhanden (" . number_format(strlen($adminDocContent), 0, ',', '.') . " Bytes) und alle " . count($adminControllers) . " Admin- & IRM-Controller sind dokumentiert." . PHP_EOL;
             $checksPassed++;
         }
     }
 }
 
-// 7. Prüfe Benutzer-Handbuch (docs/USER_MANUAL.md), modulare Handbücher (docs/user_manual/) & Fach-Controller
+// 7. Prüfe Benutzer-Handbuch (docs/USER_MANUAL.md), modulare Handbücher (docs/user_manual/) & Fach-/IRM-Controller
 if (!file_exists($userDocPath)) {
     $errors[] = "docs/USER_MANUAL.md wurde nicht gefunden!";
 } else {
@@ -168,14 +172,15 @@ if (!file_exists($userDocPath)) {
     if (strlen($userDocContent) < 5000) {
         $errors[] = "docs/USER_MANUAL.md ist unvollständig oder auffällig kurz (< 5.000 Bytes)!";
     } else {
-        $coreControllers = glob($rootDir . '/app/Controllers/*.php');
+        $coreControllers = array_merge(
+            glob($rootDir . '/app/Controllers/*.php') ?: [],
+            glob($rootDir . '/app/Controllers/Irm/*.php') ?: []
+        );
         $missingCoreControllers = [];
-        if ($coreControllers !== false) {
-            foreach ($coreControllers as $ctrlFile) {
-                $ctrlName = basename($ctrlFile, '.php');
-                if (strpos($userDocContent, $ctrlName) === false) {
-                    $missingCoreControllers[] = $ctrlName;
-                }
+        foreach ($coreControllers as $ctrlFile) {
+            $ctrlName = basename($ctrlFile, '.php');
+            if (strpos($userDocContent, $ctrlName) === false) {
+                $missingCoreControllers[] = $ctrlName;
             }
         }
 

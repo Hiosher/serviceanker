@@ -209,10 +209,10 @@ Unter **Administration $\rightarrow$ Systemeinstellungen $\rightarrow$ KI & Spra
 
 ## 7. Verifikationsplan & Akzeptanzkriterien
 
-* [ ] `SystemModule::AI_ASSISTANT` ist im Modul-Management steuerbar (inkl. `.env`-Override `MODULE_AI_ASSISTANT_ENABLED=false`).
-* [ ] Bei deaktiviertem Modul sind alle KI-Trigger im System transparent deaktiviert.
-* [ ] Die Tabelle `ai_task_configurations` wird per Migration angelegt und initialisiert.
-* [ ] Jede Aufgabe kann mit eigenem Modell, Temperatur und Prompt konfiguriert werden.
-* [ ] Dropdown für installierte Ollama-Modelle funktioniert via `GET /api/tags`.
-* [ ] Jede Konfigurationsänderung wird im `AuditLogRepository` historisiert.
-* [ ] `php bin/verify_docs.php` schließt mit `[ERFOLG]` ab.
+* [x] `SystemModule::AI_ASSISTANT` ist im Modul-Management steuerbar (inkl. `.env`-Override `MODULE_AI_ASSISTANT_ENABLED=false`).
+* [x] Bei deaktiviertem Modul sind alle KI-Trigger im System transparent deaktiviert.
+* [x] Die Tabelle `ai_task_configurations` wird per Migration angelegt und initialisiert.
+* [x] Jede Aufgabe kann mit eigenem Modell, Temperatur und Prompt konfiguriert werden.
+* [x] Dropdown für installierte Ollama-Modelle funktioniert via `GET /api/tags`.
+* [x] Jede Konfigurationsänderung wird im `AuditLogRepository` historisiert.
+* [x] `php bin/verify_docs.php` schließt mit `[ERFOLG]` ab.

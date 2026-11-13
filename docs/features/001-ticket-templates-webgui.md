@@ -101,8 +101,8 @@ ALTER TABLE `service_catalog_items`
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] Admin & Teamlead können sowohl Incident-Vorlagen als auch Service-Request-Vorlagen über die WebGUI anlegen und bearbeiten.
-- [ ] Der visuelle Formular-Builder erzeugt valides JSON für `form_schema`, das serverseitig gegen `CustomFieldType` geprüft wird.
-- [ ] Bei Auswahl einer Incident-Vorlage im Ticket-Formular werden Titel-Präfix, Beschreibungscheckliste, Kategorie und Impact/Urgency dynamisch übernommen.
-- [ ] Jede Änderung an einer Vorlage erzeugt atomar einen Eintrag in `audit_logs` (`entity_type = 'ticket_template'`).
-- [ ] Deaktivierte Vorlagen (`is_active = 0`) stehen bei der Neuerstellung nicht mehr zur Auswahl, bleiben aber in bestehenden Tickets historisch referenziert.
+- [x] Admin & Teamlead können sowohl Incident-Vorlagen als auch Service-Request-Vorlagen über die WebGUI anlegen und bearbeiten.
+- [x] Der visuelle Formular-Builder erzeugt valides JSON für `form_schema`, das serverseitig gegen `CustomFieldType` geprüft wird.
+- [x] Bei Auswahl einer Incident-Vorlage im Ticket-Formular werden Titel-Präfix, Beschreibungscheckliste, Kategorie und Impact/Urgency dynamisch übernommen.
+- [x] Jede Änderung an einer Vorlage erzeugt atomar einen Eintrag in `audit_logs` (`entity_type = 'ticket_template'`).
+- [x] Deaktivierte Vorlagen (`is_active = 0`) stehen bei der Neuerstellung nicht mehr zur Auswahl, bleiben aber in bestehenden Tickets historisch referenziert.

@@ -306,23 +306,23 @@ In `views/partials/sidebar.php` wird ein neuer Menüpunkt **„Datenverwaltung�
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Architekturregeln:**
+- [x] **Architekturregeln:**
   - `declare(strict_types=1);` in jeder neuen PHP-Datei.
   - Keine Superglobals in Services oder Repositories.
   - Durchgängige Nutzung von `readonly class` DTOs und Backed Enums.
   - Keine Emojis in der GUI, ausschließlich standardisierte SVG-Icons (`svg_icon()`).
-- [ ] **Vorlagen-Verwaltung:**
+- [x] **Vorlagen-Verwaltung:**
   - Vorlagen für CMDB und IRM können fehlerfrei angelegt, editiert und gelöscht werden.
   - Spaltenzuordnung validiert Pflichtfelder der Zielentität.
-- [ ] **Validierungs-Dry-Run:**
+- [x] **Validierungs-Dry-Run:**
   - Testlauf erkennt fehlende Spalten, Typfehler und Duplikate zuverlässig vor dem Schreibzugriff.
   - Fehlerhafte Zeilen werden in der GUI präzise mit Zeilennummer und Begründung markiert.
-- [ ] **Transaktionssicherheit:**
+- [x] **Transaktionssicherheit:**
   - Im Standard-Modus (`rollback_on_error`) führt eine fehlerhafte Zeile zum vollständigen Rollback; die Datenbank bleibt unverändert.
   - Im Modus `skip_errors` werden valide Zeilen persistiert und fehlerhafte Zeilen als korrigierbare CSV exportiert.
-- [ ] **Revisionssicherheit:**
+- [x] **Revisionssicherheit:**
   - Originaldatei wird sicher in `storage/imports/` archiviert.
   - Übergeordneter Import-Lauf und alle betroffenen Entitäten sind im Audit-Log lückenlos nachvollziehbar.
-- [ ] **Unit- & Integrationstests:**
+- [x] **Unit- & Integrationstests:**
   - Tests für CSV-/JSON-Parser unter `tests/Unit/`.
   - Service-Tests für `ImportService` und `CmdbImportExportHandler` mit simulierten Rollbacks unter `tests/Integration/`.

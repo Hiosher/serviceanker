@@ -279,13 +279,13 @@ Gemäß **Architekturregel 9** (Idempotenz & Überlappungsschutz):
 
 ## 8. Abnahmekriterien & Testfälle
 
-- [ ] **Strikte Typisierung & Architektur:** Jede neue PHP-Datei deklariert `declare(strict_types=1);`. Keine Superglobals außerhalb von `Request.php` / Controllern.
-- [ ] **Sichere Authentifizierung:** Erfolgreiche Anmeldung via LDAP/LDAPS mit automatischer Session-Erstellung und Rollen-Zuweisung.
-- [ ] **Dual-Stack & Notfall-Schutz:** Lokale Notfall-Administratoren (`auth_source = 'local'`) können sich auch bei nicht erreichbarem LDAP-Server problemlos anmelden.
-- [ ] **JIT-Provisioning:** Bislang unbekannte Domänen-Benutzer werden beim Erst-Login mit allen gemappten Attributen und der passenden Rolle angelegt.
-- [ ] **Interaktive GUI-Diagnose:** Verbindungs-Test, Bind-Test und Attribut-Vorschau funktionieren in der WebGUI via Fetch-API mit klarem visuellem Feedback (Erfolg/Fehlercode).
-- [ ] **Revisionssicherheit & Datenschutz:**
+- [x] **Strikte Typisierung & Architektur:** Jede neue PHP-Datei deklariert `declare(strict_types=1);`. Keine Superglobals außerhalb von `Request.php` / Controllern.
+- [x] **Sichere Authentifizierung:** Erfolgreiche Anmeldung via LDAP/LDAPS mit automatischer Session-Erstellung und Rollen-Zuweisung.
+- [x] **Dual-Stack & Notfall-Schutz:** Lokale Notfall-Administratoren (`auth_source = 'local'`) können sich auch bei nicht erreichbarem LDAP-Server problemlos anmelden.
+- [x] **JIT-Provisioning:** Bislang unbekannte Domänen-Benutzer werden beim Erst-Login mit allen gemappten Attributen und der passenden Rolle angelegt.
+- [x] **Interaktive GUI-Diagnose:** Verbindungs-Test, Bind-Test und Attribut-Vorschau funktionieren in der WebGUI via Fetch-API mit klarem visuellem Feedback (Erfolg/Fehlercode).
+- [x] **Revisionssicherheit & Datenschutz:**
   * Bind-Kennwörter werden verschlüsselt gespeichert und weder im Klartext noch in Audit-Logs ausgegeben.
   * Entfallene LDAP-Benutzer werden revisionssicher deaktiviert (`is_active = 0`), niemals physisch gelöscht.
   * Jede Konfigurationsänderung und jeder Sync erzeugt lückenlose `audit_logs`-Einträge.
-- [ ] **CLI-Worker:** `cli/ldap_sync.php` ist durch `flock()` gegen parallele Läufe geschützt und führt den Abgleich idempotent aus.
+- [x] **CLI-Worker:** `cli/ldap_sync.php` ist durch `flock()` gegen parallele Läufe geschützt und führt den Abgleich idempotent aus.

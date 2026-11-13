@@ -292,12 +292,12 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, CSRF-Schutz, Escaping 
 
 ## 7. Abnahmekriterien & Testfälle
 
-- [ ] **Strikte Typisierung:** Alle neuen Klassen und Methoden nutzen `declare(strict_types=1);` und typisierte DTOs (`SendTicketEmailDto`).
-- [ ] **Absender-Zuweisung:** Ausgehende E-Mails nutzen ausschließlich das Postfach des Service-Centers des aktuellen Tickets (`mail_center_profiles` / `mail_accounts`).
-- [ ] **Empfänger-Flexibilität:** E-Mails können sowohl an den hinterlegten Melder als auch an beliebige dritte E-Mail-Adressen (Lieferanten, Partner) versendet werden.
-- [ ] **RFC-konformes Threading:** Jede gesendete E-Mail besitzt eine eindeutige Message-ID und enthält das Ticket-Tag `[INC-...]` bzw. `[SRQ-...]` im Betreff.
-- [ ] **Inbound-Matching & Verlauf:** Antworten auf gesendete E-Mails werden über `In-Reply-To`, `References` oder das Betreff-Tag automatisch dem richtigen Ticket zugeordnet und als Kommentar erfasst.
-- [ ] **Dateianhänge:** Sowohl beim Versand als auch beim Ingest von Antworten werden Dateianhänge über `AttachmentService` sicher außerhalb des Webroots gespeichert.
-- [ ] **SLA-Pausierung & Resume:** Bei Versand an Melder/Lieferant kann der Status auf `pending_customer` bzw. `pending_vendor` gesetzt werden; eingehende Antworten reaktivieren den Status auf `in_progress`.
-- [ ] **Revisionssicherheit:** Jeder Versand und jeder Ingest erzeugt atomar einen entsprechenden Eintrag im `audit_logs`.
-- [ ] **Unit- und Integrationstests:** Testen von `TicketEmailService`, `TicketEmailRepository`, Thread-Matching und Status-Übergängen unter `tests/`.
+- [x] **Strikte Typisierung:** Alle neuen Klassen und Methoden nutzen `declare(strict_types=1);` und typisierte DTOs (`SendTicketEmailDto`).
+- [x] **Absender-Zuweisung:** Ausgehende E-Mails nutzen ausschließlich das Postfach des Service-Centers des aktuellen Tickets (`mail_center_profiles` / `mail_accounts`).
+- [x] **Empfänger-Flexibilität:** E-Mails können sowohl an den hinterlegten Melder als auch an beliebige dritte E-Mail-Adressen (Lieferanten, Partner) versendet werden.
+- [x] **RFC-konformes Threading:** Jede gesendete E-Mail besitzt eine eindeutige Message-ID und enthält das Ticket-Tag `[INC-...]` bzw. `[SRQ-...]` im Betreff.
+- [x] **Inbound-Matching & Verlauf:** Antworten auf gesendete E-Mails werden über `In-Reply-To`, `References` oder das Betreff-Tag automatisch dem richtigen Ticket zugeordnet und als Kommentar erfasst.
+- [x] **Dateianhänge:** Sowohl beim Versand als auch beim Ingest von Antworten werden Dateianhänge über `AttachmentService` sicher außerhalb des Webroots gespeichert.
+- [x] **SLA-Pausierung & Resume:** Bei Versand an Melder/Lieferant kann der Status auf `pending_customer` bzw. `pending_vendor` gesetzt werden; eingehende Antworten reaktivieren den Status auf `in_progress`.
+- [x] **Revisionssicherheit:** Jeder Versand und jeder Ingest erzeugt atomar einen entsprechenden Eintrag im `audit_logs`.
+- [x] **Unit- und Integrationstests:** Testen von `TicketEmailService`, `TicketEmailRepository`, Thread-Matching und Status-Übergängen unter `tests/`.

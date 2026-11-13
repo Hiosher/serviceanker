@@ -101,17 +101,20 @@ Das Layout gliedert sich in zwei Hauptbereiche:
 +---------------------------------------------------------------------------------+
 ```
 
-### 4.1 Topbar (Kopfzeile) & Benutzer-Menü
-* **Linksbündige Standortanzeige (`.topbar-location`):**
+### 4.1 Topbar (Kopfzeile), Schnellzugriffe & Benutzer-Menü
+* **Linksbündige Standortanzeige & Pin-Aktion (`.topbar-location`):**
   * Zeigt dem Anwender immer unmissverständlich, in welchem Bereich er sich aktuell befindet (z. B. „Startseite“, „Support“, „Tickets > Störung melden“).
+  * Über das Pin-Icon (`svg_icon('pin')`) neben dem Seitentitel sowie die anschließende Schnellzugriffsleiste (`UserQuickLinkController`, `F-040`) können bis zu 8 häufig genutzte Ansichten angeheftet und über den `+`-Dialog verwaltet werden.
   * Klare, schnörkellose Typografie ohne redundante Untertitel.
+* **Zentrierte Globale Schnellsuche (`Strg + K` / Spotlight, `GlobalSearchController`):**
+  * Öffnet per Klick oder Tastenkürzel `Strg + K` (`Cmd + K`) das modulübergreifende Suchfenster (`public/assets/js/modules/topbar_ergonomics.js`).
 * **Rechtsbündige Schnellaktionen (Icon-basiert):**
   * **Hilfe-Icon (`?`):** SVG-Icon (`svg_icon('help-circle')`) führt direkt zur Wissensdatenbank oder öffnet ein Kontext-Hilfe-Panel.
   * **Benutzer-Avatar & Kompaktes Dropdown:** Ein klickbarer Avatar-Button mit SVG-Icon (`svg_icon('user')`), der ein kompaktes Flyout-Dropdown öffnet.
   * **Inhalt des Benutzer-Dropdowns:**
     * Name und Rolle des angemeldeten Benutzers (z. B. „Max Mustermann (Melder)“).
     * Trennlinie.
-    * Link: „Mein Profil & Kennwort“.
+    * Links zu „Mein Profil & Kennwort“, „Zwei-Faktor-Schutz (MFA)“, „Benachrichtigungen“ und „Stellvertreter“.
     * Trennlinie.
     * Abmelde-Formular („Abmelden“).
   * Dadurch bleibt die Kopfzeile extrem ruhig und aufgeräumt.
@@ -256,13 +259,14 @@ Um das Auswählen bei umfangreichen Datenbeständen (z. B. Inventar/Geräte, Ben
   ```
 
 ### 5.5 Status-Badges (`.badge`)
-* Badges sind abgerundete Pills mit festen Klassen:
-  * `.badge-status-new` / `.badge-primary`: Status Neu, Primärhinweis (Blau)
+* Badges sind abgerundete Pills mit festen semantischen Modifikatorklassen (nackte `class="badge"` sowie Bootstrap-Klassen wie `.badge-secondary` sind untersagt):
+  * `.badge-status-new` / `.badge-primary` / `.badge-info`: Status Neu, Primär- bzw. Informationshinweis (Blau)
   * `.badge-status-progress`: In Bearbeitung (Blau)
   * `.badge-warning`: Wartend, Frist pausiert, Vorwarnung (Gelb/Bernstein)
   * `.badge-danger`: Kritisch, Eskaliert, Frist überschritten (Rot)
   * `.badge-success`: Aktiv, Gelöst, Geschlossen, Im Zeitplan (Grün)
-  * `.badge-neutral` / `.badge-secondary`: Deaktiviert, Archiviert, Sekundärzähler (Grau)
+  * `.badge-neutral`: Deaktiviert, Archiviert, Sekundärzähler (Grau)
+  * `.badge-revisor`: Prüf- und Revisionskennzeichnung
   * `.badge-priority-p1` bis `.badge-priority-p4`: Semantische Prioritäts-Badges für P1 (Kritisch) bis P4 (Niedrig)
 
 ### 5.6 Benachrichtigungen, Alerts & Systemstatus-Banner (`.alert`, `.broadcast-banner`)
@@ -418,6 +422,7 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
 2. **Konsequenter XSS-Schutz durch `e(...)`:**
    * Jede dynamische Variable **muss** mit `<?= e($wert) ?>` maskiert werden.
    * `echo $wert;` ohne Maskierung ist im gesamten Projekt verboten.
-3. **Trennung von HTML und JavaScript:**
-   * Keine Inline-Script-Blöcke in Formularen (`onclick="..."` mit komplexer Logik ist verboten).
-   * Interaktivität wird über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
+3. **Strikte Trennung von HTML, CSS und JavaScript (Automatisierte Verifikation):**
+   * In PHP-Views unter `views/` gelten **Null `<script>`-Tags**, **Null `<style>`-Tags**, **Null `style="..."`-Attribute** und **Null Inline-Event-Handler** (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.).
+   * Interaktivität wird ausschließlich über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`, `data-copy-text`, `data-copy-target`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
+   * Die Einhaltung sämtlicher GUI- und View-Richtlinien über alle PHP-Views, CSS- und JS-Dateien wird durch **Prüfung 11** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest::testAllViewsComplyWithGuiGuidelines()` automatisiert durchgesetzt.

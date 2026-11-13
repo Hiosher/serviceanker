@@ -58,7 +58,7 @@ Als Vorgesetzter oder Kostenstellenverantwortlicher werden dir Anträge vorgeleg
 ### 2.3 Ablehnung mit Begründungspflicht
 * Sollte der Antrag unberechtigt sein oder das Budget überschreiten, klicke auf **„Ablehnen (Reject)“**.
 * **Begründungspflicht:** Das System verlangt zwingend die Eingabe eines Ablehnungsgrundes.
-* Der Melder erhält automatisch eine Benachrichtigung mit Ihrer Begründung, und das Ticket wird geschlossen oder storniert.
+* Der Melder erhält automatisch eine Benachrichtigung mit deiner Begründung, und das Ticket wird geschlossen oder storniert.
 
 ---
 
@@ -75,10 +75,10 @@ Vor der Freigabe eines Normal-Changes prüfen Mitglieder folgende Kernfragen:
 * **Testnachweis:** Wurde die Änderung in einer Test- oder Staging-Umgebung erfolgreich verifiziert?
 
 ### 3.2 Voting & Entscheidungsprozess
-1. Öffne den Bereich **Changes** (`/changes`).
-2. Wähle den Filter **„Wartet auf CAB-Freigabe“** und öffne den betreffenden Change Request (`/changes/{id}`).
-3. Im Genehmigungsbereich hinterlässt du dein Votum (*Freigabe* oder *Ablehnung*) sowie optionale Auflagen oder Bedingungen.
-4. Nach Erreichen des geforderten CAB-Quorums wechselt der Change automatisch in den Status *Genehmigt / Bereit zur Implementierung*.
+1. Öffne den Bereich **Changes** (`/changes`, `ChangeController`).
+2. Wähle den Filter **„Wartet auf CAB-Freigabe“** und öffne den betreffenden Change Request (`/tickets/{id}`).
+3. Im Genehmigungsbereich hinterlässt du dein Votum (*Freigabe* oder *Ablehnung*) sowie optionale Auflagen oder Bedingungen (`POST /tickets/{id}/approvals/decide` bzw. Phasenfortschritt via `POST /tickets/{id}/change-phase`).
+4. Nach Erreichen des geforderten CAB-Quorums wechselt der Change automatisch in den Status *Eingeplant (`scheduled`)* bzw. *Bereit zur Implementierung*.
 
 ### 3.3 Kollisionsprüfung im Change-Kalender
 * Wechsle in den **Change-Kalender** (`/changes/calendar`), um zeitliche Überschneidungen mit anderen Infrastrukturarbeiten zu erkennen.
@@ -88,14 +88,14 @@ Vor der Freigabe eines Normal-Changes prüfen Mitglieder folgende Kernfragen:
 
 ## 4. Rezertifizierung von Berechtigungen (IRM Kampagnen)
 
-Führungskräfte und IT-Auditoren sind verpflichtet, in periodischen Abständen die Systemberechtigungen der ihnen unterstellten Mitarbeiter zu überprüfen (`/irm/certifications`).
+Führungskräfte und IT-Auditoren sind verpflichtet, in periodischen Abständen die Systemberechtigungen der ihnen unterstellten Mitarbeiter zu überprüfen (`/irm/certification`, `CertificationController`).
 
 ### 4.1 Hintergrund: Periodische Audit-Prüfung & Soll-Ist-Abgleich
 * **Sicherheit & Compliance:** Verhindert schleichenden Rechte-Wildwuchs und unberechtigte Konten ausgeschiedener Mitarbeiter (Orphan Accounts).
-* **Soll-Ist-Abgleich:** Das System vergleicht die im Berechtigungskonzept hinterlegten Soll-Rechte mit tatsächlichen Snapshots aus den Zielsystemen (z. B. Active Directory oder SAP).
+* **Soll-Ist-Abgleich:** Das System vergleicht die im Berechtigungskonzept hinterlegten Soll-Rechte mit tatsächlichen Snapshots aus den Zielsystemen (`/irm/actual-entitlements`, `TargetSystemImportController`, z. B. Active Directory oder SAP).
 
 ### 4.2 Strukturierte Kampagnenansicht
-1. Öffne **IRM → Rezertifizierung** (`/irm/certifications`) und wähle deine aktive Kampagne.
+1. Öffne **IRM → Rezertifizierung** (`/irm/certification`) und wähle deine aktive Kampagne (`/irm/certification/{id}`).
 2. Die Berechtigungen sind übersichtlich gegliedert:
    * **Sonder- & Adminberechtigungen:** Privilegierte Zugriffe mit erhöhter Prüfpflicht.
    * **Standardrechte:** Rollenbasierte Grundberechtigungen.

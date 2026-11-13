@@ -134,20 +134,20 @@ Um Doppelarbeit zu vermeiden, führt ServiceAnker bei bestimmten Benutzerinterak
 
 ### 3.5 Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)
 
-Die Berechtigungsprüfung im Ticketbetrieb basiert auf feingranularen Rechten:
+Die Berechtigungsprüfung im Ticketbetrieb basiert auf feingranularen Rechten (eine vollständige Gesamtreferenz aller **133 Systemberechtigungen** über sämtliche 22 Module hinweg findest du in [`docs/PERMISSIONS.md`](../PERMISSIONS.md)):
 
 | Fachfunktion / Berechtigung | Permission-Key | Melder (`requester`) | Freigeber (`approver`) | Agent (`agent`) | Teamleiter (`teamlead`) | Revisor (`revisor`) | Administrator (`admin`) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Eigene Tickets einsehen** | `ticket.view.own` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Alle Tickets des Centers / Systems einsehen** | `ticket.view.all` | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ |
+| **Alle Tickets des Centers / Systems einsehen** | `ticket.view.all` | ❌ | ✅ *(lesend)* | ✅ | ✅ | ✅ *(Read-Only)* | ✅ |
 | **Störung / Anfrage erfassen** | `ticket.create` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Status ändern (gemäß Status-Matrix)** | `ticket.status.change` | ❌ *(nur Reopen/Close)* | ❌ | ✅ | ✅ | ❌ | ✅ |
-| **Öffentlichen Kommentar verfassen** | `ticket.comment.public` | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
-| **Interne Notiz verfassen** | `ticket.comment.internal` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket operativ bearbeiten & Status ändern** | `ticket.work` | ⚠️ *(nur eigene Rückmeldung / Bestätigung / Reopen)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Öffentlichen Kommentar verfassen** | *(Ersteller oder `ticket.work`)* | ✅ *(eigene)* | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Interne Notizen lesen & verfassen** | `ticket.internal_note` | ❌ | ❌ | ✅ | ✅ | ✅ *(nur lesen)* | ✅ |
 | **E-Mails direkt aus Ticket senden** | `ticket.email.send` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Ticket sich selbst zuweisen („Mir zuweisen“)** | `ticket.work` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Ticket an beliebige Bearbeiter zuweisen** | `ticket.assign` | ❌ | ❌ | ❌ *(nur Selbstzuweisung)* | ✅ | ❌ | ✅ |
-| **Ticket in anderes Service-Center verschieben** | `ticket.transfer` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket in anderes Service-Center verschieben** | `ticket.transfer_center` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Priorität / SLA manuell übersteuern** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | **Major Incident ausrufen / verwalten** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(Beitrag)* | ✅ | ❌ | ✅ |
 | **Textbausteine & 1-Klick-Makros anwenden** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |

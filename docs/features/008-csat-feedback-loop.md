@@ -161,10 +161,10 @@ Die Konfiguration erfolgt integriert an den bestehenden Fachobjekten ohne Medien
 
 ## 6. Abnahmekriterien
 
-- [ ] **Standard-Deaktivierung:** Nach Einspielen der Migration ist CSAT global (`csat.enabled = '0'`), an allen Service-Centern (`is_csat_enabled = 0`) und an allen Leistungen (`is_csat_enabled = 0`) inaktiv.
-- [ ] **Kaskaden-Absicherung:** Beim Schließen eines Tickets wird nur dann ein Feedback-Datensatz und eine E-Mail generiert, wenn sowohl die globale Option, das zuständige Service-Center als auch die konkrete Leistung aktiviert sind.
-- [ ] **Unabhängige Steuerung:** Die Deaktivierung eines einzelnen Service-Centers oder einer einzelnen Leistung unterbindet Feedback zielgenau nur für diesen Kontext.
-- [ ] **Globaler Not-Aus:** Wird der globale Hauptschalter deaktiviert, werden systemweit keinerlei Feedback-Einladungen versendet.
-- [ ] **Token-Sicherheit:** Jedes Token kann nur genau einmal eingelöst werden und verfällt nach Ablauf der Frist (z. B. 7 Tage).
-- [ ] **Mandantentrennung & RBAC:** Service-Center-Teamleads sehen nur CSAT-Auswertungen ihres eigenen Bereichs.
-- [ ] **Reporting-Integration:** Bewertungen fließen nach Leistung und Service-Center aufgeschlüsselt in das Enterprise Reporting ein.
+- [x] **Standard-Deaktivierung:** Nach Einspielen der Migration ist CSAT global (`csat.enabled = '0'`), an allen Service-Centern (`is_csat_enabled = 0`) und an allen Leistungen (`is_csat_enabled = 0`) inaktiv.
+- [x] **Kaskaden-Absicherung:** Beim Schließen eines Tickets wird nur dann ein Feedback-Datensatz und eine E-Mail generiert, wenn sowohl die globale Option, das zuständige Service-Center als auch die konkrete Leistung aktiviert sind.
+- [x] **Unabhängige Steuerung:** Die Deaktivierung eines einzelnen Service-Centers oder einer einzelnen Leistung unterbindet Feedback zielgenau nur für diesen Kontext.
+- [x] **Globaler Not-Aus:** Wird der globale Hauptschalter deaktiviert, werden systemweit keinerlei Feedback-Einladungen versendet.
+- [x] **Token-Sicherheit:** Jedes Token kann nur genau einmal eingelöst werden und verfällt nach Ablauf der Frist (z. B. 7 Tage).
+- [x] **Mandantentrennung & RBAC:** Service-Center-Teamleads sehen nur CSAT-Auswertungen ihres eigenen Bereichs.
+- [x] **Reporting-Integration:** Bewertungen fließen nach Leistung und Service-Center aufgeschlüsselt in das Enterprise Reporting ein.

@@ -10,7 +10,7 @@
 
 1. [Enterprise Change Management (ECM)](#1-enterprise-change-management-ecm)
    - 1.1 [Änderungsantrag erstellen (RFC)](#11-änderungsantrag-erstellen-rfc)
-   - 1.2 [Der 7-Phasen-Lebenszyklus eines Changes](#12-der-7-phasen-lebenszyklus-eines-changes)
+   - 1.2 [Der 8-Phasen-Lebenszyklus eines Changes](#12-der-8-phasen-lebenszyklus-eines-changes)
    - 1.3 [Change-Kalender & Kollisionsprüfung](#13-change-kalender--kollisionsprüfung)
    - 1.4 [Post-Implementation Review (PIR) abschließen](#14-post-implementation-review-pir-abschließen)
 2. [Problem Management & Ursachenanalyse (RCA / KEDB)](#2-problem-management--ursachenanalyse-rca--kedb)
@@ -50,22 +50,23 @@
 Das Enterprise Change Management (`ChangeController`, `/changes`) steuert die kontrollierte und risikominimierte Durchführung aller Modifikationen an der IT-Infrastruktur.
 
 ### 1.1 Änderungsantrag erstellen (RFC)
-Klicke auf **Changes → Change erstellen** (`/changes/create`):
-* **Change-Typ:** Wähle *Standard* (vorab genehmigt, risikoarm), *Normal* (erfordert detailliertes CAB-Assessment) oder *Emergency* (akuter Notfall-Fix zur Wiederherstellung kritischer Dienste).
+Klicke auf **Changes → Change erstellen** (`/tickets/create-change`, `TicketController` / `ChangeController`):
+* **Change-Typ & Kategorie:** Wähle *Standard* (vorab genehmigt, risikoarm), *Normal* (erfordert detailliertes CAB-Assessment) oder *Emergency* (akuter Notfall-Fix zur Wiederherstellung kritischer Dienste) sowie die Kategorie (`ChangeCategory`: *Release*, *Update*, *Wartung*, *Notfall-Patch*).
 * **Begründung (Business Justification):** Welcher geschäftliche Bedarf erfordert diese Maßnahme?
 * **Risiko & Kritikalität:** Einstufung nach Ausfallwahrscheinlichkeit und Schadenspotenzial.
 * **Geplanter Zeitraum:** Wartungsfenster mit Start- und Endzeitpunkt.
 * **Rollout-Plan & Fallback-Plan:** Schritt-für-Schritt-Ablauf der Implementierung sowie konkreter Plan zur Rückabwicklung bei unvorhergesehenen Fehlern.
 
-### 1.2 Der 7-Phasen-Lebenszyklus eines Changes
-Ein Change durchläuft sieben verbindliche ITIL-Phasen:
-1. **Entwurf (Draft):** Initialer Entwurf und Erfassung aller technischen Details durch den Change Owner.
-2. **Bewertung (Assessment):** Technische und fachliche Machbarkeitsprüfung sowie Auswirkungsanalyse.
-3. **CAB-Genehmigung (CAB Approval):** Prüfung und Votierung durch das Change Advisory Board.
-4. **Planung (Scheduling):** Festlegung des verbindlichen Wartungsfensters im Change-Kalender.
-5. **Umsetzung (Implementation):** Praktische Ausführung der Arbeiten während des genehmigten Zeitfensters.
-6. **Nachbereitung (Review / PIR):** Überprüfung der Zielerreichung und Lessons Learned.
-7. **Geschlossen (Closed):** Erfolgreicher revisionssicherer Abschluss des Vorgangs.
+### 1.2 Der 8-Phasen-Lebenszyklus eines Changes
+Ein Change durchläuft acht definierte Phasen ([`App\Enums\ChangePhase`](../../app/Enums/ChangePhase.php)):
+1. **Eingereicht (`submitted`):** Erfassung, Risikoanalyse und Ausarbeitung aller technischen Details durch den Change-Owner.
+2. **CAB-Prüfung (`cab_review`):** Bewertung und Abstimmung durch das Change Advisory Board (`/changes/{id}/approve`).
+3. **Eingeplant (`scheduled`):** Festlegung des verbindlichen Wartungsfensters im Change-Kalender (`/changes/{id}/schedule`).
+4. **In Umsetzung (`implementing`):** Praktische Ausführung der Arbeiten während des genehmigten Zeitfensters (`/changes/{id}/start-implementation`).
+5. **Nachbetrachtung / PIR (`pir_review`):** Überprüfung der Zielerreichung und Lessons Learned (`/changes/{id}/pir`).
+6. **Abgeschlossen (`completed`):** Erfolgreicher revisionssicherer Abschluss des Vorgangs inkl. Übernahme geplanter CI-Attribute in die CMDB.
+7. **Abgelehnt (`rejected`):** Durch das CAB abgelehnter Änderungsantrag.
+8. **Abgebrochen (`cancelled`):** Vor oder während der Umsetzung abgebrochener bzw. per Rollback zurückgesetzter Change.
 
 ### 1.3 Change-Kalender & Kollisionsprüfung
 Unter `/changes/calendar`:
@@ -126,7 +127,7 @@ Sobald eine permanente Lösung implementiert wurde:
 
 ### 2.6 Known Error Database (KEDB) & Change Request (RFC) erstellen
 * **In KEDB publizieren:** Über die Aktion **„In KEDB publizieren“** wird aus Problembeschreibung, Ursache und Workaround automatisch ein veröffentlichungsreifer Wissensartikel im Service-Center erstellt.
-* **Change Request (RFC) erstellen:** Über **„Change Request erstellen“** wechselt der Bearbeiter in das Change-Formular (`/changes/create?problem_id={id}`). Die Problem-Referenz wird automatisch übergeben und nach dem Speichern bidirektional im Problem hinterlegt.
+* **Change Request (RFC) erstellen:** Über **„Change Request erstellen“** wechselt der Bearbeiter in das Change-Formular (`/tickets/create-change?problem_id={id}`). Die Problem-Referenz wird automatisch übergeben und nach dem Speichern bidirektional im Problem hinterlegt.
 
 ---
 
@@ -161,7 +162,7 @@ Der Live-War-Room ist die zentrale Kollaborations-Zentrale für das Krisenteam w
 * **Status-Fortschritt:** Umschalten des Lebenszyklus von `Aktiv` über `Monitoring` und `Eingedämmt` bis hin zu `Gelöst`.
 
 ### 3.4 Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)
-Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident ab (`/major-incidents/{id}/close`) und dokumentiert:
+Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident ab (`POST /major-incidents/{id}/status`) und dokumentiert:
 * **Ursachenanalyse & Root Cause:** Detaillierte technische Feststellung des Primärauslösers.
 * **Präventivmaßnahmen (Action Items):** Geplante Korrekturen (z. B. Monitoring-Schwellenwerte, Redundanzen, Code-Fixes) inklusive Verknüpfung zu Change Requests (RFC) oder Problem-Tickets.
 * **Automatisierter PIR-Bericht:** Unter `/major-incidents/{id}/pir` steht ein druckoptimierter ITIL-Post-Incident-Review mit exakter Zeitachse, MTTR-Metrik, Respondern und Lessons Learned zur Verfügung.
@@ -224,9 +225,14 @@ Unter **CMDB** (`/cmdb`):
 * **Prüfer-Fokus, Inbox & Progressives Dossier (F-055):** Über den Tab *„Meine offenen Prüfungen“* filtert die Übersicht alle Vorgänge, bei denen für den angemeldeten Benutzer oder seine Rolle eine ausstehende Prüfung ansteht. In der Aktenansicht hebt das *„Fachprüfer-Cockpit (Mein Prüf-Fokus)“* anstehende Aufgaben prioritär ganz oben noch vor der Dossier-Kopfkarte hervor. Alle Antrags- und Fachfragen sind direkt oben gebündelt; abgeschlossene Phasen wandern automatisch in das obere Freigabeprotokoll, während unten nur aktive Arbeitsphasen verbleiben. Gemäß der LIFO-Regel kann stets nur die zuletzt geschlossene Phase wiedereröffnet werden.
 * **KI-gestützte Auswertung von Herstellerunterlagen (`AiTask::PROCUREMENT_DOC_ANALYSIS`):** Hochgeladene **TOMs**, **AVVs**, **Zertifikate (ISO 27001 / BSI C5)** und **Angebote** können sowohl beim Erstantrag als auch in den nachgelagerten Prüfschritten per Knopfdruck ausgewertet werden, um Prüffelder inklusive Quellenbeleg (Zitat & Fundstelle) und Auflagen-Entwurf vorzubefüllen.
 * **Strikte Zuständigkeit, Quorum-Fokus & Delegation:** Prüfentscheidungen und Stimmen sind strikt auf die zugewiesene IRM-Stelle, Rolle, Service-Center oder Person beschränkt. Bei Einzelprüfungen entfällt die Quorum-Stimmbox zugunsten des direkten Entscheidungsformulars. Zugewiesene Prüfer können ihren Prüfschritt bei Bedarf über **„Zuweisen / Delegieren“** an Kollegen oder andere Fachstellen übertragen; Prozessverantwortliche mit `procurement.gate.assign` können alle offenen Prüfschritte zentral neu zuweisen.
-* **Technischer Test & Qualitätssicherung (Service-Center, F-047):** Als Service-Center-Spezialist bist du nach den Fachprüfungen für den **Technischen Test** (`test_technical`) verantwortlich. In der Akte dokumentierst du Infrastruktur-, SSO/MFA- und Stabilitätstests in einer tabellarischen Matrix, fügst Screenshots direkt per `Ctrl+V` oder Drag & Drop hinzu und kannst den Test bei Bedarf über *„🔄 Test delegieren“* an andere Spezialisten weitergeben. Eine Freigabe ist erst möglich, wenn mindestens ein Testfall dokumentiert wurde und alle Fehler behoben sind (Freigabesperre).
+* **Technischer Test & Qualitätssicherung (Service-Center, F-047):** Als Service-Center-Spezialist bist du nach den Fachprüfungen für den **Technischen Test** (`test_technical`) verantwortlich. In der Akte dokumentierst du Infrastruktur-, SSO/MFA- und Stabilitätstests in einer tabellarischen Matrix, fügst Screenshots direkt per `Ctrl+V` oder Drag & Drop hinzu und kannst den Test bei Bedarf über *„Test delegieren“* an andere Spezialisten weitergeben. Eine Freigabe ist erst möglich, wenn mindestens ein Testfall dokumentiert wurde und alle Fehler behoben sind (Freigabesperre).
 * **1-Klick Go-Live Transition & PDF-Dossier:** Nach Abschluss aller Prüf-Gates erzeugt `POST /app-procurement/{id}/transition` atomar das CMDB-CI (`CI#`) mit dem im Antrag gewählten (oder im Transition-Cockpit anpassbaren) CMDB-Gerätetyp (`CiType`), den SAM-Vertrag (`CTR#`), den Lizenzpool und den Rollout-Change (`CHG#`), während `GET /app-procurement/{id}/pdf` das mehrseitige Prüf- und Freigabedossier mit SHA-256-Siegel generiert.
 * **Prozess- & SLA-Reporting (`ProcurementReportingController`, `/app-procurement/reporting`):** Prozessmanager, Teamleads und Revisoren werten unter `/app-procurement/reporting` KPI-Zusammenfassungen, SLA-Einhaltungsquoten, kumulierte Liegezeiten beim Antragsteller sowie Gate-Engpässe aus und exportieren detaillierte CSV-Analysen (`procurement.reporting`, F-053).
+
+### 5.4 Identity & Rights Management (IRM) für Spezialisten & Berechtigungsmanager
+* **Berechtigungskatalog & Stellenmatrix (`EntitlementController` `/irm/entitlements`, `PositionController` `/irm/positions`):** Pflege von Zielsystem-Rollen, Funktionstrennungs-Regeln (SoD) und stellenbasierten Soll-Berechtigungsprofilen (`/irm/positions/{id}`, Synchronisation via `POST /irm/positions/{id}/sync-entitlements`).
+* **Zielsystem-Snapshots & Soll-Ist-Abgleich (`TargetSystemImportController` `/irm/actual-entitlements`, `/irm/actual-entitlements/templates`):** Import realer Berechtigungsexporte (CSV/JSON) aus Zielsystemen (AD, SAP, Entra ID) mit automatischer Erkennung von unberechtigtem Wildwuchs, verwaisten Konten und fehlenden Bereitstellungen (`F-051`).
+* **Rezertifizierung & Provisioning-Queue (`CertificationController` `/irm/certification`, `ProvisioningQueueController` `/irm/queue`):** Durchführung periodischer Überprüfungen sowie Bearbeitung ausstehender Bereitstellungs- und Entzugsaufträge.
 
 ---
 
@@ -240,7 +246,7 @@ Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
 * Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
 ### 6.2 Revisionssicheres Audit-Log durchsuchen & filtern
-Unter **Audit-Log** (`AuditLogController`, `/audit-log`):
+Unter **Änderungsprotokoll / Audit-Log** (`AuditLogController`, `/audit`):
 * Vollständiges, manipulationssicheres Verzeichnis aller Aktionen im System (Append-Only).
 * Filterbar nach Benutzer, Aktion (`status_change`, `assignment`, `approval_granted`), Entität und Zeitraum.
 * **Detail-Vergleich:** Klick auf einen Eintrag zeigt exakt alte Werte (`old_values`) und neue Werte (`new_values`). Passwörter und kryptografische Schlüssel werden automatisch maskiert (`[GEÄNDERT]`).

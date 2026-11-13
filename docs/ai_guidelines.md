@@ -51,7 +51,7 @@ Der Einsatz von KI in ServiceAnker dient der **Entlastung und Unterstützung von
 * **Audit-Trail-Dokumentation:** Übernimmt ein Bearbeiter eine KI-Empfehlung (z. B. automatische Klassifikation oder Zuweisung), wird im Revisions-Log (`audit_logs`) vermerkt, dass die Aktion KI-gestützt initiiert und durch den jeweiligen Benutzer bestätigt wurde.
 
 ### Leitplanke 6: Granulare Abschaltbarkeit & Mandanten-Governance
-* **Feature-Toggles pro Funktion:** Jedes KI-Feature (Suchunterstützung, Antwortentwürfe, Ticket-Zusammenfassung, Triage) muss in den Systemeinstellungen separat aktivier- und deaktivierbar sein.
+* **Feature-Toggles pro Funktion:** Jedes KI-Feature (`AiTask`: Suchunterstützung `smart_search`, Antwortentwürfe `ticket_reply`, Ticket-Zusammenfassung `ticket_summary`, Triage `ticket_triage`, Wissensartikel-Entwurf `kb_draft`, Herstellerunterlagen-Analyse in der Anwendungsbeschaffung `procurement_doc_analysis`) muss in den Systemeinstellungen (`/admin/llm`) separat aktivier- und deaktivierbar sein.
 * **Service-Center-spezifische Richtlinien:** Da in einem ESM-System unterschiedliche Abteilungen arbeiten, können Service-Center (z. B. Personalabteilung / HR mit hochsensiblen Mitarbeiterdaten) KI-Funktionen für ihren Bereich sperren, während andere Center (z. B. IT oder Facility) die Assistenz vollumfänglich nutzen.
 
 ---
@@ -64,6 +64,7 @@ Der Einsatz von KI in ServiceAnker dient der **Entlastung und Unterstützung von
 | **Zusammenfassen einer langen Ticket-Historie** | ✅ **JA** | Reine Leseunterstützung für den Agenten zur schnellen Orientierung. |
 | **Vorschlagen von Kategorie, Typ oder Priorität** | ✅ **JA** | Der Agent sieht den Vorschlag als Empfehlung und muss ihn manuell anklicken. |
 | **Erstellen eines KB-Artikel-Entwurfs aus gelöstem Ticket** | ✅ **JA** | Entwurf wird im Status *Draft* angelegt und bedarf redaktioneller Freigabe. |
+| **Vorbefüllen von Beschaffungs- & Gate-Checklisten aus Herstellerunterlagen (`F-046`)** | ✅ **JA** | Extrahierte Werte werden mit Quellenbeleg (Zitat & Fundstelle) und Konfidenz-Badge nur vorgeschlagen; Speicherung und Gate-Entscheidung liegen beim Menschen. |
 | **Automatischer E-Mail-Versand ohne Klick des Agenten** | ❌ **NEIN** | **Strikter Verstoß gegen Leitplanke 1.** Haftungs- und Reputationsrisiko. |
 | **Automatisches Schließen oder Ablehnen von Tickets** | ❌ **NEIN** | Verletzung von ITIL-Prozessregeln und SLA-Integrität. |
 | **Ungefilterte Übermittlung von PII an externe Public APIs** | ❌ **NEIN** | Verstoß gegen DSGVO und Mandantenschutz. |
@@ -73,20 +74,20 @@ Der Einsatz von KI in ServiceAnker dient der **Entlastung und Unterstützung von
 
 ## 4. Technisches Integrationsmuster (Service-Schicht)
 
-Jede LLM-Interaktion in ServiceAnker folgt dem gleichen idempotenten Ablauf:
+Jede LLM-Interaktion in ServiceAnker folgt dem gleichen idempotenten Ablauf (`TicketAiAssistantService`, `AppProcurementAiAssistantService`):
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Agent as Bearbeiter (WebGUI)
-    participant Ctrl as TicketController / ApiController
+    participant Ctrl as TicketController / TicketAiApiController
     participant Svc as TicketAiAssistantService
-    participant San as DataSanitizer (PII-Schutz)
-    participant LLM as OllamaClient / LlmProvider
-    participant DB as AuditLog / TicketRepository
+    participant San as sanitizeContext (PII-Schutz)
+    participant LLM as OllamaClient / LlmConfigurationService
+    participant DB as AuditLogRepository / TicketRepository
 
     Agent->>Ctrl: Klick auf "Antwort vorschlagen"
-    Ctrl->>Svc: generateDraft(ticketId, intentPreset)
+    Ctrl->>Svc: suggestReply(ticketId, intentPreset, userId)
     Svc->>Svc: Prüfe Feature-Toggle & Service-Center-Policy
     alt KI deaktiviert oder Timeout
         Svc-->>Ctrl: Leeres Template / Fallback (Graceful Degradation)
@@ -100,7 +101,7 @@ sequenceDiagram
         else Erfolgreiche Antwort
             LLM-->>Svc: LLM-Antworttext
             Svc->>Svc: Validierung & XSS-Sanitization
-            Svc-->>Ctrl: Typisiertes AiDraftResponseDto
+            Svc-->>Ctrl: Typisiertes AiReplySuggestionResponseDto
             Ctrl-->>Agent: Editierbarer Entwurf im Editor (mit KI-Badge)
         end
     end

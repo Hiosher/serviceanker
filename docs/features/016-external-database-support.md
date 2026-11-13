@@ -1,6 +1,6 @@
 # [F-016] Externe Unternehmens-Datenbanken (MS-SQL, PostgreSQL, MySQL/MariaDB) & Live-Migrationsassistent
 
-* **Status:** ✅ Abgeschlossen / Implementiert
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Service Design, Information Security Management, Service Desk, Continual Improvement
 * **Verwandte Features:** F-004 (Rollen & Rechte), F-006 (Mail Administration & Monitor), F-009 (Status-Page & Wartungsfenster)
 

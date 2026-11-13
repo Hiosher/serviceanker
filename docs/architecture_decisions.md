@@ -6,9 +6,9 @@ Dieses Dokument definiert die verbindlichen Architektur-, Code- und Sicherheitsr
 
 ## 1. Strikte Typisierung & Verbot von „Magic Arrays“ (DTOs)
 
-* **`strict_types`-Pflicht:** Jede PHP-Datei (mit Ausnahme reiner HTML-View-Templates) **muss** in der ersten Zeile `declare(strict_types=1);` deklarieren.
+* **`strict_types`-Pflicht:** Jede PHP-Datei (einschließlich View-Templates) **muss** in der ersten Zeile `declare(strict_types=1);` deklarieren.
 * **Kapselung von Superglobals:** Auf `$_GET`, `$_POST`, `$_FILES`, `$_SERVER` und `$_SESSION` darf ausschließlich in der HTTP-/Controller-Schicht (bzw. einem Request-Wrapper) zugegriffen werden. Im Service- oder Repository-Layer sind Superglobals strikt verboten.
-* **Typisierte DTOs statt loser Arrays:** Daten werden zwischen Controller und Service-Layer nicht als unstrukturierte Arrays (`array $data`), sondern über typisierte, unveränderliche **Data Transfer Objects (`readonly class`)** übergeben (z. B. `CreateTicketRequestDto`, `ChangeTicketStatusDto`).
+* **Typisierte DTOs statt loser Arrays:** Daten werden zwischen Controller und Service-Layer nicht als unstrukturierte Arrays (`array $data`), sondern über typisierte, unveränderliche **Data Transfer Objects (`readonly class`)** übergeben (z. B. `CreateIncidentDto`, `CreateServiceRequestDto`, `ChangeTicketStatusDto`).
 
 ---
 
@@ -124,8 +124,8 @@ Der `EventDispatcher` entkoppelt Kernprozesse (z. B. `TicketStatusChangedEvent`)
 
 * **Logikfreie Views:** View-Templates dürfen weder SQL-Abfragen absetzen noch Services oder Repositories aufrufen. Sie rendern ausschließlich die vom Controller übergebenen View-Daten.
 * **Konsequentes Output-Escaping (XSS-Schutz):** Jede dynamische Ausgabe in HTML-Templates muss über einen zentralen Escaping-Helper (`e($value)` $\rightarrow$ `htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`) ausgegeben werden.
-* **Kontextsensitives Escaping im JavaScript-Kontext:**
-  `e($value)` schützt ausschließlich im regulären HTML-Body-Kontext. Bei der Ausgabe dynamischer Daten innerhalb von HTML-Event-Attributen (`onclick`, `onsubmit`) oder in `<script>`-Blöcken muss auf `data-*`-Attribute mit nativem `addEventListener` ausgewichen werden, oder es ist `e(addslashes($value))` bzw. `json_encode($val, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)` zu verwenden.
+* **Strikte Trennung von HTML, CSS und JavaScript (Zero Inline Code):**
+  In PHP-View-Templates unter `views/` sind `<script>`-Tags, `<style>`-Tags, Inline-`style="..."`-Attribute sowie Inline-Event-Handler (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.) strikt verboten (automatisiert geprüft durch Check 11 in `bin/verify_docs.php`). Dynamische Werte für JavaScript werden ausschließlich über mit `e($value)` bzw. `e((string) json_encode(...))` maskierte `data-*`-Attribute übergeben und durch ES6-Module unter `public/assets/js/modules/` verarbeitet.
 * **Schutz vor Server-Side Request Forgery (SSRF):**
   Alle Services mit ausgehenden HTTP-Verbindungen (z. B. `WebhookQueueService`, LLM-Clients) müssen Zieladressen validieren. Private und reservierte IP-Bereiche (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.169.254`), Docker-interne Hostnamen sowie unzulässige Protokolle (cURL strikt auf `HTTP` und `HTTPS` beschränkt) werden blockiert.
 * **Schutz vor CSV Formula Injection (CWE-1236):**
@@ -179,9 +179,9 @@ Der vertrauliche Umgang mit Drittsystem-Zugangsdaten, kryptografischen Schlüsse
 
 Die technische Dokumentation ist in ServiceAnker gleichberechtigter Bestandteil des Quellcodes (**Documentation-as-Code**):
 
-* **Verpflichtende Synchronisation:** Bei jeder Modifikation, Hinzufügung oder Löschung von Klassen (Controller, Services, Models, Repositories), Migrationen (`database/migrations/`), CLI-Skripten (`cli/`, `bin/`) oder Konfigurationsoptionen (`.env.example`) **muss** im selben Commit die zentrale Dokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](ADMIN_MANUAL.md) sowie bei Endanwender-/Bearbeiterfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](USER_MANUAL.md) nachgeführt werden.
-* **Automatisierte Integritätsprüfung:** Das Projekt stellt mit [`bin/verify_docs.php`](../bin/verify_docs.php) und dem Unit-Test [`tests/Unit/DocumentationIntegrityTest.php`](../tests/Unit/DocumentationIntegrityTest.php) automatisierte Validierungs-Tools bereit. Commits oder PRs mit undokumentierten Komponenten schlagen automatisch fehl.
-* **Prä-Commit- & CI-Enforcement:** Über Git-Hooks (`.githooks/pre-commit`) und CI-Workflows (`.github/workflows/documentation-check.yml`) wird die Einhaltung dieser Regel technisch garantiert.
+* **Verpflichtende Synchronisation:** Bei jeder Modifikation, Hinzufügung oder Löschung von Klassen (Controller, Services, Models, Repositories), Migrationen (`database/migrations/`), CLI-Skripten (`cli/`, `bin/`), Konfigurationsoptionen (`.env.example`) oder Berechtigungen **muss** im selben Commit die zentrale Dokumentation in [`docs/TECHNICAL_DOCUMENTATION.md`](TECHNICAL_DOCUMENTATION.md), bei administrativen Funktionen das Administrator-Handbuch in [`docs/ADMIN_MANUAL.md`](ADMIN_MANUAL.md), bei Endanwender-/Bearbeiterfunktionen das Benutzer-Handbuch in [`docs/USER_MANUAL.md`](USER_MANUAL.md) und den Rollen-Handbüchern (`docs/user_manual/`) sowie bei RBAC-Berechtigungen [`docs/PERMISSIONS.md`](PERMISSIONS.md) nachgeführt werden.
+* **Automatisierte Integritätsprüfung (11 Prüfungen):** Das Projekt stellt mit [`bin/verify_docs.php`](../bin/verify_docs.php) und dem Unit-Test [`tests/Unit/DocumentationIntegrityTest.php`](../tests/Unit/DocumentationIntegrityTest.php) automatisierte Validierungs-Tools für alle 11 Dokumentations-, RBAC- und GUI-Checks bereit. Commits oder PRs mit undokumentierten Komponenten oder Verstößen gegen [`docs/gui_guidelines.md`](gui_guidelines.md) schlagen automatisch fehl.
+* **Prä-Commit- & CI-Enforcement:** Über Git-Hooks (`.githooks/pre-commit`, installiert via `bin/install-hooks.sh`) und CI-Workflows (`.github/workflows/documentation-check.yml`) wird die Einhaltung dieser Regel technisch garantiert.
 
 ---
 
@@ -190,7 +190,7 @@ Die technische Dokumentation ist in ServiceAnker gleichberechtigter Bestandteil 
 Um ServiceAnker in Organisationen schrittweise einführen zu können (z. B. Start als reines IRM-System ohne Ticketing, oder Start als reines Incident-Ticketing ohne CMDB), unterliegt die Systemarchitektur dem Prinzip der **konditionalen Modularität**:
 
 * **Entkopplung & Domänen-Zuordnung (`SystemModule`-Enum):**
-  Jede funktionale Erweiterung wird einem Modul aus `App\Enums\SystemModule` zugeordnet (z. B. `TICKETING`, `CHANGE_MANAGEMENT`, `CMDB`, `IRM`, `KNOWLEDGE_BASE`, `REPORTING_CSAT`, `STATUS_PAGE`).
+  Jede funktionale Erweiterung wird einem der 15 Module aus [`App\Enums\SystemModule`](../app/Enums/SystemModule.php) zugeordnet (`TICKETING`, `SELF_SERVICE_ORDERS`, `SLA_ESCALATION`, `CHANGE_MANAGEMENT`, `PROBLEM_MANAGEMENT`, `MAJOR_INCIDENTS`, `CANNED_RESPONSES_MACROS`, `CMDB`, `IRM`, `KNOWLEDGE_BASE`, `REPORTING`, `STATUS_PAGE`, `WEBHOOKS`, `SCIM`, `CONTRACT_AND_LICENSE_MANAGEMENT`, `APP_PROCUREMENT`).
   Ausgenommen hiervon ist der unverzichtbare System-Kern (Authentifizierung, Benutzer/Rollen, Service-Center, Audit-Log, Systemeinstellungen).
 * **Verbot harter Quermodul-Kopplungen (Defensive Cross-Linking):**
   Kein Modul darf die dauerhafte Aktivität eines anderen Moduls voraussetzen. Wenn ein Modul Bezüge zu einem Nachbarmodul herstellt (z. B. Auswahl eines CIs in einem Ticket, Generierung eines Tickets aus einem IRM-Antrag oder Verknüpfung von Wissensartikeln), müssen UI-Elemente, Verarbeitungszweige und API-Calls konditional geschützt sein (`ModuleManagementService::isEnabled(...)`).

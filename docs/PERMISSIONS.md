@@ -2,7 +2,7 @@
 
 > **Version:** 1.0 (Enterprise Edition)  
 > **Status:** Produktiv / Verbindliche Referenz (Documentation-as-Code)  
-> **Umfang:** 108 aktive Berechtigungen in 21 Funktionsmodulen, 7 ITIL-Basistypen & Governance-Prozess für Roadmap-Erweiterungen  
+> **Umfang:** 133 aktive Berechtigungen in 22 Funktionsmodulen, 7 ITIL-Basistypen & Governance-Prozess für Roadmap-Erweiterungen  
 > **Verwandte Dokumente:** [`Technische Gesamtdokumentation`](TECHNICAL_DOCUMENTATION.md) | [`Administrator-Handbuch`](ADMIN_MANUAL.md) | [`Benutzer-Handbuch`](USER_MANUAL.md) | [`Sicherheits- & Härtungsleitfaden`](hardening.md)
 
 ---
@@ -14,8 +14,8 @@
    - [1.2 Technische Durchsetzung (Defense-in-Depth)](#12-technische-durchsetzung-defense-in-depth)
    - [1.3 Sicherheitsinvarianten & Governance-Schutzmechanismen](#13-sicherheitsinvarianten--governance-schutzmechanismen)
 2. [Die 7 ITIL-Basistypen (`UserRole`) & Standard-Systemrollen](#2-die-7-itil-basistypen-userrole--standard-systemrollen)
-3. [Übersicht der 21 Berechtigungs-Module](#3-übersicht-der-21-berechtigungs-module)
-4. [Detaillierte Referenz aller 108 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-108-berechtigungen-nach-modulen)
+3. [Übersicht der 22 Berechtigungs-Module](#3-übersicht-der-22-berechtigungs-module)
+4. [Detaillierte Referenz aller 133 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-133-berechtigungen-nach-modulen)
    - [4.1 Modul `ticket` – Tickets (Störungen, Anfragen & Bearbeitung)](#41-modul-ticket--tickets-störungen-anfragen--bearbeitung)
    - [4.2 Modul `approval` – Genehmigungswesen (Service Requests & CAB)](#42-modul-approval--genehmigungswesen-service-requests--cab)
    - [4.3 Modul `sla` – Fristen, Service-Level & Prioritätsübersteuerung](#43-modul-sla--fristen-service-level--prioritätsübersteuerung)
@@ -37,6 +37,7 @@
    - [4.19 Modul `scim` – SCIM 2.0 Enterprise Identity Provisioning (RFC 7643 / RFC 7644)](#419-modul-scim--scim-20-enterprise-identity-provisioning-rfc-7643--rfc-7644)
    - [4.20 Modul `auth_security` – Single Sign-On (OIDC/OAuth2) & Multi-Faktor-Authentifizierung (MFA)](#420-modul-auth_security--single-sign-on-oidcoauth2--multi-faktor-authentifizierung-mfa)
    - [4.21 Modul `contract_and_license_management` – IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)](#421-modul-contract_and_license_management--it-vertragsmanagement--software-lizenz-compliance-sam)
+   - [4.22 Modul `app_procurement` – Anwendungsbeschaffung & Software-Onboarding](#422-modul-app_procurement--anwendungsbeschaffung--software-onboarding)
 5. [Vollständige Rollen-Berechtigungs-Matrix (Gesamtübersicht)](#5-vollständige-rollen-berechtigungs-matrix-gesamtübersicht)
 6. [Roadmap-Status & Erweiterungsprozess für zukünftige Berechtigungen](#6-roadmap-status--erweiterungsprozess-für-zukünftige-berechtigungen)
 
@@ -108,20 +109,20 @@ Jede Rolle in ServiceAnker basiert auf einem der 7 in [`App\Enums\UserRole`](../
 
 ---
 
-## 3. Übersicht der 21 Berechtigungs-Module
+## 3. Übersicht der 22 Berechtigungs-Module
 
-In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **108 Berechtigungen** in folgende **21 Funktionsmodule** gegliedert:
+In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **133 Berechtigungen** in folgende **22 Funktionsmodule** gegliedert:
 
 | Nr. | Modul-Schlüssel (`module`) | Anzeigename in der Berechtigungs-Matrix | Anzahl Rechte | Gekoppeltes Systemmodul (`SystemModule`) | Kurzbeschreibung des Funktionsbereichs |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| **1** | `ticket` | Tickets (Störungen, Anfragen, Änderungen) | **9** | `ticketing` | Erstellen, Einsehen, Bearbeiten, Zuweisen, Bündeln, Weiterleiten und Beantworten von Tickets. |
+| **1** | `ticket` | Tickets (Störungen, Anfragen, Änderungen) | **10** | `ticketing` | Erstellen, Einsehen, Bearbeiten, Zuweisen, Bündeln, Weiterleiten und Beantworten von Tickets. |
 | **2** | `approval` | Genehmigungen | **1** | `ticketing` | Fachliche und finanzielle Freigabe oder Ablehnung von Service Requests und Changes. |
 | **3** | `sla` | Fristen & Prioritäten | **1** | `sla_escalation` | Manuelle Übersteuerung berechneter Prioritäten und SLA-Ziele mit Pflichtbegründung. |
 | **4** | `change` | Change Management (RfC & CAB) | **5** | `change_management` | Planung, Einreichung, CAB-Steuerung, Implementierung und Notfall-Freigabe von Infrastruktur-Changes. |
 | **5** | `problem` | Problem Management & RCA | **8** | `problem_management` | Ursachenanalyse (Root Cause Analysis), Incident-Bündelung, Workaround-Broadcasts und KEDB-Pflege. |
 | **6** | `major_incidents` | Major Incident Management & War-Room | **6** | `major_incidents` | Hochstufung kritischer Großstörungen, Live-War-Room-Koordination, Stakeholder-Broadcasts und PIR. |
 | **7** | `canned_responses_macros` | Textbausteine & Aktions-Makros | **6** | `canned_responses_macros` | Nutzung und Pflege standardisierter Antwortvorlagen und mehrstufiger 1-Klick-Ticket-Makros. |
-| **8** | `cmdb` | Inventar (CMDB & Discovery) | **3** | `cmdb` | Einsicht und Pflege von Configuration Items, Abhängigkeitsgraphen, QR-Labels und Discovery-Ingest-Keys. |
+| **8** | `cmdb` | Inventar (CMDB & Discovery) | **11** | `cmdb` | Einsicht und Pflege von Configuration Items, Baselines, Drifts, Topologie, externer Föderierung und Discovery-Ingest-Keys. |
 | **9** | `kb` | Wissensdatenbank | **2** | `knowledge_base` | Lesen, Verfassen und Veröffentlichen von Lösungsartikeln und Anleitungen in der Knowledge Base. |
 | **10** | `deflection` | Suche & Lösungsvorschläge | **2** | `knowledge_base` | Nutzung der intelligenten Vorschalt-Suche (Ticket-Deflection) und Auswertung der Deflection-Quote. |
 | **11** | `llm` | KI & Sprachmodelle (LLM) | **2** | *(Core / KI)* | Einsicht und Verwaltung der lokalen/hybriden LLM-Anbindung (Ollama / OpenAI-kompatibel) und KI-Tasks. |
@@ -131,18 +132,18 @@ In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matr
 | **15** | `report` | Kennzahlen & Berichte | **2** | `reporting` | Einsicht in Management-KPIs, SLA-Quoten und Export von Compliance-/Leistungsberichten (CSV/PDF). |
 | **16** | `webhooks` | Webhooks & Event-Automation | **2** | `webhooks` | Outbound-Event-Webhooks (HMAC-SHA256) und Inbound-Monitoring-Tokens (Zabbix, Checkmk, Prometheus). |
 | **17** | `audit` | Änderungsprotokoll & Revision | **6** | *(Core / Governance)* | Revisions-Cockpit, Append-Only Audit-Trail, ungekürzte IP-Einsicht (4-Augen) und Read-Only-Prüfrechte. |
-| **18** | `admin` | System & Benutzer (Administration) | **20** | *(Core / Admin)* | Benutzer, Rollen, Service-Center, Vorlagen, LDAP, Mail-Server, SSL/TLS, DSGVO, Datenbank, Module & Benachrichtigungen. |
+| **18** | `admin` | System & Benutzer (Administration) | **24** | *(Core / Admin)* | Benutzer, Rollen, Service-Center, Kategorien, Vorlagen, LDAP, Mail-Server, SSL/TLS, DSGVO, Datenbank, Module & Benachrichtigungen. |
 | **19** | `scim` | SCIM 2.0 Identity Provisioning | **2** | `scim` | Standardisierte REST-Endpunkte für IdP-Benutzer- und Gruppenbereitstellung (RFC 7643 / RFC 7644). |
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, rollenbasierte MFA-Erzwingung und persönliche TOTP-Zweitfaktor-Verwaltung. |
 | **21** | `contract_and_license_management` | IT-Vertrags- & Lizenzmanagement (SAM) | **9** | `contract_and_license_management` | Wartungsverträge, Fristen-Monitoring, Software-Lizenzpools, Zuweisungen und Entsorgungsnachweise. |
 | **22** | `app_procurement` | Anwendungsbeschaffung & Software-Onboarding | **12** | `app_procurement` | Bedarfsanträge für neue Software/SaaS, WebGUI-Blueprints, Fachbereichs-Gates (ISB, DSB, Architektur), Go-Live-Transition und PDF-Dossier. |
-| **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **124** | | |
+| **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **133** | | |
 
 ---
 
-## 4. Detaillierte Referenz aller 108 Berechtigungen nach Modulen
+## 4. Detaillierte Referenz aller 133 Berechtigungen nach Modulen
 
-Nachfolgend sind sämtliche **111 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
+Nachfolgend sind sämtliche **133 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
 
 ---
 
@@ -152,7 +153,7 @@ Steuert den gesamten operativen Lebenszyklus von **Incidents** (Störungen) und 
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`ticket.create`** | Neue Incidents und Service Requests erstellen | Erlaubt das Öffnen der Meldeformulare und das Einreichen neuer Incidents (`GET/POST /tickets/create-incident`, `POST /tickets/incident`), Service Requests (`GET/POST /tickets/create-request`, `POST /tickets/request`) sowie Changes (`GET/POST /changes/create`). Blendet im Portal und in der Sidebar die Schaltflächen zur Ticketerstellung ein. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`ticket.create`** | Neue Incidents und Service Requests erstellen | Erlaubt das Öffnen der Meldeformulare und das Einreichen neuer Incidents (`GET/POST /tickets/create-incident`, `POST /tickets/incident`), Service Requests (`GET/POST /tickets/create-request`, `POST /tickets/request`) sowie Changes (`GET/POST /tickets/create-change`). Blendet im Portal und in der Sidebar die Schaltflächen zur Ticketerstellung ein. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`ticket.view.own`** | Eigene gemeldete Tickets einsehen | Grundberechtigung für Endanwender im Self-Service-Portal (`/tickets`, `/tickets/{id}`): Erlaubt das Einsehen, Verfolgen, Kommentieren und Beantworten ausschließlich derjenigen Tickets, bei denen der angemeldete Benutzer selbst als Melder (`requester_id`) eingetragen ist. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`ticket.view.all`** | Alle Tickets im System einsehen | Schaltet die Bearbeiter- und Prüfersicht in der Ticketliste (`/tickets`) und auf dem Dashboard (`/`) frei. Benutzer mit diesem Recht sehen nicht nur eigene Meldungen, sondern alle Tickets der ihnen zugewiesenen Service-Center (bzw. in Kombination mit `service_center.view_all` systemweit alle Tickets inkl. vertraulicher Bereiche). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`ticket.work`** | Tickets bearbeiten, Status ändern und interne Notizen verfassen | Zentrale operative Bearbeiter-Berechtigung: Erlaubt das Ändern des Ticketstatus entlang der State-Machine, das Verfassen interner Bearbeiternotizen (`is_internal = 1`), das Abhaken von Subtasks (`POST /tickets/{id}/subtasks/{subtaskId}/toggle`), das Übernehmen von KEDB-Workarounds (`POST /tickets/{id}/apply-workaround`), die Nutzung der KI-Ticket-Assistenten (Zusammenfassung, Triage, KB-Entwurf unter `/api/tickets/{id}/ai/*`) sowie die operative Pflege von CMDB-Einträgen und KB-Artikeln. | `agent`, `teamlead`, `admin` |
@@ -192,8 +193,8 @@ Steuert das ITIL-konforme Change Management (`F-018`, Systemmodul `change_manage
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
 | **`change.view`** | Zugriff auf Change-Übersicht, Change-Kalender und Change-Details | Erlaubt den Lesezugriff auf das Change-Management-Cockpit (`/changes`), den visuellen Change- und Wartungskalender (`/changes/calendar`), die Kollisionsprüfung (`/api/changes/conflicts`) sowie alle Detailinformationen eines Request for Change (RfC) wie Risikoanalyse, Rollback-Plan und CAB-Voten. | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
-| **`change.create`** | Erstellen und Einreichen von Change Requests (RfC) | Erlaubt das Anlegen und Einreichen neuer Standard-, Normal- und Emergency-Changes über `/changes/create` bzw. `POST /changes` sowie das Ausleiten eines RfC direkt aus einem Problem-Ticket. | `agent`, `teamlead`, `admin` |
-| **`change.implement`** | Durchführung, Phasenwechsel und Post-Implementation Review (PIR) von Changes | Berechtigt Change-Implementierer dazu, genehmigte Changes durch die operativen Phasen (`scheduled` $\rightarrow$ `implementing` $\rightarrow$ `pir_review` $\rightarrow$ `closed`) über `POST /tickets/{id}/change-phase` zu führen, das Implementierungsergebnis (`ChangeOutcome`) zu dokumentieren und das Post-Implementation Review (PIR) auszufüllen. | `agent`, `teamlead`, `admin` |
+| **`change.create`** | Erstellen und Einreichen von Change Requests (RfC) | Erlaubt das Anlegen und Einreichen neuer Standard-, Normal- und Emergency-Changes über `/tickets/create-change` bzw. `POST /tickets/change` sowie das Ausleiten eines RfC direkt aus einem Problem-Ticket. | `agent`, `teamlead`, `admin` |
+| **`change.implement`** | Durchführung, Phasenwechsel und Post-Implementation Review (PIR) von Changes | Berechtigt Change-Implementierer dazu, genehmigte Changes durch die operativen Phasen (`scheduled` $\rightarrow$ `implementing` $\rightarrow$ `pir_review` $\rightarrow$ `completed`) über `POST /tickets/{id}/change-phase` zu führen, das Implementierungsergebnis (`ChangeOutcome`) zu dokumentieren und das Post-Implementation Review (PIR) auszufüllen. | `agent`, `teamlead`, `admin` |
 | **`change.manage`** | Verwaltung von Ausbringungstypen, Change-Vorlagen und Notfall-Eskalationen | Prozess-Owner-Berechtigung (Change Manager): Erlaubt die übergeordnete Steuerung aller Changes, die Verwaltung von Ausbringungstypen (`/admin/change-deployment-types`), die Koordination von CAB-Reviews sowie das Übersteuern von Phasen-Blockaden im Eskalationsfall. | `teamlead`, `admin` |
 | **`change.approve_emergency`** | Eil- und Nachtrags-Freigabe für Notfallpatches (Emergency Patches) | Spezielle Eil-Kompetenz für das Emergency CAB (ECAB): Erlaubt die beschleunigte Freigabe oder die verpflichtende **nachträgliche Genehmigung (Post-hoc Approval)** von kritischen Notfall-Changes (`Emergency Change`), die zur Abwehr akuter Sicherheits- oder Produktionsausfälle sofort eingespielt werden mussten. | `teamlead`, `approver`, `admin` |
 
@@ -294,7 +295,7 @@ Steuert die Konfiguration des modularen KI-Kerns (`F-012`, `F-027`, `F-028`) nac
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`llm_config.view`** | LLM-Konfiguration und Test-Status einsehen | Erlaubt den Lesezugriff auf die konfigurierten Sprachmodelle (On-Premise Ollama / OpenAI-kompatible Endpunkte), Timeout-Parameter, Modellzuweisungen je KI-Task (`AiTask`) und den Verbindungsstatus unter `/admin/llm` bzw. `/admin/settings/ai`. | `teamlead`, `revisor`, `admin` |
+| **`llm_config.view`** | LLM-Konfiguration und Test-Status einsehen | Erlaubt den Lesezugriff auf die konfigurierten Sprachmodelle (On-Premise Ollama / OpenAI-kompatible Endpunkte), Timeout-Parameter, Modellzuweisungen je KI-Task (`AiTask`) und den Verbindungsstatus unter `/admin/llm`. | `teamlead`, `revisor`, `admin` |
 | **`llm_config.manage`** | LLM-Konfiguration für Smart Search und Intent Detection verwalten | Erlaubt das Konfigurieren von LLM-Endpunkten, API-Keys (AES-256-GCM verschlüsselt), Temperatur- und Token-Limits, das Anpassen oder Zurücksetzen aufgabenspezifischer System-Prompts (`POST /admin/llm/task`, `POST /admin/llm/task/reset-prompt`) sowie das Ausführen von Live-Modelltests (`/api/admin/llm/test-connection`, `/api/admin/llm/test-task`). | `admin` |
 
 ---
@@ -397,7 +398,7 @@ Umfasst alle administrativen Steuerungs- und Konfigurationsrechte für Plattform
 | **`user.deputies.manage`** | Eigene Stellvertreter für Genehmigungsworkflows und Abwesenheiten verwalten | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Profil unter `GET/POST /profile/deputies` (`F-039`) das Hinterlegen, Aktivieren, Deaktivieren und Löschen von Stellvertretern für Genehmigungsworkflows (Service Requests, Changes) mit optionalem Gültigkeitszeitraum sowie die Einsicht übertragener Vertretungen. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`user.manage`** | Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen neuer Benutzer (`POST /admin/users`), das Bearbeiten von Stammdaten und Rollenzuweisungen (`GET/POST /admin/users/{id}/edit`), das Deaktivieren/Reaktivieren von Konten inkl. Ticket-Übergabe (`POST /admin/users/{id}/toggle-active`) sowie das Auslösen von Kennwort-Reset-Mails (`POST /admin/users/{id}/send-password-reset`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
 | **`role.manage`** | Rollen und Berechtigungs-Matrix verwalten | **Geschützte Admin-Kernberechtigung:** Erlaubt das Anlegen und Löschen benutzerdefinierter Custom-Rollen (`POST /admin/roles`, `POST /admin/roles/{id}/delete`), das Ändern der Berechtigungs-Matrix (`POST /admin/roles/{id}/permissions`) sowie das Genehmigen oder Ablehnen von Vier-Augen-Berechtigungsanträgen (`POST /admin/roles/permission-grants/{id}/approve` bzw. `reject`). *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
-| **`system.settings`** | Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten | **Geschützte Admin-Kernberechtigung:** Zentrale Systemadministrations-Berechtigung. Schaltet die Systemeinstellungen (`/admin/settings*`), die SLA-Profile, Prioritätsmatrix und Feiertagskalender (`/admin/sla*`), die Ticket-Routing-Regeln (`/admin/routing*`), die konfigurierbaren Ticket-Statusübergänge (`F-036`), den Wartungsmodus (`/api/admin/maintenance/*`), das Admin-Handbuch (`/kb/manual/admin`) und den Dokumentations-Explorer (`/admin/documentation`) frei. *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
+| **`system.settings`** | Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten | **Geschützte Admin-Kernberechtigung:** Zentrale Systemadministrations-Berechtigung. Schaltet die Systemeinstellungen (`/admin/settings*`), die SLA-Profile, Prioritätsmatrix und Feiertagskalender (`/admin/sla*`), die Ticket-Routing-Regeln (`/admin/routing*`), die konfigurierbaren Ticket-Statusübergänge (`F-036`), den Wartungsmodus (`/api/admin/maintenance/*`), das Admin-Handbuch (`/kb/manual/admin`) und den Dokumentations-Explorer (`/documentation/admin`) frei. *Kann der Rolle `admin` nicht entzogen werden.* | `admin` *(Fixiert)* |
 | **`system.modules.manage`** | Module und Funktionsbereiche im Vier-Augen-Prinzip verwalten | Erlaubt das Beantragen und Prüfen (Zweitfreigabe im technischen Vier-Augen-Prinzip) von Modul-Aktivierungen und -Deaktivierungen (`F-019`, `/admin/settings/modules/request`, `/admin/settings/modules/review`) sowie den Zugriff auf deaktivierte Module zu Konfigurationszwecken. | `admin` |
 | **`service_center.manage`** | Service-Center anlegen, bearbeiten und Agenten zuweisen | Erlaubt die Verwaltung von Service-Centern (`F-002`, `/admin/service-centers*`): Anlegen und Bearbeiten von Fachbereichen (inkl. Nummerierungs-Präfix und Vertraulichkeits-Flag `is_confidential`), Zuweisen von Agenten (`POST /admin/service-centers/{id}/agents`), Verwalten von Bearbeitergruppen (`/admin/service-centers/groups*`) sowie geordnetes Stilllegen (`decommission`) und Reaktivieren. | `admin` |
 | **`template.manage`** | Ticket- und Service-Katalog-Vorlagen verwalten | Erlaubt das Erstellen, Bearbeiten, Aktivieren/Deaktivieren und Löschen von Incident- und Service-Request-Vorlagen (`/admin/templates*`, `F-001` / `F-015` / `F-029`, inkl. JSON-Formular-Builder, CMDB-Feldtypen, mehrstufigen Genehmigungs-Workflows und optionaler SLA-Deaktivierung) sowie von Change-Ausbringungstypen (`/admin/change-deployment-types*`). | `teamlead`, `admin` |
@@ -410,7 +411,7 @@ Umfasst alle administrativen Steuerungs- und Konfigurationsrechte für Plattform
 | **`mail_monitor.view`** | Mail-Monitor einsehen: Queue-Status und Ingest-Logs analysieren | Erlaubt den Zugriff auf den **Mail-Monitor** (`GET /admin/mail/monitor`, `F-006`) zur Überwachung der ausgehenden Mail-Queue (`mail_queue`) sowie der eingehenden E-Mail-Verarbeitungsprotokolle (`mail_ingest_logs`). | `teamlead`, `revisor`, `admin` |
 | **`mail_queue.manage`** | Mail-Monitor: Ausstehende Queue-Mails erneut senden (Retry) oder abbrechen | Erlaubt operative Eingriffe im Mail-Monitor (`F-006`): Fehlgeschlagene ausgehende E-Mails einzeln oder gesammelt erneut einreihen (`POST /api/admin/mail/queue/{id}/retry`, `POST /api/admin/mail/queue/retry-failed`), wartende Mails abbrechen (`cancel`) oder gefilterte Eingangs-Mails nachträglich in Tickets umwandeln (`POST /api/admin/mail/ingest/{id}/reprocess`). | `admin` |
 | **`service_status.manage`** | Wartungsfenster, Status-Services und Broadcasts verwalten | Erlaubt unter `/admin/services*` (`F-009`) das Anlegen, Bearbeiten und Löschen überwachter IT-Services, das Ändern des aktuellen Gesundheitsstatus (`operational`, `degraded`, `outage`, `maintenance`) sowie das Schalten, Aktualisieren und Beenden systemweiter Incident-Broadcast-Banner und Wartungsankündigungen. | `teamlead`, `admin` |
-| **`csat.manage`** | CSAT-Umfragen, globale Einstellungen und Fragebögen verwalten | Erlaubt die Konfiguration der Kundenzufriedenheits-Umfragen (`F-008`, `/admin/csat/settings`, `/admin/settings/csat`): Aktivierung/Deaktivierung, Token-Gültigkeitsdauer, Cooldown-Tage gegen Umfrage-Müdigkeit und prozentuale Stichprobenquote. | `admin` |
+| **`csat.manage`** | CSAT-Umfragen, globale Einstellungen und Fragebögen verwalten | Erlaubt die Konfiguration der Kundenzufriedenheits-Umfragen (`F-008`, `/admin/csat/settings`): Aktivierung/Deaktivierung, Token-Gültigkeitsdauer, Cooldown-Tage gegen Umfrage-Müdigkeit und prozentuale Stichprobenquote. | `admin` |
 | **`ssl.manage`** | SSL/TLS-Zertifikate und HTTPS-Erzwingung verwalten | Berechtigt zur Verwaltung von X.509-SSL/TLS-Zertifikaten, Private Keys und Certificate Chains sowie zur Konfiguration von HTTPS-Enforcement und HSTS-Headern (`F-014`, `/admin/settings/ssl*`, `/admin/settings/https`). | `admin` |
 | **`admin.database.manage`** | Externe Unternehmens-Datenbanken anbinden, Verbindungstests durchführen & Live-Migration starten | Hochkritische Infrastruktur-Berechtigung (`F-016`): Erlaubt im Datenbank-Assistenten (`/admin/settings?tab=database`, `/api/admin/database/*`) das Testen externer MariaDB/MySQL-Cluster, das Initialisieren des Zielschemas und die Durchführung einer chunk-basierten Live-Datenmigration im Wartungsmodus. | `admin` |
 | **`gdpr.execute`** | DSGVO-Pseudonymisierung für Altdaten ausführen | Berechtigt zur Ausführung der irreversiblen DSGVO-Altdaten-Pseudonymisierung (`/admin/gdpr`, `POST /admin/gdpr/run`), bei der personenbezogene Stammdaten abgelaufener inaktiver Konten unter Wahrung der referenziellen Integrität anonymisiert werden. | `admin` |
@@ -432,9 +433,9 @@ Steuert die Authentifizierungs- und Schutzmechanismen für Single Sign-On und Zw
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`auth_security.manage`** | OIDC Single Sign-On und globale MFA-Richtlinien verwalten sowie MFA für Benutzer zurücksetzen | Erlaubt Administratoren unter `/admin/oidc` und `/admin/settings/security` die Konfiguration von OpenID-Connect-Providern (Discovery URL, Client ID, verschlüsseltes Secret, Scopes, Attribut-Mappings), das Festlegen von rollenspezifischem MFA-Zwang (`enforce_mfa_roles`) sowie das administrative Zurücksetzen von TOTP-Zweitfaktoren für Benutzerkonten (`POST /admin/users/{id}/reset-mfa`). | `admin` |
-| **`auth_security.view`** | Sicherheitskonfigurationen und SSO/MFA-Audit-Logs revisionssicher einsehen | Revisionssicherer Lesezugriff auf OIDC-SSO-Einstellungen, Claim-Mappings, MFA-Rollout-Statistiken und sicherheitsrelevante Audit-Logs unter `GET /admin/oidc` und im Revisions-Cockpit. | `revisor`, `admin` |
-| **`user.self_mfa`** | Eigenes Benutzerkonto mit TOTP-Zwei-Faktor-Authentifizierung verknüpfen und Recovery-Codes generieren | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Benutzerprofil (`GET/POST /profile/mfa`, `POST /profile/mfa/confirm`, `POST /profile/mfa/disable`) das Einrichten, Testen und Deaktivieren der TOTP-Zwei-Faktor-Authentifizierung via Authenticator-App (QR-Code / Secret) sowie das Erzeugen und Drucken von Einmal-Notfallcodes (Recovery Codes). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`auth_security.manage`** | OIDC Single Sign-On und globale MFA-Richtlinien verwalten sowie MFA für Benutzer zurücksetzen | Erlaubt Administratoren unter `/admin/security/sso` (`OidcSecurityController`) die Konfiguration von OpenID-Connect-Providern (Discovery URL, Client ID, verschlüsseltes Secret, Scopes, Attribut-Mappings), das Festlegen von rollenspezifischem MFA-Zwang (`enforce_mfa_roles` über `POST /admin/security/sso`) sowie das administrative Zurücksetzen von TOTP-Zweitfaktoren für Benutzerkonten (`POST /admin/users/{id}/reset-mfa`). | `admin` |
+| **`auth_security.view`** | Sicherheitskonfigurationen und SSO/MFA-Audit-Logs revisionssicher einsehen | Revisionssicherer Lesezugriff auf OIDC-SSO-Einstellungen, Claim-Mappings, MFA-Rollout-Statistiken und sicherheitsrelevante Audit-Logs unter `GET /admin/security/sso` und im Revisions-Cockpit. | `revisor`, `admin` |
+| **`user.self_mfa`** | Eigenes Benutzerkonto mit TOTP-Zwei-Faktor-Authentifizierung verknüpfen und Recovery-Codes generieren | Erlaubt angemeldeten Benutzern aller Rollen im eigenen Benutzerprofil (`GET/POST /profile/mfa`, `POST /profile/mfa/enable`, `POST /profile/mfa/disable`) das Einrichten, Testen und Deaktivieren der TOTP-Zwei-Faktor-Authentifizierung via Authenticator-App (QR-Code / Secret) sowie das Erzeugen und Drucken von Einmal-Notfallcodes (Recovery Codes). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 
 ---
 
@@ -446,7 +447,7 @@ Steuert das IT-Vertragsmanagement und die Software-Lizenz-Compliance (`F-035`, S
 | :--- | :--- | :--- | :--- |
 | **`contract.view`** | Verträge und zugehörige Assets/Lizenzen einsehen | Erlaubt den Lesezugriff auf das Vertragsregister (`GET /contracts`), die Vertragsdetails (`GET /contracts/{id}`), verknüpfte CMDB-Assets (`contract_asset_links`), zugeordnete Software-Lizenzen sowie Kündigungs- und Verlängerungsfristen. | `agent`, `teamlead`, `revisor`, `admin` |
 | **`contract.create`** | Neue Verträge anlegen | Erlaubt das Erfassen neuer Verträge (Wartungs-, Leasing-, SaaS-, Rahmen- oder Supportverträge) über `GET /contracts/create` und `POST /contracts` inkl. Kostenstellen, Kündigungsfristen und automatischer Verlängerung. | `agent`, `teamlead`, `admin` |
-| **`contract.edit`** | Bestehende Verträge bearbeiten und verknüpfen | Erlaubt das Ändern von Vertragsstammdaten (`POST /contracts/{id}`), das Verknüpfen oder Trennen von CMDB-Configuration-Items (`POST /contracts/{id}/link-asset`) sowie das Aktualisieren des Vertragsstatus (`active`, `terminating`, `expired`, `cancelled`). | `agent`, `teamlead`, `admin` |
+| **`contract.edit`** | Bestehende Verträge bearbeiten und verknüpfen | Erlaubt das Ändern von Vertragsstammdaten und das Verknüpfen oder Trennen von CMDB-Configuration-Items (`GET/POST /contracts/{id}/edit`) sowie das Aktualisieren des Vertragsstatus (`active`, `terminating`, `expired`, `cancelled`). | `agent`, `teamlead`, `admin` |
 | **`contract.delete`** | Verträge löschen | Revisionsgeschützte Berechtigung (`POST /contracts/{id}/delete`): Erlaubt das Löschen von Verträgen (sofern keine aktiven Lizenzen blockieren) unter vollständiger Protokollierung im Audit-Log. | `admin` |
 | **`contract.manage`** | Vollständige Vertragsverwaltung | Übergeordnete Fachbereichs- und Prozess-Owner-Berechtigung für das IT-Vertragsmanagement zur uneingeschränkten Verwaltung aller Vertragstypen, Fristen und Benachrichtigungsschwellen. | `teamlead`, `admin` |
 | **`license.view`** | Lizenzpools und Compliance-Dashboard einsehen | Erlaubt die Einsicht in das Lizenz- und Compliance-Dashboard (`GET /licenses`), Lizenzpool-Details (`GET /licenses/{id}`), den Soll-Ist-Abgleich (Über-/Unterlizenzierung) und Zuweisungshistorien. | `agent`, `teamlead`, `revisor`, `admin` |
@@ -462,9 +463,9 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`procurement.create`** | Neue Anträge zur Anwendungsbeschaffung (Software-Onboarding) einreichen und eigene Anträge verfolgen | Erlaubt das Erstellen und Einreichen neuer Software-Beschaffungsanträge (`GET/POST /app-procurement/create`), das Hochladen von Herstellerunterlagen (`POST /app-procurement/{id}/attachments`), die Nutzung der KI-Vorbefüllung beim Erstantrag (`POST /api/app-procurement/ai/analyze-documents`), die Live-Duplikatprüfung (`GET /api/app-procurement/check-duplicate`) sowie das Einsehen und Kommentieren eigener Beschaffungsanträge (`GET /app-procurement`, `GET /app-procurement/{id}`). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
+| **`procurement.create`** | Neue Anträge zur Anwendungsbeschaffung (Software-Onboarding) einreichen und eigene Anträge verfolgen | Erlaubt das Erstellen und Einreichen neuer Software-Beschaffungsanträge (`GET/POST /app-procurement/create`), das Hochladen von Herstellerunterlagen (`POST /app-procurement/{id}/attachments`), die Nutzung der KI-Vorbefüllung beim Erstantrag (`POST /api/app-procurement/ai/prefill-intake`), die Live-Duplikatprüfung (`GET /api/app-procurement/duplicate-check`) sowie das Einsehen und Kommentieren eigener Beschaffungsanträge (`GET /app-procurement`, `GET /app-procurement/{id}`). | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.view.all`** | Alle Anwendungsbeschaffungs-Vorgänge und Prüf-Gates systemweit einsehen | Schaltet die systemweite Übersicht aller laufenden und abgeschlossenen Beschaffungsakten (`GET /app-procurement`, `GET /app-procurement/{id}`) inklusive sämtlicher Prüf-Gates, Checklisten-Antworten und Auflagen frei. | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
-| **`procurement.gate.decide`** | Zugewiesene Fachbereichs-Prüf-Gates (z. B. Architektur, ISB, DSB, Einkauf) bearbeiten und abstimmen | Berechtigt Fachprüfer (IT-Architektur, Informationssicherheitsbeauftragter/ISB, Datenschutzbeauftragter/DSB, Betriebsrat, Einkauf, Management) dazu, zugewiesene Prüf-Gates auszufüllen (`POST /app-procurement/{id}/gates/{gateId}/decide`), die KI-Dokumentenanalyse für Gate-Checklisten (z. B. TOM- oder AVV-Auswertung) auszuführen und das Gate zu genehmigen, mit verbindlichen Auflagen freizugeben, zur Nachbesserung zurückzuweisen oder abzulehnen. | `agent`, `teamlead`, `approver`, `admin` |
+| **`procurement.gate.decide`** | Zugewiesene Fachbereichs-Prüf-Gates (z. B. Architektur, ISB, DSB, Einkauf) bearbeiten und abstimmen | Berechtigt Fachprüfer (IT-Architektur, Informationssicherheitsbeauftragter/ISB, Datenschutzbeauftragter/DSB, Betriebsrat, Einkauf, Management) dazu, zugewiesene Prüf-Gates auszufüllen (`POST /app-procurement/{id}/gates/{gateId}/decide`), die KI-Dokumentenanalyse für Gate-Checklisten (`POST /api/app-procurement/{id}/gates/{gateId}/ai-prefill`, z. B. TOM- oder AVV-Auswertung) auszuführen und das Gate zu genehmigen, mit verbindlichen Auflagen freizugeben, zur Nachbesserung zurückzuweisen oder abzulehnen. | `agent`, `teamlead`, `approver`, `admin` |
 | **`procurement.gate.assign`** | Prüf-Gates in Anwendungsbeschaffungsverfahren beliebigen Benutzern, Rollen, Service-Centern oder IRM-Stellen zuweisen oder delegieren | Erlaubt autorisierten Rollen (`POST /app-procurement/{id}/gates/{gateId}/reassign`), die Zuständigkeit für beliebige aktive Prüf-Gates neu zuzuweisen oder zu delegieren (Zuständige Prüfer dürfen ihr eigenes Gate auch ohne diese übergeordnete Berechtigung delegieren). Jede Übertragung wird revisionssicher im Audit-Log (`procurement.gate.reassigned`) und in den Aktenkommentaren dokumentiert. | `teamlead`, `admin` |
 | **`procurement.manage`** | Anwendungsbeschaffungs-Prozesse operativ steuern, Gates neu zuweisen und Status verwalten | Prozess-Owner-Berechtigung für das Software-Onboarding: Erlaubt die übergeordnete Steuerung aller Beschaffungsakten, das Neuzuweisen von Prüf-Gates im Eskalationsfall sowie die Verwaltung aller Fachbereichs-Gates. | `teamlead`, `admin` |
 | **`procurement.blueprint.manage`** | Beschaffungs-Blueprints, Phasen, Prüf-Gates und Checklisten im WebGUI-Designer verwalten | Administrative Berechtigung für den visuellen Prozess- & Blueprint-Designer (`/admin/app-procurement/blueprints`): Erlaubt das Erstellen, Bearbeiten, Versionieren und Aktivieren/Deaktivieren von Beschaffungs-Blueprints inklusive Phasen, DAG-Gate-Abhängigkeiten, Quorum/Vier-Augen-Prinzip, Aktivierungsbedingungen und individuellen Gate-Checklisten. | `admin` |
@@ -473,13 +474,13 @@ Steuert das Modul für die Neueinführung von Anwendungen und Cloud-/SaaS-Lösun
 | **`procurement.clarification.request`** | Rückfragen und Nachbesserungs-Schleifen an Antragsteller stellen | Erlaubt Prüfern (`POST /app-procurement/{id}/gates/{gateId}/clarify`), strukturierte Rückfragen an den Antragsteller zu stellen, wodurch das Gate in den Status `clarification_requested` wechselt und das Netto-SLA der Beschaffungsakte bis zur Beantwortung automatisch pausiert wird. | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`procurement.transition`** | 1-Klick Go-Live Transition (CMDB-CI, SAM-Vertrag, Lizenzpool & Rollout-Change) ausführen | Berechtigt nach vollständiger Freigabe eines Beschaffungsantrags dazu, über `POST /app-procurement/{id}/transition` atomar das neue CMDB-Configuration-Item (`CI#`), den SAM-Vertrag (`CTR#`), den Software-Lizenzpool sowie den Rollout-Change (`CHG#`) zu erzeugen. | `teamlead`, `asset_manager`, `admin` |
 | **`procurement.pdf.export`** | Vollständiges PDF-Prüf- und Freigabe-Dossier einer Anwendungsbeschaffung generieren und herunterladen | Erlaubt über `GET /app-procurement/{id}/pdf` das Generieren und Herunterladen des mehrseitigen, revisionssicheren PDF-Freigabedossiers inklusive Management Summary, allen Fach-Gate-Checklisten, Auflagenregister und SHA-256-Integritätssiegel. | `requester`, `agent`, `teamlead`, `approver`, `revisor`, `admin` |
-| **`procurement.reporting`** | Beschaffungs- & Prozess-Reporting einsehen, SLA-Kennzahlen analysieren und Exporte durchführen | Erlaubt den Zugriff auf das Beschaffungs- und Prozess-Reporting (`GET /app-procurement/reporting` bzw. `/procurement/reporting`), die Analyse aggregierter Kennzahlen, Durchlaufzeiten und Engpässe sowie den CSV-Export (`GET /app-procurement/reporting/export.csv`, F-053). | `teamlead`, `admin` |
+| **`procurement.reporting`** | Beschaffungs- & Prozess-Reporting einsehen, SLA-Kennzahlen analysieren und Exporte durchführen | Erlaubt den Zugriff auf das Beschaffungs- und Prozess-Reporting (`GET /app-procurement/reporting`), die Analyse aggregierter Kennzahlen, Durchlaufzeiten und Engpässe sowie den CSV-Export (`GET /app-procurement/reporting/export`, F-053). | `teamlead`, `admin` |
 
 ---
 
 ## 5. Vollständige Rollen-Berechtigungs-Matrix (Gesamtübersicht)
 
-Die folgende Matrix zeigt für alle **111 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
+Die folgende Matrix zeigt für alle **133 aktiven Berechtigungen** die ausgelieferte Standard-Zuordnung zu den ITIL-Systemrollen (`DatabaseSeeder` & SQL-Migrationen).
 
 **Legende:**
 * ✅ = Standardmäßig zugewiesen
@@ -502,141 +503,141 @@ Die folgende Matrix zeigt für alle **111 aktiven Berechtigungen** die ausgelief
 | 10 | `canned_response.view` | `canned_responses_macros` | – | ✅ | ✅ | – | 📖 | – | ✅ |
 | 11 | `category.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 12 | `category.view` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 11 | `change.approve_emergency` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
-| 12 | `change.create` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
-| 13 | `change.implement` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
-| 14 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |
-| 15 | `change.view` | `change` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 16 | `cmdb.api_ingest` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
-| 17 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | – | ✅ |
-| 18 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
-| 19 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 20 | `cmdb.external.manage` | `cmdb` | – | – | – | – | – | – | ✅ |
-| 21 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
-| 22 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
-| 23 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
-| 21 | `cmdb.policy_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
-| 22 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 23 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
-| 19 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
-| 20 | `contract.delete` | `contract_and_license_management` | – | – | – | – | – | – | ✅ |
-| 21 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
-| 22 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 23 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 24 | `csat.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 25 | `csat.view` | `audit` | – | – | ✅ | – | 📖 | – | ✅ |
-| 26 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | – | ✅ |
-| 27 | `data.cmdb.import` | `data` | – | – | – | – | – | – | ✅ |
-| 28 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | – | ✅ |
-| 29 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
-| 30 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
-| 31 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
-| 32 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 33 | `deflection.view` | `deflection` | – | – | ✅ | – | 📖 | – | ✅ |
-| 34 | `gdpr.execute` | `admin` | – | – | – | – | – | – | ✅ |
-| 35 | `irm.admin` | `irm` | – | – | – | – | – | – | ✅ |
-| 36 | `irm.audit.view` | `irm` | – | – | – | – | 📖 | – | ✅ |
-| 37 | `irm.catalog.request` | `irm` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 38 | `irm.certification.review` | `irm` | – | – | ✅ | ✅ | 📖 | – | ✅ |
-| 39 | `irm.ci.manage_entitlements` | `irm` | – | – | ✅ | – | – | – | ✅ |
-| 40 | `irm.entitlements.manage` | `irm` | – | – | – | – | – | – | ✅ |
-| 41 | `irm.fulfillment.process` | `irm` | – | ✅ | – | – | – | – | ✅ |
-| 42 | `irm.positions.manage` | `irm` | – | – | – | – | – | – | ✅ |
-| 43 | `irm.reports.export` | `irm` | – | – | – | – | 📖 | – | ✅ |
-| 44 | `irm.requests.approve_supervisor` | `irm` | – | – | ✅ | ✅ | ✅ | – | ✅ |
-| 45 | `irm.target_systems.import` | `irm` | – | – | ✅ | – | – | – | ✅ |
-| 46 | `irm.team.view_rights` | `irm` | – | – | ✅ | – | – | – | ✅ |
-| 47 | `kb.manage` | `kb` | – | ✅ | ✅ | – | – | – | ✅ |
-| 48 | `kb.view` | `kb` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 49 | `ldap.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 50 | `ldap.sync` | `admin` | – | – | – | – | – | – | ✅ |
-| 51 | `ldap.view` | `admin` | – | – | – | – | 📖 | – | ✅ |
-| 52 | `license.assign` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 53 | `license.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
-| 54 | `license.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 55 | `llm_config.manage` | `llm` | – | – | – | – | – | – | ✅ |
-| 56 | `llm_config.view` | `llm` | – | – | ✅ | – | 📖 | – | ✅ |
-| 57 | `macro.manage` | `canned_responses_macros` | – | – | ✅ | – | – | – | ✅ |
-| 58 | `macro.use` | `canned_responses_macros` | – | ✅ | ✅ | – | – | – | ✅ |
-| 59 | `macro.view` | `canned_responses_macros` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 60 | `mail.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 61 | `mail_account.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 62 | `mail_account.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
-| 63 | `mail_monitor.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 64 | `mail_queue.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 65 | `major_incident.broadcast` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
-| 66 | `major_incident.close` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
-| 67 | `major_incident.contribute` | `major_incidents` | – | ✅ | ✅ | – | – | – | ✅ |
-| 68 | `major_incident.declare` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
-| 69 | `major_incident.manage` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
-| 70 | `major_incident.view` | `major_incidents` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 71 | `problem.broadcast` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
-| 72 | `problem.close` | `problem` | – | – | ✅ | – | – | – | ✅ |
-| 73 | `problem.create` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
-| 74 | `problem.delete` | `problem` | – | – | – | – | – | – | ✅ |
-| 75 | `problem.edit` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
-| 76 | `problem.link_incident` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
-| 77 | `problem.manage` | `problem` | – | – | – | – | – | – | ✅ |
-| 78 | `problem.view` | `problem` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 79 | `procurement.blueprint.manage` | `app_procurement` | – | – | – | – | – | – | ✅ |
-| 80 | `procurement.clarification.request` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 81 | `procurement.create` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 82 | `procurement.gate.adhoc` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
-| 83 | `procurement.gate.assign` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
-| 84 | `procurement.gate.decide` | `app_procurement` | – | ✅ | ✅ | ✅ | – | – | ✅ |
-| 84 | `procurement.gate.reopen` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
-| 85 | `procurement.manage` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
-| 86 | `procurement.pdf.export` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 87 | `procurement.transition` | `app_procurement` | – | – | ✅ | – | – | ✅ | ✅ |
-| 88 | `procurement.view.all` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 89 | `procurement.reporting` | `app_procurement` | – | – | ✅ | – | 📖 | – | ✅ |
-| 86 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
-| 80 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
-| 81 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 82 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ |
-| 83 | `scim.view` | `scim` | – | – | – | – | 📖 | – | ✅ |
-| 84 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 85 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 86 | `service_center.view_all` | `audit` | – | – | – | – | 📖 | – | ✅ |
-| 87 | `service_status.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
-| 88 | `service_status.view` | `service_status` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 89 | `sla.override` | `sla` | – | – | ✅ | – | – | – | ✅ |
-| 90 | `ssl.manage` | `admin` | – | – | – | – | – | – | ✅ |
-| 91 | `system.modules.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
-| 92 | `system.settings` | `admin` | – | – | – | – | – | – | 🔒 |
-| 93 | `template.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
-| 94 | `template.use` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 95 | `template.view` | `audit` | – | ✅ | ✅ | – | 📖 | – | ✅ |
-| 96 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 97 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 98 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 99 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 100 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 101 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 102 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
-| 103 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
-| 104 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
-| 105 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 106 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 107 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 108 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
-| 109 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
-| 110 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
-| 111 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
+| 13 | `change.approve_emergency` | `change` | – | – | ✅ | ✅ | – | – | ✅ |
+| 14 | `change.create` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
+| 15 | `change.implement` | `change` | – | ✅ | ✅ | – | – | – | ✅ |
+| 16 | `change.manage` | `change` | – | – | ✅ | – | – | – | ✅ |
+| 17 | `change.view` | `change` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 18 | `cmdb.api_ingest` | `cmdb` | – | – | – | – | – | ✅ | ✅ |
+| 19 | `cmdb.baseline_manage` | `cmdb` | – | – | ✅ | ✅ | – | – | ✅ |
+| 20 | `cmdb.drift_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 21 | `cmdb.drift_view` | `cmdb` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 22 | `cmdb.external.manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 23 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
+| 24 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | – | ✅ |
+| 25 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
+| 26 | `cmdb.policy_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 27 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 28 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
+| 29 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
+| 30 | `contract.delete` | `contract_and_license_management` | – | – | – | – | – | – | ✅ |
+| 31 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | – | ✅ |
+| 32 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
+| 33 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 34 | `csat.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 35 | `csat.view` | `audit` | – | – | ✅ | – | 📖 | – | ✅ |
+| 36 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | – | ✅ |
+| 37 | `data.cmdb.import` | `data` | – | – | – | – | – | – | ✅ |
+| 38 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | – | ✅ |
+| 39 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
+| 40 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
+| 41 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
+| 42 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 43 | `deflection.view` | `deflection` | – | – | ✅ | – | 📖 | – | ✅ |
+| 44 | `gdpr.execute` | `admin` | – | – | – | – | – | – | ✅ |
+| 45 | `irm.admin` | `irm` | – | – | – | – | – | – | ✅ |
+| 46 | `irm.audit.view` | `irm` | – | – | – | – | 📖 | – | ✅ |
+| 47 | `irm.catalog.request` | `irm` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 48 | `irm.certification.review` | `irm` | – | – | ✅ | ✅ | 📖 | – | ✅ |
+| 49 | `irm.ci.manage_entitlements` | `irm` | – | – | ✅ | – | – | – | ✅ |
+| 50 | `irm.entitlements.manage` | `irm` | – | – | – | – | – | – | ✅ |
+| 51 | `irm.fulfillment.process` | `irm` | – | ✅ | – | – | – | – | ✅ |
+| 52 | `irm.positions.manage` | `irm` | – | – | – | – | – | – | ✅ |
+| 53 | `irm.reports.export` | `irm` | – | – | – | – | 📖 | – | ✅ |
+| 54 | `irm.requests.approve_supervisor` | `irm` | – | – | ✅ | ✅ | ✅ | – | ✅ |
+| 55 | `irm.target_systems.import` | `irm` | – | – | ✅ | – | – | – | ✅ |
+| 56 | `irm.team.view_rights` | `irm` | – | – | ✅ | – | – | – | ✅ |
+| 57 | `kb.manage` | `kb` | – | ✅ | ✅ | – | – | – | ✅ |
+| 58 | `kb.view` | `kb` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 59 | `ldap.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 60 | `ldap.sync` | `admin` | – | – | – | – | – | – | ✅ |
+| 61 | `ldap.view` | `admin` | – | – | – | – | 📖 | – | ✅ |
+| 62 | `license.assign` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
+| 63 | `license.manage` | `contract_and_license_management` | – | – | ✅ | – | – | – | ✅ |
+| 64 | `license.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 65 | `llm_config.manage` | `llm` | – | – | – | – | – | – | ✅ |
+| 66 | `llm_config.view` | `llm` | – | – | ✅ | – | 📖 | – | ✅ |
+| 67 | `macro.manage` | `canned_responses_macros` | – | – | ✅ | – | – | – | ✅ |
+| 68 | `macro.use` | `canned_responses_macros` | – | ✅ | ✅ | – | – | – | ✅ |
+| 69 | `macro.view` | `canned_responses_macros` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 70 | `mail.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 71 | `mail_account.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 72 | `mail_account.view` | `audit` | – | – | – | – | 📖 | – | ✅ |
+| 73 | `mail_monitor.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
+| 74 | `mail_queue.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 75 | `major_incident.broadcast` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
+| 76 | `major_incident.close` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
+| 77 | `major_incident.contribute` | `major_incidents` | – | ✅ | ✅ | – | – | – | ✅ |
+| 78 | `major_incident.declare` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
+| 79 | `major_incident.manage` | `major_incidents` | – | – | ✅ | – | – | – | ✅ |
+| 80 | `major_incident.view` | `major_incidents` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 81 | `problem.broadcast` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
+| 82 | `problem.close` | `problem` | – | – | ✅ | – | – | – | ✅ |
+| 83 | `problem.create` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
+| 84 | `problem.delete` | `problem` | – | – | – | – | – | – | ✅ |
+| 85 | `problem.edit` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
+| 86 | `problem.link_incident` | `problem` | – | ✅ | ✅ | – | – | – | ✅ |
+| 87 | `problem.manage` | `problem` | – | – | – | – | – | – | ✅ |
+| 88 | `problem.view` | `problem` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 89 | `procurement.blueprint.manage` | `app_procurement` | – | – | – | – | – | – | ✅ |
+| 90 | `procurement.clarification.request` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 91 | `procurement.create` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 92 | `procurement.gate.adhoc` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 93 | `procurement.gate.assign` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 94 | `procurement.gate.decide` | `app_procurement` | – | ✅ | ✅ | ✅ | – | – | ✅ |
+| 95 | `procurement.gate.reopen` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 96 | `procurement.manage` | `app_procurement` | – | – | ✅ | – | – | – | ✅ |
+| 97 | `procurement.pdf.export` | `app_procurement` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 98 | `procurement.transition` | `app_procurement` | – | – | ✅ | – | – | ✅ | ✅ |
+| 99 | `procurement.view.all` | `app_procurement` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 100 | `procurement.reporting` | `app_procurement` | – | – | ✅ | – | 📖 | – | ✅ |
+| 101 | `report.export` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
+| 102 | `report.view` | `report` | – | – | ✅ | – | 📖 | – | ✅ |
+| 103 | `role.manage` | `admin` | – | – | – | – | – | – | 🔒 |
+| 104 | `scim.manage` | `scim` | – | – | – | – | – | – | ✅ |
+| 105 | `scim.view` | `scim` | – | – | – | – | 📖 | – | ✅ |
+| 106 | `search.global` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 107 | `service_center.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 108 | `service_center.view_all` | `audit` | – | – | – | – | 📖 | – | ✅ |
+| 109 | `service_status.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
+| 110 | `service_status.view` | `service_status` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 111 | `sla.override` | `sla` | – | – | ✅ | – | – | – | ✅ |
+| 112 | `ssl.manage` | `admin` | – | – | – | – | – | – | ✅ |
+| 113 | `system.modules.manage` | `admin` | – | – | – | – | – | – | ✅ 👁️‍🗨️ |
+| 114 | `system.settings` | `admin` | – | – | – | – | – | – | 🔒 |
+| 115 | `template.manage` | `admin` | – | – | ✅ | – | – | – | ✅ |
+| 116 | `template.use` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 117 | `template.view` | `audit` | – | ✅ | ✅ | – | 📖 | – | ✅ |
+| 118 | `ticket.assign` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 119 | `ticket.create` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 120 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 121 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 122 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 123 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 124 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | – | ✅ |
+| 125 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 126 | `user.manage` | `admin` | – | – | – | – | – | – | 🔒 |
+| 127 | `user.notifications.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 128 | `user.quick_links.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 129 | `user.deputies.manage` | `admin` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 130 | `user.self_mfa` | `auth_security` | ✅ | ✅ | ✅ | ✅ | 📖 | – | ✅ |
+| 131 | `user.view` | `admin` | – | – | ✅ | – | 📖 | – | ✅ |
+| 132 | `webhook.manage` | `webhooks` | – | – | – | – | – | – | ✅ |
+| 133 | `webhook.view` | `webhooks` | – | – | ✅ | – | 📖 | – | ✅ |
 
 ---
 
 ## 6. Roadmap-Status & Erweiterungsprozess für zukünftige Berechtigungen
 
 ### 6.1 Status der Produkt-Roadmap
-Sämtliche auf der [`Produkt-Roadmap`](roadmap.md) spezifizierten 36 ITSM-Erweiterungen (**F-001 bis F-036**) sind vollständig implementiert, getestet und als Standardumfang im System integriert.
+Sämtliche auf der [`Produkt-Roadmap`](roadmap.md) spezifizierten 55 ITSM-Erweiterungen (**F-001 bis F-055**) sind vollständig implementiert, getestet und als Standardumfang im System integriert.
 
 Die zuvor als Ausblick geführten Berechtigungen für:
 * **F-007 (OIDC SSO & MFA):** `auth_security.manage`, `auth_security.view`, `user.self_mfa` (Modul `auth_security`)
 * **F-034 (SCIM 2.0 Identity Provisioning):** `scim.manage`, `scim.view` (Modul `scim`)
 * **F-035 (Vertragsmanagement & Lizenz-Compliance / SAM):** `contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose` (Modul `contract_and_license_management`)
 
-sind nun vollwertige Bestandteile der aktiven Berechtigungs-Module (siehe [Abschnitt 4](#4-detaillierte-referenz-aller-107-berechtigungen-nach-modulen)) und der Rollen-Matrix (siehe [Abschnitt 5](#5-vollständige-rollen-berechtigungs-matrix-gesamtübersicht)).
+sind nun vollwertige Bestandteile der aktiven Berechtigungs-Module (siehe [Abschnitt 4](#4-detaillierte-referenz-aller-133-berechtigungen-nach-modulen)) und der Rollen-Matrix (siehe [Abschnitt 5](#5-vollständige-rollen-berechtigungs-matrix-gesamtübersicht)).
 
 ### 6.2 Governance-Prozess für zukünftige Berechtigungen
 Sobald neue funktionale Erweiterungen in ServiceAnker konzipiert werden, gilt folgender **Documentation-as-Code-Prozess**:

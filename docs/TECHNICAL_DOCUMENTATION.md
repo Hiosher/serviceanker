@@ -24,6 +24,11 @@
    - 6.8 [Customer Satisfaction (CSAT)](#68-customer-satisfaction-csat)
    - 6.9 [Statusseite & Wartungsmodus](#69-statusseite--wartungsmodus)
    - 6.10 [Konfigurierbares Import-/Export-Modul](#610-konfigurierbares-import--export-modul)
+   - 6.11 [Problem Management & Ursachenanalyse (RCA)](#611-problem-management--ursachenanalyse-rca-f-031)
+   - 6.12 [Major Incident Management (MIM) & Live-War-Room](#612-major-incident-management-mim--live-war-room-f-033)
+   - 6.13 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#613-textbausteine-canned-responses--1-klick-aktions-makros-f-032)
+   - 6.14 [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)](#614-it-vertragsmanagement--software-lizenz-compliance-sam-f-035)
+   - 6.15 [Anwendungsbeschaffung & Software-Onboarding](#615-anwendungsbeschaffung--software-onboarding-f-046-f-047-f-048-f-049-f-050-f-052-f-053-f-055)
 7. [Schnittstellen & Externe Integrationen](#7-schnittstellen--externe-integrationen)
    - 7.1 [E-Mail-Integration (IMAP, SMTP-Queue, MS Graph API)](#71-e-mail-integration-imap-smtp-queue-ms-graph-api)
    - 7.2 [LDAP / Active Directory Integration](#72-ldap--active-directory-integration)
@@ -31,7 +36,8 @@
    - 7.4 [Webhooks & Monitoring Ingest](#74-webhooks--monitoring-ingest)
 8. [Hintergrund-Worker & Scheduling](#8-hintergrund-worker--scheduling)
 9. [Sicherheits-, Compliance- & Revisions-Architektur](#9-sicherheits--compliance---revisions-architektur)
-10. [Konfigurationsreferenz (.env)](#10-konfigurationsreferenz-env)
+10. [Konfigurationsreferenz (.env) & Service-Katalog](#10-konfigurationsreferenz-env)
+    - 10.1 [Vollständiger Service- & Komponenten-Katalog](#101-vollständiger-service---komponenten-katalog)
 11. [Betrieb, Deployment & Monitoring](#11-betrieb-deployment--monitoring)
 12. [Entwickler-Leitfaden, Test-Suite & Documentation-as-Code](#12-entwickler-leitfaden-test-suite--documentation-as-code)
 
@@ -112,7 +118,7 @@ graph TD
 
 ### Frontend
 * **Standard:** Semantisches HTML5, native CSS Custom Properties (`--bg-surface`, `--primary`, etc.).
-* **JavaScript:** Modulares Vanilla JS (ES6+ Module unter `public/assets/js/modules/`, u. a. `tickets.js` für Ticketing-, Vorlagen-, Change-Konflikt-, E-Mail-Antwort-, Textbaustein-/Slash-Command-, Screenshot-Paste- und KI-Assistenz-Interaktionen, `major_incidents.js` für das Live-Polling im Krisenraum, `cmdb_assets.js` für dynamische Gerätetyp-Attributformulare, interaktive CMDB-Topologie-Graphen, SAM-Lizenzzuweisungen und Import-/Export-Spaltenzuordnungen, `irm.js` für den Berechtigungsantrags-Assistenten, Rezertifizierungskampagnen, Inline-Legitimierungen und Verantwortlichkeits-Tabs sowie die Administrations-Module `admin_users_rbac.js`, `admin_service_routing.js`, `admin_templates.js`, `admin_catalog_macros.js`, `admin_mail.js`, `admin_integrations.js` und `admin_settings.js`; zentraler Einstiegspunkt `public/assets/js/app.js` mit statischen Kern-Modulen und bedarfsgesteuertem dynamischem `import()` für Fach-/Admin-Module anhand von DOM-Markern), Fetch API, keine externen CDN-Abhängigkeiten (100% DSGVO-konform und offline-fähig).
+* **JavaScript:** Modulares Vanilla JS (ES6+ Module unter `public/assets/js/modules/`: statische Kernmodule `api.js`, `forms.js`, `searchable_select.js`, `sidebar.js`, `topbar.js`, `user_menu.js`, `modal.js` sowie dynamisch nachgeladene Fach- und Administrationsmodule `portal_profile.js`, `smart_search.js`, `deflection.js`, `catalog.js`, `collision.js`, `ticket_actions.js`, `tickets.js` inkl. `public/assets/js/ticket-ai-assistant.js`, `major_incidents.js`, `ldap.js`, `docs.js`, `procurement.js`, `procurement_blueprint_designer.js`, `cmdb_assets.js`, `irm.js`, `admin_users_rbac.js`, `admin_service_routing.js`, `admin_templates.js`, `admin_catalog_macros.js`, `admin_mail.js`, `admin_integrations.js` und `admin_settings.js`; zentraler Einstiegspunkt `public/assets/js/app.js` mit bedarfsgesteuertem dynamischem `import()` anhand von DOM-Markern), Fetch API, keine externen CDN-Abhängigkeiten (100% DSGVO-konform und offline-fähig).
 * **Deklarative UI-Aktionen & Dialogsystem (F-041):** Zentrales Modalsystem (`modal.js`) für barrierefreie Bestätigungen (`confirm`, `alert`, `prompt`) und nicht-blockierende Toast-Meldungen (`toast.success/error/warning`) sowie globale deklarative Event-Delegation (`forms.js`) für `data-confirm`, `data-modal-open`, `data-modal-close`, `data-dismiss-alert`, `data-toggle-target`, `data-hide-target`, `data-scroll-to`, `data-stop-propagation`, `data-submit-on-change`, `data-copy-text`, `data-copy-target`, `data-print-page` und `data-reload-page` ohne Inline-JavaScript.
 * **View-Rendering & Layout-Anreicherung:** `App\Core\View::render()` bereitet übergreifende Layout-Daten (`navigationGroups`, `navigationTiles`, `quickLinks`, `currentPath`) zentral vor, und Fach-Controller (z. B. `TicketController::show()` mit `$decidableApprovalIds`) übergeben fertig berechnete Entscheidungsflags statt Service-Instanzen, sodass Templates unter `views/` frei von Service-/Container-Aufrufen bleiben.
 * **Icons:** Inline-SVG-Rendering über `App\Core\IconHelper`.
@@ -145,9 +151,9 @@ Alle Domänen-Zustände, Klassifizierungen und Rollen sind als native Backed Enu
 * `Impact`: `low`, `medium`, `high`
 * `Urgency`: `low`, `medium`, `high`
 * `TicketType`: `incident`, `service_request`, `change`, `problem`
-* `UserRole`: `admin`, `revisor`, `teamlead`, `agent`, `approver`, `requester`
-* `ChangeType`: `standard`, `normal`, `emergency`
-* `ChangePhase`: `draft`, `assessment`, `cab_approval`, `scheduling`, `implementation`, `review`, `closed`
+* `UserRole`: `admin`, `revisor`, `teamlead`, `agent`, `approver`, `asset_manager`, `requester`
+* `ChangeCategory`: `release`, `update`, `maintenance`, `emergency_patch` (ergänzt durch `ChangeRiskLevel`, `ChangeTargetType`, `ChangeOutcome`)
+* `ChangePhase`: `submitted`, `cab_review`, `scheduled`, `implementing`, `pir_review`, `completed`, `rejected`, `cancelled`
 
 ### 3.3 Dreiteilung der Schichten (Model vs. Repository vs. Service)
 | Schicht | Namespace | Verantwortlichkeit | Erlaubt | Verboten |
@@ -172,22 +178,19 @@ Ein leichtgewichtiger IoC-Container mit Singleton- und Factory-Unterstützung:
 
 ### 4.3 Request & Response (`App\Core\Request`, `App\Core\Response`)
 * `Request::capture()` kapselt die HTTP-Anfrage (Methode, URI, Headers, Body, Query-Parameter, hochgeladene Dateien und IP-Adresse unter Berücksichtigung von vertrauenswürdigen Proxies).
-* `Response` erzeugt HTTP-Antworten (HTML-Views, Redirects, Binär-Downloads oder JSON-Envelopes) und sendet standardmäßig Sicherheits-Header:
-  * `X-Frame-Options: SAMEORIGIN`
-  * `X-Content-Type-Options: nosniff`
-  * `Referrer-Policy: strict-origin-when-cross-origin`
-  * `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+* `Response` erzeugt HTTP-Antworten (HTML-Views, Redirects, Binär-Downloads oder JSON-Envelopes) und sendet standardmäßig Sicherheits-Header (`X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`; ergänzt durch `Permissions-Policy: camera=(), microphone=(), geolocation=()` in `public/.htaccess` sowie COOP/CORP/CSP in `docker/apache-security.conf`).
 
-### 4.4 Router & Middleware Pipeline (`App\Core\Router`)
-Der Router registriert HTTP-Routen (`GET`, `POST`, `PUT`, `DELETE`) und verwaltet zwei Middleware-Ebenen:
+### 4.4 Router & Middleware Pipeline (`App\Core\Router`, `App\Middleware\MiddlewareInterface`)
+Der Router registriert HTTP-Routen (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) und verwaltet zwei Middleware-Ebenen auf Basis von `App\Middleware\MiddlewareInterface`:
 1. **Globale Middlewares (greifen bei jedem Request):**
    * `HttpsEnforcementMiddleware`: Erzwingt HTTPS und HSTS, sofern konfiguriert.
    * `MaintenanceModeMiddleware`: Prüft das Wartungsflag (`storage/maintenance.flag`) und leitet reguläre Benutzer auf eine Sperrseite um (Admins mit Bypass-Recht bleiben freigeschaltet).
-   * `CsrfMiddleware`: Validiert CSRF-Tokens für alle zustandsverändernden HTTP-Methoden (`POST`, `PUT`, `DELETE`).
+   * `CsrfMiddleware`: Validiert CSRF-Tokens für alle zustandsverändernden HTTP-Methoden (`POST`, `PUT`, `PATCH`, `DELETE`).
    * `RevisorReadOnlyMiddleware`: Unterbindet operative Bearbeiter- und IT-Änderungsaktionen für Benutzer mit der Rolle `revisor` (HTTP 403 Read-Only Enforced), während persönliche Mitarbeiter-Self-Service- und Genehmigungspfade freigeschaltet bleiben.
 2. **Routenspezifische Middlewares:**
    * `AuthMiddleware`: Authentifizierungsprüfung und Session-Validierung. Unterstützt **Deeplink- & Intended-URL-Erhalt (F-051)**: Unauthentifizierte GET-Anfragen werden sitzungsgebunden (`$_SESSION['intended_url']`) zwischengespeichert und nach erfolgreicher Authentifizierung via `AuthMiddleware::consumeIntendedUrl('/')` angesteuert. Integrierte Open-Redirect-Prävention (`AuthMiddleware::isSafeRedirectUrl()`) blockiert protokoll-relative URLs (`//`, `/\`), externe Schemata, CR-LF-Injections sowie Auth-Endlosschleifen.
-   * `can:<permission>`: Granulare RBAC-Berechtigungsprüfung (z. B. `can:ticket.create`, `can:irm.admin`).
+   * `RbacMiddleware` (`can:<permission>`): Granulare RBAC-Berechtigungsprüfung (z. B. `can:ticket.create`, `can:irm.admin`).
+   * `ModuleEnabledMiddleware` (`module:<moduleKey>`): Prüft vor Aufruf eines Controllers, ob das zugehörige optionale Fachmodul (`App\Enums\SystemModule`) aktiv geschaltet ist (F-019).
 
 ### 4.5 Session-Management (`App\Core\Session`)
 Sichere PHP-Session-Kapselung mit gehärteten Flags:
@@ -359,7 +362,7 @@ Das Change- und Genehmigungs-Management (`App\Services\ChangeManagementService`,
   * *Persönliche / Profilbasierte Stellvertretung (`user_deputies`, `App\Services\UserDeputyService`):* Jeder Anwender kann unter `/profile/deputies` zeitlich befristete oder dauerhafte Vertreter mit automatischer Aktivitätssteuerung hinterlegen.
 * **Revisionssicheres Entscheider-Tracking:** Bei Freigabe oder Ablehnung durch einen Vertreter verbleibt `approver_id` beim primär Verantwortlichen, während der tatsächlich Handelnde unveränderbar in `decided_by_user_id` festgehalten und im Audit-Log (`ticket_approval_decided`) mit `is_deputy_decision = true` und `deputy_type` historisiert wird.
 * **Change Advisory Board (CAB):** Konfigurierbare Genehmigungsgremien mit Schwellenwert-Logik (Einstimmig, Mehrheit, Mindeststimmen).
-* **Phasen-Workflow:** `draft` $\rightarrow$ `assessment` $\rightarrow$ `cab_approval` $\rightarrow$ `scheduling` $\rightarrow$ `implementation` $\rightarrow$ `review` $\rightarrow$ `closed`.
+* **Phasen-Workflow (`App\Enums\ChangePhase`):** `submitted` $\rightarrow$ `cab_review` $\rightarrow$ `scheduled` $\rightarrow$ `implementing` $\rightarrow$ `pir_review` $\rightarrow$ `completed` (sowie `rejected` / `cancelled`).
 * **Notfall-Änderungen (Emergency Changes):** Erlauben beschleunigte Genehmigungspfade (z. B. Emergency CAB) mit nachträglicher Revisionsprüfung.
 * **PIR (Post-Implementation Review):** Verpflichtende Dokumentation des Implementierungserfolgs und aufgetretener Zwischenfälle vor dem endgültigen Abschluss.
 
@@ -367,7 +370,7 @@ Das Change- und Genehmigungs-Management (`App\Services\ChangeManagementService`,
 Das CMDB-Modul (`App\Services\CmdbService`, `App\Services\CmdbDiscoveryService`, `App\Services\AssetLabelService`) verwaltet IT-Assets und Beziehungen:
 * **Configuration Items (CIs):** Hardware, Software, Services, Lizenzen mit Status, Kritikalität, Seriennummer, Position und Verantwortlichkeiten.
 * **Beziehungsmodell:** Bidirektionale Verknüpfungen (z. B. `runs_on`, `depends_on`, `connected_to`) zur Visualisierung von Abhängigkeiten und Auswirkungsanalysen.
-* **Auto-Discovery API (`/api/cmdb/discovery`):** Authentifizierter Endpunkt für Netzwerk-Scanner und Ingest-Agenten. Unterstützt Upsert-Logik basierend auf MAC-Adresse, Seriennummer oder UUID.
+* **Auto-Discovery API (`POST /api/v1/cmdb/ingest`):** Authentifizierter Endpunkt (`CmdbDiscoveryApiController`) für Netzwerk-Scanner und Ingest-Agenten. Unterstützt Upsert-Logik basierend auf MAC-Adresse, Seriennummer oder UUID.
 * **QR-Codes & Asset-Labels:** On-the-Fly-Generierung von QR-Codes für mobile Inventur und Druckoptimierte PDF/SVG-Etiketten.
 * **Dynamische CI-Typ-Vorlagen:** Benutzerdefinierte JSON-Attribut-Schemas je CI-Klasse (`App\Repositories\CmdbTypeTemplateRepository`).
 * **Service Configuration Management (SACM, F-043):**
@@ -378,12 +381,12 @@ Das CMDB-Modul (`App\Services\CmdbService`, `App\Services\CmdbDiscoveryService`,
   * **Change-Attribut-Synchronisation (`ci_change_attributes`, `CiChangeExecutionService`):** Erfassung geplanter Zielwerte im Change-Ticket und atomare Übernahme in die CMDB bei Change-Abschluss.
 
 ### 6.5 Identity & Rights Management (IRM)
-Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`, `App\Services\IrmLifecycleService`, `App\Services\IrmProvisioningService`) dient dem Berechtigungsmanagement und der Compliance:
-* **Zielsysteme:** Abbildung externer Systeme (Active Directory, SAP, Azure AD, Jira, etc.).
-* **Organisationspositionen & Rollen:** Abbildung von Stellenbeschreibungen und automatische Zuweisung von Basisberechtigungen.
-* **Antragswesen & Workflows:** Mehrstufige Genehmigungen für Zugriffsberechtigungen (`PermissionGrantRequest`).
-* **Soll-Ist-Abgleich (Reconciliation):** Import von Zielsystem-Snapshots, Erkennung von unberechtigten Rechten (Shadow Access) und Erzeugung von Bereinigungsaufträgen.
-* **Rezertifizierungskampagnen:** Regelmäßige Überprüfung bestehender Benutzerrechte durch Fachvorgesetzte.
+Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`, `App\Services\IrmLifecycleService`, `App\Services\IrmProvisioningService`) und seine spezialisierten Controller unter `App\Controllers\Irm\` (`AccessRequestController`, `CertificationController`, `EntitlementController`, `PositionController`, `ProvisioningQueueController`, `TargetSystemImportController`) dienen dem Berechtigungsmanagement und der Compliance:
+* **Zielsysteme & Berechtigungskatalog (`EntitlementController`, `/irm/entitlements`):** Abbildung externer Systeme (Active Directory, SAP, Entra ID, Jira etc.) als CIs in der CMDB und Verwaltung feingranularer Berechtigungen (`IrmEntitlement`).
+* **Organisationspositionen & Rollen (`PositionController`, `/irm/positions`):** Abbildung von Stellenbeschreibungen und automatische Zuweisung von Basisberechtigungen.
+* **Antragswesen & Zugriffsübersichten (`AccessRequestController`, `/irm/request`, `/irm/my-access`, `/irm/team-access`):** Mehrstufige Genehmigungen für Zugriffsberechtigungen sowie Selbstauskunfts- und Team-Übersichten.
+* **Soll-Ist-Abgleich & Zielsystem-Snapshots (`TargetSystemImportController`, `/irm/actual-entitlements`, F-051):** Import von Zielsystem-Snapshots über wiederverwendbare Mapping-Vorlagen (`/irm/actual-entitlements/templates`), Erkennung von unberechtigten Rechten (Shadow Access) und verwaisten Konten (Orphans) sowie Erzeugung von Bereinigungs- und Rezertifizierungsaufträgen.
+* **Rezertifizierungskampagnen (`CertificationController`, `/irm/certification`) & Provisioning-Queue (`ProvisioningQueueController`, `/irm/queue`):** Regelmäßige Überprüfung bestehender Benutzerrechte durch Fachvorgesetzte und System-Eigentümer sowie Überwachung und Batch-Ausführung ausstehender Bereitstellungsaufträge.
 
 ### 6.6 Enterprise Service Management (ESM) & Service Center
 * **Mandantenfähigkeit:** Unterteilung der Organisation in unabhängige Service-Center (z. B. IT-Service, HR, Facility Management).
@@ -410,7 +413,7 @@ Das IRM-Modul (`App\Services\IrmService`, `App\Services\IrmTargetSystemService`,
 
 ### 6.10 Konfigurierbares Import-/Export-Modul
 * **Export (`App\Services\ExportService`):** Export von Tickets, CIs und IRM-Daten als CSV oder JSON mit Schutz vor CSV Formula Injection.
-* **Import (`App\Services\ImportService`, `App\Services\ImportExport\ImportExportRegistry`):** CSV- und JSON-Importe mit Validierungs-Preview, konfigurierbarem Feld-Mapping und Konfliktlösungs-Strategien (`skip`, `overwrite`).
+* **Import (`App\Services\ImportService`, `App\Services\ImportExport\ImportExportRegistry`, `App\Services\ImportExport\DomainImportExportHandlerInterface`, `App\Services\ImportExport\CmdbImportExportHandler`, `App\Services\ImportExport\IrmImportExportHandler`, `App\Services\ImportExport\CsvParser`, `App\Services\ImportExport\JsonParser`, `App\Services\ImportExport\ValidationResultDto`):** CSV- und JSON-Importe mit Validierungs-Preview, konfigurierbarem Feld-Mapping und Konfliktlösungs-Strategien (`skip`, `overwrite`).
 
 ### 6.11 Problem Management & Ursachenanalyse (RCA) (F-031)
 Das Problem-Management (`App\Services\ProblemService`, `App\Controllers\ProblemController`) implementiert den ITIL-v4-Standard zur nachhaltigen Vermeidung wiederkehrender Störungen und Ursachenbehebung:
@@ -446,7 +449,7 @@ Das Modul für Vertragsmanagement und Lizenz-Compliance (`App\Services\ContractS
 * **DIN 66399 Entsorgungsnachweis (`asset_disposals`):** Bei der Ausmusterung von Endgeräten und Datenträgern wird der CI-Status irreversibel auf `decommissioned` gesetzt und ein amtliches Vernichtungszertifikat mit Sicherheitsstufe (z. B. `H-5`), Fachbetrieb und Datum revisionssicher im Audit-Trail hinterlegt.
 * **Modul-Governance:** Optionales Modul (`SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT`), steuerbar über das Vier-Augen-Prinzip (`module.contract_and_license_management.enabled`) und `.env` (`MODULE_CONTRACT_AND_LICENSE_MANAGEMENT_ENABLED`).
 
-### 6.15 Anwendungsbeschaffung & Software-Onboarding (F-046, F-047, F-049, F-050, F-052, F-055)
+### 6.15 Anwendungsbeschaffung & Software-Onboarding (F-046, F-047, F-048, F-049, F-050, F-052, F-053, F-055)
 Das Modul für Anwendungsbeschaffung und Software-Onboarding (`App\Services\AppProcurementService`, `App\Services\AppProcurementBlueprintService`, `App\Services\AppProcurementTestService`, `App\Services\AppProcurementAiAssistantService`, `App\Services\AppProcurementPdfService`, `App\Controllers\AppProcurementController`, `App\Controllers\ProcurementReportingController`, `App\Controllers\Admin\AppProcurementBlueprintController`) digitalisiert den unternehmensweiten Freigabeprozess von Softwarelösungen (SaaS, On-Premise, Cloud-PaaS). Sämtliche Oberflächeninteraktionen im Frontend werden vollständig inline-JS-frei über die modularen ES6-Komponenten `public/assets/js/modules/procurement.js` (Filterleisten, 4-Schritt-Assistent, KI-Vorbefüllung, Dossier-Dialoge und QS-Testmatrix) sowie `public/assets/js/modules/procurement_blueprint_designer.js` (visueller Blueprint-, Bedingungs- und DAG-Designer inklusive bidirektionalem JSON-Editor) und semantische CSS-Komponenten (`public/assets/css/components.css`) gemäß `docs/gui_guidelines.md` bereitgestellt:
 * **Prozess-Blueprints & DAG-Orchestrierung:** Versionierbare Beschaffungs-Blueprints (`app_procurement_blueprints`) mit phasenweiser Gliederung und gerichteten azyklischen Gate-Abhängigkeiten (DAG). Prüf-Gates können bedingt ausgeführt (`condition`), parallel geschaltet oder mit Quorum/Vier-Augen-Prinzip versehen werden. Als Zuständigkeitstypen (`assignee_type`) werden `role`, `service_center`, `position`, `user` sowie `requester` (dynamische Zuweisung an den Antragsteller) unterstützt. Formular- und Checklisten-Schemata bieten die Feldtypen Text (`text`), Textbereich (`textarea`), Zahl (`number`), Datum (`date`) und Auswahlliste (`select`).
 * **Service-Center-Einschränkung & Pflichtfeld-Kopplung (F-050):**
@@ -529,12 +532,19 @@ Bei Fehlern:
 }
 ```
 
-Wichtige API-Endpunkte:
-* `POST /api/cmdb/discovery`: Ingest von Hardware- und Netzwerk-Scans.
-* `POST /api/tickets/collision/heartbeat`: Agent Collision Detection Heartbeat.
-* `POST /api/tickets/deflect`: Smart-Search Ticket Deflection Vorschläge.
-* `GET /api/kpi/dashboard`: Aggregierte Kennzahlen (MTTR, SLA-Compliance).
-* `POST /api/monitoring/alert`: Ingestion von Monitoring-Alerts (Nagios, Zabbix, Prometheus).
+Wichtige API-Endpunkte und zugehörige Controller unter `App\Controllers\Api\`:
+* `POST /api/v1/cmdb/ingest` (`CmdbDiscoveryApiController`): Ingest von Hardware- und Netzwerk-Scans.
+* `GET /api/v1/cmdb/{id}/topology` & `GET /api/v1/cmdb/{id}/blast-radius` (`CiTopologyApiController`): Topologie-Graph und Kaskadenauswirkungsanalyse.
+* `POST /api/cmdb/external/webhook` & `GET /api/cmdb/options` (`ExternalCmdbApiController`): Externe CMDB-Synchronisations-Webhooks (z. B. i-doit) und dynamische CI-Auswahl.
+* `POST|GET /api/tickets/{id}/heartbeat` (`CollisionController`): Agent Collision Detection Heartbeat.
+* `POST /api/tickets/{id}/*` (`TicketApiController`) & `POST /api/tickets/{id}/ai/*` (`TicketAiApiController`): Asynchrone Ticket-Aktionen und KI-Assistenz (Antwortentwurf, 3-Punkte-Zusammenfassung, Triage, KB-Entwurf).
+* `GET /api/deflection` & `POST /api/deflection/track` (`DeflectionController`) sowie `GET /api/smart-search` (`SmartSearchApiController`): Smart-Search Ticket Deflection Vorschläge und Vermeidungstracking.
+* `GET /api/search/global` (`GlobalSearchController`) & `GET|POST|DELETE /api/quick-links*` (`UserQuickLinkController`): Spotlight-Suche und persönliche Topbar-Schnellzugriffe.
+* `GET /api/kpi` (`KpiController`): Aggregierte Kennzahlen (MTTR, SLA-Compliance).
+* `POST /api/v1/inbound/monitoring-alert` (`MonitoringAlertApiController`): Ingestion von Monitoring-Alerts (Nagios, Zabbix, Prometheus).
+* `GET|POST|PUT|PATCH|DELETE /api/scim/v2/*` (`ScimApiController`): SCIM 2.0 Enterprise Identity Provisioning.
+* `GET /api/canned-responses`, `GET /api/macros` & `POST /api/tickets/{id}/apply-macro` (`MacroApiController`), `GET /api/categories` (`CategoryApiController`), `GET /api/templates/{id}` (`TemplateApiController`), `GET /api/changes/conflicts` (`ChangeApiController`), `GET /api/problems/search*` (`ProblemApiController`), `GET|POST /api/major-incidents/{id}/timeline` (`MajorIncidentApiController`), `GET|POST /api/broadcasts*` (`StatusApiController`), `GET /api/data/*` (`DataManagementApiController`).
+* Administrative Diagnose- & Steuerungs-APIs: `LdapApiController` (`/api/ldap/*`), `LlmApiController` (`/api/admin/llm/*`), `MailAccountApiController` (`/api/admin/mail-accounts/*`), `MailMonitorApiController` (`/api/admin/mail/*`), `MaintenanceModeApiController` (`/api/admin/maintenance/*`), `DatabaseMigrationApiController` (`/api/admin/database/*`), `AppProcurementApiController` (`/api/app-procurement/*`).
 
 ### 7.4 Webhooks & Monitoring Ingest
 * **Inbound Webhooks:** Über SHA-256 gehashte Monitoring-Tokens gesicherte Endpunkte zur automatisierten Erstellung von Incidents aus Drittsystemen.
@@ -577,17 +587,18 @@ Der Supervisor `bin/worker.php` steuert im Container die periodische Ausführung
 
 ## 9. Sicherheits-, Compliance- & Revisions-Architektur
 
-### 9.1 Rollenbasierte Zugriffskontrolle (RBAC) & 6 ITIL-Standardrollen
-> **Vollständige Berechtigungsreferenz:** Eine detaillierte Übersicht sämtlicher **93 feingranularen Berechtigungs-Slugs** (gegliedert nach 18 Funktionsmodulen), ihres Zwecks, der geschützten Routen sowie der vollständigen Rollen-Berechtigungs-Matrix befindet sich in der dedizierten Referenz [`docs/PERMISSIONS.md`](PERMISSIONS.md).
+### 9.1 Rollenbasierte Zugriffskontrolle (RBAC) & 7 ITIL-Standardrollen
+> **Vollständige Berechtigungsreferenz:** Eine detaillierte Übersicht sämtlicher **133 feingranularen Berechtigungs-Slugs** (gegliedert nach 22 Funktionsmodulen), ihres Zwecks, der geschützten Routen sowie der vollständigen Rollen-Berechtigungs-Matrix befindet sich in der dedizierten Referenz [`docs/PERMISSIONS.md`](PERMISSIONS.md).
 
 | Rolle | Beschreibung | Berechtigungsumfang |
 | :--- | :--- | :--- |
-| **Admin** | Systemadministrator | Vollzugriff auf Konfiguration, Benutzer, Rollen, Vorlagen, System-Health. |
-| **Revisor** | Revisions- & Compliance-Prüfer | Systemweiter Lesezugriff auf Tickets, CMDB, IRM und Audit-Trails; Schreiboperationen technisch blockiert. |
+| **Admin** | Systemadministrator | Vollzugriff auf Konfiguration, Benutzer, Rollen, Vorlagen, System-Diagnose. |
+| **Revisor** | Revisions- & Compliance-Prüfer | Systemweiter Lesezugriff auf Tickets, CMDB, IRM und Audit-Trails; operative Schreiboperationen technisch blockiert. |
 | **Teamlead** | Service-Teamleiter | Ticket-Verwaltung, Team-Zuweisungen, Eskalations-Handling, Berichte. |
 | **Agent** | Support- & ITIL-Bearbeiter | Bearbeitung zugewiesener Tickets, CI-Verwaltung, Wissensdatenbank. |
-| **Approver** | Freigabeberechtigter / CAB | Genehmigung von Changes, Serviceanfragen und IRM-Rechteanträgen. |
-| **Requester** | Endanwender / Kunde | Erstellung eigener Anfragen, Einsicht in eigene Tickets, Bestätigung von Lösungen. |
+| **Approver** | Freigabeberechtigter / CAB | Genehmigung von Changes, Serviceanfragen, Beschaffungs-Gates und IRM-Rechteanträgen. |
+| **Asset Manager** | ITAM- & Lizenzverantwortlicher | Verwaltung von CMDB-Assets, IT-Verträgen, Softwarelizenzen (SAM) und Baselines. |
+| **Requester** | Endanwender / Kunde | Erstellung eigener Anfragen, Einsicht in eigene Tickets und Bestellungen, Bestätigung von Lösungen. |
 
 ### 9.2 Revisionssicherheit & Append-Only Audit-Trail
 * Jede Änderung an Kernentitäten wird lückenlos in `audit_logs` protokolliert (Benutzer, Aktion, Entität, ID, Zeitstempel, IP-Adresse, `old_values`, `new_values`).
@@ -686,7 +697,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `AppProcurementService` | Gesamter Lebenszyklus der Anwendungsbeschaffung (`APP#`), DAG-Gate-Orchestrierung, Bedingungsauswertung, Live-Duplikatprüfung, LIFO-Wiedereröffnungsregel (F-055) sowie atomare 1-Klick Go-Live Transition in CMDB (`CI#`), SAM (`CTR#`, Lizenzpool) und Change Management (`CHG#`, F-046) | `AppProcurementRepository`, `AppProcurementGateRepository`, `AppProcurementBlueprintRepository`, `AuditLogRepository` |
 | `AppProcurementSlaService` | Berechnung, Überwachung und Stopwatch-Pausensteuerung von SLAs in Beschaffungsvorgängen und Gates, Ermittlung kumulierter Liegezeiten und Auslösung von Eskalationsstufen (F-053) | `SlaCalculatorService`, `AppProcurementRepository`, `AppProcurementGateRepository`, `AppProcurementBlueprintRepository`, `AppProcurementSlaRepository`, `SlaRepository`, `UserRepository`, `AuditLogRepository` |
 | `AppProcurementTestService` | Vollständige Test- und Qualitätssicherungs-Dokumentation für Anwendungsbeschaffungsverfahren: Verwaltung strukturierter Testfall-Matrizen, Screenshot-Nachweiserfassung mit SHA-256 Hash und Inline-Vorschau, Validierung von Freigabesperren, Gate-Delegation und Vorbefüllung von Standard-Testfällen aus Blueprints (F-047) | `AppProcurementTestCaseRepository`, `AppProcurementRepository`, `AppProcurementGateRepository`, `AuditLogRepository` |
-| `ApprovalWorkflowService` | Mehrstufige Genehmigungsketten für Changes & Service Requests | `WorkflowRepository`, `TicketApproval` |
+| `ApprovalWorkflowService` | Mehrstufige Genehmigungsketten für Changes & Service Requests | `WorkflowRepository`, `UserDeputyRepository`, `TicketApproval` |
 | `AssetDisposalService` | Revisionssichere DIN 66399 Entsorgungsdokumentation und irreversibler CI-Statuswechsel auf decommissioned | `AssetDisposalRepository`, `CmdbRepository`, `AuditLogRepository` |
 | `AssetLabelService` | Barcode- & QR-Code-Generierung für CMDB-Etiketten | `CmdbRepository`, `cmdb_cis` |
 | `AttachmentService` | Sicheres Speichern & Streamen von Datei-Uploads mit Magic-Byte-Prüfung | `TicketRepository`, `TicketAttachment` |
@@ -695,7 +706,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `BareMetalSetupService` | Pre-Flight-Prüfung, .env-Setup & Konfigurations-Generatoren für Bare-Metal (Apache/Nginx/Systemd) | `BareMetalPreFlightResultDto`, `storage/install/` |
 | `CannedResponseService` | Verwaltung wiederverwendbarer Textbausteine (Canned Responses), Shortcut-Validierung & XSS-sichere Single-Pass Platzhalter-Interpolation (`PlaceholderEngine`, F-032) | `CannedResponseRepository`, `ServiceCenterRepository`, `UserRepository`, `AuditLoggerService` |
 | `CategoryService` | Zentrales Kategorien-Management, Validierung, Slug-Generierung, n:m Service-Center-Zuordnung, Scopes und transaktionssicheres Audit-Logging (F-044) | `TicketCategoryRepository`, `AuditLoggerService` |
-| `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `Change` |
+| `ChangeManagementService` | ITIL Enterprise Change Management, RFCs & Phasenübergänge | `ChangeManagementRepository`, `ChangeRequestDetail`, `ChangeDeploymentType` |
 | `CmdbDiscoveryService` | Auto-Discovery-Ingest für Hardwarescans & Netzwerk-Agenten | `CmdbApiKeyRepository`, `CmdbRepository` |
 | `CmdbService` | CI-Inventar, Beziehungen, Lebenszyklen & Verantwortlichkeiten | `CmdbRepository`, `CmdbTypeTemplateRepository` |
 | `CiBaselineService` | Erstellung, Freigabe, Versionierung und Side-by-Side Diffs von Konfigurations-Baselines (Soll-Zustände, F-043) | `CiBaselineRepository`, `CmdbRepository`, `AuditLogRepository` |
@@ -710,8 +721,8 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `DatabaseMigrationService` | Ausführung & Protokollierung von Multi-DB-Migrationen | `schema_migrations`, DDL-Dialekte |
 | `ExportService` | CSV- & JSON-Exporte mit Schutz vor Formula Injection | `ImportExportTemplateRepository` |
 | `ExternalCmdbConflictService` | Erkennung und Auflösung von Synchronisationskollisionen zwischen ServiceAnker und Quellsystemen (`local_wins`, `remote_wins`, `ignore`, F-045) | `CmdbSyncConflictRepository`, `CmdbRepository`, `ExternalCmdbWriteBackService`, `AuditLogRepository` |
-| `ExternalCmdbSyncService` | Inbound-Synchronisation externer CIs (z. B. aus i-doit JSON-RPC) in den lokalen Shadow-Cache inkl. Hashing und Konflikterkennung (F-045) | `CmdbExternalConnectorRepository`, `CmdbRepository`, `CmdbSyncConflictRepository`, `AuditLogRepository`, `ExternalCmdbAdapterFactory` |
-| `ExternalCmdbWriteBackService` | Asynchrones Queuing und API-Pushing operativer CI-Änderungen (z. B. Change-Abschluss, Statuswechsel) an externe Quellsysteme (F-045) | `CmdbRepository`, `CmdbExternalConnectorRepository`, `CmdbSyncQueueRepository`, `AuditLogRepository`, `ExternalCmdbAdapterFactory` |
+| `ExternalCmdbSyncService` | Inbound-Synchronisation externer CIs (z. B. aus i-doit JSON-RPC) in den lokalen Shadow-Cache inkl. Hashing und Konflikterkennung (F-045) | `CmdbExternalConnectorRepository`, `CmdbRepository`, `CmdbSyncConflictRepository`, `AuditLogRepository`, `ExternalCmdbAdapterFactory`, `ExternalCmdbAdapterInterface`, `IdoitJsonRpcAdapter` |
+| `ExternalCmdbWriteBackService` | Asynchrones Queuing und API-Pushing operativer CI-Änderungen (z. B. Change-Abschluss, Statuswechsel) an externe Quellsysteme (F-045) | `CmdbRepository`, `CmdbExternalConnectorRepository`, `CmdbSyncQueueRepository`, `AuditLogRepository`, `ExternalCmdbAdapterFactory`, `ExternalCmdbAdapterInterface`, `IdoitJsonRpcAdapter` |
 | `GdprAnonymizerService` | BSI-/DSGVO-Pseudonymisierung geschlossener Altdaten | `UserRepository`, `TicketRepository` |
 | `GlobalSearchService` | Modulübergreifende Spotlight-Schnellsuche (Tickets, CMDB-Assets, Wissensdatenbank, Benutzer/Kontakte, Changes, Problems) unter Berücksichtigung aktiver Module und Sichtbarkeitsberechtigungen | `tickets`, `configuration_items`, `kb_articles`, `users`, `changes`, `problems` |
 | `ImapIngestService` | Automatisiertes E-Mail-Parsing & Ticket-Erstellung via IMAP | `MailAccountRepository`, `MailIngestLog` |
@@ -728,7 +739,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `LdapSyncService` | Periodischer Benutzer- & Gruppensynchronisations-Lauf | `LdapGroupMappingRepository`, `UserRepository` |
 | `LlmConfigurationService` | Verwaltung von LLM-Prompts & Verbindungsdaten (Ollama/APIs) | `LlmConfigurationRepository` |
 | `MailAccountService` | Konfiguration & Statusprüfung eingehender Postfächer | `MailAccountRepository` |
-| `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository` |
+| `MailAdministrationService` | Globale E-Mail-Einstellungen & Dispatch-Profile | `MailSettingsRepository`, `MailCenterProfileRepository` |
 | `MailMonitorService` | Überwachung von Ingest-Fehlern, Queue-Status & Logs | `MailMonitorRepository` |
 | `MacroExecutionService` | Verwaltung und atomare Transaktionsausführung mehrstufiger 1-Klick-Aktions-Makros auf Tickets inkl. `TicketStateMachine`-Prüfung und aggregiertem Audit-Logging (`macro_executed`, F-032) | `TicketMacroRepository`, `CannedResponseService`, `TicketRepository`, `UserRepository`, `TicketStateMachine`, `PriorityMatrixService`, `SlaCalculatorService`, `AuditLoggerService` |
 | `MajorIncidentService` | ITIL v4 Major Incident Management (Krisen-Workflow, Incident-Swarming, Stakeholder-Broadcasts, War-Room-Koordination, PIR-Generierung) | `MajorIncidentRepository`, `MajorIncidentTimelineRepository`, `TicketRepository`, `StatusPageService`, `WebhookQueueService`, `AuditLogRepository` |
@@ -740,11 +751,11 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `NotificationPreferenceService` | Modulare Benachrichtigungs-Präferenzen nach Fachbereich und Ereignis, 1-Klick-Presets, Schutz unumgehbarer Sicherheits-Mails und Prüfung vor E-Mail-Enqueueing (F-038) | `NotificationPreferenceRepository`, `UserRepository`, `AuditLogRepository` |
 | `OidcAuthService` | OpenID Connect / OAuth2 SSO mit PKCE, Discovery, JIT-Provisioning & Claim-Mapping | `OidcConfigRepository`, `UserRepository`, `RoleRepository`, `AuditLoggerService` |
 | `PasswordResetService` | Sichere Kennwort-Zurücksetzen-Workflows mit SHA-256 Tokens | `PasswordResetRepository`, `PasswordReset` |
-| `ProblemService` | ITIL v4 Problem Management (Ursachenanalyse, 5-Why-Methodik, Workaround-Broadcasting an Incidents, Auto-Closing verknüpfter Störungen, KEDB-Drafts & Change-Request-Verknüpfung) | `ProblemRepository`, `ProblemLinkRepository`, `CmdbRepository`, `AuditLogRepository`, `TicketRepository`, `KnowledgeBaseRepository`, `ChangeRepository` |
+| `ProblemService` | ITIL v4 Problem Management (Ursachenanalyse, 5-Why-Methodik, Workaround-Broadcasting an Incidents, Auto-Closing verknüpfter Störungen, KEDB-Drafts & Change-Request-Verknüpfung) | `ProblemRepository`, `ProblemLinkRepository`, `CmdbRepository`, `AuditLogRepository`, `TicketRepository`, `KnowledgeBaseRepository`, `ChangeManagementRepository` |
 | `ProcurementDocumentExtractorService` | Sichere lokale Text-Extraktion aus hochgeladenen Herstellerunterlagen (PDF, DOCX, TXT, Markdown) inkl. Seiten-/Abschnittsmarkern und Prompt-Delimiter-Sanitizing für die KI-Beschaffungsanalyse (F-046) | `app_procurement_attachments`, `storage/attachments/procurement/` |
 | `PriorityMatrixService` | Berechnung von Prioritäten aus Impact und Urgency | `SlaRepository` |
 | `ReportingService` | Aggregation von ITSM-KPIs (MTTR, First Contact Resolution) | `ReportingRepository` |
-| `RoleService` | Verwaltung von RBAC-Rollen, Rechten & Dual Control (4-Augen) | `RoleRepository`, `PermissionRepository` |
+| `RoleService` | Verwaltung von RBAC-Rollen, Rechten & Dual Control (4-Augen) | `RoleRepository`, `PermissionRepository`, `PermissionGrantRequestRepository` |
 | `RoutingRuleService` | Ereignisgesteuerte Dispatching- & Zuweisungs-Regeln an Service-Center und Agenten | `SlaRepository`, `RoutingRule` |
 | `ScimProvisioningService` | Standardisierte SCIM 2.0 Inbound-Provisioning REST-API (RFC 7643 / RFC 7644) für Cloud-IdPs (Entra ID, Okta), Bearer-Token-Validierung (SHA-256), Sofort-Deprovisionierung bei Mitarbeiteraustritt, PATCH-Handling, Rollen- und Center-Mappings sowie Audit-Logging | `ScimTokenRepository`, `ScimMappingRepository`, `UserRepository`, `RoleRepository`, `AuditLoggerService`, `ModuleManagementService` |
 | `ServiceCatalogValidator` | JSON-Schema-Validierung dynamischer Service-Katalog-Felder | `ServiceCatalogRepository` |
@@ -763,6 +774,7 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 | `TicketStateMachine` | Rollenbasierte ITIL- & Individual-Zustandsübergänge (`StateMachineMode`), Übergangs-Matrizen, Presets & Pflichtfeldprüfungen (F-036) | `TicketStatus`, `StateMachineMode`, `TicketStateMachineConfigDto`, `AuditLoggerService`, `system_settings` |
 | `TicketTransferService` | Übergabe von Tickets zwischen Teams & Service-Centern | `TicketRepository`, `AuditLogRepository` |
 | `TotpService` | RFC 6238 TOTP Multi-Faktor-Authentifizierung, lokale SVG QR-Code-Generierung & Notfall-Wiederherstellungscodes | `UserRepository`, `AuditLoggerService`, `AssetLabelService` |
+| `UserDeputyService` | Verwaltung persönlicher und zeitlich befristeter Stellvertreter-Regelungen für Genehmigungen und Freigaben (F-039) | `UserDeputyRepository`, `UserRepository`, `AuditLoggerService` |
 | `UserService` | Benutzerverwaltung, Selbstsperrenschutz & Profilpflege | `UserRepository`, `User` |
 | `UserQuickLinkService` | Verwaltung benutzerspezifischer Schnellzugriffe (Quick-Links / Pins) in der Topbar, URL-Sicherheitsvalidierung, Sortierung und Audit-Logging (F-040) | `UserQuickLinkRepository`, `AuditLoggerService`, `UserQuickLink` |
 | `WebhookQueueService` | SSRF-gesicherter asynchroner Versand von Webhook-Ereignissen | `WebhookRepository`, `WebhookQueueItem` |
@@ -774,8 +786,8 @@ Zur Sicherstellung der Wartbarkeit und Dokumentationsintegrität listet die folg
 ### 11.1 Container-Architektur
 Die offizielle Bereitstellung erfolgt über Docker und Docker Compose:
 * **Service `app`:** Webserver und PHP-Laufzeitumgebung für Anwender- und API-Requests.
-* **Service `worker`:** Dedizierter Container für periodische Hintergrund-Aufgaben (`bin/worker.php`).
-* **Service `mysql`:** MySQL 8.4 LTS Datenbank mit persistentem Volume (`db_data`).
+* **Service `worker`:** Dedizierter Container für periodische Hintergrund-Aufgaben (`/usr/local/bin/serviceanker-entrypoint.sh` / CLI-Dispatcher `bin/worker.php`).
+* **Service `db`:** MySQL 8.4 LTS Datenbank (`serviceanker_db`) mit persistentem Volume (`db_data`).
 * **Service `mailpit`:** Lokaler Test-Mailserver mit Weboberfläche (in Entwicklungsumgebungen).
 
 ### 11.2 Zero-Touch Deployment
@@ -787,7 +799,7 @@ ServiceAnker stellt automatisierte Deployment-Skripte für alle Betriebssysteme 
 Die Skripte prüfen automatisch Port-Verfügbarkeiten, richten `.env` ein, initialisieren Docker-Volumes und starten die Container.
 
 ### 11.3 System Health Monitoring
-Unter `/admin/system/health` bzw. über den `SystemHealthService` liefert das System Echtzeit-Metriken:
+Unter `/admin/settings` (Tab *„System-Diagnose & Lifecycle“* / `?tab=system`) bzw. über den `SystemHealthService` liefert das System Echtzeit-Metriken:
 * Status der Datenbankverbindungen und Latenz.
 * Füllstand der Warteschlangen (`mail_queue`, `webhook_queue`, `provisioning_queue`).
 * Zustand der Dateisystem-Berechtigungen (`storage/attachments`, `storage/logs`).
@@ -826,7 +838,7 @@ Die vollständige Verzeichnis- und Dateistruktur wird automatisiert über den Ge
 php bin/generate_folder_tree.php          # Regeneriert docs/FolderTree.md
 php bin/generate_folder_tree.php --check  # Verifiziert Aktualität (Exit 0 oder 1)
 ```
-Dieser Check ist im Git Pre-Commit Hook und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
+Dieser Check ist im Git Pre-Commit Hook (Installation via `bash bin/install-hooks.sh`) und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
 
 #### Verfügbarkeit in der Benutzeroberfläche
 Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen und Leitfäden aus `/docs` stehen im zentralen Dokumentations-Center (`DocumentationController`) bereit:

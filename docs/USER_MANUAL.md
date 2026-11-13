@@ -162,6 +162,7 @@ ServiceAnker passt die Menüführung und sichtbare Funktionen dynamisch an deine
 * **Requester:** Kann eigene Anfragen stellen, bearbeiten und Feedback abgeben.
 * **Agent:** Bearbeitet Tickets, führt CIs und pflegt die Wissensdatenbank.
 * **Teamlead:** Verwaltet Team-Tickets, priorisiert und übernimmt Eskalationen.
+* **Asset Manager:** Pflegt Inventarobjekte (CMDB), QR-Code-Etiketten, Discovery-Scanner und Go-Live-Transitions.
 * **Approver:** Prüft und genehmigt Serviceanfragen, Changes und IRM-Rechte.
 * **Revisor:** Vollständiger Lesezugriff auf alle Bereiche und Audit-Logs ohne Schreibrechte.
 * **Admin:** Konfiguriert das Gesamtsystem (siehe [Administrator-Handbuch](ADMIN_MANUAL.md)).
@@ -184,8 +185,9 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Major Incident Management & War-Room** | `/major-incidents/*` | `MajorIncidentController` | Agent, Teamlead, Incident Commander |
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
-| **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead |
+| **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead, Asset Manager |
 | **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Revisor, Admin |
+| **Identity & Rights Management (IRM)** | `/irm/request`, `/irm/my-access`, `/irm/team-access`, `/irm/entitlements`, `/irm/positions`, `/irm/actual-entitlements`, `/irm/certification`, `/irm/queue` | `AccessRequestController`, `EntitlementController`, `PositionController`, `TargetSystemImportController`, `CertificationController`, `ProvisioningQueueController` | Requester, Approver, Agent, Teamlead, Revisor, Admin |
 | **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
 | **Software-Lizenzmanagement (SAM)** | `/licenses/*` | `LicenseController` | Teamlead, Lizenzmanager, Revisor |
 | **Anwendungsbeschaffung & Software-Onboarding** | `/app-procurement/*` | `AppProcurementController` | Requester, Agent, Teamlead, Approver (ISB/DSB/Architektur/Einkauf), Revisor, Admin |
@@ -195,7 +197,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **CSAT-Zufriedenheitsbewertung** | `/feedback/*` | `FeedbackController` | Requester |
 | **Öffentliche Statusseite** | `/status` | `StatusPageController` | Alle Benutzer / Kunden |
 | **Reporting & Kennzahlen** | `/reports` | `ReportController` | Teamlead, Revisor, Admin |
-| **Revisionssicheres Audit-Log** | `/audit-log` | `AuditLogController` | Revisor, Admin |
+| **Revisionssicheres Audit-Log** | `/audit` | `AuditLogController` | Revisor, Admin |
 | **Datenverwaltung (Import/Export)**| `/data/*` | `DataManagementController` | Agent, Teamlead, Admin |
 | **Topbar-Schnellzugriffe (Pins)** | `/api/quick-links/*` | `UserQuickLinkController` | Alle Benutzer |
 | **Globale Spotlight-Suche (`Strg+K`)** | `/api/search/global` | `GlobalSearchController` | Alle Benutzer |
@@ -237,7 +239,7 @@ Um über alle Browser und Betriebssysteme hinweg ein einheitliches, ruhiges und 
 > 💡 **Eigenständiger Leitfaden:** Ein kompakter, fokussierter Leitfaden speziell für Melder und Endanwender steht unter [`docs/user_manual/01_requester_guide.md`](user_manual/01_requester_guide.md) zur Verfügung.
 
 ### 2.0 Universelle Auftrags- & Antragsverwaltung (`/orders`)
-Wenn in Ihrer ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert ist (z. B. bei reinem IRM-Betrieb), tritt an die Stelle des Menüpunkts **Tickets** der schlanke Bereich **Aufträge** (`/orders`):
+Wenn in deiner ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktiviert ist (z. B. bei reinem IRM-Betrieb), tritt an die Stelle des Menüpunkts **Tickets** der schlanke Bereich **Aufträge** (`/orders`):
 * **Meine Aufträge & Rechte:** Vollständige Übersicht aller beantragten und zugewiesenen Berechtigungen, Herkunft (Sollkonzept vs. Direktantrag) und Bearbeitungsstatus.
 * **Neuer Antrag:** Über den Button *„Neuer Antrag / Berechtigung anfordern“* gelangst du direkt in den Berechtigungskatalog (`/irm/request`).
 * **Genehmigungen:** Führungskräfte und Prüfer sehen hier alle zur Zweitfreigabe anstehenden Anträge.
@@ -318,11 +320,13 @@ Funktioniert ein zentraler Dienst (z. B. E-Mail, ERP, Internet) nicht?
 * Prüfe zuerst die **Statusseite** (`/status`).
 * Dort informiert die IT-Abteilung in Echtzeit über bekannte Großstörungen, Ausfälle und geplante Wartungsfenster.
 
-### 2.10 Neue Berechtigungen beantragen (IRM)
-Unter **IRM → Zugriffsantrag** (`/irm/access-requests`):
-* Beantrage Berechtigungen für Fachanwendungen (SAP, CRM, Netzlaufwerke).
-* Wähle das Zielsystem und die gewünschte Berechtigung aus und gib eine geschäftliche Begründung an.
+### 2.10 Neue Berechtigungen beantragen & eigene Zugriffe einsehen (IRM)
+Unter **IRM → Berechtigung anfordern** (`/irm/request`, `AccessRequestController`):
+* Beantrage Berechtigungen für Fachanwendungen (SAP, CRM, Netzlaufwerke) oder das vollständige Soll-Profil einer organisatorischen Stelle.
+* Wähle das Zielsystem und die gewünschte Berechtigung aus und gib eine geschäftliche Begründung an (inkl. automatischer Prüfung auf Funktionstrennung / SoD-Konflikte).
 * Dein Vorgesetzter bzw. der System-Eigentümer erhält den Antrag automatisch zur Genehmigung.
+* **Meine Zugriffe (`/irm/my-access`):** Zeigt dir jederzeit transparent alle dir aktuell zugewiesenen Berechtigungen inkl. Herkunft (Stellen-Sollkonzept vs. Einzelantrag) und Gültigkeit.
+* **Team-Zugriffe (`/irm/team-access`):** Führungskräfte sehen hier die aktiven Berechtigungen ihrer direkt unterstellten Teammitglieder.
 
 ---
 
@@ -426,7 +430,7 @@ Neben dem expliziten Status-Dropdown führen folgende Aktionen automatisch einen
 
 #### 3.3.4 Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)
 
-Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrolle (eine vollständige Gesamtreferenz aller **93 Systemberechtigungen** über sämtliche 18 Module hinweg findest du in [`docs/PERMISSIONS.md`](PERMISSIONS.md)):
+Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrolle (eine vollständige Gesamtreferenz aller **133 Systemberechtigungen** über sämtliche 22 Module hinweg findest du in [`docs/PERMISSIONS.md`](PERMISSIONS.md)):
 
 | Funktion / Aktion am Ticket | Technisches Recht (`Permission`) | `requester`<br>(Melder) | `approver`<br>(Genehmiger) | `agent`<br>(Bearbeiter) | `teamlead`<br>(Teamleiter) | `revisor`<br>(Prüfer) | `admin`<br>(Admin) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -439,7 +443,7 @@ Die folgende Übersicht zeigt alle granularen Ticket-Berechtigungen je Systemrol
 | **E-Mails aus Ticket senden / beantworten** | `ticket.email.send` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Ticket sich selbst zuweisen („Mir zuweisen“)** | `ticket.work` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Ticket an beliebige Bearbeiter zuweisen** | `ticket.assign` | ❌ | ❌ | ❌ *(nur Selbstzuweisung)* | ✅ | ❌ | ✅ |
-| **Ticket in anderes Service-Center verschieben** | `ticket.transfer` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket in anderes Service-Center verschieben** | `ticket.transfer_center` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Priorität / SLA manuell übersteuern** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | **Major Incident ausrufen / verwalten** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(Beitrag)* | ✅ | ❌ | ✅ |
 | **Textbausteine & 1-Klick-Makros anwenden** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
@@ -510,7 +514,7 @@ Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Ma
 ### 3.13 Wissensartikel & Known Errors verfassen
 Hast du eine wiederkehrende Lösung erarbeitet:
 * Klicke im gelösten Ticket auf **„In Wissensartikel umwandeln“**.
-* Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/knowledge-base`.
+* Das System übernimmt Titel und Lösungstext in einen Entwurf unter `/kb` (`KnowledgeBaseController`).
 
 ### 3.14 KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)
 ServiceAnker stellt Bearbeitern fünf spezialisierte KI-Assistenten zur Verfügung. Gemäß den verbindlichen KI-Leitlinien gilt stets das **Human-in-the-Loop-Prinzip**: Die KI führt **niemals** selbstständige Aktionen, Statusänderungen oder E-Mail-Versendungen aus, sondern dient rein als intelligenter Zuarbeiter.
@@ -572,9 +576,9 @@ Als Mitglied des Change Advisory Boards (CAB):
 4. Stimme für Freigabe oder Ablehnung ab.
 
 ### 4.3 Rezertifizierung von Berechtigungen (IRM Kampagnen)
-Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die Systemberechtigungen ihrer Mitarbeiter bzw. den Soll-Ist-Abgleich gegen Zielsystem-Snapshots bestätigen:
-1. Öffne **IRM → Rezertifizierung** (`/irm/certifications`) und wähle eine aktive Kampagne aus.
-2. In der Detailansicht werden Berechtigungen nach Kategorien strukturiert angezeigt (u. a. Sonderberechtigungen, stellenbasierte Standardrechte sowie bei Soll-Ist-Abgleichen: unberechtigter Wildwuchs, verwaiste Konten und konforme Rechte).
+Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die Systemberechtigungen ihrer Mitarbeiter bzw. den Soll-Ist-Abgleich gegen Zielsystem-Snapshots (`/irm/actual-entitlements`, `TargetSystemImportController`) bestätigen:
+1. Öffne **IRM → Rezertifizierung** (`/irm/certification`, `CertificationController`) und wähle eine aktive Kampagne aus.
+2. In der Detailansicht (`/irm/certification/{id}`) werden Berechtigungen nach Kategorien strukturiert angezeigt (u. a. Sonderberechtigungen, stellenbasierte Standardrechte sowie bei Soll-Ist-Abgleichen: unberechtigter Wildwuchs, verwaiste Konten und konforme Rechte).
 3. **Entscheidungsfindung (Single-Action):** Pro Eintrag kann genau eine Aktion gewählt werden:
    * **„Bestätigen“**: Das Recht ist weiterhin fachlich legitimiert und bleibt aktiv.
    * **„Entziehen“** bzw. **„Bereinigen / Löschen“**: Das Recht bzw. das verwaiste Konto wird zur Deprovisionierung vorgemerkt und ein Task/Ticket für den Berechtigungsmanager erstellt.
@@ -589,22 +593,23 @@ Führungskräfte und Audit-Prüfer müssen in periodischen Abständen die System
 > 💡 **Eigenständiges Handbuch:** Ein umfassendes Handbuch für alle ITIL-Spezialdisziplinen (ECM, MIM, Problem Management, CMDB, SAM & Audit) steht unter [`docs/user_manual/04_itil_specialist_guide.md`](user_manual/04_itil_specialist_guide.md) zur Verfügung.
 
 ### 5.1 Änderungsantrag erstellen (RFC)
-Klicke auf **Changes → Change erstellen** (`/changes/create`):
-* **Change-Typ:** Wähle *Standard* (vorab genehmigt), *Normal* (erfordert CAB) oder *Emergency* (Notfall-Fix).
+Klicke auf **Changes → Change erstellen** (`/tickets/create-change`, `TicketController` / `ChangeController`):
+* **Change-Typ & Kategorie:** Wähle *Standard* (vorab genehmigt), *Normal* (erfordert CAB) oder *Emergency* (Notfall-Fix) sowie die Kategorie (`ChangeCategory`: *Release*, *Update*, *Wartung*, *Notfall-Patch*).
 * **Begründung (Business Justification):** Warum ist die Änderung notwendig?
 * **Risiko & Kritikalität:** Niedrig, Mittel, Hoch.
 * **Geplanter Zeitraum:** Start- und Endzeitpunkt.
 * **Rollout-Plan & Fallback-Plan:** Detaillierte Schritt-für-Schritt-Anleitung zur Umsetzung und Rückabwicklung.
 
-### 5.2 Der 7-Phasen-Lebenszyklus eines Changes
-Ein Change durchläuft 7 strukturierte Phasen ([`App\Enums\ChangePhase`](../app/Enums/ChangePhase.php)):
-1. **Entwurf (Draft):** Erfassung und Ausarbeitung durch den Change-Owner.
-2. **Bewertung (Assessment):** Technische Prüfung und Risikoeinstufung.
-3. **CAB-Genehmigung (CAB Approval):** Abstimmung im Genehmigungsgremium.
-4. **Planung (Scheduling):** Koordination des Wartungsfensters.
-5. **Umsetzung (Implementation):** Durchführung der Arbeiten im Wartungsfenster.
-6. **Nachbereitung (Review / PIR):** Überprüfung des Erfolgs.
-7. **Geschlossen (Closed):** Erfolgreicher Abschluss.
+### 5.2 Der 8-Phasen-Lebenszyklus eines Changes
+Ein Change durchläuft strukturierte Phasen ([`App\Enums\ChangePhase`](../app/Enums/ChangePhase.php)):
+1. **Eingereicht (`submitted`):** Erfassung, Risikoanalyse und Ausarbeitung durch den Change-Owner.
+2. **CAB-Prüfung (`cab_review`):** Bewertung und Abstimmung im Change Advisory Board.
+3. **Eingeplant (`scheduled`):** Genehmigter Change mit verbindlichem Wartungsfenster im Change-Kalender.
+4. **In Umsetzung (`implementing`):** Durchführung der technischen Arbeiten im Wartungsfenster.
+5. **Nachbetrachtung / PIR (`pir_review`):** Post-Implementation Review und Erfolgsprüfung vor Abschluss.
+6. **Abgeschlossen (`completed`):** Erfolgreicher Abschluss (inkl. automatischer Übertragung geplanter CI-Attributänderungen in die CMDB).
+7. **Abgelehnt (`rejected`):** Durch das CAB abgelehnter Änderungsantrag.
+8. **Abgebrochen (`cancelled`):** Vor oder während der Umsetzung abgebrochener bzw. per Rollback zurückgesetzter Change.
 
 ### 5.3 Change-Kalender & Kollisionsprüfung
 Unter `/changes/calendar`:
@@ -664,7 +669,7 @@ Sobald eine permanente Lösung implementiert wurde:
 
 ### 6.6 Known Error Database (KEDB) & Change Request (RFC) erstellen
 * **In KEDB publizieren:** Über die Aktion **„In KEDB publizieren“** wird aus Problembeschreibung, Ursache und Workaround automatisch ein veröffentlichungsreifer Wissensartikel im Service-Center erstellt.
-* **Change Request (RFC) erstellen:** Über **„Change Request erstellen“** wechselt der Bearbeiter in das Change-Formular (`/changes/create?problem_id={id}`). Die Problem-Referenz wird automatisch übergeben und nach dem Speichern bidirektional im Problem hinterlegt.
+* **Change Request (RFC) erstellen:** Über **„Change Request erstellen“** wechselt der Bearbeiter in das Change-Formular (`/tickets/create-change?problem_id={id}`). Die Problem-Referenz wird automatisch übergeben und nach dem Speichern bidirektional im Problem hinterlegt.
 
 ---
 
@@ -699,7 +704,7 @@ Der Live-War-Room ist die zentrale Kollaborations-Zentrale für das Krisenteam w
 * **Status-Fortschritt:** Umschalten des Lebenszyklus von `Aktiv` über `Monitoring` und `Eingedämmt` bis hin zu `Gelöst`.
 
 ### 7.4 Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)
-Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident ab (`/major-incidents/{id}/close`) und dokumentiert:
+Nach erfolgreicher Lösung der Störung schließt der Incident Commander den Major Incident ab (`POST /major-incidents/{id}/status`) und dokumentiert:
 * **Ursachenanalyse & Root Cause:** Detaillierte technische Feststellung des Primärauslösers.
 * **Präventivmaßnahmen (Action Items):** Geplante Korrekturen (z. B. Monitoring-Schwellenwerte, Redundanzen, Code-Fixes) inklusive Verknüpfung zu Change Requests (RFC) oder Problem-Tickets.
 * **Automatisierter PIR-Bericht:** Unter `/major-incidents/{id}/pir` steht ein druckoptimierter ITIL-Post-Incident-Review mit exakter Zeitachse, MTTR-Metrik, Respondern und Lessons Learned zur Verfügung.
@@ -748,7 +753,7 @@ Benutzer mit der Rolle `revisor` unterliegen strikten Kontrollen:
 * Operative Bearbeiterfunktionen (z. B. Statuswechsel an fremden Tickets, Zuweisungen, Change-Umsetzungen, Stammdatenänderungen) sind ausgeblendet und werden auf HTTP-Ebene durch die [`RevisorReadOnlyMiddleware`](../app/Middleware/RevisorReadOnlyMiddleware.php) mit `HTTP 403 Forbidden` abgewiesen.
 
 ### 9.2 Revisionssicheres Audit-Log durchsuchen & filtern
-Unter **Audit-Log** (`/audit-log`):
+Unter **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):
 * Vollständiges, manipulationssicheres Verzeichnis aller Aktionen im System.
 * Filterbar nach:
   * **Benutzer:** Wer hat die Aktion ausgeführt?
@@ -855,9 +860,9 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
   * Prüf-Gates können ein Quorum mehrerer Stimmen verlangen (`required_approvals_count`, z. B. Erst- und Zweitprüfer bei kritischer Software). Jede Stimme wird mit Begründung, Zeitstempel und eventuellen Auflagen einzeln erfasst.
   * **Strikte Selbstfreigabe-Sperre mit Ausnahme expliziter Antragsteller-Zuständigkeit:** Der Antragsteller kann reguläre Fachprüf- und Management-Gates seines eigenen Beschaffungsverfahrens nicht selbst freigeben (Vier-Augen-Prinzip). Ist ein Gate im Blueprint oder ad-hoc jedoch explizit dem Antragsteller zugewiesen (`assignee_type = requester`, z. B. für Abnahmebestätigungen, Datenschutzunterweisungen oder Vollständigkeitserklärungen), ist der Antragsteller für dieses Gate abstimm- und entscheidungsberechtigt. Formular- und Gate-Checklisten unterstützen dabei neben Text, Zahlen und Auswahllisten auch native Datumsfelder (`date`).
   * **Quorum-Vereinfachung:** Bei regulären Einzelprüfungen (`required_approvals_count = 1`) wird ausschließlich das standardisierte Formular zur verbindlichen Gate-Entscheidung eingeblendet. Die zusätzliche Quorum-Stimmbox wird nur bei echten Mehrpersonen-Quoren (`required_approvals_count > 1`) angezeigt, um Bedienerverwirrung auszuschließen.
-* **Strikte Zuständigkeitsprüfung & Gate-Delegation (`🔄 Zuweisen / Delegieren`, `procurement.gate.assign`):**
+* **Strikte Zuständigkeitsprüfung & Gate-Delegation (`Zuweisen / Delegieren`, `procurement.gate.assign`):**
   * Ein Prüf-Gate darf nur von der jeweils zugewiesenen Instanz (organisatorische IRM-Stelle, System-Rolle, Service-Center, fester Benutzer) oder im Notfall-Bypass von Administratoren entschieden werden. Das generische Recht `procurement.gate.decide` erlaubt ohne explizite Zuweisung keine Fremdentscheidungen.
-  * Zugewiesene Prüfer können ihr aktives Gate bei Vertretungsbedarf über den Button **„🔄 Zuweisen / Delegieren“** eigenständig an eine andere Stelle, Rolle, Service-Center oder einen Kollegen übertragen. Prozessverantwortliche mit der Berechtigung `procurement.gate.assign` (bzw. `procurement.manage`) können beliebige offene Gates reallozieren. Jede Neuzuweisung wird mit Begründung in den Aktenkommentaren und im Audit-Log (`procurement.gate.reassigned`) revisionssicher erfasst.
+  * Zugewiesene Prüfer können ihr aktives Gate bei Vertretungsbedarf über den Button **„Zuweisen / Delegieren“** eigenständig an eine andere Stelle, Rolle, Service-Center oder einen Kollegen übertragen. Prozessverantwortliche mit der Berechtigung `procurement.gate.assign` (bzw. `procurement.manage`) können beliebige offene Gates reallozieren. Jede Neuzuweisung wird mit Begründung in den Aktenkommentaren und im Audit-Log (`procurement.gate.reassigned`) revisionssicher erfasst.
 * **Klärungsschleifen & Netto-SLA-Stoppuhr (`/clarify`, `/clarifications/{clarId}/answer`):**
   * Fachprüfer können strukturiert Rückfragen an den Antragsteller richten. Das Gate wechselt in `clarification_requested` und die Netto-SLA-Bearbeitungszeit wird automatisch angehalten.
   * Sobald der Antragsteller über das Formular in der Akte antwortet, läuft die SLA-Stoppuhr weiter und die Pausendauer wird transparent dokumentiert.
@@ -871,7 +876,7 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
     3. *Fachliche Funktion (`test_functional_features`):* Zuständig ist der Antragsteller bzw. Fachbereich (Fachlogik, Benutzeroberfläche, Rollen).
   * **Strukturierte Testmatrix:** Tester dokumentieren einzelne Funktionen zeilenweise mit den Spalten *Funktionsbezeichnung/Testfall*, *Erwartetes Verhalten*, *Testergebnis* (`pending`, `passed`, `passed_with_conditions`, `failed`), *Festgestelltes Ergebnis/Bemerkung* und *Screenshots*.
   * **Screenshots per Zwischenablage (`Ctrl+V`):** Screenshots können direkt per Tastenkürzel (`Ctrl+V`), Drag & Drop oder Datei-Upload angehängt werden. Bildnachweise werden mit SHA-256 Hash gespeichert und verfügen über eine interaktive Lightbox-Vorschau.
-  * **Ergonomische Test-Delegation:** Über die Schaltfläche *„🔄 Test delegieren“* kann der zuständige Tester das Gate an spezialisierte Fachkollegen oder Testgruppen übertragen, inklusive Begründung und Audit-Trail.
+  * **Ergonomische Test-Delegation:** Über die Schaltfläche *„Test delegieren“* kann der zuständige Tester das Gate an spezialisierte Fachkollegen oder Testgruppen übertragen, inklusive Begründung und Audit-Trail.
   * **Freigabesperre:** Ein Test-Gate kann erst freigegeben werden, wenn mindestens ein Testfall dokumentiert wurde. Ist mindestens ein Testfall mit *Fehlgeschlagen (`failed`)* bewertet, sperrt das System die Freigabe des Test-Gates technisch und signalisiert dies im Web-Interface mit einem Warnhinweis.
   * **Testprotokoll im Freigabedossier:** Das exportierte PDF-Dossier enthält ein dediziertes Kapitel mit der vollständigen tabellarischen Testmatrix und kryptografischen SHA-256-Nachweisen aller Screenshots.
 * **Automatisierter Dossier-Versand:**

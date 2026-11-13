@@ -181,12 +181,12 @@ WHERE p.slug = 'procurement.reporting' AND r.slug IN ('admin', 'teamlead');
 
 ## 8. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen PHP-Dateien.
-- [ ] Fristen werden exakt nach dem zugewiesenen SLA-Profil (Geschäftszeiten, Wochenenden, Feiertage) berechnet.
-- [ ] Rückfragen (`clarifications`) an den Antragsteller pausieren ausschließlich das anfragende Gate.
-- [ ] Liegezeiten beim Antragsteller fließen nicht in die Netto-Bearbeitungszeit der Prüfer ein, werden aber im Reporting als `applicant_wait_minutes` transparent dargestellt.
-- [ ] Stakeholder sehen im Gate-Review die eigene Zeit sowie die aggregierte Fremdverzögerung ohne Namensnennung anderer Fachbereiche.
-- [ ] Das mehrstufige Eskalationssystem versendet E-Mails via `mail_queue` bei definierten Schwellenwerten (Vorwarnung, Bruch, Nachlauf).
-- [ ] Das Service-Center hat einen vollständigen Überblick über alle Fristen aller Anträge.
-- [ ] Das Reporting-Dashboard (`/procurement/reporting`) visualisiert SLA-Quoten, Gate-Durchlaufzeiten und exportiert saubere CSV-Dateien.
-- [ ] `php bin/verify_docs.php` schließt fehlerfrei ab.
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen PHP-Dateien.
+- [x] Fristen werden exakt nach dem zugewiesenen SLA-Profil (Geschäftszeiten, Wochenenden, Feiertage) berechnet.
+- [x] Rückfragen (`clarifications`) an den Antragsteller pausieren ausschließlich das anfragende Gate.
+- [x] Liegezeiten beim Antragsteller fließen nicht in die Netto-Bearbeitungszeit der Prüfer ein, werden aber im Reporting als `applicant_wait_minutes` transparent dargestellt.
+- [x] Stakeholder sehen im Gate-Review die eigene Zeit sowie die aggregierte Fremdverzögerung ohne Namensnennung anderer Fachbereiche.
+- [x] Das mehrstufige Eskalationssystem versendet E-Mails via `mail_queue` bei definierten Schwellenwerten (Vorwarnung, Bruch, Nachlauf).
+- [x] Das Service-Center hat einen vollständigen Überblick über alle Fristen aller Anträge.
+- [x] Das Reporting-Dashboard (`/procurement/reporting`) visualisiert SLA-Quoten, Gate-Durchlaufzeiten und exportiert saubere CSV-Dateien.
+- [x] `php bin/verify_docs.php` schließt fehlerfrei ab.

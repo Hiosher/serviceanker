@@ -63,11 +63,11 @@ Es sind keine neuen Tabellen erforderlich. Die bestehenden Tabellen (`roles`, `p
 
 ## 5. Abnahmekriterien & Testfälle
 
-- [ ] `php cli/seed.php --core-only` legt genau die 6 Rollen, Permissions und das Admin-Konto an.
-- [ ] Bei `--core-only` existieren 0 Tickets, 0 Test-Assets in CMDB und 0 IRM-Stellen/Rechte.
-- [ ] `php cli/seed.php --with-test-data` legt Test-User aller Rollen, Tickets, CIs und IRM-Daten an.
-- [ ] Beide Modi sind vollständig idempotent.
-- [ ] `BareMetalSetupService` unterstützt den selektiven Seeding-Modus.
-- [ ] `deploy.sh` und `deploy.ps1` konfigurieren `SEED_TEST_DATA` korrekt in `.env`.
-- [ ] Unit- und Integrationstests validieren beide Seeding-Pfade.
-- [ ] `php bin/verify_docs.php` meldet Erfolg.
+- [x] `php cli/seed.php --core-only` legt genau die 6 Rollen, Permissions und das Admin-Konto an.
+- [x] Bei `--core-only` existieren 0 Tickets, 0 Test-Assets in CMDB und 0 IRM-Stellen/Rechte.
+- [x] `php cli/seed.php --with-test-data` legt Test-User aller Rollen, Tickets, CIs und IRM-Daten an.
+- [x] Beide Modi sind vollständig idempotent.
+- [x] `BareMetalSetupService` unterstützt den selektiven Seeding-Modus.
+- [x] `deploy.sh` und `deploy.ps1` konfigurieren `SEED_TEST_DATA` korrekt in `.env`.
+- [x] Unit- und Integrationstests validieren beide Seeding-Pfade.
+- [x] `php bin/verify_docs.php` meldet Erfolg.
