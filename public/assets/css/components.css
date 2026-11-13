@@ -10887,38 +10887,43 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     border-top: 1px solid var(--border-color);
 }
 
+.proc-dossier-top-sticky {
+    position: sticky;
+    top: 0.25rem;
+    z-index: 85;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+    height: 0;
+    overflow: visible;
+}
+
 .proc-dossier-floating-toggle {
-    position: fixed;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 900;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.65rem 0.85rem;
-    background: var(--primary);
-    color: var(--bg-surface);
-    border: 1px solid var(--primary);
-    border-right: none;
-    border-radius: var(--radius) 0 0 var(--radius);
-    box-shadow: var(--shadow-sm);
-    font-family: inherit;
-    font-size: 0.84rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.15s, transform 0.15s;
-}
-
-.proc-dossier-floating-toggle:hover {
-    background: var(--primary-hover);
-}
-
-.proc-workspace-split.is-dossier-open ~ .proc-dossier-floating-toggle,
-.proc-workspace-split.is-dossier-open .proc-dossier-floating-toggle {
+    pointer-events: auto;
+    height: fit-content;
     background: var(--bg-surface);
-    color: var(--text-main);
-    border-color: var(--border-input);
+    box-shadow: var(--shadow-sm);
+    white-space: nowrap;
+}
+
+.proc-workspace-split:not(.is-dossier-open) .proc-top-toolbar {
+    padding-right: 13.75rem;
+}
+
+.proc-workspace-split.is-dossier-open .proc-dossier-top-sticky,
+.proc-workspace-split.is-dossier-open .proc-dossier-floating-toggle {
+    display: none !important;
+}
+
+@media (max-width: 640px) {
+    .proc-dossier-top-sticky {
+        height: auto;
+        margin-bottom: 0.5rem;
+    }
+
+    .proc-workspace-split:not(.is-dossier-open) .proc-top-toolbar {
+        padding-right: 0;
+    }
 }
 
 @media print {

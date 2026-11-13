@@ -218,18 +218,25 @@ $pipelineStep = match ($procurement->status) {
 $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStatus::REJECTED, \App\Enums\ProcurementStatus::CANCELLED], true);
 ?>
 
-<div class="proc-toolbar">
+<div class="proc-workspace-split" id="procurement-dossier-root">
+<div class="proc-workspace-main">
+
+<div class="proc-dossier-top-sticky">
+    <button type="button"
+            class="btn btn-outline btn-sm proc-dossier-floating-toggle"
+            data-dossier-toggle="1"
+            aria-expanded="false"
+            aria-controls="proc-dossier-sidebar"
+            title="Beschaffungsakte rechts einblenden">
+        <?= svg_icon('book-open') ?> <span data-dossier-toggle-label>Beschaffungsakte einblenden</span>
+    </button>
+</div>
+
+<div class="proc-toolbar proc-top-toolbar">
     <a href="/app-procurement" class="btn btn-outline btn-sm">
         <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
     </a>
     <div class="proc-toolbar-actions">
-        <button type="button"
-                class="btn btn-outline btn-sm"
-                data-dossier-toggle="1"
-                aria-expanded="false"
-                aria-controls="proc-dossier-sidebar">
-            <?= svg_icon('book-open') ?> <span data-dossier-toggle-label>Beschaffungsakte einblenden</span>
-        </button>
         <?php if (!empty($canAdhoc) && !$procurement->status->isTerminal()): ?>
             <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-adhoc-gate">
                 <?= svg_icon('plus') ?> Ad-hoc-Prüfschritt einfügen
@@ -242,9 +249,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         <?php endif; ?>
     </div>
 </div>
-
-<div class="proc-workspace-split" id="procurement-dossier-root">
-<div class="proc-workspace-main">
 
 <!-- Prozessfortschritt (Pipeline) -->
 <div class="card mb-4">
@@ -452,15 +456,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 <?php endif; ?>
                 – <span class="text-muted"><?= e($procurement->vendorName) ?></span>
             </h2>
-        </div>
-        <div class="proc-toolbar-actions">
-            <button type="button"
-                    class="btn btn-outline btn-sm"
-                    data-dossier-toggle="1"
-                    aria-expanded="false"
-                    aria-controls="proc-dossier-sidebar">
-                <?= svg_icon('book-open') ?> <span data-dossier-toggle-label>Beschaffungsakte einblenden</span>
-            </button>
         </div>
     </div>
     <div class="card-body">
@@ -1654,17 +1649,6 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
     </div>
 </aside>
 </div><!-- /.proc-workspace-split -->
-
-<!-- Mitscrollender Laschen-Button am rechten Bildschirmrand (F-057) -->
-<button type="button"
-        class="proc-dossier-floating-toggle"
-        data-dossier-toggle="1"
-        aria-expanded="false"
-        aria-controls="proc-dossier-sidebar"
-        title="Beschaffungsakte am rechten Bildschirmrand ein- oder ausblenden">
-    <?= svg_icon('book-open') ?>
-    <span data-dossier-toggle-label>Beschaffungsakte einblenden</span>
-</button>
 
 <!-- Dialog: Ad-hoc Prüfschritt einfügen -->
 <div id="modal-adhoc-gate" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adhoc-modal-title" style="display: none;">
