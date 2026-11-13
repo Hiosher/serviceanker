@@ -586,6 +586,103 @@ function initDossierInteractions() {
     });
 }
 
+function initDossierSidebar() {
+    const root = document.getElementById('procurement-dossier-root');
+    const sidebar = document.getElementById('proc-dossier-sidebar');
+    if (!root || !sidebar) return;
+
+    const STORAGE_OPEN_KEY = 'serviceanker_proc_dossier_open';
+    const STORAGE_TAB_KEY = 'serviceanker_proc_dossier_tab';
+    const validTabs = ['intake', 'stages', 'docs'];
+    const sidebarBody = sidebar.querySelector('.proc-dossier-body');
+
+    function setActiveTab(tabKey) {
+        const targetTab = validTabs.includes(tabKey) ? tabKey : 'intake';
+        sidebar.querySelectorAll('[data-dossier-tab-btn]').forEach((btn) => {
+            const isMatch = btn.getAttribute('data-dossier-tab-btn') === targetTab;
+            btn.classList.toggle('is-active', isMatch);
+            btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+        sidebar.querySelectorAll('[data-dossier-pane]').forEach((pane) => {
+            const isMatch = pane.getAttribute('data-dossier-pane') === targetTab;
+            pane.classList.toggle('is-active', isMatch);
+        });
+        try {
+            window.localStorage.setItem(STORAGE_TAB_KEY, targetTab);
+        } catch {
+            // LocalStorage nicht verfügbar
+        }
+    }
+
+    function setDossierOpen(isOpen, optionalTabKey) {
+        root.classList.toggle('is-dossier-open', Boolean(isOpen));
+        document.querySelectorAll('[data-dossier-toggle]').forEach((btn) => {
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            const labelEl = btn.querySelector('[data-dossier-toggle-label]');
+            if (labelEl) {
+                labelEl.textContent = isOpen ? 'Beschaffungsakte ausblenden' : 'Beschaffungsakte einblenden';
+            }
+        });
+        if (optionalTabKey) {
+            setActiveTab(optionalTabKey);
+        }
+        try {
+            window.localStorage.setItem(STORAGE_OPEN_KEY, isOpen ? '1' : '0');
+        } catch {
+            // LocalStorage nicht verfügbar
+        }
+    }
+
+    document.querySelectorAll('[data-dossier-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const currentlyOpen = root.classList.contains('is-dossier-open');
+            setDossierOpen(!currentlyOpen);
+        });
+    });
+
+    document.querySelectorAll('[data-dossier-close]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            setDossierOpen(false);
+        });
+    });
+
+    document.querySelectorAll('[data-dossier-open-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const tabKey = btn.getAttribute('data-dossier-open-tab') || 'intake';
+            setDossierOpen(true, tabKey);
+            if (sidebarBody) {
+                sidebarBody.scrollTop = 0;
+            }
+        });
+    });
+
+    sidebar.querySelectorAll('[data-dossier-tab-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const tabKey = btn.getAttribute('data-dossier-tab-btn') || 'intake';
+            setActiveTab(tabKey);
+            if (sidebarBody) {
+                sidebarBody.scrollTop = 0;
+            }
+        });
+    });
+
+    // Initialzustand aus LocalStorage wiederherstellen (Standard: eingeklappt)
+    let savedOpen = false;
+    let savedTab = 'intake';
+    try {
+        savedOpen = window.localStorage.getItem(STORAGE_OPEN_KEY) === '1';
+        const storedTab = window.localStorage.getItem(STORAGE_TAB_KEY);
+        if (storedTab && validTabs.includes(storedTab)) {
+            savedTab = storedTab;
+        }
+    } catch {
+        // Fallback auf Standardwerte
+    }
+
+    setActiveTab(savedTab);
+    setDossierOpen(savedOpen);
+}
+
 function initTestMatrix() {
     const matrices = document.querySelectorAll('[data-test-matrix]');
     if (!matrices.length) return;
@@ -800,5 +897,6 @@ export function initProcurement() {
     initAutoSubmitFilters();
     initWizardForm();
     initDossierInteractions();
+    initDossierSidebar();
     initTestMatrix();
 }

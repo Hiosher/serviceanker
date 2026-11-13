@@ -65,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
         import('./modules/docs.js').then((m) => m.initMarkdownDocs());
     }
     if (
+        window.location.pathname.startsWith('/app-procurement') ||
         window.location.pathname.startsWith('/procurement') ||
         document.querySelector('select[data-auto-submit="true"], #proc-wizard-form, #procurement-dossier-root, .proc-test-matrix')
     ) {

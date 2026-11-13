@@ -223,6 +223,13 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         <?= svg_icon('arrow-left') ?> Zurück zur Übersicht
     </a>
     <div class="proc-toolbar-actions">
+        <button type="button"
+                class="btn btn-outline btn-sm"
+                data-dossier-toggle="1"
+                aria-expanded="false"
+                aria-controls="proc-dossier-sidebar">
+            <?= svg_icon('book-open') ?> <span data-dossier-toggle-label>Beschaffungsakte einblenden</span>
+        </button>
         <?php if (!empty($canAdhoc) && !$procurement->status->isTerminal()): ?>
             <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-adhoc-gate">
                 <?= svg_icon('plus') ?> Ad-hoc-Prüfschritt einfügen
@@ -235,6 +242,9 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         <?php endif; ?>
     </div>
 </div>
+
+<div class="proc-workspace-split" id="procurement-dossier-root">
+<div class="proc-workspace-main">
 
 <!-- Prozessfortschritt (Pipeline) -->
 <div class="card mb-4">
@@ -443,6 +453,15 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 – <span class="text-muted"><?= e($procurement->vendorName) ?></span>
             </h2>
         </div>
+        <div class="proc-toolbar-actions">
+            <button type="button"
+                    class="btn btn-outline btn-sm"
+                    data-dossier-toggle="1"
+                    aria-expanded="false"
+                    aria-controls="proc-dossier-sidebar">
+                <?= svg_icon('book-open') ?> <span data-dossier-toggle-label>Beschaffungsakte einblenden</span>
+            </button>
+        </div>
     </div>
     <div class="card-body">
         <div class="proc-meta-grid">
@@ -525,311 +544,19 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
             </div>
         <?php endif; ?>
 
-        <!-- F-055: Antrags- & Fachfragen des Antragstellers (Intake-Stammdaten) -->
-        <details class="proc-accordion mt-4" open>
-            <summary>
-                <span style="display: inline-flex; align-items: center; gap: 0.45rem;">
-                    <?= svg_icon('file-text') ?>
-                    <span>Antragsangaben &amp; Fachfragen des Antragstellers</span>
-                </span>
-                <span class="badge badge-neutral"><?= count($procurement->intakeData) ?> Felder erfasst</span>
-            </summary>
-            <div class="proc-accordion-body">
-                <?php if ($procurement->intakeData === []): ?>
-                    <p class="text-muted small mb-0">Keine zusätzlichen Fachfragen erfasst.</p>
-                <?php else: ?>
-                    <div class="custom-fields-grid">
-                        <?php foreach ($procurement->intakeData as $k => $v): ?>
-                            <div class="custom-field-item">
-                                <span class="custom-field-label"><?= e($intakeLabels[$k] ?? (string) $k) ?></span>
-                                <div class="custom-field-value">
-                                    <?php
-                                    if (is_scalar($v)) {
-                                        $vStr = (string) $v;
-                                        if (isset($intakeOptionsMap[$k][$vStr])) {
-                                            echo e($intakeOptionsMap[$k][$vStr]) . ' <span class="text-muted small">(' . e($vStr) . ')</span>';
-                                        } elseif ($vStr === 'yes') {
-                                            echo '<span class="badge badge-success">Ja</span>';
-                                        } elseif ($vStr === 'no') {
-                                            echo '<span class="badge badge-neutral">Nein</span>';
-                                        } else {
-                                            echo nl2br(e($vStr));
-                                        }
-                                    } else {
-                                        echo e((string) json_encode($v, JSON_UNESCAPED_UNICODE));
-                                    }
-                                    ?>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-            </div>
-        </details>
-
-        <!-- F-055: Abgeschlossene Prüfphasen (Progressiver Dossier-Verlauf) -->
-        <?php if ($completedStages !== []): ?>
-            <div class="mt-4 pt-3" style="border-top: 1px solid var(--border-color);">
-                <div class="proc-toolbar" style="margin-bottom: 0.85rem;">
-                    <h3 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.45rem;">
-                        <?= svg_icon('check-circle') ?>
-                        <span>Abgeschlossene Phasen &amp; Freigabeprotokoll</span>
-                    </h3>
-                    <span class="badge badge-success"><?= e((string) count($completedStages)) ?> <?= count($completedStages) === 1 ? 'Phase abgeschlossen' : 'Phasen abgeschlossen' ?></span>
-                </div>
-
-                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                    <?php foreach ($completedStages as $sKey => $sData): ?>
-                        <?php
-                        $isLatestClosed = ($sData['order'] === $maxClosedStageOrder);
-                        $badgeClass = $sData['hasRejected'] ? 'badge-danger' : 'badge-success';
-                        $badgeText = $sData['hasRejected']
-                            ? 'Abgelehnt (' . $sData['satisfiedCount'] . '/' . $sData['totalCount'] . ')'
-                            : 'Abgeschlossen (' . $sData['satisfiedCount'] . '/' . $sData['totalCount'] . ')';
-                        ?>
-                        <details class="proc-accordion" style="border-left: 4px solid <?= $sData['hasRejected'] ? 'var(--danger)' : 'var(--success)' ?>;">
-                            <summary>
-                                <span><?= e($sData['title']) ?></span>
-                                <span class="badge <?= e($badgeClass) ?>"><?= e($badgeText) ?></span>
-                            </summary>
-
-                            <div class="proc-accordion-body">
-                                <?php foreach ($sData['gates'] as $gate): ?>
-                                    <?php
-                                    $closedGateMod = $gate->status === \App\Enums\ProcurementGateStatus::REJECTED
-                                        ? 'is-rejected'
-                                        : ($gate->status === \App\Enums\ProcurementGateStatus::APPROVED_WITH_CONDITIONS ? 'is-conditions' : 'is-approved');
-                                    ?>
-                                    <div class="proc-gate-card <?= e($closedGateMod) ?>">
-                                        <div class="proc-toolbar" style="margin-bottom: 0.5rem;">
-                                            <div>
-                                                <h4 class="h6 mb-1"><?= e($gate->gateTitle) ?></h4>
-                                                <div class="small text-muted">
-                                                    Zuständigkeit: <?= e($resolveAssigneeLabel($gate)) ?>
-                                                    <?php if ($gate->decidedAt !== null): ?>
-                                                        · Entschieden am <span class="text-mono"><?= e($gate->decidedAt->format('d.m.Y H:i')) ?></span> Uhr von <strong><?= e($gate->decidedByName ?? ('Benutzer #' . $gate->decidedByUserId)) ?></strong>
-                                                    <?php endif; ?>
-                                                </div>
-                                            </div>
-                                            <span class="badge <?= e($gate->status->badgeClass()) ?>"><?= e($gate->status->label()) ?></span>
-                                        </div>
-
-                                        <?php if ($gate->status === \App\Enums\ProcurementGateStatus::REJECTED): ?>
-                                            <div class="proc-banner proc-banner-danger mb-2">
-                                                <div class="small"><strong>Ablehnungsentscheidung &amp; Begründung:</strong></div>
-                                                <div class="small mt-1" style="white-space: pre-wrap;"><?= e($gate->decisionComment ?? 'Keine Begründung angegeben') ?></div>
-                                            </div>
-                                        <?php elseif ($gate->decisionComment): ?>
-                                            <div class="small text-muted mb-2">
-                                                Prüfvermerk: „<?= e($gate->decisionComment) ?>“
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <?php if ($gate->conditionsText): ?>
-                                            <div class="proc-banner proc-banner-warning mb-2 small">
-                                                <strong>Erteilte Auflagen:</strong> <?= nl2br(e($gate->conditionsText)) ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <?php if ($gate->formData !== []): ?>
-                                            <div class="proc-subbox mt-2">
-                                                <div class="small text-muted mb-1"><strong>Erfasste Prüfinformationen:</strong></div>
-                                                <?php foreach ($gate->formSchema as $field): ?>
-                                                    <?php
-                                                    $fKey    = (string) ($field['key'] ?? '');
-                                                    $fLabel  = (string) ($field['label'] ?? $fKey);
-                                                    $rawAns  = $gate->formData[$fKey] ?? null;
-                                                    $ansText = '–';
-                                                    if ($rawAns !== null && $rawAns !== '') {
-                                                        if (is_scalar($rawAns)) {
-                                                            $strAns = (string) $rawAns;
-                                                            $ansText = $strAns;
-                                                            if (isset($field['options']) && is_array($field['options'])) {
-                                                                foreach ($field['options'] as $optKey => $optVal) {
-                                                                    if (is_array($optVal)) {
-                                                                        $oK = (string) ($optVal['value'] ?? $optKey);
-                                                                        $oL = (string) ($optVal['label'] ?? $oK);
-                                                                    } elseif (is_string($optKey) && !is_numeric($optKey)) {
-                                                                        $oK = (string) $optKey;
-                                                                        $oL = (string) $optVal;
-                                                                    } else {
-                                                                        $oK = (string) $optVal;
-                                                                        $oL = (string) $optVal;
-                                                                    }
-                                                                    if ($oK === $strAns) {
-                                                                        $ansText = $oL;
-                                                                        break;
-                                                                    }
-                                                                }
-                                                            } elseif ($strAns === 'yes') {
-                                                                $ansText = 'Ja';
-                                                            } elseif ($strAns === 'no') {
-                                                                $ansText = 'Nein';
-                                                            }
-                                                        } else {
-                                                            $ansText = (string) json_encode($rawAns, JSON_UNESCAPED_UNICODE);
-                                                        }
-                                                    }
-                                                    ?>
-                                                    <div class="small mb-1">
-                                                        <span class="text-muted"><?= e($fLabel) ?>:</span> <strong><?= e($ansText) ?></strong>
-                                                    </div>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                        <?php
-                                        $hasTestCasesForGate = !empty($testCasesByGate[$gate->id]);
-                                        $isGateTest = !empty($testGateMap[$gate->id]) || $hasTestCasesForGate;
-                                        ?>
-                                        <?php if ($isGateTest && $hasTestCasesForGate): ?>
-                                            <details class="proc-accordion mt-2">
-                                                <summary>
-                                                    <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
-                                                        <?= svg_icon('check-square') ?>
-                                                        <span>Dokumentierte Testfälle ansehen (<?= e((string) count($testCasesByGate[$gate->id])) ?> Testfälle)</span>
-                                                    </span>
-                                                </summary>
-                                                <div class="proc-accordion-body">
-                                                    <?php
-                                                    $testCases = $testCasesByGate[$gate->id];
-                                                    $canDecideThisGate = false;
-                                                    $canReassignThisGate = false;
-                                                    require __DIR__ . '/_test_matrix.php';
-                                                    ?>
-                                                </div>
-                                            </details>
-                                        <?php endif; ?>
-
-                                        <!-- F-055: LIFO-Wiedereröffnung NUR für die zuletzt geschlossene Phase -->
-                                        <?php if ($gate->isDecided() && !empty($canReopen) && !$procurement->status->isTerminal() && $isLatestClosed): ?>
-                                            <details class="proc-accordion mt-2">
-                                                <summary class="text-danger">
-                                                    <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
-                                                        <?= svg_icon('rotate-ccw') ?>
-                                                        <span>Prüfschritt wiedereröffnen (zuletzt geschlossene Phase)</span>
-                                                    </span>
-                                                </summary>
-                                                <div class="proc-accordion-body">
-                                                    <form method="post"
-                                                          action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/reopen"
-                                                          data-confirm="Möchtest du diesen Prüfschritt wirklich wiedereröffnen? Die Phase kehrt zurück in die aktive Bearbeitung."
-                                                          data-confirm-title="Prüfschritt wiedereröffnen"
-                                                          data-confirm-type="danger"
-                                                          data-confirm-btn="Wiedereröffnen">
-                                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                        <div class="form-group">
-                                                            <label for="reopen_closed_<?= e((string) $gate->id) ?>">Begründung der Wiedereröffnung *</label>
-                                                            <input type="text" id="reopen_closed_<?= e((string) $gate->id) ?>" name="reason" class="form-control form-control-sm" placeholder="z. B. Geänderte Sicherheitsanforderungen..." required>
-                                                        </div>
-                                                        <button type="submit" class="btn btn-danger btn-sm">
-                                                            <?= svg_icon('rotate-ccw') ?> Prüfschritt wiedereröffnen
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            </details>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        </details>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        <?php endif; ?>
-    </div>
-</div>
-
-<!-- Konsolidierte Betriebsauflagen -->
-<?php if ($conditionsList !== []): ?>
-    <div class="proc-banner proc-banner-warning">
-        <h3 class="h5 mb-2" style="display: flex; align-items: center; gap: 0.4rem;">
-            <?= svg_icon('alert-triangle') ?>
-            <span>Auflagen aus den Fachprüfungen</span>
-        </h3>
-        <ul class="mb-0">
-            <?php foreach ($conditionsList as $cond): ?>
-                <li class="mb-1 small">
-                    <strong><?= e($cond['gate_title']) ?> (<?= e($cond['decided_by']) ?>):</strong>
-                    <?= nl2br(e($cond['text'])) ?>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-    </div>
-<?php endif; ?>
-
-<!-- Zentraler Hersteller-Dokumentenpool -->
-<div class="card mb-4">
-    <div class="card-header">
-        <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
-            <?= svg_icon('folder') ?>
-            <span>Dateianlagen &amp; Herstellerunterlagen</span>
-        </h2>
-    </div>
-    <div class="card-body">
-        <?php if ($attachments !== []): ?>
-            <div class="table-responsive mb-3">
-                <table class="table mb-0">
-                    <thead>
-                        <tr>
-                            <th>Dokumentkategorie</th>
-                            <th>Dateiname</th>
-                            <th>KI-Textanalyse</th>
-                            <th>Hochgeladen von</th>
-                            <th class="text-right">Aktion</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($attachments as $att): ?>
-                            <tr>
-                                <td>
-                                    <span class="badge <?= e($att->documentCategory->badgeClass()) ?>">
-                                        <?= e($att->documentCategory->label()) ?>
-                                    </span>
-                                </td>
-                                <td title="SHA-256: <?= e($att->sha256Hash) ?>"><strong><?= e($att->originalFilename) ?></strong></td>
-                                <td>
-                                    <?php if ($att->hasExtractedText()): ?>
-                                        <span class="badge badge-success">Für KI-Analyse bereit</span>
-                                    <?php else: ?>
-                                        <span class="badge badge-neutral">Binärdatei</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="small text-muted"><?= e($att->uploadedByName ?? ('Benutzer #' . $att->uploadedByUserId)) ?></td>
-                                <td class="text-right">
-                                    <a href="/app-procurement/<?= e((string) $procurement->id) ?>/attachments/<?= e((string) $att->id) ?>/download" class="btn btn-outline btn-sm">
-                                        <?= svg_icon('download') ?> Herunterladen
-                                    </a>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php else: ?>
-            <p class="text-muted small mb-3">Noch keine Unterlagen hinterlegt.</p>
-        <?php endif; ?>
-
-        <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/attachments" enctype="multipart/form-data" class="proc-subbox">
-            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-            <div class="proc-toolbar-actions" style="align-items: flex-end;">
-                <div class="form-group mb-0" style="min-width: 240px;">
-                    <label for="up_doc_cat">Dokumentkategorie</label>
-                    <select id="up_doc_cat" name="document_category" class="form-control form-control-sm">
-                        <?php foreach ($documentCategories as $cat): ?>
-                            <option value="<?= e($cat->value) ?>"><?= e($cat->label()) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group mb-0" style="flex: 1; min-width: 240px;">
-                    <label for="up_doc_file">Dokument auswählen (PDF, TXT, MD, DOCX, HTML) *</label>
-                    <input type="file" id="up_doc_file" name="document" class="form-control form-control-sm" required>
-                </div>
-                <button type="submit" class="btn btn-secondary btn-sm">
-                    <?= svg_icon('upload') ?> Dokument hochladen
-                </button>
-            </div>
-        </form>
+        <!-- F-057: Schnellzugriff auf die 3 Reiter der rechten Beschaffungsakte -->
+        <div class="proc-dossier-quickbar">
+            <span class="small text-muted"><strong>Beschaffungsakte öffnen:</strong></span>
+            <button type="button" class="btn btn-outline btn-sm" data-dossier-open-tab="intake">
+                <?= svg_icon('file-text') ?> Antragsangaben (<?= count($procurement->intakeData) ?>)
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" data-dossier-open-tab="stages">
+                <?= svg_icon('check-circle') ?> Abgeschlossene Phasen (<?= e((string) count($completedStages)) ?>)
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" data-dossier-open-tab="docs">
+                <?= svg_icon('folder') ?> Unterlagen &amp; Auflagen (<?= e((string) count($attachments)) ?>)
+            </button>
+        </div>
     </div>
 </div>
 
@@ -991,6 +718,9 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                                             <?= e($catLbl) ?> (<?= $hasUploadedCat ? 'vorhanden' : 'fehlt' ?>)
                                         </span>
                                     <?php endforeach; ?>
+                                    <button type="button" class="btn btn-outline btn-xs" data-dossier-open-tab="docs">
+                                        <?= svg_icon('folder') ?> Unterlagen öffnen
+                                    </button>
                                 </div>
                             <?php endif; ?>
 
@@ -1024,16 +754,22 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                             <?php endif; ?>
                         </div>
 
-                        <?php if ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
-                            <div class="proc-toolbar-actions">
+                        <div class="proc-toolbar-actions">
+                            <button type="button"
+                                    class="btn btn-outline btn-sm"
+                                    data-dossier-open-tab="intake"
+                                    title="Antragsangaben, Vorphasen und Unterlagen in der rechten Seitenleiste einblenden">
+                                <?= svg_icon('book-open') ?> Akte einblenden
+                            </button>
+                            <?php if ($canDecideThisGate && $gate->isActionable() && !$procurement->status->isTerminal()): ?>
                                 <button type="button"
                                         class="btn btn-secondary btn-sm btn-ai-gate-prefill"
                                         data-proc-id="<?= e((string) $procurement->id) ?>"
                                         data-gate-id="<?= e((string) $gate->id) ?>">
                                     <?= svg_icon('sparkles') ?> Prüffelder per KI vorbefüllen
                                 </button>
-                            </div>
-                        <?php endif; ?>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
                     <?php $gateVotes = $votesByGate[$gate->id] ?? []; ?>
@@ -1558,6 +1294,377 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         </form>
     </div>
 </div>
+
+</div><!-- /.proc-workspace-main -->
+
+<div class="proc-dossier-backdrop" data-dossier-close="1"></div>
+
+<!-- F-057: Ausklappbare rechte Beschaffungsakte (Split-Screen-Seitenleiste) -->
+<aside class="proc-dossier-sidebar" id="proc-dossier-sidebar" aria-label="Beschaffungsakte">
+    <div class="proc-dossier-header">
+        <h2 class="proc-dossier-header-title">
+            <?= svg_icon('book-open') ?>
+            <span>Beschaffungsakte</span>
+            <code class="small"><?= e($procurement->requestNumber) ?></code>
+        </h2>
+        <button type="button" class="btn btn-outline btn-sm" data-dossier-close="1" title="Beschaffungsakte schließen">
+            <?= svg_icon('x') ?> Schließen
+        </button>
+    </div>
+
+    <div class="proc-dossier-tabs" role="tablist" aria-label="Bereiche der Beschaffungsakte">
+        <button type="button"
+                class="proc-dossier-tab-btn is-active"
+                role="tab"
+                aria-selected="true"
+                data-dossier-tab-btn="intake">
+            <?= svg_icon('file-text') ?>
+            <span>Antrag (<?= count($procurement->intakeData) ?>)</span>
+        </button>
+        <button type="button"
+                class="proc-dossier-tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-dossier-tab-btn="stages">
+            <?= svg_icon('check-circle') ?>
+            <span>Vorphasen (<?= e((string) count($completedStages)) ?>)</span>
+        </button>
+        <button type="button"
+                class="proc-dossier-tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-dossier-tab-btn="docs">
+            <?= svg_icon('folder') ?>
+            <span>Unterlagen (<?= e((string) count($attachments)) ?>)</span>
+        </button>
+    </div>
+
+    <div class="proc-dossier-body">
+        <!-- Tab 1: Antrag & Intake -->
+        <div class="proc-dossier-pane is-active" data-dossier-pane="intake" role="tabpanel">
+            <div class="proc-subbox mb-3">
+                <div class="small text-muted mb-1"><strong>Eckdaten &amp; Zuständigkeiten</strong></div>
+                <div class="small mb-1">
+                    <span class="text-muted">Anwendung:</span>
+                    <strong><?= e($procurement->applicationName) ?><?= $procurement->targetVersion ? ' (' . e($procurement->targetVersion) . ')' : '' ?></strong>
+                </div>
+                <div class="small mb-1">
+                    <span class="text-muted">Hersteller:</span>
+                    <strong><?= e($procurement->vendorName) ?></strong>
+                </div>
+                <div class="small mb-1">
+                    <span class="text-muted">Betriebsmodell:</span>
+                    <strong><?= e($procurement->deploymentModel->label()) ?></strong>
+                </div>
+                <div class="small mb-1">
+                    <span class="text-muted">Antragsteller:</span>
+                    <strong><?= e($procurement->requesterName ?? ('Benutzer #' . $procurement->requesterUserId)) ?></strong>
+                </div>
+            </div>
+
+            <!-- F-055: Antrags- & Fachfragen des Antragstellers (Intake-Stammdaten) -->
+            <div class="proc-toolbar" style="margin-bottom: 0.75rem;">
+                <h3 class="h6 mb-0" style="display: flex; align-items: center; gap: 0.45rem;">
+                    <?= svg_icon('file-text') ?>
+                    <span>Antragsangaben &amp; Fachfragen des Antragstellers</span>
+                </h3>
+                <span class="badge badge-neutral"><?= count($procurement->intakeData) ?> Felder erfasst</span>
+            </div>
+
+            <?php if ($procurement->intakeData === []): ?>
+                <p class="text-muted small mb-0">Keine zusätzlichen Fachfragen erfasst.</p>
+            <?php else: ?>
+                <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                    <?php foreach ($procurement->intakeData as $k => $v): ?>
+                        <div class="proc-subbox-surface">
+                            <span class="proc-meta-label"><?= e($intakeLabels[$k] ?? (string) $k) ?></span>
+                            <div class="small">
+                                <?php
+                                if (is_scalar($v)) {
+                                    $vStr = (string) $v;
+                                    if (isset($intakeOptionsMap[$k][$vStr])) {
+                                        echo '<strong>' . e($intakeOptionsMap[$k][$vStr]) . '</strong> <span class="text-muted">(' . e($vStr) . ')</span>';
+                                    } elseif ($vStr === 'yes') {
+                                        echo '<span class="badge badge-success">Ja</span>';
+                                    } elseif ($vStr === 'no') {
+                                        echo '<span class="badge badge-neutral">Nein</span>';
+                                    } else {
+                                        echo nl2br(e($vStr));
+                                    }
+                                } else {
+                                    echo e((string) json_encode($v, JSON_UNESCAPED_UNICODE));
+                                }
+                                ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Tab 2: Abgeschlossene Phasen & Freigabeprotokoll -->
+        <div class="proc-dossier-pane" data-dossier-pane="stages" role="tabpanel">
+            <div class="proc-toolbar" style="margin-bottom: 0.85rem;">
+                <h3 class="h6 mb-0" style="display: flex; align-items: center; gap: 0.45rem;">
+                    <?= svg_icon('check-circle') ?>
+                    <span>Abgeschlossene Phasen &amp; Freigabeprotokoll</span>
+                </h3>
+                <span class="badge badge-success"><?= e((string) count($completedStages)) ?> <?= count($completedStages) === 1 ? 'Phase abgeschlossen' : 'Phasen abgeschlossen' ?></span>
+            </div>
+
+            <?php if ($completedStages === []): ?>
+                <p class="text-muted small mb-0">Noch keine Prüfphase vollständig abgeschlossen.</p>
+            <?php else: ?>
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <?php foreach ($completedStages as $sKey => $sData): ?>
+                        <?php
+                        $isLatestClosed = ($sData['order'] === $maxClosedStageOrder);
+                        $badgeClass = $sData['hasRejected'] ? 'badge-danger' : 'badge-success';
+                        $badgeText = $sData['hasRejected']
+                            ? 'Abgelehnt (' . $sData['satisfiedCount'] . '/' . $sData['totalCount'] . ')'
+                            : 'Abgeschlossen (' . $sData['satisfiedCount'] . '/' . $sData['totalCount'] . ')';
+                        ?>
+                        <details class="proc-accordion" open style="border-left: 4px solid <?= $sData['hasRejected'] ? 'var(--danger)' : 'var(--success)' ?>;">
+                            <summary>
+                                <span><?= e($sData['title']) ?></span>
+                                <span class="badge <?= e($badgeClass) ?>"><?= e($badgeText) ?></span>
+                            </summary>
+
+                            <div class="proc-accordion-body">
+                                <?php foreach ($sData['gates'] as $gate): ?>
+                                    <?php
+                                    $closedGateMod = $gate->status === \App\Enums\ProcurementGateStatus::REJECTED
+                                        ? 'is-rejected'
+                                        : ($gate->status === \App\Enums\ProcurementGateStatus::APPROVED_WITH_CONDITIONS ? 'is-conditions' : 'is-approved');
+                                    ?>
+                                    <div class="proc-gate-card <?= e($closedGateMod) ?>">
+                                        <div class="proc-toolbar" style="margin-bottom: 0.5rem;">
+                                            <div>
+                                                <h4 class="h6 mb-1"><?= e($gate->gateTitle) ?></h4>
+                                                <div class="small text-muted">
+                                                    Zuständigkeit: <?= e($resolveAssigneeLabel($gate)) ?>
+                                                    <?php if ($gate->decidedAt !== null): ?>
+                                                        · Entschieden am <span class="text-mono"><?= e($gate->decidedAt->format('d.m.Y H:i')) ?></span> Uhr von <strong><?= e($gate->decidedByName ?? ('Benutzer #' . $gate->decidedByUserId)) ?></strong>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                            <span class="badge <?= e($gate->status->badgeClass()) ?>"><?= e($gate->status->label()) ?></span>
+                                        </div>
+
+                                        <?php if ($gate->status === \App\Enums\ProcurementGateStatus::REJECTED): ?>
+                                            <div class="proc-banner proc-banner-danger mb-2">
+                                                <div class="small"><strong>Ablehnungsentscheidung &amp; Begründung:</strong></div>
+                                                <div class="small mt-1" style="white-space: pre-wrap;"><?= e($gate->decisionComment ?? 'Keine Begründung angegeben') ?></div>
+                                            </div>
+                                        <?php elseif ($gate->decisionComment): ?>
+                                            <div class="small text-muted mb-2">
+                                                Prüfvermerk: „<?= e($gate->decisionComment) ?>“
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <?php if ($gate->conditionsText): ?>
+                                            <div class="proc-banner proc-banner-warning mb-2 small">
+                                                <strong>Erteilte Auflagen:</strong> <?= nl2br(e($gate->conditionsText)) ?>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <?php if ($gate->formData !== []): ?>
+                                            <div class="proc-subbox mt-2">
+                                                <div class="small text-muted mb-1"><strong>Erfasste Prüfinformationen:</strong></div>
+                                                <?php foreach ($gate->formSchema as $field): ?>
+                                                    <?php
+                                                    $fKey    = (string) ($field['key'] ?? '');
+                                                    $fLabel  = (string) ($field['label'] ?? $fKey);
+                                                    $rawAns  = $gate->formData[$fKey] ?? null;
+                                                    $ansText = '–';
+                                                    if ($rawAns !== null && $rawAns !== '') {
+                                                        if (is_scalar($rawAns)) {
+                                                            $strAns = (string) $rawAns;
+                                                            $ansText = $strAns;
+                                                            if (isset($field['options']) && is_array($field['options'])) {
+                                                                foreach ($field['options'] as $optKey => $optVal) {
+                                                                    if (is_array($optVal)) {
+                                                                        $oK = (string) ($optVal['value'] ?? $optKey);
+                                                                        $oL = (string) ($optVal['label'] ?? $oK);
+                                                                    } elseif (is_string($optKey) && !is_numeric($optKey)) {
+                                                                        $oK = (string) $optKey;
+                                                                        $oL = (string) $optVal;
+                                                                    } else {
+                                                                        $oK = (string) $optVal;
+                                                                        $oL = (string) $optVal;
+                                                                    }
+                                                                    if ($oK === $strAns) {
+                                                                        $ansText = $oL;
+                                                                        break;
+                                                                    }
+                                                                }
+                                                            } elseif ($strAns === 'yes') {
+                                                                $ansText = 'Ja';
+                                                            } elseif ($strAns === 'no') {
+                                                                $ansText = 'Nein';
+                                                            }
+                                                        } else {
+                                                            $ansText = (string) json_encode($rawAns, JSON_UNESCAPED_UNICODE);
+                                                        }
+                                                    }
+                                                    ?>
+                                                    <div class="small mb-1">
+                                                        <span class="text-muted"><?= e($fLabel) ?>:</span> <strong><?= e($ansText) ?></strong>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endif; ?>
+
+                                        <?php
+                                        $hasTestCasesForGate = !empty($testCasesByGate[$gate->id]);
+                                        $isGateTest = !empty($testGateMap[$gate->id]) || $hasTestCasesForGate;
+                                        ?>
+                                        <?php if ($isGateTest && $hasTestCasesForGate): ?>
+                                            <details class="proc-accordion mt-2">
+                                                <summary>
+                                                    <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                                                        <?= svg_icon('check-square') ?>
+                                                        <span>Dokumentierte Testfälle ansehen (<?= e((string) count($testCasesByGate[$gate->id])) ?> Testfälle)</span>
+                                                    </span>
+                                                </summary>
+                                                <div class="proc-accordion-body">
+                                                    <?php
+                                                    $testCases = $testCasesByGate[$gate->id];
+                                                    $canDecideThisGate = false;
+                                                    $canReassignThisGate = false;
+                                                    require __DIR__ . '/_test_matrix.php';
+                                                    ?>
+                                                </div>
+                                            </details>
+                                        <?php endif; ?>
+
+                                        <!-- F-055: LIFO-Wiedereröffnung NUR für die zuletzt geschlossene Phase -->
+                                        <?php if ($gate->isDecided() && !empty($canReopen) && !$procurement->status->isTerminal() && $isLatestClosed): ?>
+                                            <details class="proc-accordion mt-2">
+                                                <summary class="text-danger">
+                                                    <span style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                                                        <?= svg_icon('rotate-ccw') ?>
+                                                        <span>Prüfschritt wiedereröffnen (zuletzt geschlossene Phase)</span>
+                                                    </span>
+                                                </summary>
+                                                <div class="proc-accordion-body">
+                                                    <form method="post"
+                                                          action="/app-procurement/<?= e((string) $procurement->id) ?>/gates/<?= e((string) $gate->id) ?>/reopen"
+                                                          data-confirm="Möchtest du diesen Prüfschritt wirklich wiedereröffnen? Die Phase kehrt zurück in die aktive Bearbeitung."
+                                                          data-confirm-title="Prüfschritt wiedereröffnen"
+                                                          data-confirm-type="danger"
+                                                          data-confirm-btn="Wiedereröffnen">
+                                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                        <div class="form-group">
+                                                            <label for="reopen_closed_<?= e((string) $gate->id) ?>">Begründung der Wiedereröffnung *</label>
+                                                            <input type="text" id="reopen_closed_<?= e((string) $gate->id) ?>" name="reason" class="form-control form-control-sm" placeholder="z. B. Geänderte Sicherheitsanforderungen..." required>
+                                                        </div>
+                                                        <button type="submit" class="btn btn-danger btn-sm">
+                                                            <?= svg_icon('rotate-ccw') ?> Prüfschritt wiedereröffnen
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </details>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </details>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- Tab 3: Unterlagen & Auflagen -->
+        <div class="proc-dossier-pane" data-dossier-pane="docs" role="tabpanel">
+            <?php if ($conditionsList !== []): ?>
+                <div class="proc-banner proc-banner-warning mb-3">
+                    <h3 class="h6 mb-2" style="display: flex; align-items: center; gap: 0.4rem;">
+                        <?= svg_icon('alert-triangle') ?>
+                        <span>Auflagen aus den Fachprüfungen</span>
+                    </h3>
+                    <ul class="mb-0">
+                        <?php foreach ($conditionsList as $cond): ?>
+                            <li class="mb-1 small">
+                                <strong><?= e($cond['gate_title']) ?> (<?= e($cond['decided_by']) ?>):</strong>
+                                <?= nl2br(e($cond['text'])) ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+
+            <div class="proc-toolbar" style="margin-bottom: 0.75rem;">
+                <h3 class="h6 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+                    <?= svg_icon('folder') ?>
+                    <span>Dateianlagen &amp; Herstellerunterlagen</span>
+                </h3>
+                <span class="badge badge-neutral"><?= e((string) count($attachments)) ?> Dateien</span>
+            </div>
+
+            <?php if ($attachments !== []): ?>
+                <div style="display: flex; flex-direction: column; gap: 0.55rem;" class="mb-3">
+                    <?php foreach ($attachments as $att): ?>
+                        <div class="proc-subbox-surface">
+                            <div class="proc-toolbar" style="margin-bottom: 0.35rem;">
+                                <span class="badge <?= e($att->documentCategory->badgeClass()) ?>">
+                                    <?= e($att->documentCategory->label()) ?>
+                                </span>
+                                <?php if ($att->hasExtractedText()): ?>
+                                    <span class="badge badge-success">Für KI-Analyse bereit</span>
+                                <?php else: ?>
+                                    <span class="badge badge-neutral">Binärdatei</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="proc-toolbar" style="margin-bottom: 0;">
+                                <div class="small" title="SHA-256: <?= e($att->sha256Hash) ?>">
+                                    <strong><?= e($att->originalFilename) ?></strong>
+                                    <div class="text-muted">Hochgeladen von <?= e($att->uploadedByName ?? ('Benutzer #' . $att->uploadedByUserId)) ?></div>
+                                </div>
+                                <a href="/app-procurement/<?= e((string) $procurement->id) ?>/attachments/<?= e((string) $att->id) ?>/download" class="btn btn-outline btn-sm">
+                                    <?= svg_icon('download') ?> Herunterladen
+                                </a>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php else: ?>
+                <p class="text-muted small mb-3">Noch keine Unterlagen hinterlegt.</p>
+            <?php endif; ?>
+
+            <form method="post" action="/app-procurement/<?= e((string) $procurement->id) ?>/attachments" enctype="multipart/form-data" class="proc-subbox">
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <div class="form-group">
+                    <label for="up_doc_cat">Dokumentkategorie</label>
+                    <select id="up_doc_cat" name="document_category" class="form-control form-control-sm">
+                        <?php foreach ($documentCategories as $cat): ?>
+                            <option value="<?= e($cat->value) ?>"><?= e($cat->label()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="up_doc_file">Dokument auswählen (PDF, TXT, MD, DOCX, HTML) *</label>
+                    <input type="file" id="up_doc_file" name="document" class="form-control form-control-sm" required>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    <?= svg_icon('upload') ?> Dokument hochladen
+                </button>
+            </form>
+        </div>
+    </div>
+</aside>
+</div><!-- /.proc-workspace-split -->
+
+<!-- Mitscrollender Laschen-Button am rechten Bildschirmrand (F-057) -->
+<button type="button"
+        class="proc-dossier-floating-toggle"
+        data-dossier-toggle="1"
+        aria-expanded="false"
+        aria-controls="proc-dossier-sidebar"
+        title="Beschaffungsakte am rechten Bildschirmrand ein- oder ausblenden">
+    <?= svg_icon('book-open') ?>
+    <span data-dossier-toggle-label>Beschaffungsakte einblenden</span>
+</button>
 
 <!-- Dialog: Ad-hoc Prüfschritt einfügen -->
 <div id="modal-adhoc-gate" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="adhoc-modal-title" style="display: none;">

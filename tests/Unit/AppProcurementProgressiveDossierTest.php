@@ -370,6 +370,15 @@ class AppProcurementProgressiveDossierTest
         $this->assertTrue(str_contains($content, 'Verfahrenskommunikation &amp; Rückfragen'), 'Konsolidierter Kommunikationsbereich muss existieren');
         $this->assertFalse(str_contains($content, '<div class="grid-two-col mb-5" style="align-items:start;margin-bottom:2rem;">'), 'Alte zweispaltige Box mit redundanter Intake-Box muss entfernt sein');
         $this->assertions += 2;
+
+        // 7. F-057: Ausklappbare rechte Beschaffungsakte (Split-Screen-Seitenleiste & 3 Tabs)
+        $this->assertTrue(str_contains($content, 'id="procurement-dossier-root"'), 'Split-Screen-Root muss existieren');
+        $this->assertTrue(str_contains($content, 'id="proc-dossier-sidebar"'), 'Rechte Beschaffungsakte-Seitenleiste muss existieren');
+        $this->assertTrue(str_contains($content, 'data-dossier-tab-btn="intake"'), 'Tab Antrag & Intake muss existieren');
+        $this->assertTrue(str_contains($content, 'data-dossier-tab-btn="stages"'), 'Tab Abgeschlossene Phasen muss existieren');
+        $this->assertTrue(str_contains($content, 'data-dossier-tab-btn="docs"'), 'Tab Unterlagen & Auflagen muss existieren');
+        $this->assertTrue(str_contains($content, 'proc-dossier-floating-toggle'), 'Mitscrollender Laschen-Button muss existieren');
+        $this->assertions += 6;
     }
 
     private function assertTrue(bool $condition, string $msg = 'Assertion failed'): void
