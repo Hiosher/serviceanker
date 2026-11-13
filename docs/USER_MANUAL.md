@@ -146,9 +146,10 @@ Hast du dein Kennwort vergessen, kannst du es selbstständig zurücksetzen:
 3. Du erhältst eine E-Mail mit einem sicheren Einmal-Link (Gültigkeit: 30 Minuten).
 4. Klicke auf den Link in der E-Mail, vergib ein neues Kennwort und bestätige die Eingabe.
 
-### 1.3 Eigenes Profil & Passwort ändern
-Unter **Mein Profil** (`/profile`):
-* Hier siehst du deinen Benutzernamen, deine E-Mail-Adresse, deine zugewiesene Rolle sowie deine Organisationsposition.
+### 1.3 Eigenes Profil, Darstellungsmodus (Dark-Mode) & Passwort ändern
+Unter **Mein Profil** (`/profile`, `ProfileController`) sowie direkt im Benutzer-Dropdown oben rechts:
+* **Stammdaten:** Hier siehst du deinen Benutzernamen, deine E-Mail-Adresse, deine zugewiesene Rolle sowie deine Organisationsposition.
+* **Erscheinungsbild & Darstellung (System / Hell / Dunkel, `F-061`):** Über den dreistufigen Umschalter im aufgeklappten Benutzer-Menü oben rechts oder im Abschnitt *„Erscheinungsbild & Darstellung“* unter `/profile` wechselst du verzögerungsfrei ohne Seiten-Reload zwischen **System** (Standard – folgt automatisch der Hell-/Dunkel-Einstellung deines Betriebssystems), **Hell** und **Dunkel** (kontraststarkes Slate-Dark-Theme). Druckansichten und PDF-Dossiers werden automatisch immer im hellen Drucklayout ausgegeben.
 * **Kennwort ändern:** Gib dein aktuelles Kennwort und zweimal das neue Kennwort ein. Das Kennwort muss den betrieblichen Komplexitätsanforderungen genügen.
 
 ### 1.3.1 Zwei-Faktor-Authentifizierung (MFA / TOTP) einrichten

@@ -3,9 +3,11 @@
  * @var string $content
  * @var string|null $pageTitle
  */
+$rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
+$currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
 ?>
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="<?= e($currentTheme) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

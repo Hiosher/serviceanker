@@ -119,7 +119,7 @@ export function initSmartSearch(
 
         if (!hasKb && !hasServices) {
             dropdown.innerHTML = `
-                <div style="padding:1.5rem;text-align:center;color:#64748b;">
+                <div style="padding:1.5rem;text-align:center;color:var(--text-muted);">
                     <p style="margin:0 0 1rem;font-size:0.95rem;">
                         Keine passenden Einträge für <em>„${escapeHtml(query)}“</em> gefunden.
                     </p>
@@ -140,7 +140,7 @@ export function initSmartSearch(
             const intentLabel = data.detected_intent === 'incident' ? 'Störung vermutet' : (data.detected_intent === 'service_request' ? 'Anfrage vermutet' : 'Analysiert');
             const kwList = data.extracted_keywords && data.extracted_keywords.length > 0 ? data.extracted_keywords.join(', ') : '';
             html += `
-                <div style="background:#f1f5f9;padding:0.45rem 1rem;border-bottom:1px solid #e2e8f0;font-size:0.78rem;color:#475569;display:flex;justify-content:space-between;align-items:center;">
+                <div style="background:var(--bg-input);padding:0.45rem 1rem;border-bottom:1px solid var(--border-color);font-size:0.78rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;">
                     <span><strong>Erkannt:</strong> ${escapeHtml(intentLabel)}</span>
                     ${kwList ? `<span>Tags: <em>${escapeHtml(kwList)}</em></span>` : ''}
                 </div>
@@ -152,8 +152,8 @@ export function initSmartSearch(
         // 1. Spalte: Wissensdatenbank (Self-Service)
         if (hasKb) {
             html += `
-                <div style="padding:1rem;border-right:${hasKb && hasServices ? '1px solid #e2e8f0' : 'none'};">
-                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
+                <div style="padding:1rem;border-right:${hasKb && hasServices ? '1px solid var(--border-color)' : 'none'};">
+                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
                         Wissensdatenbank
                     </div>
                     <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
@@ -161,7 +161,7 @@ export function initSmartSearch(
 
             kbArticles.forEach((art) => {
                 html += `
-                    <div class="search-result-item card" data-type="kb" data-id="${art.id}" style="padding:0.75rem;border:1px solid #e2e8f0;border-radius:6px;transition:all 0.15s;cursor:pointer;background:#fff;"
+                    <div class="search-result-item card" data-type="kb" data-id="${art.id}" style="padding:0.75rem;border:1px solid var(--border-color);border-radius:6px;transition:all 0.15s;cursor:pointer;background:var(--bg-surface);"
                          onclick="window.open('${escapeHtml(art.action_url)}', '_blank')">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
                             <div style="font-weight:600;font-size:0.95rem;color:var(--primary);">
@@ -169,12 +169,12 @@ export function initSmartSearch(
                             </div>
                             <span class="badge badge-info" style="font-size:0.7rem;">${escapeHtml(art.category || 'Wissen')}</span>
                         </div>
-                        <div style="font-size:0.82rem;color:#64748b;margin-top:0.25rem;line-height:1.4;">
+                        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
                             ${escapeHtml(art.snippet)}
                         </div>
-                        <div style="margin-top:0.5rem;padding-top:0.4rem;border-top:1px dashed #f1f5f9;display:flex;justify-content:flex-end;">
+                        <div style="margin-top:0.5rem;padding-top:0.4rem;border-top:1px dashed var(--border-color);display:flex;justify-content:flex-end;">
                             <button type="button" class="btn btn-sm btn-outline btn-deflection-resolve" data-kb-id="${art.id}" data-query="${escapeHtml(query)}"
-                                    style="font-size:0.75rem;padding:0.2rem 0.5rem;color:#16a34a;border-color:#bbf7d0;background:#f0fdf4;"
+                                    style="font-size:0.75rem;padding:0.2rem 0.5rem;color:var(--success);border-color:var(--success);background:var(--success-light);"
                                     onclick="event.stopPropagation(); window.ServiceAnkerResolveKb(this, ${art.id}, '${escapeHtml(query)}')">
                                 Problem gelöst
                             </button>
@@ -190,7 +190,7 @@ export function initSmartSearch(
         if (hasServices) {
             html += `
                 <div style="padding:1rem;">
-                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
+                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:var(--text-muted);margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;">
                         Servicekatalog
                     </div>
                     <div class="list-stack" style="display:flex;flex-direction:column;gap:0.6rem;">
@@ -198,18 +198,18 @@ export function initSmartSearch(
 
             services.forEach((srv) => {
                 html += `
-                    <div class="search-result-item card" data-type="service" data-id="${srv.id}" style="padding:0.75rem;border:1px solid #e2e8f0;border-radius:6px;transition:all 0.15s;cursor:pointer;background:#fff;"
+                    <div class="search-result-item card" data-type="service" data-id="${srv.id}" style="padding:0.75rem;border:1px solid var(--border-color);border-radius:6px;transition:all 0.15s;cursor:pointer;background:var(--bg-surface);"
                          onclick="window.ServiceAnkerSelectService(${srv.id}, '${escapeHtml(srv.action_url)}', '${escapeHtml(query)}')">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
-                            <div style="font-weight:600;font-size:0.95rem;color:#334155;">
+                            <div style="font-weight:600;font-size:0.95rem;color:var(--text-main);">
                                 ${escapeHtml(srv.title)}
                             </div>
-                            <span class="badge badge-secondary" style="font-size:0.7rem;">${escapeHtml(srv.category || 'Katalog')}</span>
+                            <span class="badge badge-neutral" style="font-size:0.7rem;">${escapeHtml(srv.category || 'Katalog')}</span>
                         </div>
-                        <div style="font-size:0.82rem;color:#64748b;margin-top:0.25rem;line-height:1.4;">
+                        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem;line-height:1.4;">
                             ${escapeHtml(srv.snippet)}
                         </div>
-                        <div style="margin-top:0.4rem;font-size:0.78rem;color:#0284c7;font-weight:500;">
+                        <div style="margin-top:0.4rem;font-size:0.78rem;color:var(--primary);font-weight:500;">
                             Auswählen &rarr;
                         </div>
                     </div>
@@ -223,9 +223,9 @@ export function initSmartSearch(
 
         // Footer: 1-Klick-Incident-Fallback
         html += `
-            <div style="background:#f8fafc;padding:0.85rem 125rem;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
-                <span style="color:#64748b;">Nichts Passendes dabei?</span>
-                <a href="${escapeHtml(fallbackUrl)}" class="btn btn-outline btn-sm search-result-item" style="border-color:#cbd5e1;font-weight:600;"
+            <div style="background:var(--bg-input);padding:0.85rem 1.25rem;border-top:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
+                <span style="color:var(--text-muted);">Nichts Passendes dabei?</span>
+                <a href="${escapeHtml(fallbackUrl)}" class="btn btn-outline btn-sm search-result-item" style="border-color:var(--border-input);font-weight:600;"
                    onclick="window.ServiceAnkerTrackIncidentFallback('${escapeHtml(query)}')">
                     Störung melden &rarr;
                 </a>
@@ -240,11 +240,11 @@ export function initSmartSearch(
     function updateSelection(items) {
         items.forEach((item, i) => {
             if (i === selectedIndex) {
-                item.style.borderColor = '#0284c7';
-                item.style.boxShadow = '0 0 0 2px rgba(2,132,199,0.2)';
+                item.style.borderColor = 'var(--primary)';
+                item.style.boxShadow = '0 0 0 2px var(--primary-light)';
                 item.scrollIntoView({ block: 'nearest' });
             } else {
-                item.style.borderColor = '#e2e8f0';
+                item.style.borderColor = 'var(--border-color)';
                 item.style.boxShadow = 'none';
             }
         });
@@ -281,10 +281,10 @@ window.ServiceAnkerResolveKb = async function(btn, kbId, query) {
 
         const card = btn.closest('.search-result-item');
         if (card) {
-            card.style.background = '#f0fdf4';
-            card.style.borderColor = '#86efac';
+            card.style.background = 'var(--success-light)';
+            card.style.borderColor = 'var(--success)';
             card.innerHTML = `
-                <div style="color:#15803d;padding:0.5rem 0;text-align:center;">
+                <div style="color:var(--success);padding:0.5rem 0;text-align:center;">
                     <div style="font-size:1.1rem;font-weight:700;display:flex;align-items:center;justify-content:center;gap:0.4rem;">
                         <svg class="icon" style="width:18px;height:18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                         <span>Wunderbar!</span>

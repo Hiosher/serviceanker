@@ -4,11 +4,13 @@ import { initSearchableSelect } from './modules/searchable_select.js';
 import { initSidebar } from './modules/sidebar.js';
 import { initUserMenu } from './modules/user_menu.js';
 import { initTopbar } from './modules/topbar.js';
+import { initTheme, setTheme } from './modules/theme.js';
 import { confirm, alert, prompt, toast, initModalInterception } from './modules/modal.js';
 
 window.ServiceAnker = {
     apiRequest,
     initSearchableSelect,
+    setTheme,
     confirm,
     alert,
     prompt,
@@ -18,6 +20,7 @@ window.ServiceAnker = {
 
 document.addEventListener('DOMContentLoaded', () => {
     // Globale Kernmodule
+    initTheme();
     initSidebar();
     initTopbar();
     initUserMenu();

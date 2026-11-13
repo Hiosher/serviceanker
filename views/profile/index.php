@@ -2,6 +2,13 @@
 /**
  * @var \App\Models\User $user
  */
+$rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
+$currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
+$themeLabels = [
+    'system' => 'Systemstandard (Automatisch)',
+    'light'  => 'Heller Modus',
+    'dark'   => 'Dunkler Modus',
+];
 ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
@@ -63,6 +70,38 @@
             <p class="text-muted text-xs mt-md mb-0">
                 Stammdaten können von deinem Systemadministrator unter <em>Administration &rarr; Benutzer</em> angepasst werden.
             </p>
+        </fieldset>
+
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend">Erscheinungsbild &amp; Darstellung (Design-Modus)</legend>
+
+            <div class="profile-section-row">
+                <div>
+                    <div class="profile-status-line mb-xs">
+                        <strong>Aktiver Modus:</strong>
+                        <span class="badge badge-primary" id="profile-theme-active-badge"><?= e($themeLabels[$currentTheme] ?? $themeLabels['system']) ?></span>
+                    </div>
+                    <p class="text-muted text-sm mb-0">
+                        Wähle zwischen dem automatischen Systemstandard deines Betriebssystems, dem hellen oder dem abgedunkelten Slate-Dark-Modus. Die Einstellung wird sofort ohne Neuladen übernommen.
+                    </p>
+                </div>
+                <div>
+                    <div class="theme-segmented-control theme-segmented-control-lg" role="group" aria-label="Darstellungsmodus wählen">
+                        <button type="button" class="theme-segment-btn<?= $currentTheme === 'system' ? ' is-active' : '' ?>" data-theme-set="system" aria-pressed="<?= $currentTheme === 'system' ? 'true' : 'false' ?>">
+                            <?= svg_icon('workstation') ?>
+                            <span>System</span>
+                        </button>
+                        <button type="button" class="theme-segment-btn<?= $currentTheme === 'light' ? ' is-active' : '' ?>" data-theme-set="light" aria-pressed="<?= $currentTheme === 'light' ? 'true' : 'false' ?>">
+                            <?= svg_icon('sun') ?>
+                            <span>Hell</span>
+                        </button>
+                        <button type="button" class="theme-segment-btn<?= $currentTheme === 'dark' ? ' is-active' : '' ?>" data-theme-set="dark" aria-pressed="<?= $currentTheme === 'dark' ? 'true' : 'false' ?>">
+                            <?= svg_icon('moon') ?>
+                            <span>Dunkel</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
         </fieldset>
 
         <fieldset class="profile-fieldset">

@@ -57,9 +57,10 @@ Nach der Anmeldung empfängt dich dein persönliches Dashboard:
 * Öffne den Link, vergib ein neues sicheres Kennwort und melde dich erneut an.
 * *Hinweis aus Sicherheitsgründen:* Die Bestätigungsmeldung wird auch dann angezeigt, wenn die E-Mail-Adresse nicht existiert (Schutz vor Benutzer-Enumeration).
 
-### 1.3 Eigenes Profil & Kennwort ändern (`ProfileController`, `/profile`)
+### 1.3 Eigenes Profil, Darstellungsmodus (Dark-Mode) & Kennwort ändern (`ProfileController`, `/profile`)
 Über das Profil-Menü oben rechts (`/profile`, `ProfileController`):
 * **Stammdaten einsehen:** Benutzername, Vor- und Nachname, E-Mail-Adresse und zugewiesene Organisationseinheit.
+* **Darstellungsmodus umschalten (System / Hell / Dunkel, `F-061`):** Direkt im aufgeklappten Benutzer-Dropdown oben rechts sowie unter *„Mein Profil“* kannst du über den 3-Wege-Schalter zwischen **System** (automatische Anpassung an dein Betriebssystem), **Hell** und **Dunkel** (augenschonender Slate-Dark-Modus) wählen. Die Umschaltung erfolgt sofort ohne Neuladen der Seite.
 * **Passwort ändern:** Gib dein aktuelles Kennwort sowie das gewünschte neue Kennwort ein (Mindestlänge und Komplexitätsvorgaben beachten).
 
 ### 1.4 Zwei-Faktor-Authentifizierung (MFA / TOTP) einrichten (`ProfileMfaController`, `/profile/mfa`)

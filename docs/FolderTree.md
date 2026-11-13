@@ -1147,6 +1147,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 058-system-settings-org-positions-fallback.md
 │   │   ├── 059-windows-server-iis-fastcgi-deployment.md
 │   │   ├── 060-modular-base-and-module-manuals.md
+│   │   ├── 061-dark-mode-and-theme-switcher.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1231,6 +1232,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
+│   │       │   ├── theme.js
 │   │       │   ├── tickets.js
 │   │       │   ├── ticket_actions.js
 │   │       │   ├── topbar.js

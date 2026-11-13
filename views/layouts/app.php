@@ -14,6 +14,8 @@ $baseDirForFlag = dirname(__DIR__, 2);
 $isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag')
     || file_exists($baseDirForFlag . '/app/storage/maintenance.flag');
 $isSidebarCollapsed = ($_COOKIE['serviceanker_sidebar_collapsed'] ?? '') === 'true';
+$rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
+$currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
 
 $userId = (int) ($currentUser['id'] ?? \App\Core\Session::get('user_id', 0));
 $currentPath = (string) ($currentPath ?? (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
@@ -21,7 +23,7 @@ $quickLinks = $quickLinks ?? [];
 $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
 ?>
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="<?= e($currentTheme) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -93,6 +95,24 @@ $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
                             <?= svg_icon('user') ?>
                             <span>Mein Profil &amp; Kennwort</span>
                         </a>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-theme-section" role="group" aria-label="Darstellungsmodus">
+                            <span class="dropdown-theme-label">Darstellung</span>
+                            <div class="theme-segmented-control">
+                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'system' ? ' is-active' : '' ?>" data-theme-set="system" aria-pressed="<?= $currentTheme === 'system' ? 'true' : 'false' ?>" title="Systemstandard (automatisch nach Betriebssystem)">
+                                    <?= svg_icon('workstation') ?>
+                                    <span>System</span>
+                                </button>
+                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'light' ? ' is-active' : '' ?>" data-theme-set="light" aria-pressed="<?= $currentTheme === 'light' ? 'true' : 'false' ?>" title="Heller Modus">
+                                    <?= svg_icon('sun') ?>
+                                    <span>Hell</span>
+                                </button>
+                                <button type="button" class="theme-segment-btn<?= $currentTheme === 'dark' ? ' is-active' : '' ?>" data-theme-set="dark" aria-pressed="<?= $currentTheme === 'dark' ? 'true' : 'false' ?>" title="Dunkler Modus">
+                                    <?= svg_icon('moon') ?>
+                                    <span>Dunkel</span>
+                                </button>
+                            </div>
+                        </div>
                         <div class="dropdown-divider"></div>
                         <form method="post" action="/logout" class="dropdown-logout-form">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">

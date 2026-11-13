@@ -55,7 +55,15 @@ Alle Farben und Basismaße sind zentral über CSS Custom Properties definiert. D
 }
 ```
 
-### 2.2 Barrierefreiheit & Kontraste (WCAG 2.1 AA)
+### 2.2 Dark-Mode & Dreistufiger Darstellungs-Umschalter (`F-061`)
+* **Drei Darstellungsmodi:** ServiceAnker unterstützt die Modi **System** (`data-theme="system"`, Standard – folgt automatisch der Betriebssystemeinstellung via `@media (prefers-color-scheme: dark)`), **Hell** (`data-theme="light"`) und **Dunkel** (`data-theme="dark"`).
+* **Slate-Dark-Farbpalette (`html[data-theme="dark"]`):**
+  * `--bg-body: #0f172a` (Seitenhintergrund), `--bg-surface: #1e293b` (Karten, Tabellen, Modale), `--bg-sidebar: #090d16` (abgesetzte Sidebar), `--bg-input: #0f172a` (Eingabefelder).
+  * `--text-main: #f1f5f9`, `--text-secondary: #cbd5e1`, `--text-muted: #94a3b8`, `--border-color: #334155`.
+  * Gedämpfte semantische Status- und Badge-Hintergründe (`rgba(...)`) mit aufgehellten Akzenttexten für lückenlose Lesbarkeit nach WCAG 2.1 AA.
+* **Flackerfreies Server-Rendering (Zero-FOUC):** Die Präferenz wird über `public/assets/js/modules/theme.js` synchron in `localStorage` und im Cookie `serviceanker_theme` gespeichert und bereits serverseitig in `views/layouts/app.php` und `views/layouts/guest.php` auf `<html data-theme="...">` gerendert. Druckansichten (`@media print`) erzwingen stets das helle Drucklayout.
+
+### 2.3 Barrierefreiheit & Kontraste (WCAG 2.1 AA)
 * Fließtext auf Flächen muss mindestens ein Kontrastverhältnis von **4.5:1** aufweisen.
 * Status-Badges und Icons müssen mindestens **3:1** gegen ihren Hintergrund kontrastieren.
 * Text niemals ausschließlich über Farbe vermitteln: Status-Badges kombinieren immer Farbe mit klarem Text (z. B. grün + „Im Zeitplan“).
@@ -114,7 +122,9 @@ Das Layout gliedert sich in zwei Hauptbereiche:
   * **Inhalt des Benutzer-Dropdowns:**
     * Name und Rolle des angemeldeten Benutzers (z. B. „Max Mustermann (Melder)“).
     * Trennlinie.
-    * Links zu „Mein Profil & Kennwort“, „Zwei-Faktor-Schutz (MFA)“, „Benachrichtigungen“ und „Stellvertreter“.
+    * Link zu „Mein Profil & Kennwort“ (inkl. MFA, Benachrichtigungen und Stellvertreter).
+    * Trennlinie.
+    * 3-Wege Segmented Control (`.theme-segmented-control`) zur sofortigen Umschaltung des Darstellungsmodus (**System**, **Hell**, **Dunkel** mit den Icons `workstation`, `sun`, `moon`, `F-061`).
     * Trennlinie.
     * Abmelde-Formular („Abmelden“).
   * Dadurch bleibt die Kopfzeile extrem ruhig und aufgeräumt.
