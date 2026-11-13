@@ -7,22 +7,37 @@
  * @var list<\App\Models\IrmEntitlement> $allEntitlements
  * @var list<\App\Models\User> $allUsers
  * @var \App\Models\User|null $supervisor
+ * @var bool|null $isIrmEnabled
+ * @var string|null $basePositionPath
+ * @var string|null $listUrl
  */
+$isIrmEnabled = (bool) ($isIrmEnabled ?? true);
+$basePositionPath = (string) ($basePositionPath ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings/positions'));
+$listUrl = (string) ($listUrl ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings?tab=positions'));
 $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
-    || \App\Core\Session::hasPermission('irm.admin');
+    || \App\Core\Session::hasPermission('irm.admin')
+    || \App\Core\Session::hasPermission('system.settings');
 
 $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 ?>
 <div class="irm-page-toolbar">
     <div>
-        <a href="/irm/positions" class="btn btn-sm btn-outline">
-            <?= svg_icon('arrow-left') ?> Zurück zur Stellenübersicht
+        <a href="<?= e($listUrl) ?>" class="btn btn-sm btn-outline">
+            <?= svg_icon('arrow-left') ?> <?= $isIrmEnabled ? 'Zurück zur Stellenübersicht' : 'Zurück zu den Systemeinstellungen' ?>
         </a>
     </div>
-    <div>
+    <div class="action-group">
         <span class="badge <?= $position->isActive ? 'badge-success' : 'badge-neutral' ?>">
             <?= $position->isActive ? 'Stelle aktiv' : 'Stelle inaktiv' ?>
         </span>
+        <?php if ($canManage): ?>
+            <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/delete" data-confirm="Möchtest du die Stelle '<?= e($position->name) ?>' wirklich löschen?">
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <button type="submit" class="btn btn-sm btn-outline text-danger">
+                    <?= svg_icon('trash') ?> Stelle löschen
+                </button>
+            </form>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -32,7 +47,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
             <h2>Stammdaten der Stelle</h2>
         </div>
         <div class="card-body">
-            <form method="POST" action="/irm/positions/<?= (int) $position->id ?>" class="form-stack">
+            <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="form-group">
                     <label for="name">Bezeichnung *</label>
@@ -90,7 +105,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 
         <?php if ($canManage): ?>
         <div class="irm-card-section">
-            <form method="POST" action="/irm/positions/<?= (int) $position->id ?>/assign" class="irm-assign-grid">
+            <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/assign" class="irm-assign-grid">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <div class="form-group mb-0">
                     <label for="user_id">Mitarbeiter zuweisen (Eintritt / Joiner) *</label>
@@ -155,6 +170,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
     </div>
 </div>
 
+<?php if ($isIrmEnabled): ?>
 <div class="card">
     <div class="card-header">
         <h2>Sollkonzept: Standard-Berechtigungen dieser Stelle</h2>
@@ -212,3 +228,4 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
         <?php endif; ?>
     </form>
 </div>
+<?php endif; ?>

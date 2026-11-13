@@ -25,6 +25,8 @@ declare(strict_types=1);
  * @var string|null $selectedDocTitle
  * @var int|null $currentUserId
  * @var string $activeTab
+ * @var bool|null $isIrmEnabled
+ * @var list<\App\Models\OrgPosition>|null $orgPositions
  */
 $cert = $sslSettings->certificateDetails;
 $health = $systemHealth ?? [];
@@ -33,6 +35,8 @@ $pendingModuleRequests = $pendingModuleRequests ?? [];
 $moduleRequestsHistory = $moduleRequestsHistory ?? [];
 $dashboardWidgets = $dashboardWidgets ?? [];
 $currentUserId = (int) ($currentUserId ?? 0);
+$isIrmEnabled = (bool) ($isIrmEnabled ?? true);
+$orgPositions = is_array($orgPositions ?? null) ? $orgPositions : [];
 
 $smConfig = $stateMachineConfig ?? [];
 $itilStaffMap = is_array($itilStaffTransitions ?? null) ? $itilStaffTransitions : [];
@@ -124,6 +128,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <button type="button" class="tab-btn <?= $activeTab === 'documentation' ? 'active' : '' ?>" data-tab="tab-documentation">
             <?= svg_icon('book-open') ?> Technische Dokumentation
         </button>
+        <?php if (!$isIrmEnabled): ?>
+            <button type="button" class="tab-btn <?= $activeTab === 'positions' ? 'active' : '' ?>" data-tab="tab-positions">
+                <?= svg_icon('users') ?> Organisatorische Stellen
+                <span class="badge badge-neutral"><?= count($orgPositions) ?></span>
+            </button>
+        <?php endif; ?>
     </div>
 
     <!-- ======================================================================= -->
@@ -1978,4 +1988,17 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
     </div>
+
+    <?php if (!$isIrmEnabled): ?>
+    <!-- ======================================================================= -->
+    <!-- TAB 11: ORGANISATORISCHE STELLEN (FALLBACK BEI DEAKTIVIERTEM IRM-MODUL) -->
+    <!-- ======================================================================= -->
+    <div id="tab-positions" class="tab-content adm-set-panel <?= $activeTab === 'positions' ? 'active' : '' ?>">
+        <?php
+        $positions = $orgPositions;
+        $basePositionPath = '/admin/settings/positions';
+        require dirname(__DIR__, 2) . '/irm/positions_index.php';
+        ?>
+    </div>
+    <?php endif; ?>
 </div>

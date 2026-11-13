@@ -1,22 +1,29 @@
 <?php
 /**
  * @var list<\App\Models\OrgPosition> $positions
+ * @var bool|null $isIrmEnabled
+ * @var string|null $basePositionPath
  */
+$isIrmEnabled = (bool) ($isIrmEnabled ?? true);
+$basePositionPath = (string) ($basePositionPath ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings/positions'));
 $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
-    || \App\Core\Session::hasPermission('irm.admin');
+    || \App\Core\Session::hasPermission('irm.admin')
+    || \App\Core\Session::hasPermission('system.settings');
 ?>
 <div class="card">
     <div class="card-header flex-between">
         <h2>Organisatorische Stellen (<?= (int) count($positions) ?>)</h2>
+        <?php if ($isIrmEnabled): ?>
         <div class="action-group">
             <a href="/irm/entitlements" class="btn btn-sm btn-outline">Sollkonzepte &amp; Systeme (CIs)</a>
             <a href="/irm/certification" class="btn btn-sm btn-outline">Rezertifizierung</a>
         </div>
+        <?php endif; ?>
     </div>
 
     <?php if ($canManage): ?>
     <div class="irm-card-section">
-        <form method="POST" action="/irm/positions" class="irm-inline-create-grid">
+        <form method="POST" action="<?= e($basePositionPath) ?>" class="irm-inline-create-grid">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <div class="form-group mb-0">
                 <label for="name">Bezeichnung der Stelle *</label>
@@ -69,7 +76,7 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
                         <tr>
                             <td><span class="text-mono fw-bold"><?= e($pos->code) ?></span></td>
                             <td>
-                                <a href="/irm/positions/<?= (int) $pos->id ?>" class="irm-link-strong">
+                                <a href="<?= e($basePositionPath) ?>/<?= (int) $pos->id ?>" class="irm-link-strong">
                                     <?= e($pos->name) ?>
                                 </a>
                                 <?php if ($pos->description): ?>
@@ -95,7 +102,9 @@ $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
                                 </span>
                             </td>
                             <td class="text-right">
-                                <a href="/irm/positions/<?= (int) $pos->id ?>" class="btn btn-xs btn-outline">Details &amp; Soll-Rechte</a>
+                                <a href="<?= e($basePositionPath) ?>/<?= (int) $pos->id ?>" class="btn btn-xs btn-outline">
+                                    <?= $isIrmEnabled ? 'Details &amp; Soll-Rechte' : 'Details &amp; Besetzung' ?>
+                                </a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

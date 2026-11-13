@@ -1144,6 +1144,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 055-procurement-progressive-dossier-layout.md
 │   │   ├── 056-flexible-blueprint-workflow-and-triage-engine.md
 │   │   ├── 057-procurement-dossier-sidebar.md
+│   │   ├── 058-system-settings-org-positions-fallback.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1291,6 +1292,7 @@ serviceanker/                       # Repository-Root
 │       ├── StatusPageTest.php
 │       ├── SystemHealthServiceTest.php
 │       ├── SystemSettingsDocumentationIntegrationTest.php
+│       ├── SystemSettingsOrgPositionsFallbackTest.php
 │       ├── TemplateManagementTest.php
 │       ├── TicketActivityTrackingTest.php
 │       ├── TicketEmailCommunicationTest.php

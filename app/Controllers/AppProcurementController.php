@@ -180,7 +180,7 @@ final readonly class AppProcurementController
         }
 
         $isIrmEnabled = $this->moduleManagementService->isEnabled(SystemModule::IRM);
-        $positions = $isIrmEnabled ? $this->irmRepository->findAllPositions(true) : [];
+        $positions = $this->irmRepository->findAllPositions(true);
         $roles = $this->roleRepository->findAll();
         $users = $this->userRepository->findAllActive();
         $serviceCenters = $this->serviceCenterRepository->findAllActive();
@@ -412,7 +412,7 @@ final readonly class AppProcurementController
             $blueprints = $this->blueprintService->getAllBlueprints(true);
 
             $isIrmEnabled = $this->moduleManagementService->isEnabled(SystemModule::IRM);
-            $positions = $isIrmEnabled ? $this->irmRepository->findAllPositions(true) : [];
+            $positions = $this->irmRepository->findAllPositions(true);
             $roles = $this->roleRepository->findAll();
             $users = $this->userRepository->findAllActive();
             $serviceCenters = $this->serviceCenterRepository->findAllActive();

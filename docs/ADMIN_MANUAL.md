@@ -139,7 +139,7 @@ Der Administrationsbereich ist über das Menü oder direkt über folgende URIs e
 
 | Bereich | URL-Pfad | Zuständiger Controller | Benötigtes Recht |
 | :--- | :--- | :--- | :--- |
-| **System-Einstellungen, SSL & Beschaffungs-PDF** | `/admin/settings` (inkl. `?tab=procurement`, `?tab=transitions`) | `SystemSettingsController` | `can:system.settings` |
+| **System-Einstellungen, SSL, Beschaffungs-PDF & Stellen-Fallback** | `/admin/settings` (inkl. `?tab=procurement`, `?tab=transitions`, `?tab=positions` bei deaktiviertem IRM) | `SystemSettingsController`, `PositionController` | `can:system.settings` / `can:irm.positions.manage` |
 | **Dokumentations-Center (/docs)** | `/documentation/admin` (Alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` oder Rolle `admin`/`revisor` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
@@ -677,7 +677,7 @@ In ServiceAnker fungieren Configuration Items der CMDB (`/cmdb`, z. B. *Active D
 
 ### 8.2 Berechtigungskatalog, Organisationspositionen & Zugriffsanträge
 * **Berechtigungen (`EntitlementController`, `/irm/entitlements`):** Pflege einzelner Rollen, Gruppen oder Systemprivilegien (z. B. *SAP_FI_BUCHHALTER*, *AD_VPN_ACCESS*) inkl. Kritikalität, System-Owner-Genehmigungspflicht (`requires_owner_approval`) und Funktionstrennungs-Regeln (SoD).
-* **Organisationspositionen (`PositionController`, `/irm/positions`):** Stellenprofile (z. B. *Finanzbuchhalter*, *Software-Entwickler*) mit automatischer Soll-Berechtigungs-Matrix (`/irm/positions/{id}`, Synchronisation via `POST /irm/positions/{id}/sync-entitlements`) und Mitarbeiter-Zuordnung.
+* **Organisationspositionen (`PositionController`, `/irm/positions` bzw. `/admin/settings?tab=positions`, F-058):** Stellenprofile (z. B. *Finanzbuchhalter*, *Software-Entwickler*) mit Vorgesetzten-Hierarchie (`supervisor_position_id`), Mitarbeiter-Zuordnung (`user_positions`) und – bei aktivem IRM-Modul – automatischer Soll-Berechtigungs-Matrix (`/irm/positions/{id}`, Synchronisation via `POST /irm/positions/{id}/sync-entitlements`). Ist das IRM-Modul deaktiviert, steht die Pflege der Stellen-Stammdaten und Stellenbesetzungen als eigener Reiter **„Organisatorische Stellen“** in den Systemeinstellungen (`/admin/settings?tab=positions` und `/admin/settings/positions/{id}`) zur Verfügung, damit CMDB, Ticket-Genehmigungen und Anwendungsbeschaffung weiterhin auf aktuelle Organisationsstrukturen zugreifen können.
 * **Zugriffsanträge & Übersichten (`AccessRequestController`, `/irm/request`, `/irm/my-access`, `/irm/team-access`):** Beantragung einzelner oder stellenbasierter Berechtigungen inkl. Live-SoD-Prüfung, persönlicher Rechteübersicht („Meine Zugriffe“) und Vorgesetzten-Teamübersicht („Team-Zugriffe“).
 
 ### 8.3 Soll-Ist-Abgleich (Reconciliation) & Schattenrechte-Erkennung

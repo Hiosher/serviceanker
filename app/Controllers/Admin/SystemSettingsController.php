@@ -19,6 +19,7 @@ use App\Enums\ModuleRequestStatus;
 use App\Enums\StateMachineMode;
 use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
+use App\Repositories\IrmRepository;
 use App\Services\AppProcurementPdfService;
 use App\Services\AuditLoggerService;
 use App\Services\CsatService;
@@ -37,6 +38,7 @@ final class SystemSettingsController
     private ModuleManagementService $moduleService;
     private TicketStateMachine $ticketStateMachine;
     private AppProcurementPdfService $procurementPdfService;
+    private ?IrmRepository $irmRepository;
 
     public function __construct(
         private ?CsatService $csatService = null,
@@ -48,6 +50,7 @@ final class SystemSettingsController
         ?TicketStateMachine $ticketStateMachine = null,
         private ?DatabaseGrantGeneratorService $grantGeneratorService = null,
         ?AppProcurementPdfService $procurementPdfService = null,
+        ?IrmRepository $irmRepository = null,
     ) {
         $this->systemHealthService    = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService     = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
@@ -64,10 +67,25 @@ final class SystemSettingsController
                 $this->ticketStateMachine = new TicketStateMachine();
             }
         }
+
+        $this->irmRepository = $irmRepository;
     }
 
     public function index(Request $request): void
     {
+        $activeTab = (string) $request->query('tab', 'system');
+
+        try {
+            $isIrmEnabled = $this->moduleService->isEnabled(SystemModule::IRM);
+        } catch (Throwable) {
+            $isIrmEnabled = true;
+        }
+
+        if ($activeTab === 'positions' && $isIrmEnabled) {
+            Response::redirect('/irm/positions');
+            return;
+        }
+
         $userId = (int) Session::get('user_id', 0);
 
         try {
@@ -122,7 +140,6 @@ final class SystemSettingsController
             $maintenanceStatus = [];
         }
 
-        $activeTab        = (string) $request->query('tab', 'system');
         $migrationService = new \App\Services\DatabaseMigrationService();
 
         $requestedDoc = (string) $request->query('doc', 'TECHNICAL_DOCUMENTATION.md');
@@ -153,7 +170,21 @@ final class SystemSettingsController
 
         $procurementPdfSettings = $this->procurementPdfService->getPdfSettings();
 
+        $orgPositions = [];
+        if (!$isIrmEnabled) {
+            try {
+                $irmRepo = $this->irmRepository ?? new IrmRepository(Database::getConnection());
+                $orgPositions = $irmRepo->findAllPositions();
+            } catch (Throwable $e) {
+                error_log('[SystemSettingsController] Fehler beim Laden der organisatorischen Stellen: ' . $e->getMessage());
+                $orgPositions = [];
+            }
+        }
+
         $allowedTabs = ['system', 'modules', 'dashboard', 'transitions', 'maintenance', 'ssl', 'csat', 'procurement', 'database', 'documentation'];
+        if (!$isIrmEnabled) {
+            $allowedTabs[] = 'positions';
+        }
 
         View::render('admin/settings/index', [
             'pageTitle'                   => 'Systemeinstellungen & Komponenten-Status – ServiceAnker',
@@ -180,6 +211,8 @@ final class SystemSettingsController
             'flexibleStaffTransitions'    => TicketStateMachine::getFlexibleDefaultStaffTransitions(),
             'flexibleRequesterTransitions'=> TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
             'currentUserId'               => $userId,
+            'isIrmEnabled'                => $isIrmEnabled,
+            'orgPositions'                => $orgPositions,
         ]);
     }
 

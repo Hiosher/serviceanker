@@ -10,44 +10,78 @@ use App\Core\View;
 use App\DTOs\AssignUserPositionDto;
 use App\DTOs\CreateOrgPositionDto;
 use App\DTOs\UpdateOrgPositionDto;
+use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
 use App\Repositories\IrmRepository;
 use App\Repositories\UserRepository;
 use App\Services\IrmService;
+use App\Services\ModuleManagementService;
 use Throwable;
 
 final readonly class PositionController
 {
+    private ModuleManagementService $moduleService;
+
     public function __construct(
         private IrmService $irmService,
         private IrmRepository $irmRepository,
         private UserRepository $userRepository,
-    ) {}
+        ?ModuleManagementService $moduleService = null,
+    ) {
+        $this->moduleService = $moduleService ?? new ModuleManagementService();
+    }
 
     public function index(Request $request): void
     {
+        $isIrmEnabled = $this->isIrmEnabled();
+
+        if (!$isIrmEnabled) {
+            Response::redirect('/admin/settings?tab=positions');
+            return;
+        }
+
+        if (str_starts_with($request->path(), '/admin/settings/positions')) {
+            Response::redirect('/irm/positions');
+            return;
+        }
+
         $positions = $this->irmRepository->findAllPositions();
 
         View::render('irm/positions_index', [
-            'positions' => $positions,
-            'pageTitle' => 'Organisatorische Stellen – Identity & Rights Management',
+            'positions'        => $positions,
+            'isIrmEnabled'     => true,
+            'basePositionPath' => '/irm/positions',
+            'listUrl'          => '/irm/positions',
+            'pageTitle'        => 'Organisatorische Stellen – Identity & Rights Management',
         ]);
     }
 
     public function show(Request $request, string $id): void
     {
         $positionId = (int) $id;
+        $isIrmEnabled = $this->isIrmEnabled();
+        $path = $request->path();
+
+        if (!$isIrmEnabled && str_starts_with($path, '/irm/positions')) {
+            Response::redirect('/admin/settings/positions/' . $positionId);
+            return;
+        }
+        if ($isIrmEnabled && str_starts_with($path, '/admin/settings/positions')) {
+            Response::redirect('/irm/positions/' . $positionId);
+            return;
+        }
+
         $position = $this->irmRepository->findPositionById($positionId);
         if ($position === null) {
             Session::flash('error', "Stelle #{$positionId} nicht gefunden.");
-            Response::redirect('/irm/positions');
+            Response::redirect($this->listUrl($isIrmEnabled));
             return;
         }
 
         $allPositions = $this->irmRepository->findAllPositions();
         $assignedUsers = $this->irmRepository->findUsersByPosition($positionId, onlyActive: false);
-        $sollEntitlements = $this->irmRepository->findEntitlementsForPosition($positionId);
-        $allEntitlements = $this->irmRepository->findAllEntitlements(onlyActive: true);
+        $sollEntitlements = $isIrmEnabled ? $this->irmRepository->findEntitlementsForPosition($positionId) : [];
+        $allEntitlements = $isIrmEnabled ? $this->irmRepository->findAllEntitlements(onlyActive: true) : [];
         $allUsers = $this->userRepository->findAll();
         $supervisor = $this->irmRepository->findSupervisorUserForPosition($positionId);
 
@@ -59,12 +93,16 @@ final readonly class PositionController
             'allEntitlements'  => $allEntitlements,
             'allUsers'         => $allUsers,
             'supervisor'       => $supervisor,
+            'isIrmEnabled'     => $isIrmEnabled,
+            'basePositionPath' => $this->basePositionPath($isIrmEnabled),
+            'listUrl'          => $this->listUrl($isIrmEnabled),
             'pageTitle'        => "Stelle: {$position->name} ({$position->code})",
         ]);
     }
 
     public function store(Request $request): void
     {
+        $isIrmEnabled = $this->isIrmEnabled();
         $supervisorIdRaw = trim((string) $request->input('supervisor_position_id', ''));
         $supervisorId = $supervisorIdRaw !== '' ? (int) $supervisorIdRaw : null;
 
@@ -87,7 +125,7 @@ final readonly class PositionController
                 userAgent:   $request->userAgent(),
             );
             Session::flash('success', "Stelle '{$created->name}' erfolgreich angelegt.");
-            Response::redirect('/irm/positions/' . $created->id);
+            Response::redirect($this->detailUrl($created->id, $isIrmEnabled));
             return;
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -95,12 +133,13 @@ final readonly class PositionController
             Session::flash('error', 'Fehler beim Erstellen der Stelle: ' . $e->getMessage());
         }
 
-        Response::redirect('/irm/positions');
+        Response::redirect($this->listUrl($isIrmEnabled));
     }
 
     public function update(Request $request, string $id): void
     {
         $positionId = (int) $id;
+        $isIrmEnabled = $this->isIrmEnabled();
         $supervisorIdRaw = trim((string) $request->input('supervisor_position_id', ''));
         $supervisorId = $supervisorIdRaw !== '' ? (int) $supervisorIdRaw : null;
 
@@ -128,12 +167,13 @@ final readonly class PositionController
             Session::flash('error', $e->getMessage());
         }
 
-        Response::redirect('/irm/positions/' . $positionId);
+        Response::redirect($this->detailUrl($positionId, $isIrmEnabled));
     }
 
     public function delete(Request $request, string $id): void
     {
         $positionId = (int) $id;
+        $isIrmEnabled = $this->isIrmEnabled();
         $actorUserId = (int) Session::get('user_id', 1);
 
         try {
@@ -141,16 +181,17 @@ final readonly class PositionController
             Session::flash('success', 'Stelle erfolgreich gelöscht.');
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/irm/positions/' . $positionId);
+            Response::redirect($this->detailUrl($positionId, $isIrmEnabled));
             return;
         }
 
-        Response::redirect('/irm/positions');
+        Response::redirect($this->listUrl($isIrmEnabled));
     }
 
     public function assignUser(Request $request, string $id): void
     {
         $positionId = (int) $id;
+        $isIrmEnabled = $this->isIrmEnabled();
         $userId = (int) $request->input('user_id', 0);
         $isPrimary = (bool) $request->input('is_primary', 1);
         $validFrom = (string) $request->input('valid_from', '');
@@ -168,20 +209,25 @@ final readonly class PositionController
 
         try {
             $delta = $this->irmService->assignUserToPosition(
-                dto:         $dto,
-                actorUserId: $actorUserId,
-                ipAddress:   $request->ip(),
-                userAgent:   $request->userAgent(),
+                dto:                      $dto,
+                actorUserId:              $actorUserId,
+                ipAddress:                $request->ip(),
+                userAgent:                $request->userAgent(),
+                evaluateSollEntitlements: $isIrmEnabled,
             );
-            Session::flash('success', sprintf(
-                'Mitarbeiter der Stelle zugewiesen. Sollkonzept ausgewertet: %d Berechtigungen zur Provisionierung eingereiht.',
-                count($delta->addedEntitlementIds)
-            ));
+            if ($isIrmEnabled) {
+                Session::flash('success', sprintf(
+                    'Mitarbeiter der Stelle zugewiesen. Sollkonzept ausgewertet: %d Berechtigungen zur Provisionierung eingereiht.',
+                    count($delta->addedEntitlementIds)
+                ));
+            } else {
+                Session::flash('success', 'Mitarbeiter wurde der Stelle erfolgreich zugewiesen.');
+            }
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
 
-        Response::redirect('/irm/positions/' . $positionId);
+        Response::redirect($this->detailUrl($positionId, $isIrmEnabled));
     }
 
     public function syncEntitlements(Request $request, string $id): void
@@ -205,5 +251,25 @@ final readonly class PositionController
         }
 
         Response::redirect('/irm/positions/' . $positionId);
+    }
+
+    private function isIrmEnabled(): bool
+    {
+        return $this->moduleService->isEnabled(SystemModule::IRM);
+    }
+
+    private function basePositionPath(bool $isIrmEnabled): string
+    {
+        return $isIrmEnabled ? '/irm/positions' : '/admin/settings/positions';
+    }
+
+    private function listUrl(bool $isIrmEnabled): string
+    {
+        return $isIrmEnabled ? '/irm/positions' : '/admin/settings?tab=positions';
+    }
+
+    private function detailUrl(int $positionId, bool $isIrmEnabled): string
+    {
+        return $this->basePositionPath($isIrmEnabled) . '/' . $positionId;
     }
 }

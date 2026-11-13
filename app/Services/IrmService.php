@@ -425,6 +425,7 @@ final readonly class IrmService
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
+        bool $evaluateSollEntitlements = true,
     ): IrmDeltaResultDto {
         $user = $this->userRepository->findById($dto->userId);
         if ($user === null) {
@@ -467,53 +468,55 @@ final readonly class IrmService
                 userAgent:   $userAgent,
             ));
 
-            // Sollkonzept der Zielstelle ermitteln
-            $sollEntitlementIds = $this->irmRepository->findEntitlementIdsForPosition($dto->positionId);
-
-            // Bestehende Ist-Berechtigungen des Benutzers abrufen
-            $existingEntitlements = $this->irmRepository->findUserEntitlements($dto->userId);
-            $activeOrPendingIds = [];
-            foreach ($existingEntitlements as $ue) {
-                if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
-                    $activeOrPendingIds[] = $ue->entitlementId;
-                }
-            }
-
             $addedIds = [];
             $queuedJobIds = [];
 
-            foreach ($sollEntitlementIds as $entId) {
-                if (!in_array($entId, $activeOrPendingIds, true)) {
-                    $ueId = $this->irmRepository->insertUserEntitlement(
-                        userId:             $dto->userId,
-                        entitlementId:      $entId,
-                        assignmentType:     IrmAssignmentType::POSITION_BASED,
-                        sourcePositionId:   $dto->positionId,
-                        ticketId:           null,
-                        status:             IrmEntitlementStatus::PENDING_PROVISIONING,
-                        validFrom:          $validFrom,
-                        validUntil:         null,
-                    );
-                    $addedIds[] = $entId;
+            if ($evaluateSollEntitlements) {
+                // Sollkonzept der Zielstelle ermitteln
+                $sollEntitlementIds = $this->irmRepository->findEntitlementIdsForPosition($dto->positionId);
 
-                    $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
-                    $queuedJobIds[] = $qId;
+                // Bestehende Ist-Berechtigungen des Benutzers abrufen
+                $existingEntitlements = $this->irmRepository->findUserEntitlements($dto->userId);
+                $activeOrPendingIds = [];
+                foreach ($existingEntitlements as $ue) {
+                    if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
+                        $activeOrPendingIds[] = $ue->entitlementId;
+                    }
+                }
 
-                    $this->auditLogger->record(new RecordAuditLogDto(
-                        actorUserId: $actorUserId,
-                        entityType:  'irm_user_entitlement',
-                        entityId:    $ueId,
-                        action:      'irm_entitlement_granted_by_position',
-                        oldValues:   null,
-                        newValues:   [
-                            'user_id'        => $dto->userId,
-                            'entitlement_id' => $entId,
-                            'position_id'    => $dto->positionId,
-                            'action'         => 'grant',
-                        ],
-                        ipAddress:   $ipAddress,
-                        userAgent:   $userAgent,
-                    ));
+                foreach ($sollEntitlementIds as $entId) {
+                    if (!in_array($entId, $activeOrPendingIds, true)) {
+                        $ueId = $this->irmRepository->insertUserEntitlement(
+                            userId:             $dto->userId,
+                            entitlementId:      $entId,
+                            assignmentType:     IrmAssignmentType::POSITION_BASED,
+                            sourcePositionId:   $dto->positionId,
+                            ticketId:           null,
+                            status:             IrmEntitlementStatus::PENDING_PROVISIONING,
+                            validFrom:          $validFrom,
+                            validUntil:         null,
+                        );
+                        $addedIds[] = $entId;
+
+                        $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                        $queuedJobIds[] = $qId;
+
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $actorUserId,
+                            entityType:  'irm_user_entitlement',
+                            entityId:    $ueId,
+                            action:      'irm_entitlement_granted_by_position',
+                            oldValues:   null,
+                            newValues:   [
+                                'user_id'        => $dto->userId,
+                                'entitlement_id' => $entId,
+                                'position_id'    => $dto->positionId,
+                                'action'         => 'grant',
+                            ],
+                            ipAddress:   $ipAddress,
+                            userAgent:   $userAgent,
+                        ));
+                    }
                 }
             }
 

@@ -470,7 +470,7 @@ $router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthM
 $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-014: Systemeinstellungen, CSAT & SSL/TLS-Zertifikatsverwaltung
-$router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage']);
 $router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);
@@ -487,6 +487,14 @@ $router->post('/admin/settings/dashboard', [SystemSettingsController::class, 'sa
 $router->post('/admin/settings/transitions', [SystemSettingsController::class, 'saveTransitions'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/transitions/reset', [SystemSettingsController::class, 'resetTransitions'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/procurement-pdf', [SystemSettingsController::class, 'saveProcurementPdf'], [AuthMiddleware::class, 'can:system.settings']);
+
+// F-058: Organisatorische Stellen in den Systemeinstellungen (Fallback bei deaktiviertem IRM-Modul)
+$router->get('/admin/settings/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,irm.audit.view']);
+$router->post('/admin/settings/positions', [\App\Controllers\Irm\PositionController::class, 'store'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage']);
+$router->get('/admin/settings/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,irm.audit.view']);
+$router->post('/admin/settings/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'update'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage']);
+$router->post('/admin/settings/positions/{id}/delete', [\App\Controllers\Irm\PositionController::class, 'delete'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage']);
+$router->post('/admin/settings/positions/{id}/assign', [\App\Controllers\Irm\PositionController::class, 'assignUser'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage']);
 
 // Wartungsmodus & Ruhe-/Drain-Prüfung API
 $router->get('/api/admin/maintenance/status', [\App\Controllers\Api\MaintenanceModeApiController::class, 'status'], [AuthMiddleware::class, 'can:system.settings']);
@@ -508,12 +516,12 @@ $router->post('/api/admin/database/verify-hardening', [\App\Controllers\Api\Data
 // ============================================================================
 // Feature 014: Identity & Rights Management (IRM / IGA)
 // ============================================================================
-$router->get('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:irm.positions.manage,irm.audit.view', 'module:irm']);
-$router->post('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'store'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
-$router->get('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:irm.positions.manage,irm.audit.view', 'module:irm']);
-$router->post('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'update'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
-$router->post('/irm/positions/{id}/delete', [\App\Controllers\Irm\PositionController::class, 'delete'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
-$router->post('/irm/positions/{id}/assign', [\App\Controllers\Irm\PositionController::class, 'assignUser'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
+$router->get('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:irm.positions.manage,irm.audit.view,system.settings']);
+$router->post('/irm/positions', [\App\Controllers\Irm\PositionController::class, 'store'], [AuthMiddleware::class, 'can:irm.positions.manage,system.settings']);
+$router->get('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'show'], [AuthMiddleware::class, 'can:irm.positions.manage,irm.audit.view,system.settings']);
+$router->post('/irm/positions/{id}', [\App\Controllers\Irm\PositionController::class, 'update'], [AuthMiddleware::class, 'can:irm.positions.manage,system.settings']);
+$router->post('/irm/positions/{id}/delete', [\App\Controllers\Irm\PositionController::class, 'delete'], [AuthMiddleware::class, 'can:irm.positions.manage,system.settings']);
+$router->post('/irm/positions/{id}/assign', [\App\Controllers\Irm\PositionController::class, 'assignUser'], [AuthMiddleware::class, 'can:irm.positions.manage,system.settings']);
 $router->post('/irm/positions/{id}/sync-entitlements', [\App\Controllers\Irm\PositionController::class, 'syncEntitlements'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
 
 $router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements,irm.audit.view', 'module:irm']);
