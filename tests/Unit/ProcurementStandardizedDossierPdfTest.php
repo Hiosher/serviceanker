@@ -59,6 +59,9 @@ class ProcurementStandardizedDossierPdfTest
         $this->setUp();
         $this->testGenerateDossierPdfWithPlannedTestCasesFallbackFromBlueprint();
 
+        $this->setUp();
+        $this->testGenerateDossierPdfWrapsLongInputsWithoutTruncation();
+
         echo "[OK] ProcurementStandardizedDossierPdfTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
 
@@ -624,6 +627,81 @@ class ProcurementStandardizedDossierPdfTest
         $this->assertStringContains('End-to-End Datenexport nach CSV/Excel', $pdfBytes);
         $this->assertStringContains('Mandanten-Datentrennung', $pdfBytes);
         $this->assertStringContains('Mandant A', $pdfBytes);
+    }
+
+    private function testGenerateDossierPdfWrapsLongInputsWithoutTruncation(): void
+    {
+        $longAppName    = 'Enterprise Cloud Collaboration & Document Governance Suite International Edition';
+        $longVendorName = 'Global Enterprise Software Solutions & Cloud Infrastructure Services Holding GmbH';
+        $longIntakeText = 'Dies ist eine sehr ausführliche fachliche Begründung mit mehreren Sätzen, die sicherstellt, '
+            . 'dass lange Eingabefelder im PDF-Dossier sauber über mehrere Zeilen umgebrochen werden und am Ende '
+            . 'der vollständige Schlusssatz erhalten bleibt: ENDE_MARKER_INTAKE_VOLLSTAENDIG.';
+
+        $request = new AppProcurementRequest(
+            id:                     40,
+            requestNumber:          'ANF-2026-00040',
+            blueprintId:            1,
+            title:                  'Umfassendes Beschaffungsvorhaben für die unternehmensweite Kollaborationsplattform',
+            applicationName:        $longAppName,
+            vendorName:             $longVendorName,
+            targetVersion:          '2026.4 Enterprise LTS Build 9981',
+            deploymentModel:        ApplicationDeploymentModel::SAAS,
+            status:                 ProcurementStatus::APPROVED_WITH_CONDITIONS,
+            currentStageKey:        'stage_2',
+            requesterUserId:        1,
+            businessOwnerUserId:    null,
+            technicalOwnerUserId:   null,
+            serviceCenterId:        1,
+            costCenter:             'KST-IT-ENTERPRISE-2026-GLOBAL',
+            estimatedUsersCount:    1250,
+            estimatedOneTimeCost:   15000.0,
+            estimatedAnnualCost:    48000.0,
+            currency:               'EUR',
+            intakeData:             ['detailed_business_case' => $longIntakeText],
+            blueprintSnapshot:      [
+                'intake_form_schema' => [
+                    ['key' => 'detailed_business_case', 'label' => 'Ausführliche fachliche Begründung und Wirtschaftlichkeitsbetrachtung'],
+                ],
+            ],
+            finalDecisionSummary:   null,
+            compiledConditionsText: 'Verpflichtende Nutzung von SSO mit Hardware-Token sowie jährliche Rezertifizierung bis ENDE_MARKER_AUFLAGEN.',
+            linkedCmdbCiId:         null,
+            linkedContractId:       null,
+            linkedLicenseId:        null,
+            linkedChangeTicketId:   null,
+            finalPdfStoragePath:    null,
+            finalPdfSha256:         null,
+            submittedAt:            new DateTimeImmutable('2026-11-10 08:00:00', new DateTimeZone('UTC')),
+            completedAt:            null,
+            createdAt:              new DateTimeImmutable('2026-11-10 07:30:00', new DateTimeZone('UTC')),
+            updatedAt:              new DateTimeImmutable('2026-11-10 09:00:00', new DateTimeZone('UTC')),
+            businessOwnerType:      'position',
+            businessOwnerValue:     '77',
+            blueprintName:          'Konzernweiter Standard-Prüfprozess für geschäftskritische Cloud-Anwendungen',
+        );
+
+        $pdfBytes = $this->pdfService->generateDossierPdf(
+            request:         $request,
+            gates:           [],
+            attachments:     [],
+            votes:           [],
+            clarifications:  [],
+            assigneeLookups: [
+                'positions' => [
+                    77 => 'Hauptabteilungsleitung Digitale Transformation & Enterprise Architecture (HAL-DT-EA)',
+                ],
+            ],
+            testCases:       [],
+            auditLogs:       []
+        );
+
+        // Sowohl Anfang als auch Ende langer Steckbrief-Werte müssen ohne "..."-Abschneiden im PDF stehen
+        $this->assertStringContains('International Edition', $pdfBytes);
+        $this->assertStringContains('Holding GmbH', $pdfBytes);
+        $this->assertStringContains('HAL-DT-EA', $pdfBytes);
+        $this->assertStringContains('ENDE_MARKER_INTAKE_VOLLSTAENDIG', $pdfBytes);
+        $this->assertStringContains('ENDE_MARKER_AUFLAGEN', $pdfBytes);
+        $this->assertStringContains('/BaseFont /Courier', $pdfBytes);
     }
 
     private function assertSame(mixed $expected, mixed $actual): void
