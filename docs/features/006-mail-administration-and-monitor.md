@@ -181,8 +181,6 @@ Gemäß **Architekturregel 1, 2 & 3** (`declare(strict_types=1)`, keine losen Ar
     * `SENT = 'sent'`
     * `FAILED = 'failed'`
     * `CANCELLED = 'cancelled'`
-  * `App\Enums\IngestFilterReason`:
-    * Enum für Ingest-Aktionen (`ticket_created`, `comment_added`, `suppressed_loop_header`, `suppressed_rate_limit`, `ignored_duplicate`, `reprocessed`).
 
 * **Models (`App\Models\*`):**
   * `App\Models\MailCenterProfile`: Repräsentiert die Center-spezifischen Mail-Einstellungen, Signaturen und Inbound/Outbound-Zuweisungen.
@@ -191,9 +189,6 @@ Gemäß **Architekturregel 1, 2 & 3** (`declare(strict_types=1)`, keine losen Ar
 * **Data Transfer Objects (`App\DTOs\*`, `readonly class`):**
   * `SaveMailCenterProfileDto`: Validierte Zuweisung von Inbound/Outbound-Konten, Signaturen und Auto-Reply-Vorlagen je Service-Center.
   * `SaveGlobalMailSettingsDto`: Globale Parameter (Rate-Limits, Loop-Protection-Modi, Standard-Absender).
-  * `RetryMailQueueBatchDto`: Liste von Queue-IDs zur manuellen Wiedereinreihung.
-  * `CancelMailQueueItemDto`: ID und Begründung für den manuellen Abbruch.
-  * `ReprocessIngestLogDto`: ID des Ingest-Logs und Ziel-Ticket-Parameter zur manuellen Übernahme abgewiesener Mails.
   * `MailMonitorStatsDto`: Aggregierte Kennzahlen (Queue-Länge, Fehlerrate letzte 24h, Ingest-Durchsatz).
 
 * **Repositories (`App\Repositories\*`):**

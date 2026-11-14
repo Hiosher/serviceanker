@@ -184,7 +184,7 @@ Gemäß **Architekturregel 1, 2 & 3** (`strict_types=1`, keine untypisierten Arr
 * **Data Transfer Objects (`App\DTOs\*`, `readonly class`):**
   * `SaveLdapConfigDto`: Kapselt die via WebGUI eingereichten Server- und Verbindungseinstellungen inkl. Validierungsregeln.
   * `TestLdapConnectionDto`: Parameter für den asynchronen Socket- & TLS-Handshake-Test.
-  * `TestLdapQueryDto`: Enthält Test-Benutzernamen zum Verifizieren des Filters und Mappings.
+  * `TestLdapBindDto`: Parameter für den Bind- & Suchfilter-Test.
   * `SaveLdapGroupMappingDto`: Erstellen oder Aktualisieren einer Gruppen-zu-Rollen-Zuordnung.
   * `LdapSyncResultDto`: Typisiertes Ergebnis eines Synchronisationslaufs (`usersImported`, `usersUpdated`, `usersDeactivated`, `errors`, `durationSeconds`).
 

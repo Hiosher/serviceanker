@@ -152,7 +152,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── AuditLogFilterDto.php
 │   │   ├── BareMetalPreFlightResultDto.php
 │   │   ├── BareMetalSetupConfigDto.php
-│   │   ├── CancelMailQueueItemDto.php
 │   │   ├── ChangePasswordDto.php
 │   │   ├── ChangeTicketStatusDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
@@ -204,7 +203,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── DecommissionServiceCenterDto.php
 │   │   ├── DeflectionSuggestionDto.php
 │   │   ├── EnqueueMailDto.php
-│   │   ├── EnqueueWebhookDto.php
 │   │   ├── EvaluateCiPolicyResultDto.php
 │   │   ├── ExportDocumentDto.php
 │   │   ├── ExportExecutionRequestDto.php
@@ -296,13 +294,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── RecordAuditLogDto.php
 │   │   ├── RegularizeCertificationItemDto.php
 │   │   ├── ReportExportRequestDto.php
-│   │   ├── ReprocessIngestLogDto.php
 │   │   ├── RequestEntitlementDto.php
 │   │   ├── RequestPermissionGrantDto.php
 │   │   ├── RequestRoleAssignmentGrantDto.php
 │   │   ├── ResolveCiDriftDto.php
 │   │   ├── ResolveConflictDto.php
-│   │   ├── RetryMailQueueBatchDto.php
 │   │   ├── SaveAppearanceSettingsDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCategoryDto.php
@@ -337,7 +333,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── SubscribeBroadcastDto.php
 │   │   ├── TestLdapBindDto.php
 │   │   ├── TestLdapConnectionDto.php
-│   │   ├── TestLdapQueryDto.php
 │   │   ├── TestMsGraphConnectionDto.php
 │   │   ├── TicketFilterDto.php
 │   │   ├── TicketHeartbeatDto.php
@@ -362,13 +357,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateWebhookSubscriptionDto.php
 │   │   ├── UploadedFileDto.php
 │   │   ├── UserNotificationPreferencesDto.php
-│   │   ├── VerifyTotpDto.php
 │   │   └── WorkflowStepDefinitionDto.php
 │   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
 │   │   ├── AiTask.php
 │   │   ├── ApplicationDeploymentModel.php
 │   │   ├── ApprovalStatus.php
-│   │   ├── AuthMethod.php
 │   │   ├── AuthSource.php
 │   │   ├── BroadcastSeverity.php
 │   │   ├── BroadcastStatus.php
@@ -406,7 +399,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── ImportJobStatus.php
 │   │   ├── ImportMode.php
 │   │   ├── ImportTransactionMode.php
-│   │   ├── IngestFilterReason.php
 │   │   ├── IrmAssignmentType.php
 │   │   ├── IrmCampaignStatus.php
 │   │   ├── IrmCampaignType.php
@@ -441,7 +433,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── ProblemStatus.php
 │   │   ├── ProcurementDocumentCategory.php
 │   │   ├── ProcurementGateStatus.php
-│   │   ├── ProcurementPauseReason.php
 │   │   ├── ProcurementSlaStatus.php
 │   │   ├── ProcurementStatus.php
 │   │   ├── ProcurementTestStatus.php
@@ -604,7 +595,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketWorkflowStep.php
 │   │   ├── User.php
 │   │   ├── UserDeputy.php
-│   │   ├── UserNotificationPreference.php
 │   │   ├── UserPosition.php
 │   │   ├── UserQuickLink.php
 │   │   ├── WebhookQueueItem.php
@@ -1211,7 +1201,6 @@ serviceanker/                       # Repository-Root
 │   │   │   └── main.css
 │   │   ├── favicon.svg
 │   │   └── js/
-│   │       ├── admin-mail-accounts.js
 │   │       ├── app.js
 │   │       ├── modules/
 │   │       │   ├── admin_catalog_macros.js
@@ -1374,11 +1363,8 @@ serviceanker/                       # Repository-Root
     │   ├── macros/
     │   │   └── index.php
     │   ├── mail/
-    │   │   ├── center_profiles.php
     │   │   ├── center_profile_edit.php
-    │   │   ├── index.php
-    │   │   ├── monitor.php
-    │   │   └── settings.php
+    │   │   └── index.php
     │   ├── mail_accounts/
     │   │   ├── form.php
     │   │   └── index.php
@@ -1469,7 +1455,6 @@ serviceanker/                       # Repository-Root
     │   └── team_access.php
     ├── kb/
     │   ├── index.php
-    │   ├── manual.php
     │   └── show.php
     ├── layouts/                            # Basis-Layouts (App, Guest, Portal)
     │   ├── app.php

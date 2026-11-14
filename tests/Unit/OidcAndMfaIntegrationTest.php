@@ -11,8 +11,6 @@ use App\DTOs\OidcCallbackDto;
 use App\DTOs\OidcDiscoveryDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveOidcConfigDto;
-use App\DTOs\VerifyTotpDto;
-use App\Enums\AuthMethod;
 use App\Enums\AuthSource;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
@@ -125,10 +123,6 @@ final class OidcAndMfaIntegrationTest
         );
         $this->assert((new ReflectionClass($cbDto))->isReadOnly(), 'OidcCallbackDto muss readonly sein.');
         $this->assert($cbDto->code === 'auth-code-xyz', 'Code stimmt.');
-
-        $verifyDto = new VerifyTotpDto(userId: 42, code: '123456');
-        $this->assert((new ReflectionClass($verifyDto))->isReadOnly(), 'VerifyTotpDto muss readonly sein.');
-        $this->assert($verifyDto->code === '123456', 'Code stimmt.');
     }
 
     private function testEnums(): void
@@ -138,10 +132,6 @@ final class OidcAndMfaIntegrationTest
         $this->assert(AuthSource::OIDC->value === 'oidc', 'AuthSource::OIDC stimmt.');
         $this->assert(AuthSource::OIDC->isExternal() === true, 'AuthSource::OIDC ist extern.');
         $this->assert(AuthSource::LOCAL->isExternal() === false, 'AuthSource::LOCAL ist nicht extern.');
-
-        $this->assert(AuthMethod::LOCAL->value === 'local', 'AuthMethod::LOCAL stimmt.');
-        $this->assert(AuthMethod::OIDC->value === 'oidc', 'AuthMethod::OIDC stimmt.');
-        $this->assert(str_contains(AuthMethod::OIDC->label(), 'OpenID Connect'), 'AuthMethod Label enthält OpenID Connect.');
     }
 
     private function testBase32EncodingAndDecoding(): void

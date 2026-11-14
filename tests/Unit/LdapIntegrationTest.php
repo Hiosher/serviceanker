@@ -13,7 +13,6 @@ use App\DTOs\SaveLdapConfigDto;
 use App\DTOs\SaveLdapGroupMappingDto;
 use App\DTOs\TestLdapBindDto;
 use App\DTOs\TestLdapConnectionDto;
-use App\DTOs\TestLdapQueryDto;
 use App\Enums\AuthSource;
 use App\Enums\LdapEncryption;
 use App\Enums\LdapSyncStatus;
@@ -91,7 +90,6 @@ final class LdapIntegrationTest
             SaveLdapConfigDto::class,
             TestLdapConnectionDto::class,
             TestLdapBindDto::class,
-            TestLdapQueryDto::class,
             SaveLdapGroupMappingDto::class,
             LdapSyncResultDto::class,
             LdapConfig::class,

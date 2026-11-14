@@ -103,7 +103,6 @@ WHERE p.slug = 'procurement.reporting' AND r.slug IN ('admin', 'teamlead');
 
 ### Backed Enums (`App\Enums\*`)
 * `App\Enums\ProcurementSlaStatus`: `ON_TRACK` ('on_track'), `WARNING` ('warning'), `BREACHED` ('breached'), `PAUSED` ('paused'), `COMPLETED` ('completed').
-* `App\Enums\ProcurementPauseReason`: `CLARIFICATION` ('clarification'), `APPLICANT_TASK` ('applicant_task'), `MAINTENANCE` ('maintenance').
 
 ### Models (`App\Models\*`)
 * `App\Models\AppProcurementSlaPause`: Modell für Pausen-Intervalle.

@@ -81,7 +81,7 @@ ALTER TABLE `users`
 
 ## 4. Domänen-Schicht & Services
 
-* **Enums & DTOs:** `App\Enums\AuthMethod` (`LOCAL`, `LDAP`, `OIDC`), `SaveOidcConfigDto`, `VerifyTotpDto`, `OidcCallbackDto`.
+* **Enums & DTOs:** `App\Enums\AuthSource` (`LOCAL`, `LDAP`, `OIDC`), `SaveOidcConfigDto`, `OidcDiscoveryDto`, `OidcCallbackDto`.
 * **Services:**
   * `OidcAuthService`: Führt PKCE-Verifikation durch, holt Discovery-Dokumente (`.well-known/openid-configuration`), validiert ID-Tokens und führt JIT-Provisioning durch.
   * `TotpService`: Erzeugt RFC-6238 Geheimschlüssel, generiert QR-Codes (ohne externe Cloud-Dienste rein lokal mittels SVG/Data-URI), verifiziert 6-stellige Codes mit Zeitfenster-Toleranz und verwaltet sichere Hash-Wiederherstellungscodes.

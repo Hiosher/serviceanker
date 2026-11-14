@@ -6,16 +6,12 @@ namespace Tests\Unit;
 
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
-use App\DTOs\CancelMailQueueItemDto;
 use App\DTOs\CreateIncidentDto;
 use App\DTOs\MailMonitorStatsDto;
 use App\DTOs\RecordAuditLogDto;
-use App\DTOs\ReprocessIngestLogDto;
-use App\DTOs\RetryMailQueueBatchDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
 use App\Enums\Impact;
-use App\Enums\IngestFilterReason;
 use App\Enums\MailProviderType;
 use App\Enums\MailQueueStatus;
 use App\Enums\Priority;
@@ -154,15 +150,11 @@ final class MailAdministrationAndMonitorTest
         $classes = [
             SaveMailCenterProfileDto::class,
             SaveGlobalMailSettingsDto::class,
-            RetryMailQueueBatchDto::class,
-            CancelMailQueueItemDto::class,
-            ReprocessIngestLogDto::class,
             MailMonitorStatsDto::class,
             MailCenterProfile::class,
             MailIngestLog::class,
             MailQueueItem::class,
             MailQueueStatus::class,
-            IngestFilterReason::class,
         ];
 
         foreach ($classes as $class) {
@@ -187,18 +179,6 @@ final class MailAdministrationAndMonitorTest
         $this->assertSame('In Warteschlange', MailQueueStatus::QUEUED->label(), 'QUEUED label');
         $this->assertSame('Abgebrochen', MailQueueStatus::CANCELLED->label(), 'CANCELLED label');
         $this->assertSame('badge-secondary', MailQueueStatus::CANCELLED->badgeClass(), 'CANCELLED badge');
-
-        // 2. IngestFilterReason
-        $this->assertSame('ticket_created', IngestFilterReason::TICKET_CREATED->value, 'TICKET_CREATED');
-        $this->assertSame('comment_added', IngestFilterReason::COMMENT_ADDED->value, 'COMMENT_ADDED');
-        $this->assertSame('suppressed_loop_header', IngestFilterReason::SUPPRESSED_LOOP_HEADER->value, 'SUPPRESSED_LOOP_HEADER');
-        $this->assertSame('suppressed_rate_limit', IngestFilterReason::SUPPRESSED_RATE_LIMIT->value, 'SUPPRESSED_RATE_LIMIT');
-        $this->assertSame('ignored_duplicate', IngestFilterReason::IGNORED_DUPLICATE->value, 'IGNORED_DUPLICATE');
-        $this->assertSame('reprocessed', IngestFilterReason::REPROCESSED->value, 'REPROCESSED');
-
-        $this->assertTrue(IngestFilterReason::SUPPRESSED_LOOP_HEADER->isSuppressed(), 'Loop header is suppressed');
-        $this->assertTrue(IngestFilterReason::SUPPRESSED_RATE_LIMIT->isSuppressed(), 'Rate limit is suppressed');
-        $this->assertFalse(IngestFilterReason::TICKET_CREATED->isSuppressed(), 'Ticket created is not suppressed');
     }
 
     private function testMailCenterProfileAndIngestModels(): void

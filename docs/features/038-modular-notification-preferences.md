@@ -64,8 +64,6 @@ CREATE TABLE IF NOT EXISTS `user_notification_preferences` (
 * **Backed Enums (`App\Enums\*`):**
   * `NotificationEvent`: Backed String Enum für alle unterstützten Ereignisse (`ticket.assigned`, `ticket.commented`, `ticket.created`, `ticket.status_changed`, `ticket.transferred`, `sla.warning`, `sla.breached`, `approval.requested`, `approval.decided`, `change.cab_review`, `change.decided`, `major_incident.broadcast`, `contract.cancellation_warning`).
   * `NotificationPreset`: Backed String Enum für Voreinstellungen (`urgent_only`, `my_work`, `all`, `none`, `custom`).
-* **Models (`App\Models\*`):**
-  * `UserNotificationPreference`: Modell für eine Benutzereinstellung (`id`, `userId`, `eventKey`, `emailEnabled`, `createdAt`, `updatedAt`).
 * **Data Transfer Objects (`App\DTOs\*`, `readonly class`):**
   * `NotificationPreferenceItemDto`: Einzelner Eintrag mit Metadaten (Event-Key, Label, Modul, Kategorie, Beschreibung, EmailEnabled, IsMandatory).
   * `SaveNotificationPreferencesDto`: Übergabe beim Speichern der Präferenzen (`userId`, `preferences`, `preset`, `actorUserId`, `ipAddress`, `userAgent`).

@@ -271,7 +271,7 @@ Gemäß **Architekturregel 4 & 8** (Trennung Web vs. API, einheitliches JSON-Env
   * `GET /admin/mail-accounts/create` & `POST /admin/mail-accounts` – Formular zum Anlegen eines neuen Postfachs (Umschalter zwischen *Microsoft Graph OAuth 2.0* und *Klassisch IMAP/SMTP* inkl. Einrichtungs-Hilfe für Entra ID App-Berechtigungen `Mail.ReadWrite` & `Mail.Send`).
   * `GET /admin/mail-accounts/{id}/edit` & `POST /admin/mail-accounts/{id}` – Bearbeiten eines Postfachs (bestehende Secrets bleiben erhalten, wenn das Geheimnis-Feld leer gelassen wird).
   * `POST /admin/mail-accounts/{id}/toggle` – Schnelles Aktivieren/Deaktivieren des Ingests oder Versands.
-* **API-Controller (`App\Controllers\Api\MailAccountApiController`) & Vanilla JS (`public/assets/js/admin-mail-accounts.js`):**
+* **API-Controller (`App\Controllers\Api\MailAccountApiController`) & ES6-Modul (`public/assets/js/modules/admin_mail.js`):**
   * `POST /api/admin/mail-accounts/test-connection` – Prüft asynchron den OAuth2-Token-Erwerb gegen Microsoft Entra ID und liest testweise die Postfach-Metadaten (`/v1.0/users/{upn}/mailFolders/Inbox` inkl. `unreadItemCount`) aus; gibt das einheitliche JSON-Envelope zurück.
   * `POST /api/admin/mail-accounts/{id}/send-test` – Versendet eine Diagnose-E-Mail über Microsoft Graph bzw. SMTP an eine vom Admin angegebene Empfängeradresse.
   * `POST /api/admin/mail-accounts/{id}/poll-now` – Stößt einen sofortigen, gelockten Ingest-Durchlauf für dieses Postfach aus der WebGUI an.
