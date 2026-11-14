@@ -16,6 +16,7 @@
 /storage/locks/*
 /storage/*.lock
 /storage/*.flag
+/storage/appearance.json
 /storage/maintenance.flag
 maintenance.flag
 *.flag
@@ -34,3 +35,4 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
