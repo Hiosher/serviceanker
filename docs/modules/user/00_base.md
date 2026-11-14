@@ -57,7 +57,7 @@ ServiceAnker verzichtet vollständig auf native Browser-Dialoge:
 
 ### 3.1 Für alle Benutzer: Konto, Darstellungsmodus, MFA, Benachrichtigungen & Stellvertreter
 1. **Passwort & Darstellungsmodus (Dark-Mode) anpassen (`/profile`):**
-   * Klicke oben rechts auf das Benutzer-Symbol: Direkt im Dropdown-Menü kannst du über den 3-Wege-Schalter (**System**, **Hell**, **Dunkel**) das Farbschema sofort ohne Seiten-Reload wechseln (Standard ist *System*, wodurch ServiceAnker automatisch der Einstellung deines Betriebssystems folgt).
+   * Klicke oben rechts auf das Benutzer-Symbol: Direkt im Dropdown-Menü kannst du über den 3-Wege-Schalter (**System**, **Hell**, **Dunkel**) den Helligkeitsmodus sofort ohne Seiten-Reload wechseln (Standard ist *System*, wodurch ServiceAnker automatisch der Einstellung deines Betriebssystems folgt). Das übergeordnete Corporate-Farbschema der Plattform wird zentral durch deinen Systemadministrator in den Systemeinstellungen (`F-062`) vorgegeben und passt sich automatisch an deinen gewählten Helligkeitsmodus an.
    * Wähle **Mein Profil & Kennwort** (`/profile`), um den Darstellungsmodus einzusehen oder dein aktuelles Kennwort sowie zweimal das neue Kennwort einzugeben und auf **Kennwort aktualisieren** zu klicken.
 2. **Zwei-Faktor-Authentifizierung aktivieren (`/profile/mfa`):**
    * Öffne im Profil den Bereich **Zwei-Faktor-Authentifizierung (MFA)**.

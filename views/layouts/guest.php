@@ -5,9 +5,21 @@
  */
 $rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
 $currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
+$guestBaseDir = dirname(__DIR__, 2);
+$allowedColorSchemes = ['blue', 'teal', 'emerald', 'indigo', 'amber', 'slate', 'custom'];
+$resolvedScheme = (string) ($activeColorScheme ?? '');
+if ($resolvedScheme === '' && is_file($guestBaseDir . '/storage/appearance.json')) {
+    $cachedAppearance = @json_decode((string) file_get_contents($guestBaseDir . '/storage/appearance.json'), true);
+    if (is_array($cachedAppearance) && isset($cachedAppearance['color_scheme'])) {
+        $resolvedScheme = (string) $cachedAppearance['color_scheme'];
+    }
+}
+$activeColorScheme = in_array($resolvedScheme, $allowedColorSchemes, true) ? $resolvedScheme : 'blue';
+$customSchemeCssPath = $guestBaseDir . '/public/assets/css/custom-scheme.css';
+$customSchemeCssVersion = (string) ($customSchemeCssVersion ?? (file_exists($customSchemeCssPath) ? filemtime($customSchemeCssPath) : '1'));
 ?>
 <!DOCTYPE html>
-<html lang="de" data-theme="<?= e($currentTheme) ?>">
+<html lang="de" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,6 +28,7 @@ $currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawThe
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/assets/css/main.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/main.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/main.css') : '1' ?>">
     <link rel="stylesheet" href="/assets/css/components.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/components.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/components.css') : '1' ?>">
+    <link rel="stylesheet" href="/assets/css/custom-scheme.css?v=<?= e($customSchemeCssVersion) ?>">
 </head>
 <body class="layout-guest">
     <main class="guest-container">

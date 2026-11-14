@@ -11011,3 +11011,187 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
         display: none !important;
     }
 }
+
+/* ==========================================================================
+   F-062: Globale Farbschemata & Corporate-Design-Konfiguration
+   ========================================================================== */
+
+.scheme-palette-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.scheme-palette-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1.1rem 1.2rem;
+    background: var(--bg-surface);
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.scheme-palette-card:hover {
+    border-color: var(--border-input-hover);
+    box-shadow: var(--shadow-sm);
+}
+
+.scheme-palette-card.is-selected {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+    box-shadow: var(--shadow-sm);
+}
+
+.scheme-palette-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.55rem;
+}
+
+.scheme-palette-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    font-size: 0.96rem;
+    color: var(--text-main);
+}
+
+.scheme-palette-card-desc {
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+    margin: 0 0 0.9rem;
+}
+
+.scheme-swatch-preview {
+    display: flex;
+    align-items: stretch;
+    height: 36px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    background: var(--bg-body);
+}
+
+.scheme-swatch-sidebar {
+    width: 32%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-sidebar-main);
+}
+
+.scheme-swatch-main {
+    width: 68%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 0.65rem;
+    background: var(--bg-surface);
+}
+
+.scheme-swatch-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 0.55rem;
+    border-radius: 4px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-on-primary);
+}
+
+.scheme-swatch-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 42%;
+}
+
+.scheme-swatch-line {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border-color);
+}
+
+.scheme-swatch-line.is-short {
+    width: 65%;
+}
+
+/* Swatch-Farbzuordnungen über zentrale CSS-Variablen */
+.swatch-sidebar-blue { background: var(--swatch-blue-sidebar); }
+.swatch-primary-blue { background: var(--swatch-blue-primary); }
+
+.swatch-sidebar-teal { background: var(--swatch-teal-sidebar); }
+.swatch-primary-teal { background: var(--swatch-teal-primary); }
+
+.swatch-sidebar-emerald { background: var(--swatch-emerald-sidebar); }
+.swatch-primary-emerald { background: var(--swatch-emerald-primary); }
+
+.swatch-sidebar-indigo { background: var(--swatch-indigo-sidebar); }
+.swatch-primary-indigo { background: var(--swatch-indigo-primary); }
+
+.swatch-sidebar-amber { background: var(--swatch-amber-sidebar); }
+.swatch-primary-amber { background: var(--swatch-amber-primary); }
+
+.swatch-sidebar-slate { background: var(--swatch-slate-sidebar); }
+.swatch-primary-slate { background: var(--swatch-slate-primary); }
+
+.swatch-sidebar-custom { background: var(--swatch-custom-sidebar); }
+.swatch-primary-custom { background: var(--swatch-custom-primary); }
+
+.scheme-custom-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--primary);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.scheme-color-picker-group {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.scheme-color-input-native {
+    width: 46px;
+    height: 38px;
+    padding: 2px;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.scheme-wcag-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.scheme-wcag-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background: var(--bg-input);
+}
+

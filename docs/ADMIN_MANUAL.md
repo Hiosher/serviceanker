@@ -48,6 +48,7 @@ Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis**
    - 2.7 [Modulare Architektur & Steuerung einzelner Fachmodule](#27-modulare-architektur--steuerung-einzelner-fachmodule)
    - 2.8 [Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)](#28-startseiten---dashboard-personalisierung-widget-steuerung)
    - 2.9 [Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell](#29-konfigurierbare-ticket-statusübergänge-itil-regelwerk-vs-individuell)
+   - 2.10 [Globales Erscheinungsbild, Farbschemata & Corporate Design](#210-globales-erscheinungsbild-farbschemata--corporate-design)
 3. [Benutzer-, Rollen- & Rechteverwaltung (RBAC)](#3-benutzer--rollen---rechteverwaltung-rbac)
    - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
    - 3.2 [Die 6 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-6-itil-standardrollen--benutzerdefinierte-rollen)
@@ -342,6 +343,23 @@ Unter **Administration → Einstellungen → Startseite & Widgets** (`/admin/set
   * Jedes Widget prüft sein zugrundeliegendes Fachmodul. Ist das Modul inaktiv, wird das Widget auf der Startseite automatisch unterdrückt.
   * In der Administration wird der Abhängigkeitsstatus transparent als Warn- oder Erfolgs-Badge angezeigt.
 * **Audit-Protokollierung:** Jede Änderung an der Startseitenkonfiguration wird im Audit-Log revisionssicher unter `dashboard_widget_toggled` festgehalten.
+
+### 2.10 Globales Erscheinungsbild, Farbschemata & Corporate Design (F-062)
+Unter **Administration → Einstellungen → Erscheinungsbild & Farbschema** (`/admin/settings?tab=appearance`) legen Administratoren das globale Corporate-Farbschema (`ColorSchemeService`) für die gesamte ServiceAnker-Instanz (einschließlich Login-, MFA-, Kennwort-Reset- und CSAT-Seiten) fest:
+
+1. **Kuratierte Enterprise-Farbpaletten (WCAG 2.1 AA):**
+   * **ServiceAnker Blau (`blue` – Standard):** Klassisches ITSM-Blau (`#2563eb`) mit Schiefer-Seitenleiste (`#0f172a`).
+   * **Ozean & Petrol (`teal`):** Ruhige Petrol- und Meeresblautöne (`#0d9488`) für den Schicht- und Leitstandbetrieb.
+   * **Smaragd & Natur (`emerald`):** Souveränes Smaragdgrün (`#059669`) mit tiefdunkler Wald-Seitenleiste (`#0b241c`).
+   * **Königlich Indigo (`indigo`):** Modernes Indigo-Violett (`#4f46e5`) mit nachtblauer Seitenleiste (`#131633`).
+   * **Bernstein & Kupfer (`amber`):** Warme Kupfer- und Bernsteinausprägung (`#b45309`) mit Anthrazit-Seitenleiste (`#1c1917`).
+   * **Schiefer & Monochrom (`slate`):** Zurückhaltendes Graphit- und Schiefer-Schema (`#334155`) für maximalen Inhaltsfokus.
+2. **Eigenes Corporate-Design (`custom` – Benutzerdefiniert):**
+   * Freie Auswahl der **Primär- & Akzentfarbe** sowie der **Sidebar-Hintergrundfarbe** per nativem Color-Picker oder 6-stelligem Hex-Code.
+   * Sämtliche Farbnuancen (Hover-Zustände, Badge-Hintergründe, Rahmen, Dark-Mode-Aufhellungen sowie helle/dunkle Textfarben) und das **WCAG-2.1-Kontrastverhältnis** werden automatisch berechnet.
+3. **Live-Vorschau & Zusammenspiel mit dem Helligkeitsmodus (`F-061`):**
+   * Jede Auswahl wird im Einstellungs-Tab sofort als Live-Vorschau im Browser gerendert und lässt sich direkt mit dem 3-Wege-Umschalter (**System**, **Hell**, **Dunkel**) testen, bevor sie über **Farbschema verbindlich speichern** (`POST /admin/settings/appearance`) revisionssicher in `system_settings` und `audit_logs` (`appearance.settings.updated`) übernommen wird.
+   * Einzelne Benutzer steuern weiterhin individuell ihren bevorzugten Helligkeitsmodus (System / Hell / Dunkel). Druckansichten (`@media print`) und generierte Compliance-PDF-Dossiers bleiben für Dokumentenechtheit stets im neutralen Standard-Drucklayout.
 
 ### 2.9 Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell
 Unter **Administration → Einstellungen → Ticket-Statusübergänge** (`/admin/settings?tab=transitions`) können Administratoren steuern, nach welchem Regelwerk die [`TicketStateMachine`](../app/Services/TicketStateMachine.php) Statuswechsel für Tickets validiert:

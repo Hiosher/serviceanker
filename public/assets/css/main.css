@@ -64,6 +64,20 @@
     --color-success: var(--success);
     --color-warning: var(--warning);
     --color-danger: var(--danger);
+
+    /* Vorschau-Swatches für die Farbschema-Karten (F-062) */
+    --swatch-blue-primary: #2563eb;
+    --swatch-blue-sidebar: #0f172a;
+    --swatch-teal-primary: #0d9488;
+    --swatch-teal-sidebar: #0f292e;
+    --swatch-emerald-primary: #059669;
+    --swatch-emerald-sidebar: #0b241c;
+    --swatch-indigo-primary: #4f46e5;
+    --swatch-indigo-sidebar: #131633;
+    --swatch-amber-primary: #b45309;
+    --swatch-amber-sidebar: #1c1917;
+    --swatch-slate-primary: #334155;
+    --swatch-slate-sidebar: #090d16;
 }
 
 html[data-theme="dark"] {
@@ -187,6 +201,222 @@ html[data-theme="dark"] {
         --mark-text: #fef08a;
         --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
         --shadow-sm: 0 2px 6px -1px rgba(0, 0, 0, 0.45), 0 1px 3px -1px rgba(0, 0, 0, 0.35);
+    }
+}
+
+/* ========================================================================= */
+/* Kuratierte Enterprise-Farbpaletten (F-062) – Hell & Dunkel                */
+/* ========================================================================= */
+
+/* 1. Ozean & Petrol (Teal) */
+html[data-color-scheme="teal"] {
+    --primary: #0d9488;
+    --primary-hover: #0f766e;
+    --primary-light: #ccfbf1;
+    --primary-subtle: #f0fdfa;
+    --primary-border: #99f6e4;
+    --primary-text-strong: #115e59;
+    --text-on-primary: #ffffff;
+    --bg-sidebar: #0f292e;
+    --bg-sidebar-elevated: #163b42;
+    --border-sidebar: #22545d;
+    --text-sidebar-main: #f0fdfa;
+    --text-sidebar-muted: #99cbd2;
+}
+
+html[data-color-scheme="teal"][data-theme="dark"] {
+    --primary: #14b8a6;
+    --primary-hover: #0d9488;
+    --primary-light: rgba(20, 184, 166, 0.18);
+    --primary-subtle: rgba(20, 184, 166, 0.12);
+    --primary-border: rgba(20, 184, 166, 0.36);
+    --primary-text-strong: #5eead4;
+    --text-on-primary: #042f2e;
+    --bg-sidebar: #08181b;
+    --bg-sidebar-elevated: #10272c;
+    --border-sidebar: #1b3d44;
+}
+
+/* 2. Smaragd & Natur (Emerald) */
+html[data-color-scheme="emerald"] {
+    --primary: #059669;
+    --primary-hover: #047857;
+    --primary-light: #d1fae5;
+    --primary-subtle: #ecfdf5;
+    --primary-border: #a7f3d0;
+    --primary-text-strong: #065f46;
+    --text-on-primary: #ffffff;
+    --bg-sidebar: #0b241c;
+    --bg-sidebar-elevated: #12382b;
+    --border-sidebar: #1e5240;
+    --text-sidebar-main: #ecfdf5;
+    --text-sidebar-muted: #9bc5b5;
+}
+
+html[data-color-scheme="emerald"][data-theme="dark"] {
+    --primary: #10b981;
+    --primary-hover: #059669;
+    --primary-light: rgba(16, 185, 129, 0.18);
+    --primary-subtle: rgba(16, 185, 129, 0.12);
+    --primary-border: rgba(16, 185, 129, 0.36);
+    --primary-text-strong: #6ee7b7;
+    --text-on-primary: #022c22;
+    --bg-sidebar: #061611;
+    --bg-sidebar-elevated: #0d261e;
+    --border-sidebar: #173d30;
+}
+
+/* 3. Königlich Indigo (Indigo) */
+html[data-color-scheme="indigo"] {
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-light: #e0e7ff;
+    --primary-subtle: #eef2ff;
+    --primary-border: #c7d2fe;
+    --primary-text-strong: #3730a3;
+    --text-on-primary: #ffffff;
+    --bg-sidebar: #131633;
+    --bg-sidebar-elevated: #1d224c;
+    --border-sidebar: #2e3672;
+    --text-sidebar-main: #f5f7ff;
+    --text-sidebar-muted: #a3aad4;
+}
+
+html[data-color-scheme="indigo"][data-theme="dark"] {
+    --primary: #6366f1;
+    --primary-hover: #4f46e5;
+    --primary-light: rgba(99, 102, 241, 0.18);
+    --primary-subtle: rgba(99, 102, 241, 0.12);
+    --primary-border: rgba(99, 102, 241, 0.36);
+    --primary-text-strong: #a5b4fc;
+    --text-on-primary: #ffffff;
+    --bg-sidebar: #0a0c1d;
+    --bg-sidebar-elevated: #141836;
+    --border-sidebar: #222854;
+}
+
+/* 4. Bernstein & Kupfer (Amber) */
+html[data-color-scheme="amber"] {
+    --primary: #b45309;
+    --primary-hover: #92400e;
+    --primary-light: #fef3c7;
+    --primary-subtle: #fffbeb;
+    --primary-border: #fde68a;
+    --primary-text-strong: #78350f;
+    --text-on-primary: #ffffff;
+    --bg-sidebar: #1c1917;
+    --bg-sidebar-elevated: #292524;
+    --border-sidebar: #44403c;
+    --text-sidebar-main: #fafaf9;
+    --text-sidebar-muted: #a8a29e;
+}
+
+html[data-color-scheme="amber"][data-theme="dark"] {
+    --primary: #f59e0b;
+    --primary-hover: #d97706;
+    --primary-light: rgba(245, 158, 11, 0.18);
+    --primary-subtle: rgba(245, 158, 11, 0.12);
+    --primary-border: rgba(245, 158, 11, 0.36);
+    --primary-text-strong: #fcd34d;
+    --text-on-primary: #1c1917;
+    --bg-sidebar: #0f0d0c;
+    --bg-sidebar-elevated: #1c1917;
+    --border-sidebar: #292524;
+}
+
+/* 5. Schiefer & Monochrom (Slate) */
+html[data-color-scheme="slate"] {
+    --primary: #334155;
+    --primary-hover: #1e293b;
+    --primary-light: #e2e8f0;
+    --primary-subtle: #f1f5f9;
+    --primary-border: #cbd5e1;
+    --primary-text-strong: #0f172a;
+    --text-on-primary: #ffffff;
+    --bg-sidebar: #090d16;
+    --bg-sidebar-elevated: #161f30;
+    --border-sidebar: #28354d;
+    --text-sidebar-main: #f8fafc;
+    --text-sidebar-muted: #94a3b8;
+}
+
+html[data-color-scheme="slate"][data-theme="dark"] {
+    --primary: #94a3b8;
+    --primary-hover: #cbd5e1;
+    --primary-light: rgba(148, 163, 184, 0.18);
+    --primary-subtle: rgba(148, 163, 184, 0.12);
+    --primary-border: rgba(148, 163, 184, 0.36);
+    --primary-text-strong: #e2e8f0;
+    --text-on-primary: #0f172a;
+    --bg-sidebar: #060911;
+    --bg-sidebar-elevated: #111827;
+    --border-sidebar: #1f2937;
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-color-scheme="teal"]:not([data-theme="light"]) {
+        --primary: #14b8a6;
+        --primary-hover: #0d9488;
+        --primary-light: rgba(20, 184, 166, 0.18);
+        --primary-subtle: rgba(20, 184, 166, 0.12);
+        --primary-border: rgba(20, 184, 166, 0.36);
+        --primary-text-strong: #5eead4;
+        --text-on-primary: #042f2e;
+        --bg-sidebar: #08181b;
+        --bg-sidebar-elevated: #10272c;
+        --border-sidebar: #1b3d44;
+    }
+
+    html[data-color-scheme="emerald"]:not([data-theme="light"]) {
+        --primary: #10b981;
+        --primary-hover: #059669;
+        --primary-light: rgba(16, 185, 129, 0.18);
+        --primary-subtle: rgba(16, 185, 129, 0.12);
+        --primary-border: rgba(16, 185, 129, 0.36);
+        --primary-text-strong: #6ee7b7;
+        --text-on-primary: #022c22;
+        --bg-sidebar: #061611;
+        --bg-sidebar-elevated: #0d261e;
+        --border-sidebar: #173d30;
+    }
+
+    html[data-color-scheme="indigo"]:not([data-theme="light"]) {
+        --primary: #6366f1;
+        --primary-hover: #4f46e5;
+        --primary-light: rgba(99, 102, 241, 0.18);
+        --primary-subtle: rgba(99, 102, 241, 0.12);
+        --primary-border: rgba(99, 102, 241, 0.36);
+        --primary-text-strong: #a5b4fc;
+        --text-on-primary: #ffffff;
+        --bg-sidebar: #0a0c1d;
+        --bg-sidebar-elevated: #141836;
+        --border-sidebar: #222854;
+    }
+
+    html[data-color-scheme="amber"]:not([data-theme="light"]) {
+        --primary: #f59e0b;
+        --primary-hover: #d97706;
+        --primary-light: rgba(245, 158, 11, 0.18);
+        --primary-subtle: rgba(245, 158, 11, 0.12);
+        --primary-border: rgba(245, 158, 11, 0.36);
+        --primary-text-strong: #fcd34d;
+        --text-on-primary: #1c1917;
+        --bg-sidebar: #0f0d0c;
+        --bg-sidebar-elevated: #1c1917;
+        --border-sidebar: #292524;
+    }
+
+    html[data-color-scheme="slate"]:not([data-theme="light"]) {
+        --primary: #94a3b8;
+        --primary-hover: #cbd5e1;
+        --primary-light: rgba(148, 163, 184, 0.18);
+        --primary-subtle: rgba(148, 163, 184, 0.12);
+        --primary-border: rgba(148, 163, 184, 0.36);
+        --primary-text-strong: #e2e8f0;
+        --text-on-primary: #0f172a;
+        --bg-sidebar: #060911;
+        --bg-sidebar-elevated: #111827;
+        --border-sidebar: #1f2937;
     }
 }
 

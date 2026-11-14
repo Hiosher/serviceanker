@@ -12,9 +12,11 @@ use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\Module\RequestModuleStateChangeDto;
 use App\DTOs\Module\ReviewModuleStateChangeDto;
 use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
+use App\DTOs\SaveAppearanceSettingsDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
 use App\DTOs\TicketStateMachineConfigDto;
+use App\Enums\ColorScheme;
 use App\Enums\ModuleRequestStatus;
 use App\Enums\StateMachineMode;
 use App\Enums\SystemModule;
@@ -22,6 +24,7 @@ use App\Exceptions\ValidationException;
 use App\Repositories\IrmRepository;
 use App\Services\AppProcurementPdfService;
 use App\Services\AuditLoggerService;
+use App\Services\ColorSchemeService;
 use App\Services\CsatService;
 use App\Services\DatabaseGrantGeneratorService;
 use App\Services\MaintenanceModeService;
@@ -38,6 +41,7 @@ final class SystemSettingsController
     private ModuleManagementService $moduleService;
     private TicketStateMachine $ticketStateMachine;
     private AppProcurementPdfService $procurementPdfService;
+    private ColorSchemeService $colorSchemeService;
     private ?IrmRepository $irmRepository;
 
     public function __construct(
@@ -51,12 +55,14 @@ final class SystemSettingsController
         private ?DatabaseGrantGeneratorService $grantGeneratorService = null,
         ?AppProcurementPdfService $procurementPdfService = null,
         ?IrmRepository $irmRepository = null,
+        ?ColorSchemeService $colorSchemeService = null,
     ) {
         $this->systemHealthService    = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService     = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
         $this->moduleService          = $moduleService ?? new ModuleManagementService();
         $this->grantGeneratorService  = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
         $this->procurementPdfService  = $procurementPdfService ?? new AppProcurementPdfService();
+        $this->colorSchemeService     = $colorSchemeService ?? new ColorSchemeService();
         if ($ticketStateMachine !== null) {
             $this->ticketStateMachine = $ticketStateMachine;
         } else {
@@ -169,6 +175,7 @@ final class SystemSettingsController
         }
 
         $procurementPdfSettings = $this->procurementPdfService->getPdfSettings();
+        $appearanceSettings     = $this->colorSchemeService->getSettings();
 
         $orgPositions = [];
         if (!$isIrmEnabled) {
@@ -181,7 +188,7 @@ final class SystemSettingsController
             }
         }
 
-        $allowedTabs = ['system', 'modules', 'dashboard', 'transitions', 'maintenance', 'ssl', 'csat', 'procurement', 'database', 'documentation'];
+        $allowedTabs = ['system', 'modules', 'dashboard', 'appearance', 'transitions', 'maintenance', 'ssl', 'csat', 'procurement', 'database', 'documentation'];
         if (!$isIrmEnabled) {
             $allowedTabs[] = 'positions';
         }
@@ -194,6 +201,8 @@ final class SystemSettingsController
             'maintenanceStatus'           => $maintenanceStatus,
             'activeTab'                   => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
             'procurementPdfSettings'      => $procurementPdfSettings,
+            'appearanceSettings'          => $appearanceSettings,
+            'colorSchemeCases'            => ColorScheme::cases(),
             'dbInfo'                      => $migrationService->getMaskedActiveDatabaseInfo(),
             'dbHardening'                 => $this->grantGeneratorService->getHardeningStatus(),
             'techDocHtml'                 => $techDocHtml,
@@ -763,5 +772,44 @@ final class SystemSettingsController
         }
 
         Response::redirect('/admin/settings?tab=procurement');
+    }
+
+    /**
+     * Speichert das globale Corporate-Farbschema (F-062).
+     */
+    public function saveAppearance(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        $schemeRaw   = (string) $request->input('color_scheme', ColorScheme::BLUE->value);
+        $colorScheme = ColorScheme::tryFrom($schemeRaw) ?? ColorScheme::BLUE;
+        $primaryHex  = (string) $request->input('custom_primary_color', ColorSchemeService::DEFAULT_PRIMARY_COLOR);
+        $sidebarHex  = (string) $request->input('custom_sidebar_color', ColorSchemeService::DEFAULT_SIDEBAR_COLOR);
+
+        $dto = new SaveAppearanceSettingsDto(
+            colorScheme:        $colorScheme,
+            customPrimaryColor: $primaryHex,
+            customSidebarColor: $sidebarHex,
+        );
+
+        try {
+            $saved = $this->colorSchemeService->saveSettings(
+                dto:         $dto,
+                actorUserId: $userId,
+                ip:          $request->ip(),
+                ua:          $request->userAgent(),
+            );
+
+            Session::flash(
+                'success',
+                "Das globale Farbschema wurde erfolgreich auf „{$saved->colorScheme->label()}“ aktualisiert."
+            );
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', 'Fehler beim Speichern des Farbschemas: ' . $e->getMessage());
+        }
+
+        Response::redirect('/admin/settings?tab=appearance');
     }
 }

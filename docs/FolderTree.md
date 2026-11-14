@@ -145,6 +145,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AiSummaryResponseDto.php
 │   │   ├── AiTaskExecutionResultDto.php
 │   │   ├── AiTriageResponseDto.php
+│   │   ├── AppearanceSettingsDto.php
 │   │   ├── ApplyWorkaroundDto.php
 │   │   ├── AssignTicketDto.php
 │   │   ├── AssignUserPositionDto.php
@@ -302,6 +303,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ResolveCiDriftDto.php
 │   │   ├── ResolveConflictDto.php
 │   │   ├── RetryMailQueueBatchDto.php
+│   │   ├── SaveAppearanceSettingsDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCategoryDto.php
 │   │   ├── SaveCustomGroupDto.php
@@ -389,6 +391,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CmdbSyncMode.php
 │   │   ├── CmdbSyncStatus.php
 │   │   ├── CollisionMode.php
+│   │   ├── ColorScheme.php
 │   │   ├── ContractStatus.php
 │   │   ├── ContractType.php
 │   │   ├── CustomFieldType.php
@@ -704,6 +707,7 @@ serviceanker/                       # Repository-Root
 │       │   └── IdoitJsonRpcAdapter.php
 │       ├── CmdbDiscoveryService.php
 │       ├── CmdbService.php
+│       ├── ColorSchemeService.php
 │       ├── Contracts/                      # Service-Interfaces & Verträge
 │       │   ├── LdapClientInterface.php
 │       │   └── MsGraphClientInterface.php
@@ -1148,6 +1152,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 059-windows-server-iis-fastcgi-deployment.md
 │   │   ├── 060-modular-base-and-module-manuals.md
 │   │   ├── 061-dark-mode-and-theme-switcher.md
+│   │   ├── 062-configurable-color-schemes-and-corporate-design.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1202,6 +1207,7 @@ serviceanker/                       # Repository-Root
 │   ├── assets/                             # Statische Web-Assets (CSS, JS, Icons)
 │   │   ├── css/
 │   │   │   ├── components.css
+│   │   │   ├── custom-scheme.css
 │   │   │   └── main.css
 │   │   ├── favicon.svg
 │   │   └── js/
@@ -1279,6 +1285,7 @@ serviceanker/                       # Repository-Root
 │       ├── CmdbTypeTemplatesTest.php
 │       ├── CollapsibleTicketHistoryTest.php
 │       ├── ComplexWorkflowOrchestrationTest.php
+│       ├── ConfigurableColorSchemesTest.php
 │       ├── ConfigurableImportExportModuleTest.php
 │       ├── ContractAndLicenseManagementTest.php
 │       ├── CsatFeedbackLoopTest.php

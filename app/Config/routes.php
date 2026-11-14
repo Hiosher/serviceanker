@@ -487,6 +487,7 @@ $router->post('/admin/settings/dashboard', [SystemSettingsController::class, 'sa
 $router->post('/admin/settings/transitions', [SystemSettingsController::class, 'saveTransitions'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/transitions/reset', [SystemSettingsController::class, 'resetTransitions'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/procurement-pdf', [SystemSettingsController::class, 'saveProcurementPdf'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/appearance', [SystemSettingsController::class, 'saveAppearance'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-058: Organisatorische Stellen in den Systemeinstellungen (Fallback bei deaktiviertem IRM-Modul)
 $router->get('/admin/settings/positions', [\App\Controllers\Irm\PositionController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,irm.audit.view']);

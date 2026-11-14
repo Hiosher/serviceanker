@@ -19,6 +19,9 @@ final class View
         if ($_viewLayout === 'layouts/app') {
             $_viewData = self::enrichAppLayoutData($_viewTemplate, $_viewData);
         }
+        if ($_viewLayout === 'layouts/app' || $_viewLayout === 'layouts/guest') {
+            $_viewData = self::enrichColorSchemeData($_viewData);
+        }
 
         extract($_viewData, EXTR_OVERWRITE);
 
@@ -138,6 +141,29 @@ final class View
 
             $viewData['quickLinks'] ??= $quickLinks;
             $viewData['isCurrentPinned'] ??= $isCurrentPinned;
+        }
+
+        return $viewData;
+    }
+
+    /**
+     * Reichert Layout-Daten um das aktive Corporate-Farbschema (F-062) an.
+     *
+     * @param array<string, mixed> $viewData
+     * @return array<string, mixed>
+     */
+    private static function enrichColorSchemeData(array $viewData): array
+    {
+        if (!array_key_exists('activeColorScheme', $viewData) || !array_key_exists('customSchemeCssVersion', $viewData)) {
+            try {
+                $schemeService = new \App\Services\ColorSchemeService();
+                $resolved = $schemeService->resolveLayoutData();
+                $viewData['activeColorScheme'] ??= $resolved['colorScheme'];
+                $viewData['customSchemeCssVersion'] ??= $resolved['customCssVersion'];
+            } catch (\Throwable) {
+                $viewData['activeColorScheme'] ??= 'blue';
+                $viewData['customSchemeCssVersion'] ??= '1';
+            }
         }
 
         return $viewData;

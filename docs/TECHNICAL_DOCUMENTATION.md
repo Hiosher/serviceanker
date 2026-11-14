@@ -496,6 +496,14 @@ Das Modul für Anwendungsbeschaffung und Software-Onboarding (`App\Services\AppP
   * **Prozessmanagement-Reporting (`AppProcurementReportingService`, `ProcurementReportingController`):** Zentrales Dashboard (`/app-procurement/reporting`) mit KPI-Karten (Durchlaufzeiten, SLA-Einhaltungsquoten, Liegezeiten), Engpass-Analyse nach Gates/Fachbereichen, Blueprint-Vergleichen und formatiertem CSV-Export (`procurement.reporting`).
 * **Modul-Governance:** Vollständig konfigurierbares Modul (`SystemModule::APP_PROCUREMENT`, `module.app_procurement.enabled`, `MODULE_APP_PROCUREMENT_ENABLED`).
 
+### 6.16 Globales Corporate-Design, Farbschemata & Darstellungsmodi (F-061, F-062)
+Die visuelle Ausgestaltung der Plattform kombiniert ein global vom Administrator definiertes Corporate-Farbschema (`F-062`) mit einer individuellen Helligkeitspräferenz je Endanwender (`F-061`):
+* **Globales Farbschema (`App\Services\ColorSchemeService`, `App\Enums\ColorScheme`, `App\DTOs\AppearanceSettingsDto`, `App\DTOs\SaveAppearanceSettingsDto`):**
+  * Unter `/admin/settings?tab=appearance` (`SystemSettingsController::saveAppearance`, `POST /admin/settings/appearance`) wählt der Administrator instanzweit zwischen sechs kuratierten, auf WCAG 2.1 AA abgestimmten Enterprise-Paletten (`blue`, `teal`, `emerald`, `indigo`, `amber`, `slate`) oder dem Modus `custom` (*Eigenes Corporate-Design*).
+  * Im Modus `custom` bestimmt der Administrator Primär-/Akzentfarbe (`appearance.custom_primary_color`) und Sidebar-Hintergrundfarbe (`appearance.custom_sidebar_color`) per Color-Picker. `ColorSchemeService::computeDerivedTokens()` berechnet daraus automatisch sämtliche Hell- und Dunkel-Modus-Abstufungen (`--primary-hover`, `--primary-light`, `--primary-subtle`, `--primary-border`, `--primary-text-strong`, `--text-on-primary`, `--bg-sidebar-elevated`, `--border-sidebar`, `--text-sidebar-main`, `--text-sidebar-muted`) sowie die relative Luminanz und das Kontrastverhältnis nach WCAG 2.1 (`calculateContrastRatio()`).
+  * Jede Änderung wird atomar in `system_settings` und `audit_logs` (`action = 'appearance.settings.updated'`) protokolliert sowie flackerfrei (Zero-FOUC) in `storage/appearance.json` und `public/assets/css/custom-scheme.css` synchronisiert. `App\Core\View` übergibt `data-color-scheme` automatisch an `views/layouts/app.php` und `views/layouts/guest.php`.
+* **Individueller Helligkeitsmodus (`public/assets/js/modules/theme.js`, `F-061`):** Unabhängig vom globalen Farbschema wählt jeder Benutzer im Topbar-Benutzermenü oder unter `/profile` zwischen `system` (`prefers-color-scheme`), `light` und `dark` (`data-theme`). Druckansichten (`@media print`) und PDF-Dossiers (`AppProcurementPdfService`) verbleiben für Dokumentenechtheit stets im neutralen Standard-Drucklayout.
+
 ---
 
 ## 7. Schnittstellen & Externe Integrationen

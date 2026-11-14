@@ -27,6 +27,8 @@ declare(strict_types=1);
  * @var string $activeTab
  * @var bool|null $isIrmEnabled
  * @var list<\App\Models\OrgPosition>|null $orgPositions
+ * @var \App\DTOs\AppearanceSettingsDto|null $appearanceSettings
+ * @var list<\App\Enums\ColorScheme>|null $colorSchemeCases
  */
 $cert = $sslSettings->certificateDetails;
 $health = $systemHealth ?? [];
@@ -37,6 +39,30 @@ $dashboardWidgets = $dashboardWidgets ?? [];
 $currentUserId = (int) ($currentUserId ?? 0);
 $isIrmEnabled = (bool) ($isIrmEnabled ?? true);
 $orgPositions = is_array($orgPositions ?? null) ? $orgPositions : [];
+$colorSchemeCases = is_array($colorSchemeCases ?? null) ? $colorSchemeCases : \App\Enums\ColorScheme::cases();
+$defaultPrimaryFallback = chr(35) . '2563eb';
+$defaultSidebarFallback = chr(35) . '0f172a';
+$activeAppearanceScheme = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->colorScheme
+    : \App\Enums\ColorScheme::BLUE;
+$customPrimaryVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->customPrimaryColor
+    : $defaultPrimaryFallback;
+$customSidebarVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->customSidebarColor
+    : $defaultSidebarFallback;
+$primaryContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->primaryContrastRatio
+    : 5.17;
+$sidebarContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->sidebarContrastRatio
+    : 16.51;
+$wcagPrimaryOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->wcagPrimaryPassed
+    : true;
+$wcagSidebarOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->wcagSidebarPassed
+    : true;
 
 $smConfig = $stateMachineConfig ?? [];
 $itilStaffMap = is_array($itilStaffTransitions ?? null) ? $itilStaffTransitions : [];
@@ -102,6 +128,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'dashboard' ? 'active' : '' ?>" data-tab="tab-dashboard">
             <?= svg_icon('grid') ?> Startseite &amp; Widgets
+        </button>
+        <button type="button" class="tab-btn <?= $activeTab === 'appearance' ? 'active' : '' ?>" data-tab="tab-appearance">
+            <?= svg_icon('palette') ?> Erscheinungsbild &amp; Farbschema
+            <span class="badge <?= $activeAppearanceScheme->isCustom() ? 'badge-primary' : 'badge-neutral' ?>" id="tab-appearance-badge">
+                <?= e($activeAppearanceScheme->shortLabel()) ?>
+            </span>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'transitions' ? 'active' : '' ?>" data-tab="tab-transitions">
             <?= svg_icon('git-branch') ?> Ticket-Statusübergänge
@@ -779,6 +811,188 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="form-actions-end">
                 <button type="submit" class="btn btn-primary">
                     <?= svg_icon('check-circle') ?> Widget-Konfiguration speichern
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAB 3B: ERSCHEINUNGSBILD & GLOBALES FARBSCHEMA (F-062)                  -->
+    <!-- ======================================================================= -->
+    <div id="tab-appearance" class="tab-content adm-set-panel <?= $activeTab === 'appearance' ? 'active' : '' ?>">
+        <div class="adm-set-toolbar-bar mb-lg">
+            <div class="adm-set-title-group">
+                <h3 class="adm-set-card-title"><?= svg_icon('palette') ?> Globales Farbschema &amp; Corporate Design</h3>
+                <span class="badge badge-primary" id="appearance-active-scheme-badge">
+                    <?= e($activeAppearanceScheme->label()) ?>
+                </span>
+            </div>
+            <div class="action-group">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-reset-appearance-preview"
+                        data-saved-scheme="<?= e($activeAppearanceScheme->value) ?>"
+                        data-saved-primary="<?= e($customPrimaryVal) ?>"
+                        data-saved-sidebar="<?= e($customSidebarVal) ?>"
+                        data-default-primary="<?= e($defaultPrimaryFallback) ?>"
+                        data-default-sidebar="<?= e($defaultSidebarFallback) ?>">
+                    <?= svg_icon('rotate-ccw') ?> Vorschau zurücksetzen
+                </button>
+            </div>
+        </div>
+
+        <form method="POST" action="/admin/settings/appearance" id="form-appearance-settings">
+            <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+
+            <div class="scheme-palette-grid" role="radiogroup" aria-label="Globales Farbschema auswählen">
+                <?php foreach ($colorSchemeCases as $schemeCase): ?>
+                    <?php
+                    $isSelected = $activeAppearanceScheme === $schemeCase;
+                    $schemeKey = $schemeCase->value;
+                    $defaults = $schemeCase->defaultColors();
+                    ?>
+                    <label class="scheme-palette-card <?= $isSelected ? 'is-selected' : '' ?>"
+                           for="scheme-radio-<?= e($schemeKey) ?>"
+                           data-scheme-card="<?= e($schemeKey) ?>"
+                           data-scheme-primary="<?= e($defaults['primary_light']) ?>"
+                           data-scheme-sidebar="<?= e($defaults['sidebar_bg']) ?>">
+                        <div>
+                            <div class="scheme-palette-card-head">
+                                <span class="scheme-palette-card-title">
+                                    <input type="radio"
+                                           name="color_scheme"
+                                           id="scheme-radio-<?= e($schemeKey) ?>"
+                                           value="<?= e($schemeKey) ?>"
+                                           class="scheme-radio-input"
+                                           <?= $isSelected ? 'checked' : '' ?>>
+                                    <span><?= e($schemeCase->label()) ?></span>
+                                </span>
+                                <?php if ($schemeCase === \App\Enums\ColorScheme::BLUE): ?>
+                                    <span class="badge badge-neutral">Standard</span>
+                                <?php elseif ($schemeCase->isCustom()): ?>
+                                    <span class="badge badge-primary">Color-Picker</span>
+                                <?php else: ?>
+                                    <span class="badge badge-success">WCAG AA</span>
+                                <?php endif; ?>
+                            </div>
+                            <p class="scheme-palette-card-desc"><?= e($schemeCase->description()) ?></p>
+                        </div>
+
+                        <div class="scheme-swatch-preview" aria-hidden="true">
+                            <div class="scheme-swatch-sidebar swatch-sidebar-<?= e($schemeKey) ?>">
+                                Navigation
+                            </div>
+                            <div class="scheme-swatch-main">
+                                <div class="scheme-swatch-lines">
+                                    <span class="scheme-swatch-line"></span>
+                                    <span class="scheme-swatch-line is-short"></span>
+                                </div>
+                                <span class="scheme-swatch-pill swatch-primary-<?= e($schemeKey) ?>">
+                                    Aktion
+                                </span>
+                            </div>
+                        </div>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+
+            <div id="custom-color-scheme-panel" class="scheme-custom-panel <?= $activeAppearanceScheme->isCustom() ? '' : 'd-none' ?>">
+                <div class="flex-between mb-md">
+                    <h4 class="m-0"><?= svg_icon('sliders') ?> Eigene Markenfarben (Corporate Design) konfigurieren</h4>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-custom-colors-default">
+                        <?= svg_icon('rotate-ccw') ?> Standardfarben laden
+                    </button>
+                </div>
+
+                <div class="grid-two-col">
+                    <div class="form-group">
+                        <label for="custom-primary-hex">Primär- &amp; Akzentfarbe (Buttons, aktive Links, Fokus)</label>
+                        <div class="scheme-color-picker-group">
+                            <input type="color"
+                                   id="custom-primary-picker"
+                                   class="scheme-color-input-native"
+                                   value="<?= e($customPrimaryVal) ?>"
+                                   aria-label="Primärfarbe per Farbwähler bestimmen">
+                            <input type="text"
+                                   id="custom-primary-hex"
+                                   name="custom_primary_color"
+                                   class="form-control text-mono"
+                                   value="<?= e($customPrimaryVal) ?>"
+                                   maxlength="7"
+                                   pattern="^#[0-9a-fA-F]{6}$"
+                                   required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="custom-sidebar-hex">Sidebar-Hintergrundfarbe (Hauptnavigation &amp; Such-Hero)</label>
+                        <div class="scheme-color-picker-group">
+                            <input type="color"
+                                   id="custom-sidebar-picker"
+                                   class="scheme-color-input-native"
+                                   value="<?= e($customSidebarVal) ?>"
+                                   aria-label="Sidebar-Hintergrundfarbe per Farbwähler bestimmen">
+                            <input type="text"
+                                   id="custom-sidebar-hex"
+                                   name="custom_sidebar_color"
+                                   class="form-control text-mono"
+                                   value="<?= e($customSidebarVal) ?>"
+                                   maxlength="7"
+                                   pattern="^#[0-9a-fA-F]{6}$"
+                                   required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="scheme-wcag-grid">
+                    <div class="scheme-wcag-box">
+                        <div>
+                            <div class="text-xs text-muted">Kontrastverhältnis Primär-Schaltflächen</div>
+                            <strong class="text-mono" id="wcag-primary-ratio-label"><?= e(number_format($primaryContrastVal, 2, ',', '.')) ?> : 1</strong>
+                        </div>
+                        <span class="badge <?= $wcagPrimaryOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-primary-badge">
+                            <?= $wcagPrimaryOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
+                        </span>
+                    </div>
+
+                    <div class="scheme-wcag-box">
+                        <div>
+                            <div class="text-xs text-muted">Kontrastverhältnis Sidebar-Navigation</div>
+                            <strong class="text-mono" id="wcag-sidebar-ratio-label"><?= e(number_format($sidebarContrastVal, 2, ',', '.')) ?> : 1</strong>
+                        </div>
+                        <span class="badge <?= $wcagSidebarOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-sidebar-badge">
+                            <?= $wcagSidebarOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card bg-subtle mb-lg">
+                <div class="card-body flex-between">
+                    <div>
+                        <strong>Zusammenspiel mit dem Darstellungs-Modus (System / Hell / Dunkel)</strong>
+                        <p class="text-muted text-sm mb-0">
+                            Das gewählte Farbschema gilt global für alle Ansichten (inkl. Login). Jeder Benutzer entscheidet weiterhin selbst über seinen Helligkeitsmodus. Du kannst die Kombination hier direkt testen:
+                        </p>
+                    </div>
+                    <div class="theme-switcher-group" role="group" aria-label="Helligkeitsmodus für die Live-Vorschau umschalten">
+                        <button type="button" class="theme-switcher-btn" data-theme-set="system" aria-pressed="false">
+                            <?= svg_icon('workstation') ?>
+                            <span>System</span>
+                        </button>
+                        <button type="button" class="theme-switcher-btn" data-theme-set="light" aria-pressed="false">
+                            <?= svg_icon('sun') ?>
+                            <span>Hell</span>
+                        </button>
+                        <button type="button" class="theme-switcher-btn" data-theme-set="dark" aria-pressed="false">
+                            <?= svg_icon('moon') ?>
+                            <span>Dunkel</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="submit" class="btn btn-primary" id="btn-save-appearance">
+                    <?= svg_icon('check-circle') ?> Farbschema verbindlich speichern
                 </button>
             </div>
         </form>

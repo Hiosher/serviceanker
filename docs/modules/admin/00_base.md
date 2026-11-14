@@ -13,7 +13,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Kern-Controller | Kern-Services |
 | :--- | :--- | :--- | :--- |
-| **Systemeinstellungen, Module, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `ModuleManagementService`, `MaintenanceModeService`, `DatabaseMigrationService`, `BareMetalSetupService` |
+| **Systemeinstellungen, Module, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `BareMetalSetupService` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
 | **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService` |
@@ -42,7 +42,8 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
    * **Technisches Vier-Augen-Prinzip:** Ein Administrator reicht den Änderungsantrag mit Pflichtbegründung (mind. 10 Zeichen) ein; ein **zweiter Administrator** muss den Antrag freigeben (*Selbstfreigabe technisch gesperrt*).
    * **`.env`-Vorrang:** Ist eine Variable wie `MODULE_IRM_ENABLED=true` fest in der `.env` gesetzt, ist der Schalter in der GUI gegen Überschreiben gesperrt.
 3. **Tab „Startseite & Widgets“ (`F-054`):** Aktivierung und Sortierung der Dashboard-Widgets (inkl. `navigation_tiles` für Schnellzugriffs-Kacheln).
-4. **Tab „Wartungsmodus“ (`F-009`):** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
+4. **Tab „Erscheinungsbild & Farbschema“ (`F-062`):** Instanzweite Auswahl des Corporate-Farbschemas aus 6 kuratierten, WCAG-2.1-AA-geprüften Enterprise-Paletten (*Blau*, *Ozean/Petrol*, *Smaragd*, *Indigo*, *Bernstein*, *Schiefer*) oder dem Modus *Eigenes Corporate-Design* (Color-Picker für Primär- & Sidebar-Farbe mit automatischer Nuancen- und Dark-Mode-Ableitung sowie Live-Vorschau).
+5. **Tab „Wartungsmodus“ (`F-009`):** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
 5. **Tab „SSL/TLS & HTTPS“:** Zertifikats-Inspektor, Upload eigener Zertifikatsketten und HSTS-Steuerung (`SslCertificateService`).
 6. **Tab „Externe DB & Migration“ (`F-016`):** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+.
 7. **Tab „Organisatorische Stellen“ (`F-058`):** Automatischer Fallback-Reiter zur Pflege des Organigramms, wenn das IRM-Modul deaktiviert ist.

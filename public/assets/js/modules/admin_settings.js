@@ -884,11 +884,318 @@ function initDatabaseMigrationWizard() {
     }
 }
 
+function initAppearanceSettings() {
+    const form = document.getElementById('form-appearance-settings');
+    if (!form) {
+        return;
+    }
+
+    const customPanel = document.getElementById('custom-color-scheme-panel');
+    const primaryPicker = document.getElementById('custom-primary-picker');
+    const primaryHexInput = document.getElementById('custom-primary-hex');
+    const sidebarPicker = document.getElementById('custom-sidebar-picker');
+    const sidebarHexInput = document.getElementById('custom-sidebar-hex');
+    const resetPreviewBtn = document.getElementById('btn-reset-appearance-preview');
+    const defaultColorsBtn = document.getElementById('btn-custom-colors-default');
+    const activeBadge = document.getElementById('appearance-active-scheme-badge');
+    const primaryRatioLabel = document.getElementById('wcag-primary-ratio-label');
+    const primaryWcagBadge = document.getElementById('wcag-primary-badge');
+    const sidebarRatioLabel = document.getElementById('wcag-sidebar-ratio-label');
+    const sidebarWcagBadge = document.getElementById('wcag-sidebar-badge');
+
+    const PREVIEW_PROPS = [
+        '--primary',
+        '--primary-hover',
+        '--primary-light',
+        '--primary-subtle',
+        '--primary-border',
+        '--primary-text-strong',
+        '--text-on-primary',
+        '--bg-sidebar',
+        '--bg-sidebar-elevated',
+        '--border-sidebar',
+        '--text-sidebar-main',
+        '--text-sidebar-muted',
+        '--swatch-custom-primary',
+        '--swatch-custom-sidebar',
+    ];
+
+    function isValidHex(val) {
+        return /^#[0-9a-fA-F]{6}$/.test((val || '').trim());
+    }
+
+    function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        return [
+            parseInt(clean.substring(0, 2), 16),
+            parseInt(clean.substring(2, 4), 16),
+            parseInt(clean.substring(4, 6), 16),
+        ];
+    }
+
+    function rgbToHex(r, g, b) {
+        const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
+        return (
+            '#' +
+            [clamp(r), clamp(g), clamp(b)]
+                .map((c) => c.toString(16).padStart(2, '0'))
+                .join('')
+        );
+    }
+
+    function mixColors(hex1, hex2, weight) {
+        const w = Math.max(0, Math.min(1, weight));
+        const [r1, g1, b1] = hexToRgb(hex1);
+        const [r2, g2, b2] = hexToRgb(hex2);
+        return rgbToHex(
+            r1 * (1 - w) + r2 * w,
+            g1 * (1 - w) + g2 * w,
+            b1 * (1 - w) + b2 * w
+        );
+    }
+
+    function adjustBrightness(hex, percent) {
+        if (percent >= 0) {
+            return mixColors(hex, '#ffffff', percent / 100);
+        }
+        return mixColors(hex, '#000000', Math.abs(percent) / 100);
+    }
+
+    function relativeLuminance(hex) {
+        const [r, g, b] = hexToRgb(hex).map((v) => {
+            const c = v / 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function contrastRatio(hex1, hex2) {
+        const l1 = relativeLuminance(hex1);
+        const l2 = relativeLuminance(hex2);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function isDarkModeActive() {
+        const resolved = document.documentElement.getAttribute('data-resolved-theme');
+        if (resolved === 'dark' || resolved === 'light') {
+            return resolved === 'dark';
+        }
+        const explicit = document.documentElement.getAttribute('data-theme');
+        if (explicit === 'dark') {
+            return true;
+        }
+        if (explicit === 'light') {
+            return false;
+        }
+        return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function clearInlineCustomPreview() {
+        PREVIEW_PROPS.forEach((prop) => {
+            document.documentElement.style.removeProperty(prop);
+        });
+    }
+
+    function updateCustomPreviewAndWcag() {
+        const pHex = isValidHex(primaryHexInput?.value) ? primaryHexInput.value.toLowerCase() : '#2563eb';
+        const sHex = isValidHex(sidebarHexInput?.value) ? sidebarHexInput.value.toLowerCase() : '#0f172a';
+
+        const cWhite = contrastRatio(pHex, '#ffffff');
+        const cDark = contrastRatio(pHex, '#0f172a');
+        const textOnPrimary = cWhite >= 3.0 || cWhite >= cDark ? '#ffffff' : '#0f172a';
+        const pRatio = textOnPrimary === '#ffffff' ? cWhite : cDark;
+        const pPassed = pRatio >= 3.0;
+
+        const sLum = relativeLuminance(sHex);
+        const sIsLight = sLum > 0.32;
+        const textSidebarMain = sIsLight ? '#0f172a' : '#f8fafc';
+        const sRatio = contrastRatio(sHex, textSidebarMain);
+        const sPassed = sRatio >= 4.5;
+
+        if (primaryRatioLabel) {
+            primaryRatioLabel.textContent = pRatio.toFixed(2).replace('.', ',') + ' : 1';
+        }
+        if (primaryWcagBadge) {
+            primaryWcagBadge.className = 'badge ' + (pPassed ? 'badge-success' : 'badge-warning');
+            primaryWcagBadge.textContent = pPassed ? 'WCAG AA erfüllt' : 'Kontrast prüfen';
+        }
+        if (sidebarRatioLabel) {
+            sidebarRatioLabel.textContent = sRatio.toFixed(2).replace('.', ',') + ' : 1';
+        }
+        if (sidebarWcagBadge) {
+            sidebarWcagBadge.className = 'badge ' + (sPassed ? 'badge-success' : 'badge-warning');
+            sidebarWcagBadge.textContent = sPassed ? 'WCAG AA erfüllt' : 'Kontrast prüfen';
+        }
+
+        document.documentElement.style.setProperty('--swatch-custom-primary', pHex);
+        document.documentElement.style.setProperty('--swatch-custom-sidebar', sHex);
+
+        const selectedRadio = form.querySelector('input[name="color_scheme"]:checked');
+        if (!selectedRadio || selectedRadio.value !== 'custom') {
+            return;
+        }
+
+        if (isDarkModeActive()) {
+            const darkPrimary = mixColors(pHex, '#ffffff', 0.2);
+            const [dpr, dpg, dpb] = hexToRgb(darkPrimary);
+            const darkSidebar = sIsLight ? mixColors('#090d16', sHex, 0.25) : adjustBrightness(sHex, -6);
+            document.documentElement.style.setProperty('--primary', darkPrimary);
+            document.documentElement.style.setProperty('--primary-hover', pHex);
+            document.documentElement.style.setProperty('--primary-light', `rgba(${dpr}, ${dpg}, ${dpb}, 0.18)`);
+            document.documentElement.style.setProperty('--primary-subtle', `rgba(${dpr}, ${dpg}, ${dpb}, 0.12)`);
+            document.documentElement.style.setProperty('--primary-border', `rgba(${dpr}, ${dpg}, ${dpb}, 0.35)`);
+            document.documentElement.style.setProperty('--primary-text-strong', mixColors(pHex, '#ffffff', 0.58));
+            document.documentElement.style.setProperty(
+                '--text-on-primary',
+                contrastRatio(darkPrimary, '#ffffff') >= 3.0 ? '#ffffff' : '#0f172a'
+            );
+            document.documentElement.style.setProperty('--bg-sidebar', darkSidebar);
+            document.documentElement.style.setProperty('--bg-sidebar-elevated', adjustBrightness(darkSidebar, 8));
+            document.documentElement.style.setProperty('--border-sidebar', adjustBrightness(darkSidebar, 15));
+            document.documentElement.style.setProperty('--text-sidebar-main', '#f8fafc');
+            document.documentElement.style.setProperty('--text-sidebar-muted', '#94a3b8');
+        } else {
+            document.documentElement.style.setProperty('--primary', pHex);
+            document.documentElement.style.setProperty('--primary-hover', adjustBrightness(pHex, -14));
+            document.documentElement.style.setProperty('--primary-light', mixColors('#ffffff', pHex, 0.16));
+            document.documentElement.style.setProperty('--primary-subtle', mixColors('#ffffff', pHex, 0.08));
+            document.documentElement.style.setProperty('--primary-border', mixColors('#ffffff', pHex, 0.3));
+            document.documentElement.style.setProperty('--primary-text-strong', adjustBrightness(pHex, -26));
+            document.documentElement.style.setProperty('--text-on-primary', textOnPrimary);
+            document.documentElement.style.setProperty('--bg-sidebar', sHex);
+            document.documentElement.style.setProperty(
+                '--bg-sidebar-elevated',
+                sIsLight ? adjustBrightness(sHex, -7) : adjustBrightness(sHex, 10)
+            );
+            document.documentElement.style.setProperty(
+                '--border-sidebar',
+                sIsLight ? adjustBrightness(sHex, -14) : adjustBrightness(sHex, 18)
+            );
+            document.documentElement.style.setProperty('--text-sidebar-main', textSidebarMain);
+            document.documentElement.style.setProperty(
+                '--text-sidebar-muted',
+                sIsLight ? mixColors(sHex, '#0f172a', 0.65) : mixColors(sHex, '#f8fafc', 0.62)
+            );
+        }
+    }
+
+    function applySchemeSelection(schemeVal) {
+        form.querySelectorAll('.scheme-palette-card').forEach((card) => {
+            const cardScheme = card.getAttribute('data-scheme-card');
+            card.classList.toggle('is-selected', cardScheme === schemeVal);
+        });
+
+        if (customPanel) {
+            customPanel.classList.toggle('d-none', schemeVal !== 'custom');
+        }
+
+        document.documentElement.setAttribute('data-color-scheme', schemeVal);
+
+        const selectedCard = form.querySelector(`.scheme-palette-card[data-scheme-card="${schemeVal}"]`);
+        const titleSpan = selectedCard?.querySelector('.scheme-palette-card-title span:last-child');
+        if (activeBadge && titleSpan) {
+            activeBadge.textContent = titleSpan.textContent || schemeVal;
+        }
+
+        if (schemeVal === 'custom') {
+            updateCustomPreviewAndWcag();
+        } else {
+            clearInlineCustomPreview();
+        }
+    }
+
+    form.querySelectorAll('.scheme-radio-input').forEach((radio) => {
+        radio.addEventListener('change', () => {
+            if (radio instanceof HTMLInputElement && radio.checked) {
+                applySchemeSelection(radio.value);
+            }
+        });
+    });
+
+    if (primaryPicker instanceof HTMLInputElement && primaryHexInput instanceof HTMLInputElement) {
+        primaryPicker.addEventListener('input', () => {
+            primaryHexInput.value = primaryPicker.value.toLowerCase();
+            updateCustomPreviewAndWcag();
+        });
+        primaryHexInput.addEventListener('input', () => {
+            let val = primaryHexInput.value.trim();
+            if (val && !val.startsWith('#')) {
+                val = '#' + val;
+            }
+            if (isValidHex(val)) {
+                primaryPicker.value = val.toLowerCase();
+                updateCustomPreviewAndWcag();
+            }
+        });
+    }
+
+    if (sidebarPicker instanceof HTMLInputElement && sidebarHexInput instanceof HTMLInputElement) {
+        sidebarPicker.addEventListener('input', () => {
+            sidebarHexInput.value = sidebarPicker.value.toLowerCase();
+            updateCustomPreviewAndWcag();
+        });
+        sidebarHexInput.addEventListener('input', () => {
+            let val = sidebarHexInput.value.trim();
+            if (val && !val.startsWith('#')) {
+                val = '#' + val;
+            }
+            if (isValidHex(val)) {
+                sidebarPicker.value = val.toLowerCase();
+                updateCustomPreviewAndWcag();
+            }
+        });
+    }
+
+    if (defaultColorsBtn && resetPreviewBtn) {
+        defaultColorsBtn.addEventListener('click', () => {
+            const defPrimary = resetPreviewBtn.getAttribute('data-default-primary') || '#2563eb';
+            const defSidebar = resetPreviewBtn.getAttribute('data-default-sidebar') || '#0f172a';
+            if (primaryHexInput instanceof HTMLInputElement) primaryHexInput.value = defPrimary;
+            if (primaryPicker instanceof HTMLInputElement) primaryPicker.value = defPrimary;
+            if (sidebarHexInput instanceof HTMLInputElement) sidebarHexInput.value = defSidebar;
+            if (sidebarPicker instanceof HTMLInputElement) sidebarPicker.value = defSidebar;
+            updateCustomPreviewAndWcag();
+        });
+    }
+
+    if (resetPreviewBtn) {
+        resetPreviewBtn.addEventListener('click', () => {
+            const savedScheme = resetPreviewBtn.getAttribute('data-saved-scheme') || 'blue';
+            const savedPrimary = resetPreviewBtn.getAttribute('data-saved-primary') || '#2563eb';
+            const savedSidebar = resetPreviewBtn.getAttribute('data-saved-sidebar') || '#0f172a';
+
+            if (primaryHexInput instanceof HTMLInputElement) primaryHexInput.value = savedPrimary;
+            if (primaryPicker instanceof HTMLInputElement) primaryPicker.value = savedPrimary;
+            if (sidebarHexInput instanceof HTMLInputElement) sidebarHexInput.value = savedSidebar;
+            if (sidebarPicker instanceof HTMLInputElement) sidebarPicker.value = savedSidebar;
+
+            const targetRadio = form.querySelector(`input[name="color_scheme"][value="${savedScheme}"]`);
+            if (targetRadio instanceof HTMLInputElement) {
+                targetRadio.checked = true;
+            }
+            applySchemeSelection(savedScheme);
+            toast.info('Live-Vorschau auf das zuletzt gespeicherte Farbschema zurückgesetzt.');
+        });
+    }
+
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-theme-set]')) {
+            setTimeout(() => {
+                const selectedRadio = form.querySelector('input[name="color_scheme"]:checked');
+                if (selectedRadio instanceof HTMLInputElement && selectedRadio.value === 'custom') {
+                    updateCustomPreviewAndWcag();
+                }
+            }, 20);
+        }
+    });
+}
+
 export function initAdminSettings() {
     initProgressBars();
     initDocExplorer();
     initInlineDrawers();
     initStateMachineMatrix();
+    initAppearanceSettings();
     initTabsAndMaintenance();
     initHardeningGenerator();
     initDatabaseMigrationWizard();

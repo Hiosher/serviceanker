@@ -55,13 +55,14 @@ Alle Farben und Basismaße sind zentral über CSS Custom Properties definiert. D
 }
 ```
 
-### 2.2 Dark-Mode & Dreistufiger Darstellungs-Umschalter (`F-061`)
-* **Drei Darstellungsmodi:** ServiceAnker unterstützt die Modi **System** (`data-theme="system"`, Standard – folgt automatisch der Betriebssystemeinstellung via `@media (prefers-color-scheme: dark)`), **Hell** (`data-theme="light"`) und **Dunkel** (`data-theme="dark"`).
+### 2.2 Dark-Mode, Dreistufiger Darstellungs-Umschalter (`F-061`) & Globale Farbschemata (`F-062`)
+* **Drei Darstellungsmodi (`F-061`):** ServiceAnker unterstützt pro Benutzer die Modi **System** (`data-theme="system"`, Standard – folgt automatisch der Betriebssystemeinstellung via `@media (prefers-color-scheme: dark)`), **Hell** (`data-theme="light"`) und **Dunkel** (`data-theme="dark"`).
+* **Globale Corporate-Farbschemata (`F-062`):** Administratoren wählen unter `/admin/settings?tab=appearance` das instanzweite Farbschema (`data-color-scheme="blue|teal|emerald|indigo|amber|slate|custom"` am `<html>`-Wurzelelement). Neben den 6 kuratierten Paletten in `public/assets/css/main.css` erzeugt `App\Services\ColorSchemeService` für eigene Markenfarben (`custom`) automatisch alle Hell-/Dunkel-Nuancen in `public/assets/css/custom-scheme.css` (ohne `<style>`-Tags oder Hex-Literale in Views).
 * **Slate-Dark-Farbpalette (`html[data-theme="dark"]`):**
   * `--bg-body: #0f172a` (Seitenhintergrund), `--bg-surface: #1e293b` (Karten, Tabellen, Modale), `--bg-sidebar: #090d16` (abgesetzte Sidebar), `--bg-input: #0f172a` (Eingabefelder).
   * `--text-main: #f1f5f9`, `--text-secondary: #cbd5e1`, `--text-muted: #94a3b8`, `--border-color: #334155`.
   * Gedämpfte semantische Status- und Badge-Hintergründe (`rgba(...)`) mit aufgehellten Akzenttexten für lückenlose Lesbarkeit nach WCAG 2.1 AA.
-* **Flackerfreies Server-Rendering (Zero-FOUC):** Die Präferenz wird über `public/assets/js/modules/theme.js` synchron in `localStorage` und im Cookie `serviceanker_theme` gespeichert und bereits serverseitig in `views/layouts/app.php` und `views/layouts/guest.php` auf `<html data-theme="...">` gerendert. Druckansichten (`@media print`) erzwingen stets das helle Drucklayout.
+* **Flackerfreies Server-Rendering (Zero-FOUC):** Die Helligkeitspräferenz wird über `public/assets/js/modules/theme.js` synchron in `localStorage` und im Cookie `serviceanker_theme` gespeichert; das globale Farbschema wird über `storage/appearance.json` durch `App\Core\View` bereitgestellt und bereits serverseitig in `views/layouts/app.php` und `views/layouts/guest.php` auf `<html data-theme="..." data-color-scheme="...">` gerendert. Druckansichten (`@media print`) erzwingen stets das helle Standard-Drucklayout.
 
 ### 2.3 Barrierefreiheit & Kontraste (WCAG 2.1 AA)
 * Fließtext auf Flächen muss mindestens ein Kontrastverhältnis von **4.5:1** aufweisen.
