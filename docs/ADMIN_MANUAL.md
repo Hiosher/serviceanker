@@ -355,8 +355,9 @@ Unter **Administration → Einstellungen → Erscheinungsbild & Farbschema** (`/
    * **Bernstein & Kupfer (`amber`):** Warme Kupfer- und Bernsteinausprägung (`#b45309`) mit Anthrazit-Seitenleiste (`#1c1917`).
    * **Schiefer & Monochrom (`slate`):** Zurückhaltendes Graphit- und Schiefer-Schema (`#334155`) für maximalen Inhaltsfokus.
 2. **Eigenes Corporate-Design (`custom` – Benutzerdefiniert):**
-   * Freie Auswahl der **Primär- & Akzentfarbe** sowie der **Sidebar-Hintergrundfarbe** per nativem Color-Picker oder 6-stelligem Hex-Code.
-   * Sämtliche Farbnuancen (Hover-Zustände, Badge-Hintergründe, Rahmen, Dark-Mode-Aufhellungen sowie helle/dunkle Textfarben) und das **WCAG-2.1-Kontrastverhältnis** werden automatisch berechnet.
+   * Freie Auswahl der **Primär- & Akzentfarbe**, der **Sidebar-Hintergrundfarbe** sowie der **3 zentralen Schriftfarben** (**Haupttextfarbe**, **Sidebar-Schriftfarbe**, **Button-Schriftfarbe auf Primärfarbe**) per nativem Color-Picker oder 6-stelligem Hex-Code.
+   * Über die Schaltfläche **„Schriftfarben optimal auf Hintergründe abstimmen“** lassen sich mit einem Klick harmonisch getönte, garantiert WCAG-AA-konforme Schriftfarben zu den gewählten Hintergründen berechnen.
+   * Sämtliche Farbnuancen (Sekundär- und Muted-Schriftfarben, Hover-Zustände, Badge-Hintergründe, Rahmen sowie die intelligente Dark-Mode-Adaption mit Farbton-Erhalt) und das **3-fache WCAG-2.1-Kontrastverhältnis** (Fließtext auf Oberfläche ≥ 4,5:1, Sidebar-Schrift auf Navigation ≥ 4,5:1, Button-Schrift auf Primärfarbe ≥ 3,0:1) werden automatisch in Echtzeit berechnet.
 3. **Live-Vorschau & Zusammenspiel mit dem Helligkeitsmodus (`F-061`):**
    * Jede Auswahl wird im Einstellungs-Tab sofort als Live-Vorschau im Browser gerendert und lässt sich direkt mit dem 3-Wege-Umschalter (**System**, **Hell**, **Dunkel**) testen, bevor sie über **Farbschema verbindlich speichern** (`POST /admin/settings/appearance`) revisionssicher in `system_settings` und `audit_logs` (`appearance.settings.updated`) übernommen wird.
    * Einzelne Benutzer steuern weiterhin individuell ihren bevorzugten Helligkeitsmodus (System / Hell / Dunkel). Druckansichten (`@media print`) und generierte Compliance-PDF-Dossiers bleiben für Dokumentenechtheit stets im neutralen Standard-Drucklayout.

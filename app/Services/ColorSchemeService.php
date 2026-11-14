@@ -17,18 +17,21 @@ use PDO;
 use Throwable;
 
 /**
- * Verwaltet das globale Corporate-Design & Farbschema der ServiceAnker-Instanz (F-062).
+ * Verwaltet das globale Corporate-Design, Farbschema & die Schriftfarben der ServiceAnker-Instanz (F-062).
  *
  * - Persistiert Einstellungen revisionssicher in `system_settings` und `audit_logs`.
- * - Berechnet automatisch alle abgeleiteten Hell- und Dunkel-Modus-Farbvariablen
- *   sowie die WCAG-2.1-Kontrastwerte (Relative Luminanz) für eigene Markenfarben.
+ * - Berechnet automatisch alle abgeleiteten Hell- und Dunkel-Modus-Farbvariablen (inkl. Sekundär-/Muted-Schriftfarben
+ *   und intelligenter Dark-Mode-Adaption mit Farbton-Erhalt) sowie die 3-fachen WCAG-2.1-Kontrastwerte.
  * - Synchronisiert `storage/appearance.json` und `public/assets/css/custom-scheme.css`
  *   für flackerfreies Server-Rendering (Zero-FOUC) ohne Inline-Styles in Views.
  */
 final class ColorSchemeService
 {
-    public const DEFAULT_PRIMARY_COLOR = '#2563eb';
-    public const DEFAULT_SIDEBAR_COLOR = '#0f172a';
+    public const DEFAULT_PRIMARY_COLOR         = '#2563eb';
+    public const DEFAULT_SIDEBAR_COLOR         = '#0f172a';
+    public const DEFAULT_TEXT_MAIN_COLOR       = '#0f172a';
+    public const DEFAULT_TEXT_SIDEBAR_COLOR    = '#f8fafc';
+    public const DEFAULT_TEXT_ON_PRIMARY_COLOR = '#ffffff';
 
     private ClockInterface $clock;
     private ?PDO $pdo = null;
@@ -69,20 +72,30 @@ final class ColorSchemeService
     }
 
     /**
-     * Lädt die aktuellen Farbschema-Einstellungen inklusive berechneter WCAG-2.1-Kontrastwerte.
+     * Lädt die aktuellen Farbschema- und Schriftfarben-Einstellungen inklusive berechneter WCAG-2.1-Kontrastwerte.
      */
     public function getSettings(): AppearanceSettingsDto
     {
-        $schemeValue = ColorScheme::BLUE->value;
-        $primaryHex  = self::DEFAULT_PRIMARY_COLOR;
-        $sidebarHex  = self::DEFAULT_SIDEBAR_COLOR;
+        $schemeValue     = ColorScheme::BLUE->value;
+        $primaryHex      = self::DEFAULT_PRIMARY_COLOR;
+        $sidebarHex      = self::DEFAULT_SIDEBAR_COLOR;
+        $textMainHex     = self::DEFAULT_TEXT_MAIN_COLOR;
+        $textSidebarHex  = self::DEFAULT_TEXT_SIDEBAR_COLOR;
+        $textOnPrimary   = self::DEFAULT_TEXT_ON_PRIMARY_COLOR;
 
         $loadedFromDb = false;
 
         if ($this->pdo !== null) {
             try {
                 $stmt = $this->pdo->query(
-                    "SELECT `setting_key`, `setting_value` FROM `system_settings` WHERE `setting_key` IN ('appearance.color_scheme', 'appearance.custom_primary_color', 'appearance.custom_sidebar_color')"
+                    "SELECT `setting_key`, `setting_value` FROM `system_settings` WHERE `setting_key` IN (
+                        'appearance.color_scheme',
+                        'appearance.custom_primary_color',
+                        'appearance.custom_sidebar_color',
+                        'appearance.custom_text_main_color',
+                        'appearance.custom_text_sidebar_color',
+                        'appearance.custom_text_on_primary_color'
+                    )"
                 );
                 if ($stmt !== false) {
                     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -95,6 +108,12 @@ final class ColorSchemeService
                             $primaryHex = strtolower($val);
                         } elseif ($key === 'appearance.custom_sidebar_color' && self::isValidHexColor($val)) {
                             $sidebarHex = strtolower($val);
+                        } elseif ($key === 'appearance.custom_text_main_color' && self::isValidHexColor($val)) {
+                            $textMainHex = strtolower($val);
+                        } elseif ($key === 'appearance.custom_text_sidebar_color' && self::isValidHexColor($val)) {
+                            $textSidebarHex = strtolower($val);
+                        } elseif ($key === 'appearance.custom_text_on_primary_color' && self::isValidHexColor($val)) {
+                            $textOnPrimary = strtolower($val);
                         }
                     }
                 }
@@ -104,7 +123,7 @@ final class ColorSchemeService
         }
 
         if (!$loadedFromDb && is_file($this->cacheFilePath)) {
-            $cached = @ json_decode((string) file_get_contents($this->cacheFilePath), true);
+            $cached = @json_decode((string) file_get_contents($this->cacheFilePath), true);
             if (is_array($cached)) {
                 if (isset($cached['color_scheme']) && is_string($cached['color_scheme'])) {
                     $schemeValue = $cached['color_scheme'];
@@ -115,16 +134,25 @@ final class ColorSchemeService
                 if (isset($cached['custom_sidebar_color']) && is_string($cached['custom_sidebar_color']) && self::isValidHexColor($cached['custom_sidebar_color'])) {
                     $sidebarHex = strtolower($cached['custom_sidebar_color']);
                 }
+                if (isset($cached['custom_text_main_color']) && is_string($cached['custom_text_main_color']) && self::isValidHexColor($cached['custom_text_main_color'])) {
+                    $textMainHex = strtolower($cached['custom_text_main_color']);
+                }
+                if (isset($cached['custom_text_sidebar_color']) && is_string($cached['custom_text_sidebar_color']) && self::isValidHexColor($cached['custom_text_sidebar_color'])) {
+                    $textSidebarHex = strtolower($cached['custom_text_sidebar_color']);
+                }
+                if (isset($cached['custom_text_on_primary_color']) && is_string($cached['custom_text_on_primary_color']) && self::isValidHexColor($cached['custom_text_on_primary_color'])) {
+                    $textOnPrimary = strtolower($cached['custom_text_on_primary_color']);
+                }
             }
         }
 
         $scheme = ColorScheme::tryFrom($schemeValue) ?? ColorScheme::BLUE;
-        return $this->buildSettingsDto($scheme, $primaryHex, $sidebarHex);
+        return $this->buildSettingsDto($scheme, $primaryHex, $sidebarHex, $textMainHex, $textSidebarHex, $textOnPrimary);
     }
 
     /**
-     * Speichert das globale Farbschema atomar in `system_settings`, schreibt einen Audit-Log-Eintrag
-     * und aktualisiert den lokalen Cache sowie `public/assets/css/custom-scheme.css`.
+     * Speichert das globale Farbschema inkl. Schriftfarben atomar in `system_settings`,
+     * schreibt einen Audit-Log-Eintrag und aktualisiert `storage/appearance.json` sowie `public/assets/css/custom-scheme.css`.
      *
      * @throws ValidationException
      */
@@ -136,20 +164,29 @@ final class ColorSchemeService
     ): AppearanceSettingsDto {
         $errors = [];
 
-        $primaryHex = strtolower(trim($dto->customPrimaryColor));
-        if (!str_starts_with($primaryHex, '#')) {
-            $primaryHex = '#' . $primaryHex;
-        }
+        $primaryHex = self::prependHashIfNeeded($dto->customPrimaryColor);
         if (!self::isValidHexColor($primaryHex)) {
             $errors['custom_primary_color'] = 'Bitte gib einen gültigen 6-stelligen Hex-Farbwert für die Primärfarbe an (z. B. #2563eb).';
         }
 
-        $sidebarHex = strtolower(trim($dto->customSidebarColor));
-        if (!str_starts_with($sidebarHex, '#')) {
-            $sidebarHex = '#' . $sidebarHex;
-        }
+        $sidebarHex = self::prependHashIfNeeded($dto->customSidebarColor);
         if (!self::isValidHexColor($sidebarHex)) {
             $errors['custom_sidebar_color'] = 'Bitte gib einen gültigen 6-stelligen Hex-Farbwert für die Sidebar-Farbe an (z. B. #0f172a).';
+        }
+
+        $textMainHex = self::prependHashIfNeeded($dto->customTextMainColor);
+        if (!self::isValidHexColor($textMainHex)) {
+            $errors['custom_text_main_color'] = 'Bitte gib einen gültigen 6-stelligen Hex-Farbwert für die Haupttextfarbe an (z. B. #0f172a).';
+        }
+
+        $textSidebarHex = self::prependHashIfNeeded($dto->customTextSidebarColor);
+        if (!self::isValidHexColor($textSidebarHex)) {
+            $errors['custom_text_sidebar_color'] = 'Bitte gib einen gültigen 6-stelligen Hex-Farbwert für die Sidebar-Schriftfarbe an (z. B. #f8fafc).';
+        }
+
+        $textOnPrimaryHex = self::prependHashIfNeeded($dto->customTextOnPrimaryColor);
+        if (!self::isValidHexColor($textOnPrimaryHex)) {
+            $errors['custom_text_on_primary_color'] = 'Bitte gib einen gültigen 6-stelligen Hex-Farbwert für die Button-Schriftfarbe an (z. B. #ffffff).';
         }
 
         if ($errors !== []) {
@@ -160,9 +197,12 @@ final class ColorSchemeService
         $nowStr = $this->clock->now()->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
         $pairs = [
-            'appearance.color_scheme'         => $dto->colorScheme->value,
-            'appearance.custom_primary_color' => $primaryHex,
-            'appearance.custom_sidebar_color' => $sidebarHex,
+            'appearance.color_scheme'                 => $dto->colorScheme->value,
+            'appearance.custom_primary_color'         => $primaryHex,
+            'appearance.custom_sidebar_color'         => $sidebarHex,
+            'appearance.custom_text_main_color'       => $textMainHex,
+            'appearance.custom_text_sidebar_color'    => $textSidebarHex,
+            'appearance.custom_text_on_primary_color' => $textOnPrimaryHex,
         ];
 
         if ($this->pdo !== null) {
@@ -195,14 +235,20 @@ final class ColorSchemeService
                         entityId:    0,
                         action:      'appearance.settings.updated',
                         oldValues:   [
-                            'color_scheme'         => $oldDto->colorScheme->value,
-                            'custom_primary_color' => $oldDto->customPrimaryColor,
-                            'custom_sidebar_color' => $oldDto->customSidebarColor,
+                            'color_scheme'                 => $oldDto->colorScheme->value,
+                            'custom_primary_color'         => $oldDto->customPrimaryColor,
+                            'custom_sidebar_color'         => $oldDto->customSidebarColor,
+                            'custom_text_main_color'       => $oldDto->customTextMainColor,
+                            'custom_text_sidebar_color'    => $oldDto->customTextSidebarColor,
+                            'custom_text_on_primary_color' => $oldDto->customTextOnPrimaryColor,
                         ],
                         newValues:   [
-                            'color_scheme'         => $dto->colorScheme->value,
-                            'custom_primary_color' => $primaryHex,
-                            'custom_sidebar_color' => $sidebarHex,
+                            'color_scheme'                 => $dto->colorScheme->value,
+                            'custom_primary_color'         => $primaryHex,
+                            'custom_sidebar_color'         => $sidebarHex,
+                            'custom_text_main_color'       => $textMainHex,
+                            'custom_text_sidebar_color'    => $textSidebarHex,
+                            'custom_text_on_primary_color' => $textOnPrimaryHex,
                         ],
                         ipAddress:   $ip,
                         userAgent:   $ua,
@@ -220,9 +266,9 @@ final class ColorSchemeService
             }
         }
 
-        $this->writeRuntimeArtifacts($dto->colorScheme, $primaryHex, $sidebarHex, $nowStr);
+        $this->writeRuntimeArtifacts($dto->colorScheme, $primaryHex, $sidebarHex, $textMainHex, $textSidebarHex, $textOnPrimaryHex, $nowStr);
 
-        return $this->buildSettingsDto($dto->colorScheme, $primaryHex, $sidebarHex);
+        return $this->buildSettingsDto($dto->colorScheme, $primaryHex, $sidebarHex, $textMainHex, $textSidebarHex, $textOnPrimaryHex);
     }
 
     /**
@@ -233,7 +279,7 @@ final class ColorSchemeService
     public function resolveLayoutData(): array
     {
         if (is_file($this->cacheFilePath)) {
-            $cached = @ json_decode((string) file_get_contents($this->cacheFilePath), true);
+            $cached = @json_decode((string) file_get_contents($this->cacheFilePath), true);
             if (is_array($cached) && isset($cached['color_scheme']) && is_string($cached['color_scheme'])) {
                 $scheme = ColorScheme::tryFrom($cached['color_scheme']) ?? ColorScheme::BLUE;
                 $cssVer = is_file($this->customCssFilePath) ? (string) filemtime($this->customCssFilePath) : '1';
@@ -254,7 +300,39 @@ final class ColorSchemeService
     }
 
     /**
-     * Berechnet aus Primär- und Sidebar-Hex-Farbe sämtliche CSS Custom Properties für Hell- und Dunkel-Modus.
+     * Empfiehlt optimale WCAG-konforme Schriftfarben passend zu den gewählten Primär- und Sidebar-Hintergrundfarben.
+     *
+     * @return array{text_main: string, text_sidebar: string, text_on_primary: string}
+     */
+    public static function suggestOptimalTextColors(string $primaryHex, string $sidebarHex): array
+    {
+        $primaryHex = self::normalizeHex($primaryHex, self::DEFAULT_PRIMARY_COLOR);
+        $sidebarHex = self::normalizeHex($sidebarHex, self::DEFAULT_SIDEBAR_COLOR);
+
+        // 1. Haupttextfarbe mit dezenter Tönung aus der Sidebar-/Primärfarbe, aber hohem Kontrast auf Weiß (>= 14:1)
+        $textMain = self::mixColors('#0f172a', $sidebarHex, 0.35);
+        if (self::calculateContrastRatio($textMain, '#ffffff') < 10.0) {
+            $textMain = '#0f172a';
+        }
+
+        // 2. Sidebar-Schriftfarbe je nach Luminanz der Sidebar
+        $sidebarLum = self::calculateRelativeLuminance($sidebarHex);
+        $textSidebar = ($sidebarLum > 0.32) ? '#0f172a' : '#f8fafc';
+
+        // 3. Button-Schriftfarbe auf Primärfarbe
+        $contrastWhite = self::calculateContrastRatio($primaryHex, '#ffffff');
+        $contrastDark  = self::calculateContrastRatio($primaryHex, '#0f172a');
+        $textOnPrimary = ($contrastWhite >= 3.0 || $contrastWhite >= $contrastDark) ? '#ffffff' : '#0f172a';
+
+        return [
+            'text_main'       => $textMain,
+            'text_sidebar'    => $textSidebar,
+            'text_on_primary' => $textOnPrimary,
+        ];
+    }
+
+    /**
+     * Berechnet aus Primär-, Sidebar- und den 3 Schriftfarben sämtliche CSS Custom Properties für Hell- und Dunkel-Modus.
      *
      * @return array{
      *   light: array<string, string>,
@@ -262,25 +340,47 @@ final class ColorSchemeService
      *   contrast: array{
      *     primary_ratio: float,
      *     sidebar_ratio: float,
+     *     text_main_ratio: float,
      *     wcag_primary_passed: bool,
      *     wcag_sidebar_passed: bool,
+     *     wcag_text_main_passed: bool,
      *     text_on_primary: string,
-     *     text_on_sidebar: string
+     *     text_on_sidebar: string,
+     *     text_main: string
      *   }
      * }
      */
-    public static function computeDerivedTokens(string $primaryHex, string $sidebarHex): array
-    {
+    public static function computeDerivedTokens(
+        string $primaryHex,
+        string $sidebarHex,
+        ?string $textMainHex = null,
+        ?string $textSidebarHex = null,
+        ?string $textOnPrimaryHex = null,
+    ): array {
         $primaryHex = self::normalizeHex($primaryHex, self::DEFAULT_PRIMARY_COLOR);
         $sidebarHex = self::normalizeHex($sidebarHex, self::DEFAULT_SIDEBAR_COLOR);
+        $optimal    = self::suggestOptimalTextColors($primaryHex, $sidebarHex);
 
-        [$pr, $pg, $pb] = self::hexToRgb($primaryHex);
+        $textMain = ($textMainHex !== null && trim($textMainHex) !== '')
+            ? self::normalizeHex($textMainHex, $optimal['text_main'])
+            : $optimal['text_main'];
 
-        // Textfarbe auf Primärbuttons anhand relativer Luminanz wählen (#ffffff vs. #0f172a)
-        $contrastWhite = self::calculateContrastRatio($primaryHex, '#ffffff');
-        $contrastDark  = self::calculateContrastRatio($primaryHex, '#0f172a');
-        $textOnPrimary = ($contrastWhite >= 3.0 || $contrastWhite >= $contrastDark) ? '#ffffff' : '#0f172a';
-        $primaryRatio  = $textOnPrimary === '#ffffff' ? $contrastWhite : $contrastDark;
+        $textSidebarMain = ($textSidebarHex !== null && trim($textSidebarHex) !== '')
+            ? self::normalizeHex($textSidebarHex, $optimal['text_sidebar'])
+            : $optimal['text_sidebar'];
+
+        $textOnPrimary = ($textOnPrimaryHex !== null && trim($textOnPrimaryHex) !== '')
+            ? self::normalizeHex($textOnPrimaryHex, $optimal['text_on_primary'])
+            : $optimal['text_on_primary'];
+
+        // Kontrastberechnung für alle 3 Schriftbereiche im hellen Referenzmodus
+        $textMainRatio = self::calculateContrastRatio($textMain, '#ffffff');
+        $sidebarRatio  = self::calculateContrastRatio($sidebarHex, $textSidebarMain);
+        $primaryRatio  = self::calculateContrastRatio($primaryHex, $textOnPrimary);
+
+        // Abgeleitete Fließtext-Nuancen im hellen Modus (--text-secondary & --text-muted)
+        $textSecondary = self::mixColors($textMain, '#ffffff', 0.22);
+        $textMuted     = self::mixColors($textMain, '#ffffff', 0.45);
 
         // Primär-Nuancen im hellen Modus
         $primaryHover      = self::adjustBrightness($primaryHex, -14);
@@ -289,34 +389,43 @@ final class ColorSchemeService
         $primaryBorder     = self::mixColors('#ffffff', $primaryHex, 0.30);
         $primaryTextStrong = self::adjustBrightness($primaryHex, -26);
 
-        // Primär-Nuancen im dunklen Modus (leicht aufgehellt für optimalen Kontrast auf #1e293b)
+        // Primär-Nuancen im dunklen Modus (aufgehellt für optimalen Kontrast auf #1e293b)
         $darkPrimary       = self::mixColors($primaryHex, '#ffffff', 0.20);
         [$dpr, $dpg, $dpb] = self::hexToRgb($darkPrimary);
         $darkPrimaryHover  = $primaryHex;
         $darkPrimaryStrong = self::mixColors($primaryHex, '#ffffff', 0.58);
-        $darkTextOnPrimary = self::calculateContrastRatio($darkPrimary, '#ffffff') >= 3.0 ? '#ffffff' : '#0f172a';
+        $darkTextOnPrimary = self::calculateContrastRatio($darkPrimary, $textOnPrimary) >= 3.0
+            ? $textOnPrimary
+            : (self::calculateContrastRatio($darkPrimary, '#ffffff') >= 3.0 ? '#ffffff' : '#0f172a');
+
+        // Intelligente Dark-Mode-Adaption für Haupttext (behält den Farbton-Tint bei und sichert >= 4.5:1 auf #1e293b)
+        $darkTextMain = (self::calculateContrastRatio($textMain, '#1e293b') >= 7.0)
+            ? $textMain
+            : self::mixColors('#f1f5f9', $textMain, 0.12);
+        $darkTextSecondary = self::mixColors('#cbd5e1', $textMain, 0.12);
+        $darkTextMuted     = self::mixColors('#94a3b8', $textMain, 0.10);
 
         // Sidebar-Nuancen im hellen Modus
-        $sidebarLum          = self::calculateRelativeLuminance($sidebarHex);
-        $sidebarIsLight      = $sidebarLum > 0.32;
-        $textSidebarMain     = $sidebarIsLight ? '#0f172a' : '#f8fafc';
-        $textSidebarMuted    = $sidebarIsLight
-            ? self::mixColors($sidebarHex, '#0f172a', 0.65)
-            : self::mixColors($sidebarHex, '#f8fafc', 0.62);
-        $sidebarElevated     = $sidebarIsLight
+        $sidebarLum       = self::calculateRelativeLuminance($sidebarHex);
+        $sidebarIsLight   = $sidebarLum > 0.32;
+        $textSidebarMuted = self::mixColors($sidebarHex, $textSidebarMain, 0.65);
+        $sidebarElevated  = $sidebarIsLight
             ? self::adjustBrightness($sidebarHex, -7)
             : self::adjustBrightness($sidebarHex, 10);
-        $borderSidebar       = $sidebarIsLight
+        $borderSidebar    = $sidebarIsLight
             ? self::adjustBrightness($sidebarHex, -14)
             : self::adjustBrightness($sidebarHex, 18);
-        $sidebarRatio        = self::calculateContrastRatio($sidebarHex, $textSidebarMain);
 
-        // Sidebar im dunklen Modus (abgedunkelt für harmonische Slate-Dark-Integration)
+        // Sidebar im dunklen Modus
         $darkSidebar         = $sidebarIsLight
             ? self::mixColors('#090d16', $sidebarHex, 0.25)
             : self::adjustBrightness($sidebarHex, -6);
         $darkSidebarElevated = self::adjustBrightness($darkSidebar, 8);
         $darkBorderSidebar   = self::adjustBrightness($darkSidebar, 15);
+        $darkTextSidebarMain = self::calculateContrastRatio($darkSidebar, $textSidebarMain) >= 4.5
+            ? $textSidebarMain
+            : self::mixColors('#f8fafc', $textSidebarMain, 0.20);
+        $darkTextSidebarMuted = self::mixColors($darkSidebar, $darkTextSidebarMain, 0.64);
 
         return [
             'light' => [
@@ -327,6 +436,9 @@ final class ColorSchemeService
                 '--primary-border'      => $primaryBorder,
                 '--primary-text-strong' => $primaryTextStrong,
                 '--text-on-primary'     => $textOnPrimary,
+                '--text-main'           => $textMain,
+                '--text-secondary'      => $textSecondary,
+                '--text-muted'          => $textMuted,
                 '--bg-sidebar'          => $sidebarHex,
                 '--bg-sidebar-elevated' => $sidebarElevated,
                 '--border-sidebar'      => $borderSidebar,
@@ -341,19 +453,25 @@ final class ColorSchemeService
                 '--primary-border'      => sprintf('rgba(%d, %d, %d, 0.35)', $dpr, $dpg, $dpb),
                 '--primary-text-strong' => $darkPrimaryStrong,
                 '--text-on-primary'     => $darkTextOnPrimary,
+                '--text-main'           => $darkTextMain,
+                '--text-secondary'      => $darkTextSecondary,
+                '--text-muted'          => $darkTextMuted,
                 '--bg-sidebar'          => $darkSidebar,
                 '--bg-sidebar-elevated' => $darkSidebarElevated,
                 '--border-sidebar'      => $darkBorderSidebar,
-                '--text-sidebar-main'   => '#f8fafc',
-                '--text-sidebar-muted'  => '#94a3b8',
+                '--text-sidebar-main'   => $darkTextSidebarMain,
+                '--text-sidebar-muted'  => $darkTextSidebarMuted,
             ],
             'contrast' => [
-                'primary_ratio'       => round($primaryRatio, 2),
-                'sidebar_ratio'       => round($sidebarRatio, 2),
-                'wcag_primary_passed' => $primaryRatio >= 3.0,
-                'wcag_sidebar_passed' => $sidebarRatio >= 4.5,
-                'text_on_primary'     => $textOnPrimary,
-                'text_on_sidebar'     => $textSidebarMain,
+                'primary_ratio'         => round($primaryRatio, 2),
+                'sidebar_ratio'         => round($sidebarRatio, 2),
+                'text_main_ratio'       => round($textMainRatio, 2),
+                'wcag_primary_passed'   => $primaryRatio >= 3.0,
+                'wcag_sidebar_passed'   => $sidebarRatio >= 4.5,
+                'wcag_text_main_passed' => $textMainRatio >= 4.5,
+                'text_on_primary'       => $textOnPrimary,
+                'text_on_sidebar'       => $textSidebarMain,
+                'text_main'             => $textMain,
             ],
         ];
     }
@@ -361,9 +479,14 @@ final class ColorSchemeService
     /**
      * Erzeugt den vollständigen CSS-Inhalt für `public/assets/css/custom-scheme.css`.
      */
-    public static function generateCustomSchemeCss(string $primaryHex, string $sidebarHex): string
-    {
-        $tokens = self::computeDerivedTokens($primaryHex, $sidebarHex);
+    public static function generateCustomSchemeCss(
+        string $primaryHex,
+        string $sidebarHex,
+        ?string $textMainHex = null,
+        ?string $textSidebarHex = null,
+        ?string $textOnPrimaryHex = null,
+    ): string {
+        $tokens = self::computeDerivedTokens($primaryHex, $sidebarHex, $textMainHex, $textSidebarHex, $textOnPrimaryHex);
 
         $lightLines = [];
         foreach ($tokens['light'] as $prop => $val) {
@@ -391,6 +514,9 @@ final class ColorSchemeService
 :root {
     --swatch-custom-primary: {$tokens['light']['--primary']};
     --swatch-custom-sidebar: {$tokens['light']['--bg-sidebar']};
+    --swatch-custom-text: {$tokens['light']['--text-main']};
+    --swatch-custom-sidebar-text: {$tokens['light']['--text-sidebar-main']};
+    --swatch-custom-on-primary: {$tokens['light']['--text-on-primary']};
 }
 
 html[data-color-scheme="custom"] {
@@ -445,26 +571,44 @@ CSS . "\n";
         return (bool) preg_match('/^#[0-9a-fA-F]{6}$/', trim($value));
     }
 
-    private function buildSettingsDto(ColorScheme $scheme, string $primaryHex, string $sidebarHex): AppearanceSettingsDto
-    {
-        $tokens   = self::computeDerivedTokens($primaryHex, $sidebarHex);
+    private function buildSettingsDto(
+        ColorScheme $scheme,
+        string $primaryHex,
+        string $sidebarHex,
+        string $textMainHex,
+        string $textSidebarHex,
+        string $textOnPrimaryHex,
+    ): AppearanceSettingsDto {
+        $tokens   = self::computeDerivedTokens($primaryHex, $sidebarHex, $textMainHex, $textSidebarHex, $textOnPrimaryHex);
         $contrast = $tokens['contrast'];
 
         return new AppearanceSettingsDto(
-            colorScheme:           $scheme,
-            customPrimaryColor:    $primaryHex,
-            customSidebarColor:    $sidebarHex,
-            primaryContrastRatio:  $contrast['primary_ratio'],
-            sidebarContrastRatio:  $contrast['sidebar_ratio'],
-            wcagPrimaryPassed:     $contrast['wcag_primary_passed'],
-            wcagSidebarPassed:     $contrast['wcag_sidebar_passed'],
-            computedTextOnPrimary: $contrast['text_on_primary'],
-            computedTextOnSidebar: $contrast['text_on_sidebar'],
+            colorScheme:              $scheme,
+            customPrimaryColor:       $primaryHex,
+            customSidebarColor:       $sidebarHex,
+            primaryContrastRatio:     $contrast['primary_ratio'],
+            sidebarContrastRatio:     $contrast['sidebar_ratio'],
+            wcagPrimaryPassed:        $contrast['wcag_primary_passed'],
+            wcagSidebarPassed:        $contrast['wcag_sidebar_passed'],
+            computedTextOnPrimary:    $contrast['text_on_primary'],
+            computedTextOnSidebar:    $contrast['text_on_sidebar'],
+            customTextMainColor:      $contrast['text_main'],
+            customTextSidebarColor:   $contrast['text_on_sidebar'],
+            customTextOnPrimaryColor: $contrast['text_on_primary'],
+            textMainContrastRatio:    $contrast['text_main_ratio'],
+            wcagTextMainPassed:       $contrast['wcag_text_main_passed'],
         );
     }
 
-    private function writeRuntimeArtifacts(ColorScheme $scheme, string $primaryHex, string $sidebarHex, string $updatedAt): void
-    {
+    private function writeRuntimeArtifacts(
+        ColorScheme $scheme,
+        string $primaryHex,
+        string $sidebarHex,
+        string $textMainHex,
+        string $textSidebarHex,
+        string $textOnPrimaryHex,
+        string $updatedAt,
+    ): void {
         try {
             $cacheDir = dirname($this->cacheFilePath);
             if (!is_dir($cacheDir)) {
@@ -473,10 +617,13 @@ CSS . "\n";
             @file_put_contents(
                 $this->cacheFilePath,
                 json_encode([
-                    'color_scheme'         => $scheme->value,
-                    'custom_primary_color' => $primaryHex,
-                    'custom_sidebar_color' => $sidebarHex,
-                    'updated_at'           => $updatedAt,
+                    'color_scheme'                 => $scheme->value,
+                    'custom_primary_color'         => $primaryHex,
+                    'custom_sidebar_color'         => $sidebarHex,
+                    'custom_text_main_color'       => $textMainHex,
+                    'custom_text_sidebar_color'    => $textSidebarHex,
+                    'custom_text_on_primary_color' => $textOnPrimaryHex,
+                    'updated_at'                   => $updatedAt,
                 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
             );
         } catch (Throwable) {
@@ -490,19 +637,25 @@ CSS . "\n";
             }
             @file_put_contents(
                 $this->customCssFilePath,
-                self::generateCustomSchemeCss($primaryHex, $sidebarHex)
+                self::generateCustomSchemeCss($primaryHex, $sidebarHex, $textMainHex, $textSidebarHex, $textOnPrimaryHex)
             );
         } catch (Throwable) {
             // Nicht-blockierend bei schreibgeschütztem Dateisystem
         }
     }
 
-    private static function normalizeHex(string $hex, string $fallback): string
+    private static function prependHashIfNeeded(string $hex): string
     {
         $trimmed = strtolower(trim($hex));
-        if (!str_starts_with($trimmed, '#')) {
-            $trimmed = '#' . $trimmed;
+        if ($trimmed !== '' && !str_starts_with($trimmed, '#')) {
+            return '#' . $trimmed;
         }
+        return $trimmed;
+    }
+
+    private static function normalizeHex(string $hex, string $fallback): string
+    {
+        $trimmed = self::prependHashIfNeeded($hex);
         return self::isValidHexColor($trimmed) ? $trimmed : $fallback;
     }
 

@@ -76,6 +76,9 @@ final class ConfigurableColorSchemesTest
             $this->assert(ColorSchemeService::isValidHexColor($colors['primary_light']), "Gültige primary_light Hex-Farbe für {$case->value}");
             $this->assert(ColorSchemeService::isValidHexColor($colors['primary_dark']), "Gültige primary_dark Hex-Farbe für {$case->value}");
             $this->assert(ColorSchemeService::isValidHexColor($colors['sidebar_bg']), "Gültige sidebar_bg Hex-Farbe für {$case->value}");
+            $this->assert(ColorSchemeService::isValidHexColor($colors['text_main']), "Gültige text_main Hex-Farbe für {$case->value}");
+            $this->assert(ColorSchemeService::isValidHexColor($colors['text_sidebar']), "Gültige text_sidebar Hex-Farbe für {$case->value}");
+            $this->assert(ColorSchemeService::isValidHexColor($colors['text_on_primary']), "Gültige text_on_primary Hex-Farbe für {$case->value}");
         }
 
         $this->assert(ColorScheme::CUSTOM->isCustom() === true, 'CUSTOM::isCustom() gibt true zurück');
@@ -90,22 +93,35 @@ final class ConfigurableColorSchemesTest
         $sameRatio = ColorSchemeService::calculateContrastRatio('#2563eb', '#2563eb');
         $this->assert(abs($sameRatio - 1.0) < 0.01, 'Kontrastverhältnis identischer Farben beträgt 1:1');
 
-        $tokens = ColorSchemeService::computeDerivedTokens('#0d9488', '#0f292e');
+        $optimal = ColorSchemeService::suggestOptimalTextColors('#0d9488', '#0f292e');
+        $this->assert(ColorSchemeService::isValidHexColor($optimal['text_main']), 'suggestOptimalTextColors liefert gültige Haupttextfarbe');
+        $this->assert($optimal['text_sidebar'] === '#f8fafc', 'suggestOptimalTextColors liefert helle Schrift auf dunkler Sidebar');
+        $this->assert($optimal['text_on_primary'] === '#ffffff', 'suggestOptimalTextColors liefert weiße Schrift auf Teal-Primärfarbe');
+
+        $tokens = ColorSchemeService::computeDerivedTokens('#0d9488', '#0f292e', '#0c2427', '#f0fdfa', '#ffffff');
         $this->assert($tokens['light']['--primary'] === '#0d9488', 'Light-Token --primary entspricht gewählter Primärfarbe');
         $this->assert($tokens['light']['--bg-sidebar'] === '#0f292e', 'Light-Token --bg-sidebar entspricht gewählter Sidebar-Farbe');
+        $this->assert($tokens['light']['--text-main'] === '#0c2427', 'Light-Token --text-main entspricht gewählter Haupttextfarbe');
+        $this->assert(isset($tokens['light']['--text-secondary']) && isset($tokens['light']['--text-muted']), 'Abgeleitete Sekundär- und Muted-Schriftfarben werden erzeugt');
         $this->assert($tokens['contrast']['wcag_primary_passed'] === true, 'Teal erfüllt WCAG-Mindestkontrast auf Buttons');
         $this->assert($tokens['contrast']['wcag_sidebar_passed'] === true, 'Dunkle Teal-Sidebar erfüllt WCAG AA (4.5:1)');
-        $this->assert($tokens['light']['--text-sidebar-main'] === '#f8fafc', 'Dunkle Sidebar erhält hellen Navigationstext');
+        $this->assert($tokens['contrast']['wcag_text_main_passed'] === true, 'Haupttextfarbe erfüllt WCAG AA (4.5:1)');
+        $this->assert($tokens['light']['--text-sidebar-main'] === '#f0fdfa', 'Dunkle Sidebar übernimmt konfigurierte Sidebar-Schriftfarbe');
 
-        // Helle Sidebar-Farbe muss automatisch dunklen Text erhalten
+        // Intelligente Dark-Mode-Adaption für dunkle Haupttextfarbe
+        $darkSurfaceContrast = ColorSchemeService::calculateContrastRatio($tokens['dark']['--text-main'], '#1e293b');
+        $this->assert($darkSurfaceContrast >= 7.0, 'Dark-Mode adaptiert dunkle Haupttextfarbe automatisch kontraststark auf #1e293b');
+
+        // Helle Sidebar-Farbe muss automatisch dunklen Text erhalten, wenn keine explizite Sidebar-Schrift übergeben wird
         $lightSidebarTokens = ColorSchemeService::computeDerivedTokens('#2563eb', '#f1f5f9');
         $this->assert($lightSidebarTokens['light']['--text-sidebar-main'] === '#0f172a', 'Helle Sidebar erhält dunklen Navigationstext (#0f172a)');
         $this->assert($lightSidebarTokens['contrast']['wcag_sidebar_passed'] === true, 'Helle Sidebar erfüllt mit dunklem Text WCAG AA');
 
-        $css = ColorSchemeService::generateCustomSchemeCss('#4f46e5', '#131633');
+        $css = ColorSchemeService::generateCustomSchemeCss('#4f46e5', '#131633', '#121530', '#f5f7ff', '#ffffff');
         $this->assert(str_contains($css, 'html[data-color-scheme="custom"]'), 'Generiertes CSS enthält Light-Mode-Selektor');
         $this->assert(str_contains($css, 'html[data-color-scheme="custom"][data-theme="dark"]'), 'Generiertes CSS enthält Dark-Mode-Selektor');
         $this->assert(str_contains($css, '--primary: #4f46e5;'), 'Generiertes CSS enthält Primärfarbe');
+        $this->assert(str_contains($css, '--text-main: #121530;'), 'Generiertes CSS enthält Haupttextfarbe');
     }
 
     private function testSaveAndGetSettingsWithAuditTrailAndRuntimeFiles(): void
@@ -139,12 +155,16 @@ final class ConfigurableColorSchemesTest
             $initial = $service->getSettings();
             $this->assert($initial->colorScheme === ColorScheme::BLUE, 'Standard-Farbschema ist ServiceAnker Blau');
             $this->assert($initial->customPrimaryColor === '#2563eb', 'Standard-Primärfarbe ist #2563eb');
+            $this->assert($initial->customTextMainColor === '#0f172a', 'Standard-Haupttextfarbe ist #0f172a');
 
             $saved = $service->saveSettings(
                 new SaveAppearanceSettingsDto(
-                    colorScheme:        ColorScheme::CUSTOM,
-                    customPrimaryColor: '#059669',
-                    customSidebarColor: '#0B241C',
+                    colorScheme:              ColorScheme::CUSTOM,
+                    customPrimaryColor:       '#059669',
+                    customSidebarColor:       '#0B241C',
+                    customTextMainColor:      '#09221A',
+                    customTextSidebarColor:   '#ECFDF5',
+                    customTextOnPrimaryColor: '#FFFFFF',
                 ),
                 actorUserId: 42,
                 ip:          '127.0.0.1',
@@ -154,20 +174,26 @@ final class ConfigurableColorSchemesTest
             $this->assert($saved->colorScheme === ColorScheme::CUSTOM, 'Gespeichertes Schema ist CUSTOM');
             $this->assert($saved->customPrimaryColor === '#059669', 'Primärfarbe wurde normalisiert gespeichert');
             $this->assert($saved->customSidebarColor === '#0b241c', 'Sidebar-Farbe wurde in Kleinbuchstaben normalisiert gespeichert');
+            $this->assert($saved->customTextMainColor === '#09221a', 'Haupttextfarbe wurde in Kleinbuchstaben normalisiert gespeichert');
+            $this->assert($saved->customTextSidebarColor === '#ecfdf5', 'Sidebar-Schriftfarbe wurde normalisiert gespeichert');
+            $this->assert($saved->customTextOnPrimaryColor === '#ffffff', 'Button-Schriftfarbe wurde normalisiert gespeichert');
 
             $reloaded = $service->getSettings();
             $this->assert($reloaded->colorScheme === ColorScheme::CUSTOM, 'Reload aus DB liefert CUSTOM');
             $this->assert($reloaded->customPrimaryColor === '#059669', 'Reload aus DB liefert #059669');
+            $this->assert($reloaded->customTextMainColor === '#09221a', 'Reload aus DB liefert #09221a');
 
             $this->assert(count($recordedAudits) === 1, 'Exakt ein Audit-Log-Eintrag wurde geschrieben');
             $this->assert($recordedAudits[0]->action === 'appearance.settings.updated', 'Audit-Action lautet appearance.settings.updated');
             $this->assert(($recordedAudits[0]->oldValues['color_scheme'] ?? '') === 'blue', 'Audit-Log dokumentiert alten Zustand blue');
             $this->assert(($recordedAudits[0]->newValues['color_scheme'] ?? '') === 'custom', 'Audit-Log dokumentiert neuen Zustand custom');
+            $this->assert(($recordedAudits[0]->newValues['custom_text_main_color'] ?? '') === '#09221a', 'Audit-Log dokumentiert neue Haupttextfarbe');
 
             $this->assert(is_file($cacheFile), 'Laufzeit-Cache appearance.json wurde erzeugt');
             $this->assert(is_file($cssFile), 'Custom-Stylesheet custom-scheme.css wurde erzeugt');
             $cssContent = (string) file_get_contents($cssFile);
             $this->assert(str_contains($cssContent, '--primary: #059669;'), 'custom-scheme.css enthält gespeicherte Primärfarbe');
+            $this->assert(str_contains($cssContent, '--text-main: #09221a;'), 'custom-scheme.css enthält gespeicherte Haupttextfarbe');
 
             $layoutData = $service->resolveLayoutData();
             $this->assert($layoutData['colorScheme'] === 'custom', 'resolveLayoutData liefert custom');
@@ -192,9 +218,12 @@ final class ConfigurableColorSchemesTest
         try {
             $service->saveSettings(
                 new SaveAppearanceSettingsDto(
-                    colorScheme:        ColorScheme::CUSTOM,
-                    customPrimaryColor: 'not-a-hex',
-                    customSidebarColor: '#12345',
+                    colorScheme:              ColorScheme::CUSTOM,
+                    customPrimaryColor:       'not-a-hex',
+                    customSidebarColor:       '#12345',
+                    customTextMainColor:      '#GGGGGG',
+                    customTextSidebarColor:   'bad',
+                    customTextOnPrimaryColor: '#12',
                 ),
                 actorUserId: 1,
             );
@@ -202,6 +231,9 @@ final class ConfigurableColorSchemesTest
             $thrown = true;
             $this->assert(isset($e->errors()['custom_primary_color']), 'Validierungsfehler für custom_primary_color gemeldet');
             $this->assert(isset($e->errors()['custom_sidebar_color']), 'Validierungsfehler für custom_sidebar_color gemeldet');
+            $this->assert(isset($e->errors()['custom_text_main_color']), 'Validierungsfehler für custom_text_main_color gemeldet');
+            $this->assert(isset($e->errors()['custom_text_sidebar_color']), 'Validierungsfehler für custom_text_sidebar_color gemeldet');
+            $this->assert(isset($e->errors()['custom_text_on_primary_color']), 'Validierungsfehler für custom_text_on_primary_color gemeldet');
         }
 
         $this->assert($thrown, 'ValidationException muss bei ungültigen Hex-Farbwerten geworfen werden');

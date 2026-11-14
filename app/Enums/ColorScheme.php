@@ -45,13 +45,13 @@ enum ColorScheme: string
     public function description(): string
     {
         return match ($this) {
-            self::BLUE    => 'Klassisches, klares ITSM-Blau mit dunkelblauer Schiefer-Seitenleiste für hohe visuelle Orientierung.',
-            self::TEAL    => 'Ruhige, augenschonende Petrol- und Meeresblautöne für lange Schicht- und Leitstand-Einsätze.',
-            self::EMERALD => 'Souveränes Smaragdgrün mit tiefdunkler Wald-Seitenleiste – beliebt im Umwelt-, Gesundheits- und Kommunalsektor.',
-            self::INDIGO  => 'Modernes Indigo-Violett mit nachtblauer Seitenleiste für technologie- und entwicklungsorientierte Teams.',
-            self::AMBER   => 'Warme Kupfer- und Bernsteinausprägung mit kontraststarker Anthrazit-Seitenleiste.',
+            self::BLUE    => 'Klassisches, klares ITSM-Blau mit dunkelblauer Schiefer-Seitenleiste und kühler Schiefer-Typografie.',
+            self::TEAL    => 'Ruhige, augenschonende Petrol- und Meeresblautöne mit tiefdunkler Ozean-Typografie für den Schichtbetrieb.',
+            self::EMERALD => 'Souveränes Smaragdgrün mit tiefdunkler Wald-Seitenleiste und harmonisch abgestimmter Natur-Typografie.',
+            self::INDIGO  => 'Modernes Indigo-Violett mit nachtblauer Seitenleiste und kontraststarker Indigo-Schiefer-Schrift.',
+            self::AMBER   => 'Warme Kupfer- und Bernsteinausprägung mit Anthrazit-Seitenleiste und warmer Espresso-Steingrau-Schrift.',
             self::SLATE   => 'Zurückhaltendes, fast monochromes Graphit- und Schiefer-Schema für maximalen Inhaltsfokus.',
-            self::CUSTOM  => 'Freie Wahl von Primär-/Akzentfarbe und Sidebar-Hintergrundfarbe mit automatischer WCAG-Nuancen-Ableitung.',
+            self::CUSTOM  => 'Freie Wahl von Primär-, Sidebar- und Schriftfarben (Haupttext, Sidebar-Text, Button-Text) mit WCAG-Prüfung.',
         };
     }
 
@@ -61,47 +61,75 @@ enum ColorScheme: string
     }
 
     /**
-     * Liefert die repräsentativen Basis-Farbwerte (Primärfarbe Hell, Primärfarbe Dunkel, Sidebar-Hintergrund) der Palette.
+     * Liefert die repräsentativen Basis- und Schriftfarben der Palette.
      *
-     * @return array{primary_light: string, primary_dark: string, sidebar_bg: string}
+     * @return array{
+     *   primary_light: string,
+     *   primary_dark: string,
+     *   sidebar_bg: string,
+     *   text_main: string,
+     *   text_sidebar: string,
+     *   text_on_primary: string
+     * }
      */
     public function defaultColors(): array
     {
         return match ($this) {
             self::BLUE => [
-                'primary_light' => '#2563eb',
-                'primary_dark'  => '#3b82f6',
-                'sidebar_bg'    => '#0f172a',
+                'primary_light'   => '#2563eb',
+                'primary_dark'    => '#3b82f6',
+                'sidebar_bg'      => '#0f172a',
+                'text_main'       => '#0f172a',
+                'text_sidebar'    => '#f8fafc',
+                'text_on_primary' => '#ffffff',
             ],
             self::TEAL => [
-                'primary_light' => '#0d9488',
-                'primary_dark'  => '#14b8a6',
-                'sidebar_bg'    => '#0f292e',
+                'primary_light'   => '#0d9488',
+                'primary_dark'    => '#14b8a6',
+                'sidebar_bg'      => '#0f292e',
+                'text_main'       => '#0c2427',
+                'text_sidebar'    => '#f0fdfa',
+                'text_on_primary' => '#ffffff',
             ],
             self::EMERALD => [
-                'primary_light' => '#059669',
-                'primary_dark'  => '#10b981',
-                'sidebar_bg'    => '#0b241c',
+                'primary_light'   => '#059669',
+                'primary_dark'    => '#10b981',
+                'sidebar_bg'      => '#0b241c',
+                'text_main'       => '#09221a',
+                'text_sidebar'    => '#ecfdf5',
+                'text_on_primary' => '#ffffff',
             ],
             self::INDIGO => [
-                'primary_light' => '#4f46e5',
-                'primary_dark'  => '#6366f1',
-                'sidebar_bg'    => '#131633',
+                'primary_light'   => '#4f46e5',
+                'primary_dark'    => '#6366f1',
+                'sidebar_bg'      => '#131633',
+                'text_main'       => '#121530',
+                'text_sidebar'    => '#f5f7ff',
+                'text_on_primary' => '#ffffff',
             ],
             self::AMBER => [
-                'primary_light' => '#b45309',
-                'primary_dark'  => '#f59e0b',
-                'sidebar_bg'    => '#1c1917',
+                'primary_light'   => '#b45309',
+                'primary_dark'    => '#f59e0b',
+                'sidebar_bg'      => '#1c1917',
+                'text_main'       => '#1c1917',
+                'text_sidebar'    => '#fafaf9',
+                'text_on_primary' => '#ffffff',
             ],
             self::SLATE => [
-                'primary_light' => '#334155',
-                'primary_dark'  => '#94a3b8',
-                'sidebar_bg'    => '#090d16',
+                'primary_light'   => '#334155',
+                'primary_dark'    => '#94a3b8',
+                'sidebar_bg'      => '#090d16',
+                'text_main'       => '#0f172a',
+                'text_sidebar'    => '#f8fafc',
+                'text_on_primary' => '#ffffff',
             ],
             self::CUSTOM => [
-                'primary_light' => '#2563eb',
-                'primary_dark'  => '#3b82f6',
-                'sidebar_bg'    => '#0f172a',
+                'primary_light'   => '#2563eb',
+                'primary_dark'    => '#3b82f6',
+                'sidebar_bg'      => '#0f172a',
+                'text_main'       => '#0f172a',
+                'text_sidebar'    => '#f8fafc',
+                'text_on_primary' => '#ffffff',
             ],
         };
     }

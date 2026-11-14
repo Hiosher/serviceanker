@@ -781,15 +781,21 @@ final class SystemSettingsController
     {
         $userId = (int) Session::get('user_id', 0);
 
-        $schemeRaw   = (string) $request->input('color_scheme', ColorScheme::BLUE->value);
-        $colorScheme = ColorScheme::tryFrom($schemeRaw) ?? ColorScheme::BLUE;
-        $primaryHex  = (string) $request->input('custom_primary_color', ColorSchemeService::DEFAULT_PRIMARY_COLOR);
-        $sidebarHex  = (string) $request->input('custom_sidebar_color', ColorSchemeService::DEFAULT_SIDEBAR_COLOR);
+        $schemeRaw      = (string) $request->input('color_scheme', ColorScheme::BLUE->value);
+        $colorScheme    = ColorScheme::tryFrom($schemeRaw) ?? ColorScheme::BLUE;
+        $primaryHex     = (string) $request->input('custom_primary_color', ColorSchemeService::DEFAULT_PRIMARY_COLOR);
+        $sidebarHex     = (string) $request->input('custom_sidebar_color', ColorSchemeService::DEFAULT_SIDEBAR_COLOR);
+        $textMainHex    = (string) $request->input('custom_text_main_color', ColorSchemeService::DEFAULT_TEXT_MAIN_COLOR);
+        $textSidebarHex = (string) $request->input('custom_text_sidebar_color', ColorSchemeService::DEFAULT_TEXT_SIDEBAR_COLOR);
+        $textOnPrimary  = (string) $request->input('custom_text_on_primary_color', ColorSchemeService::DEFAULT_TEXT_ON_PRIMARY_COLOR);
 
         $dto = new SaveAppearanceSettingsDto(
-            colorScheme:        $colorScheme,
-            customPrimaryColor: $primaryHex,
-            customSidebarColor: $sidebarHex,
+            colorScheme:              $colorScheme,
+            customPrimaryColor:       $primaryHex,
+            customSidebarColor:       $sidebarHex,
+            customTextMainColor:      $textMainHex,
+            customTextSidebarColor:   $textSidebarHex,
+            customTextOnPrimaryColor: $textOnPrimary,
         );
 
         try {

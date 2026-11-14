@@ -1,6 +1,9 @@
 {
-    "color_scheme": "blue",
+    "color_scheme": "custom",
     "custom_primary_color": "#0051ff",
     "custom_sidebar_color": "#0051ff",
-    "updated_at": "2026-11-14 01:51:14"
+    "custom_text_main_color": "#000000",
+    "custom_text_sidebar_color": "#ffffff",
+    "custom_text_on_primary_color": "#ffffff",
+    "updated_at": "2026-11-14 02:14:46"
 }

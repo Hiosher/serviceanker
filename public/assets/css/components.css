@@ -11097,8 +11097,16 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.45rem;
     padding: 0 0.65rem;
     background: var(--bg-surface);
+}
+
+.scheme-swatch-aa {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    flex-shrink: 0;
 }
 
 .scheme-swatch-pill {
@@ -11116,7 +11124,7 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    width: 42%;
+    width: 34%;
 }
 
 .scheme-swatch-line {
@@ -11130,26 +11138,39 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 }
 
 /* Swatch-Farbzuordnungen über zentrale CSS-Variablen */
-.swatch-sidebar-blue { background: var(--swatch-blue-sidebar); }
-.swatch-primary-blue { background: var(--swatch-blue-primary); }
+.swatch-sidebar-blue { background: var(--swatch-blue-sidebar); color: var(--swatch-blue-sidebar-text); }
+.swatch-primary-blue { background: var(--swatch-blue-primary); color: var(--swatch-blue-on-primary); }
+.swatch-text-blue { color: var(--swatch-blue-text); }
 
-.swatch-sidebar-teal { background: var(--swatch-teal-sidebar); }
-.swatch-primary-teal { background: var(--swatch-teal-primary); }
+.swatch-sidebar-teal { background: var(--swatch-teal-sidebar); color: var(--swatch-teal-sidebar-text); }
+.swatch-primary-teal { background: var(--swatch-teal-primary); color: var(--swatch-teal-on-primary); }
+.swatch-text-teal { color: var(--swatch-teal-text); }
 
-.swatch-sidebar-emerald { background: var(--swatch-emerald-sidebar); }
-.swatch-primary-emerald { background: var(--swatch-emerald-primary); }
+.swatch-sidebar-emerald { background: var(--swatch-emerald-sidebar); color: var(--swatch-emerald-sidebar-text); }
+.swatch-primary-emerald { background: var(--swatch-emerald-primary); color: var(--swatch-emerald-on-primary); }
+.swatch-text-emerald { color: var(--swatch-emerald-text); }
 
-.swatch-sidebar-indigo { background: var(--swatch-indigo-sidebar); }
-.swatch-primary-indigo { background: var(--swatch-indigo-primary); }
+.swatch-sidebar-indigo { background: var(--swatch-indigo-sidebar); color: var(--swatch-indigo-sidebar-text); }
+.swatch-primary-indigo { background: var(--swatch-indigo-primary); color: var(--swatch-indigo-on-primary); }
+.swatch-text-indigo { color: var(--swatch-indigo-text); }
 
-.swatch-sidebar-amber { background: var(--swatch-amber-sidebar); }
-.swatch-primary-amber { background: var(--swatch-amber-primary); }
+.swatch-sidebar-amber { background: var(--swatch-amber-sidebar); color: var(--swatch-amber-sidebar-text); }
+.swatch-primary-amber { background: var(--swatch-amber-primary); color: var(--swatch-amber-on-primary); }
+.swatch-text-amber { color: var(--swatch-amber-text); }
 
-.swatch-sidebar-slate { background: var(--swatch-slate-sidebar); }
-.swatch-primary-slate { background: var(--swatch-slate-primary); }
+.swatch-sidebar-slate { background: var(--swatch-slate-sidebar); color: var(--swatch-slate-sidebar-text); }
+.swatch-primary-slate { background: var(--swatch-slate-primary); color: var(--swatch-slate-on-primary); }
+.swatch-text-slate { color: var(--swatch-slate-text); }
 
-.swatch-sidebar-custom { background: var(--swatch-custom-sidebar); }
-.swatch-primary-custom { background: var(--swatch-custom-primary); }
+.swatch-sidebar-custom { background: var(--swatch-custom-sidebar); color: var(--swatch-custom-sidebar-text); }
+.swatch-primary-custom { background: var(--swatch-custom-primary); color: var(--swatch-custom-on-primary); }
+.swatch-text-custom { color: var(--swatch-custom-text); }
+
+.scheme-typography-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1rem;
+}
 
 .scheme-custom-panel {
     background: var(--bg-surface);

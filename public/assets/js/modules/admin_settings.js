@@ -895,9 +895,20 @@ function initAppearanceSettings() {
     const primaryHexInput = document.getElementById('custom-primary-hex');
     const sidebarPicker = document.getElementById('custom-sidebar-picker');
     const sidebarHexInput = document.getElementById('custom-sidebar-hex');
+    const textMainPicker = document.getElementById('custom-text-main-picker');
+    const textMainHexInput = document.getElementById('custom-text-main-hex');
+    const textSidebarPicker = document.getElementById('custom-text-sidebar-picker');
+    const textSidebarHexInput = document.getElementById('custom-text-sidebar-hex');
+    const textOnPrimaryPicker = document.getElementById('custom-text-on-primary-picker');
+    const textOnPrimaryHexInput = document.getElementById('custom-text-on-primary-hex');
+
     const resetPreviewBtn = document.getElementById('btn-reset-appearance-preview');
     const defaultColorsBtn = document.getElementById('btn-custom-colors-default');
+    const autoTuneTextBtn = document.getElementById('btn-auto-tune-text-colors');
     const activeBadge = document.getElementById('appearance-active-scheme-badge');
+
+    const textMainRatioLabel = document.getElementById('wcag-text-main-ratio-label');
+    const textMainWcagBadge = document.getElementById('wcag-text-main-badge');
     const primaryRatioLabel = document.getElementById('wcag-primary-ratio-label');
     const primaryWcagBadge = document.getElementById('wcag-primary-badge');
     const sidebarRatioLabel = document.getElementById('wcag-sidebar-ratio-label');
@@ -911,6 +922,9 @@ function initAppearanceSettings() {
         '--primary-border',
         '--primary-text-strong',
         '--text-on-primary',
+        '--text-main',
+        '--text-secondary',
+        '--text-muted',
         '--bg-sidebar',
         '--bg-sidebar-elevated',
         '--border-sidebar',
@@ -918,6 +932,9 @@ function initAppearanceSettings() {
         '--text-sidebar-muted',
         '--swatch-custom-primary',
         '--swatch-custom-sidebar',
+        '--swatch-custom-text',
+        '--swatch-custom-sidebar-text',
+        '--swatch-custom-on-primary',
     ];
 
     function isValidHex(val) {
@@ -975,6 +992,19 @@ function initAppearanceSettings() {
         return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     }
 
+    function suggestOptimalTextColors(pHex, sHex) {
+        let tMain = mixColors('#0f172a', sHex, 0.35);
+        if (contrastRatio(tMain, '#ffffff') < 10.0) {
+            tMain = '#0f172a';
+        }
+        const sLum = relativeLuminance(sHex);
+        const tSidebar = sLum > 0.32 ? '#0f172a' : '#f8fafc';
+        const cWhite = contrastRatio(pHex, '#ffffff');
+        const cDark = contrastRatio(pHex, '#0f172a');
+        const tOnPrimary = cWhite >= 3.0 || cWhite >= cDark ? '#ffffff' : '#0f172a';
+        return { tMain, tSidebar, tOnPrimary };
+    }
+
     function isDarkModeActive() {
         const resolved = document.documentElement.getAttribute('data-resolved-theme');
         if (resolved === 'dark' || resolved === 'light') {
@@ -999,19 +1029,26 @@ function initAppearanceSettings() {
     function updateCustomPreviewAndWcag() {
         const pHex = isValidHex(primaryHexInput?.value) ? primaryHexInput.value.toLowerCase() : '#2563eb';
         const sHex = isValidHex(sidebarHexInput?.value) ? sidebarHexInput.value.toLowerCase() : '#0f172a';
+        const optimal = suggestOptimalTextColors(pHex, sHex);
 
-        const cWhite = contrastRatio(pHex, '#ffffff');
-        const cDark = contrastRatio(pHex, '#0f172a');
-        const textOnPrimary = cWhite >= 3.0 || cWhite >= cDark ? '#ffffff' : '#0f172a';
-        const pRatio = textOnPrimary === '#ffffff' ? cWhite : cDark;
+        const tMainHex = isValidHex(textMainHexInput?.value) ? textMainHexInput.value.toLowerCase() : optimal.tMain;
+        const tSidebarHex = isValidHex(textSidebarHexInput?.value) ? textSidebarHexInput.value.toLowerCase() : optimal.tSidebar;
+        const tOnPrimaryHex = isValidHex(textOnPrimaryHexInput?.value) ? textOnPrimaryHexInput.value.toLowerCase() : optimal.tOnPrimary;
+
+        const tMainRatio = contrastRatio(tMainHex, '#ffffff');
+        const tMainPassed = tMainRatio >= 4.5;
+        const sRatio = contrastRatio(sHex, tSidebarHex);
+        const sPassed = sRatio >= 4.5;
+        const pRatio = contrastRatio(pHex, tOnPrimaryHex);
         const pPassed = pRatio >= 3.0;
 
-        const sLum = relativeLuminance(sHex);
-        const sIsLight = sLum > 0.32;
-        const textSidebarMain = sIsLight ? '#0f172a' : '#f8fafc';
-        const sRatio = contrastRatio(sHex, textSidebarMain);
-        const sPassed = sRatio >= 4.5;
-
+        if (textMainRatioLabel) {
+            textMainRatioLabel.textContent = tMainRatio.toFixed(2).replace('.', ',') + ' : 1';
+        }
+        if (textMainWcagBadge) {
+            textMainWcagBadge.className = 'badge ' + (tMainPassed ? 'badge-success' : 'badge-warning');
+            textMainWcagBadge.textContent = tMainPassed ? 'WCAG AA erfüllt' : 'Kontrast prüfen';
+        }
         if (primaryRatioLabel) {
             primaryRatioLabel.textContent = pRatio.toFixed(2).replace('.', ',') + ' : 1';
         }
@@ -1029,31 +1066,50 @@ function initAppearanceSettings() {
 
         document.documentElement.style.setProperty('--swatch-custom-primary', pHex);
         document.documentElement.style.setProperty('--swatch-custom-sidebar', sHex);
+        document.documentElement.style.setProperty('--swatch-custom-text', tMainHex);
+        document.documentElement.style.setProperty('--swatch-custom-sidebar-text', tSidebarHex);
+        document.documentElement.style.setProperty('--swatch-custom-on-primary', tOnPrimaryHex);
 
         const selectedRadio = form.querySelector('input[name="color_scheme"]:checked');
         if (!selectedRadio || selectedRadio.value !== 'custom') {
             return;
         }
 
+        const sLum = relativeLuminance(sHex);
+        const sIsLight = sLum > 0.32;
+
         if (isDarkModeActive()) {
             const darkPrimary = mixColors(pHex, '#ffffff', 0.2);
             const [dpr, dpg, dpb] = hexToRgb(darkPrimary);
             const darkSidebar = sIsLight ? mixColors('#090d16', sHex, 0.25) : adjustBrightness(sHex, -6);
+            const darkTextOnPrimary = contrastRatio(darkPrimary, tOnPrimaryHex) >= 3.0
+                ? tOnPrimaryHex
+                : (contrastRatio(darkPrimary, '#ffffff') >= 3.0 ? '#ffffff' : '#0f172a');
+            const darkTextMain = contrastRatio(tMainHex, '#1e293b') >= 7.0
+                ? tMainHex
+                : mixColors('#f1f5f9', tMainHex, 0.12);
+            const darkTextSecondary = mixColors('#cbd5e1', tMainHex, 0.12);
+            const darkTextMuted = mixColors('#94a3b8', tMainHex, 0.10);
+            const darkTextSidebarMain = contrastRatio(darkSidebar, tSidebarHex) >= 4.5
+                ? tSidebarHex
+                : mixColors('#f8fafc', tSidebarHex, 0.20);
+            const darkTextSidebarMuted = mixColors(darkSidebar, darkTextSidebarMain, 0.64);
+
             document.documentElement.style.setProperty('--primary', darkPrimary);
             document.documentElement.style.setProperty('--primary-hover', pHex);
             document.documentElement.style.setProperty('--primary-light', `rgba(${dpr}, ${dpg}, ${dpb}, 0.18)`);
             document.documentElement.style.setProperty('--primary-subtle', `rgba(${dpr}, ${dpg}, ${dpb}, 0.12)`);
             document.documentElement.style.setProperty('--primary-border', `rgba(${dpr}, ${dpg}, ${dpb}, 0.35)`);
             document.documentElement.style.setProperty('--primary-text-strong', mixColors(pHex, '#ffffff', 0.58));
-            document.documentElement.style.setProperty(
-                '--text-on-primary',
-                contrastRatio(darkPrimary, '#ffffff') >= 3.0 ? '#ffffff' : '#0f172a'
-            );
+            document.documentElement.style.setProperty('--text-on-primary', darkTextOnPrimary);
+            document.documentElement.style.setProperty('--text-main', darkTextMain);
+            document.documentElement.style.setProperty('--text-secondary', darkTextSecondary);
+            document.documentElement.style.setProperty('--text-muted', darkTextMuted);
             document.documentElement.style.setProperty('--bg-sidebar', darkSidebar);
             document.documentElement.style.setProperty('--bg-sidebar-elevated', adjustBrightness(darkSidebar, 8));
             document.documentElement.style.setProperty('--border-sidebar', adjustBrightness(darkSidebar, 15));
-            document.documentElement.style.setProperty('--text-sidebar-main', '#f8fafc');
-            document.documentElement.style.setProperty('--text-sidebar-muted', '#94a3b8');
+            document.documentElement.style.setProperty('--text-sidebar-main', darkTextSidebarMain);
+            document.documentElement.style.setProperty('--text-sidebar-muted', darkTextSidebarMuted);
         } else {
             document.documentElement.style.setProperty('--primary', pHex);
             document.documentElement.style.setProperty('--primary-hover', adjustBrightness(pHex, -14));
@@ -1061,7 +1117,10 @@ function initAppearanceSettings() {
             document.documentElement.style.setProperty('--primary-subtle', mixColors('#ffffff', pHex, 0.08));
             document.documentElement.style.setProperty('--primary-border', mixColors('#ffffff', pHex, 0.3));
             document.documentElement.style.setProperty('--primary-text-strong', adjustBrightness(pHex, -26));
-            document.documentElement.style.setProperty('--text-on-primary', textOnPrimary);
+            document.documentElement.style.setProperty('--text-on-primary', tOnPrimaryHex);
+            document.documentElement.style.setProperty('--text-main', tMainHex);
+            document.documentElement.style.setProperty('--text-secondary', mixColors(tMainHex, '#ffffff', 0.22));
+            document.documentElement.style.setProperty('--text-muted', mixColors(tMainHex, '#ffffff', 0.45));
             document.documentElement.style.setProperty('--bg-sidebar', sHex);
             document.documentElement.style.setProperty(
                 '--bg-sidebar-elevated',
@@ -1071,10 +1130,10 @@ function initAppearanceSettings() {
                 '--border-sidebar',
                 sIsLight ? adjustBrightness(sHex, -14) : adjustBrightness(sHex, 18)
             );
-            document.documentElement.style.setProperty('--text-sidebar-main', textSidebarMain);
+            document.documentElement.style.setProperty('--text-sidebar-main', tSidebarHex);
             document.documentElement.style.setProperty(
                 '--text-sidebar-muted',
-                sIsLight ? mixColors(sHex, '#0f172a', 0.65) : mixColors(sHex, '#f8fafc', 0.62)
+                mixColors(sHex, tSidebarHex, 0.65)
             );
         }
     }
@@ -1112,37 +1171,47 @@ function initAppearanceSettings() {
         });
     });
 
-    if (primaryPicker instanceof HTMLInputElement && primaryHexInput instanceof HTMLInputElement) {
-        primaryPicker.addEventListener('input', () => {
-            primaryHexInput.value = primaryPicker.value.toLowerCase();
+    function bindColorPair(pickerEl, hexEl) {
+        if (!(pickerEl instanceof HTMLInputElement) || !(hexEl instanceof HTMLInputElement)) {
+            return;
+        }
+        pickerEl.addEventListener('input', () => {
+            hexEl.value = pickerEl.value.toLowerCase();
             updateCustomPreviewAndWcag();
         });
-        primaryHexInput.addEventListener('input', () => {
-            let val = primaryHexInput.value.trim();
+        hexEl.addEventListener('input', () => {
+            let val = hexEl.value.trim();
             if (val && !val.startsWith('#')) {
                 val = '#' + val;
             }
             if (isValidHex(val)) {
-                primaryPicker.value = val.toLowerCase();
+                pickerEl.value = val.toLowerCase();
                 updateCustomPreviewAndWcag();
             }
         });
     }
 
-    if (sidebarPicker instanceof HTMLInputElement && sidebarHexInput instanceof HTMLInputElement) {
-        sidebarPicker.addEventListener('input', () => {
-            sidebarHexInput.value = sidebarPicker.value.toLowerCase();
+    bindColorPair(primaryPicker, primaryHexInput);
+    bindColorPair(sidebarPicker, sidebarHexInput);
+    bindColorPair(textMainPicker, textMainHexInput);
+    bindColorPair(textSidebarPicker, textSidebarHexInput);
+    bindColorPair(textOnPrimaryPicker, textOnPrimaryHexInput);
+
+    function setPairValue(pickerEl, hexEl, val) {
+        if (hexEl instanceof HTMLInputElement) hexEl.value = val;
+        if (pickerEl instanceof HTMLInputElement) pickerEl.value = val;
+    }
+
+    if (autoTuneTextBtn) {
+        autoTuneTextBtn.addEventListener('click', () => {
+            const pHex = isValidHex(primaryHexInput?.value) ? primaryHexInput.value.toLowerCase() : '#2563eb';
+            const sHex = isValidHex(sidebarHexInput?.value) ? sidebarHexInput.value.toLowerCase() : '#0f172a';
+            const optimal = suggestOptimalTextColors(pHex, sHex);
+            setPairValue(textMainPicker, textMainHexInput, optimal.tMain);
+            setPairValue(textSidebarPicker, textSidebarHexInput, optimal.tSidebar);
+            setPairValue(textOnPrimaryPicker, textOnPrimaryHexInput, optimal.tOnPrimary);
             updateCustomPreviewAndWcag();
-        });
-        sidebarHexInput.addEventListener('input', () => {
-            let val = sidebarHexInput.value.trim();
-            if (val && !val.startsWith('#')) {
-                val = '#' + val;
-            }
-            if (isValidHex(val)) {
-                sidebarPicker.value = val.toLowerCase();
-                updateCustomPreviewAndWcag();
-            }
+            toast.success('Schriftfarben wurden optimal auf die gewählten Hintergrundfarben abgestimmt (WCAG AA).');
         });
     }
 
@@ -1150,10 +1219,14 @@ function initAppearanceSettings() {
         defaultColorsBtn.addEventListener('click', () => {
             const defPrimary = resetPreviewBtn.getAttribute('data-default-primary') || '#2563eb';
             const defSidebar = resetPreviewBtn.getAttribute('data-default-sidebar') || '#0f172a';
-            if (primaryHexInput instanceof HTMLInputElement) primaryHexInput.value = defPrimary;
-            if (primaryPicker instanceof HTMLInputElement) primaryPicker.value = defPrimary;
-            if (sidebarHexInput instanceof HTMLInputElement) sidebarHexInput.value = defSidebar;
-            if (sidebarPicker instanceof HTMLInputElement) sidebarPicker.value = defSidebar;
+            const defTextMain = resetPreviewBtn.getAttribute('data-default-text-main') || '#0f172a';
+            const defTextSidebar = resetPreviewBtn.getAttribute('data-default-text-sidebar') || '#f8fafc';
+            const defTextOnPrimary = resetPreviewBtn.getAttribute('data-default-text-on-primary') || '#ffffff';
+            setPairValue(primaryPicker, primaryHexInput, defPrimary);
+            setPairValue(sidebarPicker, sidebarHexInput, defSidebar);
+            setPairValue(textMainPicker, textMainHexInput, defTextMain);
+            setPairValue(textSidebarPicker, textSidebarHexInput, defTextSidebar);
+            setPairValue(textOnPrimaryPicker, textOnPrimaryHexInput, defTextOnPrimary);
             updateCustomPreviewAndWcag();
         });
     }
@@ -1163,11 +1236,15 @@ function initAppearanceSettings() {
             const savedScheme = resetPreviewBtn.getAttribute('data-saved-scheme') || 'blue';
             const savedPrimary = resetPreviewBtn.getAttribute('data-saved-primary') || '#2563eb';
             const savedSidebar = resetPreviewBtn.getAttribute('data-saved-sidebar') || '#0f172a';
+            const savedTextMain = resetPreviewBtn.getAttribute('data-saved-text-main') || '#0f172a';
+            const savedTextSidebar = resetPreviewBtn.getAttribute('data-saved-text-sidebar') || '#f8fafc';
+            const savedTextOnPrimary = resetPreviewBtn.getAttribute('data-saved-text-on-primary') || '#ffffff';
 
-            if (primaryHexInput instanceof HTMLInputElement) primaryHexInput.value = savedPrimary;
-            if (primaryPicker instanceof HTMLInputElement) primaryPicker.value = savedPrimary;
-            if (sidebarHexInput instanceof HTMLInputElement) sidebarHexInput.value = savedSidebar;
-            if (sidebarPicker instanceof HTMLInputElement) sidebarPicker.value = savedSidebar;
+            setPairValue(primaryPicker, primaryHexInput, savedPrimary);
+            setPairValue(sidebarPicker, sidebarHexInput, savedSidebar);
+            setPairValue(textMainPicker, textMainHexInput, savedTextMain);
+            setPairValue(textSidebarPicker, textSidebarHexInput, savedTextSidebar);
+            setPairValue(textOnPrimaryPicker, textOnPrimaryHexInput, savedTextOnPrimary);
 
             const targetRadio = form.querySelector(`input[name="color_scheme"][value="${savedScheme}"]`);
             if (targetRadio instanceof HTMLInputElement) {

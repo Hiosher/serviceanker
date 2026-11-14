@@ -42,6 +42,9 @@ $orgPositions = is_array($orgPositions ?? null) ? $orgPositions : [];
 $colorSchemeCases = is_array($colorSchemeCases ?? null) ? $colorSchemeCases : \App\Enums\ColorScheme::cases();
 $defaultPrimaryFallback = chr(35) . '2563eb';
 $defaultSidebarFallback = chr(35) . '0f172a';
+$defaultTextMainFallback = chr(35) . '0f172a';
+$defaultTextSidebarFallback = chr(35) . 'f8fafc';
+$defaultTextOnPrimaryFallback = chr(35) . 'ffffff';
 $activeAppearanceScheme = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
     ? $appearanceSettings->colorScheme
     : \App\Enums\ColorScheme::BLUE;
@@ -51,17 +54,32 @@ $customPrimaryVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettings
 $customSidebarVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
     ? $appearanceSettings->customSidebarColor
     : $defaultSidebarFallback;
+$customTextMainVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->customTextMainColor
+    : $defaultTextMainFallback;
+$customTextSidebarVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->customTextSidebarColor
+    : $defaultTextSidebarFallback;
+$customTextOnPrimaryVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->customTextOnPrimaryColor
+    : $defaultTextOnPrimaryFallback;
 $primaryContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
     ? $appearanceSettings->primaryContrastRatio
     : 5.17;
 $sidebarContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
     ? $appearanceSettings->sidebarContrastRatio
     : 16.51;
+$textMainContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->textMainContrastRatio
+    : 17.75;
 $wcagPrimaryOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
     ? $appearanceSettings->wcagPrimaryPassed
     : true;
 $wcagSidebarOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
     ? $appearanceSettings->wcagSidebarPassed
+    : true;
+$wcagTextMainOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->wcagTextMainPassed
     : true;
 
 $smConfig = $stateMachineConfig ?? [];
@@ -832,8 +850,14 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         data-saved-scheme="<?= e($activeAppearanceScheme->value) ?>"
                         data-saved-primary="<?= e($customPrimaryVal) ?>"
                         data-saved-sidebar="<?= e($customSidebarVal) ?>"
+                        data-saved-text-main="<?= e($customTextMainVal) ?>"
+                        data-saved-text-sidebar="<?= e($customTextSidebarVal) ?>"
+                        data-saved-text-on-primary="<?= e($customTextOnPrimaryVal) ?>"
                         data-default-primary="<?= e($defaultPrimaryFallback) ?>"
-                        data-default-sidebar="<?= e($defaultSidebarFallback) ?>">
+                        data-default-sidebar="<?= e($defaultSidebarFallback) ?>"
+                        data-default-text-main="<?= e($defaultTextMainFallback) ?>"
+                        data-default-text-sidebar="<?= e($defaultTextSidebarFallback) ?>"
+                        data-default-text-on-primary="<?= e($defaultTextOnPrimaryFallback) ?>">
                     <?= svg_icon('rotate-ccw') ?> Vorschau zurücksetzen
                 </button>
             </div>
@@ -853,7 +877,10 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                            for="scheme-radio-<?= e($schemeKey) ?>"
                            data-scheme-card="<?= e($schemeKey) ?>"
                            data-scheme-primary="<?= e($defaults['primary_light']) ?>"
-                           data-scheme-sidebar="<?= e($defaults['sidebar_bg']) ?>">
+                           data-scheme-sidebar="<?= e($defaults['sidebar_bg']) ?>"
+                           data-scheme-text-main="<?= e($defaults['text_main']) ?>"
+                           data-scheme-text-sidebar="<?= e($defaults['text_sidebar']) ?>"
+                           data-scheme-text-on-primary="<?= e($defaults['text_on_primary']) ?>">
                         <div>
                             <div class="scheme-palette-card-head">
                                 <span class="scheme-palette-card-title">
@@ -881,6 +908,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 Navigation
                             </div>
                             <div class="scheme-swatch-main">
+                                <span class="scheme-swatch-aa swatch-text-<?= e($schemeKey) ?>" title="Typografie-Vorschau">Aa Text</span>
                                 <div class="scheme-swatch-lines">
                                     <span class="scheme-swatch-line"></span>
                                     <span class="scheme-swatch-line is-short"></span>
@@ -896,14 +924,20 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 
             <div id="custom-color-scheme-panel" class="scheme-custom-panel <?= $activeAppearanceScheme->isCustom() ? '' : 'd-none' ?>">
                 <div class="flex-between mb-md">
-                    <h4 class="m-0"><?= svg_icon('sliders') ?> Eigene Markenfarben (Corporate Design) konfigurieren</h4>
-                    <button type="button" class="btn btn-outline btn-sm" id="btn-custom-colors-default">
-                        <?= svg_icon('rotate-ccw') ?> Standardfarben laden
-                    </button>
+                    <h4 class="m-0"><?= svg_icon('sliders') ?> Eigene Marken- &amp; Schriftfarben (Corporate Design) konfigurieren</h4>
+                    <div class="action-group">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-auto-tune-text-colors"
+                                title="Berechnet automatisch kontraststarke Schriftfarben passend zu Primär- und Sidebar-Hintergrund">
+                            <?= svg_icon('zap') ?> Schriftfarben optimal auf Hintergründe abstimmen
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-custom-colors-default">
+                            <?= svg_icon('rotate-ccw') ?> Standardfarben laden
+                        </button>
+                    </div>
                 </div>
 
-                <div class="grid-two-col">
-                    <div class="form-group">
+                <div class="grid-two-col mb-md">
+                    <div class="form-group mb-0">
                         <label for="custom-primary-hex">Primär- &amp; Akzentfarbe (Buttons, aktive Links, Fokus)</label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
@@ -922,7 +956,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="custom-sidebar-hex">Sidebar-Hintergrundfarbe (Hauptnavigation &amp; Such-Hero)</label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
@@ -942,24 +976,93 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
                 </div>
 
+                <div class="scheme-typography-grid">
+                    <div class="form-group mb-0">
+                        <label for="custom-text-main-hex">Haupttextfarbe (Fließtext, Überschriften &amp; Sekundär-Ableitung)</label>
+                        <div class="scheme-color-picker-group">
+                            <input type="color"
+                                   id="custom-text-main-picker"
+                                   class="scheme-color-input-native"
+                                   value="<?= e($customTextMainVal) ?>"
+                                   aria-label="Haupttextfarbe per Farbwähler bestimmen">
+                            <input type="text"
+                                   id="custom-text-main-hex"
+                                   name="custom_text_main_color"
+                                   class="form-control text-mono"
+                                   value="<?= e($customTextMainVal) ?>"
+                                   maxlength="7"
+                                   pattern="^#[0-9a-fA-F]{6}$"
+                                   required>
+                        </div>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="custom-text-sidebar-hex">Sidebar-Schriftfarbe (Menüpunkte &amp; Sektions-Titel)</label>
+                        <div class="scheme-color-picker-group">
+                            <input type="color"
+                                   id="custom-text-sidebar-picker"
+                                   class="scheme-color-input-native"
+                                   value="<?= e($customTextSidebarVal) ?>"
+                                   aria-label="Sidebar-Schriftfarbe per Farbwähler bestimmen">
+                            <input type="text"
+                                   id="custom-text-sidebar-hex"
+                                   name="custom_text_sidebar_color"
+                                   class="form-control text-mono"
+                                   value="<?= e($customTextSidebarVal) ?>"
+                                   maxlength="7"
+                                   pattern="^#[0-9a-fA-F]{6}$"
+                                   required>
+                        </div>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="custom-text-on-primary-hex">Button-Schriftfarbe auf Primärfarbe (Aktions-Buttons)</label>
+                        <div class="scheme-color-picker-group">
+                            <input type="color"
+                                   id="custom-text-on-primary-picker"
+                                   class="scheme-color-input-native"
+                                   value="<?= e($customTextOnPrimaryVal) ?>"
+                                   aria-label="Button-Schriftfarbe per Farbwähler bestimmen">
+                            <input type="text"
+                                   id="custom-text-on-primary-hex"
+                                   name="custom_text_on_primary_color"
+                                   class="form-control text-mono"
+                                   value="<?= e($customTextOnPrimaryVal) ?>"
+                                   maxlength="7"
+                                   pattern="^#[0-9a-fA-F]{6}$"
+                                   required>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="scheme-wcag-grid">
                     <div class="scheme-wcag-box">
                         <div>
-                            <div class="text-xs text-muted">Kontrastverhältnis Primär-Schaltflächen</div>
-                            <strong class="text-mono" id="wcag-primary-ratio-label"><?= e(number_format($primaryContrastVal, 2, ',', '.')) ?> : 1</strong>
+                            <div class="text-xs text-muted">Kontrast Fließtext auf Oberfläche (Ziel &ge; 4,5 : 1)</div>
+                            <strong class="text-mono" id="wcag-text-main-ratio-label"><?= e(number_format($textMainContrastVal, 2, ',', '.')) ?> : 1</strong>
                         </div>
-                        <span class="badge <?= $wcagPrimaryOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-primary-badge">
-                            <?= $wcagPrimaryOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
+                        <span class="badge <?= $wcagTextMainOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-text-main-badge">
+                            <?= $wcagTextMainOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
                         </span>
                     </div>
 
                     <div class="scheme-wcag-box">
                         <div>
-                            <div class="text-xs text-muted">Kontrastverhältnis Sidebar-Navigation</div>
+                            <div class="text-xs text-muted">Kontrast Sidebar-Schrift auf Navigation (Ziel &ge; 4,5 : 1)</div>
                             <strong class="text-mono" id="wcag-sidebar-ratio-label"><?= e(number_format($sidebarContrastVal, 2, ',', '.')) ?> : 1</strong>
                         </div>
                         <span class="badge <?= $wcagSidebarOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-sidebar-badge">
                             <?= $wcagSidebarOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
+                        </span>
+                    </div>
+
+                    <div class="scheme-wcag-box">
+                        <div>
+                            <div class="text-xs text-muted">Kontrast Button-Schrift auf Primärfarbe (Ziel &ge; 3,0 : 1)</div>
+                            <strong class="text-mono" id="wcag-primary-ratio-label"><?= e(number_format($primaryContrastVal, 2, ',', '.')) ?> : 1</strong>
+                        </div>
+                        <span class="badge <?= $wcagPrimaryOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-primary-badge">
+                            <?= $wcagPrimaryOk ? 'WCAG AA erfüllt' : 'Kontrast prüfen' ?>
                         </span>
                     </div>
                 </div>
