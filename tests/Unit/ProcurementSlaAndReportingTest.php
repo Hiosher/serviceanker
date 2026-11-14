@@ -538,6 +538,8 @@ final class ProcurementSlaAndReportingTest
         $this->assert($summary->breachedRequests === 1, 'Reporting: Abgeschlossener fristbrüchiger Vorgang muss in breachedRequests gezählt werden');
         $this->assert($summary->overallComplianceRate === 0.0, 'Reporting: overallComplianceRate muss bei Fristbruch 0% betragen');
         $this->assert($summary->totalThreeYearTco >= 0.0, 'Reporting: totalThreeYearTco muss >= 0 sein');
+        $this->assert(count($summary->gateBottlenecks) === 1, 'Reporting: gateBottlenecks darf nur Prüfschritte mit Engpass (overdue_count > 0) enthalten');
+        $this->assert($summary->gateBottlenecks[0]['gate_key'] === 'gate_isb', 'Reporting: Überfälliger Prüfschritt muss in gateBottlenecks enthalten sein');
 
         $csv = $reportingService->generateCsvExport($filter);
         $this->assert(str_contains($csv, 'Antragsnummer;Titel;Anwendung'), 'CSV Header fehlerhaft');
@@ -572,10 +574,12 @@ class MockProcurementSlaPdo extends PDO
         $repo = $this->gateRepo;
         return new class($query, $repo) extends PDOStatement {
             private bool $fetchedTco = false;
+            private int $gateRowIdx = 0;
 
             public function __construct(private string $q, private ?InMemoryTestGateRepo $gateRepo) {}
             public function execute(?array $params = null): bool {
                 $this->fetchedTco = false;
+                $this->gateRowIdx = 0;
                 if ($this->gateRepo !== null && $params !== null && str_contains($this->q, 'INSERT INTO app_procurement_gate_instances')) {
                     $this->gateRepo->addFromParams($params);
                 }
@@ -591,6 +595,30 @@ class MockProcurementSlaPdo extends PDO
                         'avg_wait_min' => 120.0,
                         'avg_target_days' => 15.0,
                     ];
+                }
+                if (str_contains($this->q, 'FROM app_procurement_gate_instances g')) {
+                    $rows = [
+                        [
+                            'gate_key' => 'gate_isb',
+                            'gate_title' => 'Informationssicherheit (ISB)',
+                            'assignee_value' => 'agent',
+                            'total_evaluations' => 3,
+                            'overdue_count' => 2,
+                            'avg_net_min' => 1920.0,
+                        ],
+                        [
+                            'gate_key' => 'gate_dsb',
+                            'gate_title' => 'Datenschutz',
+                            'assignee_value' => 'revisor',
+                            'total_evaluations' => 4,
+                            'overdue_count' => 0,
+                            'avg_net_min' => 480.0,
+                        ],
+                    ];
+                    if (isset($rows[$this->gateRowIdx])) {
+                        return $rows[$this->gateRowIdx++];
+                    }
+                    return false;
                 }
                 if (str_contains($this->q, 'r.deployment_model') && !$this->fetchedTco) {
                     $this->fetchedTco = true;

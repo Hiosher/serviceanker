@@ -125,14 +125,20 @@ final readonly class AppProcurementReportingService
             ];
         }
 
-        // 3. Bottleneck-Analyse je Gate
+        // 3. Bottleneck-Analyse je Gate (nur Prüfschritte mit mindestens einer Fristüberschreitung)
         $stmtGates = $this->pdo->prepare(
             "SELECT 
                 g.gate_key,
                 g.gate_title,
                 g.assignee_value,
                 COUNT(g.id) AS total_evaluations,
-                SUM(CASE WHEN (g.sla_due_at IS NOT NULL AND g.sla_due_at < UTC_TIMESTAMP() AND g.status IN ('pending', 'in_progress', 'clarification_requested')) OR (g.target_duration_days IS NOT NULL AND g.net_processing_minutes > (g.target_duration_days * 8 * 60)) THEN 1 ELSE 0 END) AS overdue_count,
+                SUM(CASE 
+                    WHEN (g.sla_due_at IS NOT NULL AND g.sla_due_at < UTC_TIMESTAMP() AND g.status IN ('pending', 'in_progress', 'clarification_requested')) THEN 1
+                    WHEN (g.sla_due_at IS NOT NULL AND g.decided_at IS NOT NULL AND g.decided_at > g.sla_due_at) THEN 1
+                    WHEN (g.target_duration_days IS NOT NULL AND g.net_processing_minutes > (g.target_duration_days * 8 * 60)) THEN 1
+                    WHEN (g.sla_target_minutes IS NOT NULL AND g.sla_target_minutes > 0 AND g.net_processing_minutes > g.sla_target_minutes) THEN 1
+                    ELSE 0 
+                END) AS overdue_count,
                 AVG(g.net_processing_minutes) AS avg_net_min
              FROM app_procurement_gate_instances g
              INNER JOIN app_procurement_requests r ON r.id = g.procurement_id
@@ -145,6 +151,9 @@ final readonly class AppProcurementReportingService
         while ($row = $stmtGates->fetch(PDO::FETCH_ASSOC)) {
             $gTotal = (int) $row['total_evaluations'];
             $gOverdue = (int) $row['overdue_count'];
+            if ($gOverdue <= 0) {
+                continue;
+            }
             $gRate = $gTotal > 0 ? round(($gOverdue / $gTotal) * 100.0, 1) : 0.0;
             $avgDays = round(((float) ($row['avg_net_min'] ?? 0.0)) / (8 * 60), 1);
             $gateBottlenecks[] = [

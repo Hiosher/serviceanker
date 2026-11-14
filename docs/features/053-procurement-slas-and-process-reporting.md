@@ -141,7 +141,7 @@ WHERE p.slug = 'procurement.reporting' AND r.slug IN ('admin', 'teamlead');
    * Aggregiert Prozesskennzahlen für das Prozessmanagement:
      - SLA-Compliance-Rate (%) aufgeteilt nach Blueprints.
      - Durchschnittliche Netto-Bearbeitungsdauer je Gate/Fachbereich.
-     - Bottleneck-Heatmap: Identifikation von Gates mit der höchsten Überziehungsfrequenz.
+     - Bottleneck-Heatmap: Identifikation von Gates mit der höchsten Überziehungsfrequenz (in „Engpässe nach Prüfschritt“ werden ausschließlich Prüfschritte mit mindestens einer Fristüberschreitung `overdue_count > 0` ausgewiesen).
      - Liegezeit-Verhältnis: Bearbeitungszeit interne Fachprüfer vs. Wartezeit auf Antragsteller.
      - Generierung von CSV-Exporten für Excel-/BI-Tools.
 

@@ -198,6 +198,12 @@ $exportQuery = http_build_query([
     </div>
 
     <!-- Engpässe nach Prüfschritt -->
+    <?php
+    $activeBottlenecks = array_values(array_filter(
+        $summary->gateBottlenecks,
+        static fn(array $gb): bool => (int) ($gb['overdue_count'] ?? 0) > 0
+    ));
+    ?>
     <div class="card">
         <div class="card-header">
             <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
@@ -216,16 +222,16 @@ $exportQuery = http_build_query([
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($summary->gateBottlenecks)): ?>
+                    <?php if (empty($activeBottlenecks)): ?>
                         <tr>
-                            <td colspan="4" class="text-center text-muted">Keine Prüfschritt-Daten vorhanden.</td>
+                            <td colspan="4" class="text-center text-muted">Aktuell liegen keine Engpässe bei Prüfschritten vor.</td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($summary->gateBottlenecks as $gb): ?>
+                        <?php foreach ($activeBottlenecks as $gb): ?>
                             <tr>
                                 <td><strong><?= e((string) $gb['gate_title']) ?></strong></td>
                                 <td class="text-right"><?= e((string) $gb['total_evaluations']) ?></td>
-                                <td class="text-right <?= $gb['overdue_count'] > 0 ? 'text-danger' : 'text-muted' ?>">
+                                <td class="text-right text-danger">
                                     <?= e((string) $gb['overdue_count']) ?>
                                     <?php if ($gb['overdue_rate'] > 0): ?>
                                         <span class="small text-muted">(<?= e(number_format((float) $gb['overdue_rate'], 0)) ?> %)</span>
