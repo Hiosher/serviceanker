@@ -3,17 +3,37 @@
 .env.*
 !.env.example
 
-# Laufzeitdaten (Anhänge, Exporte, Logs, Cron-Locks, Wartungsflags) ausschließen
+# Laufzeitdaten (Anhänge, Exporte, Importe, Logs, Cron-Locks, Wartungsflags) ausschließen
 /storage/attachments/*
 !/storage/attachments/.gitkeep
+!/storage/attachments/procurement/
+/storage/attachments/procurement/*
+!/storage/attachments/procurement/.gitkeep
 /storage/exports/*
-/storage/install/*
 !/storage/exports/.gitkeep
+/storage/imports/*
+!/storage/imports/.gitkeep
+!/storage/imports/archive/
+/storage/imports/archive/*
+!/storage/imports/archive/.gitkeep
+!/storage/imports/errors/
+/storage/imports/errors/*
+!/storage/imports/errors/.gitkeep
+!/storage/imports/staging/
+/storage/imports/staging/*
+!/storage/imports/staging/.gitkeep
+/storage/install/*
+!/storage/install/.gitkeep
+/storage/locks/*
+!/storage/locks/.gitkeep
 /storage/logs/*
 !/storage/logs/.gitkeep
+/storage/procurement_attachments/*
+!/storage/procurement_attachments/.gitkeep
 /storage/ssl/*
 !/storage/ssl/.gitkeep
-/storage/locks/*
+/storage/templates/*
+!/storage/templates/.gitkeep
 /storage/*.lock
 /storage/*.flag
 /storage/appearance.json

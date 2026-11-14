@@ -1242,21 +1242,29 @@ serviceanker/                       # Repository-Root
 │   ├── attachments/                        # Sichere Ticket-Dateianhänge (nicht öffentlich)
 │   │   ├── .gitkeep
 │   │   └── procurement/
+│   │       └── .gitkeep
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/
+│   │   ├── .gitkeep
 │   │   ├── archive/
+│   │   │   └── .gitkeep
 │   │   ├── errors/
+│   │   │   └── .gitkeep
 │   │   └── staging/
+│   │       └── .gitkeep
 │   ├── install/
+│   │   └── .gitkeep
 │   ├── locks/
 │   │   └── .gitkeep
 │   ├── logs/                               # Applikations- & Cronjob-Logs
 │   │   └── .gitkeep
 │   ├── procurement_attachments/
+│   │   └── .gitkeep
 │   ├── ssl/
 │   │   └── .gitkeep
 │   └── templates/
+│       └── .gitkeep
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
 │       ├── AiDomainIntegrationAndAssistantsTest.php
