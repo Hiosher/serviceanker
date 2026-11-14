@@ -31,7 +31,7 @@ final readonly class ProfileController
         }
 
         View::render('profile/index', [
-            'pageTitle' => 'Mein Profil & Kennwort – ServiceAnker ITSM',
+            'pageTitle' => 'Mein Profil & Kennwort – ServiceAnker',
             'user'      => $user,
         ]);
     }

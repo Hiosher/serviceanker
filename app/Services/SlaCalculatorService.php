@@ -1097,7 +1097,7 @@ final readonly class SlaCalculatorService
             "Verbleibende Zeit: {$metrics->formattedRemainingBusinessTime()}",
             "",
             "-- ",
-            "ServiceAnker ITSM Automatisierte SLA-Überwachung",
+            "ServiceAnker Automatisierte SLA-Überwachung",
         ]);
 
         $messageId = sprintf('<sla-%s-ticket-%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id);

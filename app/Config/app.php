@@ -4,7 +4,7 @@ declare(strict_types=1);
 use App\Core\Env;
 
 return [
-    'name'             => (string) Env::get('APP_NAME', 'ServiceAnker ITSM'),
+    'name'             => (string) Env::get('APP_NAME', 'ServiceAnker'),
     'env'              => (string) Env::get('APP_ENV', 'local'),
     'debug'            => Env::get('APP_DEBUG', 'false') === 'true',
     'url'              => (string) Env::get('APP_URL', 'http://localhost:8080'),

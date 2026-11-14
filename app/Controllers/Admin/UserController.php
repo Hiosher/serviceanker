@@ -49,7 +49,7 @@ final readonly class UserController
         );
 
         View::render('admin/users', [
-            'pageTitle'       => 'Benutzerverwaltung (RBAC) – ServiceAnker ITSM',
+            'pageTitle'       => 'Benutzerverwaltung (RBAC) – ServiceAnker',
             'users'           => $users,
             'roles'           => $this->roleRepository->findAll(),
             'assignableStaff' => $this->userRepository->findAssignableStaff(),
@@ -119,7 +119,7 @@ final readonly class UserController
         $dualControlSlugs = $permRepo->findDualControlSlugs();
 
         View::render('admin/user_edit', [
-            'pageTitle'        => "Benutzer bearbeiten: {$user->fullName()} – ServiceAnker ITSM",
+            'pageTitle'        => "Benutzer bearbeiten: {$user->fullName()} – ServiceAnker",
             'user'             => $user,
             'roles'            => $this->roleRepository->findAll(),
             'dualControlSlugs' => $dualControlSlugs,

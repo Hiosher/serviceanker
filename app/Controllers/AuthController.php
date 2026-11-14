@@ -44,7 +44,7 @@ final readonly class AuthController
         $oidcProviderName = $oidcConfig?->providerName ?? 'Enterprise SSO';
 
         View::render('auth/login', [
-            'pageTitle'        => 'Anmeldung – ServiceAnker ITSM',
+            'pageTitle'        => 'Anmeldung – ServiceAnker',
             'oidcEnabled'      => $oidcEnabled,
             'oidcProviderName' => $oidcProviderName,
         ], 'layouts/guest');

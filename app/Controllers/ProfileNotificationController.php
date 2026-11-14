@@ -33,7 +33,7 @@ final readonly class ProfileNotificationController
         $preferencesDto = $this->preferenceService->getPreferencesForUser($userId);
 
         View::render('profile/notifications', [
-            'pageTitle'      => 'Benachrichtigungs-Präferenzen – ServiceAnker ITSM',
+            'pageTitle'      => 'Benachrichtigungs-Präferenzen – ServiceAnker',
             'user'           => $user,
             'preferencesDto' => $preferencesDto,
             'presets'        => NotificationPreset::cases(),

@@ -36,7 +36,7 @@ final readonly class DeploymentTypeController
         }
 
         View::render('admin/change_deployment_types/index', [
-            'pageTitle'       => 'Ausbringungstypen verwalten – ServiceAnker ITSM',
+            'pageTitle'       => 'Ausbringungstypen verwalten – ServiceAnker',
             'deploymentTypes' => $this->changeService->listDeploymentTypes(onlyActive: false),
             'editItem'        => $editItem,
             'riskLevels'      => ChangeRiskLevel::cases(),

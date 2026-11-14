@@ -34,7 +34,7 @@ final readonly class LlmController
         $installedModels = $this->aiConfigService->listInstalledModels();
 
         View::render('admin/llm/index', [
-            'pageTitle'         => 'Künstliche Intelligenz & LLM-Konfiguration – ServiceAnker ITSM',
+            'pageTitle'         => 'Künstliche Intelligenz & LLM-Konfiguration – ServiceAnker',
             'config'            => $config,
             'stats'             => $stats,
             'providers'         => LlmProvider::cases(),

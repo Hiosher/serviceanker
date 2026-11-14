@@ -44,7 +44,7 @@ final readonly class ProfileDeputyController
         ));
 
         View::render('profile/deputies', [
-            'pageTitle'       => 'Genehmigungs-Stellvertreter – ServiceAnker ITSM',
+            'pageTitle'       => 'Genehmigungs-Stellvertreter – ServiceAnker',
             'user'            => $user,
             'myDeputies'      => $myDeputies,
             'representedByMe' => $representedByMe,

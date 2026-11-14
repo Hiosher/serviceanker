@@ -27,7 +27,7 @@ final readonly class AuditLogController
         );
 
         View::render('audit/index', [
-            'pageTitle'   => 'Revisionssicherer Audit-Trail – ServiceAnker ITSM',
+            'pageTitle'   => 'Revisionssicherer Audit-Trail – ServiceAnker',
             'logs'        => $this->auditLoggerService->getLogs($filter),
             'entityTypes' => $this->auditLoggerService->getDistinctEntityTypes(),
             'actions'     => $this->auditLoggerService->getDistinctActions(),
@@ -49,7 +49,7 @@ final readonly class AuditLogController
         );
 
         View::render('revisor/index', [
-            'pageTitle'   => 'Revisor-Prüfcockpit – ServiceAnker ITSM',
+            'pageTitle'   => 'Revisor-Prüfcockpit – ServiceAnker',
             'logs'        => $this->auditLoggerService->getLogs($filter),
             'entityTypes' => $this->auditLoggerService->getDistinctEntityTypes(),
             'actions'     => $this->auditLoggerService->getDistinctActions(),

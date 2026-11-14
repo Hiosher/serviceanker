@@ -78,7 +78,7 @@ final readonly class ChangeController
         );
 
         View::render('changes/index', [
-            'pageTitle'          => 'Änderungen (Change Management) – ServiceAnker ITSM',
+            'pageTitle'          => 'Änderungen (Change Management) – ServiceAnker',
             'changes'            => $changes,
             'kpis'               => $this->changeService->getKpis(),
             'selectedCategory'   => $selectedCategory,
@@ -116,7 +116,7 @@ final readonly class ChangeController
         );
 
         View::render('changes/calendar', [
-            'pageTitle'        => 'Change-Kalender & Wartungsfenster – ServiceAnker ITSM',
+            'pageTitle'        => 'Change-Kalender & Wartungsfenster – ServiceAnker',
             'entries'          => $entries,
             'currentMonth'     => $monthParam,
             'firstOfMonth'     => $firstOfMonth,
@@ -156,7 +156,7 @@ final readonly class ChangeController
         }
 
         View::render('tickets/create_change', [
-            'pageTitle'          => 'Neue Änderung (Change Request) planen – ServiceAnker ITSM',
+            'pageTitle'          => 'Neue Änderung (Change Request) planen – ServiceAnker',
             'changeTemplates'    => $changeTemplates,
             'selectedTemplate'   => $selectedTemplate,
             'deploymentTypes'    => $this->changeService->listDeploymentTypes(onlyActive: true),

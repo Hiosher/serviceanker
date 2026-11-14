@@ -64,7 +64,7 @@ final readonly class DashboardController
         }
 
         View::render('dashboard/index', [
-            'pageTitle'       => 'Dashboard – ServiceAnker ITSM',
+            'pageTitle'       => 'Dashboard – ServiceAnker',
             'activeUserCount' => $this->authService->countActiveUsers(),
             'auditLogCount'   => $this->auditLoggerService->countAll(),
             'ticketStats'     => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll),

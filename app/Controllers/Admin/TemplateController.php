@@ -71,7 +71,7 @@ final readonly class TemplateController
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
 
         View::render('admin/templates/index', [
-            'pageTitle'        => 'Vorlagen & Service-Katalog verwalten – ServiceAnker ITSM',
+            'pageTitle'        => 'Vorlagen & Service-Katalog verwalten – ServiceAnker',
             'templates'        => $filtered,
             'categories'       => $this->templateService->listCategories(),
             'selectedType'     => $selectedType,
@@ -96,7 +96,7 @@ final readonly class TemplateController
         $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
 
         View::render('admin/templates/form', [
-            'pageTitle'            => 'Neue Ticket-Vorlage anlegen – ServiceAnker ITSM',
+            'pageTitle'            => 'Neue Ticket-Vorlage anlegen – ServiceAnker',
             'isEdit'               => false,
             'item'                 => null,
             'defaultType'          => $defaultType,
@@ -155,7 +155,7 @@ final readonly class TemplateController
             $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
 
             View::render('admin/templates/form', [
-                'pageTitle'            => "Vorlage bearbeiten: {$item->name} – ServiceAnker ITSM",
+                'pageTitle'            => "Vorlage bearbeiten: {$item->name} – ServiceAnker",
                 'isEdit'               => true,
                 'item'                 => $item,
                 'defaultType'          => $item->templateType,

@@ -36,7 +36,7 @@ final readonly class RoleController
         }
 
         View::render('admin/roles', [
-            'pageTitle'        => 'Rollen- & Berechtigungsverwaltung – ServiceAnker ITSM',
+            'pageTitle'        => 'Rollen- & Berechtigungsverwaltung – ServiceAnker',
             'roles'            => $roles,
             'userCounts'       => $userCounts,
             'baseRoles'        => UserRole::cases(),
@@ -96,7 +96,7 @@ final readonly class RoleController
         }
 
         View::render('admin/role_permissions', [
-            'pageTitle'          => "Berechtigungs-Matrix: {$role->name} – ServiceAnker ITSM",
+            'pageTitle'          => "Berechtigungs-Matrix: {$role->name} – ServiceAnker",
             'role'               => $role,
             'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
             'rolePermissions'    => $this->roleRepository->findPermissionSlugsByRoleId($roleId),
@@ -145,7 +145,7 @@ final readonly class RoleController
     public function dualControlSettings(Request $request): void
     {
         View::render('admin/role_dual_control', [
-            'pageTitle'          => '4-Augen-Prinzip (Dual Control) Konfiguration – ServiceAnker ITSM',
+            'pageTitle'          => '4-Augen-Prinzip (Dual Control) Konfiguration – ServiceAnker',
             'groupedPermissions' => $this->permissionRepository->findAllGroupedByModule(),
             'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
         ]);

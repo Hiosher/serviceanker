@@ -23,7 +23,7 @@ final readonly class PasswordResetController
         }
 
         View::render('auth/forgot_password', [
-            'pageTitle' => 'Kennwort vergessen – ServiceAnker ITSM',
+            'pageTitle' => 'Kennwort vergessen – ServiceAnker',
         ], 'layouts/guest');
     }
 
@@ -53,13 +53,13 @@ final readonly class PasswordResetController
         try {
             $verified = $this->passwordResetService->verifyToken($token);
             View::render('auth/reset_password', [
-                'pageTitle' => 'Neues Kennwort festlegen – ServiceAnker ITSM',
+                'pageTitle' => 'Neues Kennwort festlegen – ServiceAnker',
                 'token'     => $token,
                 'user'      => $verified['user'],
             ], 'layouts/guest');
         } catch (ValidationException $e) {
             View::render('auth/reset_invalid', [
-                'pageTitle' => 'Kennwort-Reset ungültig – ServiceAnker ITSM',
+                'pageTitle' => 'Kennwort-Reset ungültig – ServiceAnker',
                 'title'     => 'Kennwort-Reset nicht möglich',
                 'message'   => $e->getMessage(),
             ], 'layouts/guest');

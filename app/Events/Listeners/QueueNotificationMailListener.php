@@ -116,7 +116,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         $body    = implode("\n", [
             "Hallo {$requester->fullName()},",
             "",
-            "vielen Dank für deine Meldung. Dein Vorgang wurde im ServiceAnker ITSM-System registriert:",
+            "vielen Dank für deine Meldung. Dein Vorgang wurde im ServiceAnker-System registriert:",
             "",
             "Ticket-Nummer: {$ticket->ticketNumber}",
             "Prozesstyp:    {$ticket->type->label()}",
@@ -240,7 +240,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             "Bitte prüfe den Vorgang in deiner Queue.",
             "",
             "-- ",
-            "ServiceAnker ITSM & Enterprise Service Management",
+            "ServiceAnker & Enterprise Service Management",
         ];
 
         $messageId = sprintf('<ticket-%d-transferred-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));

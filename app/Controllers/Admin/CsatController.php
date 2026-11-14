@@ -82,7 +82,7 @@ final readonly class CsatController
         $globalConfig = $this->csatService->getSettings();
 
         View::render('admin/csat/index', [
-            'pageTitle'       => 'CSAT & Kundenzufriedenheit – ServiceAnker ITSM',
+            'pageTitle'       => 'CSAT & Kundenzufriedenheit – ServiceAnker',
             'metrics'         => $metrics,
             'feedbacks'       => $feedbacks,
             'totalFeedbacks'  => $totalFeedbacks,

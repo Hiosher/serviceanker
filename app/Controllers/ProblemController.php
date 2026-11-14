@@ -73,7 +73,7 @@ final readonly class ProblemController
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
 
         View::render('problems/index', [
-            'pageTitle'      => 'Problem Management & Ursachenanalyse – ServiceAnker ITSM',
+            'pageTitle'      => 'Problem Management & Ursachenanalyse – ServiceAnker',
             'problems'       => $problems,
             'totalCount'     => $totalCount,
             'statusCounts'   => $statusCounts,
@@ -101,7 +101,7 @@ final readonly class ProblemController
         $assets = $this->cmdbRepository?->findAll() ?? [];
 
         View::render('problems/create', [
-            'pageTitle'         => 'Neues Problem-Ticket erfassen – ServiceAnker ITSM',
+            'pageTitle'         => 'Neues Problem-Ticket erfassen – ServiceAnker',
             'prefilledIncident' => $prefilledIncident,
             'serviceCenters'    => $serviceCenters,
             'assignableStaff'   => $assignableStaff,

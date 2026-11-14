@@ -42,7 +42,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
     <div class="pir-header">
         <div>
             <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:700;">
-                ServiceAnker ITSM &bull; Störungsmanagement (Incident Management)
+                ServiceAnker &bull; Störungsmanagement (Incident Management)
             </div>
             <h3 style="font-size:1.5rem;margin:0.3rem 0;color:var(--text-main);">
                 Nachbetrachtung (Post-Incident Review / PIR)
@@ -207,7 +207,7 @@ $canClose = \App\Core\Session::hasPermission('major_incident.close')
 
     <!-- Revisionsvermerk Fußzeile -->
     <div style="border-top:1px solid var(--border-color);padding-top:1rem;margin-top:2rem;font-size:0.75rem;color:var(--text-muted);display:flex;justify-content:space-between;">
-        <div>ServiceAnker ITSM Enterprise &bull; Revisionssicheres Audit-Log aktiv</div>
+        <div>ServiceAnker Enterprise &bull; Revisionssicheres Audit-Log aktiv</div>
         <div>Generiert aus der unveränderlichen Major-Incident-Datenbank</div>
     </div>
 </div>
