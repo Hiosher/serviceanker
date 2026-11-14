@@ -629,8 +629,10 @@ $router->post('/app-procurement', [\App\Controllers\AppProcurementController::cl
 
 // F-053: Procurement-SLA- & Prozessmanagement-Reporting (muss VOR /app-procurement/{id} stehen)
 $router->get('/app-procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/app-procurement/reporting/blueprint/{id}', [\App\Controllers\ProcurementReportingController::class, 'showBlueprint'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
 $router->get('/app-procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
 $router->get('/procurement/reporting', [\App\Controllers\ProcurementReportingController::class, 'index'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
+$router->get('/procurement/reporting/blueprint/{id}', [\App\Controllers\ProcurementReportingController::class, 'showBlueprint'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
 $router->get('/procurement/reporting/export', [\App\Controllers\ProcurementReportingController::class, 'exportCsv'], [AuthMiddleware::class, 'can:procurement.reporting,procurement.manage,system.settings', 'module:app_procurement']);
 
 $router->get('/app-procurement/{id}', [\App\Controllers\AppProcurementController::class, 'show'], [AuthMiddleware::class, 'module:app_procurement']);

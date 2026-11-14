@@ -146,34 +146,38 @@ class AppProcurementSlaRepository
         $dueStr = $slaDueAt?->setTimezone($this->utc)->format('Y-m-d H:i:s');
         $escStr = $lastEscalatedAt?->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
-        $sql = 'UPDATE app_procurement_gate_instances
-                SET net_processing_minutes = :net_min,
-                    sla_pause_minutes = :pause_min';
-
-        $params = [
-            ':gate_id'   => $gateId,
-            ':net_min'   => max(0, $netMinutes),
-            ':pause_min' => max(0, $pauseMinutes),
+        $extraSql = '';
+        $baseParams = [
+            ':gate_id' => $gateId,
+            ':net_min' => max(0, $netMinutes),
+            ':now'     => $nowStr,
         ];
 
         if ($slaDueAt !== null) {
-            $sql .= ', sla_due_at = :sla_due_at';
-            $params[':sla_due_at'] = $dueStr;
+            $extraSql .= ', sla_due_at = :sla_due_at';
+            $baseParams[':sla_due_at'] = $dueStr;
         }
         if ($escalationLevel !== null) {
-            $sql .= ', escalation_level = :esc_level';
-            $params[':esc_level'] = $escalationLevel;
+            $extraSql .= ', escalation_level = :esc_level';
+            $baseParams[':esc_level'] = $escalationLevel;
         }
         if ($lastEscalatedAt !== null) {
-            $sql .= ', last_escalated_at = :last_esc';
-            $params[':last_esc'] = $escStr;
+            $extraSql .= ', last_escalated_at = :last_esc';
+            $baseParams[':last_esc'] = $escStr;
         }
 
-        $sql .= ', updated_at = :now WHERE id = :gate_id';
-        $params[':now'] = $nowStr;
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
+        try {
+            $sql = 'UPDATE app_procurement_gate_instances
+                    SET net_processing_minutes = :net_min,
+                        sla_pause_minutes = :pause_min' . $extraSql . ', updated_at = :now WHERE id = :gate_id';
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(array_merge($baseParams, [':pause_min' => max(0, $pauseMinutes)]));
+        } catch (\Throwable) {
+            $sql = 'UPDATE app_procurement_gate_instances
+                    SET net_processing_minutes = :net_min' . $extraSql . ', updated_at = :now WHERE id = :gate_id';
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($baseParams);
+        }
     }
 
     public function updateRequestSlaData(

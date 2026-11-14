@@ -925,7 +925,7 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding** (`SystemModule::APP_PR
 * **Prozessmanagement- & SLA-Reporting Dashboard (`ProcurementReportingController`, `/app-procurement/reporting`):**
   * Über die Schaltfläche **„📊 Prozess- & SLA-Reporting“** (erfordert die Berechtigung `procurement.reporting`) gelangen Teamleads, Revisoren und Prozessmanager zum interaktiven Auswertungs-Dashboard.
   * **Kennzahlen-Karten:** Gesamtanzahl Vorgänge, Durchschnittliche Gesamtlaufzeit, Durchschnittliche Liegezeit beim Antragsteller, SLA-Einhaltungsquote (%), Gesamtzahl der SLA-Verletzungen sowie 3-Jahres-TCO-Gesamtvolumen und laufende Jahreskosten.
-  * **Engpass-Analyse nach Gates:** Visualisierung der Netto-Bearbeitungszeiten und Überschreitungen je Prüf-Gate zur Identifikation organisatorischer Verzögerungen.
+  * **Engpass-Analyse & Prozessvorlagen-Drill-Down:** Visualisierung der Netto-Durchlaufzeiten und Überschreitungen je Prüf-Gate zur Identifikation organisatorischer Verzögerungen sowie Drill-Down je Prozessvorlage (`/app-procurement/reporting/blueprint/{id}`) für eine chronologische Prüfschritt-Analyse aller definierten Phasen und Gates.
   * **Finanz- & Budget-Übersicht:** 3J-TCO aufgeschlüsselt nach Betriebsmodellen (SaaS, On-Premise etc.) und Service-Centern inkl. prozentualem Portfolio-Anteil.
   * **CSV-Export (`/app-procurement/reporting/export`):** Vollständiger Datenexport aller Kennzahlen, SLA-Spalten, Bereitstellungsmodelle und Finanzmetriken (Einmalkosten, Jahreskosten, 3-Jahres-TCO) für weiterführende BI- und Tabellenanalysen.
 

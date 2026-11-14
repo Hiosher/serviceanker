@@ -6,8 +6,10 @@ namespace App\Controllers;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Session;
 use App\Core\View;
 use App\DTOs\Procurement\ProcurementReportingFilterDto;
+use App\Exceptions\NotFoundException;
 use App\Repositories\AppProcurementBlueprintRepository;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
@@ -64,6 +66,26 @@ final readonly class ProcurementReportingController
             'blueprints'     => $blueprints,
             'serviceCenters' => $serviceCenters,
         ]);
+    }
+
+    public function showBlueprint(Request $request, string $id): void
+    {
+        try {
+            $blueprintId = (int) $id;
+            $filter = $this->buildFilterFromRequest($request);
+            $detail = $this->reportingService->getBlueprintDetailReport($blueprintId, $filter);
+            $serviceCenters = $this->serviceCenterRepository->findAllActive();
+
+            View::render('procurement/reporting_blueprint', [
+                'pageTitle'      => 'Detailanalyse: ' . $detail->blueprintName . ' – ServiceAnker',
+                'detail'         => $detail,
+                'filter'         => $filter,
+                'serviceCenters' => $serviceCenters,
+            ]);
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/app-procurement/reporting');
+        }
     }
 
     public function exportCsv(Request $request): void

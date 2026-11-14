@@ -13,6 +13,13 @@ $exportQuery = http_build_query([
     'blueprint_id'      => $filter->blueprintId ?? '',
     'status'            => $filter->status ?? '',
 ]);
+
+$drilldownQuery = http_build_query(array_filter([
+    'date_from'         => $filter->dateFrom?->format('Y-m-d') ?? '',
+    'date_to'           => $filter->dateTo?->format('Y-m-d') ?? '',
+    'service_center_id' => $filter->serviceCenterId !== null ? (string) $filter->serviceCenterId : '',
+], static fn(string $val): bool => $val !== ''));
+$drilldownSuffix = $drilldownQuery !== '' ? ('?' . $drilldownQuery) : '';
 ?>
 <div class="proc-toolbar">
     <a href="/app-procurement" class="btn btn-outline btn-sm">
@@ -172,22 +179,33 @@ $exportQuery = http_build_query([
                         <th class="text-right">Eingehalten</th>
                         <th class="text-right">Überschritten</th>
                         <th class="text-right">Quote</th>
+                        <th class="text-right">Analyse</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($summary->blueprintMetrics)): ?>
                         <tr>
-                            <td colspan="5" class="text-center text-muted">Keine Daten für den gewählten Filterzeitraum.</td>
+                            <td colspan="6" class="text-center text-muted">Keine Daten für den gewählten Filterzeitraum.</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($summary->blueprintMetrics as $bm): ?>
+                            <?php $bpDetailUrl = '/app-procurement/reporting/blueprint/' . (int) $bm['blueprint_id'] . $drilldownSuffix; ?>
                             <tr>
-                                <td><strong><?= e((string) $bm['blueprint_name']) ?></strong></td>
+                                <td>
+                                    <a href="<?= e($bpDetailUrl) ?>">
+                                        <strong><?= e((string) $bm['blueprint_name']) ?></strong>
+                                    </a>
+                                </td>
                                 <td class="text-right"><?= e((string) $bm['total']) ?></td>
                                 <td class="text-right text-success"><?= e((string) $bm['compliant']) ?></td>
                                 <td class="text-right <?= $bm['breached'] > 0 ? 'text-danger' : 'text-muted' ?>"><?= e((string) $bm['breached']) ?></td>
                                 <td class="text-right <?= $bm['compliance_rate'] >= 85 ? 'text-success' : ($bm['compliance_rate'] >= 70 ? 'text-warning' : 'text-danger') ?>">
                                     <strong><?= e(number_format((float) $bm['compliance_rate'], 1, ',', '.')) ?> %</strong>
+                                </td>
+                                <td class="text-right">
+                                    <a href="<?= e($bpDetailUrl) ?>" class="btn btn-outline btn-sm" title="Chronologische Prüfschritt-Analyse öffnen">
+                                        Details <?= svg_icon('chevron-right') ?>
+                                    </a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

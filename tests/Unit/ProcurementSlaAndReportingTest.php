@@ -543,6 +543,20 @@ final class ProcurementSlaAndReportingTest
         $this->assert($summary->gateBottlenecks[0]['gate_key'] === 'gate_isb', 'Reporting: Überfälliger Prüfschritt muss in gateBottlenecks enthalten sein');
         $this->assert($summary->gateBottlenecks[0]['avg_net_days'] === 4.0, 'Reporting: avg_net_days muss korrekt berechnet werden');
 
+        $detail = $reportingService->getBlueprintDetailReport(1, $filter);
+        $this->assert($detail->blueprintId === 1, 'Detail-Report: blueprintId muss 1 sein');
+        $this->assert($detail->blueprintName === 'Cloud SaaS Blueprint', 'Detail-Report: blueprintName falsch');
+        $this->assert(!empty($detail->gateAnalysis), 'Detail-Report: gateAnalysis darf nicht leer sein');
+        $foundDsb = false;
+        foreach ($detail->gateAnalysis as $ga) {
+            if ($ga['gate_key'] === 'gate_dsb') {
+                $foundDsb = true;
+                $this->assert($ga['total_evaluations'] === 1, 'Detail-Report: gate_dsb muss 1 Prüfung aufweisen');
+                $this->assert($ga['avg_net_days'] === 3.0, 'Detail-Report: gate_dsb avg_net_days muss 3.0 Tage betragen');
+            }
+        }
+        $this->assert($foundDsb, 'Detail-Report: gate_dsb aus Blueprint-Definition muss chronologisch enthalten sein');
+
         $csv = $reportingService->generateCsvExport($filter);
         $this->assert(str_contains($csv, 'Antragsnummer;Titel;Anwendung'), 'CSV Header fehlerhaft');
         $this->assert(str_contains($csv, '3-Jahres-TCO'), 'CSV Header muss 3-Jahres-TCO enthalten');
@@ -598,7 +612,7 @@ class MockProcurementSlaPdo extends PDO
                         'avg_target_days' => 15.0,
                     ];
                 }
-                if (str_contains($this->q, 'FROM app_procurement_gate_instances g')) {
+                if (str_contains($this->q, 'FROM app_procurement_gate_instances g') && str_contains($this->q, 'COUNT(g.id) AS total_evaluations')) {
                     $rows = [
                         [
                             'gate_key' => 'gate_isb',
@@ -615,6 +629,32 @@ class MockProcurementSlaPdo extends PDO
                             'total_evaluations' => 4,
                             'overdue_count' => 0,
                             'avg_net_min' => 480.0,
+                        ],
+                    ];
+                    if (isset($rows[$this->gateRowIdx])) {
+                        return $rows[$this->gateRowIdx++];
+                    }
+                    return false;
+                }
+                if (str_contains($this->q, 'FROM app_procurement_gate_instances g') && str_contains($this->q, 'g.stage_key')) {
+                    $rows = [
+                        [
+                            'stage_key' => 'stage_1',
+                            'stage_title' => 'Phase 1: Prüfung',
+                            'stage_order' => 1,
+                            'gate_key' => 'gate_dsb',
+                            'gate_title' => 'Datenschutzprüfung (DSB)',
+                            'gate_order' => 1,
+                            'status' => 'approved',
+                            'target_duration_days' => 5,
+                            'sla_target_minutes' => 2400,
+                            'sla_due_at' => '2026-03-10 17:00:00',
+                            'net_processing_minutes' => 1440,
+                            'sla_pause_minutes' => 0,
+                            'activated_at' => '2026-03-02 09:00:00',
+                            'decided_at' => '2026-03-05 09:00:00',
+                            'created_at' => '2026-03-02 09:00:00',
+                            'is_adhoc' => 0,
                         ],
                     ];
                     if (isset($rows[$this->gateRowIdx])) {

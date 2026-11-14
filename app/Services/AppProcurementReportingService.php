@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\DTOs\Procurement\ProcurementBlueprintDetailReportDto;
 use App\DTOs\Procurement\ProcurementKpiSummaryDto;
 use App\DTOs\Procurement\ProcurementReportingFilterDto;
+use App\Exceptions\NotFoundException;
 use App\Repositories\AppProcurementBlueprintRepository;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
@@ -180,7 +182,7 @@ final readonly class AppProcurementReportingService
 
             if ($avgNetMin <= 0.0) {
                 $stmtGateInst = $this->pdo->prepare(
-                    "SELECT g.net_processing_minutes, g.sla_pause_minutes, g.activated_at, g.decided_at, g.created_at
+                    "SELECT g.*
                      FROM app_procurement_gate_instances g
                      INNER JOIN app_procurement_requests r ON r.id = g.procurement_id
                      WHERE {$whereClause}
@@ -395,6 +397,271 @@ final readonly class AppProcurementReportingService
             totalAnnualCost: $totalAnnualCost,
             tcoByDeploymentModel: $tcoByDeploymentModel,
             tcoByServiceCenter: $tcoByServiceCenter,
+        );
+    }
+
+    /**
+     * Erstellt die chronologische Prüfschritt-Detailanalyse (Drill-Down) für eine spezifische Prozessvorlage.
+     */
+    public function getBlueprintDetailReport(int $blueprintId, ProcurementReportingFilterDto $filter): ProcurementBlueprintDetailReportDto
+    {
+        $blueprint = $this->blueprintRepository->findById($blueprintId);
+        if ($blueprint === null) {
+            throw new NotFoundException("Prozessvorlage #{$blueprintId} wurde nicht gefunden.");
+        }
+
+        $bpFilter = new ProcurementReportingFilterDto(
+            dateFrom: $filter->dateFrom,
+            dateTo: $filter->dateTo,
+            serviceCenterId: $filter->serviceCenterId,
+            blueprintId: $blueprintId,
+            status: $filter->status,
+        );
+        $summary = $this->getSummary($bpFilter);
+
+        $effectiveStages = AppProcurementBlueprintService::normalizeStagesWithTriage(
+            $blueprint->stagesDefinition,
+            $blueprint->pdfConfig
+        );
+
+        /** @var array<string, array<string, mixed>> $gateBuckets */
+        $gateBuckets = [];
+        foreach ($effectiveStages as $sIdx => $stageDef) {
+            $stageKey   = (string) ($stageDef['stage_key'] ?? ('stage_' . $sIdx));
+            $stageTitle = (string) ($stageDef['stage_title'] ?? $stageDef['title'] ?? ('Phase ' . $sIdx));
+            $stageOrder = isset($stageDef['stage_order']) ? (int) $stageDef['stage_order'] : $sIdx;
+            $gatesDef   = isset($stageDef['gates']) && is_array($stageDef['gates']) ? $stageDef['gates'] : [];
+
+            foreach ($gatesDef as $gIdx => $gateDef) {
+                $gateKey   = (string) ($gateDef['gate_key'] ?? ('gate_' . $sIdx . '_' . ($gIdx + 1)));
+                $gateTitle = (string) ($gateDef['gate_title'] ?? $gateDef['title'] ?? 'Prüf-Gate');
+                $gateOrder = (int) ($gateDef['gate_order'] ?? ($gIdx + 1));
+
+                $targetDays = null;
+                if (isset($gateDef['target_duration_days']) && (float) $gateDef['target_duration_days'] > 0) {
+                    $targetDays = round((float) $gateDef['target_duration_days'], 1);
+                } elseif (isset($gateDef['sla_target_minutes']) && (int) $gateDef['sla_target_minutes'] > 0) {
+                    $targetDays = round(((int) $gateDef['sla_target_minutes']) / (8 * 60), 1);
+                }
+
+                $gateBuckets[$gateKey] = [
+                    'stage_key'         => $stageKey,
+                    'stage_title'       => $stageTitle,
+                    'stage_order'       => $stageOrder,
+                    'gate_key'          => $gateKey,
+                    'gate_title'        => $gateTitle,
+                    'gate_order'        => $gateOrder,
+                    'target_days'       => $targetDays,
+                    'total_evaluations' => 0,
+                    'compliant_count'   => 0,
+                    'overdue_count'     => 0,
+                    'net_minutes_sum'   => 0.0,
+                    'pause_minutes_sum' => 0.0,
+                    'is_adhoc'          => false,
+                ];
+            }
+        }
+
+        $params = [':bp_id' => $blueprintId];
+        $where = ["r.status != 'draft'", 'r.blueprint_id = :bp_id'];
+        if ($filter->dateFrom !== null) {
+            $where[] = 'r.created_at >= :date_from';
+            $params[':date_from'] = $filter->dateFrom->format('Y-m-d 00:00:00');
+        }
+        if ($filter->dateTo !== null) {
+            $where[] = 'r.created_at <= :date_to';
+            $params[':date_to'] = $filter->dateTo->format('Y-m-d 23:59:59');
+        }
+        if ($filter->serviceCenterId !== null && $filter->serviceCenterId > 0) {
+            $where[] = 'r.service_center_id = :sc_id';
+            $params[':sc_id'] = $filter->serviceCenterId;
+        }
+        $whereClause = implode(' AND ', $where);
+
+        $nowUtc = new DateTimeImmutable('now', $this->utc);
+        $slaCalculator = new SlaCalculatorService(clock: new \App\Core\SystemClock());
+        $defaultProfile = new \App\Models\SlaProfile(
+            id: 1,
+            slug: 'standard_business',
+            name: 'Standard-Bürozeiten (Mo–Fr 08:00–17:00)',
+            priority: \App\Enums\Priority::P3_MEDIUM,
+            responseTimeMinutes: 240,
+            resolutionTimeMinutes: 2400,
+            warningThresholdPercent: 80,
+            timezone: 'Europe/Berlin',
+            calendarCode: 'DE-BUND',
+            is24x7: false,
+            businessDays: [1, 2, 3, 4, 5],
+            workStartTime: '08:00:00',
+            workEndTime: '17:00:00',
+            isActive: true,
+            createdAt: new DateTimeImmutable('2026-01-01 00:00:00', $this->utc),
+            updatedAt: new DateTimeImmutable('2026-01-01 00:00:00', $this->utc),
+        );
+
+        $pauseMinutesByGateId = [];
+        try {
+            $stmtPauses = $this->pdo->prepare(
+                "SELECT p.gate_instance_id, SUM(p.net_paused_minutes) AS total_paused
+                 FROM app_procurement_sla_pauses p
+                 INNER JOIN app_procurement_requests r ON r.id = p.procurement_id
+                 WHERE {$whereClause} AND p.gate_instance_id IS NOT NULL
+                 GROUP BY p.gate_instance_id"
+            );
+            $stmtPauses->execute($params);
+            while ($pRow = $stmtPauses->fetch(PDO::FETCH_ASSOC)) {
+                $pauseMinutesByGateId[(int) $pRow['gate_instance_id']] = (int) ($pRow['total_paused'] ?? 0);
+            }
+        } catch (\Throwable) {
+            // Optionales SLA-Pausen-Tracking nicht verfügbar
+        }
+
+        $stmt = $this->pdo->prepare(
+            "SELECT 
+                g.*,
+                g.stage_key
+             FROM app_procurement_gate_instances g
+             INNER JOIN app_procurement_requests r ON r.id = g.procurement_id
+             WHERE {$whereClause}
+             ORDER BY g.stage_order ASC, g.gate_order ASC, g.id ASC"
+        );
+        $stmt->execute($params);
+
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $gKey = (string) $row['gate_key'];
+            $status = (string) ($row['status'] ?? 'pending');
+
+            $instTargetDays = null;
+            if (!empty($row['target_duration_days']) && (float) $row['target_duration_days'] > 0) {
+                $instTargetDays = round((float) $row['target_duration_days'], 1);
+            } elseif (!empty($row['sla_target_minutes']) && (int) $row['sla_target_minutes'] > 0) {
+                $instTargetDays = round(((int) $row['sla_target_minutes']) / (8 * 60), 1);
+            }
+
+            if (!isset($gateBuckets[$gKey])) {
+                $gateBuckets[$gKey] = [
+                    'stage_key'         => (string) ($row['stage_key'] ?? 'stage_adhoc'),
+                    'stage_title'       => (string) ($row['stage_title'] ?? 'Zusatzprüfung'),
+                    'stage_order'       => (int) ($row['stage_order'] ?? 99),
+                    'gate_key'          => $gKey,
+                    'gate_title'        => (string) ($row['gate_title'] ?? $gKey),
+                    'gate_order'        => (int) ($row['gate_order'] ?? 99),
+                    'target_days'       => $instTargetDays,
+                    'total_evaluations' => 0,
+                    'compliant_count'   => 0,
+                    'overdue_count'     => 0,
+                    'net_minutes_sum'   => 0.0,
+                    'pause_minutes_sum' => 0.0,
+                    'is_adhoc'          => ((int) ($row['is_adhoc'] ?? 0)) === 1,
+                ];
+            } elseif ($gateBuckets[$gKey]['target_days'] === null && $instTargetDays !== null) {
+                $gateBuckets[$gKey]['target_days'] = $instTargetDays;
+            }
+
+            if (in_array($status, ['locked', 'skipped_by_condition'], true)) {
+                continue;
+            }
+
+            $gateBuckets[$gKey]['total_evaluations']++;
+
+            $gateId = (int) ($row['id'] ?? 0);
+            $pauseMin = max((int) ($row['sla_pause_minutes'] ?? 0), $pauseMinutesByGateId[$gateId] ?? 0);
+            $persistedNetMin = (int) ($row['net_processing_minutes'] ?? 0);
+            if ($persistedNetMin > 0) {
+                $netMin = (float) $persistedNetMin;
+            } else {
+                $startStr = (string) ($row['activated_at'] ?: ($row['created_at'] ?? ''));
+                if ($startStr !== '') {
+                    $gStart = new DateTimeImmutable($startStr, $this->utc);
+                    $gEnd = !empty($row['decided_at'])
+                        ? new DateTimeImmutable((string) $row['decided_at'], $this->utc)
+                        : $nowUtc;
+                    $netSec = $slaCalculator->calculateNetBusinessSecondsBetween($gStart, $gEnd, $defaultProfile, []);
+                    $netMin = max(0.0, ($netSec / 60.0) - $pauseMin);
+                    if ($netMin <= 0.0 && $gEnd > $gStart) {
+                        $grossMin = max(0.0, ($gEnd->getTimestamp() - $gStart->getTimestamp()) / 60.0);
+                        $netMin = max(0.0, ($grossMin * (8.0 / 24.0)) - $pauseMin);
+                    }
+                } else {
+                    $netMin = 0.0;
+                }
+            }
+
+            $gateBuckets[$gKey]['net_minutes_sum'] += $netMin;
+            $gateBuckets[$gKey]['pause_minutes_sum'] += $pauseMin;
+
+            $slaDueAt = !empty($row['sla_due_at']) ? new DateTimeImmutable((string) $row['sla_due_at'], $this->utc) : null;
+            $decidedAt = !empty($row['decided_at']) ? new DateTimeImmutable((string) $row['decided_at'], $this->utc) : null;
+            $targetMin = $gateBuckets[$gKey]['target_days'] !== null ? (float) $gateBuckets[$gKey]['target_days'] * 8 * 60 : null;
+
+            $isOverdue = false;
+            if ($slaDueAt !== null && $slaDueAt < $nowUtc && in_array($status, ['pending', 'in_progress', 'clarification_requested'], true)) {
+                $isOverdue = true;
+            } elseif ($slaDueAt !== null && $decidedAt !== null && $decidedAt > $slaDueAt) {
+                $isOverdue = true;
+            } elseif ($targetMin !== null && $targetMin > 0 && $netMin > $targetMin) {
+                $isOverdue = true;
+            }
+
+            if ($isOverdue) {
+                $gateBuckets[$gKey]['overdue_count']++;
+            } else {
+                $gateBuckets[$gKey]['compliant_count']++;
+            }
+        }
+
+        $gateAnalysis = [];
+        foreach ($gateBuckets as $bucket) {
+            $evals = (int) $bucket['total_evaluations'];
+            $compliant = (int) $bucket['compliant_count'];
+            $overdue = (int) $bucket['overdue_count'];
+            $compRate = $evals > 0 ? round(($compliant / $evals) * 100.0, 1) : 100.0;
+            $overRate = $evals > 0 ? round(($overdue / $evals) * 100.0, 1) : 0.0;
+            $avgNetDays = $evals > 0 ? round((((float) $bucket['net_minutes_sum']) / $evals) / (8 * 60), 1) : 0.0;
+            $avgPauseDays = $evals > 0 ? round((((float) $bucket['pause_minutes_sum']) / $evals) / (8 * 60), 1) : 0.0;
+
+            $gateAnalysis[] = [
+                'stage_key'         => (string) $bucket['stage_key'],
+                'stage_title'       => (string) $bucket['stage_title'],
+                'stage_order'       => (int) $bucket['stage_order'],
+                'gate_key'          => (string) $bucket['gate_key'],
+                'gate_title'        => (string) $bucket['gate_title'],
+                'gate_order'        => (int) $bucket['gate_order'],
+                'target_days'       => $bucket['target_days'],
+                'total_evaluations' => $evals,
+                'compliant_count'   => $compliant,
+                'overdue_count'     => $overdue,
+                'compliance_rate'   => $compRate,
+                'overdue_rate'      => $overRate,
+                'avg_net_days'      => $avgNetDays,
+                'avg_pause_days'    => $avgPauseDays,
+                'is_adhoc'          => (bool) $bucket['is_adhoc'],
+            ];
+        }
+
+        usort($gateAnalysis, static function (array $a, array $b): int {
+            if ($a['stage_order'] !== $b['stage_order']) {
+                return $a['stage_order'] <=> $b['stage_order'];
+            }
+            return $a['gate_order'] <=> $b['gate_order'];
+        });
+
+        $compliantReqs = max(0, $summary->totalRequests - $summary->breachedRequests);
+
+        return new ProcurementBlueprintDetailReportDto(
+            blueprintId: $blueprint->id,
+            blueprintName: $blueprint->name,
+            blueprintSlug: $blueprint->slug,
+            targetCompletionDays: $blueprint->targetCompletionDays,
+            totalRequests: $summary->totalRequests,
+            activeRequests: $summary->activeRequests,
+            completedRequests: $summary->completedRequests,
+            compliantRequests: $compliantReqs,
+            breachedRequests: $summary->breachedRequests,
+            complianceRate: $summary->overallComplianceRate,
+            avgCompletionWorkdays: $summary->avgCompletionWorkdays,
+            avgApplicantWaitWorkdays: $summary->avgApplicantWaitWorkdays,
+            gateAnalysis: $gateAnalysis,
         );
     }
 

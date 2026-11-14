@@ -22,6 +22,7 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding (`app_procurement`)** or
 | **1-Klick Go-Live Transition (CMDB/SAM/IRM)** | `/app-procurement/{id}/transition` | `AppProcurementController` | Agent, Asset Manager, Teamlead |
 | **Standardisiertes PDF-Dossier exportieren** | `/app-procurement/{id}/dossier` | `AppProcurementController` | Alle Beteiligten, Revisor, Admin |
 | **Prozessmanagement- & SLA-Reporting** | `/app-procurement/reporting` | `ProcurementReportingController` | Teamlead, Prozessmanager, Revisor, Admin |
+| **Blueprint-Detailanalyse (Prüfschritt-Drill-Down)** | `/app-procurement/reporting/blueprint/{id}` | `ProcurementReportingController` | Teamlead, Prozessmanager, Revisor, Admin |
 
 ---
 
@@ -98,7 +99,7 @@ stateDiagram-v2
 ## 4. Modul-Integrationen, SLAs & Benachrichtigungen
 
 * **Procurement-SLAs & Eskalations-Engine (`F-053`):** Jedes Gate verfügt über eigene Netto-SLA-Zielzeiten (Gelb-Warnung und Rot-Eskalation via `cron_procurement_sla_check.php`). Antragsteller-Liegezeiten bei Rückfragen werden fair getrennt erfasst.
-* **Prozess-Reporting (`/app-procurement/reporting`):** Bietet Prozessmanagern, Teamleads und Revisoren detaillierte Durchlaufzeit-Analysen je Blueprint sowie eine gezielte Engpass-Auswertung (**„Engpässe nach Prüfschritt“** listet ausschließlich Prüfschritte mit mindestens einer Fristüberschreitung `overdue_count > 0`) inkl. CSV-Export.
+* **Prozess-Reporting (`/app-procurement/reporting` & `/app-procurement/reporting/blueprint/{id}`):** Bietet Prozessmanagern, Teamleads und Revisoren detaillierte Durchlaufzeit-Analysen je Blueprint (inkl. Drill-Down in die chronologische Prüfschritt-Analyse aller Gates einer Prozessvorlage) sowie eine gezielte Engpass-Auswertung (**„Engpässe nach Prüfschritt“** listet ausschließlich Prüfschritte mit mindestens einer Fristüberschreitung `overdue_count > 0`) inkl. CSV-Export.
 
 ---
 

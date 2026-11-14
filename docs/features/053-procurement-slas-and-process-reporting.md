@@ -162,9 +162,10 @@ WHERE p.slug = 'procurement.reporting' AND r.slug IN ('admin', 'teamlead');
   * **Transparenz-Banner:**
     * *„Ihre Bearbeitungszeit: 7 von 5 Werktagen (+2 Tage Verzug). Kumulierte Verzögerung anderer Beteiligter im Vorgang: +3 Tage. Gesamtabweichung des Antrags: +5 Tage.“*
   * Ruhende SLA-Meldung bei offenen Rückfragen an den Antragsteller.
-* **Prozessmanagement-Reporting (`/procurement/reporting`):**
-  * `GET /procurement/reporting`: Interaktives KPI-Dashboard mit Chart-Kacheln, Filterleiste und Heatmap.
-  * `GET /procurement/reporting/export`: Direkter CSV-Download der gefilterten Antrags- und Gate-Durchlaufzeiten.
+* **Prozessmanagement-Reporting (`/procurement/reporting` & `/app-procurement/reporting`):**
+  * `GET /app-procurement/reporting`: Interaktives KPI-Dashboard mit Chart-Kacheln, Filterleiste und Heatmap.
+  * `GET /app-procurement/reporting/blueprint/{id}`: Dedizierte Drill-Down-Detailanalyse für eine Prozessvorlage mit chronologischer Prüfschritt-Auswertung aller im Blueprint definierten Phasen und Gates (Soll-Vorgabe, Prüfungen, Eingehalten, Überfällig, Quote, Ø Ist-Durchlaufzeit) unter Übernahme aktiver Zeitraum- und Service-Center-Filter.
+  * `GET /app-procurement/reporting/export`: Direkter CSV-Download der gefilterten Antrags- und Gate-Durchlaufzeiten.
 
 ---
 

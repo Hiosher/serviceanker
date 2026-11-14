@@ -274,6 +274,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ExecuteProcurementTransitionDto.php
 │   │   │   ├── InsertAdhocGateDto.php
 │   │   │   ├── ProcurementAiPrefillResultDto.php
+│   │   │   ├── ProcurementBlueprintDetailReportDto.php
 │   │   │   ├── ProcurementKpiSummaryDto.php
 │   │   │   ├── ProcurementReportingFilterDto.php
 │   │   │   ├── ProcurementSlaMetricsDto.php
@@ -1493,6 +1494,7 @@ serviceanker/                       # Repository-Root
     │   ├── edit.php
     │   ├── index.php
     │   ├── reporting.php
+    │   ├── reporting_blueprint.php
     │   ├── select_blueprint.php
     │   ├── show.php
     │   └── _test_matrix.php
