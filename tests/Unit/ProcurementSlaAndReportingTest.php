@@ -537,9 +537,11 @@ final class ProcurementSlaAndReportingTest
         $this->assert($summary->totalRequests > 0, 'Reporting: totalRequests muss > 0 sein');
         $this->assert($summary->breachedRequests === 1, 'Reporting: Abgeschlossener fristbrüchiger Vorgang muss in breachedRequests gezählt werden');
         $this->assert($summary->overallComplianceRate === 0.0, 'Reporting: overallComplianceRate muss bei Fristbruch 0% betragen');
+        $this->assert($summary->avgCompletionWorkdays > 20.0, 'Reporting: avgCompletionWorkdays muss real aus submitted_at bis completed_at berechnet werden');
         $this->assert($summary->totalThreeYearTco >= 0.0, 'Reporting: totalThreeYearTco muss >= 0 sein');
         $this->assert(count($summary->gateBottlenecks) === 1, 'Reporting: gateBottlenecks darf nur Prüfschritte mit Engpass (overdue_count > 0) enthalten');
         $this->assert($summary->gateBottlenecks[0]['gate_key'] === 'gate_isb', 'Reporting: Überfälliger Prüfschritt muss in gateBottlenecks enthalten sein');
+        $this->assert($summary->gateBottlenecks[0]['avg_net_days'] === 4.0, 'Reporting: avg_net_days muss korrekt berechnet werden');
 
         $csv = $reportingService->generateCsvExport($filter);
         $this->assert(str_contains($csv, 'Antragsnummer;Titel;Anwendung'), 'CSV Header fehlerhaft');

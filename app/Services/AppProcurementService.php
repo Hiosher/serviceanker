@@ -880,6 +880,14 @@ class AppProcurementService
                 updatedAt:             $nowStr
             );
 
+            if ($decidedAt !== null) {
+                try {
+                    $this->slaService->recordGateDecisionSla($gate->id);
+                } catch (Throwable) {
+                    // SLA-Berechnung bei Gate-Abschluss tolerieren
+                }
+            }
+
             // Dokumentiere die Gate-Entscheidung im Verlauf der Beschaffungsakte
             $summaryComment = sprintf(
                 'Gate „%s“: Status geändert auf [%s].%s%s',
@@ -1030,6 +1038,12 @@ class AppProcurementService
                     approvalsReceivedCount: $gate->approvalsReceivedCount
                 );
 
+                try {
+                    $this->slaService->recordGateDecisionSla($gate->id);
+                } catch (Throwable) {
+                    // SLA-Berechnung bei Gate-Abschluss tolerieren
+                }
+
                 $this->procurementRepository->insertComment(
                     procurementId:  $req->id,
                     gateInstanceId: $gate->id,
@@ -1079,6 +1093,12 @@ class AppProcurementService
                         updatedAt:             $nowStr,
                         approvalsReceivedCount: $approvalsCount
                     );
+
+                    try {
+                        $this->slaService->recordGateDecisionSla($gate->id);
+                    } catch (Throwable) {
+                        // SLA-Berechnung bei Gate-Abschluss tolerieren
+                    }
 
                     $this->procurementRepository->insertComment(
                         procurementId:  $req->id,

@@ -85,9 +85,9 @@ $exportQuery = http_build_query([
         </div>
     </div>
     <div class="card stat-card">
-        <div class="stat-label">&Oslash; Netto-Bearbeitungszeit</div>
+        <div class="stat-label">&Oslash; Netto-Durchlaufzeit</div>
         <div class="stat-value"><?= e(number_format($summary->avgCompletionWorkdays, 1, ',', '.')) ?> <span class="small text-muted">Tage</span></div>
-        <div class="text-muted small mt-1">Werktage innerhalb der Geschäftszeiten</div>
+        <div class="text-muted small mt-1">Werktage (abzgl. Rückfrage-Pausen)</div>
     </div>
     <div class="card stat-card">
         <div class="stat-label">&Oslash; Wartezeit auf Zuarbeit</div>
@@ -218,7 +218,7 @@ $exportQuery = http_build_query([
                         <th>Prüfschritt</th>
                         <th class="text-right">Prüfungen</th>
                         <th class="text-right">Überfällig</th>
-                        <th class="text-right">&Oslash; Bearbeitung</th>
+                        <th class="text-right">&Oslash; Durchlaufzeit</th>
                     </tr>
                 </thead>
                 <tbody>

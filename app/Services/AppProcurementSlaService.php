@@ -243,6 +243,27 @@ final readonly class AppProcurementSlaService
     }
 
     /**
+     * Berechnet und persistiert die Netto-Durchlaufzeit (net_processing_minutes) eines Prüf-Gates bei dessen Entscheidung.
+     */
+    public function recordGateDecisionSla(int $gateInstanceId): void
+    {
+        $gate = $this->gateRepository->findById($gateInstanceId);
+        if ($gate === null) {
+            return;
+        }
+
+        $request = $this->procurementRepository->findById($gate->procurementId);
+        $blueprint = $request !== null ? $this->blueprintRepository->findById($request->blueprintId) : null;
+        $metrics = $this->getMetricsForGate($gate, $request, $blueprint);
+
+        $this->slaRepository->updateGateSlaData(
+            gateId: $gate->id,
+            netMinutes: $metrics->netElapsedMinutes,
+            pauseMinutes: $gate->slaPauseMinutes,
+        );
+    }
+
+    /**
      * Startet eine SLA-Pause für ein Gate, das dem Antragsteller zugewiesen ist.
      */
     public function onApplicantGateActivated(int $procurementId, int $gateInstanceId): void

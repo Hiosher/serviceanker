@@ -125,6 +125,27 @@ final readonly class AppProcurementReportingService
             ];
         }
 
+        $nowUtc = new DateTimeImmutable('now', $this->utc);
+        $slaCalculator = new SlaCalculatorService(clock: new \App\Core\SystemClock());
+        $defaultProfile = new \App\Models\SlaProfile(
+            id: 1,
+            slug: 'standard_business',
+            name: 'Standard-Bürozeiten (Mo–Fr 08:00–17:00)',
+            priority: \App\Enums\Priority::P3_MEDIUM,
+            responseTimeMinutes: 240,
+            resolutionTimeMinutes: 2400,
+            warningThresholdPercent: 80,
+            timezone: 'Europe/Berlin',
+            calendarCode: 'DE-BUND',
+            is24x7: false,
+            businessDays: [1, 2, 3, 4, 5],
+            workStartTime: '08:00:00',
+            workEndTime: '17:00:00',
+            isActive: true,
+            createdAt: new DateTimeImmutable('2026-01-01 00:00:00', $this->utc),
+            updatedAt: new DateTimeImmutable('2026-01-01 00:00:00', $this->utc),
+        );
+
         // 3. Bottleneck-Analyse je Gate (nur Prüfschritte mit mindestens einer Fristüberschreitung)
         $stmtGates = $this->pdo->prepare(
             "SELECT 
@@ -139,7 +160,7 @@ final readonly class AppProcurementReportingService
                     WHEN (g.sla_target_minutes IS NOT NULL AND g.sla_target_minutes > 0 AND g.net_processing_minutes > g.sla_target_minutes) THEN 1
                     ELSE 0 
                 END) AS overdue_count,
-                AVG(g.net_processing_minutes) AS avg_net_min
+                AVG(NULLIF(g.net_processing_minutes, 0)) AS avg_net_min
              FROM app_procurement_gate_instances g
              INNER JOIN app_procurement_requests r ON r.id = g.procurement_id
              WHERE {$whereClause}
@@ -155,7 +176,51 @@ final readonly class AppProcurementReportingService
                 continue;
             }
             $gRate = $gTotal > 0 ? round(($gOverdue / $gTotal) * 100.0, 1) : 0.0;
-            $avgDays = round(((float) ($row['avg_net_min'] ?? 0.0)) / (8 * 60), 1);
+            $avgNetMin = (float) ($row['avg_net_min'] ?? 0.0);
+
+            if ($avgNetMin <= 0.0) {
+                $stmtGateInst = $this->pdo->prepare(
+                    "SELECT g.net_processing_minutes, g.sla_pause_minutes, g.activated_at, g.decided_at, g.created_at
+                     FROM app_procurement_gate_instances g
+                     INNER JOIN app_procurement_requests r ON r.id = g.procurement_id
+                     WHERE {$whereClause}
+                       AND g.gate_key = :_b_gate_key
+                       AND g.status NOT IN ('locked', 'skipped_by_condition')"
+                );
+                $stmtGateInst->execute(array_merge($params, [':_b_gate_key' => (string) $row['gate_key']]));
+                $instMinutesSum = 0.0;
+                $instCount = 0;
+                while ($gInst = $stmtGateInst->fetch(PDO::FETCH_ASSOC)) {
+                    $persistedMin = (int) ($gInst['net_processing_minutes'] ?? 0);
+                    if ($persistedMin > 0) {
+                        $instMinutesSum += $persistedMin;
+                        $instCount++;
+                        continue;
+                    }
+                    $gStartStr = (string) ($gInst['activated_at'] ?: ($gInst['created_at'] ?? ''));
+                    if ($gStartStr === '') {
+                        continue;
+                    }
+                    $gStart = new DateTimeImmutable($gStartStr, $this->utc);
+                    $gEnd = !empty($gInst['decided_at'])
+                        ? new DateTimeImmutable((string) $gInst['decided_at'], $this->utc)
+                        : $nowUtc;
+                    $gPauseMin = (int) ($gInst['sla_pause_minutes'] ?? 0);
+                    $netSec = $slaCalculator->calculateNetBusinessSecondsBetween($gStart, $gEnd, $defaultProfile, []);
+                    $calcMin = max(0.0, ($netSec / 60.0) - $gPauseMin);
+                    if ($calcMin <= 0.0 && $gEnd > $gStart) {
+                        $grossMin = max(0.0, ($gEnd->getTimestamp() - $gStart->getTimestamp()) / 60.0);
+                        $calcMin = max(0.0, ($grossMin * (8.0 / 24.0)) - $gPauseMin);
+                    }
+                    $instMinutesSum += $calcMin;
+                    $instCount++;
+                }
+                if ($instCount > 0) {
+                    $avgNetMin = $instMinutesSum / $instCount;
+                }
+            }
+
+            $avgDays = round($avgNetMin / (8 * 60), 1);
             $gateBottlenecks[] = [
                 'gate_key'           => (string) $row['gate_key'],
                 'gate_title'         => (string) $row['gate_title'],
@@ -221,7 +286,8 @@ final readonly class AppProcurementReportingService
         $tcoByServiceCenter = [];
         $calculatedBreachedCount = 0;
         $calculatedBpBreached = [];
-        $nowUtc = new DateTimeImmutable('now', $this->utc);
+        $totalNetDurationWorkdays = 0.0;
+        $durationSampleCount = 0;
 
         while ($tRow = $stmtTco->fetch(PDO::FETCH_ASSOC)) {
             $oneTime = (float) ($tRow['estimated_one_time_cost'] ?? 0.0);
@@ -247,6 +313,19 @@ final readonly class AppProcurementReportingService
             $completedAt = !empty($tRow['completed_at']) ? new DateTimeImmutable((string) $tRow['completed_at'], $this->utc) : null;
             $submittedAt = !empty($tRow['submitted_at']) ? new DateTimeImmutable((string) $tRow['submitted_at'], $this->utc) : null;
             $createdAt = !empty($tRow['created_at']) ? new DateTimeImmutable((string) $tRow['created_at'], $this->utc) : $nowUtc;
+
+            // Reale Netto-Durchlaufzeit (Werktage à 8h, abzüglich Pausen/Antragsteller-Wartezeit) für die Gesamt-KPI berechnen
+            $reqStart = $submittedAt ?? $createdAt;
+            $reqEnd = $completedAt ?? $nowUtc;
+            $reqPauseMin = (int) ($tRow['total_sla_pause_minutes'] ?? 0) + (int) ($tRow['total_applicant_wait_minutes'] ?? 0);
+            $reqNetSec = $slaCalculator->calculateNetBusinessSecondsBetween($reqStart, $reqEnd, $defaultProfile, []);
+            $reqNetMin = max(0.0, ($reqNetSec / 60.0) - $reqPauseMin);
+            if ($reqNetMin <= 0.0 && $reqEnd > $reqStart) {
+                $reqGrossMin = max(0.0, ($reqEnd->getTimestamp() - $reqStart->getTimestamp()) / 60.0);
+                $reqNetMin = max(0.0, ($reqGrossMin * (8.0 / 24.0)) - $reqPauseMin);
+            }
+            $totalNetDurationWorkdays += ($reqNetMin / (8 * 60));
+            $durationSampleCount++;
 
             $isBreached = false;
             if ($stEnum === \App\Enums\ProcurementStatus::COMPLETED || $stEnum === \App\Enums\ProcurementStatus::APPROVED || $stEnum === \App\Enums\ProcurementStatus::APPROVED_WITH_CONDITIONS) {
@@ -297,13 +376,17 @@ final readonly class AppProcurementReportingService
         }
         unset($bm);
 
+        $avgCompletionWorkdays = $durationSampleCount > 0
+            ? round($totalNetDurationWorkdays / $durationSampleCount, 1)
+            : 0.0;
+
         return new ProcurementKpiSummaryDto(
             totalRequests: $totalRequests,
             activeRequests: $activeRequests,
             completedRequests: $completedRequests,
             breachedRequests: $breachedRequests,
             overallComplianceRate: $overallComplianceRate,
-            avgCompletionWorkdays: round((float) ($summaryRow['avg_target_days'] ?? 15.0), 1),
+            avgCompletionWorkdays: $avgCompletionWorkdays,
             avgApplicantWaitWorkdays: $avgApplicantWaitWorkdays,
             blueprintMetrics: $blueprintMetrics,
             gateBottlenecks: $gateBottlenecks,
