@@ -25,6 +25,10 @@ final class DatabaseGrantGeneratorService
      */
     public const SUPPORTED_DRIVERS = ['mysql', 'mariadb', 'pgsql', 'sqlsrv'];
 
+    // =========================================================================
+    // 1. MULTI-USER GRANT-GENERIERUNG (STUFEN B & C)
+    // =========================================================================
+
     /**
      * Generiert das vollständige SQL-Berechtigungsskript für das gewählte RDBMS.
      *
@@ -315,6 +319,10 @@ final class DatabaseGrantGeneratorService
         return '"' . str_replace('"', '""', $ident) . '"';
     }
 
+    // =========================================================================
+    // 2. SINGLE-USER LEGACY-GRANTS (STUFE A) & .ENV-SNIPPETS
+    // =========================================================================
+
     /**
      * Erzeugt SQL-Grants und das zugehörige .env-Snippet auf Basis eines GenerateDatabaseGrantsDto.
      *
@@ -541,6 +549,10 @@ final class DatabaseGrantGeneratorService
 
         return implode(PHP_EOL, $lines);
     }
+
+    // =========================================================================
+    // 3. LIVE-HÄRTUNGSDIAGNOSE & REVISIONSPRÜFUNG
+    // =========================================================================
 
     /**
      * Liefert den aktuellen Härtungsstatus des Systems auf Basis der geladenen Konfiguration.

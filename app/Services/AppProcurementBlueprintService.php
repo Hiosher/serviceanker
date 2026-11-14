@@ -16,8 +16,25 @@ use App\Repositories\AuditLogRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Verwaltet Prozess-Blueprints für die Anwendungsbeschaffung & App-Governance (F-046).
+ *
+ * Kapselt:
+ * - Speicherung, Klonen und Seeding mehrstufiger Beschaffungs-Blueprints (SaaS/Cloud & On-Premise)
+ * - Invariante Durchsetzung der 4 permanenten Governance-Pflichtfelder (federführendes Service-Center,
+ *   Business Owner, fachliche und technische Administration)
+ * - Automatische Voranstellung der Phase 0 (Triage & Rollenübernahme-Gates)
+ * - Tiefensuche-basierte DAG-Zyklusprüfung (validateStagesAndDag) für parallele Prüf-Gates
+ *
+ * Alle schreibenden Operationen erfolgen atomar mit Audit-Log-Eintrag (Architekturregel 5).
+ */
 class AppProcurementBlueprintService
 {
+    /**
+     * Unveränderliche Governance-Pflichtfelder in Schritt 2 jedes Beschaffungsantrags.
+     * Dürfen im Blueprint-Editor weder deaktiviert noch als optional markiert werden,
+     * da die Phase-0-Rollenübernahme-Gates und der spätere CMDB-/IRM-Handover zwingend darauf aufbauen.
+     */
     public const PERMANENT_GOVERNANCE_KEYS = [
         'service_center_id',
         'business_owner',
@@ -49,6 +66,10 @@ class AppProcurementBlueprintService
         $this->auditLogRepository  = $auditLogRepository ?? new AuditLogRepository($this->pdo);
         $this->clock               = $clock ?? new SystemClock();
     }
+
+    // =========================================================================
+    // 1. Blueprint-Abruf, Persistenz & Klonen
+    // =========================================================================
 
     /**
      * @return list<AppProcurementBlueprint>
@@ -304,6 +325,10 @@ class AppProcurementBlueprintService
         }
     }
 
+    // =========================================================================
+    // 2. Phasen- & DAG-Abhängigkeitsvalidierung (Zyklusfreiheit)
+    // =========================================================================
+
     /**
      * Validiert Phasen, Gates und prüft den Gate-Abhängigkeitsgraphen (DAG) auf Zyklen.
      *
@@ -420,6 +445,10 @@ class AppProcurementBlueprintService
             throw new ValidationException("Unvollständige Bedingung bei Gate '{$gateKey}': Feldname fehlt.");
         }
     }
+
+    // =========================================================================
+    // 3. Best-Practice-Seeding & Kanonische Governance-/Triage-Schemata
+    // =========================================================================
 
     /**
      * Stellt sicher, dass Standard-Best-Practice-Blueprints vorhanden sind.

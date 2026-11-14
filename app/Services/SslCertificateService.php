@@ -20,6 +20,15 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Domänen-Service für die Verwaltung von SSL/TLS-Zertifikaten, HTTPS-Erzwingung und HSTS-Headern (F-024).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Prüft vor dem Speichern kryptografisch via `openssl_x509_check_private_key`, ob Zertifikat und privater Schlüssel
+ *   zusammenpassen, und weist abgelaufene Zertifikate ab (Schutz vor administrativer Aussperrung bei `force_https`).
+ * - Verschlüsselt den privaten Schlüssel in der Datenbank mit AES-256-GCM (`App\Core\Crypto`), setzt im Dateisystem
+ *   Dateirechte `0600` und nimmt den privaten Schlüssel niemals in Audit-Log-Einträge auf.
+ */
 class SslCertificateService
 {
     private SslSettingsRepository $repository;
@@ -43,6 +52,10 @@ class SslCertificateService
         $defaultStorage = (string) Env::get('SSL_STORAGE_PATH', dirname(__DIR__, 2) . '/storage/ssl');
         $this->storageDir = $storageDir ?? $defaultStorage;
     }
+
+    // =========================================================================
+    // 1. ZERTIFIKATS-METADATEN & HTTPS/HSTS-STATUSABFRAGE
+    // =========================================================================
 
     public function getCertificateDetails(): SslCertificateDetailsDto
     {
@@ -169,6 +182,10 @@ class SslCertificateService
     {
         return $this->repository->get('ssl.force_https', '0') === '1';
     }
+
+    // =========================================================================
+    // 2. KRYPTOGRAFISCHE VALIDIERUNG, ZERTIFIKATS-INSTALLATION & HSTS-PFLEGE
+    // =========================================================================
 
     /**
      * @return array{certPem: string, keyPem: string, chainPem: ?string, metadata: array<string, mixed>}

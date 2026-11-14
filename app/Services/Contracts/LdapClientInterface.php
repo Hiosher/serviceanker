@@ -9,6 +9,13 @@ use App\DTOs\TestLdapConnectionDto;
 use App\Models\LdapConfig;
 use App\Models\LdapUserRecord;
 
+/**
+ * Vertrags-Schnittstelle für LDAP- und Active-Directory-Verzeichnisoperationen (F-014, F-037).
+ *
+ * Kapselt Verbindungs- und Service-Bind-Tests, Endbenutzer-Authentifizierung,
+ * Benutzer- und Gruppensuche sowie das Hinzufügen/Entfernen von Gruppenmitgliedschaften
+ * für die automatisierte IRM-Provisionierung.
+ */
 interface LdapClientInterface
 {
     /**

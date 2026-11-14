@@ -69,6 +69,10 @@ final readonly class ImapIngestService
         private ?ModuleManagementService $moduleService = null,
     ) {}
 
+    // =========================================================================
+    // 1. LOOP-PROTECTION & BETREFF-EXTRAKTION
+    // =========================================================================
+
     /**
      * Prüft E-Mail-Header und Absender auf Auto-Responder / Out-of-Office / Mailinglisten,
      * um Endlosschleifen zwischen Ticketsystemen zuverlässig zu verhindern.
@@ -169,6 +173,10 @@ final readonly class ImapIngestService
 
         return null;
     }
+
+    // =========================================================================
+    // 2. IDEMPOTENTE E-MAIL-VERARBEITUNG (INGEST-PIPELINE)
+    // =========================================================================
 
     /**
      * Verarbeitet eine einzelne eingehende E-Mail (aus MS Graph oder IMAP) idempotent.
@@ -493,6 +501,10 @@ final readonly class ImapIngestService
         ];
     }
 
+    // =========================================================================
+    // 3. POSTFACH-POLLING (MS GRAPH & IMAP)
+    // =========================================================================
+
     /**
      * Pollt alle aktiven E-Mail-Postfächer (MS Graph und IMAP) sowie optional den .env-Fallback.
      *
@@ -812,6 +824,10 @@ final readonly class ImapIngestService
             'suppressed' => $suppressed,
         ];
     }
+
+    // =========================================================================
+    // 4. THREAD-MATCHING & HILFSMETHODEN
+    // =========================================================================
 
     private function matchExistingTicket(InboundEmailDto $email): ?Ticket
     {

@@ -9,6 +9,16 @@ use App\DTOs\BareMetalSetupConfigDto;
 use App\DTOs\GeneratedConfigFilesDto;
 use RuntimeException;
 
+/**
+ * Provisionierungs- und Konfigurations-Generator für Bare-Metal-Installationen unter Linux und Windows Server (F-032).
+ *
+ * Kapselt:
+ * - Pre-Flight-Prüfung der PHP-Laufzeitumgebung, Pflicht-Extensions und Verzeichnisberechtigungen
+ * - Generierung gehärteter Webserver- und Worker-Konfigurationen (Apache 2.4, Nginx, Systemd, Cron, Logrotate,
+ *   Windows IIS 10+ `web.config`, PowerShell FastCGI-Provisioning, Windows Task Scheduler & `php.ini`-Härtungsprofil)
+ * - Atomares Schreiben der `.env`-Konfiguration (inkl. kryptografischem 256-Bit `APP_KEY`)
+ * - Initiale Datenbank-Migration und selektives Seeding (`--core-only` vs. `--with-test-data`)
+ */
 final class BareMetalSetupService
 {
     private string $basePath;
@@ -17,6 +27,10 @@ final class BareMetalSetupService
     {
         $this->basePath = $basePath ?? dirname(__DIR__, 2);
     }
+
+    // =========================================================================
+    // 1. Umgebungs-Erkennung & Pre-Flight-Prüfung
+    // =========================================================================
 
     /**
      * Erkennt automatisch den Pfad zu php-cgi.exe für Windows Server / IIS FastCGI.
@@ -167,6 +181,10 @@ final class BareMetalSetupService
             'ssl_mode'                 => $config->dbSslMode,
         ]);
     }
+
+    // =========================================================================
+    // 2. Generierung gehärteter Webserver-, Worker- & OS-Konfigurationen
+    // =========================================================================
 
     /**
      * Generiert gehärtete Produktionskonfigurationen für Apache, Nginx, Systemd, Cron sowie Windows Server (IIS + FastCGI & Task Scheduler).
@@ -625,6 +643,10 @@ INI;
             phpWindowsIni:           trim($phpWindowsIni) . PHP_EOL,
         );
     }
+
+    // =========================================================================
+    // 3. Persistenz (.env, Konfigurationsdateien), DB-Initialisierung & Setup-Report
+    // =========================================================================
 
     /**
      * Schreibt die generierten Konfigurationsdateien in das Zielverzeichnis (Standard: storage/install/).

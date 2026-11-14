@@ -12,6 +12,13 @@ use App\Enums\ImportMode;
 use App\Repositories\AuditLogRepository;
 use PDO;
 
+/**
+ * Domänen-Handler für den strukturierten Import und Export von Configuration Items (CMDB, F-019).
+ *
+ * Unterstützt die Dubletten-Erkennung über `asset_tag`, `ci_number`, `name` oder `serial_number`
+ * (JSON-Pfad `$.serial_number`), löst Benutzerreferenzen über `owner_email` auf und protokolliert
+ * jede eingefügte oder aktualisierte Zeile im Audit-Trail.
+ */
 final class CmdbImportExportHandler implements DomainImportExportHandlerInterface
 {
     public function __construct(

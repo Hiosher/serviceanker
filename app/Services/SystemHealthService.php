@@ -22,6 +22,10 @@ final class SystemHealthService
         $this->basePath = $basePath ?? dirname(__DIR__, 2);
     }
 
+    // =========================================================================
+    // 1. GESAMTSTATUS, PHP-RUNTIME & EXTENSION-PRÜFUNG
+    // =========================================================================
+
     /**
      * @return array<string, mixed>
      */
@@ -283,6 +287,10 @@ final class SystemHealthService
             'hit_rate'       => isset($stats['opcache_hit_rate']) ? round($stats['opcache_hit_rate'], 1) : null,
         ];
     }
+
+    // =========================================================================
+    // 2. DATENBANK-LIFECYCLE, DATEISYSTEM-RECHTE & HINTERGRUND-WORKER
+    // =========================================================================
 
     /**
      * @return array{

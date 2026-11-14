@@ -16,6 +16,14 @@ use App\Repositories\UserRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für den passwortlosen Kennwort-Reset per Einmal-Token (Self-Service & Admin-Trigger).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Speichert Reset-Tokens niemals im Klartext, sondern ausschließlich als SHA-256-Hash mit 24h-Ablauffrist
+ *   und invalidiert vor dem Ausstellen eines neuen Tokens alle offenen Alt-Tokens desselben Benutzers.
+ * - Verhindert User-Enumeration im Self-Service und protokolliert jeden Reset-Vorgang im Audit-Trail (Architekturregel 7).
+ */
 class PasswordResetService
 {
     private const TOKEN_VALIDITY_HOURS = 24;

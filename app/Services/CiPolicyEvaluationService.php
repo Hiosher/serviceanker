@@ -12,6 +12,17 @@ use App\Repositories\CiPolicyRepository;
 use App\Repositories\CmdbRepository;
 use PDO;
 
+/**
+ * Domänen-Service für automatisierte CMDB-Governance- und Datenqualitäts-Audits (Policy Engine, F-044).
+ *
+ * Prüft den gesamten CMDB-Bestand gegen aktive Compliance-Regeln (`CiPolicyRuleType`):
+ * - `MISSING_OWNER`: Weder Person noch organisatorische Stelle (Business/Technical Owner) hinterlegt.
+ * - `MISSING_RELATIONSHIP`: Isoliertes CI ohne Abhängigkeitskanten im Topologiegraphen.
+ * - `UNLINKED_CONTRACT`: Produktives Asset (`operational`) ohne aktiven Wartungs-/Supportvertrag.
+ * - `LIFECYCLE_STALE`: Überschreitung des maximalen Alters seit letzter Pflege oder Discovery-Synchronisation.
+ *
+ * Erfasst neue Verstöße und schließt behobene Verstöße automatisch im selben Audit-Lauf.
+ */
 class CiPolicyEvaluationService
 {
     public function __construct(

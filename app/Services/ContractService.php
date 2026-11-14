@@ -22,6 +22,17 @@ use DateTimeZone;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für das IT-Vertrags- und Lizenzlaufzeit-Management (F-031).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Verwaltet Wartungs-, Lizenz-, Leasing- und Cloud-Verträge (`Contract`) sowie deren
+ *   Verknüpfungen zu CMDB-Assets (`contract_asset_links`).
+ * - Prüft im Rahmen des täglichen Cronjobs (`checkApproachingDeadlines`) aktive Verträge auf
+ *   Kündigungsstichtage in exakt 90, 60 und 30 Tagen.
+ * - Verhindert doppelte Fristenwarnungen am selben Tag durch deterministische `Message-ID`-Header
+ *   (`<contract-alert-{id}-{days}days-{Ymd}@serviceanker.local>`) in Verbindung mit `INSERT IGNORE` auf `mail_queue`.
+ */
 class ContractService
 {
     private PDO $pdo;
@@ -53,6 +64,10 @@ class ContractService
         $this->clock              = $clock ?? new SystemClock();
         $this->utc                = new DateTimeZone('UTC');
     }
+
+    // =========================================================================
+    // 1. VERTRAGS-LEBENSZYKLUS & ASSET-VERKNÜPFUNGEN
+    // =========================================================================
 
     public function createContract(CreateContractDto $dto, ?int $actorUserId = null, ?string $ip = null, ?string $ua = null): Contract
     {
@@ -287,6 +302,10 @@ class ContractService
     {
         return $this->contractRepository->nextContractNumber($this->clock->now());
     }
+
+    // =========================================================================
+    // 2. KÜNDIGUNGSFRIST-ÜBERWACHUNG & VALIDIERUNG
+    // =========================================================================
 
     /**
      * Prüft alle Verträge auf herannahende Kündigungsfristen (90, 60, 30 Tage).

@@ -30,6 +30,14 @@ use DateTimeZone;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für das Versenden ausgehender E-Mails direkt aus einem Ticket heraus (F-005 / F-013 / F-035).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Ermittelt mandantenbezogen die autorisierte Absenderadresse und Signatur des zuständigen Service-Centers.
+ * - Verknüpft jede ausgehende E-Mail atomar mit einem Ticket-Kommentar, reiht den Versandauftrag in die
+ *   asynchrone `mail_queue` ein und führt optional einen validierten Statuswechsel (z. B. `PENDING_CUSTOMER`) durch.
+ */
 final readonly class TicketEmailService
 {
     private DateTimeZone $utc;

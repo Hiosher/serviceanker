@@ -6,6 +6,12 @@ namespace App\Services\ImportExport;
 use App\Enums\ImportExportDomain;
 use App\Enums\ImportMode;
 
+/**
+ * Strategie-Schnittstelle für domänenspezifische Import- und Export-Handler (F-019).
+ *
+ * Kapselt Feldschemata, Identifikator-Abgleich, Einzelzeilen-Validierung sowie
+ * die Schreib- und Leseoperationen einer Fachdomäne (z. B. CMDB oder IRM).
+ */
 interface DomainImportExportHandlerInterface
 {
     public function getDomain(): ImportExportDomain;

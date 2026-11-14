@@ -24,6 +24,14 @@ use App\Services\ImportExport\CsvParser;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für Zielsystem-Import-Vorlagen, Stichtags-Snapshots und den 4-Zustände-Soll-Ist-Abgleich (F-041).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Korreliert importierte CSV-Ist-Bestände eines Zielsystems gegen das aktive Soll-Rechteprofil
+ *   aus Stellen- und Direktzuweisungen (`CONFORM`, `UNAUTHORIZED`, `ORPHAN`, `MISSING`).
+ * - Atomare Persistenz von Snapshots und Bereinigungsaktionen inkl. Append-Only Audit-Trail (Architekturregel 5 & 7).
+ */
 class IrmTargetSystemService
 {
     public function __construct(
@@ -38,6 +46,10 @@ class IrmTargetSystemService
     ) {
         $this->csvParser = $csvParser ?? new CsvParser();
     }
+
+    // =========================================================================
+    // 1. IMPORT-VORLAGEN & STICHTAGS-SNAPSHOTS
+    // =========================================================================
 
     /**
      * @return list<IrmTargetImportTemplate>
@@ -368,6 +380,10 @@ class IrmTargetSystemService
 
         return $snapshot;
     }
+
+    // =========================================================================
+    // 2. SOLL-IST-ABGLEICH (4-ZUSTÄNDE-RECONCILIATION)
+    // =========================================================================
 
     /**
      * Ermittelt alle Soll-Berechtigungen für ein CI:

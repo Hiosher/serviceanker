@@ -12,6 +12,14 @@ use App\Models\KbArticle;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die Wissensdatenbank (Knowledge Base) und Ticket-Deflection (F-009).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Verwaltet Fachartikel inkl. kollisionsfreier Slug-Generierung und liefert Keyword-basierte
+ *   Lösungsvorschläge zur Selbsthilfe vor der Ticket-Erstellung.
+ * - Alle Schreiboperationen erfolgen atomar mit Audit-Trail-Historisierung (Architekturregel 5 & 7).
+ */
 final readonly class KnowledgeBaseService
 {
     public function __construct(

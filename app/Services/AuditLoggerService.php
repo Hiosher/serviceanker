@@ -9,6 +9,13 @@ use App\DTOs\RecordAuditLogDto;
 use App\Models\AuditLog;
 use App\Repositories\AuditLogRepository;
 
+/**
+ * Zentrale Fassade für das revisionssichere Append-Only Audit-Log (Architekturregel 5).
+ *
+ * Versieht jeden neuen Revisions-Eintrag deterministisch mit dem aktuellen UTC-Zeitstempel
+ * aus dem `ClockInterface` und delegiert an das `AuditLogRepository` (welches architektonisch
+ * weder UPDATE- noch DELETE-Operationen zulässt).
+ */
 final readonly class AuditLoggerService
 {
     public function __construct(

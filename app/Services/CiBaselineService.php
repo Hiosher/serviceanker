@@ -13,6 +13,17 @@ use App\Repositories\CiBaselineRepository;
 use App\Repositories\CmdbRepository;
 use PDO;
 
+/**
+ * Domänen-Service für ITIL Configuration Baselines und Snapshot-Vergleiche (F-044).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Erstellt unveränderliche JSON-Snapshots ausgewählter Configuration Items inkl. ihrer
+ *   Beziehungen und Zusatzattribute im Entwurfsstatus (`CiBaselineStatus::DRAFT`).
+ * - Setzt bei Freigabe (`approveBaseline`) eine eventuell bereits aktive Baseline desselben
+ *   Service-CIs atomar auf `SUPERSEDED` (Single-Active-Baseline-Invariante pro Service).
+ * - Führt Feld-für-Feld-Vergleiche zwischen einer Baseline und dem Live-CMDB-Zustand
+ *   oder einer zweiten Referenz-Baseline durch.
+ */
 class CiBaselineService
 {
     public function __construct(

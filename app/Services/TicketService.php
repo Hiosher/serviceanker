@@ -79,6 +79,10 @@ final readonly class TicketService
         private ?ApprovalWorkflowService $approvalWorkflowService = null,
     ) {}
 
+    // =========================================================================
+    // 1. KATALOG-, SICHTBARKEITS- & TICKET-ABFRAGEN
+    // =========================================================================
+
     /**
      * @return list<ServiceCatalogItem>
      */
@@ -247,6 +251,10 @@ final readonly class TicketService
             'subtasks'            => $subtasks,
         ];
     }
+
+    // =========================================================================
+    // 2. TICKET-ERSTELLUNG (INCIDENT & SERVICE REQUEST FULFILLMENT)
+    // =========================================================================
 
     /**
      * Erstellt ein neues Incident-Ticket (Störungsmeldung) atomar inkl. Prioritäts-Matrix,
@@ -530,6 +538,10 @@ final readonly class TicketService
 
         return $this->requireTicketById($ticketId);
     }
+
+    // =========================================================================
+    // 3. STATUSÜBERGÄNGE, PRIORITÄTS-/SLA-OVERRIDE, SUBTASKS & ZUWEISUNG
+    // =========================================================================
 
     /**
      * Führt einen Statuswechsel über die TicketStateMachine unter Prüfung von Pflichtfeldern
@@ -955,6 +967,10 @@ final readonly class TicketService
 
         return $fresh;
     }
+
+    // =========================================================================
+    // 4. KOMMENTARE, DATEIANHÄNGE, COLLISION-HEARTBEAT & ROUTING
+    // =========================================================================
 
     /**
      * Fügt eine öffentliche Kunden-Nachricht oder eine interne Agenten-Notiz (optional mit Dateianhang) hinzu.

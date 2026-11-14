@@ -49,6 +49,19 @@ use App\Repositories\UserRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Zentraler Orchestrierungs-Service für das Modul Anwendungsbeschaffung & App-Governance (F-046 bis F-057).
+ *
+ * Kapselt den gesamten Lebenszyklus eines Beschaffungs- und Onboarding-Verfahrens:
+ * - Entwurfs-Assistent (Draft), verbindliche Einreichung und unveränderlicher Blueprint-Snapshot
+ * - Mehrstufige DAG-Prüf-Gates (Phase 0 Triage/Rollenübernahme, Architektur, ISB, DSB, Betriebsrat, QS, Einkauf)
+ * - Quorum-Abstimmungen mit Vier-Augen-Prinzip (Selbstfreigabe-Sperre für Antragsteller)
+ * - Strukturierte Rückfragen mit automatischer Netto-SLA-Pausierung (Stop-Watch-Prinzip)
+ * - Strenge LIFO-Phasen-Wiedereröffnung (F-055: nur die zuletzt geschlossene Phase darf geöffnet werden)
+ * - 1-Klick Go-Live-Transition (CMDB-CI, SAM-Vertrag, SAM-Lizenzpool, Rollout-Change CHG# & PDF-Archivierung)
+ *
+ * Alle zustandsändernden Operationen laufen atomar mit Audit-Log-Eintrag (Architekturregel 5).
+ */
 class AppProcurementService
 {
     private PDO $pdo;
@@ -138,9 +151,10 @@ class AppProcurementService
         return $this->slaService;
     }
 
-    /**
-     * @return list<AppProcurementRequest>
-     */
+    // =========================================================================
+    // 1. Abfragen, Entwurfs-Verwaltung (Draft) & Erst-Einreichung
+    // =========================================================================
+
     /**
      * @param array{user_id: int, role_slug: string, service_center_ids?: list<int>}|null $pendingForUser
      * @return list<AppProcurementRequest>
@@ -784,6 +798,10 @@ class AppProcurementService
         }
     }
 
+    // =========================================================================
+    // 2. Prüf-Gate-Entscheidungen & Quorum-Abstimmung (Vier-Augen-Prinzip)
+    // =========================================================================
+
     /**
      * Speichert das Prüfergebnis und die Entscheidung eines Fach-Gates (z. B. ISB, Datenschutz, Architektur, Einkauf),
      * schaltet abhängige Folge-Gates im DAG frei und aktualisiert den Gesamtstatus.
@@ -1139,6 +1157,10 @@ class AppProcurementService
             throw $e;
         }
     }
+
+    // =========================================================================
+    // 3. Rückfragen (Clarifications), LIFO-Wiedereröffnung, Delegation & Ad-hoc-Gates
+    // =========================================================================
 
     /**
      * Stellt eine strukturierte Rückfrage an den Antragsteller und pausiert die Netto-SLA.
@@ -1851,6 +1873,10 @@ class AppProcurementService
         }
     }
 
+    // =========================================================================
+    // 4. Herstellerunterlagen-Upload & 1-Klick Go-Live-Transition (CMDB / SAM / Change)
+    // =========================================================================
+
     /**
      * Speichert eine hochgeladene Herstellerunterlage (z. B. Produktblatt, Angebot, TOMs, AVV, Zertifikat),
      * berechnet den SHA-256-Hash und extrahiert lokal den Text für die KI- und Gate-Prüfung.
@@ -2238,6 +2264,10 @@ class AppProcurementService
             throw $e;
         }
     }
+
+    // =========================================================================
+    // 5. Bedingungs-Evaluation, DAG-Reconciliation & Nachfolge-Verfahren
+    // =========================================================================
 
     /**
      * Evaluiert eine bedingte Gate-Regel oder eine kombinierte UND/ODER-Regelgruppe

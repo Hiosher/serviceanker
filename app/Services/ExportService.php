@@ -13,6 +13,14 @@ use App\Repositories\ImportExportTemplateRepository;
 use App\Services\ImportExport\ImportExportRegistry;
 use InvalidArgumentException;
 
+/**
+ * Domänen-Service für den vorlagenbasierten Datenexport aus CMDB und IRM (F-019).
+ *
+ * Transformiert die vom zuständigen `DomainImportExportHandlerInterface` gelieferten Rohdaten
+ * gemäß den Feldzuordnungen der Vorlage wahlweise in formatiertes JSON oder eine
+ * Excel-kompatible Semikolon-CSV (inkl. UTF-8 BOM `\xEF\xBB\xBF`) und protokolliert
+ * jeden Exportvorgang im Audit-Trail.
+ */
 final class ExportService
 {
     public function __construct(

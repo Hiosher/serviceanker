@@ -21,6 +21,15 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Domänen-Service für die Benutzerverwaltung, Rollenzuweisung, Kontodeaktivierung und Kennwortänderung.
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Schützt das letzte aktive Administrator-Konto vor Deaktivierung oder Herabstufung der Admin-Rolle
+ *   (Selbst-Aussperrungsschutz).
+ * - Leitet Rollenwechsel auf eine dem 4-Augen-Prinzip unterliegende Zielrolle automatisch in einen
+ *   `PermissionGrantRequest` (`ROLE_ASSIGNMENT`) um, statt die Rolle sofort aktiv zu schalten.
+ */
 final class UserService
 {
     private readonly PermissionRepository $permissionRepository;

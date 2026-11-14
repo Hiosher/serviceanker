@@ -19,6 +19,15 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Authentifizierungs-Service für OpenID Connect (OIDC) / OAuth 2.0 Single Sign-On mit PKCE (F-015).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Erzwingt den Authorization Code Flow mit PKCE (`S256` nach RFC 7636) und zeitkonstanter `state`-Prüfung
+ *   (`hash_equals`) zur Abwehr von CSRF- und Authorization-Code-Interception-Angriffen.
+ * - Unterstützt Just-in-Time-Provisionierung (JIT) und automatische Kontoverknüpfung per `sub`/`oid`-Claim
+ *   oder E-Mail-Adresse innerhalb einer atomaren Transaktion samt Audit-Logging (Architekturregel 5 & 7).
+ */
 final class OidcAuthService
 {
     /** @var Closure|null */
@@ -35,6 +44,10 @@ final class OidcAuthService
     ) {
         $this->httpTransport = $httpTransport;
     }
+
+    // =========================================================================
+    // 1. OIDC-DISCOVERY, PKCE-GENERIERUNG & AUTHORIZATION-REDIRECT
+    // =========================================================================
 
     /**
      * Setzt einen benutzerdefinierten HTTP-Transport (für Unit- und Integrationstests).
@@ -165,6 +178,10 @@ final class OidcAuthService
         $separator = str_contains($disc->authorizationEndpoint, '?') ? '&' : '?';
         return $disc->authorizationEndpoint . $separator . http_build_query($params);
     }
+
+    // =========================================================================
+    // 2. CALLBACK-VERARBEITUNG, JIT-PROVISIONIERUNG & HTTP-TRANSPORT
+    // =========================================================================
 
     /**
      * Verarbeitet den OAuth2/OIDC-Callback:

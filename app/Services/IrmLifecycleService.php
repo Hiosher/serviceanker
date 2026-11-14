@@ -11,6 +11,14 @@ use App\Repositories\IrmRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Täglicher Lifecycle-Worker für befristete IRM-Direktzuweisungen (F-037 / F-041).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Prüft abgelaufene `valid_until`-Fristen aktiver Einzelberechtigungen, setzt diese
+ *   atomar auf `PENDING_REVOCATION` und stellt einen `REVOKE`-Job in die Provisioning-Queue ein.
+ * - Revisionssichere Historisierung jedes Fristablaufs im Append-Only `audit_logs` (Architekturregel 5 & 7).
+ */
 final readonly class IrmLifecycleService
 {
     public function __construct(

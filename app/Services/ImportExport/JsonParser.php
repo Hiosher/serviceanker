@@ -5,6 +5,12 @@ namespace App\Services\ImportExport;
 
 use RuntimeException;
 
+/**
+ * JSON-Datei-Parser für das universelle Datentransfer-Center (F-019).
+ *
+ * Unterstützt sowohl direkte JSON-Objektlisten (`[ {...}, {...} ]`) als auch
+ * gekapselte Strukturen (`{ "data": [ {...} ] }`) und bereinigt ein eventuelles UTF-8 BOM.
+ */
 final class JsonParser
 {
     /**

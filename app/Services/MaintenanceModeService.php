@@ -36,6 +36,10 @@ final class MaintenanceModeService
         $this->processScanner = $processScanner;
     }
 
+    // =========================================================================
+    // 1. WARTUNGS-FLAG-STEUERUNG (ENABLE / DISABLE / DETAILS)
+    // =========================================================================
+
     public function getFlagFilePath(): string
     {
         return $this->flagFile;
@@ -165,6 +169,10 @@ final class MaintenanceModeService
             userAgent:   $userAgent
         );
     }
+
+    // =========================================================================
+    // 2. SYSTEM-RUHE- & DRAIN-PRÜFUNG (WORKER, QUEUES, PROZESSE, DB & LOCKS)
+    // =========================================================================
 
     /**
      * Prüft sämtliche Hintergrund-Worker, Queues, CLI-Prozesse, DB-Transaktionen

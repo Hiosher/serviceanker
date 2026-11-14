@@ -62,6 +62,10 @@ class AppProcurementAiAssistantService
         $this->llmClient               = $llmClient ?? new OllamaClient();
     }
 
+    // =========================================================================
+    // 1. VERFÜGBARKEITSPRÜFUNG & KI-DOKUMENTENANALYSE
+    // =========================================================================
+
     /**
      * Prüft, ob die KI-Dokumentenanalyse grundsätzlich aktiviert und für das Service-Center erlaubt ist.
      */
@@ -184,6 +188,10 @@ class AppProcurementAiAssistantService
             $apiUrl   = $taskConfig->apiUrl ?: $globalLlm->apiUrl;
             $provider = $taskConfig->provider;
 
+            // Leitplanke 2 & 4 (docs/ai_guidelines.md):
+            // 1. Bei externen Providern (Nicht-Ollama) werden personenbezogene Daten (E-Mail, IP) vorab maskiert.
+            // 2. Untrusted Input aus Herstellerdokumenten wird strikt in XML-Delimitern (<vendor_document>) isoliert,
+            //    um indirekte Prompt-Injections über präparierte PDF-/Textdokumente zu verhindern.
             $isolatedDocsXml = '';
             foreach ($docBlocks as $blk) {
                 $safeText = $provider !== LlmProvider::OLLAMA
@@ -237,6 +245,10 @@ class AppProcurementAiAssistantService
             usedAttachmentIds: array_values(array_unique($usedIds))
         );
     }
+
+    // =========================================================================
+    // 2. SCHEMA-VALIDIERUNG, LOKALE FALLBACK-HEURISTIK & PII-SCHUTZ
+    // =========================================================================
 
     /**
      * Validiert die strukturierte LLM-Antwort strikt gegen das erwartete Feldschema (Leitplanke 4).

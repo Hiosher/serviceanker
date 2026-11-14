@@ -22,6 +22,14 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Domänen-Service für die Verwaltung von E-Mail-Postfächern (IMAP/SMTP & Microsoft Graph) (F-005 / F-035).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Verschlüsselt Passwörter, OAuth2-Client-Secrets und gecachte Access-Tokens vor der Datenbankpersistenz
+ *   symmetrisch via `App\Core\Crypto` (AES-256-GCM) und entfernt Secrets vollständig aus Audit-Log-Payloads.
+ * - Stellt sicher, dass systemweit maximal ein Postfach als `is_default_outbound` markiert ist.
+ */
 final class MailAccountService
 {
     private DateTimeZone $utc;
@@ -36,6 +44,10 @@ final class MailAccountService
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
+
+    // =========================================================================
+    // 1. POSTFACH-VERWALTUNG (CRUD & STATUS)
+    // =========================================================================
 
     public function getAccountById(int $id): ?MailAccount
     {
@@ -210,6 +222,10 @@ final class MailAccountService
             throw $e;
         }
     }
+
+    // =========================================================================
+    // 2. LIVE-DIAGNOSE, OAUTH2-TOKEN-CACHE & TESTVERSAND
+    // =========================================================================
 
     /**
      * Führt einen Live-Diagnosetest für ein Microsoft-Graph-Konto durch.

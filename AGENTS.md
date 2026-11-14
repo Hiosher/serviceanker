@@ -60,6 +60,11 @@ Schlägt die Verifikation fehl, darf die Aufgabe nicht als abgeschlossen gemelde
 - **KI- & LLM-Entwicklung:** Neue KI-Features müssen ausnahmslos die 6 Leitplanken aus [`docs/ai_guidelines.md`](docs/ai_guidelines.md) einhalten (Human-in-the-Loop, Assistenz-Doktrin/Drafts, Prompt-Delimiter-Isolation, On-Premise/Ollama-First, Resilienz & Timeouts, Revisionssicherheit).
 - **Architektur-Entscheidungen (ADR):** Bei architektonischen Grundsatzfragen sind die bestehenden Architecture Decision Records in [`docs/architecture_decisions.md`](docs/architecture_decisions.md) verbindlich.
 - **Produktions-Härtung:** Sicherheitsrelevante Konfigurationen und Betriebsaspekte orientieren sich an [`docs/hardening.md`](docs/hardening.md).
+- **Kommentar-Konvention („Why-Only & Architecture-Referenced“):**
+  - **Kein „What“-Rauschen:** Selbsterklärender Code (Getter, einfache Delegationen, durch DTOs/Enums bereits vollständig typisierte Signaturen) wird nicht redundant kommentiert.
+  - **Klassen-Docblock für Services:** Jede Service-Klasse (`app/Services/`) besitzt einen kompakten Klassen-Docblock mit fachlicher Verantwortung, Architektur-/Feature-Referenzen (`F-0XX`, `Architekturregel X`, `ai_guidelines.md`) und zentralen Invarianten.
+  - **Sektions-Trenner in großen Klassen:** Klassen ab ca. 400–500 Zeilen nutzen visuelle Trenner (`// =========================================================================`) zur Gliederung logischer Domänen-Blöcke.
+  - **Gezielte „Why“-Kommentare:** Inline- und Methoden-Kommentare erklären ausschließlich nicht-offensichtliche Gründe: Transaktions-/Reihenfolge-Invarianten (z. B. Events erst nach `commit()`), Security- & Mandantengrenzen (Lockout-Schutz, Vertraulichkeitssperren, PII-/Delimiter-Isolation, SSRF) sowie komplexe Algorithmen & Edge-Cases (Netto-SLA, DAG-Workflows, Optimistic Locking).
 
 ---
 

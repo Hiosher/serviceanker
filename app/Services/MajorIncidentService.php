@@ -38,6 +38,15 @@ use DateTimeZone;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für das Major Incident Management (MIM), den Live-War-Room und Stakeholder-Broadcasts (F-028).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Steuert die Ausrufung von Großstörungen, das Swarm-Team (inkl. Schutz vor Entfernung des Incident Commanders),
+ *   die chronologische War-Room-Timeline und das Post-Incident Review (PIR).
+ * - Externe Synchronisationen (Status-Page-Broadcasts, Webhooks) erfolgen resilient außerhalb der DB-Transaktion,
+ *   damit Drittsystem-Störungen niemals die operative Krisenbewältigung blockieren.
+ */
 class MajorIncidentService
 {
     private PDO $pdo;
@@ -78,6 +87,10 @@ class MajorIncidentService
         $this->clock                   = $clock ?? new SystemClock();
         $this->utc                     = new DateTimeZone('UTC');
     }
+
+    // =========================================================================
+    // 1. ABFRAGEN, KENNZAHLEN (MTTR) & SWARM-MITGLIEDSCHAFT
+    // =========================================================================
 
     public function getMajorIncident(int $id): ?MajorIncident
     {
@@ -148,6 +161,10 @@ class MajorIncidentService
     {
         return $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
     }
+
+    // =========================================================================
+    // 2. DEKLARATION, WAR-ROOM-TIMELINE & STAKEHOLDER-BROADCASTS
+    // =========================================================================
 
     public function declareMajorIncident(
         DeclareMajorIncidentDto $dto,
@@ -536,6 +553,10 @@ class MajorIncidentService
         return $this->timelineRepository->findEntryById($entryId)
             ?? throw new NotFoundException("Timeline-Eintrag #{$entryId} nicht gefunden.");
     }
+
+    // =========================================================================
+    // 3. STATUSWECHSEL, SWARM-TEAM-STEUERUNG & ABSCHLUSS (PIR)
+    // =========================================================================
 
     public function updateStatus(
         UpdateMajorIncidentStatusDto $dto,

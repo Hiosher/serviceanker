@@ -22,6 +22,14 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Domänen-Service für ausgehende Webhooks, ChatOps-Karten (Teams/Slack/Discord) und die asynchrone Dispatch-Queue (F-011).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Signiert ausgehende JSON-Payloads optional mittels `X-ServiceAnker-Signature: sha256=<HMAC>` zur Authentizitätsprüfung.
+ * - Validiert Ziel-URLs gegen SSRF-Risiken (Blockade von Loopback-, Link-Local- und Cloud-Metadata-IPs wie `169.254.169.254`
+ *   im Produktivbetrieb) und verarbeitet Zustellfehler über exponentielles Backoff in `webhook_queue`.
+ */
 final readonly class WebhookQueueService
 {
     private DateTimeZone $utc;

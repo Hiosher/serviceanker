@@ -11,6 +11,9 @@ use App\Repositories\ImportExportTemplateRepository;
 use App\Services\ImportExport\ImportExportRegistry;
 use InvalidArgumentException;
 
+/**
+ * Domänen-Service zur Verwaltung wiederverwendbarer Feldzuordnungs-Vorlagen für den Datenimport und -export (F-019).
+ */
 final class ImportExportTemplateService
 {
     public function __construct(

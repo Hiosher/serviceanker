@@ -27,6 +27,15 @@ use DateTimeZone;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für das Inbound Monitoring & Event Management (Alert-Ingest & Auto-Resolve) (F-011).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Authentifiziert eingehende Monitoring-Webhooks (Zabbix, Checkmk, Prometheus, Icinga) über SHA-256-gehashte
+ *   Bearer-Tokens mit optionalem Service-Center-Scoping.
+ * - Dedupliziert Alerts anhand von `(external_alert_id, source_name)` (Flapping-Schutz): Wiederholte `PROBLEM`-Events
+ *   ergänzen das bestehende Ticket, während `RESOLVED`-Events das zugehörige Incident-Ticket automatisch lösen.
+ */
 final readonly class MonitoringIngestService
 {
     private DateTimeZone $utc;

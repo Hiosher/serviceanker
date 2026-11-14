@@ -9,6 +9,15 @@ use App\Enums\LlmProvider;
 use App\Models\LlmConfiguration;
 use Throwable;
 
+/**
+ * HTTP-Client für lokale Ollama-Instanzen und OpenAI-kompatible LLM-Endpunkte (F-017 / F-025 / F-046).
+ *
+ * KI- & Sicherheits-Leitplanken (`docs/ai_guidelines.md`):
+ * - Leitplanke 3 (On-Premise / Ollama-First): Primäre Anbindung an lokale/selbstgehostete LLM-Instanzen.
+ * - Leitplanke 4 (Prompt-Injection-Schutz): Kapselt freie Benutzersucheingaben in `<user_search_query>`-XML-Delimitern.
+ * - Leitplanke 5 (Resilienz & Timeouts): Erzwingt strikte Verbindungs-/Ausführungs-Timeouts und degradiert bei
+ *   Netzwerk-, Timeout- oder JSON-Fehlern unterbrechungsfrei (Graceful Degradation ohne Request-Abbruch).
+ */
 final class OllamaClient
 {
     /** @var (callable(string, string, array<string, string>, ?string, int): array{code: int, body: string, error: ?string})|null */
@@ -21,6 +30,10 @@ final class OllamaClient
     {
         $this->httpTransport = $httpTransport;
     }
+
+    // =========================================================================
+    // 1. VERBINDUNGSTEST, MODELLABFRAGE & GENERISCHE PROMPT-AUSFÜHRUNG
+    // =========================================================================
 
     /**
      * Pingt den LLM-Provider an und prüft Verfügbarkeit und Modell.
@@ -397,6 +410,10 @@ final class OllamaClient
             );
         }
     }
+
+    // =========================================================================
+    // 2. FREITEXT-KLASSIFIKATION, JSON-PARSING & HTTP-TRANSPORT
+    // =========================================================================
 
     /**
      * Führt Freitextanalyse gegen das LLM aus.

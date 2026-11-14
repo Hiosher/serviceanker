@@ -15,6 +15,17 @@ use App\Repositories\CiDriftRepository;
 use App\Repositories\CmdbRepository;
 use PDO;
 
+/**
+ * Domänen-Service zur Erkennung und Auflösung von Konfigurations-Drifts (Configuration Drift Detection, F-044).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Prüft bei Discovery-Synchronisationen oder manuellen Änderungen gegen alle aktiven Baselines (`CiBaselineStatus::ACTIVE`),
+ *   die das betroffene Configuration Item enthalten.
+ * - Klassifiziert Abweichungen ohne verknüpften Change Request als `UNAUTHORIZED_CHANGE` und mit Change-Kontext
+ *   als `BASELINE_DIVERGENCE`; verhindert Dubletten bei bereits offenen Drifts auf demselben Feld.
+ * - Unterstützt die revisionssichere Auflösung durch Zurücksetzen des Live-CI-Werts (`REVERTED`) oder
+ *   Fortschreibung des Baseline-Snapshots (`ACCEPTED_AS_BASELINE`).
+ */
 class CiDriftDetectionService
 {
     public function __construct(

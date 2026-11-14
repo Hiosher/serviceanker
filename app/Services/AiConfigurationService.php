@@ -20,6 +20,17 @@ use App\Services\Llm\OllamaClient;
 use PDO;
 use Throwable;
 
+/**
+ * Zentraler Konfigurations- und Orchestrierungs-Service für globale LLM-Provider
+ * und aufgabenspezifische KI-Profile (AiTask, F-025 / F-046).
+ *
+ * Setzt die KI-Leitplanken aus docs/ai_guidelines.md technisch durch:
+ * - Leitplanke 3 (Resilienz & Graceful Degradation): Strikte Timeout-Begrenzung (1–30s) und
+ *   sofortiger Null-Rückfall bei deaktiviertem SystemModule::AI_ASSISTANT.
+ * - Leitplanke 5 (Revisionssicherheit): Alle Konfigurations- und System-Prompt-Änderungen
+ *   werden atomar im Audit-Log protokolliert (ohne API-Keys im Klartext zu exponieren).
+ * - Leitplanke 6 (Granulare Governance): Jeder AiTask ist einzeln schalt- und konfigurierbar.
+ */
 final readonly class AiConfigurationService
 {
     public function __construct(

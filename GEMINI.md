@@ -14,6 +14,7 @@ Dieses Projekt folgt strikten Architektur-, Sicherheits- und Dokumentationsregel
 - **Transaktionshoheit im Service-Layer:** Transaktionen und Audit-Log-Einträge (`AuditLogRepository`) werden atomar im Service verwaltet.
 - **Append-Only Revisionssicherheit:** Keine Updates oder Deletes auf `audit_logs`.
 - **Output-Escaping:** Immer `e($val)` in Views für XSS-Schutz.
+- **Kommentar-Konvention („Why-Only & Architecture-Referenced“):** Kein redundantes Kommentieren offensichtlicher Signaturen. Jede Service-Klasse (`app/Services/`) trägt einen Klassen-Docblock (Verantwortung, Feature-/ADR-Referenz, Invarianten), große Klassen (> 400 Zeilen) nutzen Sektions-Trenner (`// ===...===`), und Inline-Kommentare dokumentieren gezielt das fachliche, sicherheitsrelevante oder algorithmische **„Warum“**.
 
 ## 3. Verbindliche GUI- & Frontend-Richtlinien (`docs/gui_guidelines.md`)
 - **Strikte Trennung:** Null `<script>`-Tags, Null `<style>`-Tags und Null Inline-Event-Handler (`onclick=`, `onchange=`, `onsubmit=`, `oninput=` etc.) in PHP-Views; Interaktionen über ES6-Module (`public/assets/js/modules/`) oder deklarative `data-*`-Attribute (`forms.js`, `modal.js`) lösen.

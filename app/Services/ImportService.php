@@ -27,6 +27,16 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Zweistufige Import-Engine mit Staging-Preview, Revisions-Archivierung und konfigurierbarer Transaktionslogik (F-019).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Stufe 1 (`preview`): Speichert die hochgeladene Datei unter einem kryptografischen Staging-Token zwischen,
+ *   wendet Feld-Mappings an und validiert alle Zeilen trocken ohne Datenbankänderung.
+ * - Stufe 2 (`execute`): Archiviert die Quelldatei samt SHA-256-Prüfsumme revisionssicher und führt den Import
+ *   entweder strikt atomar (`ImportTransactionMode::ROLLBACK_ON_ERROR`) oder fehlertolerant zeilenweise
+ *   (`ImportTransactionMode::SKIP_ERRORS`, inkl. Generierung einer herunterladbaren Fehler-CSV) aus.
+ */
 final class ImportService
 {
     private string $storageBasePath;
@@ -45,6 +55,10 @@ final class ImportService
         $this->storageBasePath = $storageBasePath ?? dirname(__DIR__, 2) . '/storage/imports';
         $this->ensureDirectories();
     }
+
+    // =========================================================================
+    // 1. VERZEICHNISINITIALISIERUNG & STAGING-VORSCHAU (DRY-RUN)
+    // =========================================================================
 
     private function ensureDirectories(): void
     {
@@ -181,6 +195,10 @@ final class ImportService
             transactionMode: $dto->transactionMode
         );
     }
+
+    // =========================================================================
+    // 2. IMPORT-AUSFÜHRUNG (STRIKT ATOMAR VS. BEST-EFFORT)
+    // =========================================================================
 
     public function execute(ImportExecutionRequestDto $dto): ImportExecutionResultDto
     {

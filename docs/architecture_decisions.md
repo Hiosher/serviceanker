@@ -216,7 +216,17 @@ Für alle bestehenden und zukünftigen KI- und Large-Language-Model-(LLM)-Funkti
 * **Kennzeichnung & Revisionssicherheit:** KI-generierte Inhalte müssen in der WebGUI optisch eindeutig deklariert sein (*„KI-Entwurf“*). Werden Vorschläge vom Bearbeiter übernommen, wird dies im Revisions-Log (`audit_logs`) festgehalten.
 * **Granulare Steuerbarkeit & Bereichs-Governance:** Jede KI-Funktion muss global einzeln schaltbar sein. Service-Center (z. B. HR bei sensiblen Personaldaten) können KI-Funktionen für ihren Bereich mandantenspezifisch deaktivieren.
 
+---
 
+## 15. Kommentar-Konvention („Why-Only & Architecture-Referenced Commenting“)
 
+Da ServiceAnker durch `declare(strict_types=1)`, typisierte `readonly class` DTOs, PHP 8.2+ Backed Enums und [`docs/`](TECHNICAL_DOCUMENTATION.md) bereits stark selbstdokumentierend ist, gelten für Code-Kommentare folgende Regeln gegen „Kommentar-Rauschen“ (Comment Rot):
 
+* **Verbot von „What“-Rauschen:** Selbsterklärende Methoden, einfache Getter/Delegationen oder bereits durch PHP-Typen ausgedrückte Parameter (`@param int $id`) werden nicht redundant im Text wiederholt. PHPDoc-Typannotationen (`@param list<...>`, `@return array{...}`) werden dort eingesetzt, wo native PHP-Typen (Generics/Array-Shapes) nicht ausreichen.
+* **Verbindlicher Klassen-Docblock im Service-Layer (`app/Services/`):** Jede Service-Klasse besitzt einen kompakten Klassen-Docblock, der die fachliche Domänenverantwortung, zugehörige Feature-/Architektur-Referenzen (z. B. `F-0XX`, `Architekturregel 5`, `ai_guidelines.md`) sowie zentrale Invarianten (Transaktionshoheit, Append-Only Audit-Log, Mandantentrennung) benennt.
+* **Visuelle Sektions-Trenner in großen Klassen:** Klassen ab ca. 400–500 Zeilen werden durch einheitliche Sektions-Banner (`// =========================================================================`) in fachliche Funktionsblöcke gegliedert, um die Navigation für Entwickler und KI-Agenten zu beschleunigen.
+* **Gezielte „Why-Only“-Kommentare an kritischen Stellen:** Kommentiert wird dort, wo das *Warum* nicht aus der Signatur hervorgeht:
+  1. **Transaktions- & Reihenfolge-Invarianten:** Warum Operationen in einer bestimmten Reihenfolge erfolgen müssen (z. B. Vergabe temporärer Ticketnummern vor dem `INSERT`, Versand von Domain-Events erst *nach* erfolgreichem `commit()`).
+  2. **Security- & Mandantengrenzen:** Warum Zugriffe blockiert oder gefiltert werden (z. B. Self-Lockout-Prevention des letzten Systemadministrators, Vertraulichkeitssperren für Service-Center, PII-Sanitization und XML-Delimiter-Isolation bei LLM-Prompts, SSRF-/Path-Traversal-/CSV-Injection-Schutz).
+  3. **Nicht-triviale Algorithmen & Domänen-Edge-Cases:** Fachliche Berechnungslogik wie Netto-SLA-Kalkulation über Zeitzonen, Feiertage und pausierende Wartungsfenster, DAG-Zykluserkennung in Genehmigungsworkflows oder Optimistic Locking & Agent Collision Detection.
 

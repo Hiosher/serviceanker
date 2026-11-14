@@ -12,6 +12,14 @@ use App\Models\LdapConfig;
 use App\Models\LdapUserRecord;
 use App\Services\Contracts\LdapClientInterface;
 
+/**
+ * Konkrete `ext-ldap`-Implementierung des Verzeichnisdienst-Clients (F-014 / F-037).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Kapselt Verbindungsaufbau, LDAPS-/StartTLS-Aushandlung, Binär-`objectGUID`-Konvertierung,
+ *   `userAccountControl`-Bitmaskenprüfung (`& 2` für deaktivierte AD-Konten) sowie RFC-4515-Filter-Escaping.
+ * - Unterstützt einen injizierbaren Mock-Handler für deterministische Integrationstests ohne Netzwerkzugriff.
+ */
 class LdapClientService implements LdapClientInterface
 {
     /** @var (callable(string, array<mixed>): mixed)|null */
@@ -21,6 +29,10 @@ class LdapClientService implements LdapClientInterface
     {
         self::$mockHandler = $handler;
     }
+
+    // =========================================================================
+    // 1. VERBINDUNGS-, BIND- & BENUTZER-OPERATIONEN
+    // =========================================================================
 
     public function testConnection(TestLdapConnectionDto $dto): array
     {
@@ -307,6 +319,10 @@ class LdapClientService implements LdapClientInterface
 
         return $groups;
     }
+
+    // =========================================================================
+    // 2. GRUPPEN-MODIFIKATION & INTERNE PROTOKOLL-HELFER
+    // =========================================================================
 
     public function addMemberToGroup(LdapConfig $config, string $groupDn, string $userDn): bool
     {

@@ -7,6 +7,12 @@ use App\Enums\CmdbProviderType;
 use App\Models\CmdbExternalConnector;
 use InvalidArgumentException;
 
+/**
+ * Factory zur Instanziierung anbieterspezifischer externer CMDB-Adapter (F-045).
+ *
+ * Erlaubt die optionale Injektion eines benutzerdefinierten `$httpTransport`-Callables,
+ * um JSON-RPC-/REST-Aufrufe in Integrations- und Unit-Tests ohne echte Netzwerkzugriffe zu mocken.
+ */
 class ExternalCmdbAdapterFactory
 {
     /**

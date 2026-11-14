@@ -23,6 +23,14 @@ use App\Repositories\UserRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die Überwachung der E-Mail-Warteschlangen, Ingest-Protokolle und Quarantäne-Nachverarbeitung (F-005 / F-035).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Ermöglicht das Zurücksetzen fehlgeschlagener Ausgangs-Mails sowie das manuelle Nachverarbeiten
+ *   abgelehnter oder verirrter Eingangs-Mails zu neuen Incidents oder bestehenden Ticket-Kommentaren.
+ * - Alle administrativen Queue-Eingriffe werden im Append-Only `audit_logs` protokolliert (Architekturregel 7).
+ */
 final readonly class MailMonitorService
 {
     public function __construct(

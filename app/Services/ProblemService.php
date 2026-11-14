@@ -29,6 +29,14 @@ use DateTimeZone;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für das ITIL Problem Management, die Root-Cause-Analyse (5-Why) und die Known Error Database (KEDB) (F-027).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Steuert den Lebenszyklus von Problem-Tickets, das atomare Broadcasten von Workarounds in verknüpfte Incidents,
+ *   das kaskadierende Lösen verknüpfter Incidents bei Problemlösung sowie die Veröffentlichung in die KEDB.
+ * - Transaktionshoheit (Architekturregel 5) und lückenloser Append-Only Audit-Trail (Architekturregel 7).
+ */
 class ProblemService
 {
     private PDO $pdo;
@@ -69,6 +77,10 @@ class ProblemService
         $this->clock                 = $clock ?? new SystemClock();
         $this->utc                   = new DateTimeZone('UTC');
     }
+
+    // =========================================================================
+    // 1. PROBLEM-ANLAGE, ROOT-CAUSE-ANALYSE (RCA) & LEBENSZYKLUS
+    // =========================================================================
 
     public function createProblem(CreateProblemDto $dto, ?string $ip = null, ?string $ua = null): Problem
     {
@@ -495,6 +507,10 @@ class ProblemService
     ): Problem {
         return $this->changeStatus($problemId, ProblemStatus::CLOSED, $actorUserId, $comment, $ip, $ua);
     }
+
+    // =========================================================================
+    // 2. VERKNÜPFUNGEN (INCIDENTS, CMDB-ASSETS, KEDB & CHANGES) & ABFRAGEN
+    // =========================================================================
 
     public function linkIncident(LinkIncidentDto $dto, ?string $ip = null, ?string $ua = null): void
     {

@@ -6,6 +6,13 @@ namespace App\Services;
 use App\Repositories\CiTopologyRepository;
 use App\Repositories\CmdbRepository;
 
+/**
+ * Domänen-Service für die CMDB-Topologie-Visualisierung und Kaskaden-Auswirkungsanalyse (Blast Radius, F-044).
+ *
+ * Bereitet gerichtete Nachbarschaftsgraphen (Knoten, Kanten, Drift-Indikatoren) bis zu einer
+ * konfigurierbaren Tiefe auf und gruppiert bei der Blast-Radius-Berechnung betroffene abhängige
+ * Komponenten nach Services, Applikationen/Datenbanken und Infrastruktur.
+ */
 class CiTopologyService
 {
     public function __construct(

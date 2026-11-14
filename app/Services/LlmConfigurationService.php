@@ -13,6 +13,13 @@ use App\Services\Llm\OllamaClient;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die Basis-LLM-Verbindungskonfiguration der Smart Search (F-017).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Initialisiert bei leerer Konfigurationstabelle lazy eine sichere Default-Konfiguration (`http://localhost:11434`, deaktiviert).
+ * - Maskiert API-Keys vor der Persistierung im Append-Only Audit-Log (`***MASKED***`, Architekturregel 7).
+ */
 final readonly class LlmConfigurationService
 {
     public function __construct(

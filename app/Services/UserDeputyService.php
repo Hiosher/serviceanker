@@ -14,6 +14,13 @@ use DateTimeImmutable;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für zeitgesteuerte Stellvertreter-Regelungen (Abwesenheits- und Genehmigungsvertretung) (F-018).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Verhindert Selbst-Vertretungen (`principalUserId === deputyUserId`), prüft Datumsintervalle (`valid_from <= valid_until`)
+ *   und protokolliert jede Anlage oder Löschung einer Vertretung im Append-Only Audit-Trail (Architekturregel 5 & 7).
+ */
 final readonly class UserDeputyService
 {
     public function __construct(

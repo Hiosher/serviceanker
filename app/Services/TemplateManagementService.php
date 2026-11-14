@@ -41,6 +41,10 @@ final readonly class TemplateManagementService
         $this->utc = new DateTimeZone('UTC');
     }
 
+    // =========================================================================
+    // 1. VORLAGEN-ABFRAGEN & KATEGORIEN
+    // =========================================================================
+
     /**
      * @return list<ServiceCatalogItem>
      */
@@ -79,6 +83,10 @@ final readonly class TemplateManagementService
     {
         return $this->repository->findById($id);
     }
+
+    // =========================================================================
+    // 2. VORLAGEN-PFLEGE (CREATE, UPDATE, TOGGLE, DELETE) & VALIDIERUNG
+    // =========================================================================
 
     /**
      * Erstellt eine neue Vorlage atomar mit Audit-Log.

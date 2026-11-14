@@ -31,6 +31,10 @@ final readonly class ServiceCenterService
         private ClockInterface $clock,
     ) {}
 
+    // =========================================================================
+    // 1. SERVICE-CENTER-ABFRAGEN & STAMMDATEN-VERWALTUNG (CRUD)
+    // =========================================================================
+
     /**
      * @return list<ServiceCenter>
      */
@@ -223,6 +227,10 @@ final readonly class ServiceCenterService
 
         return $this->getCenterById($dto->id);
     }
+
+    // =========================================================================
+    // 2. BEARBEITER-/GRUPPEN-ZUORDNUNG & AUSSERBETRIEBNAHME (DECOMMISSIONING)
+    // =========================================================================
 
     /**
      * Synchronisiert sowohl direkte Bearbeiter als auch Gruppen (Custom & LDAP) eines Service-Centers.

@@ -11,6 +11,14 @@ use App\Repositories\KnowledgeBaseRepository;
 use App\Repositories\TicketDeflectionLogRepository;
 use DateTimeImmutable;
 
+/**
+ * Domänen-Service für die Erfassung und Auswertung von Ticket-Deflection-Ereignissen im Self-Service-Portal (F-017).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Protokolliert anonymisierte/benutzerbezogene Such- und Selbsthilfe-Interaktionen (`RESOLVED_BY_KB`,
+ *   `SERVICE_SELECTED`, `INCIDENT_CREATED`, `ABANDONED`) und erhöht bei erfolgreicher KB-Selbsthilfe
+ *   den Hilfreich-Zähler des Artikels.
+ */
 final readonly class TicketDeflectionService
 {
     public function __construct(

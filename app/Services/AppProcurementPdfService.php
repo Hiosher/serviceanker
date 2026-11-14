@@ -113,6 +113,10 @@ class AppProcurementPdfService
         }
     }
 
+    // =========================================================================
+    // 1. Dossier-Konfiguration & Systemeinstellungen
+    // =========================================================================
+
     /**
      * Ermittelt die zentralen PDF-Dossier-Vorgaben aus den Systemeinstellungen.
      *
@@ -201,6 +205,10 @@ class AppProcurementPdfService
             ));
         }
     }
+
+    // =========================================================================
+    // 2. Dossier-Aufbau & Kapitel-Orchestrierung (Kapitel 1 bis 9 + Prüfsiegel)
+    // =========================================================================
 
     /**
      * Erzeugt das vollständige, mehrseitige PDF-Dossier als Binärstring (%PDF-1.4 ... %%EOF).
@@ -720,6 +728,10 @@ class AppProcurementPdfService
 
         return $this->compilePdfDocument($docTitle, $request->requestNumber);
     }
+
+    // =========================================================================
+    // 3. Seitenumbruch-Steuerung & Visuelle PDF-Komponenten (Karten, Badges, Tabellen)
+    // =========================================================================
 
     private function startNewPage(?AppProcurementRequest $request = null): void
     {
@@ -1518,6 +1530,10 @@ class AppProcurementPdfService
             $this->cursorY -= 11.5;
         }
     }
+
+    // =========================================================================
+    // 4. Low-Level PDF-1.4-Textkodierung, Glyphen-Breitenberechnung & Wortumbruch
+    // =========================================================================
 
     private function drawTextAt(
         float $x,

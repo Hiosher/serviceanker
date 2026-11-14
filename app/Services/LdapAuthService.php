@@ -17,6 +17,14 @@ use App\Services\Contracts\LdapClientInterface;
 use PDO;
 use Throwable;
 
+/**
+ * Authentifizierungs-Service für die LDAP- und Active-Directory-Anbindung (F-014).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Prüft Verzeichnis-Anmeldungen gegen `LdapClientInterface`, wertet prioritätsgesteuerte
+ *   Gruppen-zu-Rollen-Mappings aus und unterstützt Just-in-Time-Provisionierung (JIT) beim Login.
+ * - Deaktivierte Verzeichniskonten werden abgewiesen und sämtliche Login-/JIT-Vorgänge im Audit-Trail protokolliert.
+ */
 final readonly class LdapAuthService
 {
     public function __construct(

@@ -15,6 +15,15 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Zentraler Authentifizierungs- und Benutzer-Anlage-Service (Architekturregel 5).
+ *
+ * Kapselt:
+ * - Lokale Passwort-Authentifizierung (`Argon2id` / `Bcrypt`) sowie transparentes Fallback auf LDAP/Active Directory
+ * - Brute-Force-Schutz: Automatische Kontosperrung für 15 Minuten nach 5 aufeinanderfolgenden Fehlversuchen
+ * - Rollenbasierte MFA-/TOTP-Erzwingung (`enforceMfaRoles` bzw. benutzerindividuelles TOTP)
+ * - Lückenlose Auditierung sämtlicher Login-Erfolge, Fehlversuche, Kontosperrungen und Logouts
+ */
 final readonly class AuthService
 {
     private const MAX_FAILED_ATTEMPTS = 5;

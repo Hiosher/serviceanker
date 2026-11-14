@@ -27,6 +27,19 @@ use DateTimeZone;
 use PDO;
 use Throwable;
 
+/**
+ * Dedizierte Netto-SLA- und Eskalations-Engine für die Anwendungsbeschaffung (F-051).
+ *
+ * Trennt strikt zwischen:
+ * - Netto-Bearbeitungszeit der Fachprüfer (ISB, DSB, Architektur, Einkauf)
+ * - Antragsteller-Liegezeit (`total_applicant_wait_minutes` bei offenen Rückfragen oder Antragsteller-Gates),
+ *   die die Gate-Frist nach dem Stop-Watch-Prinzip automatisch nach hinten verschiebt
+ * - Aggregierter Fremdüberziehung anderer Gates desselben Antrags (`aggregatedOtherOverdueMinutes`),
+ *   damit nachgelagerte Prüfer nicht für Verzögerungen vorangehender Stellen verantwortlich gemacht werden.
+ *
+ * Unterstützt dreistufige Eskalationen (Stufe 1: 80 % Vorwarnung, Stufe 2: 100 % Fristbruch,
+ * Stufe 3: +2 Arbeitstage Nachlauf) über die asynchrone Mail-Queue (Architekturregel 7).
+ */
 final readonly class AppProcurementSlaService
 {
     private DateTimeZone $utc;
@@ -45,6 +58,10 @@ final readonly class AppProcurementSlaService
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
+
+    // =========================================================================
+    // 1. SLA-Initialisierung (Gesamtantrag & Einzel-Gates)
+    // =========================================================================
 
     /**
      * Berechnet und setzt die initiale Gesamtlaufzeit-Frist (sla_due_at) für einen Beschaffungsantrag.
@@ -163,6 +180,10 @@ final readonly class AppProcurementSlaService
         ]);
     }
 
+    // =========================================================================
+    // 2. Stop-Watch-Pausierung (Rückfragen & Antragsteller-Aufgaben)
+    // =========================================================================
+
     /**
      * Stoppt die SLA-Uhr für ein bestimmtes Gate, wenn eine Rückfrage gestellt wird.
      */
@@ -267,6 +288,10 @@ final readonly class AppProcurementSlaService
         $newApplicantWait = $request->totalApplicantWaitMinutes + $netMinutes;
         $this->slaRepository->updateRequestSlaData($request->id, null, $newApplicantWait);
     }
+
+    // =========================================================================
+    // 3. Netto-Metrik-Berechnung & 3-stufige Eskalations-Engine
+    // =========================================================================
 
     /**
      * Berechnet die detaillierten SLA-Metriken für ein Gate inkl. aggregierter Fremdüberziehung.

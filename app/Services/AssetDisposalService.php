@@ -18,6 +18,14 @@ use App\Repositories\CmdbRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Revisionssicherer Nachweis-Service für die Hardware- und Datenträgervernichtung nach DIN 66399 (F-033).
+ *
+ * Setzt das betroffene CMDB Configuration Item (`configuration_items`) atomar auf den
+ * Status `CiStatus::DECOMMISSIONED`, speichert das Entsorgungszertifikat (Entsorgungsfachbetrieb,
+ * DIN-66399-Schutzklasse/Sicherheitsstufe, Zertifikatsnummer) und schreibt den Audit-Log-Eintrag
+ * in einer gemeinsamen Transaktion (Architekturregel 5).
+ */
 class AssetDisposalService
 {
     private PDO $pdo;

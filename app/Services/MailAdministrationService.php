@@ -17,6 +17,14 @@ use App\Repositories\ServiceCenterRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für globale E-Mail-Systemeinstellungen und mandantenspezifische Service-Center-Mailprofile (F-005 / F-035).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Verwaltet globale Ratenbegrenzungen, Anhangsgrößen und Blacklists sowie Service-Center-spezifische
+ *   Absender- und Signaturprofile.
+ * - Transaktionshoheit (Architekturregel 5) und lückenloser Append-Only Audit-Trail (Architekturregel 7).
+ */
 final readonly class MailAdministrationService
 {
     public function __construct(

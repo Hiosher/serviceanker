@@ -26,6 +26,17 @@ use App\DTOs\CustomFieldDefinitionDto;
 use PDO;
 use Throwable;
 
+/**
+ * Kern-Domänen-Service für die Configuration Management Database (CMDB, F-004, F-041, F-044).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Verwaltet den Lebenszyklus von Configuration Items (`ConfigurationItem`), deren gerichtete
+ *   Beziehungen (`CiRelationship`) sowie Verknüpfungen zu Tickets (`TicketAssetLink`).
+ * - Löst bei zugewiesenen organisatorischen Stellen (`businessOwnerPositionId`, `technicalOwnerPositionId`,
+ *   `accessManagerPositionId`, `F-041`) automatisch den primären Stelleninhaber als konkreten Benutzer auf.
+ * - Verwaltet Einträge der Known Error Database (`KnownError`, KEDB) und typgebundene
+ *   Zusatzfeld-Schemata (`CmdbTypeTemplate`).
+ */
 final readonly class CmdbService
 {
     private CmdbTypeTemplateRepository $templateRepository;
@@ -39,6 +50,10 @@ final readonly class CmdbService
     ) {
         $this->templateRepository = $templateRepository ?? new CmdbTypeTemplateRepository($this->pdo);
     }
+
+    // =========================================================================
+    // 1. CONFIGURATION ITEMS (CRUD & STATUS-TRANSITIONEN)
+    // =========================================================================
 
     public function createCi(CreateConfigurationItemDto $dto, int $userId): ConfigurationItem
     {
@@ -293,6 +308,10 @@ final readonly class CmdbService
         }
     }
 
+    // =========================================================================
+    // 2. CI-BEZIEHUNGEN & TICKET-ASSET-VERKNÜPFUNGEN
+    // =========================================================================
+
     public function createRelationship(CreateCiRelationshipDto $dto): int
     {
         if ($dto->parentCiId === $dto->childCiId) {
@@ -434,6 +453,10 @@ final readonly class CmdbService
     {
         return $this->cmdbRepository->findAssetsByTicketId($ticketId);
     }
+
+    // =========================================================================
+    // 3. KNOWN ERROR DATABASE (KEDB) & TYP-TEMPLATES
+    // =========================================================================
 
     public function createKnownError(CreateKnownErrorDto $dto): KnownError
     {

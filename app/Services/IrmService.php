@@ -46,6 +46,15 @@ use DateTimeImmutable;
 use PDO;
 use Throwable;
 
+/**
+ * Zentraler Domänen-Service für das Identity & Rights Management (F-037 / F-041).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Orchestriert organisatorische Stellen (`org_positions`), CI-bezogene Berechtigungen (`irm_entitlements`),
+ *   automatisierte JML-Delta-Prozesse (Joiner/Mover/Leaver), die 2-stufige Antrags-Policy-Engine
+ *   (Vorgesetzten- und System-Owner-Freigabe) sowie Access-Review-/Rezertifizierungskampagnen.
+ * - Transaktionshoheit (Architekturregel 5) und lückenloser Append-Only Audit-Trail (Architekturregel 7).
+ */
 final readonly class IrmService
 {
     public function __construct(

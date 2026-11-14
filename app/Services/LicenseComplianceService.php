@@ -19,6 +19,14 @@ use App\Repositories\SoftwareLicenseRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für Software Asset Management (SAM) und Lizenz-Compliance (F-031).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Verwaltet Software-Lizenzpools, erzwingt bei Zuweisungen die strikte XOR-Regel (entweder Benutzer
+ *   ODER Configuration Item) samt Dublettenschutz und berechnet Überbuchungs- sowie Compliance-Kennzahlen.
+ * - Transaktionshoheit (Architekturregel 5) und lückenloser Append-Only Audit-Trail (Architekturregel 7).
+ */
 class LicenseComplianceService
 {
     private PDO $pdo;

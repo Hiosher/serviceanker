@@ -37,6 +37,10 @@ final readonly class StatusPageService
         private ?SlaRepository $slaRepository = null,
     ) {}
 
+    // =========================================================================
+    // 1. STATUS-ÜBERSICHT & MONITORED SERVICES (CRUD)
+    // =========================================================================
+
     /**
      * Aggregiert den Gesamtstatus aller Services und aktiven Meldungen.
      *
@@ -217,6 +221,10 @@ final readonly class StatusPageService
             throw $e;
         }
     }
+
+    // =========================================================================
+    // 2. INCIDENT-BROADCASTS, WARTUNGSFENSTER & ABONNENTEN-BENACHRICHTIGUNG
+    // =========================================================================
 
     /**
      * @return list<ServiceIncidentBroadcast>

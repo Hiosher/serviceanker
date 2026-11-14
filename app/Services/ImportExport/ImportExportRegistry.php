@@ -6,6 +6,9 @@ namespace App\Services\ImportExport;
 use App\Enums\ImportExportDomain;
 use InvalidArgumentException;
 
+/**
+ * Zentrale Registry zur Verwaltung und Auflösung aller registrierten `DomainImportExportHandlerInterface`-Implementierungen (F-019).
+ */
 final class ImportExportRegistry
 {
     /** @var array<string, DomainImportExportHandlerInterface> */

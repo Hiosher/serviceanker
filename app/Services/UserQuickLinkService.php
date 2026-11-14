@@ -12,6 +12,13 @@ use App\Repositories\UserQuickLinkRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für persönliche Schnellzugriffe (Quick-Links) in der Seitennavigation.
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Begrenzt die Anzahl auf maximal 8 Quick-Links pro Benutzer, validiert Icons gegen eine Whitelist (`ALLOWED_ICONS`)
+ *   und lässt als Ziel-URLs ausschließlich interne Pfade (`/`) oder `http(s)://`-Links zu (Schutz vor `javascript:`-XSS).
+ */
 final readonly class UserQuickLinkService
 {
     public const MAX_QUICK_LINKS_PER_USER = 8;

@@ -13,6 +13,15 @@ use App\Enums\ExportFormat;
 use App\Enums\ReportType;
 use App\Repositories\ReportingRepository;
 
+/**
+ * Domänen-Service für das ITSM-KPI-Dashboard (MTTR, FCR, SLA-Compliance) und den Compliance-Berichtsexport (F-010).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Maskiert IP-Adressen in Audit-Compliance-Exporten automatisch (`[Verborgen]`), sofern dem Akteur die
+ *   4-Augen-Berechtigung `audit.view_ip` fehlt.
+ * - Schützt CSV-Exporte vor CSV Formula Injection (OWASP / CWE-1236) durch Voranstellen eines Hochkommas
+ *   bei Zellen mit führenden Steuerzeichen (`=`, `+`, `-`, `@`, `\t`, `\r`) und protokolliert jeden Export im Audit-Log.
+ */
 final readonly class ReportingService
 {
     public function __construct(

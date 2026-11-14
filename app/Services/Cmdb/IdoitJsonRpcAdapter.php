@@ -9,6 +9,14 @@ use App\Models\CmdbExternalConnector;
 use RuntimeException;
 use Throwable;
 
+/**
+ * JSON-RPC-2.0-Adapter für die bidirektionale Anbindung einer externen i-doit CMDB (F-045).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Übersetzt i-doit-Objekttypen und CMDB-Status-IDs in die kanonischen ServiceAnker-Typen (`CiType`, `CiStatus`).
+ * - Schreibt freigegebene Attributänderungen über `cmdb.category.save` (`C__CATG__GLOBAL`) zurück.
+ * - Erzwingt bei direkten cURL-Aufrufen strikte Verbindungs- (5 s) und Ausführungs-Timeouts (15 s).
+ */
 class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
 {
     public function __construct(

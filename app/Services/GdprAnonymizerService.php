@@ -11,6 +11,17 @@ use App\Repositories\ReportingRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die DSGVO-konforme Datenbereinigung und Pseudonymisierung (Art. 17 DSGVO, F-010).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Ermittelt anhand einer konfigurierbaren Aufbewahrungsfrist (`retentionDays`) inaktive Benutzer,
+ *   abgeschlossene Alt-Tickets sowie deren physische Dateianhänge.
+ * - Unterstützt einen zerstörungsfreien Simulationsmodus (`dryRun = true`) zur Vorabkontrolle.
+ * - Führt im Produktivlauf die Pseudonymisierung von Personenstammdaten, das Scrubbing von Ticket-/Kommentartexten
+ *   sowie die physische Dateilöschung durch und protokolliert das Ergebnis sowohl in `gdpr_cleanup_logs`
+ *   als auch im unveränderlichen Audit-Trail.
+ */
 final readonly class GdprAnonymizerService
 {
     public function __construct(

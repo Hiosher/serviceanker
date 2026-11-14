@@ -64,6 +64,10 @@ final readonly class MacroExecutionService
         private ?ModuleManagementService $moduleService = null,
     ) {}
 
+    // =========================================================================
+    // 1. MODUL-STATUS & MAKRO-VERWALTUNG (CRUD)
+    // =========================================================================
+
     public function isModuleEnabled(): bool
     {
         if ($this->moduleService === null) {
@@ -371,6 +375,10 @@ final readonly class MacroExecutionService
             throw $e;
         }
     }
+
+    // =========================================================================
+    // 2. ATOMARE MAKRO-AUSFÜHRUNG AUF TICKETS
+    // =========================================================================
 
     /**
      * Führt alle Schritte eines Makros in einer einzigen atomaren Datenbanktransaktion auf dem Ticket aus.
@@ -902,6 +910,10 @@ final readonly class MacroExecutionService
 
         return $this->requireTicketById($ticket->id);
     }
+
+    // =========================================================================
+    // 3. INTERNE HILFSMETHODEN & VALIDIERUNG
+    // =========================================================================
 
     /**
      * @param array<string, mixed> $actionValue

@@ -20,6 +20,14 @@ use App\Services\Contracts\LdapClientInterface;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die LDAP-Konfigurationsverwaltung und periodische Benutzersynchronisation (F-014).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Synchronisiert Verzeichnisbenutzer per `objectGUID`-/Username-/E-Mail-Korrelation, löst RBAC-Rollen
+ *   anhand priorisierter Gruppen-Mappings auf und deaktiviert optional entfallene Verzeichniskonten.
+ * - Atomare Transaktionsführung mit Maskierung sensitiver Bind-Passwörter im Audit-Trail (Architekturregel 5 & 7).
+ */
 class LdapSyncService
 {
     public function __construct(

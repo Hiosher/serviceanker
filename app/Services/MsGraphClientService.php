@@ -15,6 +15,14 @@ use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
 
+/**
+ * Konkrete cURL-Implementierung des Microsoft-Graph-Mail-Clients (OAuth2 Client Credentials Flow) (F-035).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Kommuniziert direkt über die Microsoft Graph REST API v1.0 ohne externe SDK-Abhängigkeiten (Zero-Dependency Core).
+ * - Konvertiert eingehende HTML-Mails sicher in strukturierten Klartext und bewahrt die Graph-Nachrichten-ID
+ *   (`x-graph-message-id`) für das anschließende Post-Processing (Mark-as-Read, Move-to-Folder, Delete).
+ */
 final class MsGraphClientService implements MsGraphClientInterface
 {
     private const GRAPH_ENDPOINT = 'https://graph.microsoft.com/v1.0';
@@ -31,6 +39,10 @@ final class MsGraphClientService implements MsGraphClientInterface
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
+
+    // =========================================================================
+    // 1. OAUTH2-TOKEN-ERWERB & EINGANGSPOSTFACH-OPERATIONEN (INBOUND)
+    // =========================================================================
 
     public function acquireToken(string $tenantId, string $clientId, string $clientSecret): MsGraphTokenResponseDto
     {
@@ -318,6 +330,10 @@ final class MsGraphClientService implements MsGraphClientInterface
             $this->throwGraphError('Löschen der Nachricht fehlgeschlagen', $response);
         }
     }
+
+    // =========================================================================
+    // 2. AUSGEHENDER E-MAIL-VERSAND (OUTBOUND) & INTERNE HTTP-HELFER
+    // =========================================================================
 
     public function sendMail(string $accessToken, string $mailboxUpn, MailQueueItem $item, string $fromAddress, string $fromName): void
     {

@@ -9,6 +9,15 @@ use App\Enums\SystemModule;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die globale, modulübergreifende Schnellsuche (Command Palette / Spotlight, F-020).
+ *
+ * Verantwortlichkeiten & Sicherheitsgrenzen:
+ * - Durchsucht nur aktivierte Systemmodule (`SystemModule`) und prüft vor jeder Teilabfrage die
+ *   RBAC-Berechtigungen des aufrufenden Benutzers.
+ * - Erzwingt bei Endanwendern (`requester` bzw. nur `ticket.view.own`) eine strikte Mandanten-/Eigentümerfilterung
+ *   (`creator_id = :user_id`), sodass fremde Tickets niemals über Suchvorschläge offengelegt werden.
+ */
 final readonly class GlobalSearchService
 {
     public function __construct(

@@ -5,6 +5,13 @@ namespace App\Services\ImportExport;
 
 use RuntimeException;
 
+/**
+ * Robuster CSV-Datei-Parser für das universelle Datentransfer-Center (F-019).
+ *
+ * Entfernt automatisch ein eventuell vorhandenes UTF-8 BOM (`\xEF\xBB\xBF`), ermittelt
+ * das verwendete Spaltentrennzeichen (`,`, `;`, `\t`, `|`) heuristisch anhand der Kopfzeile
+ * und überspringt leere Zeilen.
+ */
 class CsvParser
 {
     /**

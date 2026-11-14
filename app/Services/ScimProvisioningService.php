@@ -30,6 +30,14 @@ use DateTimeZone;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die automatisierte Benutzer- und Gruppen-Provisionierung nach SCIM 2.0 (RFC 7643 / RFC 7644) (F-038).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Authentifiziert IdP-Clients (Microsoft Entra ID, Okta, Keycloak) über SHA-256-gehashte Bearer-Tokens.
+ * - Verarbeitet `Users`- und `Groups`-Operationen (inkl. `PATCHOp`) atomar und schützt das letzte aktive
+ *   Administrator-Konto vor Deaktivierung oder Löschung durch den externen Identity Provider.
+ */
 class ScimProvisioningService
 {
     private DateTimeZone $utc;

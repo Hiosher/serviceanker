@@ -22,6 +22,15 @@ use DomainException;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die modulare Funktionssteuerung (Feature-Toggles) nach dem 4-Augen-Prinzip (F-036).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Statische `.env`-Overrides (`MODULE_<KEY>_ENABLED`) haben als Notfall-Übersteuerung stets Vorrang vor dem Datenbankstatus.
+ * - Statusänderungen erfordern zwingend zwei unterschiedliche Administratoren (`requested_by_user_id !== reviewed_by_user_id`),
+ *   um unkontrollierte Alleingänge bei sicherheits- oder betriebskritischen Modulen zu verhindern.
+ * - Atomare Transaktionsführung inkl. Append-Only Audit-Trail (Architekturregel 5 & 7).
+ */
 class ModuleManagementService
 {
     /** @var array<string, bool> In-Memory Cache für die aktuelle Request-Lebensdauer */
@@ -51,6 +60,10 @@ class ModuleManagementService
         $this->clock       = $clock ?? new SystemClock();
         $this->auditLogger = $auditLogger ?? ($this->pdo !== null ? new AuditLoggerService(new AuditLogRepository($this->pdo), $this->clock) : null);
     }
+
+    // =========================================================================
+    // 1. MODUL-STATUSABFRAGE (.ENV-OVERRIDE & DB-FALLBACK)
+    // =========================================================================
 
     public static function clearCache(): void
     {
@@ -149,6 +162,10 @@ class ModuleManagementService
         }
         return $statuses;
     }
+
+    // =========================================================================
+    // 2. VIER-AUGEN-WORKFLOW (ANTRAG & ENTSCHEIDUNG) & DASHBOARD-WIDGETS
+    // =========================================================================
 
     /**
      * Stellt einen Freigabeantrag zur Aktivierung oder Deaktivierung eines Moduls (Erstes Auge).

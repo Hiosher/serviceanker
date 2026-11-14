@@ -12,6 +12,14 @@ use App\Enums\IrmRiskLevel;
 use App\Repositories\AuditLogRepository;
 use PDO;
 
+/**
+ * Domänen-Handler für den Import und Export im Identity & Rights Management (IRM, F-019, F-041).
+ *
+ * Unterstützt zwei Entitätstypen:
+ * - `org_position`: Organisatorische Stellen inkl. Auflösung übergeordneter Stellen (`supervisor_position_code`).
+ * - `irm_entitlement`: Anwendungsberechtigungen inkl. CMDB-CI-Referenzauflösung (`ci_name` / `ci_number`),
+ *   Risikoeinstufung (`IrmRiskLevel`) und Bereitstellungsweg (`IrmProvisioningType`).
+ */
 final class IrmImportExportHandler implements DomainImportExportHandlerInterface
 {
     public function __construct(
@@ -19,6 +27,10 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         private AuditLogRepository $auditLogRepository,
         private ClockInterface $clock
     ) {}
+
+    // =========================================================================
+    // 1. METADATEN, FELDSCHEMATA & IDENTIFIKATOR-AUFLÖSUNG
+    // =========================================================================
 
     public function getDomain(): ImportExportDomain
     {
@@ -163,6 +175,10 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
 
         return $id !== false ? (int) $id : null;
     }
+
+    // =========================================================================
+    // 2. ZEILEN-VALIDIERUNG (STELLEN & BERECHTIGUNGEN)
+    // =========================================================================
 
     public function validateRow(string $entityType, array $data, ?string $matchingKey, ImportMode $mode): ValidationResultDto
     {
@@ -311,6 +327,10 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         $action = $existingId !== null ? 'update' : 'insert';
         return ValidationResultDto::success($action, $normalized, $existingId);
     }
+
+    // =========================================================================
+    // 3. PERSISTENZ (INSERT / UPDATE) & DATENEXPORT
+    // =========================================================================
 
     public function executeInsert(string $entityType, array $data, int $userId): int
     {

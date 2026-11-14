@@ -37,6 +37,10 @@ final readonly class CannedResponseService
         private ?ModuleManagementService $moduleService = null,
     ) {}
 
+    // =========================================================================
+    // 1. MODUL-STATUS & ABFRAGEN
+    // =========================================================================
+
     public function isModuleEnabled(): bool
     {
         if ($this->moduleService === null) {
@@ -107,6 +111,10 @@ final readonly class CannedResponseService
 
         return $item;
     }
+
+    // =========================================================================
+    // 2. SCHREIBOPERATIONEN (CRUD & AUDIT-TRAIL)
+    // =========================================================================
 
     /**
      * Legt einen neuen Textbaustein an und protokolliert die Erstellung atomar im Audit-Trail.
@@ -360,6 +368,10 @@ final readonly class CannedResponseService
         }
     }
 
+    // =========================================================================
+    // 3. PLATZHALTER-INTERPOLATION (PLACEHOLDER ENGINE)
+    // =========================================================================
+
     /**
      * Liefert die Übersicht aller unterstützten dynamischen Platzhalter für das UI.
      *
@@ -457,6 +469,10 @@ final readonly class CannedResponseService
 
         return is_string($result) ? $result : $template;
     }
+
+    // =========================================================================
+    // 4. INTERNE HILFSMETHODEN & BERECHTIGUNGSPRÜFUNG
+    // =========================================================================
 
     private function sanitizePlaceholderValue(string $value, bool $escapeHtml): string
     {

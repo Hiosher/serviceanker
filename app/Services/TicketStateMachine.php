@@ -43,6 +43,10 @@ final readonly class TicketStateMachine
         private ?TicketStateMachineConfigDto $explicitConfig = null,
     ) {}
 
+    // =========================================================================
+    // 1. ÜBERGANGS-PRESETS (ITIL V4 & KMU-FLEXIBEL) & KONFIGURATIONSPFLEGE
+    // =========================================================================
+
     /**
      * Liefert die Standard-Übergangsmatrix für IT-Personal (Agent, Teamlead, Asset Manager, Admin) nach ITIL v4.
      *
@@ -367,6 +371,10 @@ final readonly class TicketStateMachine
             userAgent:   $userAgent,
         );
     }
+
+    // =========================================================================
+    // 2. STATUSÜBERGANGS- & PFLICHTFELD-VALIDIERUNG
+    // =========================================================================
 
     /**
      * Gibt alle aus dem aktuellen Status für die übergebene Rolle erlaubten Ziel-Status zurück.

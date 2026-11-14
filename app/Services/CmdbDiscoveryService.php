@@ -20,6 +20,17 @@ use App\Repositories\CmdbRepository;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die agentenlose CMDB-Discovery-API und Scanner-Schlüsselverwaltung (F-013).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Verwaltet API-Schlüssel (`sa_disc_...`), speichert ausschließlich deren SHA-256-Hash und erzwingt
+ *   optionale CI-Typ-Einschränkungen (`allowedCiTypes`) pro Scanner.
+ * - Korreliert eingehende Einzel- oder Batch-Payloads deterministisch in 4 Stufen:
+ *   `1. Asset-Tag -> 2. CI-Nummer -> 3. Seriennummer -> 4. MAC-Adresse`.
+ * - Protokolliert im Audit-Trail nur echte Feldänderungen (kein Rauschen bei reinen Heartbeat-Syncs)
+ *   und triggert bei Abweichungen automatisch den `CiDriftDetectionService` (`F-044`).
+ */
 final readonly class CmdbDiscoveryService
 {
     public function __construct(
@@ -30,6 +41,10 @@ final readonly class CmdbDiscoveryService
         private ClockInterface $clock,
         private ?CiDriftDetectionService $driftDetectionService = null,
     ) {}
+
+    // =========================================================================
+    // 1. API-SCHLÜSSEL-AUTHENTIFIZIERUNG & VERWALTUNG
+    // =========================================================================
 
     /**
      * Authentifiziert einen Scanner-API-Schlüssel und aktualisiert den Zeitstempel der letzten Nutzung.
@@ -209,6 +224,10 @@ final readonly class CmdbDiscoveryService
     {
         return $this->apiKeyRepository->findAll();
     }
+
+    // =========================================================================
+    // 2. DISCOVERY-INGEST & ASSET-KORRELATION
+    // =========================================================================
 
     /**
      * Verarbeitet eingehende Discovery-Payloads (Einzel-Asset oder Batch) atomar.

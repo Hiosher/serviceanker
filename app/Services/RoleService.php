@@ -27,6 +27,15 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Domänen-Service für die RBAC-Rollenverwaltung, Berechtigungs-Matrizen und das 4-Augen-Prinzip (Dual Control).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Schützt die Kernberechtigungen (`user.manage`, `role.manage`, `system.settings`) der `admin`-Systemrolle
+ *   unwiderruflich vor dem Entfernen (Selbst-Aussperrungsschutz).
+ * - Erzwingt das technische 4-Augen-Prinzip (`reviewerUserId !== requestedByUserId`) bei der Vergabe sensibler
+ *   Rechte (`audit.view_ip`), bei Änderungen an privilegierten Rollen sowie bei Rollenzuweisungen.
+ */
 final class RoleService
 {
     public const DUAL_CONTROL_PERMISSIONS = [
@@ -54,6 +63,10 @@ final class RoleService
         $this->permissionGrantRepo = $permissionGrantRepository ?? new PermissionGrantRequestRepository($this->pdo);
         $this->userRepository = $userRepository ?? new UserRepository($this->pdo);
     }
+
+    // =========================================================================
+    // 1. ROLLEN-STAMMDATEN & BERECHTIGUNGS-KONFIGURATION
+    // =========================================================================
 
     /**
      * Erstellt eine neue benutzerdefinierte Custom-Rolle (is_system = 0)
@@ -427,6 +440,10 @@ final class RoleService
             'requested_permissions'  => $requestedDualControl,
         ];
     }
+
+    // =========================================================================
+    // 2. VIER-AUGEN-ENTSCHEIDUNG (DUAL CONTROL) & ROLLEN-LÖSCHUNG
+    // =========================================================================
 
     /**
      * Entscheidet über einen Vier-Augen-Freigabeantrag (Genehmigen / Ablehnen).

@@ -71,6 +71,10 @@ final class ColorSchemeService
         }
     }
 
+    // =========================================================================
+    // 1. KONFIGURATION LADEN, SPEICHERN & LAYOUT-AUFLÖSUNG
+    // =========================================================================
+
     /**
      * Lädt die aktuellen Farbschema- und Schriftfarben-Einstellungen inklusive berechneter WCAG-2.1-Kontrastwerte.
      */
@@ -298,6 +302,10 @@ final class ColorSchemeService
             'customCssVersion' => $cssVer,
         ];
     }
+
+    // =========================================================================
+    // 2. WCAG-2.1-KONTRAST & DESIGN-TOKEN-BERECHNUNG
+    // =========================================================================
 
     /**
      * Empfiehlt optimale WCAG-konforme Schriftfarben passend zu den gewählten Primär- und Sidebar-Hintergrundfarben.
@@ -570,6 +578,10 @@ CSS . "\n";
     {
         return (bool) preg_match('/^#[0-9a-fA-F]{6}$/', trim($value));
     }
+
+    // =========================================================================
+    // 3. INTERNE FARBMATHEMATIK & LAUFZEIT-ARTEFAKTE
+    // =========================================================================
 
     private function buildSettingsDto(
         ColorScheme $scheme,

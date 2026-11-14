@@ -24,6 +24,16 @@ use App\Core\ClockInterface;
 use App\Core\SystemClock;
 use Throwable;
 
+/**
+ * Service für strukturierte Qualitätssicherungs- und Abnahmetests in der Anwendungsbeschaffung (F-050).
+ *
+ * Kapselt:
+ * - Verwaltung von Testfällen (Soll-Verhalten, Ist-Befund, Teststatus) je Prüf-Gate
+ * - Harte Freigabesperre (`validateGateForApproval`): Ein Test-Gate kann erst freigegeben werden,
+ *   wenn mindestens ein Testfall dokumentiert ist und kein einziger Testfall im Status `FAILED` steht
+ * - Revisionssichere Ablage von Test-Screenshots mit SHA-256-Integritätshash außerhalb des Webroots
+ * - Delegation von Test-Gates an Fachbereiche, Stellen oder den Antragsteller
+ */
 class AppProcurementTestService
 {
     private DateTimeZone $utc;
@@ -46,6 +56,10 @@ class AppProcurementTestService
     {
         return $this->clock !== null ? $this->clock->now() : new DateTimeImmutable('now', $this->utc);
     }
+
+    // =========================================================================
+    // 1. TESTFALL-ABFRAGEN, ZUSAMMENFASSUNG & FREIGABESPERRE
+    // =========================================================================
 
     /**
      * @return list<AppProcurementTestCase>
@@ -117,6 +131,10 @@ class AppProcurementTestService
             throw new ValidationException($message, ['test_status' => $message]);
         }
     }
+
+    // =========================================================================
+    // 2. TESTFALL-PFLEGE, SCREENSHOT-NACHWEISE & TEST-DELEGATION
+    // =========================================================================
 
     public function saveTestCase(
         SaveProcurementTestCaseDto $dto,

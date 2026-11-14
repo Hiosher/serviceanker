@@ -36,6 +36,17 @@ use App\Repositories\WorkflowRepository;
 use PDO;
 use Throwable;
 
+/**
+ * DAG-basierte Genehmigungs- und Workflow-Orchestration-Engine (F-015 / F-018 / F-034).
+ *
+ * Kapselt:
+ * - Parallele und mehrstufige Workflows (Fork-Join über `depends_on` mit Zyklusprüfung)
+ * - 4 Schritt-Typen (`APPROVAL`, `SUB_REQUEST` / Child-Ticket, `SUBTASK`, `WEBHOOK`)
+ * - Dynamische Genehmiger-Quellen (`ROLE`, `USER`, `CI_OWNER`, `IRM_POSITION`, `CUSTOM_GROUP`, `LDAP_GROUP`)
+ * - Stellvertreter-Auflösung (Schritt-Stellvertreter sowie aktive persönliche Stellvertreter gem. F-034)
+ * - Optionale Selbstgenehmigung (`auto_approve_if_requester`), wenn der Antragsteller selbst der Dataowner/Stelleninhaber ist
+ * - Automatischen Workflow-Abbruch (`ABORTED`) aller wartenden Folgeschritte bei Ablehnung eines Schritts
+ */
 final class ApprovalWorkflowService
 {
     private WorkflowRepository $workflowRepo;
@@ -67,6 +78,10 @@ final class ApprovalWorkflowService
         $this->customGroupRepo = $customGroupRepository ?? new CustomGroupRepository($this->pdo);
         $this->ldapGroupMappingRepo = $ldapGroupMappingRepository ?? new LdapGroupMappingRepository($this->pdo);
     }
+
+    // =========================================================================
+    // 1. Workflow-Initialisierung & Fast-Track-Genehmigungen
+    // =========================================================================
 
     /**
      * Erstellt die erforderlichen Genehmigungs- und Workflowschritte für ein Ticket.
@@ -281,6 +296,10 @@ final class ApprovalWorkflowService
             }
         }
     }
+
+    // =========================================================================
+    // 2. Schritt-Aktivierung, Fork-Join-Fortschritt & Fehlerbehandlung
+    // =========================================================================
 
     /**
      * Aktiviert einen Workflow-Schritt und erzeugt die entsprechende Entität (Approval, Child-Ticket, Subtask).
@@ -756,6 +775,10 @@ final class ApprovalWorkflowService
             userAgent:   'System/Workflow',
         ));
     }
+
+    // =========================================================================
+    // 3. Genehmigungs-Autorisierung (inkl. Stellvertreter/IRM/LDAP) & Entscheidung
+    // =========================================================================
 
     public function canUserDecideApproval(TicketApproval $approval, int $userId, string $userRoleSlug): bool
     {

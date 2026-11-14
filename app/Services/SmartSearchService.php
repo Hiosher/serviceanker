@@ -17,6 +17,14 @@ use App\Repositories\ServiceCatalogRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Services\Llm\OllamaClient;
 
+/**
+ * Domänen-Service für die KI-gestützte Smart Search und Ticket-Deflection im Self-Service-Portal (F-017).
+ *
+ * KI- & Sicherheits-Leitplanken (`docs/ai_guidelines.md`):
+ * - Leitplanke 3 & 5 (Resilienz & Graceful Degradation): Prüft vor jedem LLM-Aufruf die globale Modul-Freigabe,
+ *   den Task-Status (`AiTask::SMART_SEARCH`) und das mandantenbezogene Service-Center-Opt-In (`ai_enabled`)
+ *   und fällt bei Deaktivierung oder Timeout nahtlos auf die deterministische SQL-Volltextsuche zurück.
+ */
 final readonly class SmartSearchService
 {
     public function __construct(

@@ -9,6 +9,12 @@ use App\DTOs\InboundEmailDto;
 use App\DTOs\MsGraphTokenResponseDto;
 use App\Models\MailQueueItem;
 
+/**
+ * Vertrags-Schnittstelle für die Microsoft Graph REST API v1.0 und Entra ID OAuth 2.0 (F-035).
+ *
+ * Kapselt den Client-Credentials-Tokenabruf, das Auslesen und Nachbearbeiten eingehender
+ * Exchange-Online-Nachrichten (inkl. Anhängen) sowie den ausgehenden Mailversand über `/sendMail`.
+ */
 interface MsGraphClientInterface
 {
     /**

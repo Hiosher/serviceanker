@@ -16,6 +16,16 @@ use App\Services\Cmdb\ExternalCmdbAdapterFactory;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die Inbound-Synchronisation externer CMDB-Konnektoren (F-045).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Berechnet pro externem Asset einen deterministischen MD5-Hash über die Kernattribute,
+ *   um unveränderte Datensätze ohne Datenbank-Write und ohne Audit-Log-Rauschen zu überspringen.
+ * - Erkennt konkurrierende Änderungen (`concurrent_modification`): Steht für ein lokales CI
+ *   noch ein unversendeter Write-Back aus (`sync_status = 'pending_writeback'`), wird das CI
+ *   nicht überschrieben, sondern ein `CmdbSyncConflict` zur manuellen Klärung angelegt.
+ */
 class ExternalCmdbSyncService
 {
     public function __construct(

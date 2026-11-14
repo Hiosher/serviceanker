@@ -3,6 +3,12 @@ declare(strict_types=1);
 
 namespace App\Services\ImportExport;
 
+/**
+ * Unveränderliches Ergebnis-DTO einer Einzelzeilen-Validierung beim Datenimport (F-019).
+ *
+ * Kapselt den Validierungsstatus, aufgetretene Fehlermeldungen, die normalisierten Nutzdaten
+ * sowie die geplante Zielaktion (`insert`, `update`, `skip`, `error`).
+ */
 final readonly class ValidationResultDto
 {
     /**

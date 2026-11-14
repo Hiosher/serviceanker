@@ -116,6 +116,10 @@ final class DatabaseMigrationService
         $this->flagFile = $flagFile ?? ($this->basePath . '/storage/maintenance.flag');
     }
 
+    // =========================================================================
+    // 1. VERBINDUNGSDIAGNOSE, MASKIERUNG & WARTUNGSMODUS
+    // =========================================================================
+
     /**
      * Prüft DSN-Konnektivität, Authentifizierung und DDL-Rechte (CREATE/DROP TABLE).
      *
@@ -313,6 +317,10 @@ final class DatabaseMigrationService
     {
         return self::TRANSFER_ORDER;
     }
+
+    // =========================================================================
+    // 2. SCHEMA-MIGRATION & CHUNK-BASIERTER ETL-DATENTRANSFER
+    // =========================================================================
 
     /**
      * Führt native DDL-Migrationsdateien des Ziel-Treibers auf der Zieldatenbank aus.
@@ -535,6 +543,10 @@ final class DatabaseMigrationService
             'is_finished' => $isFinished,
         ];
     }
+
+    // =========================================================================
+    // 3. ABSCHLUSS-VALIDIERUNG & ATOMARE .ENV-UMSCHALTUNG
+    // =========================================================================
 
     /**
      * Schritt 5: Validiert Zeilenzahlen, schreibt .env um, beendet Wartungsmodus und loggt Audit-Trail.

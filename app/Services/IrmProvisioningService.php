@@ -23,6 +23,15 @@ use DateTimeImmutable;
 use PDO;
 use Throwable;
 
+/**
+ * Asynchroner Provisionierungs-Worker für die IRM-Provisioning-Queue (F-037 / F-041).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Verarbeitet ausstehende `GRANT`- und `REVOKE`-Jobs wahlweise vollautomatisch gegen
+ *   LDAP/Active-Directory-Gruppen (`LDAP_GROUP`) oder erzeugt im manuellen Modus (`MANUAL`)
+ *   ein dediziertes Service-Request-Arbeitsticket für den Access Manager.
+ * - Fehlertolerantes Retry-Verhalten (max. 3 Versuche) und atomare Audit-Trail-Historisierung (Architekturregel 5 & 7).
+ */
 final readonly class IrmProvisioningService
 {
     public function __construct(

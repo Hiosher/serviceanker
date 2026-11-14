@@ -14,6 +14,14 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Domänen-Service für die Zwei-Faktor-Authentifizierung (2FA / MFA) mittels TOTP nach RFC 6238 (F-016).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Erzeugt 160-Bit-Base32-Secrets, verifiziert 6-stellige Einmalcodes mit `±1`-Zeitfenster-Toleranz (30s)
+ *   über `hash_equals` und speichert das TOTP-Secret AES-256-GCM-verschlüsselt (`App\Core\Crypto`).
+ * - Einmal-Recovery-Codes werden ausschließlich als Bcrypt-Hashes persistiert und nach Nutzung sofort entwertet.
+ */
 final class TotpService
 {
     private const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

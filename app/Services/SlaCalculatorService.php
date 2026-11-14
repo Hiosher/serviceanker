@@ -63,6 +63,10 @@ final readonly class SlaCalculatorService
         $this->utc = new DateTimeZone('UTC');
     }
 
+    // =========================================================================
+    // 1. SLA-PROFILE, FEIERTAGSKALENDER & ROUTING-REGELN (CRUD)
+    // =========================================================================
+
     /**
      * @return list<SlaProfile>
      */
@@ -615,6 +619,10 @@ final readonly class SlaCalculatorService
         return $this->slaRepository->findRoutingRuleById($id) ?? $existing;
     }
 
+    // =========================================================================
+    // 2. NETTO-GESCHÄFTSZEIT-MATHEMATIK & TICKET-SLA-AUSWERTUNG
+    // =========================================================================
+
     /**
      * Berechnet den UTC-Zielzeitpunkt für eine gegebene Anzahl an Netto-Geschäftsminuten.
      *
@@ -934,6 +942,10 @@ final readonly class SlaCalculatorService
             totalPausedBusinessSeconds: $totalPausedSeconds,
         );
     }
+
+    // =========================================================================
+    // 3. ZYKLISCHE SLA-ESKALATION (CLI-WORKER) & INTERNE ZEITFENSTER-HELFER
+    // =========================================================================
 
     /**
      * Zyklischer SLA-Überwachungslauf für den CLI-Worker (cli/cron_sla_check.php).

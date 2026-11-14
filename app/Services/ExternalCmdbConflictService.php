@@ -13,6 +13,14 @@ use App\Repositories\CmdbRepository;
 use App\Repositories\CmdbSyncConflictRepository;
 use PDO;
 
+/**
+ * Domänen-Service zur manuellen Auflösung von Synchronisationskonflikten mit externen CMDBs (F-045).
+ *
+ * Unterstützt drei Auflösungsstrategien (`CmdbConflictStatus`):
+ * - `RESOLVED_LOCAL` („Lokal gewinnt“): Stellt die lokalen Werte erneut in die Write-Back-Queue ein.
+ * - `RESOLVED_REMOTE` („Remote gewinnt“): Überschreibt das lokale Configuration Item mit dem externen Stand.
+ * - `IGNORED`: Setzt den Sync-Status ohne Datenänderung auf `synced` zurück.
+ */
 class ExternalCmdbConflictService
 {
     public function __construct(

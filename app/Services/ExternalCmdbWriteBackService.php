@@ -14,6 +14,16 @@ use App\Services\Cmdb\ExternalCmdbAdapterFactory;
 use PDO;
 use Throwable;
 
+/**
+ * Domänen-Service für die asynchrone Outbound-Rückschreibung (Write-Back) an externe CMDBs (F-045).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Ignoriert rein lokale CIs sowie Konnektoren im Modus `CmdbSyncMode::READ_ONLY`.
+ * - Markiert CIs beim Einstellen in die Queue als `pending_writeback`, damit ein paralleler
+ *   Inbound-Sync lokale Änderungen nicht unbeabsichtigt überschreibt.
+ * - Verarbeitet ausstehende Queue-Einträge über den jeweiligen Provider-Adapter und setzt den
+ *   Status nach erfolgreicher Übertragung auf `synced`.
+ */
 class ExternalCmdbWriteBackService
 {
     public function __construct(

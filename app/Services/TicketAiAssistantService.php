@@ -47,6 +47,10 @@ final readonly class TicketAiAssistantService
         private PDO $pdo,
     ) {}
 
+    // =========================================================================
+    // 1. GOVERNANCE-PRÜFUNG, PII-MASKIERUNG & ANTWORT-/ZUSAMMENFASSUNGS-ASSISTENZ
+    // =========================================================================
+
     /**
      * Prüft, ob KI-Assistenz für ein bestimmtes Ticket zulässig ist.
      * Kriterien:
@@ -291,6 +295,10 @@ final readonly class TicketAiAssistantService
             isOutdated:  false,
         );
     }
+
+    // =========================================================================
+    // 2. KI-TRIAGE (HUMAN-IN-THE-LOOP) & WISSENSDATENBANK-ENTWÜRFE (KB-DRAFT)
+    // =========================================================================
 
     /**
      * Schlägt Typ, Priorität und Kategorie für ein Ticket vor (AiTask::TICKET_TRIAGE).

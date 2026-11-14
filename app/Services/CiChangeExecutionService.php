@@ -11,6 +11,15 @@ use App\Repositories\CiChangeAttributeRepository;
 use App\Repositories\CmdbRepository;
 use PDO;
 
+/**
+ * Domänen-Service für die geplante und atomare Ausführung von CMDB-Attributänderungen aus RFCs (F-044).
+ *
+ * Verantwortlichkeiten & Invarianten:
+ * - Erfasst geplante Zielwerte (`ci_change_attributes`) samt historischem Vorher-Wert für einen Change Request.
+ * - Übernimmt nach erfolgreicher Change-Implementierung alle ausstehenden Attributänderungen atomar
+ *   in die `configuration_items`-Tabelle (geschützt durch striktes Spalten-Whitelisting für Top-Level-Felder)
+ *   und reiht bei extern gekoppelten Assets optional einen Write-Back-Auftrag ein (`F-045`).
+ */
 class CiChangeExecutionService
 {
     public function __construct(

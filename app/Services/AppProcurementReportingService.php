@@ -13,6 +13,16 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
 
+/**
+ * Auswertungs- und KPI-Reporting-Service für die Anwendungsbeschaffung (F-046 / F-051).
+ *
+ * Aggregiert:
+ * - Gesamtdurchlaufzeiten, SLA-Einhaltungsquoten und Antragsteller-Wartezeiten (Netto-Arbeitstage à 8h)
+ * - Blueprint-spezifische Compliance-Raten
+ * - Gate-Bottleneck-Analysen (identifiziert Prüf-Gates mit den höchsten Überziehungsquoten)
+ * - 3-Jahres-TCO-Volumen (Einmalkosten + 3 × Jahreskosten) nach Betriebsmodell und Service-Center
+ * - Semikolon-separierten UTF-8-BOM CSV-Export für Controlling & Revision
+ */
 final readonly class AppProcurementReportingService
 {
     private DateTimeZone $utc;

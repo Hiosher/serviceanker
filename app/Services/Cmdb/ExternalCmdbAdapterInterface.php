@@ -6,6 +6,12 @@ namespace App\Services\Cmdb;
 use App\DTOs\ConnectionTestResultDto;
 use App\DTOs\ExternalAssetDto;
 
+/**
+ * Vertrags-Schnittstelle für externe CMDB-Konnektoren (F-045, z. B. i-doit).
+ *
+ * Kapselt Verbindungstest, Pull-Synchronisation (Listen- und Einzelabruf),
+ * Attribut-Write-Back sowie die Erzeugung direkter Web-UI-Deep-Links zum Drittsystem.
+ */
 interface ExternalCmdbAdapterInterface
 {
     public function testConnection(): ConnectionTestResultDto;
