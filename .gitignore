@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+serviceanker_grants.sql
 
 # Laufzeitdaten (Anhänge, Exporte, Importe, Logs, Cron-Locks, Wartungsflags) ausschließen
 /storage/attachments/*

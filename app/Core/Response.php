@@ -26,6 +26,9 @@ final class Response
         self::sendSecurityHeaders();
         http_response_code($statusCode);
         header('Content-Type: text/html; charset=utf-8');
+        if (!headers_sent()) {
+            header('Cache-Control: no-store, no-cache, must-revalidate, private');
+        }
         echo $content;
         exit;
     }

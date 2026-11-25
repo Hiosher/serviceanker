@@ -140,7 +140,7 @@ Vorgefertigte Berechtigungsskripte für MySQL/MariaDB, PostgreSQL und MS SQL Ser
 ```bash
 # Docker Compose (integrierte MySQL-DB) – inkl. .env-Snippet & Schritt-für-Schritt-Anleitung:
 php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=/tmp/serviceanker_grants.sql
-docker compose exec -T db mysql -u root -p < /tmp/serviceanker_grants.sql
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root' < /tmp/serviceanker_grants.sql
 
 # PostgreSQL (z. B. Linux Bare-Metal oder externe DB)
 php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=serviceanker_app --migrator-user=serviceanker_migrator --env=linux --instructions
@@ -167,10 +167,12 @@ DB_AUDIT_READONLY_PASSWORD=StarkesAuditorPasswort123!
 ```
 
 > [!IMPORTANT]
-> **Docker Compose (`.env`-Übernahme & `AUTO_MIGRATE`):**
+> **Docker Compose & MySQL/MariaDB (`.env`-Übernahme, `AUTO_MIGRATE`, Tabellen-Grants):**
 > 1. In `docker-compose.yml` und `docker-compose.prod.yml` werden `DB_*`-Variablen beim Container-Start per `env_file` / `environment:` gesetzt (`Env::load()` überschreibt gesetzte Prozess-Variablen nicht). Nach Anpassung der Host-`.env` müssen die Container daher zwingend neu erzeugt werden (`docker compose up -d --force-recreate app worker`, bzw. mit `-f docker-compose.yml -f docker-compose.prod.yml`) – ein bloßes `docker compose restart` reicht nicht.
 > 2. Da `cli/migrate.php` beim Start `CREATE TABLE IF NOT EXISTS schema_migrations` (DDL) ausführt und in `docker-compose.yml` `AUTO_MIGRATE=true` aktiv ist, müssen `DB_MIGRATION_USERNAME` und `DB_MIGRATION_PASSWORD` **vor** dem Container-Recreate in der Host-`.env` stehen.
 > 3. Im Docker-Netzwerk verbinden sich `app` und `worker` über Container-IPs; bei MySQL ist daher als Host-Filter `'%'` (oder das Docker-Subnetz) statt `'localhost'` erforderlich.
+> 4. **MySQL/MariaDB Append-Only-Umsetzung:** Da MySQL/MariaDB kein `REVOKE UPDATE, DELETE ON db.audit_logs` gegen `db.*` erlaubt (`ERROR 1147`), setzt das generierte Skript vorherige Vollrechte zurück (`REVOKE ALL PRIVILEGES, GRANT OPTION`), vergibt `SELECT, INSERT, EXECUTE ON db.*` und erteilt `UPDATE, DELETE` per temporärer Stored Procedure nur auf bestehende Nicht-Audit-Tabellen. Nach Erst-Migrationen oder Updates mit neuen Tabellen das idempotente Skript einfach erneut ausführen.
+> 5. **Bestehende Benutzer & `.env`-Duplikate:** Beim Setzen eigener Passwörter synchronisiert der Generator bestehende Konten (`ALTER USER` / `ALTER LOGIN`). In `.env` bestehende `DB_*`-Zeilen stets **ersetzen** (nicht doppelt anhängen), da Docker Compose sonst den letzten Wert nutzt, PHP CLI-Skripte (`Env::load()`) jedoch den ersten.
 
 ---
 

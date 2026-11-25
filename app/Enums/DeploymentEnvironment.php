@@ -84,8 +84,8 @@ enum DeploymentEnvironment: string
         ?string $serverSoftwareOverride = null,
     ): self {
         $isDocker = $isDockerOverride ?? (
-            file_exists('/.dockerenv')
-            || trim((string) Env::get('CONTAINER_ROLE', '')) !== ''
+            trim((string) Env::get('CONTAINER_ROLE', '')) !== ''
+            || self::hasDockerEnvMarker()
         );
 
         if ($isDocker) {
@@ -112,5 +112,29 @@ enum DeploymentEnvironment: string
         }
 
         return self::LINUX_BARE_METAL;
+    }
+
+    /**
+     * Vermeidet open_basedir-Warnungen in gehärteten PHP-Umgebungen (docker/php-security.ini).
+     */
+    private static function hasDockerEnvMarker(): bool
+    {
+        $openBasedir = trim((string) ini_get('open_basedir'));
+        if ($openBasedir !== '') {
+            $allowedRoots = explode(PATH_SEPARATOR, $openBasedir);
+            $rootAllowed = false;
+            foreach ($allowedRoots as $entry) {
+                $clean = rtrim(trim($entry), '/\\');
+                if ($clean === '' || $clean === '/.dockerenv') {
+                    $rootAllowed = true;
+                    break;
+                }
+            }
+            if (!$rootAllowed) {
+                return false;
+            }
+        }
+
+        return @file_exists('/.dockerenv');
     }
 }

@@ -240,6 +240,16 @@ $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
         </div>
     </div>
 
-    <script type="module" src="/assets/js/app.js?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/js/app.js') ? filemtime(dirname(__DIR__, 2) . '/public/assets/js/app.js') : '1' ?>"></script>
+    <?php
+    $appJsPath = $baseDirForFlag . '/public/assets/js/app.js';
+    $jsAssetVersion = file_exists($appJsPath) ? (int) filemtime($appJsPath) : 1;
+    foreach (glob($baseDirForFlag . '/public/assets/js/modules/*.js') ?: [] as $modJsPath) {
+        $modMtime = (int) (@filemtime($modJsPath) ?: 0);
+        if ($modMtime > $jsAssetVersion) {
+            $jsAssetVersion = $modMtime;
+        }
+    }
+    ?>
+    <script type="module" src="/assets/js/app.js?v=<?= e((string) $jsAssetVersion) ?>"></script>
 </body>
 </html>

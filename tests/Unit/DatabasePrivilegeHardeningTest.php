@@ -183,13 +183,19 @@ final class DatabasePrivilegeHardeningTest
             host:             '%'
         );
 
+        $this->assertStringContains("USE `test_sa_db`;", $sql);
         $this->assertStringContains("CREATE USER IF NOT EXISTS 'test_mig'@'%' IDENTIFIED BY 'MigSecret123!';", $sql);
         $this->assertStringContains("GRANT ALL PRIVILEGES ON `test_sa_db`.* TO 'test_mig'@'%';", $sql);
         $this->assertStringContains("CREATE USER IF NOT EXISTS 'test_app'@'%' IDENTIFIED BY 'AppSecret123!';", $sql);
-        $this->assertStringContains("GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON `test_sa_db`.* TO 'test_app'@'%';", $sql);
-        $this->assertStringContains("REVOKE UPDATE, DELETE, DROP ON `test_sa_db`.`audit_logs` FROM 'test_app'@'%';", $sql);
+        $this->assertStringContains("REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'test_app'@'%';", $sql);
+        $this->assertStringContains("GRANT SELECT, INSERT, EXECUTE ON `test_sa_db`.* TO 'test_app'@'%';", $sql);
+        $this->assertStringContains("AND TABLE_NAME <> 'audit_logs'", $sql);
+        $this->assertStringContains("GRANT UPDATE, DELETE ON `", $sql);
+        $this->assertStringContains("CALL `test_sa_db`.`_sa_grant_least_privilege`();", $sql);
+        $this->assertFalse(str_contains($sql, "REVOKE UPDATE, DELETE, DROP ON"), 'Kein fehlerhaftes MySQL Table-REVOKE auf DB-Grant (Error 1147)');
         $this->assertStringContains("CREATE USER IF NOT EXISTS 'test_aud'@'%' IDENTIFIED BY 'AudSecret123!';", $sql);
-        $this->assertStringContains("GRANT SELECT ON `test_sa_db`.`audit_logs` TO 'test_aud'@'%';", $sql);
+        $this->assertStringContains("REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'test_aud'@'%';", $sql);
+        $this->assertStringContains("GRANT SELECT ON `', REPLACE(v_db, '`', '``'), '`.`audit_logs` TO '", $sql);
         $this->assertStringContains("FLUSH PRIVILEGES;", $sql);
     }
 
@@ -269,7 +275,9 @@ final class DatabasePrivilegeHardeningTest
         $this->assertStringContains("cli_test_db", $output, 'DB-Name in CLI-Ausgabe');
         $this->assertStringContains("cli_mig", $output, 'Migrator in CLI-Ausgabe');
         $this->assertStringContains("cli_app", $output, 'App-User in CLI-Ausgabe');
-        $this->assertStringContains("REVOKE UPDATE, DELETE, DROP", $output, 'REVOKE in CLI-Ausgabe');
+        $this->assertStringContains("REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'cli_app'@", $output, 'Sauberer Rechte-Reset in CLI-Ausgabe');
+        $this->assertStringContains("GRANT SELECT, INSERT, EXECUTE ON `cli_test_db`.*", $output, 'Basis-DML ohne DDL/UPDATE/DELETE auf DB-Ebene');
+        $this->assertStringContains("AND TABLE_NAME <> 'audit_logs'", $output, 'Append-Only Ausnahme in CLI-Ausgabe');
     }
 
     private function testCliGenerateDbGrantsFileWriting(): void
@@ -399,8 +407,11 @@ final class DatabasePrivilegeHardeningTest
 
         // Mock PDO für verifyHardening
         $mockPdo = new class extends \PDO {
+            /** @var list<string> */
+            public array $capturedSql = [];
             public function __construct() {}
             public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false {
+                $this->capturedSql[] = $query;
                 return new class extends \PDOStatement {
                     public function fetchColumn(int $column = 0): mixed {
                         return 42;
@@ -408,6 +419,7 @@ final class DatabasePrivilegeHardeningTest
                 };
             }
             public function prepare(string $query, array $options = []): \PDOStatement|false {
+                $this->capturedSql[] = $query;
                 return new class extends \PDOStatement {
                     public function execute(?array $params = null): bool {
                         return true;
@@ -429,6 +441,11 @@ final class DatabasePrivilegeHardeningTest
         $this->assertTrue(in_array('audit_insert', $checkKeys, true), 'audit_insert geprüft');
         $this->assertTrue(in_array('audit_update_deny', $checkKeys, true), 'audit_update_deny geprüft');
         $this->assertTrue(in_array('ddl_restriction', $checkKeys, true), 'ddl_restriction geprüft');
+
+        $joinedSql = implode("\n", $mockPdo->capturedSql);
+        $this->assertStringContains('actor_user_id, entity_type, entity_id, action, old_values, new_values', $joinedSql, 'verifyHardening INSERT nutzt echtes audit_logs-Schema');
+        $this->assertStringContains('VALUES (NULL,', $joinedSql, 'verifyHardening INSERT nutzt actor_user_id = NULL wegen FK auf users');
+        $this->assertFalse(str_contains($joinedSql, 'user_id, action'), 'Keine veraltete Spalte user_id im INSERT');
     }
 
     private function testDeploymentEnvironmentDetectionAndDefaults(): void
@@ -485,7 +502,10 @@ final class DatabasePrivilegeHardeningTest
         ));
 
         $this->assertSame('docker_local', $resDockerLocal['environment']);
-        $this->assertStringContains('docker compose exec -T db mysql -u root -p < serviceanker_grants.sql', $resDockerLocal['sql']);
+        $this->assertStringContains("ALTER USER 'sa_app'@'%' IDENTIFIED BY 'RealAppPass99!';", $resDockerLocal['sql'], 'Explizites Runtime-Passwort synchronisiert bestehende Docker-/DB-User');
+        $this->assertStringContains("ALTER USER 'sa_mig'@'%' IDENTIFIED BY 'RealMigPass99!';", $resDockerLocal['sql'], 'Explizites Migrator-Passwort synchronisiert bestehende DB-User');
+        $this->assertStringContains('docker compose exec -T db sh -c \'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root\' < serviceanker_grants.sql', $resDockerLocal['sql']);
+        $this->assertStringContains('DB_*-Zeilen in Host-.env ERSETZEN', $resDockerLocal['env_snippet']);
         $this->assertStringContains('docker compose up -d --force-recreate app worker', $resDockerLocal['env_snippet']);
         $this->assertStringContains("'docker compose restart' übernimmt KEINE", $resDockerLocal['env_snippet']);
         $this->assertStringContains('AUTO_MIGRATE=true', $resDockerLocal['env_snippet']);
@@ -495,12 +515,14 @@ final class DatabasePrivilegeHardeningTest
 
         $dockerLocalSteps = $instructions['docker_local']['steps'];
         $this->assertSame(3, count($dockerLocalSteps));
-        $this->assertStringContains('exec -T db mysql', $dockerLocalSteps[0]['command']);
+        $this->assertStringContains('exec -T db sh -c', $dockerLocalSteps[0]['command']);
+        $this->assertStringContains('MYSQL_PWD="$MYSQL_ROOT_PASSWORD"', $dockerLocalSteps[0]['command']);
         $this->assertStringContains('docker-compose.prod.yml', (string) $dockerLocalSteps[0]['alt_command']);
         $this->assertStringContains('docker compose up -d --force-recreate app worker', $dockerLocalSteps[1]['command']);
+        $this->assertStringContains('keine doppelten DB_PASSWORD-Zeilen', $dockerLocalSteps[1]['description']);
         $this->assertStringContains('docker compose exec app php bin/migrate.php', $dockerLocalSteps[2]['command']);
 
-        // Warnung bei MySQL Host-Filter 'localhost' in Docker & Platzhalter-Passwörtern
+        // Warnung bei MySQL Host-Filter 'localhost' in Docker & Platzhalter-Passwörtern (und KEIN ALTER USER bei Platzhaltern!)
         $resDockerWarn = $service->generateFromDto(new GenerateDatabaseGrantsDto(
             tier:        'b',
             driver:      'mysql',
@@ -509,6 +531,7 @@ final class DatabasePrivilegeHardeningTest
             host:        'localhost',
             environment: 'docker_external',
         ));
+        $this->assertFalse(str_contains($resDockerWarn['sql'], "ALTER USER 'sa_app'"), 'Leeres Passwort überschreibt bestehende DB-User nicht mit Beispielpasswort');
         $warnJoined = implode("\n", $resDockerWarn['instructions']['docker_external']['warnings']);
         $this->assertStringContains("Host-Filter 'localhost'", $warnJoined);
         $this->assertStringContains('Beispiel-Passwörter', $warnJoined);
@@ -538,7 +561,7 @@ final class DatabasePrivilegeHardeningTest
         // 1. Mit --env=docker-local --env-snippet --instructions auf stdout
         $cmd1 = 'php ' . escapeshellarg($cliScript) . ' --driver=mysql --db=sa_cli --env=docker-local --no-auditor --env-snippet --instructions';
         $out1 = (string) shell_exec($cmd1);
-        $this->assertStringContains('docker compose exec -T db mysql -u root -p < serviceanker_grants.sql', $out1);
+        $this->assertStringContains('docker compose exec -T db sh -c \'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root\' < serviceanker_grants.sql', $out1);
         $this->assertStringContains('docker compose up -d --force-recreate app worker', $out1);
         $this->assertStringContains('--- .env-Konfiguration ---', $out1);
         $this->assertStringContains('--- Anleitung (Docker Compose (Integrierte DB: local-db)) ---', $out1);

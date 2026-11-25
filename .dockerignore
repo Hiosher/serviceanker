@@ -17,6 +17,7 @@ tests/
 .env
 .env.*
 !.env.example
+serviceanker_grants.sql
 storage/attachments/*
 !storage/attachments/.gitkeep
 storage/exports/*

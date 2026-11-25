@@ -987,7 +987,7 @@ Zur Härtung der Produktionsdatenbank und Erfüllung von Compliance-Anforderunge
 2. **Runtime- / Applikations-User (`serviceanker_app`):**
    * Besitzt minimale DML-Rechte (`SELECT, INSERT, UPDATE, DELETE`) auf Fachdaten.
    * **Keine DDL-Berechtigungen** (kein `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`).
-   * **Strikte Unveränderbarkeit des Audit-Logs (Append-Only):** Auf der Tabelle `audit_logs` werden `UPDATE`, `DELETE`, `DROP` und `TRUNCATE` auf Datenbankebene entzogen (`REVOKE` / `DENY`). Der User darf ausschließlich `SELECT` und `INSERT` ausführen.
+   * **Strikte Unveränderbarkeit des Audit-Logs (Append-Only):** Auf der Tabelle `audit_logs` sind `UPDATE`, `DELETE`, `DROP` und `TRUNCATE` auf Datenbankebene ausgeschlossen (bei MySQL/MariaDB über `REVOKE ALL PRIVILEGES` + `SELECT, INSERT, EXECUTE` auf `db.*` sowie gezielte `UPDATE, DELETE`-Grants je Basistabelle außer `audit_logs`, da MySQL kein Tabellen-`REVOKE` auf `db.*` zulässt; bei PostgreSQL/MS SQL über `REVOKE`/`DENY`). Der User darf auf `audit_logs` ausschließlich `SELECT` und `INSERT` ausführen (unter MySQL/MariaDB bei Erstinstallation vor `migrate.php` oder nach Updates mit neuen Tabellen Grant-Skript einmalig erneut einspielen).
    * Verhindert Spurenverwischung selbst bei einer hypothetischen SQL-Injection oder Web-Server-Kompromittierung.
    * Konfigurierbar über standardmäßiges `DB_USERNAME` und `DB_PASSWORD`.
 3. **Optionaler Revisor- / Audit-User (`serviceanker_auditor`):**
@@ -1020,7 +1020,7 @@ Administratoren können passende Berechtigungsskripte, `.env`-Snippets und umgeb
 php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local --output=/tmp/serviceanker_grants.sql
 
 # Docker Compose (direkte Pipe in MySQL-Container):
-php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local | docker compose exec -T db mysql -u root -p
+php bin/generate_db_grants.php --driver=mysql --db=serviceanker --env=docker-local | docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root'
 
 # PostgreSQL (mit --env-snippet und --instructions):
 php bin/generate_db_grants.php --driver=pgsql --db=serviceanker --app-user=sa_app --migrator-user=sa_migrator --env=linux --env-snippet --instructions

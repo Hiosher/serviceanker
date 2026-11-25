@@ -136,6 +136,7 @@ final class FolderTreeGenerator
         'vendor',
         'node_modules',
         'GEMINI.md',
+        'serviceanker_grants.sql',
     ];
 
     public function __construct(string $rootDir)

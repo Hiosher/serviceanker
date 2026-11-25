@@ -18,6 +18,16 @@ window.ServiceAnker = {
     modal: { confirm, alert, prompt }
 };
 
+const MODULE_ASSET_QUERY = (() => {
+    try {
+        return new URL(import.meta.url).search || '';
+    } catch {
+        return '';
+    }
+})();
+
+const importModule = (relPath) => import(`${relPath}${MODULE_ASSET_QUERY}`);
+
 document.addEventListener('DOMContentLoaded', () => {
     // Globale Kernmodule
     initTheme();
@@ -31,87 +41,87 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Fach- & Admin-Module bedarfsgesteuert nach DOM-Markern nachladen
     if (document.getElementById('notificationsForm') || document.getElementById('csat-form')) {
-        import('./modules/portal_profile.js').then((m) => {
+        importModule('./modules/portal_profile.js').then((m) => {
             m.initProfileNotifications();
             m.initCsatFeedback();
         });
     }
     if (document.getElementById('smart-search-input')) {
-        import('./modules/smart_search.js').then((m) => m.initSmartSearch());
+        importModule('./modules/smart_search.js').then((m) => m.initSmartSearch());
     }
     if (document.getElementById('deflection-suggestions')) {
-        import('./modules/deflection.js').then((m) => m.initTicketDeflection());
+        importModule('./modules/deflection.js').then((m) => m.initTicketDeflection());
     }
     if (document.getElementById('catalog-grid')) {
-        import('./modules/catalog.js').then((m) => m.initCatalog());
+        importModule('./modules/catalog.js').then((m) => m.initCatalog());
     }
     if (document.getElementById('ticket-collaboration-root')) {
-        import('./modules/collision.js').then((m) => m.initCollisionDetection());
+        importModule('./modules/collision.js').then((m) => m.initCollisionDetection());
     }
     if (document.getElementById('ticket-comment-stream') || document.getElementById('ticket-action-bar-wrap')) {
-        import('./modules/ticket_actions.js').then((m) => m.initTicketActions());
+        importModule('./modules/ticket_actions.js').then((m) => m.initTicketActions());
     }
     if (
         document.querySelector(
             '.ticket-table-main, form[action="/tickets/incident"], form[action="/tickets/request"], #create-change-form, #ticket-collaboration-root'
         )
     ) {
-        import('./modules/tickets.js').then((m) => m.initTickets());
+        importModule('./modules/tickets.js').then((m) => m.initTickets());
     }
     if (document.getElementById('war-room-root')) {
-        import('./modules/major_incidents.js').then((m) => m.initMajorIncidents());
+        importModule('./modules/major_incidents.js').then((m) => m.initMajorIncidents());
     }
     if (document.getElementById('ldap-config-form')) {
-        import('./modules/ldap.js').then((m) => m.initLdapAdmin());
+        importModule('./modules/ldap.js').then((m) => m.initLdapAdmin());
     }
     if (document.querySelector('.markdown-body, .doc-toc, .tab-btn[data-tab="tab-documentation"]')) {
-        import('./modules/docs.js').then((m) => m.initMarkdownDocs());
+        importModule('./modules/docs.js').then((m) => m.initMarkdownDocs());
     }
     if (
         window.location.pathname.startsWith('/app-procurement') ||
         window.location.pathname.startsWith('/procurement') ||
         document.querySelector('select[data-auto-submit="true"], #proc-wizard-form, #procurement-dossier-root, .proc-test-matrix')
     ) {
-        import('./modules/procurement.js').then((m) => m.initProcurement());
+        importModule('./modules/procurement.js').then((m) => m.initProcurement());
     }
     if (document.getElementById('blueprint-designer-form')) {
-        import('./modules/procurement_blueprint_designer.js').then((m) => m.initProcurementBlueprintDesigner());
+        importModule('./modules/procurement_blueprint_designer.js').then((m) => m.initProcurementBlueprintDesigner());
     }
     if (
         document.querySelector('[data-cmdb-attr-form], #topology-root, #modal-assign-license, #template-form:not([data-admin-template-form])')
     ) {
-        import('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
+        importModule('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
     }
     if (
         document.querySelector(
             '[data-irm-request-form], [data-irm-campaign-form], [data-irm-regularize-toggle], .ci-tab-btn[data-ci-tab]'
         )
     ) {
-        import('./modules/irm.js').then((m) => m.initIrm());
+        importModule('./modules/irm.js').then((m) => m.initIrm());
     }
     if (document.querySelector('[data-admin-users-rbac]')) {
-        import('./modules/admin_users_rbac.js').then((m) => m.initAdminUsersRbac());
+        importModule('./modules/admin_users_rbac.js').then((m) => m.initAdminUsersRbac());
     }
     if (document.querySelector('[data-admin-service-routing]')) {
-        import('./modules/admin_service_routing.js').then((m) => m.initAdminServiceRouting());
+        importModule('./modules/admin_service_routing.js').then((m) => m.initAdminServiceRouting());
     }
     if (document.querySelector('[data-admin-template-form]')) {
-        import('./modules/admin_templates.js').then((m) => m.initAdminTemplates());
+        importModule('./modules/admin_templates.js').then((m) => m.initAdminTemplates());
     }
     if (
         document.querySelector(
             '#admin-category-form-root, #admin-canned-responses-root, #admin-macros-root, #admin-csat-root, [data-progress-width], #dag-graph-wrapper'
         )
     ) {
-        import('./modules/admin_catalog_macros.js').then((m) => m.initAdminCatalogMacros());
+        importModule('./modules/admin_catalog_macros.js').then((m) => m.initAdminCatalogMacros());
     }
     if (document.querySelector('[data-admin-mail-root]')) {
-        import('./modules/admin_mail.js').then((m) => m.initAdminMail());
+        importModule('./modules/admin_mail.js').then((m) => m.initAdminMail());
     }
     if (document.querySelector('[data-admin-integrations], #cmdb-type-template-form, #llm-admin-root, #webhooks-admin-root')) {
-        import('./modules/admin_integrations.js').then((m) => m.initAdminIntegrations());
+        importModule('./modules/admin_integrations.js').then((m) => m.initAdminIntegrations());
     }
     if (document.querySelector('[data-admin-settings]')) {
-        import('./modules/admin_settings.js').then((m) => m.initAdminSettings());
+        importModule('./modules/admin_settings.js').then((m) => m.initAdminSettings());
     }
 });

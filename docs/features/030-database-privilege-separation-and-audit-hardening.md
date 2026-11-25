@@ -88,19 +88,45 @@ Ein essenzieller architektonischer Aspekt ist der Erhalt lokaler ACID-Transaktio
 
 #### A. MySQL 8.x / MariaDB
 ```sql
+USE `serviceanker`;
+
 -- 1. Migration-User (volles Schema- und Datenrecht)
-CREATE USER 'serviceanker_migrator'@'%' IDENTIFIED BY 'StarkesPasswort1!';
+CREATE USER IF NOT EXISTS 'serviceanker_migrator'@'%' IDENTIFIED BY 'StarkesPasswort1!';
 GRANT ALL PRIVILEGES ON `serviceanker`.* TO 'serviceanker_migrator'@'%';
 
--- 2. Runtime / App-User (Least Privilege)
-CREATE USER 'serviceanker_app'@'%' IDENTIFIED BY 'StarkesPasswort2!';
--- DML auf alle Tabellen
-GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON `serviceanker`.* TO 'serviceanker_app'@'%';
--- Audit-Trail Härtung: Entzug von Modifikations- und Löschrechten auf audit_logs
-REVOKE UPDATE, DELETE, DROP ON `serviceanker`.`audit_logs` FROM 'serviceanker_app'@'%';
+-- 2. Runtime / App-User (Least Privilege: SELECT/INSERT/EXECUTE auf DB-Ebene, UPDATE/DELETE nur auf Nicht-Audit-Tabellen)
+CREATE USER IF NOT EXISTS 'serviceanker_app'@'%' IDENTIFIED BY 'StarkesPasswort2!';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'serviceanker_app'@'%';
+GRANT SELECT, INSERT, EXECUTE ON `serviceanker`.* TO 'serviceanker_app'@'%';
 
--- 3. Optionaler Revisor / Audit-User (Read-Only)
-CREATE USER 'serviceanker_auditor'@'%' IDENTIFIED BY 'StarkesPasswort3!';
+-- 3. Optionaler Revisor / Audit-User (Read-Only auf audit_logs)
+CREATE USER IF NOT EXISTS 'serviceanker_auditor'@'%' IDENTIFIED BY 'StarkesPasswort3!';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'serviceanker_auditor'@'%';
+
+-- Da MySQL/MariaDB kein REVOKE ON `db`.`table` für DB-Grants (`db.*`) unterstützt (Fehler 1147),
+-- vergibt der Generator per temporärer Stored Procedure UPDATE und DELETE auf alle Basistabellen außer `audit_logs`
+-- sowie SELECT auf `audit_logs` für `serviceanker_auditor`.
+DELIMITER //
+CREATE PROCEDURE `serviceanker`.`_sa_grant_least_privilege`()
+BEGIN
+    DECLARE v_done INT DEFAULT 0;
+    DECLARE v_tbl VARCHAR(128);
+    DECLARE cur CURSOR FOR
+        SELECT TABLE_NAME FROM information_schema.TABLES
+        WHERE TABLE_SCHEMA = 'serviceanker' AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> 'audit_logs';
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
+    OPEN cur;
+    grant_loop: LOOP
+        FETCH cur INTO v_tbl;
+        IF v_done = 1 THEN LEAVE grant_loop; END IF;
+        SET @sql = CONCAT('GRANT UPDATE, DELETE ON `serviceanker`.`', REPLACE(v_tbl, '`', '``'), '` TO \'serviceanker_app\'@\'%\'');
+        PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+    END LOOP;
+    CLOSE cur;
+END //
+DELIMITER ;
+CALL `serviceanker`.`_sa_grant_least_privilege`();
+DROP PROCEDURE IF EXISTS `serviceanker`.`_sa_grant_least_privilege`;
 GRANT SELECT ON `serviceanker`.`audit_logs` TO 'serviceanker_auditor'@'%';
 
 FLUSH PRIVILEGES;

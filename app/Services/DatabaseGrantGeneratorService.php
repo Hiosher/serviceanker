@@ -102,6 +102,7 @@ final class DatabaseGrantGeneratorService
         ?DeploymentEnvironment $environment = null
     ): string {
         $cleanDb       = $this->escapeMysqlIdent($database);
+        $cleanDbSql    = $this->escapeMysqlString(trim($database));
         $cleanHost     = $this->escapeMysqlString($host);
         $cleanMigUser  = $this->escapeMysqlString($migratorUser);
         $cleanMigPass  = $this->escapeMysqlString($migratorPassword);
@@ -118,27 +119,110 @@ final class DatabaseGrantGeneratorService
         }
         $out[] = "-- ==============================================================================";
         $out[] = "";
+        $out[] = "CREATE DATABASE IF NOT EXISTS `{$cleanDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;";
+        $out[] = "USE `{$cleanDb}`;";
+        $out[] = "";
         $out[] = "-- 1. Migration-User (volles Schema- und DDL/DML-Recht für bin/migrate.php)";
         $out[] = "CREATE USER IF NOT EXISTS '{$cleanMigUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanMigPass}';";
+        if (!$this->isPlaceholderPassword($migratorPassword)) {
+            $out[] = "ALTER USER '{$cleanMigUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanMigPass}';";
+        }
         $out[] = "GRANT ALL PRIVILEGES ON `{$cleanDb}`.* TO '{$cleanMigUser}'@'{$cleanHost}';";
         $out[] = "";
         $out[] = "-- 2. Runtime- / App-User (Least Privilege DML für Web & Worker)";
         $out[] = "CREATE USER IF NOT EXISTS '{$cleanAppUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanAppPass}';";
-        $out[] = "GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON `{$cleanDb}`.* TO '{$cleanAppUser}'@'{$cleanHost}';";
-        $out[] = "";
-        $out[] = "-- Audit-Trail Härtung: Entzug von Modifikations- und Löschrechten auf audit_logs (Append-Only)";
-        $out[] = "REVOKE UPDATE, DELETE, DROP ON `{$cleanDb}`.`audit_logs` FROM '{$cleanAppUser}'@'{$cleanHost}';";
+        if (!$this->isPlaceholderPassword($appPassword)) {
+            $out[] = "ALTER USER '{$cleanAppUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanAppPass}';";
+        }
+        $out[] = "-- Bisherige Breitband-/DDL-Rechte (z. B. Docker MYSQL_USER ALL PRIVILEGES) sauber zurücksetzen";
+        $out[] = "REVOKE ALL PRIVILEGES, GRANT OPTION FROM '{$cleanAppUser}'@'{$cleanHost}';";
+        $out[] = "-- Basis-DML auf Datenbankebene (SELECT, INSERT, EXECUTE für bestehende & neue Tabellen, OHNE UPDATE/DELETE/DDL)";
+        $out[] = "GRANT SELECT, INSERT, EXECUTE ON `{$cleanDb}`.* TO '{$cleanAppUser}'@'{$cleanHost}';";
         $out[] = "";
 
-        if (!empty($auditorUser)) {
-            $cleanAudUser = $this->escapeMysqlString($auditorUser);
+        $hasAuditor = !empty($auditorUser);
+        if ($hasAuditor) {
+            $cleanAudUser = $this->escapeMysqlString((string) $auditorUser);
             $cleanAudPass = $this->escapeMysqlString((string) $auditorPassword);
             $out[] = "-- 3. Optionaler Revisor / Compliance Read-Only User (SIEM, Auditoren)";
             $out[] = "CREATE USER IF NOT EXISTS '{$cleanAudUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanAudPass}';";
-            $out[] = "GRANT SELECT ON `{$cleanDb}`.`audit_logs` TO '{$cleanAudUser}'@'{$cleanHost}';";
+            if (!$this->isPlaceholderPassword($auditorPassword)) {
+                $out[] = "ALTER USER '{$cleanAudUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanAudPass}';";
+            }
+            $out[] = "REVOKE ALL PRIVILEGES, GRANT OPTION FROM '{$cleanAudUser}'@'{$cleanHost}';";
             $out[] = "";
         }
 
+        // MySQL/MariaDB kennt kein DENY und kein REVOKE auf `db`.`table`, wenn Rechte über `db.*` vergeben wurden (Error 1147).
+        // Deshalb vergibt eine temporäre Prozedur UPDATE/DELETE gezielt für alle Basistabellen außer `audit_logs`.
+        $out[] = "-- Audit-Trail Härtung (MySQL/MariaDB):";
+        $out[] = "-- MySQL/MariaDB erlaubt kein REVOKE ... ON `db`.`table` auf ein Datenbank-GRANT (`db.*`) (Fehler 1147).";
+        $out[] = "-- Daher werden UPDATE und DELETE gezielt pro Basistabelle außer `audit_logs` vergeben (`audit_logs` bleibt Append-Only).";
+        $out[] = "DELIMITER //";
+        $out[] = "DROP PROCEDURE IF EXISTS `{$cleanDb}`.`_sa_grant_least_privilege` //";
+        $out[] = "CREATE PROCEDURE `{$cleanDb}`.`_sa_grant_least_privilege`()";
+        $out[] = "BEGIN";
+        $out[] = "    DECLARE v_done INT DEFAULT 0;";
+        $out[] = "    DECLARE v_tbl VARCHAR(128);";
+        $out[] = "    DECLARE v_db VARCHAR(128) DEFAULT '{$cleanDbSql}';";
+        $out[] = "    DECLARE v_app_grantee VARCHAR(512) DEFAULT CONCAT(QUOTE('{$cleanAppUser}'), '@', QUOTE('{$cleanHost}'));";
+        if ($hasAuditor) {
+            $out[] = "    DECLARE v_aud_grantee VARCHAR(512) DEFAULT CONCAT(QUOTE('{$cleanAudUser}'), '@', QUOTE('{$cleanHost}'));";
+            $out[] = "    DECLARE v_audit_exists INT DEFAULT 0;";
+        }
+        $out[] = "    DECLARE v_granted INT DEFAULT 0;";
+        $out[] = "    DECLARE cur CURSOR FOR";
+        $out[] = "        SELECT TABLE_NAME";
+        $out[] = "        FROM information_schema.TABLES";
+        $out[] = "        WHERE TABLE_SCHEMA = v_db";
+        $out[] = "          AND TABLE_TYPE = 'BASE TABLE'";
+        $out[] = "          AND TABLE_NAME <> 'audit_logs';";
+        $out[] = "    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;";
+        $out[] = "";
+        $out[] = "    OPEN cur;";
+        $out[] = "    grant_loop: LOOP";
+        $out[] = "        FETCH cur INTO v_tbl;";
+        $out[] = "        IF v_done = 1 THEN";
+        $out[] = "            LEAVE grant_loop;";
+        $out[] = "        END IF;";
+        $out[] = "        SET @sa_grant_sql = CONCAT(";
+        $out[] = "            'GRANT UPDATE, DELETE ON `',";
+        $out[] = "            REPLACE(v_db, '`', '``'),";
+        $out[] = "            '`.`',";
+        $out[] = "            REPLACE(v_tbl, '`', '``'),";
+        $out[] = "            '` TO ',";
+        $out[] = "            v_app_grantee";
+        $out[] = "        );";
+        $out[] = "        PREPARE sa_grant_stmt FROM @sa_grant_sql;";
+        $out[] = "        EXECUTE sa_grant_stmt;";
+        $out[] = "        DEALLOCATE PREPARE sa_grant_stmt;";
+        $out[] = "        SET v_granted = v_granted + 1;";
+        $out[] = "    END LOOP;";
+        $out[] = "    CLOSE cur;";
+        if ($hasAuditor) {
+            $out[] = "";
+            $out[] = "    SELECT COUNT(*) INTO v_audit_exists";
+            $out[] = "    FROM information_schema.TABLES";
+            $out[] = "    WHERE TABLE_SCHEMA = v_db";
+            $out[] = "      AND TABLE_NAME = 'audit_logs';";
+            $out[] = "    IF v_audit_exists > 0 THEN";
+            $out[] = "        SET @sa_aud_sql = CONCAT('GRANT SELECT ON `', REPLACE(v_db, '`', '``'), '`.`audit_logs` TO ', v_aud_grantee);";
+            $out[] = "        PREPARE sa_aud_stmt FROM @sa_aud_sql;";
+            $out[] = "        EXECUTE sa_aud_stmt;";
+            $out[] = "        DEALLOCATE PREPARE sa_aud_stmt;";
+            $out[] = "    END IF;";
+        }
+        $out[] = "";
+        $out[] = "    IF v_granted = 0 THEN";
+        $out[] = "        SELECT 'Hinweis: Noch keine Fach-Tabellen vorhanden. Nach bin/migrate.php dieses Skript einmalig erneut ausführen.' AS hinweis;";
+        $out[] = "    ELSE";
+        $out[] = "        SELECT CONCAT('OK: UPDATE/DELETE auf ', v_granted, ' Tabellen vergeben; audit_logs bleibt strikt Append-Only.') AS status;";
+        $out[] = "    END IF;";
+        $out[] = "END //";
+        $out[] = "DELIMITER ;";
+        $out[] = "CALL `{$cleanDb}`.`_sa_grant_least_privilege`();";
+        $out[] = "DROP PROCEDURE IF EXISTS `{$cleanDb}`.`_sa_grant_least_privilege`;";
+        $out[] = "";
         $out[] = "FLUSH PRIVILEGES;";
         $out[] = "";
 
@@ -183,6 +267,10 @@ final class DatabaseGrantGeneratorService
         $out[] = "BEGIN";
         $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawMigUser}') THEN";
         $out[] = "        CREATE USER {$cleanMigUser} WITH PASSWORD '{$cleanMigPass}';";
+        if (!$this->isPlaceholderPassword($migratorPassword)) {
+            $out[] = "    ELSE";
+            $out[] = "        ALTER USER {$cleanMigUser} WITH PASSWORD '{$cleanMigPass}';";
+        }
         $out[] = "    END IF;";
         $out[] = "END";
         $out[] = "$$;";
@@ -198,6 +286,10 @@ final class DatabaseGrantGeneratorService
         $out[] = "BEGIN";
         $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawAppUser}') THEN";
         $out[] = "        CREATE USER {$cleanAppUser} WITH PASSWORD '{$cleanAppPass}';";
+        if (!$this->isPlaceholderPassword($appPassword)) {
+            $out[] = "    ELSE";
+            $out[] = "        ALTER USER {$cleanAppUser} WITH PASSWORD '{$cleanAppPass}';";
+        }
         $out[] = "    END IF;";
         $out[] = "END";
         $out[] = "$$;";
@@ -221,6 +313,10 @@ final class DatabaseGrantGeneratorService
             $out[] = "BEGIN";
             $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawAudUser}') THEN";
             $out[] = "        CREATE USER {$cleanAudUser} WITH PASSWORD '{$cleanAudPass}';";
+            if (!$this->isPlaceholderPassword($auditorPassword)) {
+                $out[] = "    ELSE";
+                $out[] = "        ALTER USER {$cleanAudUser} WITH PASSWORD '{$cleanAudPass}';";
+            }
             $out[] = "    END IF;";
             $out[] = "END";
             $out[] = "$$;";
@@ -274,6 +370,12 @@ final class DatabaseGrantGeneratorService
         $out[] = "BEGIN";
         $out[] = "    CREATE LOGIN [{$cleanMigUser}] WITH PASSWORD = N'{$cleanMigPass}';";
         $out[] = "END";
+        if (!$this->isPlaceholderPassword($migratorPassword)) {
+            $out[] = "ELSE";
+            $out[] = "BEGIN";
+            $out[] = "    ALTER LOGIN [{$cleanMigUser}] WITH PASSWORD = N'{$cleanMigPass}';";
+            $out[] = "END";
+        }
         $out[] = "GO";
         $out[] = "IF NOT EXISTS (SELECT * FROM sys.database_principals WHERE name = N'{$rawMigUser}')";
         $out[] = "BEGIN";
@@ -288,6 +390,12 @@ final class DatabaseGrantGeneratorService
         $out[] = "BEGIN";
         $out[] = "    CREATE LOGIN [{$cleanAppUser}] WITH PASSWORD = N'{$cleanAppPass}';";
         $out[] = "END";
+        if (!$this->isPlaceholderPassword($appPassword)) {
+            $out[] = "ELSE";
+            $out[] = "BEGIN";
+            $out[] = "    ALTER LOGIN [{$cleanAppUser}] WITH PASSWORD = N'{$cleanAppPass}';";
+            $out[] = "END";
+        }
         $out[] = "GO";
         $out[] = "IF NOT EXISTS (SELECT * FROM sys.database_principals WHERE name = N'{$rawAppUser}')";
         $out[] = "BEGIN";
@@ -313,6 +421,12 @@ final class DatabaseGrantGeneratorService
             $out[] = "BEGIN";
             $out[] = "    CREATE LOGIN [{$cleanAudUser}] WITH PASSWORD = N'{$cleanAudPass}';";
             $out[] = "END";
+            if (!$this->isPlaceholderPassword($auditorPassword)) {
+                $out[] = "ELSE";
+                $out[] = "BEGIN";
+                $out[] = "    ALTER LOGIN [{$cleanAudUser}] WITH PASSWORD = N'{$cleanAudPass}';";
+                $out[] = "END";
+            }
             $out[] = "GO";
             $out[] = "IF NOT EXISTS (SELECT * FROM sys.database_principals WHERE name = N'{$rawAudUser}')";
             $out[] = "BEGIN";
@@ -506,6 +620,9 @@ final class DatabaseGrantGeneratorService
         $out[] = "-- ==============================================================================";
         $out[] = "";
         $out[] = "CREATE USER IF NOT EXISTS '{$cleanUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanPass}';";
+        if (!$this->isPlaceholderPassword($password)) {
+            $out[] = "ALTER USER '{$cleanUser}'@'{$cleanHost}' IDENTIFIED BY '{$cleanPass}';";
+        }
         $out[] = "GRANT ALL PRIVILEGES ON `{$cleanDb}`.* TO '{$cleanUser}'@'{$cleanHost}';";
         $out[] = "FLUSH PRIVILEGES;";
         $out[] = "";
@@ -533,6 +650,10 @@ final class DatabaseGrantGeneratorService
         $out[] = "BEGIN";
         $out[] = "    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{$rawUser}') THEN";
         $out[] = "        CREATE USER {$cleanUser} WITH PASSWORD '{$cleanPass}';";
+        if (!$this->isPlaceholderPassword($password)) {
+            $out[] = "    ELSE";
+            $out[] = "        ALTER USER {$cleanUser} WITH PASSWORD '{$cleanPass}';";
+        }
         $out[] = "    END IF;";
         $out[] = "END";
         $out[] = "$$;";
@@ -568,6 +689,12 @@ final class DatabaseGrantGeneratorService
         $out[] = "BEGIN";
         $out[] = "    CREATE LOGIN [{$cleanUser}] WITH PASSWORD = N'{$cleanPass}';";
         $out[] = "END";
+        if (!$this->isPlaceholderPassword($password)) {
+            $out[] = "ELSE";
+            $out[] = "BEGIN";
+            $out[] = "    ALTER LOGIN [{$cleanUser}] WITH PASSWORD = N'{$cleanPass}';";
+            $out[] = "END";
+        }
         $out[] = "GO";
         $out[] = "IF NOT EXISTS (SELECT * FROM sys.database_principals WHERE name = N'{$rawUser}')";
         $out[] = "BEGIN";
@@ -597,7 +724,7 @@ final class DatabaseGrantGeneratorService
         if ($environment !== null) {
             $lines[] = "# Zielumgebung: " . $environment->label();
             if ($environment->isDocker()) {
-                $lines[] = "# Docker-Aktivierung: Werte in Host-.env speichern und Container neu erstellen:";
+                $lines[] = "# Docker-Aktivierung: Bestehende DB_*-Zeilen in Host-.env ERSETZEN (nicht doppelt anhängen!) und Container neu erstellen:";
                 $lines[] = "#   docker compose up -d --force-recreate app worker";
                 $lines[] = "#   (Prod: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate app worker)";
                 $lines[] = "# Wichtig: 'docker compose restart' übernimmt KEINE geänderten .env-Variablen!";
@@ -608,10 +735,10 @@ final class DatabaseGrantGeneratorService
                     $lines[] = "# Hinweis (local-db): DB_ROOT_PASSWORD bleibt in .env für Admin-Befehle im DB-Container relevant.";
                 }
             } elseif ($environment === DeploymentEnvironment::LINUX_BARE_METAL) {
-                $lines[] = "# Hinweis (Bare-Metal): .env mit 'chmod 600 .env' schützen und Worker neu starten:";
+                $lines[] = "# Hinweis (Bare-Metal): Bestehende DB_*-Zeilen in .env ERSETZEN, mit 'chmod 600 .env' schützen und Worker neu starten:";
                 $lines[] = "#   sudo systemctl restart serviceanker-worker.service";
             } else {
-                $lines[] = "# Hinweis (Windows IIS): Nach Änderung den Application Pool recyceln:";
+                $lines[] = "# Hinweis (Windows IIS): Bestehende DB_*-Zeilen in .env ERSETZEN und den Application Pool recyceln:";
                 $lines[] = "#   Restart-WebAppPool -Name \"ServiceAnker\"";
             }
 
@@ -619,7 +746,7 @@ final class DatabaseGrantGeneratorService
                 || (($tier === 'b' || $tier === 'c') && $this->isPlaceholderPassword($migratorPassword))
                 || ($tier === 'c' && $this->isPlaceholderPassword($auditorPassword));
             if ($hasPlaceholder) {
-                $lines[] = "# ACHTUNG: Beispiel-Passwörter vor Produktivbetrieb (APP_ENV=production) durch eigene Kennwörter ersetzen!";
+                $lines[] = "# ACHTUNG: Leere Passwortfelder erhielten Beispiel-Passwörter! Existiert ein DB-User bereits (z. B. Docker MYSQL_USER), bleibt sein altes DB-Passwort unverändert.";
             }
             $lines[] = "";
         }
@@ -728,9 +855,9 @@ final class DatabaseGrantGeneratorService
         $sqlAltCommand = null;
 
         if ($env === DeploymentEnvironment::DOCKER_LOCAL && $driver === 'mysql') {
-            $sqlStepDesc   = "Der Compose-Service 'db' bindet Port 3306 standardmäßig nur an 127.0.0.1 und schließt ihn in docker-compose.prod.yml komplett. Spiele das Skript als 'root' (DB_ROOT_PASSWORD aus .env) direkt per Pipe ein:";
+            $sqlStepDesc   = "Der Compose-Service 'db' bindet Port 3306 standardmäßig nur an 127.0.0.1 und schließt ihn in docker-compose.prod.yml komplett. Weil '-T' kein TTY für eine '-p'-Passwortabfrage bereitstellt, nutzt der Aufruf direkt die Container-Variable MYSQL_ROOT_PASSWORD (aus DB_ROOT_PASSWORD in .env):";
             $sqlAltLabel   = "Produktiv-Override (docker-compose.prod.yml):";
-            $sqlAltCommand = "docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T db mysql -u root -p < serviceanker_grants.sql";
+            $sqlAltCommand = 'docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T db sh -c \'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root\' < serviceanker_grants.sql';
         } elseif ($env === DeploymentEnvironment::DOCKER_EXTERNAL) {
             $sqlStepDesc = "Führe das SQL-Skript mit administrativen DB-Rechten (root / postgres / sa) gegen den externen Datenbank-Host aus. Bei MySQL muss der Host-Filter '%' bzw. die IP des Docker-Hosts erlauben:";
         } elseif ($env === DeploymentEnvironment::LINUX_BARE_METAL) {
@@ -745,24 +872,33 @@ final class DatabaseGrantGeneratorService
         $migAltCommand = null;
 
         if ($env->isDocker()) {
-            $envStepDesc   = "Trage das .env-Snippet in die '.env'-Datei auf dem Docker-Host ein und erzeuge 'app' sowie 'worker' neu. Ein bloßes 'docker compose restart' genügt nicht, da gesetzte Container-Variablen aus env_file erhalten bleiben (und docker-compose.prod.yml die Datei .env nicht mountet):";
+            $envStepDesc   = "Ersetze die bisherigen DB_*-Einträge in der '.env'-Datei auf dem Docker-Host durch das .env-Snippet (keine doppelten DB_PASSWORD-Zeilen anlegen!) und erzeuge 'app' sowie 'worker' neu. Ein bloßes 'docker compose restart' genügt nicht, da gesetzte Container-Variablen aus env_file erhalten bleiben (und docker-compose.prod.yml die Datei .env nicht mountet):";
             $envCommand    = "docker compose up -d --force-recreate app worker";
             $envAltLabel   = "Produktiv-Override (docker-compose.prod.yml):";
             $envAltCommand = "docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-recreate app worker";
 
             $migStepDesc   = "Prüfe die Schema-Migration direkt im App-Container (in docker-compose.prod.yml ist AUTO_MIGRATE=false) und starte danach oben die Live-Berechtigungsprüfung:";
+            if ($driver === 'mysql' && ($tier === 'b' || $tier === 'c')) {
+                $migStepDesc .= " (Hinweis für MySQL/MariaDB: Falls die DB bei Schritt 1 noch leer war oder künftig per Migration neue Tabellen entstehen, Grant-Skript nach 'bin/migrate.php' erneut ausführen.)";
+            }
             $migCommand    = "docker compose exec app php bin/migrate.php";
             $migAltLabel   = "Produktiv-Override (docker-compose.prod.yml):";
             $migAltCommand = "docker compose -f docker-compose.yml -f docker-compose.prod.yml exec app php bin/migrate.php";
         } elseif ($env === DeploymentEnvironment::LINUX_BARE_METAL) {
-            $envStepDesc = "Speichere die Zeilen in deiner '.env' im Anwendungsstammverzeichnis, beschränke die Dateirechte (0600) und starte den Hintergrund-Worker sowie ggf. Apache/PHP-FPM neu:";
+            $envStepDesc = "Ersetze bestehende DB_*-Zeilen in deiner '.env' im Anwendungsstammverzeichnis durch das Snippet (keine doppelten Keys anlegen), beschränke die Dateirechte (0600) und starte den Hintergrund-Worker sowie ggf. Apache/PHP-FPM neu:";
             $envCommand  = "chmod 600 .env && sudo systemctl restart serviceanker-worker.service";
             $migStepDesc = "Führe die Migration im Anwendungsstammverzeichnis aus und klicke danach oben auf 'Härtungsstatus & Berechtigungen live prüfen':";
+            if ($driver === 'mysql' && ($tier === 'b' || $tier === 'c')) {
+                $migStepDesc .= " (Hinweis für MySQL/MariaDB: War die DB bei Schritt 1 noch leer oder entstehen später neue Tabellen, Grant-Skript nach 'bin/migrate.php' erneut einspielen.)";
+            }
             $migCommand  = "php bin/migrate.php";
         } else {
-            $envStepDesc = "Speichere die Zeilen in deiner '.env' im ServiceAnker-Verzeichnis und recycle den IIS Application Pool, damit PHP-FastCGI die neuen Werte lädt (geplante Worker-Tasks nutzen .env beim nächsten Lauf):";
+            $envStepDesc = "Ersetze bestehende DB_*-Zeilen in deiner '.env' im ServiceAnker-Verzeichnis durch das Snippet (keine doppelten Keys anlegen) und recycle den IIS Application Pool, damit PHP-FastCGI die neuen Werte lädt (geplante Worker-Tasks nutzen .env beim nächsten Lauf):";
             $envCommand  = 'Restart-WebAppPool -Name "ServiceAnker"';
             $migStepDesc = "Führe die Migration in der PowerShell im Installationsverzeichnis aus und klicke danach oben auf 'Härtungsstatus & Berechtigungen live prüfen':";
+            if ($driver === 'mysql' && ($tier === 'b' || $tier === 'c')) {
+                $migStepDesc .= " (Hinweis für MySQL/MariaDB: War die DB bei Schritt 1 noch leer oder entstehen später neue Tabellen, Grant-Skript nach 'bin/migrate.php' erneut einspielen.)";
+            }
             $migCommand  = "php bin/migrate.php";
         }
 
@@ -824,7 +960,7 @@ final class DatabaseGrantGeneratorService
         $cleanDb = preg_replace('/[^a-zA-Z0-9_.-]/', '', $database) ?: 'serviceanker';
 
         if ($env === DeploymentEnvironment::DOCKER_LOCAL && $driver === 'mysql') {
-            return 'docker compose exec -T db mysql -u root -p < serviceanker_grants.sql';
+            return 'docker compose exec -T db sh -c \'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -u root\' < serviceanker_grants.sql';
         }
 
         return match ($driver) {
@@ -969,8 +1105,8 @@ final class DatabaseGrantGeneratorService
         try {
             $pdoConn->beginTransaction();
             $testStmt = $pdoConn->prepare("
-                INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details, ip_address, user_agent, created_at)
-                VALUES (0, 'hardening_diagnostic_check', 'system', 0, 'Rollback-gesicherter Berechtigungs-Test', '127.0.0.1', 'ServiceAnker Diagnostik', CURRENT_TIMESTAMP)
+                INSERT INTO audit_logs (actor_user_id, entity_type, entity_id, action, old_values, new_values, ip_address, user_agent, created_at)
+                VALUES (NULL, 'system', 0, 'hardening_diagnostic_check', NULL, NULL, '127.0.0.1', 'ServiceAnker Diagnostik', CURRENT_TIMESTAMP)
             ");
             $testStmt->execute();
             $pdoConn->rollBack();

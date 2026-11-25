@@ -10608,6 +10608,10 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     gap: 1rem;
 }
 
+.adm-set-form-grid > .form-group {
+    min-width: 0;
+}
+
 .adm-set-results-area {
     margin-top: 1.5rem;
     padding-top: 1.25rem;
