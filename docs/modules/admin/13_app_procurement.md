@@ -10,7 +10,7 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **Anwendungsbeschaffung & Software-Onboarding (`app_procurement`, `F-046` bis `F-057`)** bietet einen hochflexiblen **WebGUI-Blueprint- & Prozess-Designer**, mit dem Administratoren mehrphasige Prüf-, Governance- und Test-Workflows für neue Software und Cloud-Services ohne Programmieraufwand modellieren können. Es integriert eine **erweiterte Bedingungs-Engine (UND/ODER & Gate-Ergebnis-Abhängigkeiten)**, **Gate-spezifische Netto-SLAs**, die **KI-gestützte Dokumentenauswertung (`AiTask::PROCUREMENT_DOC_ANALYSIS`)**, die **1-Klick Go-Live Transition** sowie das standardisierte **10-teilige PDF-Compliance-Dossier**.
+Das Modul **Anwendungsbeschaffung & Software-Onboarding (`app_procurement`, `F-046` bis `F-057`, `F-063`)** bietet einen hochflexiblen **WebGUI-Blueprint- & Prozess-Designer**, mit dem Administratoren mehrphasige Prüf-, Governance- und Test-Workflows für neue Software und Cloud-Services ohne Programmieraufwand modellieren können. Es integriert eine **erweiterte Bedingungs-Engine (UND/ODER & Gate-Ergebnis-Abhängigkeiten)**, **Gate-spezifische Netto-SLAs**, die **KI-gestützte Dokumentenauswertung (`AiTask::PROCUREMENT_DOC_ANALYSIS`)**, die **1-Klick Go-Live Transition** sowie das standardisierte **10-teilige PDF-Compliance-Dossier**.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
@@ -23,8 +23,9 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding (`app_procurement`, `F-0
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Visueller Prozess- & Blueprint-Designer (`/admin/procurement-blueprints`, `F-046`, `F-050`, `F-056`)
+### 2.1 Visueller Prozess- & Blueprint-Designer (`/admin/procurement-blueprints`, `F-046`, `F-050`, `F-056`, `F-063`)
 Unter `/admin/procurement-blueprints` verwaltest du beliebig viele Prozess-Blueprints (z. B. *SaaS / Cloud-Anwendung*, *On-Premises Enterprise Software*, *Low-Risk Desktop-Tool*):
+* **Ergonomische Orientierung & Strukturübersicht (`F-063`):** Umfangreiche Phasen und Gates lassen sich über zyklisch farbkodierte linke Phasenränder (4 Design-Token-Akzente) und zweifarbig abwechselnde linke Gate-Ränder sofort visuell trennen, einzeln oder gesammelt ein-/ausklappen und über die rechts angeheftete Strukturübersicht (mit Live-Synchronisation, kombiniertem Scrollspy-/Fokus-Tracking, Direktsprung und schnellem *„Speichern“*-Button) gezielt ansteuern.
 1. **Grunddaten & Service-Center-Einschränkung (`F-050`):**
    * Vergib Titel, Beschreibung, Ziel-CI-Typ (z. B. `application`) und wähle per Checkbox-Matrix die **zulässigen federführenden Service-Center** (*Ist genau 1 Center gewählt, wird dieses beim Antrag fest vorbelegt*).
    * Hinterlege einen **Abschluss-Verteiler** (User, Rollen, Gruppen, Stellen), der bei finaler Freigabe automatisch benachrichtigt wird (`F-048`).

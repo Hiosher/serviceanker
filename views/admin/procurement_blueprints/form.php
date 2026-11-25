@@ -397,7 +397,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <input type="hidden" name="pdf_config_json" id="pdf_config_json" value="<?= e((string) json_encode($defaultPdfConfig, JSON_UNESCAPED_UNICODE)) ?>">
 
     <!-- 1. Stammdaten -->
-    <div class="card mb-lg">
+    <div class="card mb-lg bp-section-card" id="bp-section-1">
         <div class="card-header flex-between">
             <h2 class="mb-0">
                 <?= $isEdit ? 'Prozessvorlage bearbeiten: ' . e((string) ($blueprint?->name ?? '')) : 'Neue Prozessvorlage konfigurieren' ?>
@@ -542,117 +542,154 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
         </div>
     </div>
 
-    <!-- Visueller Designer (Bereiche 2 bis 5) -->
-    <div id="visual-designer-sections">
-        <div class="card mb-lg">
-            <div class="card-header">
-                <h2 class="mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2)</h2>
+    <!-- Visueller Designer (Bereiche 2 bis 5) + Rechte Strukturübersicht -->
+    <div id="bp-designer-split" class="bp-designer-split">
+        <div id="visual-designer-sections" class="bp-designer-main">
+            <div class="card mb-lg bp-section-card" id="bp-section-2">
+                <div class="card-header">
+                    <h2 class="mb-0">2. Verantwortlichkeiten, Mengengerüst &amp; Budget (Schritt 2)</h2>
+                </div>
+                <div class="card-body">
+                    <div id="gov-fields-container"></div>
+                    <div class="proc-toolbar-actions adm-bp-section-actions" id="gov-fields-actions">
+                        <button type="button" class="btn btn-outline btn-sm bp-dashed-btn adm-bp-flex-1" id="btn-add-gov-field">
+                            <?= svg_icon('plus') ?> Zusatzfeld für Schritt 2 hinzufügen
+                        </button>
+                        <select id="select-add-standard-gov-field" class="form-control form-control-sm adm-bp-std-gov-select">
+                            <option value="">+ Standardfeld wieder hinzufügen...</option>
+                        </select>
+                    </div>
+                </div>
             </div>
-            <div class="card-body">
-                <div id="gov-fields-container"></div>
-                <div class="proc-toolbar-actions adm-bp-section-actions" id="gov-fields-actions">
-                    <button type="button" class="btn btn-outline btn-sm bp-dashed-btn adm-bp-flex-1" id="btn-add-gov-field">
-                        <?= svg_icon('plus') ?> Zusatzfeld für Schritt 2 hinzufügen
-                    </button>
-                    <select id="select-add-standard-gov-field" class="form-control form-control-sm adm-bp-std-gov-select">
-                        <option value="">+ Standardfeld wieder hinzufügen...</option>
-                    </select>
+
+            <div class="card mb-lg bp-section-card" id="bp-section-3">
+                <div class="card-header">
+                    <h2 class="mb-0">3. Fachlicher &amp; regulatorischer Fragebogen (Schritt 3)</h2>
+                </div>
+                <div class="card-body">
+                    <div id="intake-fields-container"></div>
+                    <div class="adm-bp-section-actions">
+                        <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-intake-field">
+                            <?= svg_icon('plus') ?> Fachfrage hinzufügen
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-lg bp-section-card" id="bp-section-4">
+                <div class="card-header flex-between">
+                    <h2 class="mb-0">4. Prozess-Phasen &amp; Prüfschritte</h2>
+                    <div class="proc-toolbar-actions">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-stages-toggle-all">
+                            <?= svg_icon('chevrons-up-down') ?> <span>Alle zuklappen</span>
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
+                            <?= svg_icon('git-branch') ?> Ablaufgraph anzeigen
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="dag-graph-wrapper" class="proc-subbox mb-lg adm-bp-hidden-init"></div>
+                    <div id="stages-container"></div>
+                    <div class="adm-bp-stages-footer" id="stages-footer-actions">
+                        <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-stage">
+                            <?= svg_icon('plus') ?> Neue Prozess-Phase hinzufügen
+                        </button>
+                        <div class="proc-toolbar-actions">
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-triage-stage" title="Fügt die standardisierte Phase 0 (Service-Center Triage &amp; Übernahme der 3 Governance-Rollen) am Prozessanfang ein">
+                                <?= svg_icon('shield') ?> Vorlage: Standard-Triagephase einfügen
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-test-stage" title="Fügt die standardisierte Test- &amp; Qualitätssicherungs-Phase mit 3 Prüfschritten und Standard-Testfällen ein">
+                                <?= svg_icon('check-square') ?> Vorlage: Standard-Testphase einfügen
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-lg bp-section-card" id="bp-section-5">
+                <div class="card-header">
+                    <h2 class="mb-0">5. Abschluss, Betriebsüberführung &amp; Dossier-Zustellung</h2>
+                </div>
+                <div class="card-body form-stack">
+                    <div class="form-group mb-0">
+                        <label>Vorgaben für die 1-Klick Go-Live Transition (Betriebsüberführung)</label>
+                        <div class="proc-subbox adm-bp-sc-grid">
+                            <?php
+                            $transitionItems = [
+                                'create_cmdb_ci'          => 'CMDB Configuration Item (CI) anlegen',
+                                'create_sam_contract'     => 'SAM-Vertrag anlegen',
+                                'create_sam_license_pool' => 'SAM-Lizenzpool anlegen',
+                                'create_rollout_change'   => 'Technischen Rollout-Change (CHG#) erstellen',
+                            ];
+                            foreach ($transitionItems as $tKey => $tLabel):
+                                $tDef = !empty($transitionConfig[$tKey]['default']);
+                                $tReq = !empty($transitionConfig[$tKey]['required']);
+                            ?>
+                                <div class="proc-subbox">
+                                    <div class="text-bold mb-xs"><?= e($tLabel) ?></div>
+                                    <div class="proc-toolbar-actions">
+                                        <label class="adm-bp-sc-item">
+                                            <input type="checkbox" class="bp-trans-default" data-trans-key="<?= e($tKey) ?>" value="1" <?= ($tDef || $tReq) ? 'checked' : '' ?>>
+                                            <span>Standardmäßig vorausgewählt</span>
+                                        </label>
+                                        <label class="adm-bp-sc-item">
+                                            <input type="checkbox" class="bp-trans-required" data-trans-key="<?= e($tKey) ?>" value="1" <?= $tReq ? 'checked' : '' ?>>
+                                            <span>Verpflichtend (Pflicht bei Go-Live)</span>
+                                        </label>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <small class="form-hint">
+                            Lege fest, welche Artefakte bei der Betriebsüberführung (Go-Live Transition) standardmäßig aktiviert oder verpflichtend zu erzeugen sind.
+                        </small>
+                    </div>
+
+                    <div class="form-group mb-0">
+                        <label for="completion_recipients">
+                            Automatische Dossier-Zustellung bei Freigabe (E-Mail-Empfänger)
+                        </label>
+                        <input type="text" id="completion_recipients" class="form-control"
+                               placeholder="isb@firma.de, einkauf@firma.de, compliance@firma.de"
+                               value="<?= e((string) implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
+                        <small class="form-hint">
+                            Format: Kommagetrennte E-Mail-Adressen. Dokumenttitel und Fußzeile pflegst du in den <a href="/admin/settings?tab=procurement">Systemeinstellungen</a>.
+                        </small>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="card mb-lg">
-            <div class="card-header">
-                <h2 class="mb-0">3. Fachlicher &amp; regulatorischer Fragebogen (Schritt 3)</h2>
-            </div>
-            <div class="card-body">
-                <div id="intake-fields-container"></div>
-                <div class="adm-bp-section-actions">
-                    <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-intake-field">
-                        <?= svg_icon('plus') ?> Fachfrage hinzufügen
-                    </button>
+        <aside class="bp-outline-sidebar card" id="bp-outline-sidebar" aria-label="Blueprint-Strukturübersicht">
+            <div class="bp-outline-header">
+                <div class="bp-outline-title-wrap">
+                    <?= svg_icon('list') ?>
+                    <h3 class="bp-outline-title">Strukturübersicht</h3>
                 </div>
-            </div>
-        </div>
-
-        <div class="card mb-lg">
-            <div class="card-header flex-between">
-                <h2 class="mb-0">4. Prozess-Phasen &amp; Prüfschritte</h2>
-                <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-dag-graph">
-                    <?= svg_icon('git-branch') ?> Ablaufgraph anzeigen
+                <button type="button"
+                        class="btn btn-outline btn-xs bp-outline-mobile-toggle"
+                        id="btn-outline-mobile-toggle"
+                        aria-expanded="false"
+                        aria-controls="bp-outline-body">
+                    <?= svg_icon('chevron-down') ?>
+                    <span class="bp-outline-mobile-toggle-label">Anzeigen</span>
                 </button>
             </div>
-            <div class="card-body">
-                <div id="dag-graph-wrapper" class="proc-subbox mb-lg adm-bp-hidden-init"></div>
-                <div id="stages-container"></div>
-                <div class="adm-bp-stages-footer" id="stages-footer-actions">
-                    <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-stage">
-                        <?= svg_icon('plus') ?> Neue Prozess-Phase hinzufügen
-                    </button>
-                    <div class="proc-toolbar-actions">
-                        <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-triage-stage" title="Fügt die standardisierte Phase 0 (Service-Center Triage &amp; Übernahme der 3 Governance-Rollen) am Prozessanfang ein">
-                            <?= svg_icon('shield') ?> Vorlage: Standard-Triagephase einfügen
-                        </button>
-                        <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-test-stage" title="Fügt die standardisierte Test- &amp; Qualitätssicherungs-Phase mit 3 Prüfschritten und Standard-Testfällen ein">
-                            <?= svg_icon('check-square') ?> Vorlage: Standard-Testphase einfügen
-                        </button>
-                    </div>
-                </div>
+            <div class="bp-outline-body" id="bp-outline-body">
+                <nav class="bp-outline-list" id="bp-outline-list" aria-label="Abschnitte, Phasen und Prüfschritte"></nav>
             </div>
-        </div>
-
-        <div class="card mb-lg">
-            <div class="card-header">
-                <h2 class="mb-0">5. Abschluss, Betriebsüberführung &amp; Dossier-Zustellung</h2>
+            <div class="bp-outline-footer">
+                <button type="button" class="btn btn-outline btn-sm bp-outline-action-btn" id="btn-outline-toggle-all">
+                    <?= svg_icon('chevrons-up-down') ?>
+                    <span>Alle zuklappen</span>
+                </button>
+                <button type="submit" class="btn btn-secondary btn-sm bp-outline-action-btn" id="btn-outline-save">
+                    <?= svg_icon('save') ?>
+                    <span>Speichern</span>
+                </button>
             </div>
-            <div class="card-body form-stack">
-                <div class="form-group mb-0">
-                    <label>Vorgaben für die 1-Klick Go-Live Transition (Betriebsüberführung)</label>
-                    <div class="proc-subbox adm-bp-sc-grid">
-                        <?php
-                        $transitionItems = [
-                            'create_cmdb_ci'          => 'CMDB Configuration Item (CI) anlegen',
-                            'create_sam_contract'     => 'SAM-Vertrag anlegen',
-                            'create_sam_license_pool' => 'SAM-Lizenzpool anlegen',
-                            'create_rollout_change'   => 'Technischen Rollout-Change (CHG#) erstellen',
-                        ];
-                        foreach ($transitionItems as $tKey => $tLabel):
-                            $tDef = !empty($transitionConfig[$tKey]['default']);
-                            $tReq = !empty($transitionConfig[$tKey]['required']);
-                        ?>
-                            <div class="proc-subbox">
-                                <div class="text-bold mb-xs"><?= e($tLabel) ?></div>
-                                <div class="proc-toolbar-actions">
-                                    <label class="adm-bp-sc-item">
-                                        <input type="checkbox" class="bp-trans-default" data-trans-key="<?= e($tKey) ?>" value="1" <?= ($tDef || $tReq) ? 'checked' : '' ?>>
-                                        <span>Standardmäßig vorausgewählt</span>
-                                    </label>
-                                    <label class="adm-bp-sc-item">
-                                        <input type="checkbox" class="bp-trans-required" data-trans-key="<?= e($tKey) ?>" value="1" <?= $tReq ? 'checked' : '' ?>>
-                                        <span>Verpflichtend (Pflicht bei Go-Live)</span>
-                                    </label>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <small class="form-hint">
-                        Lege fest, welche Artefakte bei der Betriebsüberführung (Go-Live Transition) standardmäßig aktiviert oder verpflichtend zu erzeugen sind.
-                    </small>
-                </div>
-
-                <div class="form-group mb-0">
-                    <label for="completion_recipients">
-                        Automatische Dossier-Zustellung bei Freigabe (E-Mail-Empfänger)
-                    </label>
-                    <input type="text" id="completion_recipients" class="form-control"
-                           placeholder="isb@firma.de, einkauf@firma.de, compliance@firma.de"
-                           value="<?= e((string) implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
-                    <small class="form-hint">
-                        Format: Kommagetrennte E-Mail-Adressen. Dokumenttitel und Fußzeile pflegst du in den <a href="/admin/settings?tab=procurement">Systemeinstellungen</a>.
-                    </small>
-                </div>
-            </div>
-        </div>
+        </aside>
     </div>
 
     <div class="proc-toolbar mb-lg">

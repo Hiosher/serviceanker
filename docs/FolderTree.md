@@ -1144,6 +1144,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 060-modular-base-and-module-manuals.md
 │   │   ├── 061-dark-mode-and-theme-switcher.md
 │   │   ├── 062-configurable-color-schemes-and-corporate-design.md
+│   │   ├── 063-blueprint-designer-navigation-and-color-coding.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1275,6 +1276,7 @@ serviceanker/                       # Repository-Root
 │       ├── AppProcurementTestDocumentationTest.php
 │       ├── AuditViewIpAndDualControlTest.php
 │       ├── BareMetalSetupServiceTest.php
+│       ├── BlueprintDesignerNavigationAndColorCodingTest.php
 │       ├── BlueprintServiceCenterRestrictionTest.php
 │       ├── CannedResponsesAndMacrosTest.php
 │       ├── CategoryManagementTest.php

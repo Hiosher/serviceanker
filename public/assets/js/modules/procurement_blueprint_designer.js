@@ -16,6 +16,8 @@ const SVG_ICONS = {
     branch: '<svg class="icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>',
     sliders: '<svg class="icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
     close: '<svg class="icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    chevronDown: '<svg class="icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+    chevronRight: '<svg class="icon" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
 };
 
 function esc(str) {
@@ -60,6 +62,22 @@ export function initProcurementBlueprintDesigner() {
     const govContainer = document.getElementById('gov-fields-container');
     const intakeContainer = document.getElementById('intake-fields-container');
     const stagesContainer = document.getElementById('stages-container');
+    const outlineSidebar = document.getElementById('bp-outline-sidebar');
+    const outlineBody = document.getElementById('bp-outline-body');
+    const outlineList = document.getElementById('bp-outline-list');
+
+    // Objektbasierter Einklappzustand bleibt auch bei Umsortierung von Phasen/Gates konsistent
+    const collapsedStageObjs = new WeakSet();
+    const collapsedGateObjs = new WeakSet();
+
+    let activeOutlineState = {
+        sectionId: 'bp-section-1',
+        stageIdx: null,
+        gateIdx: null,
+    };
+    let focusOverrideTarget = null;
+    let suppressScrollspyClearUntil = 0;
+    let scrollspyRafId = null;
 
     const standardGovKeys = [
         'service_center_id',
@@ -1084,6 +1102,7 @@ export function initProcurementBlueprintDesigner() {
                 '</div>';
         });
         govContainer.innerHTML = html;
+        renderOutline();
     }
 
     function getGateByKey(gateKey) {
@@ -1545,38 +1564,324 @@ export function initProcurementBlueprintDesigner() {
                 '</div>';
         });
         intakeContainer.innerHTML = html;
+        renderOutline();
+    }
+
+    function updateToggleAllButtonsLabel() {
+        const allCollapsed =
+            stagesDef.length > 0 && stagesDef.every((st) => collapsedStageObjs.has(st));
+        const labelText = allCollapsed ? 'Alle aufklappen' : 'Alle zuklappen';
+        ['btn-stages-toggle-all', 'btn-outline-toggle-all'].forEach((btnId) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.disabled = stagesDef.length === 0;
+            btn.setAttribute('aria-pressed', allCollapsed ? 'true' : 'false');
+            const span = btn.querySelector('span');
+            if (span) span.textContent = labelText;
+        });
+    }
+
+    function ensureOutlineItemVisible() {
+        if (!outlineBody || !outlineList) return;
+        if (outlineBody.scrollHeight <= outlineBody.clientHeight) return;
+        const target =
+            outlineList.querySelector('.bp-outline-gate.is-active') ||
+            outlineList.querySelector('.bp-outline-stage.is-active') ||
+            outlineList.querySelector('.bp-outline-item.is-active');
+        if (!target) return;
+
+        const bodyRect = outlineBody.getBoundingClientRect();
+        const itemRect = target.getBoundingClientRect();
+        if (itemRect.top < bodyRect.top + 8) {
+            outlineBody.scrollTop -= bodyRect.top + 8 - itemRect.top;
+        } else if (itemRect.bottom > bodyRect.bottom - 8) {
+            outlineBody.scrollTop += itemRect.bottom - (bodyRect.bottom - 8);
+        }
+    }
+
+    function applyOutlineActiveState() {
+        if (!outlineList) return;
+        outlineList.querySelectorAll('.is-active').forEach((el) => el.classList.remove('is-active'));
+
+        const secEl = outlineList.querySelector(
+            '.bp-outline-item[data-jump-target="' + activeOutlineState.sectionId + '"]'
+        );
+        if (secEl) secEl.classList.add('is-active');
+
+        if (activeOutlineState.stageIdx !== null && activeOutlineState.stageIdx !== undefined) {
+            const stEl = outlineList.querySelector(
+                '.bp-outline-stage[data-outline-sidx="' + activeOutlineState.stageIdx + '"]'
+            );
+            if (stEl) stEl.classList.add('is-active');
+        }
+
+        if (
+            activeOutlineState.stageIdx !== null &&
+            activeOutlineState.stageIdx !== undefined &&
+            activeOutlineState.gateIdx !== null &&
+            activeOutlineState.gateIdx !== undefined
+        ) {
+            const gEl = outlineList.querySelector(
+                '.bp-outline-gate[data-outline-sidx="' +
+                    activeOutlineState.stageIdx +
+                    '"][data-outline-gidx="' +
+                    activeOutlineState.gateIdx +
+                    '"]'
+            );
+            if (gEl) gEl.classList.add('is-active');
+        }
+
+        ensureOutlineItemVisible();
+    }
+
+    function computeScrollspyState() {
+        const scrollArea = document.querySelector('.app-scroll-area');
+        const areaRect = scrollArea ? scrollArea.getBoundingClientRect() : { top: 0, height: window.innerHeight };
+        const refY = areaRect.top + Math.min(160, Math.max(90, areaRect.height * 0.24));
+
+        const sections = ['bp-section-1', 'bp-section-2', 'bp-section-3', 'bp-section-4', 'bp-section-5'];
+        let activeSectionId = 'bp-section-1';
+
+        if (scrollArea && scrollArea.scrollTop + scrollArea.clientHeight >= scrollArea.scrollHeight - 24) {
+            const sec5 = document.getElementById('bp-section-5');
+            if (sec5 && sec5.getBoundingClientRect().top < areaRect.top + areaRect.height) {
+                activeSectionId = 'bp-section-5';
+            }
+        }
+
+        if (activeSectionId !== 'bp-section-5') {
+            sections.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el && el.getBoundingClientRect().top <= refY) {
+                    activeSectionId = id;
+                }
+            });
+        }
+
+        let activeStageIdx = null;
+        let activeGateIdx = null;
+
+        if (activeSectionId === 'bp-section-4' && stagesContainer) {
+            const stageCards = Array.from(stagesContainer.querySelectorAll('.bp-stage-card'));
+            let matchedStageEl = null;
+            for (let i = 0; i < stageCards.length; i++) {
+                const rect = stageCards[i].getBoundingClientRect();
+                if (rect.top <= refY + 24 && rect.bottom >= areaRect.top + 48) {
+                    matchedStageEl = stageCards[i];
+                }
+            }
+            if (!matchedStageEl && stageCards.length > 0) {
+                for (let j = 0; j < stageCards.length; j++) {
+                    const r = stageCards[j].getBoundingClientRect();
+                    if (r.bottom >= areaRect.top + 48 && r.top <= areaRect.top + areaRect.height) {
+                        matchedStageEl = stageCards[j];
+                        break;
+                    }
+                }
+            }
+
+            if (matchedStageEl) {
+                activeStageIdx = parseInt(matchedStageEl.getAttribute('data-sidx'), 10);
+                if (!matchedStageEl.classList.contains('is-collapsed')) {
+                    const gateCards = Array.from(matchedStageEl.querySelectorAll('.bp-gate-card'));
+                    let matchedGateEl = null;
+                    for (let k = 0; k < gateCards.length; k++) {
+                        const gRect = gateCards[k].getBoundingClientRect();
+                        if (gRect.top <= refY + 24 && gRect.bottom >= areaRect.top + 48) {
+                            matchedGateEl = gateCards[k];
+                        }
+                    }
+                    if (!matchedGateEl && gateCards.length > 0) {
+                        for (let m = 0; m < gateCards.length; m++) {
+                            const gr = gateCards[m].getBoundingClientRect();
+                            if (gr.bottom >= areaRect.top + 48 && gr.top <= areaRect.top + areaRect.height) {
+                                matchedGateEl = gateCards[m];
+                                break;
+                            }
+                        }
+                    }
+                    if (matchedGateEl) {
+                        activeGateIdx = parseInt(matchedGateEl.getAttribute('data-gidx'), 10);
+                    }
+                }
+            }
+        }
+
+        return {
+            sectionId: activeSectionId,
+            stageIdx: Number.isNaN(activeStageIdx) ? null : activeStageIdx,
+            gateIdx: Number.isNaN(activeGateIdx) ? null : activeGateIdx,
+        };
+    }
+
+    function scheduleScrollspyUpdate() {
+        if (scrollspyRafId !== null) return;
+        scrollspyRafId = window.requestAnimationFrame(() => {
+            scrollspyRafId = null;
+            if (focusOverrideTarget) {
+                activeOutlineState = { ...focusOverrideTarget };
+            } else {
+                activeOutlineState = computeScrollspyState();
+            }
+            applyOutlineActiveState();
+        });
+    }
+
+    function renderOutline() {
+        if (!outlineList) return;
+        const prevScrollTop = outlineBody ? outlineBody.scrollTop : 0;
+
+        let html = '';
+        html +=
+            '<button type="button" class="bp-outline-item" data-jump-target="bp-section-1">' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">1. Stammdaten</span></span>' +
+            '</button>';
+        html +=
+            '<button type="button" class="bp-outline-item" data-jump-target="bp-section-2">' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">2. Governance &amp; Budget</span></span>' +
+            '<span class="bp-outline-count">' +
+            govSchema.length +
+            '</span>' +
+            '</button>';
+        html +=
+            '<button type="button" class="bp-outline-item" data-jump-target="bp-section-3">' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">3. Fachfragebogen</span></span>' +
+            '<span class="bp-outline-count">' +
+            intakeSchema.length +
+            '</span>' +
+            '</button>';
+        html +=
+            '<button type="button" class="bp-outline-item" data-jump-target="bp-section-4">' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">4. Prozess-Phasen</span></span>' +
+            '<span class="bp-outline-count">' +
+            stagesDef.length +
+            '</span>' +
+            '</button>';
+
+        if (!stagesDef.length) {
+            html += '<div class="bp-outline-empty">Noch keine Phasen definiert</div>';
+        } else {
+            stagesDef.forEach((st, sIdx) => {
+                const gates = Array.isArray(st.gates) ? st.gates : [];
+                const accentClass = 'bp-stage-accent-' + (sIdx % 4);
+                const stageLabel = (st.title || '').trim() || 'Phase ' + (sIdx + 1);
+
+                html +=
+                    '<button type="button" class="bp-outline-stage ' +
+                    accentClass +
+                    '" data-jump-target="bp-stage-' +
+                    sIdx +
+                    '" data-outline-sidx="' +
+                    sIdx +
+                    '">' +
+                    '<span class="bp-outline-item-label">' +
+                    '<span class="bp-outline-dot"></span>' +
+                    '<span class="bp-outline-label-text">' +
+                    esc(stageLabel) +
+                    '</span>' +
+                    '</span>' +
+                    '<span class="bp-outline-count">' +
+                    gates.length +
+                    '</span>' +
+                    '</button>';
+
+                gates.forEach((g, gIdx) => {
+                    const gateParity = gIdx % 2 === 0 ? 'bp-gate-even' : 'bp-gate-odd';
+                    const gateLabel = (g.title || '').trim() || (g.gate_key || '').trim() || 'Gate ' + (gIdx + 1);
+
+                    html +=
+                        '<button type="button" class="bp-outline-gate ' +
+                        accentClass +
+                        ' ' +
+                        gateParity +
+                        '" data-jump-target="bp-gate-' +
+                        sIdx +
+                        '-' +
+                        gIdx +
+                        '" data-outline-sidx="' +
+                        sIdx +
+                        '" data-outline-gidx="' +
+                        gIdx +
+                        '">' +
+                        '<span class="bp-outline-item-label">' +
+                        '<span class="bp-outline-gate-mark"></span>' +
+                        '<span class="bp-outline-label-text">' +
+                        esc(gateLabel) +
+                        '</span>' +
+                        '</span>' +
+                        '</button>';
+                });
+            });
+        }
+
+        html +=
+            '<button type="button" class="bp-outline-item" data-jump-target="bp-section-5">' +
+            '<span class="bp-outline-item-label"><span class="bp-outline-label-text">5. Abschluss &amp; Transition</span></span>' +
+            '</button>';
+
+        outlineList.innerHTML = html;
+        if (outlineBody) outlineBody.scrollTop = prevScrollTop;
+        updateToggleAllButtonsLabel();
+        scheduleScrollspyUpdate();
     }
 
     function renderStages() {
         if (!stagesContainer) return;
         if (!stagesDef.length) {
             stagesContainer.innerHTML = '<p class="text-muted mb-0">Noch keine Phasen definiert.</p>';
+            renderOutline();
             return;
         }
         let html = '';
         stagesDef.forEach((st, sIdx) => {
             const gates = Array.isArray(st.gates) ? st.gates : [];
+            const stageAccentClass = 'bp-stage-accent-' + (sIdx % 4);
+            const isStageCollapsed = collapsedStageObjs.has(st);
+
             html +=
-                '<div class="bp-stage-card">' +
-                '<div class="flex-between mb-2" style="gap:0.75rem;flex-wrap:wrap;">' +
-                '<div style="display:flex;gap:0.75rem;flex-grow:1;flex-wrap:wrap;">' +
+                '<div class="bp-stage-card ' +
+                stageAccentClass +
+                (isStageCollapsed ? ' is-collapsed' : '') +
+                '" id="bp-stage-' +
+                sIdx +
+                '" data-sidx="' +
+                sIdx +
+                '">' +
+                '<div class="bp-stage-header">' +
+                '<div class="bp-stage-header-inputs">' +
+                '<button type="button" class="bp-collapse-toggle btn-toggle-stage-collapse" data-sidx="' +
+                sIdx +
+                '" aria-expanded="' +
+                (!isStageCollapsed ? 'true' : 'false') +
+                '" title="' +
+                (isStageCollapsed ? 'Phase aufklappen' : 'Phase einklappen') +
+                '" aria-label="' +
+                (isStageCollapsed ? 'Phase aufklappen' : 'Phase einklappen') +
+                '">' +
+                (isStageCollapsed ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown) +
+                '</button>' +
                 '<input type="text" class="form-control form-control-sm stage-key text-mono" data-sidx="' +
                 sIdx +
-                '" style="max-width:190px;" value="' +
+                '" style="max-width:180px;" value="' +
                 esc(st.stage_key) +
                 '" placeholder="stage_key">' +
                 '<input type="text" class="form-control form-control-sm stage-title font-weight-bold" data-sidx="' +
                 sIdx +
-                '" style="max-width:320px;" value="' +
+                '" style="max-width:300px;" value="' +
                 esc(st.title) +
                 '" placeholder="Phasen-Titel">' +
                 '<input type="text" class="form-control form-control-sm stage-desc" data-sidx="' +
                 sIdx +
-                '" style="flex-grow:1;" value="' +
+                '" style="flex-grow:1;min-width:180px;" value="' +
                 esc(st.description || '') +
                 '" placeholder="Beschreibung der Phase">' +
                 '</div>' +
                 '<div class="d-flex gap-1 align-items-center">' +
+                '<span class="badge badge-neutral">' +
+                gates.length +
+                ' ' +
+                (gates.length === 1 ? 'Gate' : 'Gates') +
+                '</span>' +
                 (sIdx > 0
                     ? '<button type="button" class="btn btn-outline btn-sm btn-move-stage-up" data-sidx="' +
                       sIdx +
@@ -1595,7 +1900,8 @@ export function initProcurementBlueprintDesigner() {
                 sIdx +
                 '">Phase löschen</button>' +
                 '</div>' +
-                '</div>';
+                '</div>' +
+                '<div class="bp-stage-body">';
 
             if (!gates.length) {
                 html += '<p class="text-muted small mb-0">Keine Gates in dieser Phase.</p>';
@@ -1609,6 +1915,10 @@ export function initProcurementBlueprintDesigner() {
                         : '';
                     const gFields = Array.isArray(g.form_schema) ? g.form_schema : [];
                     const gDeps = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : [];
+                    const gateParityClass = gIdx % 2 === 0 ? 'bp-gate-even' : 'bp-gate-odd';
+                    const isGateCollapsed = collapsedGateObjs.has(g);
+                    const hasCond = Boolean(normalizeCondition(g.condition));
+                    const hasAutoApprove = Boolean(normalizeCondition(g.auto_approve_condition));
                     let depsChipsHtml = '';
                     let depsHiddenInputs = '';
 
@@ -1652,16 +1962,88 @@ export function initProcurementBlueprintDesigner() {
 
                     const depsBadge =
                         gDeps.length > 0
-                            ? '<span class="badge badge-primary">' +
-                              gDeps.length +
-                              ' ' +
-                              (gDeps.length === 1 ? 'Vorgänger' : 'Vorgänger') +
-                              '</span>'
+                            ? '<span class="badge badge-primary">' + gDeps.length + ' Vorgänger</span>'
                             : '<span class="badge badge-success">Start-Gate</span>';
 
                     html +=
-                        '<div class="bp-field-card mt-2">' +
-                        '<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr 1.2fr auto;gap:0.6rem;align-items:end;">' +
+                        '<div class="bp-field-card bp-gate-card ' +
+                        gateParityClass +
+                        (isGateCollapsed ? ' is-collapsed' : '') +
+                        ' mt-2" id="bp-gate-' +
+                        sIdx +
+                        '-' +
+                        gIdx +
+                        '" data-sidx="' +
+                        sIdx +
+                        '" data-gidx="' +
+                        gIdx +
+                        '">' +
+                        '<div class="bp-gate-header">' +
+                        '<div class="bp-gate-header-main">' +
+                        '<button type="button" class="bp-collapse-toggle btn-toggle-gate-collapse" data-sidx="' +
+                        sIdx +
+                        '" data-gidx="' +
+                        gIdx +
+                        '" aria-expanded="' +
+                        (!isGateCollapsed ? 'true' : 'false') +
+                        '" title="' +
+                        (isGateCollapsed ? 'Gate aufklappen' : 'Gate einklappen') +
+                        '" aria-label="' +
+                        (isGateCollapsed ? 'Gate aufklappen' : 'Gate einklappen') +
+                        '">' +
+                        (isGateCollapsed ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown) +
+                        '</button>' +
+                        '<button type="button" class="bp-gate-header-trigger" data-sidx="' +
+                        sIdx +
+                        '" data-gidx="' +
+                        gIdx +
+                        '">' +
+                        '<span class="bp-gate-header-title">' +
+                        esc((g.title || '').trim() || 'Neues Prüf-Gate') +
+                        '</span>' +
+                        '<code class="bp-gate-header-key">' +
+                        esc((g.gate_key || '').trim()) +
+                        '</code>' +
+                        '</button>' +
+                        '<div class="bp-gate-header-badges">' +
+                        depsBadge +
+                        (hasCond ? '<span class="badge badge-info">Bedingt</span>' : '') +
+                        (hasAutoApprove ? '<span class="badge badge-warning">Auto-Freigabe</span>' : '') +
+                        '<span class="badge badge-neutral">' +
+                        gFields.length +
+                        ' ' +
+                        (gFields.length === 1 ? 'Prüffrage' : 'Prüffragen') +
+                        '</span>' +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="d-flex gap-1 align-items-center">' +
+                        (gIdx > 0
+                            ? '<button type="button" class="btn btn-outline btn-sm btn-move-gate-up" data-sidx="' +
+                              sIdx +
+                              '" data-gidx="' +
+                              gIdx +
+                              '" title="Gate nach oben" aria-label="Gate nach oben">' +
+                              SVG_ICONS.arrowUp +
+                              '</button>'
+                            : '') +
+                        (gIdx < gates.length - 1
+                            ? '<button type="button" class="btn btn-outline btn-sm btn-move-gate-down" data-sidx="' +
+                              sIdx +
+                              '" data-gidx="' +
+                              gIdx +
+                              '" title="Gate nach unten" aria-label="Gate nach unten">' +
+                              SVG_ICONS.arrowDown +
+                              '</button>'
+                            : '') +
+                        '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gate" data-sidx="' +
+                        sIdx +
+                        '" data-gidx="' +
+                        gIdx +
+                        '">Löschen</button>' +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="bp-gate-body">' +
+                        '<div class="bp-gate-primary-grid">' +
                         '<div><label class="small font-weight-bold">Fachbereich / Gate-Titel *</label>' +
                         '<input type="text" class="form-control form-control-sm gate-title" data-sidx="' +
                         sIdx +
@@ -1712,33 +2094,8 @@ export function initProcurementBlueprintDesigner() {
                         '<div><label class="small font-weight-bold">Zuständige Einheit / Rolle</label>' +
                         renderAssigneeValueSelect(sIdx, gIdx, g.assignee_type || 'role', g.assignee_value) +
                         '</div>' +
-                        '<div class="d-flex gap-1 align-items-center">' +
-                        (gIdx > 0
-                            ? '<button type="button" class="btn btn-outline btn-sm btn-move-gate-up" data-sidx="' +
-                              sIdx +
-                              '" data-gidx="' +
-                              gIdx +
-                              '" title="Gate nach oben" aria-label="Gate nach oben">' +
-                              SVG_ICONS.arrowUp +
-                              '</button>'
-                            : '') +
-                        (gIdx < gates.length - 1
-                            ? '<button type="button" class="btn btn-outline btn-sm btn-move-gate-down" data-sidx="' +
-                              sIdx +
-                              '" data-gidx="' +
-                              gIdx +
-                              '" title="Gate nach unten" aria-label="Gate nach unten">' +
-                              SVG_ICONS.arrowDown +
-                              '</button>'
-                            : '') +
-                        '<button type="button" class="btn btn-outline btn-sm text-danger btn-del-gate" data-sidx="' +
-                        sIdx +
-                        '" data-gidx="' +
-                        gIdx +
-                        '">Löschen</button>' +
                         '</div>' +
-                        '</div>' +
-                        '<div style="display:grid;grid-template-columns:0.7fr 0.9fr 1.2fr 1.2fr;gap:0.6rem;margin-top:0.5rem;align-items:end;">' +
+                        '<div class="bp-gate-meta-grid">' +
                         '<div><label class="small text-muted font-weight-bold">Quorum (Stimmen)</label>' +
                         '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' +
                         sIdx +
@@ -1929,7 +2286,7 @@ export function initProcurementBlueprintDesigner() {
                         '" data-gidx="' +
                         gIdx +
                         '">Standard-Testfall hinzufügen</button>' +
-                        '</div></div></div>';
+                        '</div></div></div></div>';
                 });
             }
 
@@ -1938,10 +2295,11 @@ export function initProcurementBlueprintDesigner() {
                 '<button type="button" class="btn btn-outline btn-sm bp-dashed-btn btn-add-gate" data-sidx="' +
                 sIdx +
                 '">Prüf-Gate zu dieser Phase hinzufügen</button>' +
-                '</div></div>';
+                '</div></div></div>';
         });
 
         stagesContainer.innerHTML = html;
+        renderOutline();
         const dagWrapper = document.getElementById('dag-graph-wrapper');
         if (dagWrapper && dagWrapper.style.display !== 'none') {
             renderDagGraph();
@@ -2775,6 +3133,119 @@ export function initProcurementBlueprintDesigner() {
             return;
         }
 
+        if (btn.id === 'btn-outline-mobile-toggle' && outlineSidebar) {
+            const isOpen = outlineSidebar.classList.toggle('is-mobile-open');
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            const lbl = btn.querySelector('.bp-outline-mobile-toggle-label');
+            if (lbl) lbl.textContent = isOpen ? 'Ausblenden' : 'Anzeigen';
+            return;
+        }
+
+        if (btn.id === 'btn-stages-toggle-all' || btn.id === 'btn-outline-toggle-all') {
+            if (!stagesDef.length) return;
+            syncFromDom();
+            const allCollapsed = stagesDef.every((st) => collapsedStageObjs.has(st));
+            if (allCollapsed) {
+                stagesDef.forEach((st) => {
+                    collapsedStageObjs.delete(st);
+                    (st.gates || []).forEach((g) => collapsedGateObjs.delete(g));
+                });
+            } else {
+                stagesDef.forEach((st) => collapsedStageObjs.add(st));
+            }
+            renderStages();
+            return;
+        }
+
+        if (btn.classList.contains('btn-toggle-stage-collapse')) {
+            const sIdxCol = parseInt(btn.getAttribute('data-sidx'), 10);
+            const stageObj = stagesDef[sIdxCol];
+            const cardEl = btn.closest('.bp-stage-card');
+            if (stageObj && cardEl) {
+                const nowCollapsed = !collapsedStageObjs.has(stageObj);
+                if (nowCollapsed) collapsedStageObjs.add(stageObj);
+                else collapsedStageObjs.delete(stageObj);
+                cardEl.classList.toggle('is-collapsed', nowCollapsed);
+                btn.setAttribute('aria-expanded', !nowCollapsed ? 'true' : 'false');
+                btn.setAttribute('title', nowCollapsed ? 'Phase aufklappen' : 'Phase einklappen');
+                btn.setAttribute('aria-label', nowCollapsed ? 'Phase aufklappen' : 'Phase einklappen');
+                btn.innerHTML = nowCollapsed ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown;
+                updateToggleAllButtonsLabel();
+                scheduleScrollspyUpdate();
+            }
+            return;
+        }
+
+        if (btn.classList.contains('btn-toggle-gate-collapse') || btn.classList.contains('bp-gate-header-trigger')) {
+            const sIdxGCol = parseInt(btn.getAttribute('data-sidx'), 10);
+            const gIdxGCol = parseInt(btn.getAttribute('data-gidx'), 10);
+            const gateObj = stagesDef[sIdxGCol] && stagesDef[sIdxGCol].gates ? stagesDef[sIdxGCol].gates[gIdxGCol] : null;
+            const gateCardEl = btn.closest('.bp-gate-card');
+            if (gateObj && gateCardEl) {
+                const nowCollapsedG = !collapsedGateObjs.has(gateObj);
+                if (nowCollapsedG) collapsedGateObjs.add(gateObj);
+                else collapsedGateObjs.delete(gateObj);
+                gateCardEl.classList.toggle('is-collapsed', nowCollapsedG);
+                const toggleBtn = gateCardEl.querySelector('.btn-toggle-gate-collapse');
+                if (toggleBtn) {
+                    toggleBtn.setAttribute('aria-expanded', !nowCollapsedG ? 'true' : 'false');
+                    toggleBtn.setAttribute('title', nowCollapsedG ? 'Gate aufklappen' : 'Gate einklappen');
+                    toggleBtn.setAttribute('aria-label', nowCollapsedG ? 'Gate aufklappen' : 'Gate einklappen');
+                    toggleBtn.innerHTML = nowCollapsedG ? SVG_ICONS.chevronRight : SVG_ICONS.chevronDown;
+                }
+                scheduleScrollspyUpdate();
+            }
+            return;
+        }
+
+        if (btn.hasAttribute('data-jump-target')) {
+            const targetId = btn.getAttribute('data-jump-target');
+            if (!targetId) return;
+
+            let didExpand = false;
+            const sAttr = btn.getAttribute('data-outline-sidx');
+            const gAttr = btn.getAttribute('data-outline-gidx');
+            const jumpSIdx = sAttr !== null ? parseInt(sAttr, 10) : null;
+            const jumpGIdx = gAttr !== null ? parseInt(gAttr, 10) : null;
+
+            if (jumpSIdx !== null && stagesDef[jumpSIdx]) {
+                if (collapsedStageObjs.has(stagesDef[jumpSIdx])) {
+                    collapsedStageObjs.delete(stagesDef[jumpSIdx]);
+                    didExpand = true;
+                }
+                if (jumpGIdx !== null && stagesDef[jumpSIdx].gates && stagesDef[jumpSIdx].gates[jumpGIdx]) {
+                    if (collapsedGateObjs.has(stagesDef[jumpSIdx].gates[jumpGIdx])) {
+                        collapsedGateObjs.delete(stagesDef[jumpSIdx].gates[jumpGIdx]);
+                        didExpand = true;
+                    }
+                }
+            }
+
+            if (didExpand) {
+                syncFromDom();
+                renderStages();
+            }
+
+            const targetEl = document.getElementById(targetId);
+            if (!targetEl) return;
+
+            focusOverrideTarget = {
+                sectionId: jumpSIdx !== null ? 'bp-section-4' : targetId,
+                stageIdx: jumpSIdx,
+                gateIdx: jumpGIdx,
+            };
+            activeOutlineState = { ...focusOverrideTarget };
+            suppressScrollspyClearUntil = Date.now() + 850;
+            applyOutlineActiveState();
+
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            targetEl.classList.remove('bp-jump-highlight');
+            void targetEl.offsetWidth;
+            targetEl.classList.add('bp-jump-highlight');
+            setTimeout(() => targetEl.classList.remove('bp-jump-highlight'), 1500);
+            return;
+        }
+
         if (btn.classList.contains('btn-del-intake')) {
             syncFromDom();
             intakeSchema.splice(parseInt(btn.getAttribute('data-idx'), 10), 1);
@@ -3129,7 +3600,48 @@ export function initProcurementBlueprintDesigner() {
     });
 
     document.addEventListener('input', (ev) => {
-        if (ev.target.classList.contains('gate-cond-val-text') || ev.target.classList.contains('gate-cond-custom-field')) {
+        if (ev.target.classList.contains('stage-title')) {
+            const sIdxLive = parseInt(ev.target.getAttribute('data-sidx'), 10);
+            if (stagesDef[sIdxLive]) {
+                stagesDef[sIdxLive].title = ev.target.value;
+            }
+            if (outlineList) {
+                const spanEl = outlineList.querySelector(
+                    '.bp-outline-stage[data-outline-sidx="' + sIdxLive + '"] .bp-outline-label-text'
+                );
+                if (spanEl) spanEl.textContent = ev.target.value.trim() || 'Phase ' + (sIdxLive + 1);
+            }
+        } else if (ev.target.classList.contains('gate-title') || ev.target.classList.contains('gate-key')) {
+            const sIdxLiveG = parseInt(ev.target.getAttribute('data-sidx'), 10);
+            const gIdxLiveG = parseInt(ev.target.getAttribute('data-gidx'), 10);
+            const gateObj = stagesDef[sIdxLiveG] && stagesDef[sIdxLiveG].gates ? stagesDef[sIdxLiveG].gates[gIdxLiveG] : null;
+            if (gateObj) {
+                if (ev.target.classList.contains('gate-title')) gateObj.title = ev.target.value;
+                else gateObj.gate_key = ev.target.value;
+            }
+            const gateCard = ev.target.closest('.bp-gate-card');
+            if (gateCard) {
+                const titleInput = gateCard.querySelector('.gate-title');
+                const keyInput = gateCard.querySelector('.gate-key');
+                const liveTitle = titleInput ? titleInput.value.trim() : '';
+                const liveKey = keyInput ? keyInput.value.trim() : '';
+                const hdrTitle = gateCard.querySelector('.bp-gate-header-title');
+                const hdrKey = gateCard.querySelector('.bp-gate-header-key');
+                if (hdrTitle) hdrTitle.textContent = liveTitle || 'Neues Prüf-Gate';
+                if (hdrKey) hdrKey.textContent = liveKey;
+
+                if (outlineList) {
+                    const outSpan = outlineList.querySelector(
+                        '.bp-outline-gate[data-outline-sidx="' +
+                            sIdxLiveG +
+                            '"][data-outline-gidx="' +
+                            gIdxLiveG +
+                            '"] .bp-outline-label-text'
+                    );
+                    if (outSpan) outSpan.textContent = liveTitle || liveKey || 'Gate ' + (gIdxLiveG + 1);
+                }
+            }
+        } else if (ev.target.classList.contains('gate-cond-val-text') || ev.target.classList.contains('gate-cond-custom-field')) {
             const boxG = ev.target.closest('.gate-cond-box');
             if (boxG) updateConditionLivePreview(boxG, 'gate');
         } else if (
@@ -3146,6 +3658,7 @@ export function initProcurementBlueprintDesigner() {
 
     // JSON-Code-Editor & Modus-Umschaltung
     let currentMode = 'visual';
+    const designerSplit = document.getElementById('bp-designer-split');
     const visualSections = document.getElementById('visual-designer-sections');
     const jsonSection = document.getElementById('json-designer-section');
     const rawJsonEl = document.getElementById('raw-blueprint-json');
@@ -3245,13 +3758,15 @@ export function initProcurementBlueprintDesigner() {
         renderIntakeFields();
         renderStages();
         if (jsonSection) jsonSection.style.display = 'none';
-        if (visualSections) visualSections.style.display = 'block';
+        if (designerSplit) designerSplit.style.display = '';
+        if (visualSections) visualSections.style.display = '';
         if (btnModeVisual) btnModeVisual.className = 'btn btn-sm btn-primary';
         if (btnModeJson) btnModeJson.className = 'btn btn-sm btn-outline';
         if (modeBadge) {
             modeBadge.className = 'badge badge-info';
             modeBadge.textContent = 'Visueller Designer';
         }
+        scheduleScrollspyUpdate();
     }
 
     function switchToJsonMode() {
@@ -3260,6 +3775,7 @@ export function initProcurementBlueprintDesigner() {
         if (rawJsonEl) rawJsonEl.value = JSON.stringify(getFullBlueprintJsonObject(), null, 2);
         if (jsonAlert) jsonAlert.style.display = 'none';
         if (jsonSuccess) jsonSuccess.style.display = 'none';
+        if (designerSplit) designerSplit.style.display = 'none';
         if (visualSections) visualSections.style.display = 'none';
         if (jsonSection) jsonSection.style.display = 'block';
         if (btnModeJson) btnModeJson.className = 'btn btn-sm btn-primary';
@@ -3406,8 +3922,44 @@ export function initProcurementBlueprintDesigner() {
         }
     });
 
+    const scrollAreaEl = document.querySelector('.app-scroll-area');
+    if (scrollAreaEl) {
+        scrollAreaEl.addEventListener(
+            'scroll',
+            () => {
+                if (Date.now() > suppressScrollspyClearUntil) {
+                    focusOverrideTarget = null;
+                }
+                scheduleScrollspyUpdate();
+            },
+            { passive: true }
+        );
+    }
+    window.addEventListener('resize', () => scheduleScrollspyUpdate(), { passive: true });
+
+    form.addEventListener('focusin', (ev) => {
+        if (currentMode !== 'visual') return;
+        const gateCard = ev.target.closest('.bp-gate-card');
+        const stageCard = ev.target.closest('.bp-stage-card');
+        const sectionCard = ev.target.closest('.bp-section-card');
+        if (!sectionCard) return;
+
+        const secId = sectionCard.id || 'bp-section-1';
+        const sIdxF = stageCard ? parseInt(stageCard.getAttribute('data-sidx'), 10) : null;
+        const gIdxF = gateCard ? parseInt(gateCard.getAttribute('data-gidx'), 10) : null;
+
+        focusOverrideTarget = {
+            sectionId: secId,
+            stageIdx: sIdxF !== null && !Number.isNaN(sIdxF) ? sIdxF : null,
+            gateIdx: gIdxF !== null && !Number.isNaN(gIdxF) ? gIdxF : null,
+        };
+        activeOutlineState = { ...focusOverrideTarget };
+        applyOutlineActiveState();
+    });
+
     syncDefaultScDropdown();
     renderGovernanceFields();
     renderIntakeFields();
     renderStages();
+    scheduleScrollspyUpdate();
 }
